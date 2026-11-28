@@ -320,8 +320,30 @@ const eligibleRuns = (runs: readonly DatedRun[]) =>
 export const DONE_WEEK_RUNS = 2;
 
 /** How far back a run counts as recent: four weeks, the window the running
- *  starting point is filled from (`recentRunningContext`). */
+ *  starting point's weekly minutes are filled from (`recentRunningContext`). */
 export const RECENT_RUN_DAYS = 28;
+
+/**
+ * How far back the runner's longest recent run is read: 30 days, everywhere
+ * the plan asks it (Eng1 call 15): the climb from what was done and the
+ * plan's start from the runner's own week (`recentRunning`), the weekly
+ * long-run check (`raceLongRunCheck`) and the starting point filled from
+ * recorded runs (`recentRunningContext`). The window is the evidence's: a
+ * single run more than 10% longer than the longest of the 30 days before it
+ * raised overuse injury, where the week-to-week change did not (Frandsen
+ * 2025, 5,205 runners; running-evidence). The 10% is not taken from it: the
+ * plan's step is its own rung (Run24 (6)).
+ *
+ * The 30 days are the ones before the run the plan is sizing, as the
+ * evidence counts them: for a week's long run, the 30 days before its own
+ * day, so a Sunday long run reads the 24 days before its Monday (the days
+ * of its own week are not run yet). Counted from the Monday instead, a long
+ * run last done 29 days before it is 35 days before the Sunday, outside
+ * the evidence's month, and the plan would build on it as if it were in.
+ * A reading for today (the long-run check, the starting point) is the 30
+ * days to today.
+ */
+export const LONGEST_RECENT_RUN_DAYS = 30;
 
 /** Whether the week starting `weekKey` was done: `DONE_WEEK_RUNS` or more
  *  saved runs dated in it, or every run of a plan with fewer run days
@@ -341,9 +363,12 @@ export function isWeekDone(
 }
 
 /**
- * The runs of the `RECENT_RUN_DAYS` before `beforeKey`: the longest one's
- * minutes, the farthest one's km, the most minutes one of its four weeks
- * ran besides that week's longest run, and the pace of those run at the
+ * What the recent runs before `beforeKey` say: the longest one's minutes
+ * and the farthest one's km, from the `LONGEST_RECENT_RUN_DAYS` before
+ * `longestFor` (the day of the run being sized; `beforeKey` by default),
+ * up to `beforeKey`;
+ * the most minutes one of the four weeks before it ran besides that week's
+ * longest run, and the pace of the runs of those four weeks run at the
  * runner's own pace together (`runsAtOwnPace`, seconds a km), each null
  * with none; and whether the last of those weeks was done (`isWeekDone`,
  * for a plan of `runDays` run days a week). The weeks are the seven days
@@ -353,7 +378,8 @@ export function isWeekDone(
 export function recentRunning(
   runs: readonly DatedRun[],
   beforeKey: string,
-  runDays: number = DONE_WEEK_RUNS
+  runDays: number = DONE_WEEK_RUNS,
+  longestFor: string = beforeKey
 ): {
   longestMinutes: number | null;
   longestKm: number | null;
@@ -363,10 +389,11 @@ export function recentRunning(
 } {
   const from = shiftDays(beforeKey, -RECENT_RUN_DAYS);
   const lastWeekDone = isWeekDone(runs, shiftDays(beforeKey, -7), runDays);
-  const recent = eligibleRuns(runs).filter(
-    (run) => run.date! >= from && run.date! < beforeKey
-  );
-  if (recent.length === 0)
+  const longFrom = shiftDays(longestFor, -LONGEST_RECENT_RUN_DAYS);
+  const eligible = eligibleRuns(runs).filter((run) => run.date! < beforeKey);
+  const longWindow = eligible.filter((run) => run.date! >= longFrom);
+  const recent = eligible.filter((run) => run.date! >= from);
+  if (longWindow.length === 0 && recent.length === 0)
     return {
       longestMinutes: null,
       longestKm: null,
@@ -388,15 +415,22 @@ export function recentRunning(
       .map(minutes);
   });
   return {
-    longestMinutes: Math.max(...recent.map(minutes)),
-    longestKm: Math.max(...recent.map((run) => (run.distance ?? 0) / 1000)),
-    otherMinutes: Math.max(
-      ...weeks.map((week) =>
-        week.length === 0
-          ? 0
-          : week.reduce((sum, m) => sum + m, 0) - Math.max(...week)
-      )
-    ),
+    longestMinutes:
+      longWindow.length === 0 ? null : Math.max(...longWindow.map(minutes)),
+    longestKm:
+      longWindow.length === 0
+        ? null
+        : Math.max(...longWindow.map((run) => (run.distance ?? 0) / 1000)),
+    otherMinutes:
+      recent.length === 0
+        ? null
+        : Math.max(
+            ...weeks.map((week) =>
+              week.length === 0
+                ? 0
+                : week.reduce((sum, m) => sum + m, 0) - Math.max(...week)
+            )
+          ),
     paceSPerKm: pace >= 150 && pace <= 1200 ? pace : null,
     lastWeekDone,
   };

@@ -20,11 +20,11 @@ export function blankRunningStart(
 }
 
 /**
- * A starting point from the runs recorded in the last four weeks
- * (`recentRunningContext`), or null with none. The weekly minutes are the
- * four weeks' average, at least the longest run: a week that held the
- * longest run held at least that much, and someone who ran once in four
- * weeks still ran that run. Both are whole minutes, at least the ten the
+ * A starting point from the runs recorded in the last four weeks, and the
+ * longest of the last 30 days (`recentRunningContext`), or null with none.
+ * The weekly minutes are the four weeks' average, at least the longest run:
+ * a week that held the longest run held at least that much, and someone
+ * who ran once in four weeks still ran that run. Both are whole minutes, at least the ten the
  * shortest timed run takes.
  */
 export function baselineFromRecentRunning(

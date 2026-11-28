@@ -1416,6 +1416,32 @@ function rampLongTierId(
   return ladder.tiers[held.rungs[week]].id;
 }
 
+/**
+ * The day a week's longest run falls on, for the 30 days its climb reads
+ * the runner's longest recent run from (Eng1 call 15,
+ * `LONGEST_RECENT_RUN_DAYS`): the long run's (or a back-to-back's), else
+ * the week's last run's, else its Monday.
+ */
+function longRunDayOf(
+  week: readonly ScheduledRunDay[],
+  weekKey: string
+): string {
+  const dated = week.filter((row) => !!row.date);
+  const long = dated.find(
+    (row) =>
+      row.type === "long" ||
+      RUN_TEMPLATES.find((t) => t.id === row.templateId)?.config.backToBack
+  );
+  return (
+    long?.date ??
+    dated
+      .map((row) => row.date!)
+      .sort()
+      .at(-1) ??
+    weekKey
+  );
+}
+
 /** Run23's climb for one plan: each ramp's rungs, week by week. */
 type LongRunClimb = Map<string, { rungs: number[]; highest: number }>;
 
@@ -3251,7 +3277,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
                 ? recentRunning(
                     input.recentRuns,
                     weekKey,
-                    Math.min(input.weeklyRunDays, availableRunSlots.length)
+                    Math.min(input.weeklyRunDays, availableRunSlots.length),
+                    longRunDayOf(limited, weekKey)
                   )
                 : null,
           })
@@ -4122,7 +4149,8 @@ export function generateRollingPlan(
                 ? recentRunning(
                     input.recentRuns,
                     weekKey,
-                    Math.min(input.weeklyRunDays, availableRunSlots.length)
+                    Math.min(input.weeklyRunDays, availableRunSlots.length),
+                    longRunDayOf(limited, weekKey)
                   )
                 : null,
           })

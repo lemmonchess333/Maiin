@@ -23,6 +23,7 @@ import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import NonRaceGoalSettings from "@/components/run/NonRaceGoalSettings";
 import {
@@ -552,12 +553,13 @@ export default function RunPlanSettings({
 
   /* R5: a race plan set up or changed with no starting point starts from
      the person's own running: the runs recorded here in the last four
-     weeks, or, with none, the two numbers they give. */
+     weeks and the longest of the last 30 days, or, with none, the two
+     numbers they give. */
   const {
     runs: recentRuns,
     loading: recentLoading,
     failed: recentFailed,
-  } = useRunningStats(28);
+  } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
   const recentStart = useMemo(

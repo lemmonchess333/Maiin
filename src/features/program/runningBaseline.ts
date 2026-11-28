@@ -147,8 +147,9 @@ export interface RunningClimbWeek {
  * nothing.
  *
  * It climbs from what was done, where that is known (`done`): never more
- * than a rung above the longest run of the four weeks before the week (the
- * starting point's own counting through the climb's first four weeks), and
+ * than a rung above the longest run of the 30 days before the week's long
+ * run (`LONGEST_RECENT_RUN_DAYS`; the starting point's own counting through
+ * the climb's first four weeks), and
  * that rung only after a week that was done (`isWeekDone`); the
  * rest of the week never more than a step above the most a week of the
  * four ran besides its longest. A missed week holds the climb, and long
@@ -174,14 +175,14 @@ export function runningClimb(
     timeOnFeet?: boolean;
     isStepBack?: (weekKey: string) => boolean;
     /** What was done before this week, from the saved runs: the longest
-     *  run of the four weeks before it, in minutes and in km (null with
-     *  none), and whether the week before it was done. Null or absent: not
-     *  known. */
+     *  run of the 30 days before the week's long run, in minutes and in km
+     *  (null with none), and whether the week before it was done. Null or
+     *  absent: not known. */
     done?: {
       longestMinutes: number | null;
       longestKm?: number | null;
-      /** The most one of those weeks ran besides its longest run, in
-       *  minutes (null with none). */
+      /** The most one of the four weeks before it ran besides its longest
+       *  run, in minutes (null with none). */
       otherMinutes?: number | null;
       lastWeekDone: boolean;
     } | null;

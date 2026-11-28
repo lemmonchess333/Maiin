@@ -407,6 +407,49 @@ describe("the climb from what was done, at the runner's own pace", () => {
     ).toBe(true);
   });
 
+  it("reads the longest recent run from the 30 days before, and the weeks and pace from four (Eng1 call 15)", () => {
+    // A 90-minute run 29 days before the Monday, and a 30-minute run in
+    // the week before it.
+    const runs = [
+      { date: "2026-10-04", distance: 15000, duration: 5400 },
+      { date: "2026-10-28", distance: 5000, duration: 1800 },
+    ];
+    const recent = recentRunning(runs, MONDAY);
+    expect(recent.longestMinutes).toBe(90);
+    expect(recent.longestKm).toBe(15);
+    // The pace and the rest of the week are the four weeks', which hold
+    // only the 30-minute run.
+    expect(recent.paceSPerKm).toBe(360);
+    expect(recent.otherMinutes).toBe(0);
+    // A day further back is outside the window.
+    expect(
+      recentRunning(
+        [{ date: "2026-10-02", distance: 15000, duration: 5400 }],
+        MONDAY
+      )
+    ).toMatchObject({ longestMinutes: null, otherMinutes: null });
+    // With only the old run: its length, and no pace or week from it.
+    expect(recentRunning([runs[0]], MONDAY)).toMatchObject({
+      longestMinutes: 90,
+      otherMinutes: null,
+      paceSPerKm: null,
+    });
+    // For the week's Sunday long run, the 30 days before the Sunday: the
+    // run 29 days before the Monday is 35 days before it, and out.
+    expect(
+      recentRunning(runs, MONDAY, undefined, "2026-11-08").longestMinutes
+    ).toBe(30);
+    // A run 24 days before the Monday is 30 days before the Sunday, in.
+    expect(
+      recentRunning(
+        [{ date: "2026-10-09", distance: 15000, duration: 5400 }],
+        MONDAY,
+        undefined,
+        "2026-11-08"
+      ).longestMinutes
+    ).toBe(90);
+  });
+
   it("sizes the long-run rungs at the recent runs' pace, so 6 km waits for a 50-minute run", () => {
     const pace = 1516 / 2.85;
     const at = (n: number, done: boolean) =>
