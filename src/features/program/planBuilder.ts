@@ -690,10 +690,11 @@ function buildLiftProgram(
         input.existingState?.settings?.loadUnit ?? input.loadUnit
       )
     : fitted;
-  // Template-seeded onboarding takes the preserve branch above. Those rows
-  // historically arrived at 0 kg and therefore never passed through
-  // generateProgram's cold-start seeding. Run the idempotent seeder across
-  // the final shape so both generated and preserved plans are calibrated.
+  // The preserve branch above never reaches generateProgram's cold-start
+  // seeding (templates once started plans that way and arrived at 0 kg;
+  // they no longer start plans, `onboardingPlan.ts`). Run the idempotent
+  // seeder across the final shape so both generated and preserved plans
+  // are calibrated.
   // With no bodyweight, a lift with no load starts from the bar (Lift4 (5));
   // the loads a plan already shows stay.
   const workouts = seedStartingLoads(
