@@ -3238,6 +3238,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const runsReadFor = (weekKey: string): readonly DatedRun[] => {
     const read = input.recentRuns ?? [];
     if (weekKey <= runsReadWeek) return read;
+    // Today's planned runs count as run, unless one was saved today.
+    const doneToday = read.some((run) => run.date === runsReadOn);
     const followed: DatedRun[] = [];
     for (
       let week = runsReadWeek;
@@ -3245,7 +3247,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       week = localWeekKey(addLocalDays(parseLocalDate(week), 7))
     )
       for (const run of heldRunsOf(week))
-        if (run.date && run.date > runsReadOn && run.date < weekKey)
+        if (
+          run.date &&
+          run.date < weekKey &&
+          (run.date > runsReadOn || (run.date === runsReadOn && !doneToday))
+        )
           followed.push(run);
     return [...followed, ...read]
       .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
