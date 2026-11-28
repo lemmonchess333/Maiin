@@ -200,6 +200,7 @@ export interface CompletedSessionData {
   moments?: LiftMomentFacts;
 }
 import { weekendHoldsBackToBacks, type RaceTiming } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import {
   localWeekKey,
@@ -578,33 +579,6 @@ export function useProgram() {
       } else {
         const goal = profile.program?.goal ?? "recomp";
         const weeklyTarget = profile.weeklyWorkoutsTarget ?? 4;
-        // Thread primaryGoal through so the procedural engine reps track
-        // what the user asked for. Pre-W1a this call dropped primaryGoal
-        // entirely and hypertrophy-rep defaults leaked into every goal.
-        const { splitType, workouts } = generateProgram(
-          weeklyTarget,
-          undefined,
-          profile.primaryGoal,
-          loadContextFrom(profile),
-          // Backlog #10 (M6): the week's SHAPE, so back-to-back days aren't
-          // the two that load the same lower back. Read-only — this does not
-          // date-pin lifts (ADR-0002).
-          profile.weekSchedule,
-          toExperience(profile.experience),
-          sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          // Lift4 (11): the person's equipment and injuries, as a plan
-          // built from settings honours them.
-          {
-            equipment: profile.equipment,
-            injuries: profile.injuries,
-            barbellAtHome: profile.barbellAtHome,
-            pullUpBar: profile.pullUpBar,
-          },
-          // Run27 (19): an ultra's back-to-back day, kept as the long
-          // run's is.
-          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal)
-        );
-
         // Generate run schedule only for an active race plan or a starter
         // goal. PR-0b-ii: V2 writers. Free running gets no auto-assigned
         // runDays.
@@ -639,6 +613,36 @@ export function useProgram() {
             plannedFrom: today,
           }));
         }
+
+        // Thread primaryGoal through so the procedural engine reps track
+        // what the user asked for. Pre-W1a this call dropped primaryGoal
+        // entirely and hypertrophy-rep defaults leaked into every goal.
+        const { splitType, workouts } = generateProgram(
+          weeklyTarget,
+          undefined,
+          profile.primaryGoal,
+          loadContextFrom(profile),
+          // Backlog #10 (M6): the week's SHAPE, so back-to-back days aren't
+          // the two that load the same lower back. Read-only — this does not
+          // date-pin lifts (ADR-0002).
+          profile.weekSchedule,
+          toExperience(profile.experience),
+          sessionMinutesFor(profile.liftTimeBudgetMinutes),
+          // Lift4 (11): the person's equipment and injuries, as a plan
+          // built from settings honours them.
+          {
+            equipment: profile.equipment,
+            injuries: profile.injuries,
+            barbellAtHome: profile.barbellAtHome,
+            pullUpBar: profile.pullUpBar,
+          },
+          // Run27 (19): an ultra's back-to-back day, kept as the long
+          // run's is.
+          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+          // The first week's real quality runs, so the lift order keeps
+          // leg work off their eves where it can (Pgm9 STATUS).
+          plannedQualityRunDays(runDays)
+        );
 
         const initial: ProgramState = {
           goal,
@@ -1745,6 +1749,7 @@ export function useProgram() {
             profile?.runMode,
             profile?.raceGoal
           ),
+          qualityRunDays: plannedQualityRunDays(runs?.runDays),
         }
       );
       if (runs) {
@@ -2457,26 +2462,6 @@ export function useProgram() {
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
         const primaryGoal = base?.primaryGoal ?? profile.primaryGoal;
-        const { splitType, workouts } = generateProgram(
-          weeklyTarget,
-          base?.workouts,
-          primaryGoal,
-          loadContextFrom(profile),
-          overrides?.weekSchedule ?? profile.weekSchedule,
-          toExperience(profile.experience),
-          sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          // Lift4 (11): a reset keeps the person's equipment and injuries.
-          {
-            equipment: profile.equipment,
-            injuries: profile.injuries,
-            barbellAtHome: profile.barbellAtHome,
-            pullUpBar: profile.pullUpBar,
-          },
-          // Run27 (19): an ultra's back-to-back day, kept as the long
-          // run's is.
-          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal)
-        );
-
         // Regenerate run schedule. PR-0b-ii: V2 writers. Full regen
         // resets currentWeek to 0 and trusts V2's fresh totalWeeks
         // (caller intent is "rebuild this plan from scratch").
@@ -2565,6 +2550,28 @@ export function useProgram() {
             runPlan = undefined;
           }
         }
+
+        const { splitType, workouts } = generateProgram(
+          weeklyTarget,
+          base?.workouts,
+          primaryGoal,
+          loadContextFrom(profile),
+          overrides?.weekSchedule ?? profile.weekSchedule,
+          toExperience(profile.experience),
+          sessionMinutesFor(profile.liftTimeBudgetMinutes),
+          // Lift4 (11): a reset keeps the person's equipment and injuries.
+          {
+            equipment: profile.equipment,
+            injuries: profile.injuries,
+            barbellAtHome: profile.barbellAtHome,
+            pullUpBar: profile.pullUpBar,
+          },
+          // Run27 (19): an ultra's back-to-back day, kept as the long
+          // run's is.
+          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+          // The rebuilt week's real quality runs (Pgm9 STATUS).
+          plannedQualityRunDays(runDays)
+        );
 
         const newState: ProgramState = {
           goal,
