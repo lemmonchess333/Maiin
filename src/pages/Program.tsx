@@ -302,6 +302,7 @@ function ProgramInner() {
     inFlight,
     linkedDay: urlDay,
     viewingHistory: viewingHistoryIndex !== null,
+    savedWorkouts: recentWorkouts,
   });
   const { todayIndex } = session;
 
