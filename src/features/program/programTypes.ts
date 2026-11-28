@@ -586,10 +586,15 @@ export interface ScheduledRunDay {
 
   /** Explains a shorter generated prescription selected for saved availability. */
   timeLimit?: { minutes: number; originalTemplateId: string };
+  /** A run the plan held short of its own session, which it names: to a
+   *  running starting point confirmed on `confirmedAt` ("experience",
+   *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
+   *  starting point held to the runs done before its week ("runs"), whose
+   *  `confirmedAt` is the day those runs were read. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
-    reason: "experience" | "longest" | "weekly" | "review";
+    reason: "experience" | "longest" | "weekly" | "review" | "runs";
   };
 
   /** Authoritative status enum (v7+). Optional in v1 type because

@@ -214,20 +214,17 @@ export function runningClimb(
       done.longestMinutes ?? 0,
       reported ? baseline.longestRunMinutes : 0
     );
-    // A rung's minutes are an estimate at a pace, so a run within
-    // `DONE_RUNG_SHARE` of them has done it (a 10 km run in 60.5 minutes
-    // has done a rung planned at 60.8), and a long run's rung is done by
-    // its distance too, however quickly it was run.
-    let doneRung = -1;
-    rungs.forEach((rung, i) => {
-      if (
-        rung.minutes * DONE_RUNG_SHARE <= longestDone ||
-        rung.km * DONE_RUNG_SHARE <= (done.longestKm ?? 0)
-      )
-        doneRung = i;
-    });
-    const step = done.lastWeekDone ? 1 : 0;
-    longSteps = Math.min(steps, Math.max(0, doneRung + step - start));
+    // The rung the runs done have reached (`doneRungOf`), and the one
+    // climb rule (`climbFromDone`) from it.
+    const doneRung = doneRungOf(rungs, longestDone, done.longestKm ?? 0);
+    longSteps =
+      climbFromDone({
+        planned: start + steps,
+        floor: start,
+        done: doneRung,
+        step: 1,
+        lastWeekDone: done.lastWeekDone,
+      }) - start;
     // The rest of the week the same way: a step above the most a week of
     // the four ran besides its longest run, and held there after a missed
     // week.
@@ -235,16 +232,68 @@ export function runningClimb(
       done.otherMinutes ?? 0,
       reported ? baseline.weeklyMinutes - baseline.longestRunMinutes : 0
     );
-    otherMinutes = Math.min(
-      otherMinutes,
-      Math.max(startOther, otherDone + CLIMB_OTHER_RUNS_MINUTES * step)
-    );
+    otherMinutes = climbFromDone({
+      planned: otherMinutes,
+      floor: startOther,
+      done: otherDone,
+      step: CLIMB_OTHER_RUNS_MINUTES,
+      lastWeekDone: done.lastWeekDone,
+    });
   }
   return {
     longestMinutes:
       rungs[Math.min(rungs.length - 1, start + longSteps)].minutes,
     otherMinutes,
   };
+}
+
+/**
+ * Eng1 call 13 (owner, 28 November 2026): the one climb rule every plan's
+ * long run keeps, race block or rolling, with a starting point or without
+ * one, and a starting point's other runs with it. A week comes `step` past
+ * the most that was done (`done`) after a week that was done, and holds
+ * there after one that wasn't; never under `floor`, where the plan opens,
+ * and never past `planned`, where the plan's own climb has reached by the
+ * week. That climb is the plan's top rate: a rung a week in a race block
+ * (`rampLongTierId`), a rung every `RollingSpec.weeksPerLongRung` build
+ * weeks in a rolling plan, and it is this rule with every week done, so the
+ * weeks ahead, not yet run, are shown by it. A `planned` under `floor` (a
+ * step-back, taper or return week) stands: the rule only ever holds a week
+ * back. Run23's rule, with Run23 STATUS 2026-11-02's reading of what was
+ * done; a Tropos heuristic in the RUN-EV-06 register.
+ */
+export function climbFromDone(input: {
+  planned: number;
+  floor: number;
+  done: number;
+  step: number;
+  lastWeekDone: boolean;
+}): number {
+  const { planned, floor, done, step, lastWeekDone } = input;
+  return Math.min(planned, Math.max(floor, done + (lastWeekDone ? step : 0)));
+}
+
+/**
+ * The highest rung of a ladder the runs done have reached (-1 for none): a
+ * run within `DONE_RUNG_SHARE` of a rung's minutes has done it, as a rung's
+ * minutes are an estimate at a pace (a 10 km run in 60.5 minutes has done
+ * a rung planned at 60.8), and a long run's rung is done by its distance
+ * too, however quickly it was run.
+ */
+export function doneRungOf(
+  rungs: readonly { minutes: number; km: number }[],
+  longestMinutes: number,
+  longestKm: number
+): number {
+  let doneRung = -1;
+  rungs.forEach((rung, i) => {
+    if (
+      rung.minutes * DONE_RUNG_SHARE <= longestMinutes ||
+      rung.km * DONE_RUNG_SHARE <= longestKm
+    )
+      doneRung = i;
+  });
+  return doneRung;
 }
 
 /** How long the starting point's own running counts as done: the climb's
