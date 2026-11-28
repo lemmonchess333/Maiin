@@ -432,8 +432,13 @@ function legSets(day: WorkoutDay): number {
  * neither moves for it. A Tropos heuristic, in the leg-set units the eves
  * are weighed in.
  */
-function backToBackCost(a: WorkoutDay, b: WorkoutDay): number {
-  return posteriorChainOverlap(a, b) + Math.min(legSets(a), legSets(b));
+function backToBackCost(
+  a: WorkoutDay,
+  b: WorkoutDay,
+  legsA = legSets(a),
+  legsB = legSets(b)
+): number {
+  return posteriorChainOverlap(a, b) + Math.min(legsA, legsB);
 }
 
 /**
@@ -557,21 +562,28 @@ export function orderForAdjacency(
   )
     return workouts;
 
+  // Each session's leg sets and each pair's back-to-back cost, worked out
+  // once: the search below scores up to 720 orders.
+  const legsOf = workouts.map(legSets);
+  const seams = new Map<number, number>();
+  const seam = (a: number, b: number) => {
+    const key = a * n + b;
+    let c = seams.get(key);
+    if (c === undefined) {
+      c = backToBackCost(workouts[a], workouts[b], legsOf[a], legsOf[b]);
+      seams.set(key, c);
+    }
+    return c;
+  };
   const cost = (order: number[]) => {
     let total = 0;
-    for (const eve of eves) total += legSets(workouts[order[eve]]);
-    for (const qEve of qualityEves)
-      total += legSets(workouts[order[qEve]]) * 0.5;
+    for (const eve of eves) total += legsOf[order[eve]];
+    for (const qEve of qualityEves) total += legsOf[order[qEve]] * 0.5;
     for (let i = 0; i + 1 < order.length; i += 1) {
       if (!adjacency[i]) continue; // only back-to-back seams are penalised
-      total += backToBackCost(workouts[order[i]], workouts[order[i + 1]]);
+      total += seam(order[i], order[i + 1]);
     }
-    if (wrapAdjacent) {
-      total += backToBackCost(
-        workouts[order[order.length - 1]],
-        workouts[order[0]]
-      );
-    }
+    if (wrapAdjacent) total += seam(order[order.length - 1], order[0]);
     return total;
   };
 
