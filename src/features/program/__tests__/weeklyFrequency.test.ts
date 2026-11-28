@@ -75,9 +75,9 @@ describe("daysPerMuscle — the days a week each muscle is worked on", () => {
   });
 });
 
-const curl = () => ex("db-curl", "elbow_flexion", { isAccessory: true });
+const curl = () => ex("db-curl", "arms_biceps", { isAccessory: true });
 const pushdown = () =>
-  ex("rope-tricep-pushdown", "elbow_extension", { isAccessory: true });
+  ex("rope-tricep-pushdown", "arms_triceps", { isAccessory: true });
 
 describe("frequencyAdditions — big muscles twice, small ones once (Eng1 call 5)", () => {
   it("names the small muscles as the call does: calves, side delts, abs and arms", () => {
