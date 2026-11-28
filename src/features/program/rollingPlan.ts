@@ -44,6 +44,18 @@ export function isRollingGoal(value: unknown): value is RollingGoal {
   );
 }
 
+/**
+ * Eng1 call 18 (owner, 28 November 2026): the plan with no race date for a
+ * race picked with no date, until a date is set: the race's distance, Build
+ * to 5K or Build to 10K. A half, a marathon and an ultra build to 10K, the
+ * longest goal there is: its 12 km long run is under every longer race's
+ * own base (`RACE_BASE_LONG_KM`), so the race plan the date brings starts
+ * at or above it. A Tropos decision.
+ */
+export function rollingGoalForRace(distance: string): RollingGoal {
+  return distance === "5k" ? "build_5k" : "build_10k";
+}
+
 /** Each goal's name, as setup, the run plan editor and Train say it. */
 export const ROLLING_GOAL_NAMES: Record<RollingGoal, string> = {
   keep_fit: "Keep fit",

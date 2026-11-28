@@ -2,6 +2,7 @@ import type { RunTimeLimits } from "@/features/program/runTimeLimits";
 import type { RunFitnessInput } from "./runPaces";
 import { buildPlan } from "@/features/program/planBuilder";
 import { newRunnerUntil } from "@/features/program/newRunner";
+import { rollingGoalForRace } from "@/features/program/rollingPlan";
 import type { Goal } from "@/features/program/programTypes";
 import {
   HEALTH_CONSENT_STEP,
@@ -62,10 +63,13 @@ export function buildOnboardingPlan(
     ),
   });
   // Run24 (3): free running may hold a plan with no race date; someone who
-  // does not run has none.
+  // does not run has none. Eng1 call 18: a race picked with no date (or
+  // one already past) gets its distance's, until a date is set.
   const rollingGoal =
     runMode === "freeform" && draft.runFrequency !== "none"
-      ? (draft.rollingGoal ?? null)
+      ? draft.runMode === "race_prep"
+        ? rollingGoalForRace(draft.raceDistance)
+        : (draft.rollingGoal ?? null)
       : null;
   // A race plan, and a plan with no race date, need at least two run days
   // a week (Pgm7 A7); the starter goal takes two or three (Run9).
