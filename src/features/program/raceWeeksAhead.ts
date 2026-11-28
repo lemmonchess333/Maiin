@@ -66,7 +66,8 @@ export const MAX_WEEKS_AHEAD = 104;
 export interface OutlineRun {
   templateId: string;
   /** As Train names it (`runSessionName`, Run21 (2)): "Long 15K", "Long
-   *  20K with race pace", "20 Min Tempo at race pace", "Marathon Race". */
+   *  20K with marathon pace", "20 Min Tempo at race pace", "Marathon
+   *  Race". */
   name: string;
 }
 

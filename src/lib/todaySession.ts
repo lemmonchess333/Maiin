@@ -217,7 +217,7 @@ export interface TodayRun {
   /** A long run that finishes at race pace, which its name says
    *  (Run21 (2), `racePaceWorkFor`). Absent reads as none. */
   racePace?: RacePaceWork | null;
-  /** Its name as its card names it ("Easy 30", "Long 15K with race pace"),
+  /** Its name as its card names it ("Easy 30", "20 Min Tempo at race pace"),
    *  or null with no planned run. Absent reads as unnamed. */
   name?: string | null;
   /** A run is under way: the card offers Resume in Start's place. Absent
