@@ -42,7 +42,7 @@ export default function RunIntensitySplitCard({
         </span>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Measured by heart rate, or by pace against your easy pace.
+        Measured by heart rate, or by pace against your tempo pace.
         {split.unmeasuredRuns > 0 && (
           <>
             {" "}

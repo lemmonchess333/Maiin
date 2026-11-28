@@ -691,12 +691,14 @@ export default function History() {
   });
   const { profile } = useAuth();
   /* The range's run minutes, easy and hard, measured from each run's
-     heart rate or its kilometres against the runner's easy pace, with no
+     heart rate or its kilometres against the runner's tempo pace, with no
      verdict (owner, 28 November). It was an 80/20 card. */
-  const easyFastestPace = paceTableFromFitness(profile?.runFitness)?.easy[0];
+  const tempoSlowestPace = paceTableFromFitness(profile?.runFitness)
+    ?.threshold[1];
   const intensitySplit = useMemo(
-    () => runIntensitySplit(runs, { easyFastestPace: easyFastestPace ?? null }),
-    [runs, easyFastestPace]
+    () =>
+      runIntensitySplit(runs, { tempoSlowestPace: tempoSlowestPace ?? null }),
+    [runs, tempoSlowestPace]
   );
   /* This week as Home and the finish screens count it, read once: the
      lifts and runs the plan holds now (`trainingWeek`; grill Q14, one
