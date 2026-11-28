@@ -62,7 +62,7 @@ import {
   rescaleForSwap,
 } from "./variationBank";
 import { allowsComplexity, type Experience } from "./experienceModel";
-import { longRunDaysOf, qualityRunDaysOf } from "./runPlacement";
+import { longRunDaysOf } from "./runPlacement";
 
 /** Patterns whose systemic cost is capped independently of muscle volume. */
 export const EXPENSIVE_PATTERNS: ReadonlySet<MovementCategory> = new Set([
@@ -445,16 +445,20 @@ export function sessionsBeforeLongRuns(
 }
 
 /**
- * Which lift sessions fall the day before a quality run (tempo / intervals),
- * excluding any index already counted by `sessionsBeforeLongRuns` so long
- * runs keep priority.
+ * Which sessions, by their place in the week's order, fall the day before
+ * one of the week's real quality runs (`plannedQualityRunDays`: the
+ * scheduler's own tempo and interval days), leaving out any already counted
+ * as the day before a long run, which keeps its full weight. None when the
+ * week holds no quality run, or no lift the day before one.
  */
 export function sessionsBeforeQualityRuns(
   schedule: ReadonlyArray<{ day: number; type: string }> | undefined | null,
   sessionCount: number,
+  qualityRunDays: readonly number[] | undefined,
   backToBacks = false
 ): number[] {
   if (!schedule || schedule.length === 0) return [];
+  if (!qualityRunDays || qualityRunDays.length === 0) return [];
   const longEves = new Set(
     sessionsBeforeLongRuns(schedule, sessionCount, backToBacks)
   );
@@ -463,7 +467,7 @@ export function sessionsBeforeQualityRuns(
     .map((d) => weekPosition(d.day))
     .sort((a, b) => a - b)
     .slice(0, sessionCount);
-  return qualityRunDaysOf(schedule, backToBacks)
+  return [...new Set(qualityRunDays)]
     .map((day) => liftDays.indexOf((weekPosition(day) + 6) % 7))
     .filter((at) => at >= 0 && !longEves.has(at));
 }
@@ -486,6 +490,12 @@ export function sessionsBeforeQualityRuns(
  * keeps its order, and a clash they make themselves is the note, as Lift4
  * (10) locked.
  *
+ * The day before one of the week's real quality runs (`qualityRunDays`,
+ * read off the run plan's own sessions) is weighed the same way at half
+ * weight, so where a lift day without leg work can go there, it does; the
+ * long run keeps the full weight (a Tropos heuristic, from the same
+ * day-after evidence: running-evidence finding 8, Doma 2013 and 2019).
+ *
  * Returns the input untouched when there is nothing to do — no back-to-back
  * pairs (the Mon/Wed/Fri case) and no lift the day before the long run, a
  * single session, or no ordering that improves on the one the builders
@@ -501,7 +511,13 @@ export function orderForAdjacency(
   workouts: WorkoutDay[],
   schedule: ReadonlyArray<{ day: number; type: string }> | undefined | null,
   backToBacks = false,
-  options?: { pinFirst?: boolean; runEvesOnly?: boolean }
+  options?: {
+    pinFirst?: boolean;
+    runEvesOnly?: boolean;
+    /** The weekdays of the week's real quality runs
+     *  (`plannedQualityRunDays`); absent or empty, none is weighed. */
+    qualityRunDays?: readonly number[];
+  }
 ): WorkoutDay[] {
   const n = workouts.length;
   if (n < 2 || n > 6) return workouts; // nothing to permute
@@ -512,7 +528,12 @@ export function orderForAdjacency(
   const wrapAdjacent =
     !runEvesOnly && n >= 3 && weekWrapsBackToBack(schedule, n);
   const eves = sessionsBeforeLongRuns(schedule, n, backToBacks);
-  const qualityEves = sessionsBeforeQualityRuns(schedule, n, backToBacks);
+  const qualityEves = sessionsBeforeQualityRuns(
+    schedule,
+    n,
+    options?.qualityRunDays,
+    backToBacks
+  );
   if (
     !adjacency.some(Boolean) &&
     !wrapAdjacent &&
