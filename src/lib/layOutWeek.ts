@@ -121,7 +121,7 @@ import {
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { legSets } from "@/features/program/overlapModel";
+import { legSets } from "@/features/program/legSets";
 import { isLongScheduledRun } from "./runSpacing";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
 import {

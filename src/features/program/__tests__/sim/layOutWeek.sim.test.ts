@@ -40,7 +40,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { legSets } from "@/features/program/overlapModel";
+import { legSets } from "@/features/program/legSets";
 import { isLongScheduledRun } from "@/lib/runSpacing";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";

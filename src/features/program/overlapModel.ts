@@ -63,6 +63,7 @@ import {
 } from "./variationBank";
 import { allowsComplexity, type Experience } from "./experienceModel";
 import { longRunDaysOf } from "./runPlacement";
+import { legSets } from "./legSets";
 
 /** Patterns whose systemic cost is capped independently of muscle volume. */
 export const EXPENSIVE_PATTERNS: ReadonlySet<MovementCategory> = new Set([
@@ -405,21 +406,6 @@ export function posteriorChainOverlap(a: WorkoutDay, b: WorkoutDay): number {
   let total = 0;
   for (const [muscle, sets] of va) total += Math.min(sets, vb.get(muscle) ?? 0);
   return total;
-}
-
-/** The lower body's direct and indirect sets in a session (Lift13): the
- *  weight a leg day carries wherever a run follows it, in the order search
- *  and the week's layout (`layOutWeek`, Eng1 call 3). */
-const LEGS: ReadonlySet<CanonicalMuscle> = new Set([
-  "Quads",
-  "Hamstrings",
-  "Glutes",
-] as CanonicalMuscle[]);
-
-export function legSets(day: WorkoutDay): number {
-  return weeklyVolumeByMuscle([day])
-    .filter((v) => LEGS.has(v.muscle))
-    .reduce((sum, v) => sum + v.sets, 0);
 }
 
 /**
