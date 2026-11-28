@@ -8,7 +8,7 @@ import {
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import { isScheduledRaceRunDay } from "@/lib/workoutTemplates";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
-import { profileNewRunnerUntil } from "./newRunner";
+import { planNewRunnerUntil } from "./newRunner";
 import { starterRunSlots } from "./starterPlan";
 
 function validDate(value: unknown): value is string {
@@ -23,7 +23,7 @@ function isBeginnerBlock(state: ProgramState, profile: UserProfile): boolean {
   const plan = state.runPlan;
   if (plan?.mode === "starter") return true;
   if (plan?.mode !== "race_prep") return false;
-  const until = profileNewRunnerUntil(profile);
+  const until = planNewRunnerUntil(profile, plan);
   if (!until) return false;
   const target = plan.raceGoal?.targetDate;
   if (

@@ -49,7 +49,11 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { HARD_RUN_TYPES } from "./programTypes";
-import { beginnerQualityWeek, newRunnerTemplate } from "./newRunner";
+import {
+  beginnerQualityWeek,
+  newRunnerTemplate,
+  runWalkProgressFor,
+} from "./newRunner";
 import { starterRunSlots, starterTemplateId } from "./starterPlan";
 import {
   backToBackDayOf,
@@ -1819,6 +1823,27 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /** This week's index in the race block: negative in the rolling base
    *  before it, and in the lead-in. */
   const startIndex = planStart - preBlock;
+  const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
+  /* Eng1 call 14 (Run20 (5) changed): a new runner's run-walk ladder moves
+     on the weeks they do, as the starter goal's does: the block keeps where
+     it stands (`RaceBlockInputs.runWalk`), each rebuild weighs the weeks
+     done since by the runs read, and a week not done holds its stage, so
+     the first weeks end later (`runWalkProgressFor`). A fresh block begins
+     it at the calendar's day; a carry the block ignores, as its other
+     inputs. */
+  const runWalk = runWalkProgressFor({
+    stored:
+      carriedBlock && isRaceBlockInputs(input.blockInputs)
+        ? input.blockInputs.runWalk
+        : undefined,
+    calendarUntil: input.newRunnerUntil,
+    weekKey: thisWeekKey,
+    runsReadOn,
+    runs: input.recentRuns ?? null,
+  });
+  /** The day a new runner's first weeks end, as the weeks done have moved
+   *  it. */
+  const newRunnerUntil = runWalk?.until ?? null;
 
   // Both of these describe the BLOCK, not the days left. Deriving them from
   // weeks-remaining meant every plan became "compressed" in its final weeks —
@@ -1852,17 +1877,17 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      block's earlier weeks too, so a ladder starts at its first rung when the
      six weeks are over (Run20 (4)). */
   const isNewRunnerWeek = (blockWeek: number) =>
-    !!input.newRunnerUntil &&
+    !!newRunnerUntil &&
     localDateString(addLocalDays(weekStartDate, (blockWeek - startIndex) * 7)) <
-      input.newRunnerUntil;
+      newRunnerUntil;
   // A block begun as a beginner keeps its spaced schedule throughout.
   // Lifting the cap automatically after six calendar weeks would create a
   // new 3-to-6-day frequency jump without evidence of readiness. The block
   // origin survives weekly regeneration through planTotalWeeks.
   const beginnerBlock =
-    !!input.newRunnerUntil &&
+    !!newRunnerUntil &&
     localDateString(addLocalDays(weekStartDate, -Math.max(0, planStart) * 7)) <
-      input.newRunnerUntil;
+      newRunnerUntil;
   /** Run24 (5): a runner whose starting point says they run regularly. */
   const regularRunner =
     isRunningBaseline(input.runningBaseline) &&
@@ -1876,7 +1901,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      left the window. A confirmed benchmark is the runner's own, read from
      the profile, and sizes the block while it stands. A carry the block
      ignores (above) starts it afresh, its inputs too. */
-  const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
   const kept =
     carriedBlock && isRaceBlockInputs(input.blockInputs)
       ? input.blockInputs
@@ -1955,6 +1979,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       ...(beginnerQualityFrom !== null
         ? { qualityFrom: beginnerQualityFrom }
         : {}),
+      ...(runWalk ? { runWalk } : {}),
     };
   };
 
@@ -3300,7 +3325,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           : newRunnerTemplate(
               row.templateId,
               row.weekKey ?? "",
-              input.newRunnerUntil,
+              newRunnerUntil,
               input.easyPaceSPerKm
             );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
