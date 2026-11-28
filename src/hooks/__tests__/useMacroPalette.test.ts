@@ -38,11 +38,12 @@ describe("useMacroPalette — light mode (default)", () => {
     expect(result.current.text.nutrition).toBe(MACROS_TEXT_LIGHT.nutrition);
   });
 
-  it("accent track uses the light fills for protein and fat (DS10 call 3)", () => {
-    // The dark theme's protein and fat are under 3:1 on white.
+  it("accent track uses the light fills for the macros (DS10 call 3)", () => {
+    // The dark theme's protein and fat are under 3:1 on white, and its
+    // calmer wheat carbs (28 November 2026) under 1.5:1.
     const { result } = renderHook(() => useMacroPalette());
     expect(result.current.accent.protein).toBe(MACROS_LIGHT.protein);
-    expect(result.current.accent.carbs).toBe(THEME.macros.carbs);
+    expect(result.current.accent.carbs).toBe(MACROS_LIGHT.carbs);
     expect(result.current.accent.fat).toBe(MACROS_LIGHT.fat);
     expect(result.current.accent.nutrition).toBe(THEME.semantic.nutrition);
   });
@@ -55,6 +56,7 @@ describe("useMacroPalette — dark mode", () => {
     expect(result.current.text.fat).toBe("hsl(var(--foreground))");
     expect(result.current.text.nutrition).toBe(THEME.semantic.nutrition);
     expect(result.current.accent.fat).toBe(THEME.macros.fat);
+    expect(result.current.accent.carbs).toBe(THEME.macros.carbs);
   });
 });
 

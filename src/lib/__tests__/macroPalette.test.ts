@@ -5,6 +5,12 @@
  * severity 100 from the colours it is told apart from by colour alone
  * (the ring, carbs and the other macro, side by side in the meal's bar
  * and Progress's donut). Each is a 3:1 fill on its theme's card.
+ *
+ * Calmer since the owner's call of 28 November 2026: each macro is less
+ * colourful than the food ring it sits beside (OKLCH chroma), so the ring
+ * leads Food and the three step down. Dark's carbs left yellow-500 for a
+ * wheat and joins the measured set, which yellow-500 could not (12 from
+ * the ring at deutan 100). Light keeps yellow-500, named below.
  */
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -19,21 +25,24 @@ vi.mock("@/hooks/useIsDarkTheme", () => ({
   useIsDarkTheme: () => themeIs.dark,
 }));
 import { nutritionRows } from "@/components/analytics/trendRows";
-import { distance, contrast } from "@/test/colourVision";
+import { distance, contrast, oklchChroma } from "@/test/colourVision";
 
 const SCREENS = {
   dark: {
     card: "#17171B",
-    macros: { protein: THEME.macros.protein, fat: THEME.macros.fat },
+    macros: {
+      protein: THEME.macros.protein,
+      carbs: THEME.macros.carbs,
+      fat: THEME.macros.fat,
+    },
     meets: {
       ring: THEME.semantic.nutrition,
-      carbs: THEME.macros.carbs,
       running: THEME.running,
       water: THEME.teal,
       "water token": "#69A6BF",
       lifting: THEME.lifting,
     },
-    alone: ["ring", "carbs"],
+    alone: ["ring"],
   },
   light: {
     card: "#FFFFFF",
@@ -41,7 +50,7 @@ const SCREENS = {
     meets: {
       ring: THEME.semantic.nutrition,
       "ring's deep step": THEME.calorieRing.deep,
-      carbs: THEME.macros.carbs,
+      carbs: MACROS_LIGHT.carbs,
       "carbs text": MACROS_TEXT_LIGHT.carbs,
       running: THEME.running,
       water: THEME.teal,
@@ -80,6 +89,33 @@ describe.each(Object.entries(SCREENS))("the macros in %s", (_theme, s) => {
 
   it.each(macros)("%s is a 3:1 fill on the card", (_m, c) => {
     expect(contrast(c, s.card)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("a calmer macro set (owner, 28 November 2026)", () => {
+  const ring = oklchChroma(THEME.semantic.nutrition);
+
+  it.each(Object.entries(SCREENS.dark.macros))(
+    "dark %s is less colourful than the food ring",
+    (_m, c) => {
+      expect(oklchChroma(c)).toBeLessThan(ring);
+    }
+  );
+
+  it.each([
+    ["protein", MACROS_LIGHT.protein],
+    ["fat", MACROS_LIGHT.fat],
+  ])("light %s is less colourful than the food ring", (_m, c) => {
+    expect(oklchChroma(c)).toBeLessThan(ring);
+  });
+
+  it("light carbs stays yellow-500: no calmer yellow keeps the ring 20 away and 1.9:1 on white", () => {
+    expect(MACROS_LIGHT.carbs).toBe("#EAB308");
+  });
+
+  it("the three dark macros are within 0.01 of each other, so none leads", () => {
+    const cs = Object.values(SCREENS.dark.macros).map(oklchChroma);
+    expect(Math.max(...cs) - Math.min(...cs)).toBeLessThan(0.01);
   });
 });
 
