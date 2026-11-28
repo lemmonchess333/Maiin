@@ -217,8 +217,6 @@ export interface LiftingPageFigures {
   muscleWeeks: number;
   /** Sets a week per muscle against the bands for the person's focus. */
   muscles: MuscleWeekVolume[];
-  /** Same tally with synergists weighted at 0.5× (optional view toggle). */
-  musclesFractional: MuscleWeekVolume[];
   /** The usual week's kilograms, which the volume bars stand against. */
   averageKg: number | null;
 }
@@ -260,12 +258,6 @@ export function liftingPageFigures(
       weekKeys,
       primaryGoal,
       targets,
-    }),
-    musclesFractional: performedWeeklyVolume(completedWorkouts, {
-      weekKeys,
-      primaryGoal,
-      targets,
-      secondaryWeight: 0.5,
     }),
     averageKg: usualBinAmount(bins, (b) => b.volumeKg, {
       sinceKey,

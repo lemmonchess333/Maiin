@@ -101,14 +101,16 @@ describe("HybridLoadCard", () => {
     expect(screen.getAllByText("Fitness").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Fatigue").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Form")).toBeInTheDocument();
-    expect(screen.getByText(/Race day/)).toBeInTheDocument();
+    // Owner, 28 November: no projected form for race day. The forecast
+    // stays; no line turns form into a prediction (owner-answers A2).
+    expect(screen.queryByText(/Race day/)).toBeNull();
+    expect(screen.queryByText(/projected form/i)).toBeNull();
     expect(
       screen.getByText(/Combined lifting and running/)
     ).toBeInTheDocument();
 
     const toggle = screen.getByRole("button", { name: "Hide forecast" });
     fireEvent.click(toggle);
-    expect(screen.queryByText(/Race day/)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Show forecast" })
     ).toBeInTheDocument();

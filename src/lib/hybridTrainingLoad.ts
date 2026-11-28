@@ -47,14 +47,6 @@ export interface HybridLoadPoint {
   projected?: boolean;
 }
 
-export interface HybridRaceProjection {
-  date: string;
-  fitness: number;
-  fatigue: number;
-  form: number;
-  status: Exclude<HybridFormStatus, "insufficient">;
-}
-
 export interface HybridTrainingLoadResult {
   status: HybridFormStatus;
   /** 42-day warmup-normalized EWMA combined daily load (Fitness / CTL), 1 decimal. */
@@ -73,8 +65,6 @@ export interface HybridTrainingLoadResult {
   series: HybridLoadPoint[];
   /** Projected upcoming days from planned schedule / race taper (empty if no plan). */
   projectedSeries: HybridLoadPoint[];
-  /** Projected race-day readiness when an upcoming race sits within 21 days. */
-  raceDayProjection: HybridRaceProjection | null;
 }
 
 export interface ComputeHybridTrainingLoadInput {
@@ -109,7 +99,6 @@ const EMPTY_RESULT: HybridTrainingLoadResult = {
   hasRun: false,
   series: [],
   projectedSeries: [],
-  raceDayProjection: null,
 };
 
 function round1(value: number): number {
@@ -400,7 +389,6 @@ export function computeHybridTrainingLoad({
   // Project planned workouts & runs (including race taper) forward from today.
   const upcoming = buildUpcomingPlanLoads(programState, anchor, todayKey);
   const projectedSeries: HybridLoadPoint[] = [];
-  let raceDayProjection: HybridRaceProjection | null = null;
   let projRawCtl = rawCtl;
   let projRawAtl = rawAtl;
   let projAge = HYBRID_LOAD_WINDOW_DAYS - firstActiveIndex;
@@ -422,15 +410,6 @@ export function computeHybridTrainingLoad({
       projected: true,
     };
     projectedSeries.push(point);
-    if (upcoming.raceDateKey && day.date === upcoming.raceDateKey) {
-      raceDayProjection = {
-        date: day.date,
-        fitness: point.fitness,
-        fatigue: point.fatigue,
-        form: point.form,
-        status: classifyForm(point.form),
-      };
-    }
   }
 
   return {
@@ -444,6 +423,5 @@ export function computeHybridTrainingLoad({
     hasRun,
     series,
     projectedSeries,
-    raceDayProjection,
   };
 }

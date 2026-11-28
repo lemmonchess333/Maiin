@@ -92,7 +92,10 @@ import {
   volumeChange,
 } from "@/lib/periodSummary";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
-import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
+import {
+  paceTableFromFitness,
+  predictedRaceTimesFromFitness,
+} from "@/lib/runPaces";
 import FoodAverages from "@/components/analytics/FoodAverages";
 import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
@@ -101,6 +104,7 @@ import AnalyticsGoDeeper, {
   type AnalyticsPage,
 } from "@/components/analytics/AnalyticsGoDeeper";
 import RacePredictionsCard from "@/components/analytics/RacePredictionsCard";
+import RunIntensitySplitCard from "@/components/analytics/RunIntensitySplitCard";
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -160,7 +164,7 @@ import {
 } from "@/lib/muscleRecovery";
 
 import { Card } from "@/components/ui/Card";
-import { computePolarizedSplit } from "@/lib/polarizedSplit";
+import { runIntensitySplit } from "@/lib/runIntensitySplit";
 import { computeTrainingMonotony } from "@/lib/trainingMonotony";
 
 const MuscleHeatMap = lazyRetry(
@@ -654,7 +658,6 @@ export default function History() {
     refreshRangeRuns();
     refreshTrainingRuns();
   }, [refreshRangeRuns, refreshTrainingRuns]);
-  const polarizedSplit = useMemo(() => computePolarizedSplit(runs), [runs]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
   const { workouts, loading: workoutsLoading } = useWorkouts({
     coverage: "complete",
@@ -687,6 +690,14 @@ export default function History() {
     error: mealsError,
   });
   const { profile } = useAuth();
+  /* The range's run minutes, easy and hard, measured from each run's
+     heart rate or its kilometres against the runner's easy pace, with no
+     verdict (owner, 28 November). It was an 80/20 card. */
+  const easyFastestPace = paceTableFromFitness(profile?.runFitness)?.easy[0];
+  const intensitySplit = useMemo(
+    () => runIntensitySplit(runs, { easyFastestPace: easyFastestPace ?? null }),
+    [runs, easyFastestPace]
+  );
   /* This week as Home and the finish screens count it, read once: the
      lifts and runs the plan holds now (`trainingWeek`; grill Q14, one
      module for every weekly count). */
@@ -1665,33 +1676,11 @@ export default function History() {
                         }
                       />
                     </SectionErrorBoundary>
-                    {polarizedSplit.status !== "insufficient" && (
-                      <div className="border-t border-border pt-4 space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-sm">
-                          <span className="font-medium text-foreground">
-                            Intensity balance (80/20)
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {polarizedSplit.status === "polarized"
-                              ? "On target for 80/20"
-                              : polarizedSplit.status === "too_hard"
-                                ? "High-intensity share is high"
-                                : "All easy aerobic volume"}
-                          </span>
-                        </div>
-                        <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full bg-primary transition-all"
-                            style={{
-                              width: `${polarizedSplit.lowIntensityPct}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
-                          <span>Easy {polarizedSplit.lowIntensityPct}%</span>
-                          <span>Hard {polarizedSplit.highIntensityPct}%</span>
-                        </div>
-                      </div>
+                    {intensitySplit.measuredRuns > 0 && (
+                      <RunIntensitySplitCard
+                        split={intensitySplit}
+                        rangeLabel={rollingRangeLabel(timeRange)}
+                      />
                     )}
                     <SectionErrorBoundary sectionName="fastest-kilometres">
                       <FastestKilometresCard
@@ -1788,7 +1777,6 @@ export default function History() {
                     <SectionErrorBoundary sectionName="muscle-volume">
                       <MuscleVolumeCard
                         rows={liftingInsight.muscles}
-                        fractionalRows={liftingInsight.musclesFractional}
                         weeks={liftingInsight.muscleWeeks}
                         focus={focusLabel(liftGoal ?? "general")}
                       />

@@ -14,11 +14,6 @@ import {
   benchmarkEffortOf,
   HILLY_BENCHMARK_GAIN_PER_KM,
 } from "@/lib/benchmarkEfforts";
-import {
-  judgementCreditsFor,
-  weeklyVolumeByJudgementMuscle,
-} from "@/features/program/volumeModel";
-import { performedWeeklyVolume } from "@/lib/performedVolume";
 import type { WorkoutDay } from "@/features/program/programTypes";
 
 function makeWorkoutDay(
@@ -204,55 +199,5 @@ describe("hill-protected VDOT benchmarks", () => {
     expect(heatHoldsBenchmark({ effort: hillyEffort, vdot: 45 }, 42)).toBe(
       false
     );
-  });
-});
-
-describe("fractional (0.5×) synergist volume counting", () => {
-  it("keeps ADR-0010 1:1 default and halves secondary muscle credits at 0.5×", () => {
-    const bench = {
-      exerciseId: "bench-press",
-      movementCategory: "horizontal_push" as const,
-    };
-    const fullCredits = judgementCreditsFor(bench)!;
-    const fractionalCredits = judgementCreditsFor(bench, 0.5)!;
-
-    expect(fullCredits.get("Chest")).toBe(1);
-    expect(fullCredits.get("Triceps")).toBe(1);
-    expect(fractionalCredits.get("Chest")).toBe(1);
-    expect(fractionalCredits.get("Triceps")).toBe(0.5);
-
-    const day = [{ exercises: [{ ...bench, sets: 4 }] }];
-    const fullVol = weeklyVolumeByJudgementMuscle(day);
-    const fracVol = weeklyVolumeByJudgementMuscle(day, 0.5);
-    expect(fullVol.find((r) => r.muscle === "Triceps")?.sets).toBe(4);
-    expect(fracVol.find((r) => r.muscle === "Triceps")?.sets).toBe(2);
-  });
-
-  it("propagates secondaryWeight through performedWeeklyVolume", () => {
-    const workouts = [
-      {
-        date: "2026-11-16",
-        exercises: [
-          {
-            exerciseId: "bench-press",
-            exerciseName: "Bench Press",
-            sets: [{ reps: 8 }, { reps: 8 }, { reps: 8 }, { reps: 8 }],
-          },
-        ],
-      },
-    ];
-    const opts = {
-      weekKeys: ["2026-11-16"],
-      primaryGoal: "hypertrophy",
-    };
-    const full = performedWeeklyVolume(workouts, opts);
-    const frac = performedWeeklyVolume(workouts, {
-      ...opts,
-      secondaryWeight: 0.5,
-    });
-    expect(full.find((r) => r.muscle === "Chest")?.setsPerWeek).toBe(4);
-    expect(full.find((r) => r.muscle === "Triceps")?.setsPerWeek).toBe(4);
-    expect(frac.find((r) => r.muscle === "Chest")?.setsPerWeek).toBe(4);
-    expect(frac.find((r) => r.muscle === "Triceps")?.setsPerWeek).toBe(2);
   });
 });

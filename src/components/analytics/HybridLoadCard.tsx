@@ -354,17 +354,6 @@ export default function HybridLoadCard({
         </div>
       )}
 
-      {load.raceDayProjection && showProjection && (
-        <p className="text-xs leading-relaxed text-foreground">
-          Race day ({shortDateTick(load.raceDayProjection.date)}): projected
-          form{" "}
-          <span className="font-mono tabular-nums font-medium">
-            {formatSigned(load.raceDayProjection.form)}
-          </span>{" "}
-          ({STATUS_LABELS[load.raceDayProjection.status].toLowerCase()}).
-        </p>
-      )}
-
       <p className="text-xs leading-relaxed text-muted-foreground">
         {trendLead === "steady" ? (
           <>
