@@ -403,7 +403,7 @@ describe("what do you have? (Lift4 (11))", () => {
   });
 });
 
-describe("the legs while the runs build (Lift4 (10))", () => {
+describe("the legs while the runs build (Eng1 call 4, replacing Lift4 (10)'s default)", () => {
   const legTrim = () =>
     screen.queryByRole("switch", {
       name: "Lighten leg sessions while your runs build",
@@ -416,24 +416,24 @@ describe("the legs while the runs build (Lift4 (10))", () => {
       ...over,
     });
 
-  it("asks with a race, no unless running comes first, and the plan keeps the answer", () => {
+  it("starts at yes for everyone with a race, and turning it off is kept", () => {
     withRace();
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
-    expect(legTrim()).toHaveAttribute("aria-checked", "false");
-    expect(builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim).toBe(
-      false
-    );
-    fireEvent.click(legTrim()!);
     expect(legTrim()).toHaveAttribute("aria-checked", "true");
-    expect(builder.mock.calls.at(-1)![0].raceLegTrim).toBe(true);
     expect(builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim).toBe(
       true
     );
+    fireEvent.click(legTrim()!);
+    expect(legTrim()).toHaveAttribute("aria-checked", "false");
+    expect(builder.mock.calls.at(-1)![0].raceLegTrim).toBe(false);
+    expect(builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim).toBe(
+      false
+    );
   });
 
-  it("starts at yes for Support my running", () => {
+  it("starts at yes for Support my running too", () => {
     withRace({ primaryGoal: "running" });
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
     open();
