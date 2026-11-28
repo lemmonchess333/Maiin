@@ -497,6 +497,24 @@ describe("aggregateWindow", () => {
     expect(agg.avgDailyProtein).toBe(50);
   });
 
+  it("names the food days it averages, in the window only (fullFoodDays)", () => {
+    // The taper's scoring target reads these same days (Nutr4 STATUS
+    // 2026-11-28), so a coffee day or a day outside the window moves
+    // neither the average nor the target.
+    const meals = [
+      { date: "2026-05-13", totalCalories: 300, totalProtein: 20 },
+      { date: "2026-05-13", totalCalories: 500, totalProtein: 30 },
+      { date: "2026-05-14", totalCalories: 799, totalProtein: 40 },
+      { date: "2026-05-15", totalCalories: 2400, totalProtein: 150 },
+      { date: "2026-05-30", totalCalories: 2400, totalProtein: 150 },
+    ];
+    const days = _internal.fullFoodDays(meals, start, end);
+    expect([...days.keys()]).toEqual(["2026-05-13", "2026-05-15"]);
+    expect(days.get("2026-05-13")).toEqual({ cal: 800, prot: 50 });
+    const agg = aggregateWindow(start, end, [], [], meals, []);
+    expect(agg.mealDaysLogged).toBe(days.size);
+  });
+
   it("ignores bodyweight logs with a missing/non-numeric weight (no NaN)", () => {
     // Regression: a malformed log (no weight) used to push undefined into the
     // avg, yielding NaN — which != null, so it was miscounted as a present
@@ -978,8 +996,20 @@ describe("computeAndWritePerformance — scores against the target the user saw"
   it("resolves the scoring target from the profile and its effective tier", () => {
     expect(SOURCE).toContain('require("./lib/calorieTargetResolution")');
     expect(SOURCE).toMatch(
-      /resolveScoringCalorieTarget\(\s*\n?\s*profile,\s*\n?\s*computeEffectiveTier\(profile\)/
+      /const tier = computeEffectiveTier\(profile\);\s*\n\s*const resolvedTarget = resolveScoringCalorieTarget\(profile, tier\);/
     );
+  });
+
+  it("counts the race taper over the window's own food days (Nutr4, STATUS 2026-11-28)", () => {
+    // The target the window is scored against is the taper's per-day
+    // average over the SAME days the calorie average reads.
+    expect(SOURCE).toMatch(
+      /scoringCalories = taperedScoringTarget\(\s*resolvedTarget,\s*profile,\s*tier,\s*\[\.\.\.fullFoodDays\(meals, cStart, cEnd\)\.keys\(\)\]\s*\)/
+    );
+    expect(SOURCE).toMatch(
+      /aggregateWindow\(\s*cStart,\s*cEnd,\s*workouts,\s*runs,\s*meals,/
+    );
+    expect(SOURCE).toMatch(/fullFoodDays\(meals, start, end\)\.forEach/);
   });
 
   it("passes the RESOLVED target to the scorer, not the raw profile field", () => {
@@ -989,9 +1019,13 @@ describe("computeAndWritePerformance — scores against the target the user saw"
 
   it("falls back to null rather than a guess when no target resolves", () => {
     // computeAdherenceScore reads a falsy target as "drop the calorie factor".
-    expect(SOURCE).toMatch(
-      /scoringCalories\s*=\s*resolvedTarget\s*\?\s*resolvedTarget\.value\s*:\s*null/
-    );
+    const { taperedScoringTarget } = require("../lib/calorieTargetResolution");
+    expect(taperedScoringTarget(null, {}, "pro", ["2026-06-14"])).toBeNull();
+    expect(
+      taperedScoringTarget({ source: "formula", value: 2200 }, {}, "pro", [
+        "2026-06-14",
+      ])
+    ).toBe(2200);
   });
 
   it("acquires the cooldown lock transactionally and clears nextAllowedAt on error", () => {
