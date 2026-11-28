@@ -603,16 +603,20 @@ function ActivityCard({
               New best
             </p>
           )}
+          {/* Under 16em of card (large text, a small phone) the figure
+              steps down a size, and a unit takes a line of its own rather
+              than run past the card: "12,480" over "kg volume". A number
+              itself never breaks. */}
           <p
             data-lead-figure=""
-            className={`flex flex-wrap items-baseline gap-x-2 text-4xl font-extrabold font-figure tabular-nums leading-none ${figureTone}`}
+            className={`flex flex-wrap items-baseline gap-x-2 text-4xl @max-[16em]:text-3xl font-extrabold font-figure tabular-nums leading-none ${figureTone}`}
           >
             {/* The spaces between the spans are for the words a screen
                 reader reads ("105 kg × 5"); the flex gaps draw them. */}
             {parts.map((part, i) => (
               <Fragment key={i}>
                 {i > 0 && " "}
-                <span className="inline-flex items-baseline gap-x-2">
+                <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                   {part.joiner && (
                     <>
                       <span className="font-sans text-xl font-semibold text-muted-foreground">
@@ -620,17 +624,15 @@ function ActivityCard({
                       </span>{" "}
                     </>
                   )}
-                  <span className="whitespace-nowrap">
-                    {part.value}
-                    {part.unit && (
-                      <>
-                        {" "}
-                        <span className="font-sans text-base font-semibold text-muted-foreground">
-                          {part.unit}
-                        </span>
-                      </>
-                    )}
-                  </span>
+                  <span className="whitespace-nowrap">{part.value}</span>
+                  {part.unit && (
+                    <>
+                      {" "}
+                      <span className="font-sans text-base font-semibold text-muted-foreground">
+                        {part.unit}
+                      </span>
+                    </>
+                  )}
                 </span>
               </Fragment>
             ))}
