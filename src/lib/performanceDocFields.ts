@@ -70,9 +70,9 @@ export interface DeloadSource {
 /**
  * The deload recommendation — SAME drift, second field.
  *
- * `shouldRecommendDeload()` fires on the three states that matter most
- * (PI ≥ 80 with poor recovery; two consecutive weeks ≥ 85; high load with
- * collapsing adherence) and every writer stores it TOP-LEVEL. Every
+ * `shouldRecommendDeload()` fires on the two states that matter most
+ * (PI ≥ 80 with poor recovery; two consecutive weeks ≥ 85) and every
+ * writer stores it TOP-LEVEL. Every
  * client surface read `flags?.deloadRecommended`, which nothing writes —
  * so the Home hero's deload verb never triggered and the Analytics
  * deload banner has never rendered for anyone. Weekly Review escaped only
