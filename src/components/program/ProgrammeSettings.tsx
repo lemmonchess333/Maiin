@@ -76,6 +76,10 @@ import {
   represcribeWorkouts,
 } from "@/features/program/represcribe";
 import {
+  levelSetsUpdate,
+  raisedSupportingSets,
+} from "@/features/program/levelSets";
+import {
   buildsNoPullDay,
   pullUpBarWhenChosen,
   takesBarbellAtHome,
@@ -89,6 +93,8 @@ import {
 } from "@/features/program/programEngine";
 import {
   computeProgrammeChanges,
+  levelSetsOfferNote,
+  levelSetsWithFocusNote,
   programmePreservationNote,
 } from "@/lib/programmeChanges";
 import SessionLengthLabel from "./SessionLengthLabel";
@@ -514,6 +520,60 @@ export default function ProgrammeSettings({
     !liftDaysChanged &&
     !activeBlockFocus &&
     (programState?.workouts?.length ?? 0) > 0;
+  // Eng1 call 6: a save that moves the level up offers, once, the
+  // supporting lifts' sets for the new level (sets only, never a rebuild).
+  // Not with new lift days (a rebuild) or a new length (the re-fit takes the
+  // new level's sets already). The numbers the dialog says are the save's
+  // own: the plan built with the update against the plan built without it,
+  // once the dialog opens.
+  const levelSetsCandidate =
+    experience !== saved.experience &&
+    !liftDaysChanged &&
+    !sessionMinutesChanged &&
+    levelSetsUpdate(programState, saved.experience, experience) !== null;
+  const levelSets = useMemo(() => {
+    if (!confirmRebuild || !levelSetsCandidate || !programState) return null;
+    const minutes = programState.sessionMinutes;
+    if (typeof minutes !== "number") return null;
+    const input = liftPlanInput({
+      profile,
+      programState,
+      saved,
+      draft: {
+        primaryGoal,
+        experience,
+        liftDays,
+        sessionMinutes,
+        equipment,
+        barbellAtHome,
+        pullUpBar,
+        injuries,
+      },
+      recentLayoff,
+      recentRuns,
+    });
+    return raisedSupportingSets(
+      buildPlan(input).programState.workouts,
+      buildPlan({ ...input, updateSupportingSets: true }).programState.workouts,
+      minutes
+    );
+  }, [
+    confirmRebuild,
+    levelSetsCandidate,
+    programState,
+    profile,
+    saved,
+    primaryGoal,
+    experience,
+    liftDays,
+    sessionMinutes,
+    equipment,
+    barbellAtHome,
+    pullUpBar,
+    injuries,
+    recentLayoff,
+    recentRuns,
+  ]);
 
   // A plan with no race date keeps its run days (Run24 (3)).
   const effectiveRunDays =
@@ -575,15 +635,15 @@ export default function ProgrammeSettings({
    * transform is invertible by re-application — changing the focus back
    * re-offers the choice in the opposite direction, so no snapshot is kept.
    */
-  async function applyRebuild(represcribe = false) {
+  async function applyRebuild(represcribe = false, updateSets = false) {
     // Not before the programme has loaded (`readiness`); the buttons wait
     // too, and this holds for any other way in.
     if (saving || readiness !== "ready") return;
     setConfirmRebuild(false);
     setSaving(true);
     try {
-      const plan = buildPlan(
-        liftPlanInput({
+      const plan = buildPlan({
+        ...liftPlanInput({
           profile,
           programState,
           saved,
@@ -599,8 +659,10 @@ export default function ProgrammeSettings({
           },
           recentLayoff,
           recentRuns,
-        })
-      );
+        }),
+        // Eng1 call 6: the person's answer to the supporting-sets offer.
+        ...(updateSets && levelSets ? { updateSupportingSets: true } : {}),
+      });
 
       // LIFT-EV-06: the user chose "update my sessions" — apply the block
       // transform to the preserved workouts before they travel. buildPlan's
@@ -788,15 +850,20 @@ export default function ProgrammeSettings({
               {confirmReset
                 ? "This rebuilds your programme from scratch with your current settings. You start again at Week 1 and past week summaries clear. Your logged workouts and runs stay in Progress."
                 : focusChangedSameFrequency
-                  ? `New focus: ${labelFor(FOCUS_OPTIONS, primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps. Weights come down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : "your exercises, sets, history and week number stay"}. Or keep your current sessions and change the focus only.`
-                  : programmePreservationNote({
-                      liftDaysChanged,
-                      weekNumber: programState?.weekNumber,
-                      levelChanged: experience !== saved.experience,
-                      ...(sessionMinutesChanged
-                        ? { sessionMinutesTo: sessionMinutes }
-                        : {}),
-                    })}
+                  ? `New focus: ${labelFor(FOCUS_OPTIONS, primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps. Weights come down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : levelSets ? "your exercises, history and week number stay" : "your exercises, sets, history and week number stay"}.${levelSets ? levelSetsWithFocusNote(levelSets) : ""} Or keep your current sessions and change the focus only.`
+                  : levelSets
+                    ? levelSetsOfferNote({
+                        ...levelSets,
+                        weekNumber: programState?.weekNumber,
+                      })
+                    : programmePreservationNote({
+                        liftDaysChanged,
+                        weekNumber: programState?.weekNumber,
+                        levelChanged: experience !== saved.experience,
+                        ...(sessionMinutesChanged
+                          ? { sessionMinutesTo: sessionMinutes }
+                          : {}),
+                      })}
             </p>
           </div>
         </div>
@@ -835,7 +902,7 @@ export default function ProgrammeSettings({
               variant="neutral"
               fullWidth
               {...commitWaits("Save and update sessions")}
-              onClick={() => void applyRebuild(true)}
+              onClick={() => void applyRebuild(true, true)}
             >
               Save and update sessions
             </Button>
@@ -846,6 +913,30 @@ export default function ProgrammeSettings({
               onClick={() => void applyRebuild(false)}
             >
               Save, keep current sessions
+            </Button>
+            <Button variant="ghost" fullWidth onClick={closeConfirm}>
+              Cancel
+            </Button>
+          </div>
+        ) : !confirmReset && levelSets ? (
+          /* Eng1 call 6: moving up a level, the supporting lifts' sets,
+               asked once in this save. Two explicit saves. */
+          <div className="space-y-2 pt-1">
+            <Button
+              variant="neutral"
+              fullWidth
+              {...commitWaits("Save and update sets")}
+              onClick={() => void applyRebuild(false, true)}
+            >
+              Save and update sets
+            </Button>
+            <Button
+              variant="secondary"
+              fullWidth
+              {...commitWaits("Save, keep sets")}
+              onClick={() => void applyRebuild(false, false)}
+            >
+              Save, keep sets
             </Button>
             <Button variant="ghost" fullWidth onClick={closeConfirm}>
               Cancel

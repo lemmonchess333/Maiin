@@ -1,4 +1,5 @@
 import type { RunningBaseline } from "@/features/program/runningBaseline";
+import { isOrdinaryWeek, levelSetsUpdate } from "./levelSets";
 import type { LiftUnit } from "@/lib/liftLoad";
 import type { RunTimeLimits } from "./runTimeLimits";
 import {
@@ -149,6 +150,14 @@ export interface PlanBuilderInput {
    * second source of truth for something the profile already owns.
    */
   previousExperience?: string;
+
+  /**
+   * The person's answer to the lift plan editor's offer when the level goes
+   * up (Eng1 call 6, `levelSetsUpdate`): true gives the supporting lifts the
+   * new level's sets, sets only. Absent or false keeps them. Read only on a
+   * save that keeps the week and moves the level up.
+   */
+  updateSupportingSets?: boolean;
 
   /**
    * How long a session the person has, in minutes
@@ -437,6 +446,7 @@ type LiftProgramInput = Pick<
   | "primaryGoal"
   | "experience"
   | "previousExperience"
+  | "updateSupportingSets"
   | "sessionMinutes"
   | "previousSessionMinutes"
   | "bodyweightKg"
@@ -713,11 +723,7 @@ function buildLiftProgram(input: LiftProgramInput): {
   // only, as Lift7's rollover re-fit: a lighter week, a race week or a
   // return's first week holds fewer sets than the plan's own already.
   const kept = input.existingState;
-  const ordinaryWeek =
-    kept !== undefined &&
-    kept.currentPhase !== "deload" &&
-    kept.raceWeek === undefined &&
-    (kept.easingBack?.weeksLeft ?? 0) <= 0;
+  const ordinaryWeek = kept !== undefined && isOrdinaryWeek(kept);
   const keptLength =
     relevel &&
     !refit &&
@@ -731,8 +737,21 @@ function buildLiftProgram(input: LiftProgramInput): {
           sessionMinutesFor(sessionMinutes)
         )
       : workouts;
+  // Eng1 call 6: moving up a level, the person said yes to the supporting
+  // lifts' sets for the new level. Sets only, on the week as the save left
+  // it, and only where the offer was made (`levelSetsUpdate`).
+  const levelSets =
+    relevel && !refit && input.updateSupportingSets === true && kept
+      ? levelSetsUpdate(
+          { ...kept, workouts: keptLength, sessionMinutes },
+          input.previousExperience,
+          input.experience
+        )
+      : null;
   const weekBuilt =
-    !preserve || refit ? keepWeekLighter(input, workouts) : keptLength;
+    !preserve || refit
+      ? keepWeekLighter(input, workouts)
+      : (levelSets?.workouts ?? keptLength);
   return {
     splitType: base.splitType,
     // New days or a new session length build the week's sets afresh, so a

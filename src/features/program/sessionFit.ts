@@ -424,3 +424,86 @@ export function refitSessionsToTime(
     };
   });
 }
+
+const LEVEL_ORDER: readonly Experience[] = [
+  "beginner",
+  "intermediate",
+  "advanced",
+];
+
+/**
+ * Moving up a level, once: the supporting lifts' sets for the new level
+ * (Eng1 call 6, 28 November 2026; deep dive decision 8). A plan built for a
+ * beginner gives its supporting lifts two sets (`setsByPlace`), and a level
+ * change re-aims only the main lifts (Lift4 (12)), so a beginner who moves
+ * up kept two-set supporting lifts for good. The lift plan editor offers
+ * this when the level goes up; the person says yes or keeps the sets.
+ *
+ * Sets only, never a rebuild: each supporting lift (`isAccessory`) under the
+ * new level's sets for its place takes them, its volume anchor (`baseSets`)
+ * with it, and nothing else moves (lifts, reps, weights, history, main
+ * lifts, timed holds). A day keeps a raised set only while it fits its
+ * length: the last lift raised gives its sets back first, so no day ends
+ * longer than its session. Null when moving down or across, or when nothing
+ * would change.
+ */
+export function supportingSetsForLevel(
+  workouts: readonly WorkoutDay[],
+  from: Experience | undefined,
+  to: Experience | undefined,
+  minutes: number
+): { workouts: WorkoutDay[]; raised: number; sets: number } | null {
+  if (
+    LEVEL_ORDER.indexOf(toExperience(to)) <=
+    LEVEL_ORDER.indexOf(toExperience(from))
+  ) {
+    return null;
+  }
+  const sets = setsByPlace(minutes, to);
+  let raised = 0;
+  const counts = new Map<number, number>();
+  const next = workouts.map((day) => {
+    const placed = sets.place(day.exercises);
+    const exercises = day.exercises.map((ex) => ({ ...ex }));
+    const fitsBefore = sessionFits(exercises, minutes);
+    // No supporting lift goes deeper than the day's main lift as it stands
+    // (a level change leaves the main lifts' sets alone), as `deepen` holds;
+    // a floor deadlift holds nothing back.
+    const main = exercises.find((ex) => ex.isAccessory !== true);
+    const deepest =
+      main && !isFloorDeadlift(main.exerciseId) ? main.sets : Infinity;
+    const up: number[] = [];
+    exercises.forEach((ex, i) => {
+      if (ex.isAccessory !== true || ex.repUnit === "seconds") return;
+      const target = Math.min(placed[i].sets, Math.max(deepest, ex.sets));
+      if (ex.sets < target) {
+        up.push(i);
+        ex.sets = target;
+      }
+    });
+    // A raised set is kept only while the day fits its length; a day that
+    // ran over before takes none.
+    for (const i of [...up].reverse()) {
+      while (
+        (!fitsBefore || !sessionFits(exercises, minutes)) &&
+        exercises[i].sets > day.exercises[i].sets
+      ) {
+        exercises[i].sets -= 1;
+      }
+    }
+    exercises.forEach((ex, i) => {
+      if (ex.sets === day.exercises[i].sets) return;
+      raised += 1;
+      counts.set(ex.sets, (counts.get(ex.sets) ?? 0) + 1);
+      // The anchor each week starts from, or the next advance reverts it.
+      ex.baseSets = ex.sets;
+    });
+    return { ...day, exercises };
+  });
+  if (raised === 0) return null;
+  // The sets most raised lifts now have, for the editor's sentence.
+  const most = [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || b[0] - a[0]
+  )[0][0];
+  return { workouts: next, raised, sets: most };
+}
