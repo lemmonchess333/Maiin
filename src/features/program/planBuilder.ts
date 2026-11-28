@@ -74,6 +74,7 @@ import {
   wholeWeeksBetween,
 } from "@/lib/dateHelpers";
 import { firstFullWeekKey, weekendHoldsBackToBacks } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import {
   applyDeload,
@@ -456,7 +457,12 @@ type LiftProgramInput = Pick<
   | "loadUnit"
 >;
 
-function buildLiftProgram(input: LiftProgramInput): {
+function buildLiftProgram(
+  input: LiftProgramInput,
+  /** The weekdays of the run plan's real quality runs in the week the
+   *  lifts start (`plannedQualityRunDays`); absent for a week with none. */
+  qualityRunDays?: readonly number[]
+): {
   splitType: SplitType;
   workouts: WorkoutDay[];
   /** The session length the workouts are fitted to; absent for a plan
@@ -510,7 +516,10 @@ function buildLiftProgram(input: LiftProgramInput): {
           },
           // Run27 (19): the day before an ultra's back-to-back run is
           // kept as the day before the long run is.
-          weekendHoldsBackToBacks(input.runMode, input.raceGoal)
+          weekendHoldsBackToBacks(input.runMode, input.raceGoal),
+          // The run plan's own quality days, so the day before one is
+          // weighed as the long run's eve is, at half (Pgm9 STATUS).
+          qualityRunDays
         );
 
   // Experience gate (2026-07-28). `generateProgram` gates internally, but that
@@ -947,7 +956,14 @@ function raceFinalWeekNow(
 function buildRunPlan(
   input: PlanBuilderInput,
   weekSchedule: ScheduleDay[]
-): { runDays: ScheduledRunDay[]; runPlan: RunPlan | undefined } {
+): {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan | undefined;
+  /** A race plan's first full week as its generator laid it out: the one
+   *  after a lead-in, and every day of it, the days before today included.
+   *  Absent where the run days are that week already. */
+  firstFullWeek?: readonly ScheduledRunDay[];
+} {
   // The week containing `currentDate` is the plan's week 0. Use
   // localWeekKey to find its first day (Monday — see WEEK_STARTS_ON).
   const weekStart = localWeekKey(parseLocalDate(input.currentDate));
@@ -1077,6 +1093,10 @@ function buildRunPlan(
     } = continued ?? {};
     return {
       runDays,
+      firstFullWeek:
+        racePlan.weeks.find(
+          (week) => week.length > 0 && week[0].weekKey !== racePlan.leadInWeek
+        ) ?? runDays,
       runPlan: {
         ...kept,
         mode: "race_prep",
@@ -1249,8 +1269,13 @@ export function validatePlanOutput(output: PlanBuilderOutput): void {
 
 export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const weekSchedule = buildWeekSchedule(input);
-  const { splitType, workouts, sessionMinutes } = buildLiftProgram(input);
-  const { runDays, runPlan } = buildRunPlan(input, weekSchedule);
+  // The runs first: the lift order reads where their quality sessions fall
+  // in the plan's first full week (the runs never read the lifts).
+  const { runDays, runPlan, firstFullWeek } = buildRunPlan(input, weekSchedule);
+  const { splitType, workouts, sessionMinutes } = buildLiftProgram(
+    input,
+    plannedQualityRunDays(firstFullWeek ?? runDays)
+  );
   const { workouts: trimmedWorkouts, raceWeek: trimWeek } = raceLegTrimNow(
     input,
     workouts,
