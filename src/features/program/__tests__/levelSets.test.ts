@@ -18,7 +18,7 @@ const BASE = {
   runMode: "freeform",
   weeklyRunDays: 0,
   equipment: "full_gym",
-  injuries: [],
+  injuries: [] as string[],
   sessionMinutes: 60,
   bodyweightKg: 80,
   currentDate: "2026-11-30",
