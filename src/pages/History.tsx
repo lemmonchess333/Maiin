@@ -20,7 +20,7 @@ import { useStallWatch } from "@/hooks/useStallWatch";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { useWorkouts, workoutTonnageKg } from "@/hooks/useWorkouts";
 import { recentWeeklyRunKm, runningPageInsight } from "@/lib/runInsights";
-import { TRAINING_LOAD_DAYS } from "@/lib/hybridTrainingLoad";
+import { TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";

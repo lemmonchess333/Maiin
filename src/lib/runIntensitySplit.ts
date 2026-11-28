@@ -9,13 +9,15 @@
  *
  * Each run is measured by its heart rate where the readings covered at
  * least half of it (`ZONE_COVERAGE_MIN`), the zones `hrZones.ts` draws:
- * minutes in zones 1 and 2 (Recovery, Easy) are easy, zones 3 to 5
- * (Steady, Comfortably hard, Hard) are hard, as Seiler's low zone is the
- * one below the first threshold. A run without such readings is measured
- * by its kilometres against the runner's easy pace (`paceTableFromFitness`):
- * a kilometre faster than the fast end of easy is hard. A run with neither
- * is left out and counted, so the card can say so. Which zones are easy
- * is a Tropos heuristic.
+ * minutes in zones 1 to 3 (Recovery, Easy, Steady: under 80% of max heart
+ * rate) are easy, zones 4 and 5 (Comfortably hard, Hard) are hard. Easy
+ * is the low zone of Seiler's three, below the first threshold, which
+ * sits near 80% of max heart rate. A run without such readings is
+ * measured by its kilometres against the runner's easy pace
+ * (`paceTableFromFitness`): a kilometre faster than the fast end of easy
+ * is hard, as the fast end of Daniels' easy band sits near that same
+ * threshold. A run with neither is left out and counted, so the card can
+ * say so. Where the line falls is a Tropos heuristic.
  *
  * Pure: no React, no Firestore, no clock.
  */
@@ -41,8 +43,8 @@ export interface IntensitySplit {
   unmeasuredRuns: number;
 }
 
-/** The zones counted as easy: 1 and 2, by index into `zoneSeconds`. */
-const EASY_ZONES = 2;
+/** The zones counted as easy: 1 to 3, by index into `zoneSeconds`. */
+const EASY_ZONES = 3;
 
 function byHeartRate(
   run: IntensitySplitRun

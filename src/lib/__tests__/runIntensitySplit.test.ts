@@ -30,10 +30,11 @@ const EASY = { easyFastestPace: 330 };
 
 describe("runIntensitySplit", () => {
   it("counts a tempo's easy warm-up and cool-down as easy, by heart rate", () => {
+    // Zones 1 to 3 are easy, 4 and 5 hard.
     const tempo = byHr([0, min(25), min(5), min(15), 0]);
     expect(runIntensitySplit([tempo], EASY)).toEqual({
-      easySeconds: min(25),
-      hardSeconds: min(20),
+      easySeconds: min(30),
+      hardSeconds: min(15),
       measuredRuns: 1,
       unmeasuredRuns: 0,
     });
@@ -52,11 +53,11 @@ describe("runIntensitySplit", () => {
   it("measures the audit's three-run week as it was run", () => {
     const week = [
       byHr([min(5), min(30), 0, 0, 0]),
-      byHr([0, min(25), min(5), min(10), 0]),
+      byHr([0, min(25), min(5), min(10), min(5)]),
       byHr([min(10), min(60), 0, 0, 0]),
     ];
     const split = runIntensitySplit(week, EASY);
-    expect(split.easySeconds / 60).toBe(130);
+    expect(split.easySeconds / 60).toBe(135);
     expect(split.hardSeconds / 60).toBe(15);
   });
 
@@ -73,7 +74,7 @@ describe("runIntensitySplit", () => {
     // Read for most of it, the heart rate says easy, and is believed.
     const covered = {
       ...partial,
-      heartRate: { coverage: 0.8, zoneSeconds: [0, 600, 0, 0, 0] },
+      heartRate: { coverage: 0.8, zoneSeconds: [0, 300, 300, 0, 0] },
     };
     expect(runIntensitySplit([covered], EASY)).toMatchObject({
       easySeconds: 600,

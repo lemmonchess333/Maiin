@@ -177,12 +177,12 @@ function twelveWeeks(): SavedRun[] {
       activityType: "easy",
       isInvalid: false,
       savedAnyway: false,
-      // A strap all the way: 40 minutes easy, 10 steady.
+      // A strap all the way: 40 minutes easy, 10 comfortably hard.
       heartRate: {
         averageBpm: 145,
-        maxBpm: 165,
+        maxBpm: 170,
         coverage: 1,
-        zoneSeconds: [0, 2400, 600, 0, 0],
+        zoneSeconds: [0, 2400, 0, 600, 0],
         maxHr: 190,
       },
     });
@@ -283,7 +283,7 @@ describe("the Running page's easy and hard minutes", () => {
       const card = await screen.findByRole("region", {
         name: "Easy and hard minutes",
       });
-      // Each run in the range: 40 minutes easy and 10 steady.
+      // Each run in the range: 40 minutes easy and 10 comfortably hard.
       const since = localDateString(
         rollingWindowStart(r === "1W" ? 7 : 30, new Date())
       );
