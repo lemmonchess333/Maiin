@@ -517,7 +517,7 @@ export default function RunSummary() {
     state?.identity,
     state?.elapsed,
     state?.points,
-    state?.runConfig?.activityType,
+    state?.runConfig,
     profileMax,
   ]);
   const unit = useDistanceUnit();
