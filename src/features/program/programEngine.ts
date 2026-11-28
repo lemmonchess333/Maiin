@@ -69,6 +69,8 @@ import {
   capRepeatedLifts,
   lowCostAlternative,
   orderForAdjacency,
+  sessionsBeforeLongRuns,
+  sessionsBeforeQualityRuns,
   surplusExposures,
 } from "./overlapModel";
 import { applyComplexityGate, offerableTo } from "./experienceModel";
@@ -3506,37 +3508,34 @@ export function advanceWeek(
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
-  if (options.weekSchedule && raceWeek !== "race") {
-    const backToBacks = options.backToBacks === true;
-    const allFinished =
-      weekWasTrained &&
-      state.workouts.every((day) => day.completed || day.skipped);
-    if (upNext > 0) {
-      // Keep Lift4's opening session pinned at index 0 while pulling
-      // lower-body lifts off the eve of long or quality runs.
-      workouts = orderForAdjacency(
-        workouts,
-        options.weekSchedule,
-        backToBacks,
-        {
-          pinFirst: true,
-          runEvesOnly: true,
-          qualityRunDays: options.qualityRunDays,
-        }
-      );
-    } else if (allFinished) {
-      // A fully completed week starts clean, pulling any rotated leg session
-      // back off long/quality run eves without disturbing pure lifting splits.
-      workouts = orderForAdjacency(
-        workouts,
-        options.weekSchedule,
-        backToBacks,
-        {
-          runEvesOnly: true,
-          qualityRunDays: options.qualityRunDays,
-        }
-      );
-    }
+  /* Pgm9 STATUS (owner): the rollover's reorder, with two fixes. Where
+     the week has a lift on the eve of the long run or of a real quality
+     run, a rotated week is ordered as setup orders one, its opening
+     session kept first (Lift4 (11)): leg sets off those eves, and two leg
+     days kept off consecutive days where another order allows it
+     (`orderForAdjacency`'s back-to-back cost), which weighing the eves
+     alone gave away. A week finished as planned is not rotated and keeps
+     its order (Lift13: a plan the person has keeps its order); a week
+     with no lift on a run's eve keeps the rotation, as it always did. */
+  const schedule = options.weekSchedule;
+  const backToBacks = options.backToBacks === true;
+  if (
+    schedule &&
+    raceWeek !== "race" &&
+    upNext > 0 &&
+    (sessionsBeforeLongRuns(schedule, workouts.length, backToBacks).length >
+      0 ||
+      sessionsBeforeQualityRuns(
+        schedule,
+        workouts.length,
+        options.qualityRunDays,
+        backToBacks
+      ).length > 0)
+  ) {
+    workouts = orderForAdjacency(workouts, schedule, backToBacks, {
+      pinFirst: true,
+      qualityRunDays: options.qualityRunDays,
+    });
   }
   if (raceWeek === "race") {
     workouts = raceWeekSession(

@@ -759,15 +759,152 @@ describe("advanceWeek — the week opens with the session not reached", () => {
     expect(names(next)[0]).toBe("Push");
     expect(names(next)[2]).not.toBe("Legs");
 
-    // On a fully completed week, a previously rotated order heals back off Friday's eve.
-    const healed = advanceWeek(
+    // Pgm9 STATUS (owner): a week finished as planned keeps its order, even
+    // one that puts the legs on the long run's eve. The order is the one the
+    // person has; the clash is the note (Lift4 (10)), not a reshuffle.
+    const finished = advanceWeek(
       week([upper("Push", true), upper("Pull", true), legs("Legs", true)]),
       "intermediate",
       undefined,
       null,
       { weekSchedule: schedule }
     );
-    expect(names(healed)[2]).not.toBe("Legs");
+    expect(names(finished)).toEqual(["Push", "Pull", "Legs"]);
+  });
+
+  /* Pgm9 STATUS (owner): the rollover's reorder weighs back-to-back days as
+     setup does. Weighing the run eves alone, it put the squat day and the
+     deadlift day side by side in 23 of the owner's 34 printed weeks. */
+  describe("the rollover keeps a squat day and a deadlift day apart", () => {
+    const session = (
+      name: string,
+      lifts: [string, WorkoutDay["exercises"][number]["movementCategory"]][],
+      status: { completed?: boolean; skipped?: boolean } = {}
+    ): WorkoutDay => ({
+      dayName: name,
+      dayType: "strength",
+      completed: status.completed ?? false,
+      ...(status.skipped ? { skipped: true } : {}),
+      exercises: lifts.map(([exerciseId, movementCategory]) =>
+        makeTestExercise({
+          name: exerciseId,
+          exerciseId,
+          movementCategory,
+          sets: 4,
+        })
+      ),
+    });
+    const upperA = (s = {}) =>
+      session(
+        "Upper A",
+        [
+          ["bench-press", "horizontal_push"],
+          ["barbell-row", "horizontal_pull"],
+        ],
+        s
+      );
+    const upperB = (s = {}) =>
+      session(
+        "Upper B",
+        [
+          ["overhead-press", "vertical_push"],
+          ["lat-pulldown", "vertical_pull"],
+        ],
+        s
+      );
+    const squatDay = (s = {}) =>
+      session(
+        "Squat",
+        [
+          ["barbell-squat", "knee_dominant"],
+          ["leg-press", "knee_dominant"],
+        ],
+        s
+      );
+    const deadliftDay = (s = {}) =>
+      session(
+        "Deadlift",
+        [
+          ["deadlift", "hip_dominant"],
+          ["romanian-deadlift", "hip_dominant"],
+        ],
+        s
+      );
+    // The evaluation's E: lifts Monday, Tuesday, Wednesday and Friday;
+    // quality runs Thursday and Saturday, the long run Sunday.
+    const schedule = [
+      { day: 0, type: "run" },
+      { day: 1, type: "lift" },
+      { day: 2, type: "lift" },
+      { day: 3, type: "lift" },
+      { day: 4, type: "run" },
+      { day: 5, type: "lift" },
+      { day: 6, type: "run" },
+    ];
+
+    it("does not put the squat day the day after the opening deadlift day", () => {
+      // Only Upper A was done: the week opens with the deadlift day (the
+      // session not reached is the plan's fourth, Lift4 (11)).
+      const next = advanceWeek(
+        week([
+          upperA({ completed: true }),
+          squatDay({ completed: true }),
+          upperB({ completed: true }),
+          deadliftDay(),
+        ]),
+        "intermediate",
+        undefined,
+        null,
+        { weekSchedule: schedule, qualityRunDays: [4, 6] }
+      );
+      expect(names(next)[0]).toBe("Deadlift");
+      // Tuesday (index 1) would stack the two leg days; Wednesday and
+      // Friday are each a quality run's eve, and one of them takes it.
+      expect(names(next)[1]).not.toBe("Squat");
+      expect(names(next).slice(2)).toContain("Squat");
+    });
+
+    it("leaves a week finished as planned in its order", () => {
+      const next = advanceWeek(
+        week([
+          deadliftDay({ completed: true }),
+          upperA({ completed: true }),
+          squatDay({ completed: true }),
+          upperB({ completed: true }),
+        ]),
+        "intermediate",
+        undefined,
+        null,
+        { weekSchedule: schedule, qualityRunDays: [4, 6] }
+      );
+      expect(names(next)).toEqual(["Deadlift", "Upper A", "Squat", "Upper B"]);
+    });
+
+    it("rotates a week with no lift on a run's eve as it always did", () => {
+      // A lifter with no runs: the rotation alone (Lift4 (11)).
+      const liftsOnly = [
+        { day: 0, type: "rest" },
+        { day: 1, type: "lift" },
+        { day: 2, type: "lift" },
+        { day: 3, type: "lift" },
+        { day: 4, type: "rest" },
+        { day: 5, type: "lift" },
+        { day: 6, type: "rest" },
+      ];
+      const next = advanceWeek(
+        week([
+          upperA({ completed: true }),
+          squatDay({ completed: true }),
+          upperB(),
+          deadliftDay(),
+        ]),
+        "intermediate",
+        undefined,
+        null,
+        { weekSchedule: liftsOnly }
+      );
+      expect(names(next)).toEqual(["Upper B", "Deadlift", "Upper A", "Squat"]);
+    });
   });
 });
 
