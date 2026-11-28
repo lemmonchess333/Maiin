@@ -1901,6 +1901,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  else the runs' own, else the template minutes. Sizes only: a
    *  prescription keeps the confirmed pace alone (RUN-EV-08). */
   const blockPace = input.easyPaceSPerKm ?? runsPaceSPerKm;
+  /* Eng1 call 10 (owner, 28 November 2026): every minutes check of the
+     block (the runner's time limits, the week held to 15% over the last,
+     the taper's minutes) sizes a run at the block's pace too, confirmed or
+     else the kept recent pace, as the ceiling and the climb already do. At
+     the template minutes (5:37 /km on the long-run ladder) a 90-minute
+     long-run limit gave a runner at 7:30 /km 16 km long runs, 120 minutes
+     of running. What a run shows stays the confirmed pace's (Run21 (5)). */
+  const minutesPace = blockPace;
   /* Run24 (8): a beginner's first quality week, once the runs have shown
      it, is kept, so a read that fails, or a month whose 40-minute run has
      left it, doesn't take quality back out of the block. */
@@ -3128,9 +3136,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     )
       week = easeEasyRunsUnder(
         week,
-        plannedWeekMinutes(blockWeekRuns(previous), input.easyPaceSPerKm) *
+        plannedWeekMinutes(blockWeekRuns(previous), minutesPace) *
           WEEK_RISE_CAP,
-        input.easyPaceSPerKm
+        minutesPace
       );
     cappedWeeks.set(w, week);
     return week;
@@ -3306,7 +3314,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
     const limited = walked.map((row) =>
-      fitRunToTimeLimit(row, input.runTimeLimits, input.easyPaceSPerKm)
+      fitRunToTimeLimit(row, input.runTimeLimits, minutesPace)
     );
     // The person's running, as it has climbed from their starting point by
     // this week. This week's climbs from what was done before it, from the
@@ -3438,7 +3446,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   };
   const minutesOf = (run: ScheduledRunDay) => {
     const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
-    return template ? plannedRunMinutes(template, input.easyPaceSPerKm) : 0;
+    return template ? plannedRunMinutes(template, minutesPace) : 0;
   };
   let heldBuild: TaperBuild | undefined;
   const taperBuild = (): TaperBuild => {
@@ -4116,6 +4124,12 @@ export function generateRollingPlan(
           openingLongKm: spec.startLongKm,
         });
   const stepsBack = (k: number) => k >= 0 && isRollingStepBack(k);
+  /* The pace the plan's runs are sized at: the confirmed easy pace, else
+     the recent runs'. Eng1 call 10: every minutes check (the time limits,
+     the week held to 15% over the last) reads it, as the climb does. */
+  const climbPace =
+    input.easyPaceSPerKm ??
+    (input.recentRuns && recentPace(input.recentRuns, runsReadOn));
   /* The time trials, as a race block holds them: without a benchmark a
      3 km one in the second week, then a 5 km one every five weeks, a week
      earlier where that week steps back; never in a week with no quality. */
@@ -4157,9 +4171,8 @@ export function generateRollingPlan(
     if (previous >= 0)
       week = easeEasyRunsUnder(
         week,
-        plannedWeekMinutes(heldWeek(previous), input.easyPaceSPerKm) *
-          WEEK_RISE_CAP,
-        input.easyPaceSPerKm
+        plannedWeekMinutes(heldWeek(previous), climbPace) * WEEK_RISE_CAP,
+        climbPace
       );
     held.set(k, week);
     return week;
@@ -4167,9 +4180,6 @@ export function generateRollingPlan(
   const bothDays = new Set(
     input.weekSchedule.filter((d) => d.type === "both").map((d) => d.day)
   );
-  const climbPace =
-    input.easyPaceSPerKm ??
-    (input.recentRuns && recentPace(input.recentRuns, runsReadOn));
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
@@ -4190,7 +4200,7 @@ export function generateRollingPlan(
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
     const limited = walked.map((row) =>
-      fitRunToTimeLimit(row, input.runTimeLimits, input.easyPaceSPerKm)
+      fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
     );
     const weekKey = planned[0]?.weekKey;
     const fitted = fitWeekToRunningBaseline(
