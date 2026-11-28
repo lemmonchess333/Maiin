@@ -202,20 +202,45 @@ export default function SessionHero({
     );
   }
 
-  if (week) {
-    const noun = (week.of ?? week.done) === 1 ? "session" : "sessions";
-    return (
-      <div
-        className="@container relative rounded-2xl"
-        data-hero=""
-        data-hero-week=""
-      >
-        {previewButton}
-        <div className="pointer-events-none relative z-10">
-          {/* The week at the left, the day's picture smaller at its
-              right, their feet on one line. Under 14em of hero (double
-              text on a small phone) the picture goes and the week has the
-              width. */}
+  /* The picture's parts, for the session's large box and the week's
+     smaller one. */
+  const floor = <div aria-hidden="true" className="figure-floor" />;
+  const motion = picture?.motion && (
+    <HeroMotion
+      sheet={picture.motion}
+      cycles={heroMotionCycles(picture.motion)}
+      className={picture.className}
+    />
+  );
+  const drawing = (className: string) =>
+    picture && (
+      <img
+        src={picture.src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        className={cn(
+          "relative w-auto max-w-full object-contain",
+          className,
+          picture.className
+        )}
+      />
+    );
+  const noun = week && (week.of ?? week.done) === 1 ? "session" : "sessions";
+
+  return (
+    <div
+      className="@container relative rounded-2xl"
+      data-hero=""
+      data-hero-week={week ? "" : undefined}
+    >
+      {previewButton}
+      <div className="pointer-events-none relative z-10">
+        {week ? (
+          /* The week at the left, the day's picture smaller at its right,
+             their feet on one line. Under 14em of hero (double text on a
+             small phone) the picture goes and the week has the width. */
           <div className="flex items-end gap-3">
             <div className="min-w-0 flex-1">
               <h2 className={cn("text-sm font-bold", STRONG[sport])}>
@@ -276,118 +301,90 @@ export default function SessionHero({
                 className="relative flex h-[176px] shrink-0 items-end justify-center @max-[20em]:h-[136px] @max-[14em]:hidden"
                 data-hero-figure-box=""
               >
-                <div aria-hidden="true" className="figure-floor" />
-                {picture.motion ? (
-                  <HeroMotion
-                    sheet={picture.motion}
-                    cycles={heroMotionCycles(picture.motion)}
-                    className={picture.className}
-                  />
+                {floor}
+                {motion || drawing("h-full")}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {category && (
+              <p className={cn("text-sm font-bold", STRONG[sport])}>
+                <InlineNumerals>{category}</InlineNumerals>
+              </p>
+            )}
+            <h2 className="text-hero font-extrabold leading-[1.05] tracking-tight text-foreground text-balance">
+              <InlineNumerals>{title}</InlineNumerals>
+            </h2>
+            {meta.length > 0 && (
+              /* Not a MetaLine: that keeps every fact whole, and "Chest,
+                 back and shoulders" is words that must wrap at large
+                 text. A fact with a number in it ("about 26 min", "5 km")
+                 stays whole. */
+              <p className="mt-2 text-base font-medium text-muted-foreground">
+                {meta.map((item, i) => (
+                  <Fragment key={item}>
+                    {i > 0 && <span aria-hidden="true"> · </span>}
+                    <span
+                      className={
+                        /\d/.test(item) ? "whitespace-nowrap" : undefined
+                      }
+                    >
+                      <InlineNumerals>{item}</InlineNumerals>
+                    </span>
+                  </Fragment>
+                ))}
+              </p>
+            )}
+            {description && (
+              <p className="mt-2 text-base font-medium text-muted-foreground">
+                {description}
+              </p>
+            )}
+            {picture && (
+              /* A runner and the rest day's walker are tall, narrow
+                 drawings, so their box is taller: at the lift's height the
+                 easy stride covered under a tenth of the screen (§14m rule
+                 24). Under 20em of hero (a 320pt phone, or larger text)
+                 both give a third back, so Start stays above the tab bar
+                 on a 568pt screen; the drawing is still a quarter of that
+                 screen. */
+              <div
+                className={cn(
+                  "relative mt-3 flex items-center justify-center",
+                  sport === "lift"
+                    ? "h-[240px] @max-[20em]:h-[160px]"
+                    : "h-[280px] @max-[20em]:h-[188px]"
+                )}
+              >
+                {motion ? (
+                  <>
+                    {floor}
+                    {motion}
+                  </>
                 ) : (
-                  <img
-                    src={picture.src}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    decoding="async"
-                    className={cn(
-                      "relative h-full w-auto max-w-full object-contain",
-                      picture.className
+                  /* The box hugs the drawing, so the floor under it is
+                     under the feet whatever the drawing's shape. */
+                  <div className="relative max-w-full" data-hero-figure>
+                    {floor}
+                    {drawing(
+                      sport === "lift"
+                        ? "h-auto max-h-[240px] @max-[20em]:max-h-[160px]"
+                        : "h-auto max-h-[280px] @max-[20em]:max-h-[188px]"
                     )}
-                  />
+                  </div>
                 )}
               </div>
             )}
-          </div>
-          {line && <HeroLineRow line={line} sport={sport} className="mt-4" />}
-          {action && <div className="mt-4">{action}</div>}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="@container relative rounded-2xl" data-hero="">
-      {previewButton}
-      <div className="pointer-events-none relative z-10">
-        {category && (
-          <p className={cn("text-sm font-bold", STRONG[sport])}>
-            <InlineNumerals>{category}</InlineNumerals>
-          </p>
+          </>
         )}
-        <h2 className="text-hero font-extrabold leading-[1.05] tracking-tight text-foreground text-balance">
-          <InlineNumerals>{title}</InlineNumerals>
-        </h2>
-        {meta.length > 0 && (
-          /* Not a MetaLine: that keeps every fact whole, and "Chest, back
-             and shoulders" is words that must wrap at large text. A fact
-             with a number in it ("about 26 min", "5 km") stays whole. */
-          <p className="mt-2 text-base font-medium text-muted-foreground">
-            {meta.map((item, i) => (
-              <Fragment key={item}>
-                {i > 0 && <span aria-hidden="true"> · </span>}
-                <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
-                >
-                  <InlineNumerals>{item}</InlineNumerals>
-                </span>
-              </Fragment>
-            ))}
-          </p>
+        {line && (
+          <HeroLineRow
+            line={line}
+            sport={sport}
+            className={week ? "mt-4" : "mt-3"}
+          />
         )}
-        {description && (
-          <p className="mt-2 text-base font-medium text-muted-foreground">
-            {description}
-          </p>
-        )}
-        {picture && (
-          /* A runner and the rest day's walker are tall, narrow drawings,
-             so their box is taller: at the lift's height the easy stride
-             covered under a tenth of the screen (§14m rule 24). Under 20em
-             of hero (a 320pt phone, or larger text) both give a third
-             back, so Start stays above the tab bar on a 568pt screen; the
-             drawing is still a quarter of that screen. */
-          <div
-            className={cn(
-              "relative mt-3 flex items-center justify-center",
-              sport === "lift"
-                ? "h-[240px] @max-[20em]:h-[160px]"
-                : "h-[280px] @max-[20em]:h-[188px]"
-            )}
-          >
-            {picture.motion ? (
-              <>
-                <div aria-hidden="true" className="figure-floor" />
-                <HeroMotion
-                  sheet={picture.motion}
-                  cycles={heroMotionCycles(picture.motion)}
-                  className={picture.className}
-                />
-              </>
-            ) : (
-              /* The box hugs the drawing, so the floor under it is under
-                 the feet whatever the drawing's shape. */
-              <div className="relative max-w-full" data-hero-figure>
-                <div aria-hidden="true" className="figure-floor" />
-                <img
-                  src={picture.src}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  decoding="async"
-                  className={cn(
-                    "relative h-auto w-auto max-w-full object-contain",
-                    sport === "lift"
-                      ? "max-h-[240px] @max-[20em]:max-h-[160px]"
-                      : "max-h-[280px] @max-[20em]:max-h-[188px]",
-                    picture.className
-                  )}
-                />
-              </div>
-            )}
-          </div>
-        )}
-        {line && <HeroLineRow line={line} sport={sport} className="mt-3" />}
         {action && <div className="mt-4">{action}</div>}
       </div>
     </div>
