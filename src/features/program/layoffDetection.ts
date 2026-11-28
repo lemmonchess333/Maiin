@@ -332,7 +332,8 @@ export const RECENT_RUN_DAYS = 28;
 
 /**
  * How far back the runner's longest recent run is read: 30 days, everywhere
- * the plan asks it (Eng1 call 15): the climb from what was done and the
+ * the plan asks it (Eng1 call 15): the long-run cap for a runner coming
+ * back (`longestCompletedRunInWindow`), the climb from what was done and the
  * plan's start from the runner's own week (`recentRunning`), the weekly
  * long-run check (`raceLongRunCheck`) and the starting point filled from
  * recorded runs (`recentRunningContext`). The window is the evidence's: a
@@ -453,17 +454,18 @@ export function recentPace(
 }
 
 /**
- * Longest eligible completed run inside the trailing `windowDays` (default 21)
+ * Longest eligible completed run of the `LONGEST_RECENT_RUN_DAYS` before
+ * `runOn` (the day of the long run being capped; `beforeKey` by default),
  * strictly before `beforeKey`, or null when no eligible runs exist in that
- * window. Caps scheduled long runs against sudden volume spikes when no
- * explicit running baseline is bounding the climb.
+ * window. Caps a returning runner's long runs against sudden spikes (the
+ * long-run cap, `generateRacePlanV2`).
  */
 export function longestCompletedRunInWindow(
   runs: readonly DatedRun[],
   beforeKey: string,
-  windowDays = LAYOFF_DETRAINED_DAYS
+  runOn: string = beforeKey
 ): { longestKm: number; longestMinutes: number } | null {
-  const from = shiftDays(beforeKey, -windowDays);
+  const from = shiftDays(runOn, -LONGEST_RECENT_RUN_DAYS);
   const recent = eligibleRuns(runs).filter(
     (run) => run.date! >= from && run.date! < beforeKey
   );

@@ -660,7 +660,7 @@ describe("degenerate plans stay safe", () => {
     expect(beyond).toBeLessThanOrEqual(32);
   });
 
-  it("caps a returning runner's long run at +2 km above their trailing 21-day longest completed run without perturbing steady runners", () => {
+  it("caps a returning runner's long run at +2 km above their longest completed run of the 30 days before it, without perturbing steady runners", () => {
     const returningCapped = generateRacePlanV2({
       recentLayoff: "detrained",
       weekSchedule: generateSchedule(2, 4),
@@ -732,6 +732,32 @@ describe("degenerate plans stay safe", () => {
       expect(longKmOf(away.weeks[0])).toBe(8);
       // A rung a week from there, as the weeks ahead are given.
       expect(longKmOf(away.weeks[1])).toBe(10);
+    });
+
+    it("counts the 30 days before the long run, not the 21 before its Monday (Eng1 call 15)", () => {
+      // A 14 km run, then a gap and a 6 km run eight days ago. The week's
+      // long run is Saturday 6 June.
+      const plan = (fourteenOn: number) =>
+        generateRacePlanV2({
+          recentLayoff: "gap",
+          weekSchedule: generateSchedule(2, 4),
+          raceGoal: { distance: "marathon", targetDate: targetDate(64) },
+          weeklyRunDays: 4,
+          currentDate: CURRENT,
+          weekStart: WEEK_START,
+          tuning: { volume: "standard", difficulty: "standard" },
+          recentRuns: [
+            { date: shift(fourteenOn), distance: 14000, duration: 5040 },
+            { date: shift(-8), distance: 6000, duration: 2160 },
+          ],
+        });
+      // 25 days before the Monday is 30 before the Saturday: capped at one
+      // rung over the 14 km, the plan's own 14 km stands. The 21 days
+      // before the Monday read only the 6 km, and held it to the return's
+      // opening 12 km.
+      expect(longKmOf(plan(-25).weeks[0])).toBe(14);
+      // A day earlier is outside the month before the long run.
+      expect(longKmOf(plan(-26).weeks[0])).toBe(12);
     });
 
     it("shows a week ahead with the long run it will be given, when the plan is followed", () => {
