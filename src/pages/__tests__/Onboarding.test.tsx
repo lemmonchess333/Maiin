@@ -31,6 +31,7 @@ import {
   HEALTH_DATA_CONSENT_VERSION,
 } from "@/lib/healthConsent";
 import * as planning from "@/lib/onboardingPlan";
+import { USUAL_DAYS_COPY } from "@/lib/usualDaysCopy";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/profanityFilter";
 import { track } from "@/lib/lifecycleAnalytics";
@@ -453,6 +454,66 @@ describe("the legs while the runs build (Lift4 (10))", () => {
     expect(
       builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim
     ).toBeUndefined();
+  });
+});
+
+/* Eng1 call 2: setup asks the days that usually suit them on one screen,
+   the week's last ("Lay it out for me" the default). */
+describe("the days that suit them", () => {
+  const usual = () =>
+    screen.getByRole("radiogroup", { name: USUAL_DAYS_COPY.title });
+  const active = (schedule: { day: number; type: string }[]) =>
+    schedule.filter((d) => d.type !== "rest").map((d) => d.day);
+
+  it("starts at 'Lay it out for me', and picked days lay the week once they hold it", () => {
+    saveOnboardingDraft("setup-test", draft);
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    expect(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.layItOut })
+    ).toHaveAttribute("aria-checked", "true");
+    const laidOut = builder.mock.results.at(-1)!.value.weekSchedule;
+    fireEvent.click(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.pick })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Wed" }));
+    // Three lifts and three runs need three days: until then the week
+    // stays as laid out, and the step waits.
+    expect(screen.getByText(USUAL_DAYS_COPY.fewest(3))).toBeInTheDocument();
+    expect(builder.mock.results.at(-1)!.value.weekSchedule).toEqual(laidOut);
+    expect(
+      screen.getByRole("button", { name: "Back to review" })
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Fri" }));
+    expect(builder.mock.calls.at(-1)![0].trainingDays).toEqual([1, 3, 5]);
+    expect(active(builder.mock.results.at(-1)!.value.weekSchedule)).toEqual([
+      1, 3, 5,
+    ]);
+    expect(
+      screen.getByRole("button", { name: "Back to review" })
+    ).not.toBeDisabled();
+  });
+
+  it("asks a lifter on the lift sessions screen", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      trainingActivity: "lifting",
+      runFrequency: "none",
+      weeklyRunDays: 0,
+    });
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit lift sessions" }));
+    fireEvent.click(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.pick })
+    );
+    for (const day of ["Tue", "Thu", "Sat"])
+      fireEvent.click(screen.getByRole("button", { name: day }));
+    expect(active(builder.mock.results.at(-1)!.value.weekSchedule)).toEqual([
+      2, 4, 6,
+    ]);
   });
 });
 

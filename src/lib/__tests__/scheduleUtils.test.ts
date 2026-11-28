@@ -7,6 +7,8 @@ import {
   isValidWeekSchedule,
   planWeekSchedule,
   type ScheduleDay,
+  weekScheduleOnDays,
+  fewestDaysFor,
 } from "../scheduleUtils";
 
 describe("generateSchedule", () => {
@@ -521,5 +523,57 @@ describe("planWeekSchedule", () => {
     expect(planWeekSchedule(0, 3, generateSchedule(2, 2))).toEqual(
       defaultWeekSchedule(0, 3)
     );
+  });
+});
+
+/* Eng1 call 2: setup asks the days that usually suit someone, and the
+   week is laid on them. */
+describe("weekScheduleOnDays — the week on the days they pick", () => {
+  const types = (s: ReturnType<typeof weekScheduleOnDays>) =>
+    s ? s.map((d) => d.type) : null;
+  const SUN = 0,
+    MON = 1,
+    TUE = 2,
+    WED = 3,
+    THU = 4,
+    FRI = 5,
+    SAT = 6;
+
+  it("puts every session on their days and rests the others", () => {
+    const week = weekScheduleOnDays(3, 2, [TUE, THU, SAT, SUN, MON])!;
+    expect(countByType(week)).toEqual({ lift: 3, run: 2, both: 0, rest: 2 });
+    for (const day of [WED, FRI]) expect(week[day].type).toBe("rest");
+  });
+
+  it("takes their days in the default week's order, lifts and runs alternating", () => {
+    // Mon, Tue, Thu, Sat, Sun in SLOT_ORDER is Mon, Tue, Thu, Sat, Sun.
+    expect(types(weekScheduleOnDays(2, 2, [SUN, SAT, THU, TUE, MON]))).toEqual([
+      "rest",
+      "lift",
+      "run",
+      "rest",
+      "lift",
+      "rest",
+      "run",
+    ]);
+  });
+
+  it("pairs a lift with a run only when their days run out", () => {
+    const week = weekScheduleOnDays(3, 3, [MON, WED, FRI, SAT])!;
+    expect(countByType(week)).toEqual({ lift: 1, run: 1, both: 2, rest: 3 });
+    for (const day of [SUN, TUE, THU]) expect(week[day].type).toBe("rest");
+  });
+
+  it("refuses days that cannot hold the week", () => {
+    // Four lifts need four days, a run beside each at most.
+    expect(weekScheduleOnDays(4, 2, [MON, WED, FRI])).toBeNull();
+    expect(fewestDaysFor(4, 2)).toBe(4);
+    expect(fewestDaysFor(2, 5)).toBe(5);
+  });
+
+  it("is a valid week a plan keeps", () => {
+    const week = weekScheduleOnDays(3, 3, [MON, TUE, THU, SAT])!;
+    expect(isValidWeekSchedule(week)).toBe(true);
+    expect(planWeekSchedule(3, 3, week)).toBe(week);
   });
 });
