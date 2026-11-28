@@ -2136,7 +2136,15 @@ export function generateProgram(
    * back-to-back is weighed as the one before the long run is (Lift13).
    * Absent: no back-to-back.
    */
-  backToBacks?: boolean
+  backToBacks?: boolean,
+  /**
+   * The weekdays of the plan's real quality runs in the week the lifts
+   * start (`plannedQualityRunDays` on the run plan's own sessions). Read
+   * with `weekSchedule`, for one thing: the session the day before one is
+   * weighed as the long run's eve is, at half weight. Absent or empty: a
+   * plan with no quality run, and nothing is weighed.
+   */
+  qualityRunDays?: readonly number[]
 ): { splitType: SplitType; workouts: WorkoutDay[] } {
   // 0 lift days → run-only athlete, return empty workouts
   if (weeklyTarget <= 0) {
@@ -2352,7 +2360,9 @@ export function generateProgram(
   // now that the carry keys on day NAME rather than position — reordering
   // used to land a logged pull-up weight on bench press, which is what kept
   // this unbuilt.
-  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks);
+  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks, {
+    qualityRunDays,
+  });
 
   // Everything below still matches the saved plan POSITIONALLY, so realign it
   // to the order the week actually ended up in. Missing this is exactly the
@@ -3305,6 +3315,10 @@ export function advanceWeek(
     weekSchedule?: ReadonlyArray<{ day: number; type: string }> | null;
     /** Whether the plan carries ultra weekend back-to-back runs. */
     backToBacks?: boolean;
+    /** The weekdays of the coming week's real quality runs
+     *  (`plannedQualityRunDays` on the run days the rollover just built),
+     *  so the reorder weighs the quality runs that week holds. */
+    qualityRunDays?: readonly number[];
   } = {}
 ): ProgramState {
   /* Did the week being rolled OUT of actually happen?
@@ -3507,6 +3521,7 @@ export function advanceWeek(
         {
           pinFirst: true,
           runEvesOnly: true,
+          qualityRunDays: options.qualityRunDays,
         }
       );
     } else if (allFinished) {
@@ -3518,6 +3533,7 @@ export function advanceWeek(
         backToBacks,
         {
           runEvesOnly: true,
+          qualityRunDays: options.qualityRunDays,
         }
       );
     }
