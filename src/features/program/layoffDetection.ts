@@ -80,6 +80,13 @@ export const LAYOFF_GAP_DAYS = 7;
  */
 export const LAYOFF_REENTRY_DAYS = 21;
 
+/** How many recent runs the layoff and the return are read from
+ *  (`fetchRecentRunning`). Home's return check reads the same window
+ *  (`useTrainingReturn`), and the race plan reads a week ahead as that read
+ *  will hold it (the long-run cap). See "why the cap is safe" in
+ *  `fetchRecentLayoff.ts`. */
+export const RECENT_RUN_SCAN_LIMIT = 20;
+
 /**
  * How the plan should treat the runner's absence.
  *

@@ -52,6 +52,7 @@ import type {
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
 import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import {
   generateRacePlanV2,
   runTuningFromProfile,
@@ -680,6 +681,8 @@ export function rollRunWeeks(
               profile.runMode,
               profile.raceGoal
             ),
+            // The quality runs the week rolled into holds (Pgm9 STATUS).
+            qualityRunDays: plannedQualityRunDays(runs.runDays),
           }
         );
     advanced.runDays = runs.runDays;
