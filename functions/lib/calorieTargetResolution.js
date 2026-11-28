@@ -33,6 +33,8 @@
    re-derivation of the gate, it is the record that the gate already opened.
    ───────────────────────────────────────────── */
 
+const { resolveTaper } = require("./taperNutrition");
+
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
 /**
@@ -133,11 +135,47 @@ function resolveScoringCalorieTarget(userData, effectiveTier) {
   return resolved;
 }
 
+/**
+ * The calorie target a window of eating is scored against, once the race
+ * taper is counted (Nutr4's latest STATUS line).
+ *
+ * In a taper the app shows a Pro account a different number each day
+ * (`useEffectiveTargets`: the taper is applied for Pro, never over a manual
+ * override, and never for a free account, who sees only the race-week
+ * label). `computeAdherenceScore` compares the window's average intake over
+ * its food days with one target, so the target here is the average of what
+ * each of those days was told: eating as told scores 100, and a window with
+ * no taper day is scored against `resolved.value` exactly as before.
+ *
+ * @param {{ source: string, value: number }|null} resolved
+ *   `resolveScoringCalorieTarget`'s answer; null stays null (no factor).
+ * @param {object} userData       the user profile doc's data
+ * @param {"free"|"pro"} effectiveTier
+ * @param {string[]} foodDayKeys  the window's food days, "YYYY-MM-DD"
+ * @returns {number|null}
+ */
+function taperedScoringTarget(resolved, userData, effectiveTier, foodDayKeys) {
+  if (!resolved) return null;
+  if (effectiveTier !== "pro") return resolved.value;
+  if (userData && userData.customCalorieTarget) return resolved.value;
+  if (!Array.isArray(foodDayKeys) || foodDayKeys.length === 0)
+    return resolved.value;
+  let sum = 0;
+  let tapered = false;
+  for (const key of foodDayKeys) {
+    const day = resolveTaper(key, userData, resolved.value);
+    if (day) tapered = true;
+    sum += day ? day.taperedCalories : resolved.value;
+  }
+  return tapered ? sum / foodDayKeys.length : resolved.value;
+}
+
 module.exports = {
   resolveTargetSource,
   hasAppliedLearnedTarget,
   isBelowEssentialFatCost,
   ESSENTIAL_FAT_FLOOR_PER_KG,
   resolveScoringCalorieTarget,
+  taperedScoringTarget,
   EPOCH,
 };
