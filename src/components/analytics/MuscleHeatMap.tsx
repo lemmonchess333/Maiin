@@ -37,15 +37,36 @@ const LOW_COLOR = THEME.liftingLight;
 const MID_COLOR = THEME.lifting;
 const HIGH_COLOR = THEME.brandStrong; // #6560C8 — darker lifting shade
 
+/* The map's three shares of the range's sets, least to most, in the
+   lifting purples. The more sets, the further the muscle stands from
+   the body: darker on light's pale figure, lighter on dark's grey one.
+   On dark the old order put the most-trained muscles in the darkest
+   purple, 1.6:1 against the brightened body (owner, 28 November 2026). */
+const TIERS_LIGHT = [LOW_COLOR, MID_COLOR, HIGH_COLOR] as const;
+const TIERS_DARK = [HIGH_COLOR, MID_COLOR, LOW_COLOR] as const;
+
+/* The untrained body. Light: a near-white figure (#e8e8f0), the calm iOS
+   grouped-background grey. Dark: #4E4E57, 2.2:1 on the card, where
+   #2A2A30 was 1.25:1 and the figure's head, arms and untrained muscles
+   were dark on dark (owner, 28 November 2026). Each purple keeps 23 or
+   more (CIEDE2000) from it in normal vision and at deutan and protan
+   100, and the most-trained, now the lightest, is 2.9:1 against it. */
+const BODY_LIGHT = "#e8e8f0";
+const BODY_DARK = "#4E4E57";
+
 /* Hist5c pin 8 — relative-volume share thresholds in ./muscleShare.
    Replaces the previous absolute set-count buckets which saturated
    the body diagram uniformly purple at long windows. */
 
-function getLegendDotColor(sets: number, totalSets: number): string {
+function getLegendDotColor(
+  sets: number,
+  totalSets: number,
+  tiers: readonly [string, string, string]
+): string {
   const tier = getShareTier(sets, totalSets);
-  if (tier === "low") return LOW_COLOR;
-  if (tier === "mid") return MID_COLOR;
-  return HIGH_COLOR;
+  if (tier === "low") return tiers[0];
+  if (tier === "mid") return tiers[1];
+  return tiers[2];
 }
 
 /** Legend recovery chip colours: still-loaded muscles stay in the lifting
@@ -64,11 +85,8 @@ export default function MuscleHeatMap({
   // Recolours when the theme flips at runtime (Settings writes .dark on
   // the root element).
   const isDark = useIsDarkTheme();
-  // Light: near-white silhouette (#e8e8f0) → calm iOS grouped-bg vibe.
-  // Dark: mid-neutral (#2A2A30) so the silhouette sits cleanly on
-  // bg-card (hsl 240 4% 10%) without bleaching out like the #e8e8f0
-  // did under .dark.
-  const bodyColor = isDark ? "#2A2A30" : "#e8e8f0";
+  const bodyColor = isDark ? BODY_DARK : BODY_LIGHT;
+  const tiers = isDark ? TIERS_DARK : TIERS_LIGHT;
   // Normalize technical keys → friendly names and merge counts
   const normalizedData = useMemo(() => {
     const result: Record<string, number> = {};
@@ -166,7 +184,7 @@ export default function MuscleHeatMap({
       <Model
         data={exerciseData}
         style={{ width }}
-        highlightedColors={[LOW_COLOR, MID_COLOR, HIGH_COLOR]}
+        highlightedColors={[...tiers]}
         bodyColor={bodyColor}
         type={type}
       />
@@ -237,7 +255,9 @@ export default function MuscleHeatMap({
                 <div key={group} className="flex items-center gap-1.5">
                   <div
                     className="size-2 rounded-full"
-                    style={{ background: getLegendDotColor(sets, totalSets) }}
+                    style={{
+                      background: getLegendDotColor(sets, totalSets, tiers),
+                    }}
                   />
                   <span className="text-xs text-muted-foreground font-medium">
                     {group}
