@@ -14,13 +14,14 @@
  */
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import { runLoadAU, workoutLoadAU } from "./trainingMonotony";
+import { TRAINING_LOAD_DAYS } from "./trainingLoadWindow";
 import type { Workout } from "./savedWorkouts";
 import type { SavedRun } from "./savedRuns";
 import type { ProgramState } from "@/features/program/programTypes";
 
 const CTL_TIME_CONSTANT_DAYS = 42;
 const ATL_TIME_CONSTANT_DAYS = 7;
-const HYBRID_LOAD_WINDOW_DAYS = 84;
+const HYBRID_LOAD_WINDOW_DAYS = TRAINING_LOAD_DAYS;
 const HYBRID_LOAD_SERIES_DAYS = 42;
 const HYBRID_LOAD_MIN_ACTIVE_DAYS = 5;
 const HYBRID_LOAD_MIN_SPAN_DAYS = 14;
@@ -38,14 +39,6 @@ export interface HybridLoadPoint {
   fatigue: number;
   form: number;
   projected?: boolean;
-}
-
-export interface HybridRaceProjection {
-  date: string;
-  fitness: number;
-  fatigue: number;
-  form: number;
-  status: Exclude<HybridFormStatus, "insufficient">;
 }
 
 export interface HybridTrainingLoadResult {
@@ -66,8 +59,6 @@ export interface HybridTrainingLoadResult {
   series: HybridLoadPoint[];
   /** Projected upcoming days from planned schedule / race taper (empty if no plan). */
   projectedSeries: HybridLoadPoint[];
-  /** Projected race-day readiness when an upcoming race sits within 21 days. */
-  raceDayProjection: HybridRaceProjection | null;
 }
 
 export interface ComputeHybridTrainingLoadInput {
@@ -102,7 +93,6 @@ const EMPTY_RESULT: HybridTrainingLoadResult = {
   hasRun: false,
   series: [],
   projectedSeries: [],
-  raceDayProjection: null,
 };
 
 function round1(value: number): number {
@@ -393,7 +383,6 @@ export function computeHybridTrainingLoad({
   // Project planned workouts & runs (including race taper) forward from today.
   const upcoming = buildUpcomingPlanLoads(programState, anchor, todayKey);
   const projectedSeries: HybridLoadPoint[] = [];
-  let raceDayProjection: HybridRaceProjection | null = null;
   let projRawCtl = rawCtl;
   let projRawAtl = rawAtl;
   let projAge = HYBRID_LOAD_WINDOW_DAYS - firstActiveIndex;
@@ -415,15 +404,6 @@ export function computeHybridTrainingLoad({
       projected: true,
     };
     projectedSeries.push(point);
-    if (upcoming.raceDateKey && day.date === upcoming.raceDateKey) {
-      raceDayProjection = {
-        date: day.date,
-        fitness: point.fitness,
-        fatigue: point.fatigue,
-        form: point.form,
-        status: classifyForm(point.form),
-      };
-    }
   }
 
   return {
@@ -437,6 +417,5 @@ export function computeHybridTrainingLoad({
     hasRun,
     series,
     projectedSeries,
-    raceDayProjection,
   };
 }
