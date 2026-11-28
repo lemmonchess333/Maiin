@@ -50,14 +50,15 @@ export default function MuscleVolumeCard({
   /** The user's lifting focus, as Settings names it: "Build muscle". */
   focus: string;
 }) {
+  /* A heading and a sentence sit on the page, not in a card (§14r). */
   if (weeks === 0) {
     return (
-      <Card as="section" aria-label="Sets per muscle" className="space-y-1">
+      <section aria-label="Sets per muscle" className="space-y-1">
         <h2 className="text-base font-bold text-foreground">Sets per muscle</h2>
         <p className="text-sm text-muted-foreground">
           After your first full week
         </p>
-      </Card>
+      </section>
     );
   }
   if (rows.length === 0) return null;
@@ -69,7 +70,12 @@ export default function MuscleVolumeCard({
   const balanceNotes = antagonistBalanceReadings(rows);
 
   return (
-    <Card as="section" aria-label="Sets per muscle" className="space-y-3">
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Sets per muscle"
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-base font-bold text-foreground">Sets per muscle</h2>
         <p className="text-sm text-muted-foreground">
