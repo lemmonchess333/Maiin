@@ -459,7 +459,17 @@
   /* A progress track's fill, darker than the card it is cut into
      (#17171B), where `--muted` is lighter than it. */
   --track: 240 13% 4.5%; /* #0A0A0D */
-  --muted-foreground: 240 5% 65%; /* #A1A1AA */
+  /* 65% → 73% (owner, 28 November 2026: the small grey captions read dim
+     on dark). At 65% (#A1A1AA) the grey cleared WCAG 2's 4.5:1 with room
+     (6.25:1 on --muted to 7.52:1 on the page), but WCAG 2's ratio
+     overstates a pair with a near-black side; measured in APCA it was
+     Lc 49 to 51, where the light theme's grey is Lc 66 to 77, so the same
+     caption read weaker on dark. 73% is the smallest step that clears
+     Lc 60 on every dark surface it sits on (61.4 on --muted, 62.7 on the
+     card, 63.4 on the page; 8.03:1 to 9.66:1) and keeps it a step below
+     the text colour (1.82:1 under --foreground). tokenContrast.test.ts
+     holds both bars. */
+  --muted-foreground: 240 5% 73%; /* #B7B7BE */
   /* IDENTICAL to :root — a fill under white text is theme-independent. */
   --segment-selected: 240 4% 46%; /* #71717A */
   --border: 240 6% 17%; /* #29292E */

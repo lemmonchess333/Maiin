@@ -796,7 +796,8 @@ html.launching [data-brand-mark] {
    floor with no blur at all, over the worst thing that can pass behind:
    94% on light over black (the grey line 4.77:1, the gold 5.56:1, the
    "New best" pill 4.69:1, the rest ring 3.36:1) and 90% on dark over
-   white (5.28:1, 8.34:1, 5.87:1 and 3.18:1). At 92% and 88% the pill and
+   white (6.78:1, 8.34:1, 5.87:1 and 3.18:1; the grey line was 5.28:1 before
+   the dark grey rose to 73% on 28 November 2026). At 92% and 88% the pill and
    the ring sat on their floors with nothing to spare. The card's lit edge
    (`card-shadow`) stays. The blur is written out, never through a
    variable (WebKit ignores one in -webkit-backdrop-filter), and sits on
