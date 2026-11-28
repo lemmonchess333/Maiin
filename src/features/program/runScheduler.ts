@@ -3027,10 +3027,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     }
   }
   /** Week `w` as the plan holds it, its long run given race-pace blocks in
-   *  a week that holds them. After the fits: in a week whose runs the
-   *  starting point's climb holds short (`trainingBasis`), the runner still
-   *  building to the plan, or whose long run a return from a gap holds
-   *  under the ramp's, it stays plain. */
+   *  a week that holds them. After the fits: a long run the starting
+   *  point's climb holds short (`trainingBasis`), the runner still building
+   *  to it, or one a return from a gap holds under the ramp's, stays plain.
+   *  Eng1 call 12 made the blocks the only race pace a long run holds; read
+   *  from every run of the week, a climb that held one easy run or session
+   *  short kept the long run plain in every week that would hold them, so a
+   *  runner with a starting point (every plan since R5) never ran them. */
   const withRacePaceLong = (
     week: ScheduledRunDay[],
     w: number
@@ -3039,7 +3042,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       !racePaceRace ||
       !racePaceWeeks.has(w) ||
       longHeldBack.has(w) ||
-      week.some((run) => run.trainingBasis)
+      week.some((run) => run.type === "long" && run.trainingBasis)
     )
       return week;
     return week.map((run) => {
