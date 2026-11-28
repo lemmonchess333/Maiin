@@ -4,6 +4,7 @@ import {
   longestRunIn,
   MIN_RUNS_TO_COMPARE,
   paceByRunKind,
+  recentWeeklyRunKm,
   runningPageInsight,
   type InsightRun,
 } from "../runInsights";
@@ -359,4 +360,66 @@ it("does not resurrect a deleted window run from the older all-time read", () =>
   expect(insight.efforts.every((row) => row.allTime.runId === oldRun.id)).toBe(
     true
   );
+});
+
+/* The marathon range's weekly mileage: the runner's last four weeks,
+   whatever the range pill shows (the 28 November audit, Appendix E). */
+describe("recentWeeklyRunKm", () => {
+  const todayKey = key(0);
+  /** `weeks` weeks of four 10 km runs, the newest on `firstAgo`. */
+  const weeksOf = (weeks: number, firstAgo = 0) =>
+    Array.from({ length: weeks * 7 }, (_, i) => i + firstAgo)
+      .filter((ago) => [1, 3, 5, 6].includes(ago % 7))
+      .map((ago) => run(ago, 10, 300));
+
+  it("reads 40 km a week from four weeks of 40, and ignores older weeks", () => {
+    expect(
+      recentWeeklyRunKm(weeksOf(4), { todayKey, startKey: key(400) })
+    ).toBe(40);
+    // Twelve weeks: the eight before the last four count for nothing.
+    const busyBefore = [
+      ...weeksOf(4),
+      ...weeksOf(8, 28).map((r) => ({
+        ...r,
+        distance: 30_000,
+      })),
+    ];
+    expect(
+      recentWeeklyRunKm(busyBefore, { todayKey, startKey: key(400) })
+    ).toBe(40);
+  });
+
+  it("counts only runs that count toward distance", () => {
+    const runs = [
+      ...weeksOf(4),
+      run(2, 20, 300, "easy", { isInvalid: true }),
+      run(4, 20, 300, "easy", { savedAnyway: true }),
+    ];
+    expect(recentWeeklyRunKm(runs, { todayKey, startKey: key(400) })).toBe(40);
+  });
+
+  it("reads a new runner over the days they have had, never under a week", () => {
+    // Two weeks on Tropos, 30 km a week.
+    const twoWeeks = [1, 3, 5, 8, 10, 12].map((ago) => run(ago, 10, 300));
+    expect(
+      recentWeeklyRunKm(twoWeeks, { todayKey, startKey: key(13) })
+    ).toBeCloseTo(30, 5);
+    // A first day: 10 km is 10 km a week, not 70.
+    expect(
+      recentWeeklyRunKm([run(0, 10, 300)], { todayKey, startKey: key(0) })
+    ).toBe(10);
+  });
+
+  it("reads imported runs older than the account as weeks the runner had", () => {
+    expect(recentWeeklyRunKm(weeksOf(6), { todayKey, startKey: key(2) })).toBe(
+      40
+    );
+  });
+
+  it("has no figure without a run in the four weeks", () => {
+    expect(recentWeeklyRunKm([], { todayKey, startKey: key(400) })).toBeNull();
+    expect(
+      recentWeeklyRunKm(weeksOf(4, 30), { todayKey, startKey: key(400) })
+    ).toBeNull();
+  });
 });
