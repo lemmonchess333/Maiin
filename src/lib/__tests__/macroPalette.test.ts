@@ -109,7 +109,7 @@ describe("a calmer macro set (owner, 28 November 2026)", () => {
     expect(oklchChroma(c)).toBeLessThan(ring);
   });
 
-  it("light carbs stays yellow-500: no calmer yellow keeps the ring 20 away and 1.9:1 on white", () => {
+  it("light carbs stays yellow-500: no calmer yellow keeps its distance from the ring and 1.9:1 on white", () => {
     expect(MACROS_LIGHT.carbs).toBe("#EAB308");
   });
 

@@ -260,8 +260,11 @@ export const RANK_COLORS = [
  *                     0.09, where #A21CAF was 0.226, the loudest colour
  *                     on Food by day
  *   carbs    #EAB308  yellow-500, kept by day: no calmer yellow keeps
- *                     its distance from the ring and its 1.9:1 on white
- *                     (a paler one fades into the track)
+ *                     20 from the ring, stays as far from it at deutan
+ *                     and protan 100 (12 and 14) and keeps its 1.9:1 on
+ *                     white. A paler one fades into the track; the calm
+ *                     ones that keep the rest are olive, and nearer the
+ *                     ring for a colour-blind eye
  *   fat      #007058  6.1:1 on white; 22 from the water token; chroma
  *                     0.095, already calm
  */

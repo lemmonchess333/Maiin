@@ -260,7 +260,7 @@ sit beside the food ring, which is Food's hero. Each is less colourful than
 the ring (OKLCH chroma under its 0.124; on dark all three at 0.09, where
 protein was 0.178 and carbs 0.162), so the ring leads and the three step
 down together. Light carbs stays yellow-500: no calmer yellow keeps 20 from
-the ring and its 1.9:1 on white. A macro's icon (Beef, Wheat, the avocado)
+the ring, its distance from it at deutan and protan 100 and its 1.9:1 on white. A macro's icon (Beef, Wheat, the avocado)
 is drawn bare in the secondary grey wherever its name is beside it: the name
 says which macro it is, so the colour goes only where it carries meaning,
 the bar, the meal's bar, the donut and a swatch that keys them
