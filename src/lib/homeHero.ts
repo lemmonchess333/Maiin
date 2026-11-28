@@ -33,7 +33,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { formatWeekday } from "@/utils/formatters";
+import { formatShortWeekdayDayMonth, formatWeekday } from "@/utils/formatters";
 
 /** The hero's one line under its picture: a figure, and what it is
  *  compared with. */
@@ -450,6 +450,13 @@ export function weekSessions(
   return { done, of };
 }
 
+/** "Long run tomorrow", "Lower A on Monday". */
+function nextSessionWords(next: NextSession): string {
+  return next.daysAhead === 1
+    ? `${next.label} tomorrow`
+    : `${next.label} on ${formatWeekday(parseLocalDate(next.dateKey))}`;
+}
+
 /**
  * The next session, beside the week's count: "Long run tomorrow", "Lower A
  * on Monday". Null on a rest day whose hero already names it, and with no
@@ -461,7 +468,68 @@ export function nextSessionLine(
 ): string | null {
   if (!next) return null;
   if (session.rest?.kind === "rest" && session.rest.tomorrow) return null;
-  return next.daysAhead === 1
-    ? `${next.label} tomorrow`
-    : `${next.label} on ${formatWeekday(parseLocalDate(next.dateKey))}`;
+  return nextSessionWords(next);
+}
+
+/**
+ * Whether the hero leads with the week (owner, 28 November 2026). On a day
+ * with no session planned, a rest day or a free run, Home opened on a
+ * figure taking most of the first screen over "0 km this week", which
+ * said nothing about the day. Such a day leads with the week: the
+ * sessions done of those planned, and the next session and its day, with
+ * the day's picture smaller beside them. A day with a session keeps its
+ * hero: a lift, a planned run, and a new person's first workout, which is
+ * ready any day; so does a new person's first meal, which leads with its
+ * first step (DS4 first use).
+ *
+ * The free runs are the free runner's rest day and a run day whose run
+ * the plan has not written (`heroIsFreeRun`); a lift that day is a
+ * session, so a free run drawn beside one changes nothing.
+ */
+export function heroLeadsWithWeek(session: TodaySession): boolean {
+  if (session.lift) return false;
+  if (session.rest)
+    return session.rest.kind === "rest" || session.rest.kind === "free-run";
+  return heroIsFreeRun(session);
+}
+
+/** The week a hero leads with: the sessions done of those planned, and
+ *  the next session with its day. */
+export interface HeroWeek {
+  /** False while the week's sessions are read: a zero then is a guess,
+   *  so the hero holds the count's place rather than say it. */
+  counted: boolean;
+  done: number;
+  /** Null when the week plans none (a free runner's), which then counts
+   *  what was done. */
+  of: number | null;
+  /** "Pull A tomorrow", "Lower A on Monday"; null with none ahead. */
+  next: string | null;
+}
+
+/**
+ * The week the hero leads with on a day with no session
+ * (`heroLeadsWithWeek`), or null on a day that keeps its hero. The count
+ * is the week card's (`weekSessions`), and the next session is the one
+ * the week card names, or, on a race plan's rest day that looks a week
+ * ahead (`todaySession`), its day and date ("Easy 30 on Sat 5 Dec"), as
+ * the same weekday next week would read as today's.
+ */
+export function heroWeek(
+  session: TodaySession,
+  counts: Pick<WeekSummaryCounts, "lifts" | "runs">,
+  /** The week's sessions have been read. */
+  counted = true
+): HeroWeek | null {
+  if (!heroLeadsWithWeek(session)) return null;
+  const { done, of } = weekSessions(counts);
+  const tomorrow = session.rest?.kind === "rest" ? session.rest.tomorrow : null;
+  const next = session.next
+    ? nextSessionWords(session.next)
+    : tomorrow?.dateKey
+      ? `${tomorrow.label} on ${formatShortWeekdayDayMonth(parseLocalDate(tomorrow.dateKey))}`
+      : tomorrow
+        ? `${tomorrow.label} tomorrow`
+        : null;
+  return { counted, done, of, next };
 }

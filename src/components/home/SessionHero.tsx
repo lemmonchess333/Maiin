@@ -11,7 +11,7 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { cn } from "@/lib/utils";
-import type { HeroLine } from "@/lib/homeHero";
+import type { HeroLine, HeroWeek } from "@/lib/homeHero";
 import { heroMotionCycles, type HeroMotionSheet } from "@/lib/heroMotion";
 import HeroMotion from "./HeroMotion";
 
@@ -138,6 +138,7 @@ export default function SessionHero({
   line,
   action,
   preview,
+  week = null,
 }: {
   sport: HeroSport;
   /** `compact`: the second session of a day with two. */
@@ -155,6 +156,10 @@ export default function SessionHero({
   /** The action row: Start, Resume, or the day's status. */
   action?: ReactNode;
   preview?: { label: string; onOpen: () => void } | null;
+  /** On a day with no session, the week the hero leads with
+   *  (`heroWeek`): the day's name steps down to a label over it, and the
+   *  picture stands smaller beside it. */
+  week?: HeroWeek | null;
 }) {
   const previewButton = preview && (
     <button
@@ -192,6 +197,110 @@ export default function SessionHero({
             <MetaLine size="xs" items={meta} />
           </div>
           {action}
+        </div>
+      </div>
+    );
+  }
+
+  if (week) {
+    const noun = (week.of ?? week.done) === 1 ? "session" : "sessions";
+    return (
+      <div
+        className="@container relative rounded-2xl"
+        data-hero=""
+        data-hero-week=""
+      >
+        {previewButton}
+        <div className="pointer-events-none relative z-10">
+          {/* The week at the left, the day's picture smaller at its
+              right, their feet on one line. Under 14em of hero (double
+              text on a small phone) the picture goes and the week has the
+              width. */}
+          <div className="flex items-end gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className={cn("text-sm font-bold", STRONG[sport])}>
+                <InlineNumerals>{title}</InlineNumerals>
+              </h2>
+              {/* The count and its words read as one line to a screen
+                  reader ("2 of 5 sessions this week"); the space between
+                  the two blocks is for it. */}
+              <div data-hero-week-line="">
+                {week.counted ? (
+                  <p className="mt-2 flex flex-wrap items-baseline gap-x-2 leading-none">
+                    <span className="text-display font-extrabold font-figure tabular-nums text-foreground">
+                      {week.done}
+                    </span>
+                    {week.of !== null && (
+                      <>
+                        {" "}
+                        <span className="text-h3 font-semibold text-muted-foreground">
+                          of
+                        </span>{" "}
+                        <span className="text-display font-extrabold font-figure tabular-nums text-foreground">
+                          {week.of}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                ) : (
+                  /* The count's own line, held while the sessions are
+                     read: a zero would say none were done (§10a). */
+                  <p
+                    aria-hidden="true"
+                    className="mt-2 text-display leading-none"
+                    data-hero-week-pending=""
+                  >
+                    <span className="inline-block h-[1em] w-[2.5em] rounded-lg bg-muted align-bottom motion-safe:animate-pulse" />
+                  </p>
+                )}{" "}
+                <p className="mt-1.5 text-base font-medium text-muted-foreground">
+                  {noun} this week
+                </p>
+              </div>
+              {week.next && (
+                <p
+                  className="mt-3 text-base font-semibold text-foreground"
+                  data-hero-week-next=""
+                >
+                  <InlineNumerals>{week.next}</InlineNumerals>
+                </p>
+              )}
+              {description && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {description}
+                </p>
+              )}
+            </div>
+            {picture && (
+              <div
+                className="relative flex h-[176px] shrink-0 items-end justify-center @max-[20em]:h-[136px] @max-[14em]:hidden"
+                data-hero-figure-box=""
+              >
+                <div aria-hidden="true" className="figure-floor" />
+                {picture.motion ? (
+                  <HeroMotion
+                    sheet={picture.motion}
+                    cycles={heroMotionCycles(picture.motion)}
+                    className={picture.className}
+                  />
+                ) : (
+                  <img
+                    src={picture.src}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    decoding="async"
+                    className={cn(
+                      "relative h-full w-auto max-w-full object-contain",
+                      picture.className
+                    )}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+          {line && <HeroLineRow line={line} sport={sport} className="mt-4" />}
+          {action && <div className="mt-4">{action}</div>}
         </div>
       </div>
     );

@@ -68,6 +68,7 @@ import {
   freeRunHeroLine,
   heroIsFreeRun,
   heroKicker,
+  heroWeek,
   nextSessionLine,
   planPosition,
   weekSessions,
@@ -747,6 +748,14 @@ export default function Home() {
   );
   const weekSessionCount = weekSessions(weekCounts);
   const nextSession = nextSessionLine(session.next, session);
+  /* A day with no session leads with the week (owner, 28 November 2026):
+     the hero says the count and the next session, so the week card under
+     it keeps its segments and summary and drops the line that said them. */
+  const weekInHero = heroWeek(
+    session,
+    weekCounts,
+    !workoutsLoading && !savedRunsLoading
+  );
 
   // Relative time string for weight tile
   const weightRelativeTime = useMemo(
@@ -1449,6 +1458,7 @@ export default function Home() {
                 liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
                 freeRunLine={freeRunLine}
                 lastSetsOf={lastSetsOf}
+                week={weekInHero}
                 navigate={function (p: string) {
                   closePeek();
                   navigate(p);
@@ -1485,11 +1495,13 @@ export default function Home() {
                 className: "space-y-2 px-4 pt-3.5 pb-3",
               })}
             >
-              <WeekSessions
-                done={weekSessionCount.done}
-                of={weekSessionCount.of}
-                next={nextSession}
-              />
+              {!weekInHero && (
+                <WeekSessions
+                  done={weekSessionCount.done}
+                  of={weekSessionCount.of}
+                  next={nextSession}
+                />
+              )}
               <WeekStrip
                 todayKey={todayKey}
                 dayMap={weeklyDayMap}

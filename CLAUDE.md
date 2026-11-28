@@ -662,8 +662,12 @@ Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the acce
   StackedCTACards, the hero (LiftCTACard / RunCTACard / RestDayCard drawn
   by SessionHero: the session's name, its focus and minutes, its picture,
   one line against last time, one neutral Start; a day's second session
-  is a compact card under it; the words are `homeHero.ts`'s) → the week
-  card: WeekSessions over WeekStrip's seven segments, then WeekSummary
+  is a compact card under it; on a day with no session, a rest day or a
+  free run, it leads with the week's count and the next session instead,
+  its picture smaller (`heroWeek`, owner 2026-11-28); the words are
+  `homeHero.ts`'s) → the week
+  card: WeekSessions (left out when the hero says it) over WeekStrip's
+  seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
   WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the
   tapped day) →
