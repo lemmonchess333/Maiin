@@ -19,7 +19,8 @@ import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { useStallWatch } from "@/hooks/useStallWatch";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { useWorkouts, workoutTonnageKg } from "@/hooks/useWorkouts";
-import { runningPageInsight } from "@/lib/runInsights";
+import { recentWeeklyRunKm, runningPageInsight } from "@/lib/runInsights";
+import { TRAINING_LOAD_DAYS } from "@/lib/hybridTrainingLoad";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
@@ -639,8 +640,20 @@ export default function History() {
     runs,
     loading: runsLoading,
     failed: runsError,
-    refresh: refreshRuns,
+    refresh: refreshRangeRuns,
   } = useRunningStats(rangeDays);
+  /* The training cards read a window of their own: the days the load
+     model reads (`TRAINING_LOAD_DAYS`), whatever range the pill shows.
+     Handed the pill's runs beside every workout, the same twelve weeks of
+     training read form -1.9 on 3M and -10.1 on 1W (the 28 November
+     audit, Appendix F). The marathon range's usual week is read from
+     them too. */
+  const { runs: trainingRuns, refresh: refreshTrainingRuns } =
+    useRunningStats(TRAINING_LOAD_DAYS);
+  const refreshRuns = useCallback(() => {
+    refreshRangeRuns();
+    refreshTrainingRuns();
+  }, [refreshRangeRuns, refreshTrainingRuns]);
   const polarizedSplit = useMemo(() => computePolarizedSplit(runs), [runs]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
   const { workouts, loading: workoutsLoading } = useWorkouts({
@@ -695,10 +708,21 @@ export default function History() {
     () =>
       computeTrainingMonotony({
         workouts,
-        runs,
+        runs: trainingRuns,
         todayKey: range.todayKey,
       }),
-    [workouts, runs, range.todayKey]
+    [workouts, trainingRuns, range.todayKey]
+  );
+  /* Kilometres a week over the last four weeks, for the marathon range:
+     the runner's own weeks, never the chart's bars, which are days on 1W
+     and months on 6M and 1Y. */
+  const recentWeeklyKm = useMemo(
+    () =>
+      recentWeeklyRunKm(trainingRuns, {
+        todayKey: range.todayKey,
+        startKey: range.startKey,
+      }),
+    [trainingRuns, range.todayKey, range.startKey]
   );
   const { startKey, joinedInRange } = range;
   const historyReturnTo = `/history${searchParams.size ? `?${searchParams}` : ""}`;
@@ -1483,7 +1507,7 @@ export default function History() {
                   <Suspense fallback={null}>
                     <HybridLoadCard
                       workouts={workouts}
-                      runs={runs}
+                      runs={trainingRuns}
                       todayKey={range.todayKey}
                       programState={trainingFuel.program}
                     />
@@ -1574,13 +1598,7 @@ export default function History() {
                     {/* Predictions are a today-snapshot (see the card's
                         carve-out footnote), so an empty WINDOW doesn't
                         hide them — only an empty lifetime does. */}
-                    <RacePredictionsCard
-                      recentWeeklyKm={
-                        runningInsight.averageM != null
-                          ? runningInsight.averageM / 1000
-                          : null
-                      }
-                    />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                   </>
                 ) : runs.length === 0 ? (
                   /* The page's empty start keeps its domain's colour in the
@@ -1692,13 +1710,7 @@ export default function History() {
                         comparedWith={previousRangeLabel(timeRange)}
                       />
                     </SectionErrorBoundary>
-                    <RacePredictionsCard
-                      recentWeeklyKm={
-                        runningInsight.averageM != null
-                          ? runningInsight.averageM / 1000
-                          : null
-                      }
-                    />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                     <ShoeMileageSection />
                   </>
                 )}

@@ -21,6 +21,13 @@ import type { ProgramState } from "@/features/program/programTypes";
 const CTL_TIME_CONSTANT_DAYS = 42;
 const ATL_TIME_CONSTANT_DAYS = 7;
 const HYBRID_LOAD_WINDOW_DAYS = 84;
+/**
+ * The days of sessions the model reads: twice fitness's 42-day time
+ * constant, so the oldest day still in it weighs about an eighth. A
+ * caller hands it every session in this window, never a shorter range's
+ * (History's range pill), or the same training reads a different form.
+ */
+export const TRAINING_LOAD_DAYS = HYBRID_LOAD_WINDOW_DAYS;
 const HYBRID_LOAD_SERIES_DAYS = 42;
 const HYBRID_LOAD_MIN_ACTIVE_DAYS = 5;
 const HYBRID_LOAD_MIN_SPAN_DAYS = 14;
