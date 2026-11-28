@@ -2529,9 +2529,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       //             plans IGNORE "harder" (safety caps win).
       const gentler = tuning.difficulty === "gentler";
       // Heavy compression zeroes out ALL build quality — that safety
-      // rule stays keyed on compression alone.
-      const skipQualityEntirely =
-        compressed && totalWeeks < config.minWeeks / 2;
+      // rule stays keyed on compression alone, and like `compressed` on
+      // the block's weeks (`planWeeks`), not the weeks left: read from the
+      // weeks left, a compressed marathon's or an ultra's later build weeks
+      // lost the quality setup's preview and Train's outline showed for
+      // them, once the days left dropped under half the minimum (the
+      // engine tree's Q7; Eng1 call 19's fix).
+      const skipQualityEntirely = compressed && planWeeks < config.minWeeks / 2;
       /* Run15 — a returning runner gets no hard sessions at all. Intensity is
          simultaneously the least effective way to rebuild an aerobic base and
          the most likely to injure: tempo work in the first six weeks of a
