@@ -130,7 +130,7 @@ describe("weekly set volume over six mesocycles", () => {
     // Four days with no length to fit: each day's whole list, at four sets
     // on its main lift (the deadlift's three) and on an upper day's first
     // pull, and three on every other.
-    expect(cycle(5)).toEqual([83, 83, 83, 52]);
+    expect(cycle(5)).toEqual([80, 80, 80, 50]);
     for (const start of [9, 13, 17, 21]) {
       expect(cycle(start), `mesocycle starting at week ${start}`).toEqual(
         cycle(5)

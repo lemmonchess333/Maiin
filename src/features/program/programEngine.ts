@@ -49,7 +49,7 @@ import {
   standInForMissingKit,
   withoutKitSwapNotes,
 } from "./matchTemplate";
-import { twiceWeeklyAdditions } from "./weeklyFrequency";
+import { frequencyAdditions } from "./weeklyFrequency";
 import { heldForInjury } from "./injurySubstitutions";
 import {
   seedStartingLoads,
@@ -1996,18 +1996,19 @@ function carriedState(prev: ProgramExercise): Partial<ProgramExercise> {
 }
 
 /**
- * Add the lifts that work every muscle on two days a week
- * (`twiceWeeklyAdditions`), each at the end of its day, and say which they
- * are: the time fit lets them go before the builders' own lifts. A
+ * Add the lifts the week's frequency needs (`frequencyAdditions`, Eng1 call
+ * 5: big muscles on two days, calves, side delts, abs and arms a lift of
+ * their own once), each at the end of its day: the time fit lets them go
+ * before the builders' own lifts. A
  * regenerate keeps one the plan already had, with its load and history: the
  * same lift on the day of the same name first, then anywhere in the old
  * week, never one the new week already holds.
  */
-function addTwiceWeeklyLifts(
+function addFrequencyLifts(
   workouts: WorkoutDay[],
   existing?: WorkoutDay[]
 ): WorkoutDay[] {
-  const additions = twiceWeeklyAdditions(workouts);
+  const additions = frequencyAdditions(workouts);
   if (additions.length === 0) return workouts;
   const held = new Set(
     workouts.flatMap((d) => d.exercises.map((e) => e.instanceId))
@@ -2385,11 +2386,12 @@ export function generateProgram(
   workouts = capRepeatedLifts(workouts, experience, (ex, to) =>
     swapExerciseIdentity(ex, to, loadCtx)
   );
-  // Lift4 (5): every muscle worked on two days a week. After the identity
-  // passes, so it counts the lifts the person gets, and before the role
-  // table, the seeding and the time fit, which treat what it adds like any
-  // other lift.
-  workouts = addTwiceWeeklyLifts(workouts, existingWorkouts);
+  // Eng1 call 5 (replacing Lift4 (5)'s every muscle twice): big muscles on
+  // two days a week, the small ones a lift of their own once. After the
+  // identity passes, so it counts the lifts the person gets, and before the
+  // role table, the seeding and the time fit, which treat what it adds like
+  // any other lift.
+  workouts = addFrequencyLifts(workouts, existingWorkouts);
   // Lift4 (11): injuries first (safety), then equipment, whose picker is
   // injury-aware; both keep a slot's place, so what the passes above
   // settled, the added lifts included, stays where it is. Both keep the
