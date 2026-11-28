@@ -254,7 +254,6 @@ export function runSessionName(
 ): string {
   if (!template) return fallback;
   const name = runTemplateName(template.name, unit);
-  if (racePace?.kind === "finish") return `${name} with race pace`;
   if (racePace?.kind === "tempo") return `${name} at race pace`;
   return name;
 }

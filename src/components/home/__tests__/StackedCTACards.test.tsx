@@ -735,21 +735,6 @@ describe("today's run card names a race-pace finish (Run21 (2))", function () {
       return el?.tagName === "H2" && el.textContent === name;
     });
 
-  it("says 'with race pace' when the long run finishes at it", function () {
-    renderCards(
-      runDay({
-        runDay: longDay,
-        racePace: { kind: "finish" as const, blockKm: 5, goalPaceS: 300 },
-      })
-    );
-    expect(title("Long 15K with race pace")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", {
-        name: "Open Long 15K with race pace in Train",
-      })
-    ).toBeInTheDocument();
-  });
-
   it("is the plain long run without one", function () {
     renderCards(runDay({ runDay: longDay, racePace: null }));
     expect(title("Long 15K")).toBeInTheDocument();

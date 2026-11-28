@@ -1,6 +1,7 @@
 /**
- * A planned run's work at the goal race pace (A2, Run21 (2)): a long run's
- * closing block, or a tempo run at the goal pace. One gate, for the launch
+ * A planned run's work at the goal race pace (A2, Run21 (2)): the race-pace
+ * blocks of a long run the plan holds them in, or a tempo run at the goal
+ * pace. One gate, for the launch
  * (`runPlanMetadata`'s prefill, which builds the run's segments and target
  * from it) and for every surface that names the run before it starts:
  * Home's cards, Train's card, the day sheet and the launch card.
@@ -30,9 +31,9 @@ import type { RunTemplate } from "./workoutTemplates";
 /**
  * A2 — the user's race goal WITH a target time, from `profile.raceGoal`.
  * When present (and the plan is race-prep, half/marathon, in the right
- * phase), the goal time turns into training: race-pace blocks closing
- * build-phase long runs, and tempo sessions run at goal pace through build
- * and taper.
+ * phase), the goal time turns into training: the pace of the race-pace
+ * blocks the plan holds in its long runs, and tempo sessions run at goal
+ * pace through build and taper.
  */
 export interface RaceTarget {
   distance: RoadRaceDistance;
@@ -132,32 +133,17 @@ export function resolveRaceEnrichment(
 }
 
 /**
- * A2 — race-pace block sizing for a build-phase long run (Pfitzinger's
- * marathon/half-marathon-pace long runs). One third of the run at goal
- * pace, whole kilometres, floored at 3K and capped per distance so the
- * dose stays conservative relative to the book prescriptions (Pfitzinger
- * runs up to ~16K at MP inside a 29K run; we stop well short of that).
- */
-export function racePaceBlockKm(
-  totalKm: number,
-  distance: "half" | "marathon"
-): number {
-  const cap = distance === "marathon" ? 12 : 8;
-  return Math.min(cap, Math.max(3, Math.round(totalKm / 3)));
-}
-
-/**
  * A planned run's work at the goal race pace (A2), which the run screen
  * plays and every surface that names the run before it starts says
  * (Run21 (2)):
  *
- * - `finish`: a long run's last `blockKm` at the goal pace, in the build of
- *   a half or marathon plan, once the run is 12 km or more, so it holds an
- *   easy majority and a block worth running. A taper long run stays easy
- *   (the taper cuts load).
  * - `blocks`: a long run's blocks at the goal pace (Run24 (5)), the
  *   session of its own a later build week holds in place of a plain long
- *   run (`racePaceBlocks`).
+ *   run (`racePaceBlocks`). Eng1 call 12 (owner, 28 November 2026): race
+ *   pace in a long run is the plan's alone, so a plain long run stays easy.
+ *   A second rule here gave every build long run of 12 km or more a
+ *   goal-pace finish when it launched, the peak and the step-back weeks
+ *   too, which the plan holds easy on purpose; it is gone.
  * - `tempo`: a tempo run's blocks at the goal pace, in place of the pace
  *   the runner's fitness would set: every taper tempo (race rhythm is what
  *   the taper's sharpening is for), and in the build every other one
@@ -167,13 +153,6 @@ export function racePaceBlockKm(
  * (`RaceTarget.source`).
  */
 export type RacePaceWork =
-  | {
-      kind: "finish";
-      blockKm: number;
-      goalPaceS: number;
-      /** Absent reads as a typed goal time. */
-      source?: RacePaceSource;
-    }
   | { kind: "tempo"; goalPaceS: number; source?: RacePaceSource }
   /** Run24 (5): a long run's blocks at race pace (`racePaceBlocks`), the
    *  session the plan holds in place of a plain long run in a later build
@@ -209,21 +188,14 @@ export function racePaceWork(
       : null;
   }
   // Run24 (5): a long run with race-pace blocks runs them at its own
-  // race's pace, and never finishes at it as well. The plan holds one only
-  // in a build week, so its phase is not asked.
+  // race's pace. The plan holds one only in a build week, so its phase is
+  // not asked. Eng1 call 12: any other long run stays easy.
   const blocks = tmpl.config.racePaceBlocks;
   if (blocks)
     return blocks.race === race.distance
       ? { kind: "blocks", goalPaceS: race.goalPaceS, source: race.source }
       : null;
-  const km = tmpl.config.targetDistanceKm ?? 0;
-  if (tmpl.type !== "long" || race.phase !== "build" || km < 12) return null;
-  return {
-    kind: "finish",
-    blockKm: racePaceBlockKm(km, race.distance),
-    goalPaceS: race.goalPaceS,
-    source: race.source,
-  };
+  return null;
 }
 
 /** The profile fields the race-pace gate reads. */
