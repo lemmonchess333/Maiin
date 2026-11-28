@@ -450,6 +450,51 @@ describe("the climb from what was done, at the runner's own pace", () => {
     ).toBe(90);
   });
 
+  it("builds a Sunday long run on the 30 days before the Sunday, not before its Monday (Eng1 call 15)", () => {
+    // A regular runner, four 40-minute runs a week for five weeks, and one
+    // 16 km run on a Wednesday 26 days before the Monday: 32 days before
+    // the week's Sunday long run, outside the evidence's month.
+    const regular: RunningBaseline = {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes: 200,
+      longestRunMinutes: 60,
+      confirmedAt: "2026-08-02",
+      source: "self_reported",
+    };
+    const easy = Array.from({ length: 5 }, (_, w) =>
+      [1, 3, 5, 6].map((d) => ({
+        date: shift("2026-09-28", w * 7 + d),
+        distance: 7000,
+        duration: 2400,
+      }))
+    ).flat();
+    const long = { date: "2026-10-07", distance: 16000, duration: 5760 };
+    const week = (runs: typeof easy) =>
+      generateRacePlanV2({
+        weekSchedule: planWeekSchedule(0, 4, undefined),
+        raceGoal: { distance: "marathon", targetDate: RACE },
+        weeklyRunDays: 4,
+        currentDate: MONDAY,
+        weekStart: MONDAY,
+        recentLayoff: "none",
+        runningBaseline: regular,
+        recentRuns: runs,
+        easyPaceSPerKm: 343,
+        planTotalWeeks: 25,
+      }).weeks[0];
+    const longOf = (w: ScheduledRunDay[]) =>
+      w.find((run) => run.type === "long")?.templateId ??
+      w.find((run) => run.trainingBasis?.originalTemplateId)?.templateId;
+    // The 16 km is not the runner's longest of the month before Sunday: the
+    // week builds on the 40-minute runs, as it does without it.
+    expect(longOf(week([...easy, long]))).toBe(longOf(week(easy)));
+    // Moved into the 30 days (24 before the Monday), it counts.
+    expect(longOf(week([...easy, { ...long, date: "2026-10-09" }]))).not.toBe(
+      longOf(week(easy))
+    );
+  });
+
   it("sizes the long-run rungs at the recent runs' pace, so 6 km waits for a 50-minute run", () => {
     const pace = 1516 / 2.85;
     const at = (n: number, done: boolean) =>
