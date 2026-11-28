@@ -223,8 +223,9 @@ describe("computeHybridTrainingLoad", () => {
       },
     });
     expect(res.projectedSeries.length).toBeGreaterThanOrEqual(14);
-    expect(res.raceDayProjection).not.toBeNull();
-    expect(res.raceDayProjection?.date).toBe(raceDate);
-    expect(res.raceDayProjection!.form).toBeGreaterThan(res.form);
+    // The forecast runs to the race; no race-day form is worked out for it
+    // (owner, 28 November).
+    expect(res.projectedSeries.some((p) => p.date === raceDate)).toBe(true);
+    expect(res).not.toHaveProperty("raceDayProjection");
   });
 });
