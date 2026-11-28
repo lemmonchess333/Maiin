@@ -3769,10 +3769,12 @@ interface RollingLevel {
  * point, held to the one climb rule (`climbFromDone`) by the runs done
  * before it (`done`, `recentRunning`): a rung of the plan's ladder (`tiers`)
  * past the longest run of the four weeks before the week after a week that
- * was done, and held at it after one that wasn't; never under the rung the
- * plan opens on (`floorRung`), and never over the rung the plan gave it. A
- * runner with a starting point is held by its own climb
- * (`fitWeekToRunningBaseline`), whose rows say so already. The long run it
+ * was done, and held at it after one that wasn't (a rung is done within
+ * `DONE_RUNG_SHARE` of its km, or of its minutes on the time-on-feet
+ * ladder, `doneRungOf`); never under the rung the plan opens on
+ * (`floorRung`), and never over the rung the plan gave it. A runner with a
+ * starting point is held by its own climb (`fitWeekToRunningBaseline`),
+ * whose rows say so already. The long run it
  * holds says what it stands in for (`trainingBasis`, reason "runs"), so the
  * weekly long-run check and the weeks ahead still read the plan's own rung,
  * and the week keeps a plain long run (`withRacePaceLong`). `planned` is
@@ -3798,10 +3800,15 @@ function holdLongRunToDone(
   const templates = input.tiers.map((tier) =>
     RUN_TEMPLATES.find((t) => t.id === tier.id)
   );
-  const rungs = templates.map((t) => ({
-    minutes: t ? plannedRunMinutes(t, input.paceSPerKm) : Infinity,
-    km: t?.config.targetDistanceKm ?? Infinity,
-  }));
+  // A rung of the distance ladder is done by its distance, and one of the
+  // time-on-feet ladder by its minutes: a slow 20 km has not run 22.
+  const rungs = templates.map((t) => {
+    const km = t?.config.targetDistanceKm;
+    return {
+      minutes: t && !km ? plannedRunMinutes(t, input.paceSPerKm) : Infinity,
+      km: km ?? Infinity,
+    };
+  });
   const doneRung = doneRungOf(
     rungs,
     input.done.longestMinutes ?? 0,
