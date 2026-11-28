@@ -1,4 +1,6 @@
 import { weekPosition } from "@/lib/dateHelpers";
+import type { ScheduleDay } from "@/lib/scheduleUtils";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
 const gap = (a: number, b: number) =>
   Math.min(Math.abs(a - b), 7 - Math.abs(a - b));
@@ -17,7 +19,7 @@ export function chooseQualityRunSlots({
   availableDays: readonly number[];
   longDay: number;
   count: 1 | 2;
-  weekSchedule: ReadonlyArray<{ day: number; type: string }>;
+  weekSchedule: readonly ScheduleDay[];
   /** Run26 (2): other demanding days the week already holds (an ultra's
    *  back-to-back run), kept apart from as the long run is. */
   otherDemanding?: readonly number[];
@@ -181,28 +183,34 @@ export function longRunDaysOf(
   return pair === null ? [longDay] : [longDay, pair];
 }
 
+/** A week's planned run, as far as where its quality session falls. */
+interface PlannedRun {
+  dayIndex: number;
+  templateId: string;
+  userOverride?: string;
+  type?: string;
+  status?: string;
+}
+
 /**
- * The weekdays a plan's quality run(s) fall on (tempo / intervals), using
- * `chooseQualityRunSlots` on the non-long run days. Requires at least 2 run
- * days; picks 2 quality slots when the week holds 5+ run days, else 1.
+ * The weekdays (0 = Sunday) of a week's real quality sessions: the plan's
+ * own tempo and interval runs (hills, fartlek and the time trial are
+ * interval sessions), by the session each day holds now, a swap included.
+ * A run skipped is not one. Read off the run days the scheduler built, so
+ * the lift order weighs the quality runs the week holds, never a guess at
+ * them from the week's shape: the scheduler holds a second quality day only
+ * where both are clear of lifting, holds none in a new runner's first
+ * weeks, and moves the one it holds by the long run's day (Pgm9 STATUS).
  */
-export function qualityRunDaysOf(
-  weekSchedule: ReadonlyArray<{ day: number; type: string }>,
-  backToBacks = false
+export function plannedQualityRunDays(
+  runDays: readonly PlannedRun[] | null | undefined
 ): number[] {
-  const runDays = runDaysOf(weekSchedule);
-  if (runDays.length < 2) return [];
-  const longDay = longRunDayOf(weekSchedule);
-  if (longDay === null) return [];
-  const pair = backToBacks ? backToBackDayOf(weekSchedule) : null;
-  const availableDays = runDays.filter((d) => d !== longDay && d !== pair);
-  if (availableDays.length === 0) return [];
-  const count: 1 | 2 = runDays.length >= 5 ? 2 : 1;
-  return chooseQualityRunSlots({
-    availableDays,
-    longDay,
-    count,
-    weekSchedule,
-    otherDemanding: pair !== null ? [pair] : [],
-  });
+  const days = new Set<number>();
+  for (const run of runDays ?? []) {
+    if (run.status === "skipped") continue;
+    const id = run.userOverride || run.templateId;
+    const type = RUN_TEMPLATES.find((t) => t.id === id)?.type ?? run.type;
+    if (type === "tempo" || type === "intervals") days.add(run.dayIndex);
+  }
+  return [...days].sort((a, b) => weekPosition(a) - weekPosition(b));
 }

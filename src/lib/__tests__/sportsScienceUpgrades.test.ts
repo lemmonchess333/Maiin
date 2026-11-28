@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { qualityRunDaysOf } from "@/features/program/runPlacement";
+import { plannedQualityRunDays } from "@/features/program/runPlacement";
 import {
   orderForAdjacency,
   sessionsBeforeLongRuns,
@@ -49,59 +49,15 @@ function makeWorkoutDay(
   };
 }
 
-describe("quality-run DOMS protection", () => {
-  // weekSchedule is indexed 0 (Sun) .. 6 (Sat)
-  const schedule = [
-    { day: 0, type: "run" }, // Sun (long)
-    { day: 1, type: "lift" }, // Mon
-    { day: 2, type: "run" }, // Tue
-    { day: 3, type: "lift" }, // Wed
-    { day: 4, type: "run" }, // Thu
-    { day: 5, type: "rest" }, // Fri
-    { day: 6, type: "lift" }, // Sat (eve of Sun long)
-  ];
-
-  it("identifies quality run days and separates quality eves from long-run eves", () => {
-    const qDays = qualityRunDaysOf(schedule);
-    expect(qDays).toHaveLength(1);
-    expect(qDays[0]).not.toBe(0); // not the Sunday long run
-
-    const longEves = sessionsBeforeLongRuns(schedule, 3);
-    const qualityEves = sessionsBeforeQualityRuns(schedule, 3);
-    expect(longEves).toEqual([2]); // Sat lift (index 2) before Sun long run
-    for (const qEve of qualityEves) {
-      expect(longEves).not.toContain(qEve);
-    }
+describe("quality-run eves, from the plan's real quality runs (Pgm9 STATUS)", () => {
+  // weekSchedule and dayIndex are 0 (Sun) .. 6 (Sat)
+  const run = (dayIndex: number, templateId: string, over = {}) => ({
+    dayIndex,
+    templateId,
+    ...over,
   });
-
-  it("returns 2 quality days when a week holds 5+ run days and 0 for < 2 run days", () => {
-    const fiveRuns = [
-      { day: 0, type: "run" },
-      { day: 1, type: "run" },
-      { day: 2, type: "run" },
-      { day: 3, type: "lift" },
-      { day: 4, type: "run" },
-      { day: 5, type: "run" },
-      { day: 6, type: "rest" },
-    ];
-    expect(qualityRunDaysOf(fiveRuns)).toHaveLength(2);
-    expect(qualityRunDaysOf([{ day: 0, type: "run" }])).toEqual([]);
-  });
-
-  it("moves heavy legs away from a quality-run eve while keeping long-run eve priority", () => {
-    const twoDaySchedule = [
-      { day: 0, type: "run" }, // Sun long
-      { day: 1, type: "rest" },
-      { day: 2, type: "lift" }, // Tue (index 0, not before a run)
-      { day: 3, type: "rest" },
-      { day: 4, type: "lift" }, // Thu (index 1, eve of Fri quality run)
-      { day: 5, type: "run" }, // Fri quality
-      { day: 6, type: "rest" },
-    ];
-    const qEves = sessionsBeforeQualityRuns(twoDaySchedule, 2);
-    expect(qEves).toEqual([1]); // Thu (index 1) before Fri quality run
-
-    const legs = makeWorkoutDay("Lower", [
+  const legs = (name = "Lower") =>
+    makeWorkoutDay(name, [
       {
         exerciseId: "squat",
         name: "Back Squat",
@@ -115,7 +71,8 @@ describe("quality-run DOMS protection", () => {
         sets: 4,
       },
     ]);
-    const upper = makeWorkoutDay("Upper", [
+  const upper = (name = "Upper") =>
+    makeWorkoutDay(name, [
       {
         exerciseId: "bench-press",
         name: "Bench Press",
@@ -124,9 +81,94 @@ describe("quality-run DOMS protection", () => {
       },
     ]);
 
-    const ordered = orderForAdjacency([upper, legs], twoDaySchedule);
-    expect(ordered[1].dayName).toBe("Upper");
-    expect(ordered[0].dayName).toBe("Lower");
+  it("reads the quality days off the runs, by the session each day holds now", () => {
+    expect(
+      plannedQualityRunDays([
+        run(0, "long_14k"),
+        run(3, "fartlek_30"),
+        run(1, "easy_30"),
+        run(5, "easy_30", { userOverride: "tempo_20" }),
+        run(4, "tempo_20", { status: "skipped" }),
+      ])
+    ).toEqual([3, 5]);
+    expect(plannedQualityRunDays([run(2, "easy_30_strides")])).toEqual([]);
+    expect(plannedQualityRunDays(undefined)).toEqual([]);
+  });
+
+  it("names the eve of a real quality run, and none for a plan with no quality run", () => {
+    const schedule = [
+      { day: 0, type: "run" }, // Sun (long)
+      { day: 1, type: "lift" }, // Mon
+      { day: 2, type: "run" }, // Tue
+      { day: 3, type: "lift" }, // Wed
+      { day: 4, type: "run" }, // Thu
+      { day: 5, type: "rest" }, // Fri
+      { day: 6, type: "lift" }, // Sat (eve of Sun long)
+    ];
+    expect(sessionsBeforeLongRuns(schedule, 3)).toEqual([2]);
+    // Thursday's tempo: Wednesday's lift is its eve.
+    expect(sessionsBeforeQualityRuns(schedule, 3, [4])).toEqual([1]);
+    // Tuesday's: Monday's.
+    expect(sessionsBeforeQualityRuns(schedule, 3, [2])).toEqual([0]);
+    // No quality run that week, or none given: nothing is weighed.
+    expect(sessionsBeforeQualityRuns(schedule, 3, [])).toEqual([]);
+    expect(sessionsBeforeQualityRuns(schedule, 3, undefined)).toEqual([]);
+    // The long run's eve is not counted twice.
+    expect(sessionsBeforeQualityRuns(schedule, 3, [0])).toEqual([]);
+  });
+
+  it("moves heavy legs off a real quality run's eve, and leaves the order alone without one", () => {
+    const twoDaySchedule = [
+      { day: 0, type: "run" }, // Sun long
+      { day: 1, type: "rest" },
+      { day: 2, type: "lift" }, // Tue (index 0)
+      { day: 3, type: "rest" },
+      { day: 4, type: "lift" }, // Thu (index 1)
+      { day: 5, type: "run" }, // Fri
+      { day: 6, type: "rest" },
+    ];
+    const week = [upper(), legs()];
+    const withQuality = orderForAdjacency(week, twoDaySchedule, false, {
+      qualityRunDays: [5],
+    });
+    expect(withQuality.map((d) => d.dayName)).toEqual(["Lower", "Upper"]);
+    // Friday's run is easy this week: the plan's order stands.
+    expect(orderForAdjacency(week, twoDaySchedule, false, {})).toBe(week);
+    expect(
+      orderForAdjacency(week, twoDaySchedule, false, { qualityRunDays: [] })
+    ).toBe(week);
+  });
+
+  it("a six-and-six week with its quality run on Wednesday keeps the squat off Tuesday", () => {
+    // The evaluation's D: lifts Monday to Saturday, the long run Sunday and
+    // the scheduler's one quality run on Wednesday (it holds a second one by
+    // default only where both are clear of lifting). The guess from the
+    // week's shape said Tuesday and Thursday, and so put the squat day on
+    // Tuesday, the eve of the real one.
+    const sixAndSix = [
+      { day: 0, type: "run" },
+      { day: 1, type: "both" },
+      { day: 2, type: "both" },
+      { day: 3, type: "both" },
+      { day: 4, type: "both" },
+      { day: 5, type: "both" },
+      { day: 6, type: "lift" },
+    ];
+    const week = [
+      upper("Pull A"),
+      legs("Legs Squat"),
+      upper("Push A"),
+      legs("Legs Deadlift"),
+      upper("Push B"),
+      upper("Pull B"),
+    ];
+    const ordered = orderForAdjacency(week, sixAndSix, false, {
+      qualityRunDays: [3],
+    });
+    // Index 1 is Tuesday, the eve of Wednesday's quality run.
+    expect(ordered[1].dayName.startsWith("Legs")).toBe(false);
+    // Saturday (index 5) is the long run's eve: no leg day there either.
+    expect(ordered[5].dayName.startsWith("Legs")).toBe(false);
   });
 });
 
