@@ -140,8 +140,9 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "owner-marathon": [
     "derived-low",
     "easy-nag",
-    "lift:acsm-coverage:posterior",
-    "lift:acsm-coverage:quads",
+    "lift:acsm-coverage:chest",
+    "lift:acsm-coverage:shoulders",
+    "lift:stall:romanian-deadlift",
     "long-share",
     "spike",
     "taper-long",
