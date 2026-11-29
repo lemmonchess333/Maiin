@@ -132,6 +132,9 @@ export default function StatCard({
                 fill={`url(#${gradientId})`}
                 dot={false}
                 activeDot={false}
+                /* Still: its one home is "Score details", opened on a tap
+                   made to read it, beside the score chart that stays still
+                   for that reason (PerformanceIndexChart). */
                 isAnimationActive={false}
               />
             </AreaChart>

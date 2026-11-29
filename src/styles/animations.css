@@ -43,6 +43,38 @@
   }
 }
 
+/* ─── A FINISHED RUN'S ROUTE DRAWS IN (RunMap `drawIn`) ────────
+   One dash uncovers the route from start to end over a second, at an
+   even speed along it, as the run went (linear: a progress, not an
+   entrance); its start is the path's own dash offset, set inline to the
+   route's length. Each lap's marker then pops in as the line reaches it,
+   its delay set inline: transform and opacity, from 0.9 not 0 (§14h).
+   Only when motion is welcome; RunMap draws no SVG at all under Reduce
+   Motion, and the route and its markers are simply there. */
+@keyframes ds-route-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ds-route-marker {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-route-draw {
+    animation: ds-route-draw 1s linear both;
+  }
+  .ds-route-marker {
+    animation: ds-route-marker 0.2s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
 /* ─── A FINISHED PLAN'S WEEKS FILL IN (PlanWeeksBar) ───────────
    Each week's segment fills from the left as the plan's reward opens,
    one after another, the delay set inline: transform only (§14h), from

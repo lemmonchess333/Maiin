@@ -1,4 +1,5 @@
 import { sparklineDomain } from "@/lib/sparklineDomain";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 /**
  * A small trend line with no axis: the SHAPE of a series, for a row that
@@ -13,6 +14,9 @@ import { sparklineDomain } from "@/lib/sparklineDomain";
  *
  * The band comes from `sparklineDomain`, so a flat series sits mid-height
  * instead of pinned to the top edge.
+ *
+ * Given an `entranceId`, the line draws in from the left once a visit, as
+ * every chart's does (`useChartEntrance`); its end dot lands after.
  */
 export default function Sparkline({
   values,
@@ -21,6 +25,7 @@ export default function Sparkline({
   height = 20,
   fluid = false,
   endDot = false,
+  entranceId,
   className,
 }: {
   values: readonly number[];
@@ -31,9 +36,15 @@ export default function Sparkline({
   fluid?: boolean;
   /** Mark the latest value, where the line ends. */
   endDot?: boolean;
+  /** The line's name on its page, for its entrance; without one it is
+   *  drawn as it stands. */
+  entranceId?: string;
   className?: string;
 }) {
   const finite = values.filter((v) => Number.isFinite(v));
+  const entrance = useChartEntrance<SVGSVGElement>(entranceId ?? "", {
+    ready: entranceId !== undefined && finite.length >= 2,
+  });
   // One point has no shape to draw.
   if (finite.length < 2) return null;
   const [lo, hi] = sparklineDomain(finite);
@@ -52,6 +63,7 @@ export default function Sparkline({
   const [lastX, lastY] = xy[xy.length - 1];
   return (
     <svg
+      ref={entrance}
       viewBox={`0 0 ${width} ${height}`}
       width={fluid ? "100%" : width}
       height={fluid ? undefined : height}
@@ -60,6 +72,7 @@ export default function Sparkline({
       className={className}
     >
       <polyline
+        data-chart-line=""
         points={points}
         fill="none"
         stroke={color}
@@ -67,7 +80,9 @@ export default function Sparkline({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {endDot && <circle cx={lastX} cy={lastY} r={3.5} fill={color} />}
+      {endDot && (
+        <circle data-chart-dots="" cx={lastX} cy={lastY} r={3.5} fill={color} />
+      )}
     </svg>
   );
 }

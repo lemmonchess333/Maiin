@@ -591,6 +591,89 @@ export interface RolledOver {
 }
 
 /**
+ * One week of the rollover for a plan that follows its runs
+ * (`rollRunWeeks`), from the plan in its runs' week into `next`, the week
+ * after: the run plan moves first (`nextRunWeek`), so the lift side knows
+ * whether the week it moves into is the run plan's step-back week, where a
+ * race plan puts the lighter week, then the lifts (`advanceLiftWeek`). A
+ * lift anchor already at or past that week (the long first week of a plan
+ * made late in its week, or a manual "next week") holds the lift side
+ * still; the runs, which are date-pinned (ADR-0002), roll on. The plan's
+ * shape walks the same step through its weeks (`planShape`).
+ */
+export function rollRunWeek(
+  rolling: ProgramState,
+  profile: UserProfile,
+  next: { weekStart: string; date: string; plannedFrom?: string },
+  recentLayoff: LayoffClass,
+  /** The recent saved runs (`regenerateRacePlan`'s `recentRuns`). */
+  recentRuns: readonly DatedRun[] | null = null,
+  /** The day they were read, when before `next`'s week
+   *  (`nextRunWeek`'s `recentRunsAsOf`). */
+  recentRunsAsOf?: string
+): { state: ProgramState; starterFinishedOn?: string } {
+  // Advance lift side (workouts, weekNumber, weekHistory).
+  // Backlog #8: the deload recipe follows training age (Helms H4).
+  // Backlog #9: plus the joint plateau x recovery adjustment rule.
+  // 4th arg (D1): keep the lift anchor moving in lockstep on this path
+  // too, so a user who later switches to freeform doesn't inherit a stale
+  // `liftWeekKey` and trigger a spurious catch-up.
+  const liftsAhead =
+    !!rolling.liftWeekKey && rolling.liftWeekKey >= next.weekStart;
+
+  // Advance run side: one week step from the current runDay week key.
+  // First, so the lift side knows whether the week rolled into is the
+  // run plan's step-back week, where a race plan puts the lighter week.
+  const runs = nextRunWeek(
+    rolling,
+    next,
+    profile,
+    recentLayoff,
+    recentRuns,
+    recentRunsAsOf
+  );
+  const advanced = liftsAhead
+    ? { ...rolling }
+    : advanceLiftWeek(rolling, profile, next.weekStart, runs);
+  advanced.runDays = runs.runDays;
+  advanced.runPlan = runs.runPlan;
+  return {
+    state: advanced,
+    ...(runs.starterFinishedOn && {
+      starterFinishedOn: runs.starterFinishedOn,
+    }),
+  };
+}
+
+/**
+ * The lift side of a week's rollover (`advanceWeek`), with what the
+ * profile and the week's runs tell it: where a race plan's block lands
+ * (`runs.raceBlock`) and the quality runs the week holds (Pgm9 STATUS).
+ * `runs` is null for a plan that follows its lifts (`rollLiftWeeks`).
+ */
+export function advanceLiftWeek(
+  state: ProgramState,
+  profile: UserProfile,
+  nextLiftWeekKey: string,
+  runs: NextRunWeek | null
+): ProgramState {
+  return advanceWeek(
+    state,
+    profile.experience,
+    nextLiftWeekKey,
+    runs ? runs.raceBlock : undefined,
+    {
+      ...(runs && { raceLegTrim: profile.raceLegTrim === true }),
+      primaryGoal: profile.primaryGoal,
+      weekSchedule: profile.weekSchedule,
+      backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+      // The quality runs the week rolled into holds (Pgm9 STATUS).
+      ...(runs && { qualityRunDays: plannedQualityRunDays(runs.runDays) }),
+    }
+  );
+}
+
+/**
  * The rollover for a plan that follows its runs: each week the run side is
  * behind the week of `today`, the run plan moves first (`nextRunWeek`), so
  * the lift side knows whether the week it moves into is the run plan's
@@ -636,60 +719,20 @@ export function rollRunWeeks(
     )
       break;
 
-    // Advance lift side (workouts, weekNumber, weekHistory).
-    // Backlog #8: the deload recipe follows training age (Helms H4).
-    // Backlog #9: plus the joint plateau x recovery adjustment rule.
-    // 4th arg (D1): keep the lift anchor moving in lockstep on this path
-    // too, so a user who later switches to freeform doesn't inherit a stale
-    // `liftWeekKey` and trigger a spurious catch-up.
-    const nextLiftWeekKey = localWeekKey(
-      addLocalDays(parseLocalDate(currentRunWeekKey), 7)
-    );
-    // A lift anchor already at or past that week (a Thursday-to-Sunday
-    // start's long first week, or a manual "next week") holds the lift
-    // side still; the runs, which are date-pinned (ADR-0002), roll on.
-    const liftsAhead =
-      !!rolling.liftWeekKey && rolling.liftWeekKey >= nextLiftWeekKey;
-
-    // Advance run side: one week step from the current runDay week key.
-    // First, so the lift side knows whether the week rolled into is the
-    // run plan's step-back week, where a race plan puts the lighter week.
     const weekStart = localWeekKey(nextRunDate);
-    const runs = nextRunWeek(
+    const moved = rollRunWeek(
       rolling,
+      profile,
       {
         weekStart,
         date: localDateString(nextRunDate),
         ...(weekStart === todayWeekKey && { plannedFrom: today }),
       },
-      profile,
       recentLayoff,
       recentRuns
     );
-    starterFinishedOn ??= runs.starterFinishedOn;
-    const advanced = liftsAhead
-      ? { ...rolling }
-      : advanceWeek(
-          rolling,
-          profile.experience,
-          nextLiftWeekKey,
-          runs.raceBlock,
-          {
-            raceLegTrim: profile.raceLegTrim === true,
-            primaryGoal: profile.primaryGoal,
-            weekSchedule: profile.weekSchedule,
-            backToBacks: weekendHoldsBackToBacks(
-              profile.runMode,
-              profile.raceGoal
-            ),
-            // The quality runs the week rolled into holds (Pgm9 STATUS).
-            qualityRunDays: plannedQualityRunDays(runs.runDays),
-          }
-        );
-    advanced.runDays = runs.runDays;
-    advanced.runPlan = runs.runPlan;
-
-    rolling = advanced;
+    starterFinishedOn ??= moved.starterFinishedOn;
+    rolling = moved.state;
     weeks++;
   }
   return {
@@ -720,11 +763,7 @@ export function rollLiftWeeks(
     const current = rolling.liftWeekKey;
     if (!current || current >= todayWeekKey) break;
     const nextKey = localWeekKey(addLocalDays(parseLocalDate(current), 7));
-    rolling = advanceWeek(rolling, profile.experience, nextKey, undefined, {
-      primaryGoal: profile.primaryGoal,
-      weekSchedule: profile.weekSchedule,
-      backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
-    });
+    rolling = advanceLiftWeek(rolling, profile, nextKey, null);
     weeks++;
   }
   return { state: rolling, weeks };

@@ -30,6 +30,7 @@ import { formatDayMonthYear, withSign } from "@/utils/formatters";
 import { computeDataConfidence, T5_BARS_MIN_COUNT } from "@/lib/dataConfidence";
 import { AnimatePresence, m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { THEME } from "@/lib/theme";
 import {
   CHART_AXIS_TICK,
@@ -130,6 +131,12 @@ export default function CalorieBalanceChart({
      instant — an entrance animation on every mount is not what the pin
      describes, and it would make the capture rig race its own frame. */
   const fade = reduced ? 0 : 0.2;
+  /* The days rise from the zero line once a visit, a gap below it
+     growing down. Recharts' own entrance stays off on the bars
+     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("calorie-balance", {
+    ready: hasChart,
+  });
 
   return (
     <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
@@ -161,6 +168,7 @@ export default function CalorieBalanceChart({
         <AnimatePresence initial={false} mode="wait">
           {hasChart ? (
             <m.div
+              ref={entrance}
               key="chart"
               className="h-full"
               initial={{ opacity: 0 }}

@@ -202,18 +202,32 @@ export const THEME = {
   chartGrid: "rgba(255,255,255,0.05)",
   chartTooltipBg: "#242429",
 
-  /* The run's pace, light to dark (DS10 call 2): a fast stretch light
-     yellow, the run's own average the amber that data scales keep, a slow
-     stretch blue, so no step is the running colour and none is red
-     against green. Each neighbouring step is 15 or more apart
+  /* The live run's pace bar, light to dark (DS10 call 2): the fast side
+     light yellow, the band around the target the amber that data scales
+     keep, the slow side blue, so no step is the running colour and none is
+     red against green. Each neighbouring step is 15 or more apart
      (CIEDE2000) in normal vision and at deuteranopia and protanopia
      severity 100 (Machado 2009); `paceScale.test.ts` measures it. Read by
-     the route's colours (`routePace.ts`) and the live run's pace bar
-     (`PaceZoneBar`). */
+     `PaceZoneBar`. A finished run's route was drawn in it too until 29
+     November 2026; it takes `routePace` below now. */
   pace: {
     fast: "#F9D86A",
     average: "#D97706",
     slow: "#2975E0",
+  },
+  /* A finished run's route and its splits' bars, shaded by pace within the
+     running coral (owner, 29 November 2026, approving the moments'
+     mockups): a faster stretch deeper, a slower one lighter, the run's own
+     average the coral itself. One hue, so coral still means running and
+     the finish keeps to one colour (§14m rules 11 and 13); the steps
+     differ in lightness, so they read in any colour vision, the light to
+     dark scale DS10 call 2 asks for. Each neighbouring step is 15 or more
+     apart (CIEDE2000) in normal vision and at deuteranopia and protanopia
+     severity 100; `paceScale.test.ts` measures it. Read by `routePace.ts`. */
+  routePace: {
+    fast: "#A8344F",
+    average: "#D4637A",
+    slow: "#EDA8B7",
   },
   /* Heart-rate zone 5, the hottest step of the zones' scale (teal, green,
      two ambers, then this; RunBottomSheet). A raspberry, so it is
