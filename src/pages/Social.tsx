@@ -69,27 +69,19 @@ export default function Social() {
   // so each tab tap doesn't accumulate browser history entries.
   // With no `?tab=`, the visit's own default below decides.
   const [searchParams, setSearchParams] = useSearchParams();
-  /* An explicit ?tab= always wins: ?tab=feed opens Feed, and any other
+  /* Social opens on Together on every visit (owner, 29 November 2026:
+     "When you go into Social it should just be on the Together part"),
+     whoever the viewer follows. Only ?tab=feed opens Feed; any other
      value lands on Together, ?tab=together and the legacy ?tab=crews (the
      old Community tab — Spaces/Challenges/Circles now live on Together)
      and ?tab=find (the old People tab — now the search overlay, opened by
-     the effect below) among them. With none, a visit opens on Feed once
-     the viewer follows anyone and on Together until then (Mob2 call 6:
-     Soc12 gave every account a feed with posts in it; Strava and Hevy
-     open on the feed), and stays there: a follow made during the visit
-     doesn't move them. A count that cannot be read opens on Together.
-     Until the count is known neither tab shows, so the page never opens
-     on one and jumps. */
+     the effect below) among them. This reverses Mob2 call 6, which opened
+     on Feed once the viewer followed anyone and showed neither tab until
+     the follow count came in. */
   const tabFromUrl = searchParams.get("tab");
-  /* Starting a Circle from a plan card (`?circleCreate=`) is Together's
-     for the whole visit: Together's Circles section strips the hand-off
-     from the URL as soon as it has read it. */
-  const [arrivedToStartCircle] = useState(() =>
-    searchParams.has("circleCreate")
-  );
   /* Whether the viewer followed anyone when the count first came in
-     (false when it could not be read): the visit's tab and its feed's
-     source (below) both open from it. */
+     (false when it could not be read): the feed's source (below) opens
+     from it. */
   const [openedFollowing, setOpenedFollowing] = useState<boolean | null>(null);
   if (
     openedFollowing === null &&
@@ -97,14 +89,7 @@ export default function Social() {
   ) {
     setOpenedFollowing((followingCount ?? 0) > 0);
   }
-  const tab: SocialTab | null =
-    tabFromUrl === "feed"
-      ? "feed"
-      : tabFromUrl || arrivedToStartCircle || openedFollowing === false
-        ? "together"
-        : openedFollowing
-          ? "feed"
-          : null;
+  const tab: SocialTab = tabFromUrl === "feed" ? "feed" : "together";
 
   /* People overlay — a full-screen search surface, not a tab. State-
      driven like NotificationsSheet; the legacy ?tab=find deep link

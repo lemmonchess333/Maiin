@@ -256,9 +256,8 @@ test.describe("feed activity card screenshots", () => {
     await page
       .getByRole("navigation", { name: /main navigation/i })
       .waitFor({ state: "visible", timeout: 25_000 });
-    // Social opens on Feed for someone who follows anyone (Mob2 call 6);
-    // the tap holds it there whichever it opened on (SegmentedControl →
-    // role=radio, the standing gotcha).
+    // Social opens on Together (owner, 29 November 2026); the tap moves
+    // it to Feed (SegmentedControl → role=radio, the standing gotcha).
     await page.getByRole("radio", { name: /feed/i }).click({ timeout: 20_000 });
     // This account follows the author, but the fixture has no fan-out feed
     // docs. Explore reads the public activities directly.
