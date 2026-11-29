@@ -92,7 +92,7 @@ w18 2026-07-06  build, plan week 17 of 25  counted 4/6  plan 237 min, long 18.0 
   week    80 min · 10.3 km · easy 100% · longest ×0.13 the month's
   runner  VDOT 31.79 · fitness 147 min · easy own 7:06–7:58, prescribed none
 w19 2026-07-13  build, plan week 18 of 25  counted 5/6  plan 253 min, long 20.0 km, quality 0
-  planned Mon:easy_20 · Tue:easy_20 · Wed:easy_20 · Thu:easy_20 · Fri:easy_20 · Sun:long_20k
+  planned Mon:easy_20 · Tue:easy_20 · Wed:easy_20 · Thu:easy_20 · Fri:easy_20 · Sun:long_20k_mp
   ran     Mon easy_20 2.6 km/20 min 7:42 · Tue easy_20 2.6 km/20 min 7:35 · Wed easy_20 2.6 km/20 min 7:35 · Thu easy_20 2.6 km/20 min 7:38 · Fri easy_20 2.6 km/20 min 7:36
   week    100 min · 13.1 km · easy 100% · longest ×0.13 the month's
   runner  VDOT 31.54 · fitness 139 min · easy own 7:10–8:02, prescribed none
@@ -102,7 +102,7 @@ w20 2026-07-20  build, plan week 19 of 25  counted 4/6  plan 254 min, long 20.0 
   week    80 min · 10.5 km · easy 100% · longest ×0.13 the month's
   runner  VDOT 31.23 · fitness 130 min · easy own 7:13–8:06, prescribed none
 w21 2026-07-27  build, plan week 20 of 25  counted 5/6  plan 245 min, long 20.0 km, quality 0
-  planned Mon:easy_20 · Tue:easy_20 · Wed:easy_20 · Thu:easy_20 · Fri:easy_10 · Sun:long_20k
+  planned Mon:easy_20 · Tue:easy_20 · Wed:easy_20 · Thu:easy_20 · Fri:easy_10 · Sun:long_20k_mp
   ran     Mon easy_20 2.7 km/20 min 7:32 · Tue easy_20 2.6 km/20 min 7:35 · Wed easy_20 2.6 km/20 min 7:34 · Thu easy_20 2.6 km/20 min 7:34 · Fri easy_10 1.3 km/10 min 7:35
   week    90 min · 11.9 km · easy 100% · longest ×0.13 the month's
   runner  VDOT 31.00 · fitness 123 min · easy own 7:15–8:08, prescribed none

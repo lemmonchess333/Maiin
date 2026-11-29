@@ -89,11 +89,27 @@ describe("a marathon with no goal time", () => {
     expect(target?.source).toBe("band");
     expect(target!.targetTimeS / 42.195).toBeCloseTo(bandPace, 0);
     const work = racePaceWorkFor(
-      template("long_20k"),
+      template("long_20k_mp"),
       profile({ distance: "marathon" }),
       marathonPlan(8)
     );
-    expect(work).toMatchObject({ kind: "finish", source: "band" });
+    expect(work).toMatchObject({ kind: "blocks", source: "band" });
+  });
+
+  /* Eng1 call 12 (owner, 28 November 2026): race pace in a long run is the
+     plan's alone (its race-pace blocks); a plain long run stays easy. The
+     launch used to give every build long run of 12 km or more a goal-pace
+     finish, the peak and the step-back weeks too. */
+  it("leaves a plain long run easy, in every build week (Eng1 call 12)", () => {
+    for (const week of [6, 8, 10])
+      for (const id of ["long_12k", "long_16k", "long_20k", "long_24k"])
+        expect(
+          racePaceWorkFor(
+            template(id),
+            profile({ distance: "marathon" }),
+            marathonPlan(week)
+          )
+        ).toBeNull();
   });
 
   it("has none while the benchmark waits to be confirmed, or without one", () => {

@@ -17,7 +17,6 @@ import {
   segmentsFromEasyWithStrides,
   segmentsFromGuided,
   segmentsFromIntervals,
-  segmentsFromLongWithRacePace,
   segmentsFromLongWithRacePaceBlocks,
   segmentsFromRunWalk,
   segmentsFromTempo,
@@ -25,7 +24,6 @@ import {
   segmentTargetLabel,
   STRIDE_RECOVERY_SECONDS,
 } from "../runSegments";
-import { racePaceBlockKm } from "../racePace";
 import {
   RUN_TEMPLATES,
   RUN_WALK_TEMPLATE_IDS,
@@ -175,51 +173,17 @@ describe("A2 — segmentsFromTempo at goal pace", () => {
   });
 });
 
-describe("A2 — racePaceBlockKm", () => {
-  it("one third in whole km, floored at 3, capped per distance", () => {
-    expect(racePaceBlockKm(12, "half")).toBe(4);
-    expect(racePaceBlockKm(15, "half")).toBe(5);
-    expect(racePaceBlockKm(20, "half")).toBe(7);
-    // Half cap: 8 — a hypothetical 30K in a half plan stays at 8.
-    expect(racePaceBlockKm(30, "half")).toBe(8);
-    expect(racePaceBlockKm(25, "marathon")).toBe(8);
-    expect(racePaceBlockKm(30, "marathon")).toBe(10);
-    // Floor: never below 3K even for a short long run.
-    expect(racePaceBlockKm(8, "half")).toBe(3);
-  });
-});
-
-describe("A2 — segmentsFromLongWithRacePace", () => {
-  it("conserves the total distance exactly across easy + race-pace block", () => {
-    const segs = segmentsFromLongWithRacePace(15, 5, 300, "km");
-    const meters = segs.reduce(
-      (a, s) => a + (s.target.kind === "distance" ? s.target.meters : 0),
-      0
-    );
-    expect(meters).toBe(15000);
-    expect(segs.map((s) => s.type)).toEqual(["easy", "moderate"]);
-  });
-
-  it("the block carries the pinned goal pace and the RACE PACE eyebrow", () => {
-    const segs = segmentsFromLongWithRacePace(20, 7, 285, "km");
-    const block = segs[1];
-    expect(block.target).toEqual({ kind: "distance", meters: 7000 });
-    expect(block.paceTarget).toBe(285);
-    expect(block.pacePinned).toBe(true);
-    expect(block.eyebrow).toBe("RACE PACE");
-    expect(block.label).toBe("7 km @ 4:45 /km");
-    /* Same session read in miles: the block is the same DISTANCE, so its
-       metre target is untouched — only the label and the pace convert.
-       (7 km is 4.3 mi; 4:45/km is 7:39/mi.) */
-    const mi = segmentsFromLongWithRacePace(20, 7, 285, "mi");
-    const miBlock = mi.find((x) => x.type === "moderate")!;
-    expect(miBlock.label).toBe("4.3 mi @ 7:39 /mi");
-    expect(miBlock.target).toEqual(block.target);
-    expect(block.cue).toMatch(/race-pace block/i);
-    // The easy lead-in tells the runner what's coming.
-    expect(segs[0].cue).toMatch(/race-pace block comes at the end/i);
-  });
-});
+/** A half's race-pace long run (Run24 (5)), its blocks at a goal pace: the
+ *  one long run that runs race pace (Eng1 call 12). */
+const halfBlocks = (goalPaceS: number) => {
+  const t = RUN_TEMPLATES.find((x) => x.id === "long_16k_hmp")!;
+  return segmentsFromLongWithRacePaceBlocks(
+    t.config.targetDistanceKm!,
+    t.config.racePaceBlocks!,
+    "km",
+    { goalPaceS, marathonBand: false }
+  );
+};
 
 describe("step headings in Run21's effort words (E1)", () => {
   // The Run screen's step shell heads each step with its effort: Easy,
@@ -286,13 +250,6 @@ describe("step headings in Run21's effort words (E1)", () => {
     ]);
   });
 
-  it("a long run's easy part before its race-pace block", () => {
-    expect(eyebrows(segmentsFromLongWithRacePace(18, 6, 330, "km"))).toEqual([
-      "EASY",
-      "RACE PACE",
-    ]);
-  });
-
   it("no step is headed by its type key", () => {
     const all = [
       ...segmentsFromIntervals(
@@ -309,7 +266,7 @@ describe("step headings in Run21's effort words (E1)", () => {
         segmentsFromTempo(t.config.tempo!, "km")
       ),
       ...segmentsFromEasyWithStrides(30, { reps: 4, workSeconds: 20 }),
-      ...segmentsFromLongWithRacePace(18, 6, 330, "km"),
+      ...halfBlocks(330),
     ];
     for (const seg of all) {
       expect(seg.eyebrow, seg.label).toBeTruthy();
@@ -533,7 +490,7 @@ describe("judgesPaceNow — where the Run screen judges a pace target", () => {
 });
 
 describe("pinnedWorkPace — the goal pace a session prescribes", () => {
-  it("is the goal pace of a goal-pace tempo or a race-pace block", () => {
+  it("is the goal pace of a goal-pace tempo or a long run's race-pace blocks", () => {
     expect(
       pinnedWorkPace(
         segmentsFromTempo(
@@ -544,9 +501,7 @@ describe("pinnedWorkPace — the goal pace a session prescribes", () => {
         )
       )
     ).toBe(330);
-    expect(pinnedWorkPace(segmentsFromLongWithRacePace(16, 5, 330, "km"))).toBe(
-      330
-    );
+    expect(pinnedWorkPace(halfBlocks(330))).toBe(330);
   });
 
   it("is none for a threshold tempo, or a run with no segments", () => {
@@ -702,14 +657,14 @@ describe("judgesEasyNow — where the Run screen holds easy running to easy", ()
     reps: 4,
     workSeconds: 20,
   });
-  const raceFinish = segmentsFromLongWithRacePace(20, 6, 300, "km");
+  const raceBlocks = halfBlocks(300);
 
   it("judges an easy or a long run with no steps throughout", () => {
     expect(judgesEasyNow("easy", [], null)).toBe(true);
     expect(judgesEasyNow("long", [], null)).toBe(true);
   });
 
-  it("leaves the strides and a race-pace finish alone", () => {
+  it("leaves the strides and a long run's race-pace blocks alone", () => {
     expect(
       strides
         .filter((s) => judgesEasyNow("easy", strides, s))
@@ -720,8 +675,8 @@ describe("judgesEasyNow — where the Run screen holds easy running to easy", ()
         (s) => s.type !== "easy" && judgesEasyNow("easy", strides, s)
       )
     ).toBe(false);
-    expect(raceFinish.map((s) => judgesEasyNow("long", raceFinish, s))).toEqual(
-      [true, false]
+    expect(raceBlocks.map((s) => judgesEasyNow("long", raceBlocks, s))).toEqual(
+      raceBlocks.map((s) => s.type === "easy")
     );
   });
 
