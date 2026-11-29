@@ -6,7 +6,6 @@
  * hands the writer is the stated start.
  */
 import { resetFirestore } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));

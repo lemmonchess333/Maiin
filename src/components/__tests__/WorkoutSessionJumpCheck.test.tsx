@@ -5,7 +5,6 @@
  * A yes logs it and it counts; Change it leaves the set open to fix.
  */
 import { resetFirestore } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));

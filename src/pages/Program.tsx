@@ -85,6 +85,8 @@ import {
 import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import PageShell from "@/components/ui/PageShell";
+import PlanShapeStrip from "@/components/program/PlanShapeStrip";
+import { usePlanShape } from "@/features/program/usePlanShape";
 import { splitLabel } from "@/features/program/programEngine";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { haptic } from "@/lib/haptic";
@@ -394,6 +396,17 @@ function ProgramInner() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [selectedDayIndex]);
+
+  // The plan's shape under the header line (owner, 29 November 2026): its
+  // weeks laid out at once, their figures worked out once the page has
+  // painted (`usePlanShape`).
+  const planShapeView = usePlanShape({
+    profile,
+    programState,
+    recentLayoff,
+    recentRuns,
+    today: todayKey,
+  });
 
   if (loading) {
     // Mirror the in-Layout Suspense fallback (PageContentSkeleton →
@@ -725,6 +738,15 @@ function ProgramInner() {
       />
     );
 
+  // Your plan, from the header's link or the plan's strip; its Back
+  // returns to this tab.
+  const yourPlanState = {
+    returnTo: `/program?${new URLSearchParams({
+      ...Object.fromEntries(searchParams),
+      tab: activeTab,
+    })}`,
+  };
+
   return (
     <PageShell
       title="Train"
@@ -739,17 +761,22 @@ function ProgramInner() {
         activeTab === "run" ? liftHeaderText : programRunHeaderLine,
       ]}
       subtitleBelow
+      summary={
+        planShapeView.outline && (
+          <PlanShapeStrip
+            outline={planShapeView.outline}
+            shape={planShapeView.shape}
+            to="/program/plan"
+            state={yourPlanState}
+          />
+        )
+      }
       /* Overflow, plus a "Done" exit only while reordering. */
       actions={
         <>
           <Link
             to="/program/plan"
-            state={{
-              returnTo: `/program?${new URLSearchParams({
-                ...Object.fromEntries(searchParams),
-                tab: activeTab,
-              })}`,
-            }}
+            state={yourPlanState}
             className={buttonClasses({ variant: "ghost" })}
           >
             Your plan

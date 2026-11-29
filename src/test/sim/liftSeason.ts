@@ -59,6 +59,7 @@ import {
 } from "@/lib/workoutCompletion";
 import type { WorkoutExercise } from "@/lib/savedWorkouts";
 import { estimateSessionMinutes } from "@/features/program/expressSession";
+import { planEasyPace, runMinutesAtPace } from "@/features/program/planShape";
 import {
   lastSetsByExercise,
   lastSetsBySlot,
@@ -255,6 +256,8 @@ export interface SeasonOptions {
     state: ProgramState;
     profile: UserProfile;
     recentRuns: readonly DatedRun[] | null;
+    /** The layoff the rollover was given (`useProgram`'s `recentLayoff`). */
+    recentLayoff: LayoffClass;
   }) => void;
   /** The plan and the saved sessions twice each day the app is opened: in
    *  the morning, with Home's card, after the rollover and the app's own
@@ -390,8 +393,13 @@ export interface RunWeekPlan {
   planned: string[];
   /** Their dates, in the same order. */
   plannedDates: string[];
-  /** The plan's minutes for the runner (`plannedRunMinutes`), its long
-   *  run, km, and its quality sessions (tempo, intervals). */
+  /** The plan's own minutes for the week, as the plan's shape draws them
+   *  (`runMinutesAtPace` at `planEasyPace`, the pace the plan sizes its
+   *  distances at): the trace's "plan N min". */
+  planMinutes: number;
+  /** The minutes the plan's runs take this runner, at their own easy pace
+   *  (`plannedRunMinutes`), which the coaching checks weigh; then its long
+   *  run, km and minutes, and its quality sessions (tempo, intervals). */
   plannedMinutes: number;
   longKm: number;
   longMinutes: number;
@@ -1040,6 +1048,7 @@ export function simulateLiftSeason(
           state,
           profile,
           recentRuns: runSide?.recentRuns() ?? null,
+          recentLayoff: runSide?.layoff(date) ?? "none",
         });
         const weekOpened = opened === null || weekOf(opened) !== weekOf(date);
         if (weekOpened) season.failures.push(...weekStartFailures(state, date));
@@ -1525,6 +1534,15 @@ export function simulateLiftSeason(
                 : null,
         offered: runsOffered,
         plannedDates: days.map((rd) => rd.date!),
+        planMinutes: days.reduce(
+          (n, rd) =>
+            n +
+            runMinutesAtPace(
+              rd.userOverride || rd.templateId,
+              planEasyPace(profile, state)
+            ),
+          0
+        ),
         plannedMinutes: days.reduce(
           (n, rd) =>
             n + plannedRunMinutes(rd.userOverride || rd.templateId, easyPace),

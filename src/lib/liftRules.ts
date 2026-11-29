@@ -107,12 +107,27 @@ export function liftRulesContext(
   };
 }
 
+/**
+ * When the plan's lighter weeks come, in the rules sheet's words: the
+ * "Lighter weeks" rule without its last line (taking one from Train's
+ * menu). Your plan says it under the plan's weeks.
+ */
+export function lighterWeeksLine(ctx: LiftRulesContext): string {
+  const scheduled = lighterWeeksScheduled(ctx.experience, ctx.liftDays);
+  return !scheduled
+    ? ctx.experience === "intermediate" || ctx.experience === "advanced"
+      ? `Your plan schedules none on ${word(ctx.liftDays)} lift ${ctx.liftDays === 1 ? "day" : "days"} a week.`
+      : "Your plan schedules none while you’re new to lifting."
+    : ctx.racing
+      ? "Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
+      : `Every ${ordinal(LIGHTER_WEEK_EVERY)} week you train is lighter, with half the sets at the same weights.`;
+}
+
 /** The rules that apply to this person, in the order the sheet shows them. */
 export function liftRules(ctx: LiftRulesContext): LiftRule[] {
   const unit = ctx.unit ?? "kg";
   const steps = plateSteps(unit);
   const step = `${ctx.smallPlates ? steps.small : steps.step} ${liftUnitLabel(unit)}`;
-  const scheduled = lighterWeeksScheduled(ctx.experience, ctx.liftDays);
   const takeOne = "You can take one any time from the ⋯ menu on Train.";
   const rules: LiftRule[] = [
     {
@@ -140,15 +155,7 @@ export function liftRules(ctx: LiftRulesContext): LiftRule[] {
     {
       id: "lighter",
       title: "Lighter weeks",
-      body: `${
-        !scheduled
-          ? ctx.experience === "intermediate" || ctx.experience === "advanced"
-            ? `Your plan schedules none on ${word(ctx.liftDays)} lift ${ctx.liftDays === 1 ? "day" : "days"} a week.`
-            : "Your plan schedules none while you’re new to lifting."
-          : ctx.racing
-            ? "Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
-            : `Every ${ordinal(LIGHTER_WEEK_EVERY)} week you train is lighter, with half the sets at the same weights.`
-      } ${takeOne}`,
+      body: `${lighterWeeksLine(ctx)} ${takeOne}`,
     },
   ];
   if (ctx.racing) {

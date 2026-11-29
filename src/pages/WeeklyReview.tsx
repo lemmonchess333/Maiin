@@ -27,6 +27,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import WeekAheadEnding from "@/components/review/WeekAheadEnding";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
+import RecapWeek from "@/components/review/RecapWeek";
 import ProMonthCard from "@/components/review/ProMonthCard";
 import { useProMonthReport } from "@/hooks/useProReport";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
@@ -82,6 +83,7 @@ function YourWeek({
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
   const { training, nutrition, body, headline, firstDays } = review;
+  const pictured = !!training && training.days.length === 7;
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-start justify-between gap-3">
@@ -106,9 +108,18 @@ function YourWeek({
           />
         )}
       </div>
-      <div className="mt-6 space-y-6">
+      {/* The week's seven days lead the slide, above its counts (owner,
+          29 November 2026). With the picture there, the counts step down
+          a size, so the slide's button stays on the first screen. */}
+      {pictured && (
+        <div className="mt-5">
+          <RecapWeek days={training.days} />
+        </div>
+      )}
+      <div className={pictured ? "mt-5 space-y-4" : "mt-6 space-y-6"}>
         {training && (training.lifts || training.runs) && (
           <StatRow
+            compact={pictured}
             rule="bg-lifting"
             /* The week's three counts count up as the recap opens (DS3):
                the moment the numbers are the news. Plain text under
@@ -122,10 +133,28 @@ function YourWeek({
               />
             }
             caption={sessionsCaption(training)}
-          />
+          >
+            {/* Against the week before, on a week up or level only: a
+                week down says nothing (§14n rule 47, Streak1). */}
+            {training.moreThanWeekBefore !== null && (
+              <p data-week-before className="mt-1 text-sm text-foreground">
+                {training.moreThanWeekBefore === 0 ? (
+                  "As many as the week before"
+                ) : (
+                  <>
+                    <span className="font-mono tabular-nums">
+                      {training.moreThanWeekBefore}
+                    </span>{" "}
+                    more than the week before
+                  </>
+                )}
+              </p>
+            )}
+          </StatRow>
         )}
         {training?.lifts && (
           <StatRow
+            compact={pictured}
             rule="bg-lifting"
             value={
               <AnimatedNumber
@@ -138,6 +167,7 @@ function YourWeek({
         )}
         {training?.runs && (
           <StatRow
+            compact={pictured}
             rule="bg-running"
             /* Stored KILOMETRES, shown in the reader's unit at every
                step of the count. */
@@ -158,6 +188,7 @@ function YourWeek({
         )}
         {nutrition && (
           <StatRow
+            compact={pictured}
             rule="bg-nutrition"
             value={`${nutrition.daysLogged} of ${firstDays?.count ?? 7}`}
             caption={`${plural(nutrition.daysLogged, "day", "days")} with food logged`}
@@ -193,6 +224,7 @@ function YourWeek({
         )}
         {body && (
           <StatRow
+            compact={pictured}
             rule="bg-muted-foreground"
             numeral={!body.hidden}
             /* Hide-the-number: the direction in words, never a figure. */
@@ -233,7 +265,17 @@ function YourWeek({
           </StatRow>
         )}
       </div>
-      <div className="mt-auto space-y-3 pt-8">
+      {/* Docked to the slide's foot: with the week's picture above the
+          counts the slide is taller than a 390 × 844 screen, and the way
+          on (the verdict and its button) stays on the first screen while
+          the counts scroll under it, as the finish screens keep Share and
+          Done in reach. On a slide that fits it simply ends the column.
+          It sticks past the slide's 16 px foot padding (`-bottom-4`), which
+          sticky positioning keeps clear, so nothing shows beneath it. */}
+      <div
+        data-slide-foot
+        className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-auto space-y-3 bg-background px-4 pt-6 pb-4"
+      >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and
             its details under Score details. */}

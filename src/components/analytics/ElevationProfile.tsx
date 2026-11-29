@@ -12,6 +12,7 @@ import { CHART_GRID_PROPS } from "./chartStyles";
 import ChartAreaGradient from "./ChartAreaGradient";
 import { elevationLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 interface ElevationProfileProps {
   points: GPSPoint[];
@@ -36,6 +37,12 @@ export default function ElevationProfile({
   const data = withAlt
     .filter((_, i) => i % stride === 0)
     .map((p, i) => ({ i, alt: Math.round(p.altitude!) }));
+  /* The profile draws from the start of the run to its end, once a visit,
+     its fill coming up under it. Recharts' own entrance stays off
+     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("elevation", {
+    ready: data.length >= 3,
+  });
 
   if (data.length < 3) return null;
 
@@ -56,28 +63,30 @@ export default function ElevationProfile({
         </p>
       </div>
 
-      <ResponsiveContainer width="100%" height={100}>
-        <AreaChart data={data} aria-label="Elevation profile over the run">
-          <ChartAreaGradient
-            id="elevGrad"
-            color={accentColor}
-            topOpacity={0.4}
-            bottomOpacity={0.02}
-          />
-          <CartesianGrid {...CHART_GRID_PROPS} />
-          <YAxis hide domain={[minAlt - 5, maxAlt + 5]} />
-          <XAxis hide />
-          <Area
-            isAnimationActive={false}
-            type="monotone"
-            dataKey="alt"
-            stroke={accentColor}
-            strokeWidth={2}
-            fill="url(#elevGrad)"
-            dot={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+      <div ref={entrance}>
+        <ResponsiveContainer width="100%" height={100}>
+          <AreaChart data={data} aria-label="Elevation profile over the run">
+            <ChartAreaGradient
+              id="elevGrad"
+              color={accentColor}
+              topOpacity={0.4}
+              bottomOpacity={0.02}
+            />
+            <CartesianGrid {...CHART_GRID_PROPS} />
+            <YAxis hide domain={[minAlt - 5, maxAlt + 5]} />
+            <XAxis hide />
+            <Area
+              isAnimationActive={false}
+              type="monotone"
+              dataKey="alt"
+              stroke={accentColor}
+              strokeWidth={2}
+              fill="url(#elevGrad)"
+              dot={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

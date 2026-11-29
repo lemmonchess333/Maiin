@@ -40,7 +40,7 @@ import {
 } from "@/utils/weightTrend";
 import { computeDataConfidence } from "@/lib/dataConfidence";
 import { hasFoodLogged, isFoodDay } from "@/lib/foodDay";
-import type { TrainingWeek } from "@/lib/trainingWeek";
+import type { TrainingWeek, WeekDayTrained } from "@/lib/trainingWeek";
 import { parseLocalDate, localDateString } from "@/lib/dateHelpers";
 
 /* ── Week bounds ──────────────────────────────────────────────── */
@@ -136,6 +136,13 @@ export interface WeeklyReviewData {
    * and the finish screens count them.
    */
   week: Pick<TrainingWeek, "lifts" | "runs">;
+  /** The reviewed week day by day, as its counts read it
+   *  (`weekDaysTrained`), for the recap's picture of its seven days. */
+  days?: readonly WeekDayTrained[];
+  /** The week before: its Monday, by the review's own week arithmetic
+   *  (the data layer's), and the sessions it counted (`trainingWeek`,
+   *  lifts and runs done). Null when it could not be read. */
+  weekBefore?: { weekKey: string; sessions: number } | null;
   /** The day the account began ("yyyy-MM-dd"): a week it began inside
    *  is reviewed from that day (startDay.ts). */
   startKey?: string | null;
@@ -185,6 +192,14 @@ export interface WeeklyReview {
     prsHit: number | null;
     /** The week's biggest new best; null when none fired. */
     best: WeekBest | null;
+    /** The seven days as the recap draws them, Monday first (`recapDays`);
+     *  empty when the days were not read. */
+    days: RecapDay[];
+    /** How the week's sessions stand against the week before's: how many
+     *  more, 0 for as many. Null on a week with fewer, which says nothing
+     *  (§14n rule 47, Streak1), and when there is no full week before to
+     *  set it against. */
+    moreThanWeekBefore: number | null;
   } | null;
   nutrition: {
     /** Days with any food logged, as Home's week counts them. */
@@ -203,6 +218,51 @@ export interface WeeklyReview {
     /** "on pace for goal by <date>" label; null when suppressed. */
     projectionDate: string | null;
   } | null;
+}
+
+/* ── The week's seven days (the recap's picture) ──────────────── */
+
+/** One day of the recap's picture: each sport's bar as a share of the
+ *  picture's height, or null when the day had none of it. */
+export interface RecapDay {
+  day: string;
+  lift: number | null;
+  run: number | null;
+  /** A day before the account began. */
+  beforeStart: boolean;
+}
+
+/** The shortest a session's bar is drawn, as a share of the tallest day's:
+ *  a 20-minute lift beside a 90-minute long run still reads as a bar, not
+ *  a mark (a Tropos heuristic). */
+export const RECAP_BAR_FLOOR = 0.3;
+
+/**
+ * The recap's bars: each day's lift and run as shares of the week's
+ * longest day in minutes, so the long run stands tallest and two sessions
+ * on a day stand one on the other. A session's bar is never shorter than
+ * the floor; a day whose two floors would overfill keeps their proportion.
+ * A session saved without its time is drawn at the floor, and a week whose
+ * sessions carry no time at all draws every bar full.
+ */
+export function recapDays(days: readonly WeekDayTrained[]): RecapDay[] {
+  const total = (d: WeekDayTrained) =>
+    (d.liftMinutes ?? 0) + (d.runMinutes ?? 0);
+  const longest = Math.max(0, ...days.map(total));
+  const share = (minutes: number | null) =>
+    minutes === null
+      ? null
+      : Math.max(RECAP_BAR_FLOOR, longest > 0 ? minutes / longest : 1);
+  return days.map((d) => {
+    let lift = share(d.liftMinutes);
+    let run = share(d.runMinutes);
+    if (lift !== null && run !== null && lift + run > 1) {
+      const sum = lift + run;
+      lift /= sum;
+      run /= sum;
+    }
+    return { day: d.day, lift, run, beforeStart: d.beforeStart };
+  });
 }
 
 /* ── WeekPulse ("Your week so far" — Rev1 PR2) ────────────────── */
@@ -416,6 +476,22 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
           planned: week.runs.planned,
         }
       : null;
+  /* The week before, against a full week only: not in the week the
+     account began (it has none) or the week after it (its first days were
+     not a week). Said when the week is up or level; a week down says
+     nothing (§14n rule 47, Streak1). Distance is not set against the week
+     before: a plan builds and eases its kilometres on purpose, so "more"
+     would grade the plan's shape, not what you did. */
+  const sessions = week.lifts.done + week.runs.done;
+  const weekBefore = data.weekBefore ?? null;
+  const before =
+    !weekBefore ||
+    firstDays ||
+    (data.startKey && data.startKey > weekBefore.weekKey)
+      ? null
+      : weekBefore.sessions;
+  const moreThanWeekBefore =
+    before !== null && sessions >= before ? sessions - before : null;
   const training =
     liftLane || runLane
       ? {
@@ -423,6 +499,8 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
           runs: runLane,
           prsHit: data.prsHit,
           best: data.bestMoment ?? null,
+          days: recapDays(data.days ?? []),
+          moreThanWeekBefore,
         }
       : null;
 

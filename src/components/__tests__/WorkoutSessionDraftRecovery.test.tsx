@@ -76,7 +76,6 @@ vi.mock("@/lib/restTimerNotification", () => ({
   scheduleRestEndNotification: vi.fn(),
   cancelRestEndNotification: vi.fn(),
 }));
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/PlateCalculatorSheet", () => ({
   default: () => null,
 }));

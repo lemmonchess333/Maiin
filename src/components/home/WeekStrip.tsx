@@ -1,22 +1,16 @@
 import { useMemo } from "react";
 import type { WeekLayout } from "@/lib/layOutWeek";
 import WeekDayLetter from "@/components/ui/WeekDayLetter";
-import { cn } from "@/lib/utils";
+import WeekSegment from "@/components/home/WeekSegment";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import {
-  weekStripDays,
-  type WeekDayState,
-  type WeekStripDay,
-} from "@/lib/weekStripDays";
-import {
-  formatDayMonthLong,
-  formatWeekday,
-  formatWeekdayDayMonth,
-} from "@/utils/formatters";
+import { weekDayTraining, weekStripDays } from "@/lib/weekStripDays";
+import { formatDayMonthLong, formatWeekdayDayMonth } from "@/utils/formatters";
 
 /* What each day shows, and why the strip is the calendar week holding
    today, are `weekStripDays`'s (weekStripDays.ts), from the week laid out
    (`layOutWeek`): the Home Screen widget's week reads the same seven days.
+   What a day says in words is `weekDayTraining`'s, and its segment is
+   `WeekSegment`, which the lift's finish screen draws too.
 
    Read at a glance (owner, 28 November 2026): the day's letter over its
    segment, as on Food's week, at 14 px; a finished day filled in its
@@ -24,94 +18,6 @@ import {
    today's segment is free to say what the day holds, a planned session
    in full strength; the days still to come quiet, their plan a faint
    outline. The segments are 14 px tall where they were 10. */
-
-/**
- * What the day's segment says, in words: the training it shows, a planned
- * session whose day has passed included. A lift is named by where the week
- * put it: a day whose lift moved says where it went, so a passed lift day
- * is never read out as missed. One session is announced once.
- *
- * The accessible name once said "(activity logged)", which came from
- * `dayMap` and is food: the one signal in this component with NO visual
- * counterpart, announced in place of every signal that has one.
- */
-function trainingLabel(strip: WeekStripDay): string {
-  const { day } = strip;
-  const lifts = day.sessions.filter((s) => s.sport === "lift");
-  const runs = day.sessions.filter((s) => s.sport === "run");
-  if (lifts.length === 0 && runs.length === 0 && day.beforeStart)
-    return "before you started";
-  const lift = lifts.some((s) => s.state === "done")
-    ? "completed lift"
-    : lifts.length > 0
-      ? "lift day"
-      : liftLeft(strip);
-  const run =
-    runs.length === 0
-      ? null
-      : day.lanes.run === "done"
-        ? "completed run"
-        : runs.some((s) => s.state === "skipped")
-          ? "skipped run"
-          : runs.some((s) => s.state === "not-recorded")
-            ? "race day passed"
-            : day.lanes.run === "missed"
-              ? "missed run"
-              : "run day";
-  if (lift && run) return `${lift} and ${run}`;
-  return lift ?? run ?? "rest day";
-}
-
-/** What a day with no lift on it says of the lift it was given: where it
- *  went, that it was done on another day, or that it rests before a race.
- *  Null for a day it gave none. */
-function liftLeft({ day, liftDoneOn }: WeekStripDay): string | null {
-  if (liftDoneOn) return "lift done on another day";
-  if (day.skippedHere.length > 0) return "skipped lift";
-  const gone = day.slidOut[0];
-  if (gone)
-    return gone.to === "skipped"
-      ? "skipped lift"
-      : gone.to === "still-to-do"
-        ? "lift still to do"
-        : `lift moved to ${formatWeekday(parseLocalDate(gone.to))}`;
-  return day.rest === "race" ? "rest before your race" : null;
-}
-
-/* A segment that holds nothing yet is a track (DESIGN_GUIDE §14o): in the
- * dark theme it is cut into the week card, so a done day's colour sits in
- * something. `track-cut` equals `bg-muted` in the light theme, so only
- * the states with no fill there name the theme. */
-/* In the light theme the track is the page's own grey at 15%: `track-cut`
-   there is the raised tile's near-white, 1.05:1 against the white card, so
-   the seven segments all but vanished and an empty week read as no week.
-   The dark theme keeps the cut. */
-const GROOVE = "bg-muted-foreground/15 dark:track-cut";
-const STATE_CLASSES: Record<WeekDayState, string> = {
-  "lift-done": "bg-lifting",
-  "run-done": "bg-running",
-  "both-done": "",
-  planned: `border-2 ${GROOVE}`,
-  missed: `border-2 border-dashed border-foreground/30 ${GROOVE}`,
-  rest: GROOVE,
-  before:
-    "bg-muted-foreground/8 dark:bg-track/60 dark:shadow-[var(--ds-shadow-track)]",
-};
-
-/** A planned day's outline, in the colour of what it plans: at full
- *  strength today, when it is the day's job, and faint on the days still
- *  to come. A day with both takes the lift's: the outline says "still to
- *  do", and the label names both sessions. */
-const PLANNED_EDGE: Record<string, string> = {
-  lift: "border-lifting",
-  run: "border-running",
-  both: "border-lifting",
-};
-const PLANNED_EDGE_LATER: Record<string, string> = {
-  lift: "border-lifting/45",
-  run: "border-running/45",
-  both: "border-lifting/45",
-};
 
 export default function WeekStrip({
   todayKey,
@@ -165,18 +71,6 @@ export default function WeekStrip({
       className="grid grid-cols-7 items-center gap-x-[6px]"
     >
       {days.map(function (day) {
-        /* Every segment is the same size, deliberately: a larger today
-           breaks the row on the one day a user looks at most. Today is its
-           letter's disc, selection a ring outside the segment, and the
-           two compose. */
-        const style =
-          day.state === "both-done"
-            ? {
-                background:
-                  "linear-gradient(90deg, hsl(var(--lifting)) 50%, hsl(var(--running)) 50%)",
-              }
-            : undefined;
-        const sport = day.sType;
         return (
           <button
             type="button"
@@ -196,7 +90,7 @@ export default function WeekStrip({
               // weekStripCaptureSelector.test.tsx pins the two together.
               formatWeekdayDayMonth(day.date) +
               ", " +
-              trainingLabel(day) +
+              weekDayTraining(day) +
               // Kept, but named for what it is: `dayMap` counts meals, and
               // Food.tsx is the only writer of the collection it comes from.
               (day.hasActivity ? " (food logged)" : "") +
@@ -205,22 +99,7 @@ export default function WeekStrip({
             className="flex flex-col items-center gap-1.5 active:scale-[0.95] transition-transform w-full min-w-0 min-h-[44px] justify-center"
           >
             <WeekDayLetter date={day.date} isToday={day.isToday} />
-            <div
-              data-state={day.state}
-              data-sport={day.state === "planned" ? sport : undefined}
-              data-today={day.isToday || undefined}
-              className={cn(
-                "h-3.5 w-full rounded-full transition-colors",
-                STATE_CLASSES[day.state],
-                day.state === "planned" &&
-                  (day.isToday
-                    ? PLANNED_EDGE[sport]
-                    : PLANNED_EDGE_LATER[sport]),
-                day.isSelected &&
-                  "ring-2 ring-foreground ring-offset-2 ring-offset-card"
-              )}
-              style={style}
-            />
+            <WeekSegment day={day} selected={day.isSelected} />
           </button>
         );
       })}

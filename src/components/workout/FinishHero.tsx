@@ -93,7 +93,10 @@ export default function FinishHero({
   caption,
   line,
   lineIcon,
+  week,
+  lineTone = null,
   fill = false,
+  compactObject = false,
 }: {
   kicker: string;
   tone: FinishTone | null;
@@ -112,14 +115,27 @@ export default function FinishHero({
    *  on the summary. */
   line?: RewardLine | string | null;
   lineIcon?: "trophy" | "flame" | null;
+  /** The week the session was done in, under the line (`FinishWeek`, a
+   *  lift's finish): the last block above the buttons. */
+  week?: ReactNode;
+  /** The summary line's figure in a colour of its own, where the screen
+   *  is not a reward: a run's "week 3 of 10" in coral. A reward's figure
+   *  takes the reward's tone. */
+  lineTone?: FinishTone | null;
   /** Fill the height the page gives it: the object's area grows into the
    *  space, so the first screen has no empty band under its line (DS4,
    *  owner 7 November 2026). The page sizes it to leave the next section
    *  peeking above the pinned buttons. */
   fill?: boolean;
+  /** The object's area starts smaller (at most 220 px, the drawn runner
+   *  of the owner's plan-finish mockup), for a reward that has more under
+   *  its line on the first screen: a finished plan's weeks and its next
+   *  goals. It still grows into any height left. */
+  compactObject?: boolean;
 }) {
   const reduce = useReducedMotion();
   const titleId = useId();
+  const figureTone = tone ?? lineTone;
   useFinishConfetti(tone, confetti);
   const figureText =
     "value" in figure ? figure.value : figure.format(figure.to);
@@ -155,9 +171,21 @@ export default function FinishHero({
           data-finish-object
           className={cn(
             "relative mt-2 flex w-full items-center justify-center",
-            fill
-              ? "min-h-[clamp(240px,40svh,340px)] flex-1"
-              : "h-[clamp(240px,40svh,340px)]"
+            /* A plan's weeks under the line (`compactObject`) take the
+               most room; with the week under the line the object gives up
+               a little of its floor, so on a short phone (320 by 568) the
+               week's caption, what comes next, stays on the first screen. */
+            compactObject
+              ? fill
+                ? "min-h-[clamp(150px,24svh,220px)] flex-1"
+                : "h-[clamp(150px,24svh,220px)]"
+              : week
+                ? fill
+                  ? "min-h-[clamp(200px,35svh,340px)] flex-1"
+                  : "h-[clamp(200px,35svh,340px)]"
+                : fill
+                  ? "min-h-[clamp(240px,40svh,340px)] flex-1"
+                  : "h-[clamp(240px,40svh,340px)]"
           )}
         >
           <m.div
@@ -226,7 +254,7 @@ export default function FinishHero({
             ) : (
               <>
                 <InlineNumerals>{line.before}</InlineNumerals>
-                <span className={cn(tone ? STRONG[tone] : undefined)}>
+                <span className={figureTone ? STRONG[figureTone] : undefined}>
                   <InlineNumerals>{line.figure}</InlineNumerals>
                 </span>
                 <InlineNumerals>{line.after}</InlineNumerals>
@@ -235,6 +263,7 @@ export default function FinishHero({
           </span>
         </m.p>
       )}
+      {week && <div className="mt-5 w-full">{week}</div>}
     </section>
   );
 }

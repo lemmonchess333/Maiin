@@ -3,7 +3,6 @@ import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
 import { startLabel } from "@/features/program/sessionStart";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
-import WeekPulseCard from "@/components/WeekPulseCard";
 import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import CompletionExtras from "@/components/workout/CompletionExtras";
@@ -32,6 +31,8 @@ import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
 import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
+import FinishWeek from "@/components/workout/FinishWeek";
+import { useSessionWeek } from "@/hooks/useSessionWeek";
 import {
   finishKicker,
   finishRegister,
@@ -354,14 +355,23 @@ export default function SessionCompleteScreen({
         rewardLine(reward.moment, { ...lineContext, voice: "card" })
       )
     : undefined;
+  /* The week the lift counts for, on the first screen under its line
+     (owner, 29 November 2026): the day it started, which a session begun
+     on Sunday night keeps past midnight. Read once the session is saved,
+     so it is in the week. What comes next is the week's caption; if the
+     week cannot be read, the line says it, as before. */
+  const sessionDay = liftSessionDay(startedAt);
+  const weekRead = useSessionWeek(saved ? sessionDay : null);
+  const weekShown = saved && weekRead.status !== "failed";
   /* The routine session's one line: a plan's week done, else what comes
-     next. Either way it is said once on the screen. */
+     next when the week is not there to say it. Either way it is said once
+     on the screen. */
   const quietLine = saved
-    ? (summaryLine(moments) ?? planContext?.next ?? null)
+    ? (summaryLine(moments) ?? (weekShown ? null : (planContext?.next ?? null)))
     : null;
   /* The first screen's line: a reward's, else the routine one. What comes
-     next is said below whenever this line did not say it, so a new best
-     or a first never takes it off the screen. */
+     next is said under the week, or below whenever neither said it, so a
+     new best or a first never takes it off the screen. */
   const heroLine = line ?? quietLine;
   const variantNote =
     sessionVariant === "easier_today"
@@ -427,9 +437,11 @@ export default function SessionCompleteScreen({
         )}
       >
         {/* The first screen (DS4, §14m rule 30): the kicker, the object,
-            the session done, one figure and one line, then Share and Done
-            pinned under them. Saved, it fills the screen above the footer
-            (5.75rem) less 4.5rem, so the next section's heading and the top
+            the session done with its figure, one line, the week with what
+            comes next (once saved), then Share and Done pinned under them:
+            six blocks at most, since what comes next is the week's caption
+            and no longer a line of its own. Saved, it fills the screen
+            above the footer (5.75rem) less 4.5rem, so the next section's heading and the top
             of its card peek above Share and Done as the cue that there is
             more (owner, 7 November 2026: no empty band, no seventh block).
             The object's area takes the height the rest leaves. */}
@@ -456,6 +468,15 @@ export default function SessionCompleteScreen({
                 : reward?.moment.kind === "streak"
                   ? "flame"
                   : null
+            }
+            week={
+              weekShown ? (
+                <FinishWeek
+                  read={weekRead}
+                  sessionDay={sessionDay}
+                  next={planContext?.next ?? null}
+                />
+              ) : null
             }
           />
         </div>
@@ -564,8 +585,9 @@ export default function SessionCompleteScreen({
           )}
 
           {/* Below the first screen: the session's new bests in full, the
-              badge it earned, what comes next, the week, sharing, and the
-              muscles it worked. The bests land a beat after the screen, a
+              badge it earned, sharing, and the muscles it worked. The week
+              is on the first screen, so "Your week so far" no longer
+              repeats it here. The bests land a beat after the screen, a
               little large and settling, and their trophy after them
               (Pol1). */}
           {listedBests.length > 0 && (
@@ -661,19 +683,20 @@ export default function SessionCompleteScreen({
             </Card>
           )}
 
-          {/* What comes next, when the first screen's line said something
-              else; and a shorter session's note, said once. */}
-          {saved && planContext && heroLine !== planContext.next && (
-            <p className="text-sm text-muted-foreground">
-              <InlineNumerals>{planContext.next}</InlineNumerals>
-            </p>
-          )}
+          {/* What comes next, when neither the week nor the first
+              screen's line said it; and a shorter session's note, said
+              once. */}
+          {saved &&
+            planContext &&
+            !weekShown &&
+            heroLine !== planContext.next && (
+              <p className="text-sm text-muted-foreground">
+                <InlineNumerals>{planContext.next}</InlineNumerals>
+              </p>
+            )}
           {saved && variantNote && (
             <p className="text-sm text-muted-foreground">{variantNote}</p>
           )}
-          {/* The week the lift counts for: the day it started, which a
-              session begun on Sunday night keeps past midnight. */}
-          {saved && <WeekPulseCard sessionDay={liftSessionDay(startedAt)} />}
           {/* The league line (Run30 call 2): mounted from the review, so it
               reads the group before the save, and drawn only when the
               saved session raised your place. */}

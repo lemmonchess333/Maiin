@@ -20,7 +20,9 @@ interface Part {
  *
  * Lifts and runs are listed only when the week holds both. With one of
  * them, the line above the segments is already its count, and saying it
- * again is what this card stopped doing.
+ * again is what this card stopped doing. The lift's finish screen has no
+ * such line over its week (`FinishWeek`), so there they are listed
+ * whichever the week holds (`standalone`).
  *
  * A discipline the week has neither planned nor logged is left out, so a
  * runner who does not lift is not shown "0 lifts" every week. A runner
@@ -34,10 +36,14 @@ interface Part {
 export default function WeekSummary({
   counts,
   runner = false,
+  standalone = false,
 }: {
   counts: WeekSummaryCounts;
   /** The plan has running in it (`trainingKind`). */
   runner?: boolean;
+  /** No line above the segments says the week's count, so lifts and runs
+   *  are listed even when the week holds only one of them. */
+  standalone?: boolean;
 }) {
   const training: Part[] = [];
   if (counts.lifts.planned !== null || counts.lifts.done > 0)
@@ -55,7 +61,7 @@ export default function WeekSummary({
       of: counts.runs.planned,
     });
   const parts: Part[] = [
-    ...(training.length > 1 ? training : []),
+    ...(training.length > 1 || standalone ? training : []),
     ...(counts.foodDays !== null
       ? [
           {

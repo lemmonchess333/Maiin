@@ -212,7 +212,8 @@ THEME.semantic.nutrition; // #D9884E orange — food/calories/macros
 THEME.semantic.vitals; // #D4637A coral  — running (== running)
 THEME.semantic.positive; // #4DB872 green  — a done state, beside its tick
 THEME.danger; // #EF4444 red  — an error or a destructive action, with its icon
-THEME.pace; // fast #F9D86A · average #D97706 · slow #2975E0 (DS10 call 2)
+THEME.pace; // fast #F9D86A · average #D97706 · slow #2975E0 (DS10 call 2): the live run's pace bar
+THEME.routePace; // fast #A8344F · average #D4637A · slow #EDA8B7: a finished run's route and splits, within coral
 THEME.hrZoneMax; // #CD1D93 heart-rate zone 5: not the running coral, not the error red
 
 // Macros (dark-tuned; see 3d). Protein orchid, carbs wheat, fat jade (DS10; calmer 28 Nov 2026)
@@ -291,7 +292,8 @@ Protein is one colour everywhere, Progress's protein trend included.
 | Text and muted grey | The chrome: selection (one selected state, `--segment-selected` under a white label, or a foreground border and tint), links and text buttons, switches, focus rings, chrome icons and callouts, Pro's buttons (DS10)                                                          |
 | Coral `#D4637A`     | Running, and nothing else (DS10 call 2): never "slow", "behind" or an error on a run screen. Slow and behind are neutral with their chevron or word                                                                                                                            |
 | Red `#EF4444`       | An error or a destructive action, always with its icon (`THEME.danger`, `--destructive`)                                                                                                                                                                                       |
-| Pace scale          | Fast light yellow `#F9D86A`, the run's average amber `#D97706`, slow blue `#2975E0` (`THEME.pace`): the route on a run's detail and finish, and the live run's pace bar. Light to dark, each step 15 or more apart in normal, deutan and protan vision (`paceScale.test.ts`)   |
+| Pace scale          | Fast light yellow `#F9D86A`, around the target amber `#D97706`, slow blue `#2975E0` (`THEME.pace`): the live run's pace bar. Light to dark, each step 15 or more apart in normal, deutan and protan vision (`paceScale.test.ts`)                                               |
+| Route pace          | A finished run's route and its splits' bars, within the coral (`THEME.routePace`, owner 29 Nov 2026): faster deep `#A8344F`, the average `#D4637A`, slower light `#EDA8B7`. Each step 15 or more apart in all three visions                                                    |
 | Heart-rate zones    | Teal, green, two ambers and zone 5's raspberry `#CD1D93` (`THEME.hrZoneMax`, DS10 call 2: neither the running coral nor the error red), a dot beside its name ("HR Z5") with the bpm in the stat colour                                                                        |
 | Orange `#D9884E`    | Nutrition / calories / macros                                                                                                                                                                                                                                                  |
 | Teal `#52A3BD`      | Hydration / water                                                                                                                                                                                                                                                              |
@@ -733,6 +735,28 @@ behaviour.
   later included, so a page is simply there (`PageShell.test.tsx` pins
   it). Content replacing its placeholder fades in instead (`ArrivalFade`,
   under Pol1 below).
+- **Charts come in, once per visit** (owner, 29 November 2026, borrowed
+  from Repio). A chart's bars rise from the baseline one after another
+  (420 ms each, 60 ms apart, their starts spread over at most 480 ms),
+  its lines draw from left to right once the last bar is halfway up
+  (700 ms), a horizontal bar fills from its start (700 ms, 130 ms apart)
+  and the usual week lands on it as it settles, a scatter's points and a
+  donut's slices fade in one after another, and an outline or an average
+  fades in after the bars, all on `cubic-bezier(0.2, 0.8, 0.2, 1)`. A
+  chart plays it the first time it has something to draw and is on the
+  screen, so one below the fold comes in as it scrolls into view; a
+  re-render, a data refresh, a range or metric switch and a view switch
+  inside the page redraw it as it stands (`ChartEntranceScope` is the
+  visit), and leaving the page and coming back is a new visit. This is the
+  one exception to Pol1's "arriving by mount does not move" below: the
+  owner asked for it. Every chart goes through `useChartEntrance`
+  (`src/lib/chartEntrance.ts` holds the timing): transform, opacity and a
+  stroke's dash offset through the Web Animations API, never Recharts' own
+  entrance, which is a requestAnimationFrame loop and stays off on every
+  series. None of it under Reduce Motion. Score details (the score chart
+  and its cards) stand still: they open in place on a tap made to read
+  them. `chartEntranceCoverage.test.ts` holds every Recharts chart to one
+  or the other.
 - **Numbers and records:** no flash class. A figure counts up (above), a
   set ticked on screen pops its check (`SetCheck`, under Pol1 below) and a
   new best is the gold card docked above the workout's bottom bar
@@ -1346,7 +1370,11 @@ reduced-motion` always gets the settled static state — no entrance, no
   hexagon, accent tinting, and reduced-motion handling. A first use is not
   an empty state (DS4, §0 rule 11): it leads with the first action and draws
   the goal at full size, so a new account's screens do not all end in the
-  same hexagon (8 of 27 captured screens did, before DS4).
+  same hexagon (8 of 27 captured screens did, before DS4). Progress before
+  the first session draws three of its own cards empty, tilted back and
+  landing one after another over the words and the button
+  (`ProgressDayOne`, owner, 29 November 2026): a picture of what fills,
+  built from the tokens, still under Reduce Motion.
 
 ### 14i. Button variants (canonical CTA mapping)
 
