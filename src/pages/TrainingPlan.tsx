@@ -49,8 +49,14 @@ import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
   formatDayMonth,
   formatShortWeekday,
+  formatShortWeekdayDayMonth,
   formatWeekday,
 } from "@/utils/formatters";
+import PlanShapeChart from "@/components/program/PlanShapeChart";
+import { planShapeCount } from "@/components/program/planShapeView";
+import { usePlanShape } from "@/features/program/usePlanShape";
+import { lighterWeeksLine, liftRulesContext } from "@/lib/liftRules";
+import { raceDistanceLabel } from "@/lib/runProgrammeViewModel";
 import { cn } from "@/lib/utils";
 import { sessionDayContext } from "@/features/program/sessionDay";
 import {
@@ -112,8 +118,19 @@ export default function TrainingPlan() {
     moveRunDay,
     refreshRunSchedule,
     regenerateProgram,
+    recentLayoff,
+    recentRuns,
   } = useProgram();
   const todayKey = useLocalDateKey();
+  // The plan's weeks (owner, 29 November 2026), as Train's strip draws
+  // them: laid out at once, their figures once the page has painted.
+  const planShapeView = usePlanShape({
+    profile,
+    programState,
+    recentLayoff,
+    recentRuns,
+    today: todayKey,
+  });
   const workoutWindow = useMemo<WorkoutWindow>(
     () => ({ since: localWeekKey(parseLocalDate(todayKey)) }),
     [todayKey]
@@ -401,6 +418,39 @@ export default function TrainingPlan() {
               description="Your finished workout is waiting to sync. Your lifting order will update when it is confirmed."
             />
           ) : null}
+          {planShapeView.outline && !resetMode && (
+            <section className="space-y-2">
+              <SectionHeading>
+                {planShapeCount(planShapeView.outline)}
+              </SectionHeading>
+              {planShapeView.outline.kind === "race" &&
+                planShapeView.outline.distance &&
+                profile?.raceGoal?.targetDate && (
+                  <MetaLine
+                    items={[
+                      raceDistanceLabel(planShapeView.outline.distance),
+                      formatShortWeekdayDayMonth(
+                        parseLocalDate(profile.raceGoal.targetDate)
+                      ),
+                    ]}
+                  />
+                )}
+              <Card size="compact" tone="flat">
+                <PlanShapeChart
+                  outline={planShapeView.outline}
+                  shape={planShapeView.shape}
+                  unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                  rule={
+                    programState.workouts.length > 0
+                      ? lighterWeeksLine(
+                          liftRulesContext(programState, profile?.experience)
+                        )
+                      : null
+                  }
+                />
+              </Card>
+            </section>
+          )}
           {evidenceFailed && (
             <ErrorState
               title="Some saved activities couldn’t load"

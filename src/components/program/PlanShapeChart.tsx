@@ -1,0 +1,214 @@
+/**
+ * Your plan's picture of the plan (owner, 29 November 2026; the canvas's
+ * `YourPlan.dc.html`): the plan's weeks drawn tall, a ring under each
+ * lighter lifting week, a key, and the week picked read out under them.
+ * Train's strip opens the page, and this week is picked when it opens.
+ *
+ * It sits under the page's hero (the next lift), a section that steps
+ * down from it (§14m): a heading at the section's size, not the canvas's
+ * 36 px "Week 6 of 16", which would have been a second hero.
+ *
+ * Picking a week. The weeks are about 20 px apart on a phone, under the
+ * 44 px a target needs (§10), so the whole chart is one control: a slider
+ * over the weeks. A tap picks the week under the finger and a drag sweeps
+ * across them (`touch-action: pan-y` keeps the page's own scroll); the
+ * arrow keys, Home and End move it; a screen reader hears each week's
+ * title and minutes as its value.
+ */
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import type {
+  PlanShape,
+  PlanShapeOutline,
+} from "@/features/program/planShapeLayout";
+import type { DistanceUnit } from "@/lib/distanceUnits";
+import { Skeleton } from "@/components/LoadingSkeleton";
+import { haptic } from "@/lib/haptic";
+import { formatDuration } from "@/utils/formatters";
+import PlanShapeBars from "./PlanShapeBars";
+import {
+  planWeekLifting,
+  planWeekRunning,
+  planWeekTitle,
+} from "./planShapeView";
+
+/** The chart's bars, px. */
+const CHART_HEIGHT = 88;
+
+export default function PlanShapeChart({
+  outline,
+  shape,
+  unit,
+  rule,
+}: {
+  outline: PlanShapeOutline;
+  shape: PlanShape | null;
+  /** The reader's distance unit, for the long run. */
+  unit: DistanceUnit;
+  /** The plan's rule for its lighter weeks, from the rules sheet
+   *  (`liftRules`), under the chart; null where the plan has no lifting. */
+  rule: string | null;
+}) {
+  const count = outline.slots.length;
+  const [picked, setPicked] = useState<number>(outline.now ?? 0);
+  const index = Math.min(Math.max(0, picked), count - 1);
+  const area = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  const week = shape?.weeks[index] ?? null;
+  const slot = outline.slots[index];
+  const lifts =
+    outline.slots.length > 0 && shape?.weeks.some((w) => w.liftMinutes > 0);
+  const runs = shape?.weeks.some((w) => w.runMinutes > 0);
+  const lighter = shape?.weeks.some((w) => w.lighter);
+
+  const pick = (next: number) => {
+    const clamped = Math.min(Math.max(0, next), count - 1);
+    if (clamped === index) return;
+    setPicked(clamped);
+    haptic("light");
+  };
+  const weekAt = (clientX: number) => {
+    const box = area.current?.getBoundingClientRect();
+    if (!box || box.width <= 0) return index;
+    return Math.floor(((clientX - box.left) / box.width) * count);
+  };
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    dragging.current = true;
+    pick(weekAt(e.clientX));
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (dragging.current) pick(weekAt(e.clientX));
+  };
+  const onPointerUp = () => {
+    dragging.current = false;
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const to =
+      e.key === "ArrowLeft" || e.key === "ArrowDown"
+        ? index - 1
+        : e.key === "ArrowRight" || e.key === "ArrowUp"
+          ? index + 1
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? count - 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    pick(to);
+  };
+
+  // Before the figures, the week's own place: its number and phase.
+  const title = planWeekTitle(
+    outline,
+    week ?? {
+      number: slot?.number ?? 1,
+      phase: slot?.phase ?? null,
+      lighter: false,
+    }
+  );
+  const total = week
+    ? formatDuration((week.liftMinutes + week.runMinutes) * 60)
+    : null;
+  const lifting = week ? planWeekLifting(week) : null;
+  const running = week ? planWeekRunning(week, outline.distance, unit) : null;
+
+  return (
+    <div data-testid="plan-shape-chart" className="space-y-3">
+      <div
+        ref={area}
+        role="slider"
+        tabIndex={0}
+        aria-label="Weeks of your plan"
+        aria-valuemin={1}
+        aria-valuemax={count}
+        aria-valuenow={index + 1}
+        aria-valuetext={total ? `${title}, ${total}` : title}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onPointerLeave={onPointerUp}
+        onKeyDown={onKeyDown}
+        className="touch-pan-y select-none rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+      >
+        <PlanShapeBars
+          outline={outline}
+          shape={shape}
+          height={CHART_HEIGHT}
+          selected={index}
+          showLighter
+        />
+      </div>
+      <ul
+        className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+        aria-hidden="true"
+      >
+        {lifts && (
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[2px] bg-lifting" />
+            Lifting
+          </li>
+        )}
+        {runs && (
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[2px] bg-running" />
+            Running
+          </li>
+        )}
+        {lighter && (
+          <li className="flex items-center gap-1.5">
+            <span className="size-[6px] rounded-full border-[1.5px] border-lifting-strong" />
+            Lighter week
+          </li>
+        )}
+      </ul>
+      <div className="border-t border-border pt-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0 text-base font-bold">{title}</p>
+          {total && (
+            <p className="shrink-0 font-mono text-sm tabular-nums text-muted-foreground">
+              {total}
+            </p>
+          )}
+        </div>
+        {!week ? (
+          // The two lines' places while the weeks are worked out.
+          <div className="mt-1 space-y-2">
+            <Skeleton className="h-[1lh] w-48 text-sm" />
+            <Skeleton className="h-[1lh] w-56 text-sm" />
+          </div>
+        ) : (
+          <dl className="mt-1 space-y-1 text-sm">
+            {lifting && (
+              <div className="flex items-baseline gap-2">
+                <dt className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                  <span
+                    className="size-2 rounded-[2px] bg-lifting"
+                    aria-hidden="true"
+                  />
+                  Lifting
+                </dt>
+                <dd className="min-w-0 font-mono tabular-nums">{lifting}</dd>
+              </div>
+            )}
+            {running && (
+              <div className="flex items-baseline gap-2">
+                <dt className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                  <span
+                    className="size-2 rounded-[2px] bg-running"
+                    aria-hidden="true"
+                  />
+                  Running
+                </dt>
+                <dd className="min-w-0 font-mono tabular-nums">{running}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </div>
+      {rule && (
+        <p className="text-xs leading-snug text-muted-foreground">{rule}</p>
+      )}
+    </div>
+  );
+}
