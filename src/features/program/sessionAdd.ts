@@ -5,8 +5,11 @@
  * It takes the numbers an exercise added on Train takes (Lift5 (b)): its
  * role's sets, reps and progression at the plan's goal and the lifter's
  * level, an isolation an isolation's and a compound a main lift's
- * (`withRoleNumbers`). Its first weight is the one it was last lifted at,
- * else Train's first guess for an added lift (`addedExerciseWeight`).
+ * (`withRoleNumbers`). Its first weight is Train's Add's too
+ * (`addedLiftWeight`, owner 29 November 2026): the person's last session of
+ * it where they have one, else the profile's first guess, moved to the
+ * role's reps by its numbers. It had kept the weight as last lifted, so one
+ * exercise added on Train and in a session started at two weights.
  *
  * It is saved with the session and never reaches the plan: it has a slot
  * of its own (`instanceId`) that no plan day holds, and no progression
@@ -22,7 +25,12 @@ import {
 } from "./programTypes";
 import { repUnitForExerciseId } from "./repUnits";
 import { withRoleNumbers } from "./represcribe";
-import { addedExerciseWeight, type StartingLoadContext } from "./startingLoads";
+import {
+  ADDED_LIFT_REPS,
+  addedLiftWeight,
+  type LastSetsMap,
+} from "./carriedLoads";
+import type { StartingLoadContext } from "./startingLoads";
 
 export interface AddedToday {
   /** A slot no plan day holds: the session's own. */
@@ -30,8 +38,8 @@ export interface AddedToday {
   goal: PrimaryGoal | undefined;
   experience: Experience | undefined;
   loadContext?: StartingLoadContext;
-  /** The weight the exercise was last lifted at, when it has been. */
-  lastWeight?: number | null;
+  /** Each lift's last session (`lastSetsByExercise`), once it is read. */
+  lastSets?: LastSetsMap;
 }
 
 /** The exercise as the session runs it once it is added. */
@@ -40,18 +48,16 @@ export function exerciseAddedToday(
   added: AddedToday
 ): ProgramExercise {
   const repUnit = repUnitForExerciseId(exerciseId);
-  const weight =
-    added.lastWeight !== undefined &&
-    added.lastWeight !== null &&
-    added.lastWeight > 0
-      ? added.lastWeight
-      : addedExerciseWeight(exerciseId, added.loadContext, repUnit);
+  const weight = addedLiftWeight(exerciseId, {
+    ...(added.lastSets ? { lastSets: added.lastSets } : {}),
+    ...(added.loadContext ? { loadContext: added.loadContext } : {}),
+  });
   const exercise = normalizeExercise({
     name: getExerciseById(exerciseId)?.name ?? exerciseId,
     exerciseId,
     instanceId: added.instanceId,
     sets: 3,
-    reps: repUnit === "seconds" ? 30 : 10,
+    reps: repUnit === "seconds" ? 30 : ADDED_LIFT_REPS,
     weight,
     ...(repUnit !== undefined ? { repUnit } : {}),
   });
@@ -71,10 +77,6 @@ export function exerciseAddedToday(
     added.goal ?? "general",
     added.experience
   );
-  const numbered = day?.exercises[0] ?? exercise;
-  // The role table moves a load to its reps; a weight the person has
-  // lifted stays as lifted, as a swapped-in exercise's does.
-  return added.lastWeight && added.lastWeight > 0
-    ? { ...numbered, weight: added.lastWeight }
-    : numbered;
+  // The role table moves the load to its reps, as it moves Train's Add's.
+  return day?.exercises[0] ?? exercise;
 }

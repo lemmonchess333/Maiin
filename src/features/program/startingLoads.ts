@@ -470,6 +470,7 @@ export function seedStartingLoads(
     unloadedOnly = false,
     building,
     injuries = [],
+    fromSets,
   }: {
     /** Seed only lifts at 0 kg: a plan the person already has keeps the
      *  loads it shows, and only a lift with none gets a first guess. */
@@ -482,6 +483,12 @@ export function seedStartingLoads(
      *  (`noneUnderTheBar`). Unset, as for a settings save that keeps the
      *  week, every lift is the person's own. */
     building?: Building;
+    /** A lift's first weight from the person's own saved sets, at the
+     *  reps given (`lastLoadFor` over `lastSetsByExercise`), or null for a
+     *  lift they have not done. Tried before the profile's guess (owner,
+     *  29 November 2026). Passed in, since the rule reads the role table
+     *  this module sits under. */
+    fromSets?: (exercise: ProgramExercise, reps: number) => number | null;
   } = {}
 ): WorkoutDay[] {
   const seeded = workouts.map((day) => ({
@@ -506,6 +513,18 @@ export function seedStartingLoads(
         if (carriedLoad) return ex; // genuinely calibrated — never touch it
       }
       if (unloadedOnly && (ex.weight ?? 0) > 0) return ex;
+      // The person's own last session of the lift first, at the programme's
+      // one anchor, so a lift held on two days keeps one load (the anchor
+      // note below), and the scaling never adds load: a lift last done for
+      // more reps than the anchor keeps the weight it was done at.
+      const own = fromSets?.(ex, repAnchor ?? SEED_REP_ANCHOR) ?? null;
+      if (own !== null && own > 0)
+        return {
+          ...ex,
+          weight: own,
+          lastSuccessfulWeight: own,
+          lastAttemptedWeight: own,
+        };
       const fromTheBar =
         !ctx &&
         !BODYWEIGHT_IDS.has(ex.exerciseId) &&

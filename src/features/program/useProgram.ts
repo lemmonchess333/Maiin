@@ -1,3 +1,10 @@
+import {
+  ADDED_LIFT_REPS,
+  addedLiftWeight,
+  lastLoadFor,
+  type LastSetsMap,
+} from "./carriedLoads";
+import { fetchLastSets } from "./savedLastSets";
 import { repairRunPrescriptions } from "./runPrescriptionRepair";
 import {
   commitProgramTransition,
@@ -113,11 +120,7 @@ import {
   rollRunWeeks,
   withRecoveryWeekKey,
 } from "./weekRollover";
-import {
-  addedExerciseWeight,
-  loadContextFrom,
-  weightAfterExerciseSwap,
-} from "./startingLoads";
+import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -614,6 +617,13 @@ export function useProgram() {
           }));
         }
 
+        // A lift the first plan builds starts from the person's last
+        // session of it where there is one (owner, 29 November 2026): an
+        // account that logged sessions before it had a plan started its
+        // bench at 61% of what it lifted.
+        const lastSets = await fetchLastSets(user.uid);
+        if (cancelled || auth.currentUser?.uid !== user.uid) return;
+        const unit = loadContextFrom(profile)?.unit ?? "kg";
         // Thread primaryGoal through so the procedural engine reps track
         // what the user asked for. Pre-W1a this call dropped primaryGoal
         // entirely and hypertrophy-rep defaults leaked into every goal.
@@ -641,7 +651,10 @@ export function useProgram() {
           weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
           // The first week's real quality runs, so the lift order keeps
           // leg work off their eves where it can (Pgm9 STATUS).
-          plannedQualityRunDays(runDays)
+          plannedQualityRunDays(runDays),
+          lastSets
+            ? (exercise, reps) => lastLoadFor(exercise, reps, lastSets, unit)
+            : undefined
         );
 
         const initial: ProgramState = {
@@ -2458,6 +2471,9 @@ export function useProgram() {
         rollingGoalOf(programState, profile)
           ? await resolveLayoff()
           : NOTHING_READ;
+      // Each lift's last session, for the lifts the reset builds with no
+      // history of their own (owner, 29 November 2026).
+      const lastSets = await fetchLastSets(user?.uid);
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
@@ -2571,7 +2587,20 @@ export function useProgram() {
           // run's is.
           weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
           // The rebuilt week's real quality runs (Pgm9 STATUS).
-          plannedQualityRunDays(runDays)
+          plannedQualityRunDays(runDays),
+          // A lift the reset builds with no history starts from the
+          // person's last session of it (owner, 29 November 2026).
+          lastSets
+            ? (exercise, reps) =>
+                lastLoadFor(
+                  exercise,
+                  reps,
+                  lastSets,
+                  base?.settings?.loadUnit ??
+                    loadContextFrom(profile)?.unit ??
+                    "kg"
+                )
+            : undefined
         );
 
         const newState: ProgramState = {
@@ -2639,7 +2668,7 @@ export function useProgram() {
       setViewingHistoryIndex(null);
       // Each caller says what it did: "Programme reset", "Programme rebuilt".
     },
-    [profile, programState, mirrorReady, saveProgram, resolveLayoff]
+    [profile, programState, mirrorReady, saveProgram, resolveLayoff, user]
   );
 
   // Refresh run schedule without resetting program (called when
@@ -3061,7 +3090,8 @@ export function useProgram() {
    * Append exercises to a day, through the boundary.
    *
    * An added lift starts at a first weight, as Replace's does: the client
-   * seeds it against the profile (`addedExerciseWeight`) and sends it, and
+   * takes it from the person's last session of the lift, else seeds it
+   * against the profile (`addedLiftWeight`), and sends it, and
    * the reducer takes `weight` as sent, defaulting to 0 only when it is
    * absent. A loaded lift at 0 kg can't be ticked, so an unseeded add would
    * be a lift the person has to type a weight into before the first set.
@@ -3071,14 +3101,25 @@ export function useProgram() {
    * security stance, so only ids and the weight cross the wire.
    */
   const addExercisesToDayCmd = useCallback(
-    async (dayIndex: number, exerciseIds: string[]): Promise<boolean> => {
+    async (
+      dayIndex: number,
+      exerciseIds: string[],
+      /** Each lift's last session (`lastSetsByExercise` over the saved
+       *  workouts Train reads): an added lift starts from it where the
+       *  person has one, as an exercise added in a session does
+       *  (`addedLiftWeight`, owner 29 November 2026). */
+      lastSets?: LastSetsMap
+    ): Promise<boolean> => {
       if (!programState || exerciseIds.length === 0) return false;
       const commandId = generateInstanceId();
       const precondition = workoutDayPrecondition(programState, dayIndex);
       if (!precondition) return false;
       const ctx = loadContextFrom(profile);
       const weights = exerciseIds.map((exerciseId) =>
-        addedExerciseWeight(exerciseId, ctx, repUnitForExerciseId(exerciseId))
+        addedLiftWeight(exerciseId, {
+          ...(lastSets ? { lastSets } : {}),
+          ...(ctx ? { loadContext: ctx } : {}),
+        })
       );
       const outcome = await runProgramCommand(
         {
@@ -3107,7 +3148,7 @@ export function useProgram() {
                         // rows — otherwise React remounts every added item.
                         instanceId: `cmd-${commandId}-${n}`,
                         sets: 3,
-                        reps: repUnit === "seconds" ? 30 : 10,
+                        reps: repUnit === "seconds" ? 30 : ADDED_LIFT_REPS,
                         weight: weights[n],
                         ...(repUnit !== undefined ? { repUnit } : {}),
                       });

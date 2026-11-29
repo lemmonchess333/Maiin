@@ -6,6 +6,7 @@
  * same assembly. `liftPlanRebuild.ts` saves what this builds.
  */
 
+import type { LastSetsMap } from "./carriedLoads";
 import { rollingGoalOf } from "./programMaintenance";
 import type { UserProfile } from "@/lib/auth";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
@@ -124,6 +125,7 @@ export function liftPlanInput({
   recentLayoff,
   recentRuns,
   rebuildLiftDays = false,
+  lastSets,
 }: {
   profile: UserProfile;
   programState: ProgramState | null;
@@ -132,6 +134,9 @@ export function liftPlanInput({
   recentLayoff: LayoffClass;
   recentRuns: readonly DatedRun[] | null;
   rebuildLiftDays?: boolean;
+  /** The person's last session of each lift (`fetchLastSets`): a lift the
+   *  save builds with no history starts from it (owner, 29 Nov 2026). */
+  lastSets?: LastSetsMap;
 }): PlanBuilderInput {
   // Free running has no run days, unless it holds a plan with no race date
   // (Run24 (3)), which buildPlan keeps through a lifting save.
@@ -140,6 +145,7 @@ export function liftPlanInput({
       ? 0
       : saved.weeklyRunDays;
   return {
+    ...(lastSets ? { lastSets } : {}),
     // Blk2 / H2: the STANDING focus, never a block's; `buildPlan` pins
     // `programState.primaryGoal` from a carried block itself.
     primaryGoal: draft.primaryGoal,
