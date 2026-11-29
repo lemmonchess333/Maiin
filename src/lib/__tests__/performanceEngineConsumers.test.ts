@@ -95,10 +95,11 @@ describe("client PI engine — production consumers", () => {
 
        `shouldRecommendDeload` joined on 13 November 2026 (whole-app grill
        Q11): the lighter-week offer asks it one branch at a time, over the
-       sub-scores the server stored, to say which of its three reasons
-       fired. It decides nothing (the stored `deloadRecommended` does) and
-       puts no number on screen; reusing the pinned copy keeps the
-       thresholds in one place rather than a third.
+       sub-scores the server stored, to say which of its reasons fired
+       (two since Eng1 call 7, 28 November 2026). It decides nothing (the
+       stored `deloadRecommended` does) and puts no number on screen;
+       reusing the pinned copy keeps the thresholds in one place rather
+       than a third.
 
        `plannedSessionCount` joined on 21 November 2026: the lead says
        "3 of 5 planned sessions" against the count the score's adherence
