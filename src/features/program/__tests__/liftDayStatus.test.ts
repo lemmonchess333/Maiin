@@ -10,7 +10,8 @@ describe("liftDayStatus", () => {
     // again, so "Upcoming" and a time estimate misdescribe it.
     const status = liftDayStatus({}, pastWeek);
     expect(status).toBe("missed");
-    expect(LIFT_DAY_STATUS_LABEL[status]).toBe("Missed");
+    // Drawn as "Not done", never "Missed" (owner, 28 November 2026).
+    expect(LIFT_DAY_STATUS_LABEL[status]).toBe("Not done");
   });
 
   it("keeps what a past week's day recorded", () => {
