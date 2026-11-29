@@ -281,6 +281,11 @@
   --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
   --card-foreground: 240 10% 3.9%;
+  /* What frosts: a toast's and the workout's docks' fill (DESIGN_GUIDE
+     §14o). The card's colour in light; on dark it keeps the card's
+     colour from before cards were raised again (owner, 29 November
+     2026), so the glass and the floors measured on it do not move. */
+  --frost: 0 0% 100%;
   /* The chrome's colour is the text's (DS10 call 1): selection, links
      and text buttons, switches, focus rings,
      icon and callout tints and filled buttons are neutral, so purple
@@ -423,8 +428,16 @@
      without reading as a grey slab. */
   --background: 240 10% 6%; /* #0E0E11 */
   --foreground: 240 10% 96%; /* #F4F4F6 */
-  --card: 240 8% 9.8%; /* #17171B */
+  /* Raised again, and lighter (owner, 29 November 2026: cards should
+     "stand out more"): #25252A on the #0E0E11 page is 1.26:1, where the
+     DS3 card (#17171B) was 1.08:1, the step DS6 measured on the owner's
+     phone as no edge at all. The tile and the border moved with it; the
+     text steps hold their floors on it unchanged (tokenContrast.test.ts).
+     What frosts, and Home's streak chip, keep the DS3 card (--frost). */
+  --card: 240 7% 15.5%; /* #25252A */
   --card-foreground: 240 10% 96%;
+  /* The DS3 card, for what frosts (see :root). */
+  --frost: 240 8% 9.8%; /* #17171B */
   /* The foreground, as in :root (DS10 call 1), with the page under it. */
   --primary: 240 10% 96%;
   --primary-foreground: 240 10% 6%;
@@ -456,7 +469,12 @@
   /* Dark pairing for --destructive-strong — lighter, not darker. */
   --destructive-strong: 0 84% 73%; /* #F48080 — worst case 4.58:1 (20% tint over muted) */
   /* Raised: a chip, a track, a tile inside a card. */
-  --muted: 240 8% 14.1%; /* #212127 */
+  /* The raised tile, 17% (29 November 2026, was 14.1%): lighter than the
+     card under it, which rose to 15.5%, by 1.04:1, with its lit edge
+     (`chip-edge`) carrying the rest. It can go no lighter: a segmented
+     control's selected fill (--segment-selected, the sport fills) holds
+     3:1 against it as its track (controlBoundaries.test.ts). */
+  --muted: 240 7% 17%; /* #28282E */
   /* A progress track's fill, darker than the card it is cut into
      (#17171B), where `--muted` is lighter than it. */
   --track: 240 13% 4.5%; /* #0A0A0D */
@@ -473,7 +491,7 @@
   --muted-foreground: 240 5% 73%; /* #B7B7BE */
   /* IDENTICAL to :root — a fill under white text is theme-independent. */
   --segment-selected: 240 4% 46%; /* #71717A */
-  --border: 240 6% 17%; /* #29292E */
+  --border: 240 6% 22%; /* #35353B, 1.25:1 over the card, as #29292E was 1.24:1 over the DS3 card */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);
   /* The tab bar's rim on dark: the card's lit edge at the bar's size

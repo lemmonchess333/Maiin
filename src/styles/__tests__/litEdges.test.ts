@@ -296,15 +296,15 @@ describe("a secondary card is raised (owner, 29 November 2026)", () => {
     expect(value(dark, "--ds-shadow-flat")).toBe("var(--ds-shadow-card)");
   });
 
-  it("the raised card lifts on light (positive pin)", () => {
-    expect(value(light, "--ds-shadow-card")).toMatch(
-      /^0 1px 2px rgba\(16, 16, 24, 0\.05\)/
+  it("the raised card lifts on light, more than before it was flattened", () => {
+    expect(value(light, "--ds-shadow-card")).toBe(
+      "0 1px 2px rgba(16, 16, 24, 0.08), 0 4px 12px -2px rgba(16, 16, 24, 0.08), 0 18px 34px -12px rgba(16, 16, 24, 0.14)"
     );
   });
 
-  it("the raised card keeps the light along its top on dark (positive pin)", () => {
+  it("the raised card's lit rim on dark is the tab bar's, clearer than DS6's", () => {
     expect(value(dark, "--ds-shadow-card")).toMatch(
-      /^inset 0 1px 0 rgba\(255, 255, 255, 0\.08\)/
+      /^inset 0 1px 0 rgba\(255, 255, 255, 0\.14\), inset 0 0 0 1px rgba\(255, 255, 255, 0\.08\)/
     );
   });
 

@@ -81,12 +81,16 @@
      its stronger values (separation there leans on card/bg lightness). */
   /* DS2 — three-layer soft lift (contact + mid + wide ambient), cool-tinted.
      Reads as intentional premium depth vs the prior near-flat two-layer. */
+  /* Owner, 29 November 2026: cards raised again, and standing out more
+     than before they were flattened. Each layer is about half as strong
+     again (contact 0.05 → 0.08, mid 0.05 → 0.08, ambient 0.1 → 0.14), so
+     a white card parts from the #ECECEE page by its shadow, not a line. */
   --ds-shadow-card:
-    0 1px 2px rgba(16, 16, 24, 0.05), 0 4px 10px -2px rgba(16, 16, 24, 0.05),
-    0 16px 32px -12px rgba(16, 16, 24, 0.1);
+    0 1px 2px rgba(16, 16, 24, 0.08), 0 4px 12px -2px rgba(16, 16, 24, 0.08),
+    0 18px 34px -12px rgba(16, 16, 24, 0.14);
   --ds-shadow-card-hover:
-    0 2px 6px rgba(16, 16, 24, 0.07), 0 8px 18px -4px rgba(16, 16, 24, 0.08),
-    0 22px 44px -14px rgba(16, 16, 24, 0.14);
+    0 2px 6px rgba(16, 16, 24, 0.1), 0 8px 18px -4px rgba(16, 16, 24, 0.11),
+    0 22px 44px -14px rgba(16, 16, 24, 0.18);
   --ds-shadow-elevated:
     0 8px 28px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.05);
   /* A secondary card (`surface-flat`, `tone="flat"`). It is raised, the
@@ -156,13 +160,16 @@
      the top edge. They are inset so a clipping parent cannot cut them and
      no layout moves. The drop shadows stay for the surfaces a card
      crosses that are lighter than the page. */
+  /* Owner, 29 November 2026: a clearer lit rim on the lighter card, the
+     light along the top 0.08 → 0.14 and the outline 0.06 → 0.08, the
+     tab bar's rim (DS6 step 3). */
   --ds-shadow-card:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3),
     0 8px 24px -6px rgba(0, 0, 0, 0.45);
   --ds-shadow-card-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 4px 12px rgba(0, 0, 0, 0.4),
     0 18px 40px -10px rgba(0, 0, 0, 0.55);
   --ds-shadow-elevated:
     0 8px 28px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
