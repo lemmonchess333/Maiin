@@ -43,6 +43,11 @@ describe("ProgressDayOne", () => {
     const picture = screen.getByTestId("progress-day-one-picture");
     expect(picture.getAttribute("aria-hidden")).toBe("true");
     expect(picture.querySelectorAll("[data-dayone]")).toHaveLength(3);
+    // The cards alone, on the plain page: no light behind them (DS11
+    // call 3, §14o).
+    expect(
+      [...picture.children].every((c) => c.hasAttribute("data-dayone"))
+    ).toBe(true);
     // The Performance card's two bars, the weeks' four columns, a line.
     expect(picture.querySelectorAll(".dayone-grow")).toHaveLength(2);
     expect(picture.querySelectorAll(".dayone-rise")).toHaveLength(4);

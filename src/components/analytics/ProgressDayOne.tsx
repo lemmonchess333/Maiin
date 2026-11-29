@@ -10,7 +10,10 @@ import { buttonClasses } from "@/components/ui/buttonClasses";
  * with its lifting and running bars, the weeks' stacked bars and a trend
  * line. It shows what fills once the person trains, where an icon in a
  * hexagon said only that nothing was there (§0 rule 11: a first use is
- * not an empty state).
+ * not an empty state). The cards stand on the plain page: the mock's
+ * purple light behind them is left out, as DS11 call 3 keeps every light
+ * out from behind a hero (§14o); the tilt and the cards' own edges give
+ * the depth.
  *
  * A drawing, so it is sized from the column's width and not the text
  * size: every position is a share of the stage and every card's insides
@@ -134,10 +137,6 @@ export function DayOnePicture() {
       style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}
       data-testid="progress-day-one-picture"
     >
-      {/* One soft light of the lifting purple behind the cards (the
-          mock's). */}
-      <div className="dayone-glow absolute left-1/2 top-[12%] h-[80%] w-[84%] -translate-x-1/2 rounded-full" />
-
       {/* The Performance card: its verdict, then lifting and running
           against the usual week. */}
       <Card index={0} viewBox="0 0 210 98">

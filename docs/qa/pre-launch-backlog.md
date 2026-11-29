@@ -1873,8 +1873,8 @@ the resume in jsdom. WKWebView's own resume events need a device.
 
 Affects: Progress before the first session (`ProgressDayOne`, the
 `dayone-*` rules in `animations.css`). Three of the page's own cards,
-empty and tilted back, land one after another over a soft purple light
-and then fill, rise and draw. The unit tests pin the words, the button,
+empty and tilted back, land one after another on the plain page and
+then fill, rise and draw. The unit tests pin the words, the button,
 the drawing and the Reduce Motion gate; the captures were WebKitGTK on a
 desktop at 390 and 320 px and at double text. The 3D tilt and the frame
 rate in WKWebView are for a phone.

@@ -45,8 +45,9 @@
 
 /* ─── DAY ONE ON PROGRESS (ProgressDayOne) ────────────────────
    Progress before the first session draws three of its own cards,
-   empty, tilted back over one soft light of the lifting purple (owner,
-   29 November 2026, the "Progress on day one" mock). Each card lands
+   empty and tilted back, on the flat page with no light behind them
+   (owner, 29 November 2026, the "Progress on day one" mock; DS11 call 3
+   keeps the mock's purple light out). Each card lands
    380 ms after the last and what it holds moves once it has landed: the
    bars fill from their start, the weeks rise from their baseline, the
    line draws from its left. Transform, opacity and a stroke's dash
@@ -55,20 +56,6 @@
    reset below would leave holding the first frame. */
 .dayone-tilt {
   transform: perspective(900px) rotateX(14deg) rotateY(14deg) rotateZ(-6deg);
-}
-.dayone-glow {
-  background-image: radial-gradient(
-    closest-side,
-    hsl(var(--lifting) / 0.14),
-    hsl(var(--lifting) / 0)
-  );
-}
-.dark .dayone-glow {
-  background-image: radial-gradient(
-    closest-side,
-    hsl(var(--lifting) / 0.22),
-    hsl(var(--lifting) / 0)
-  );
 }
 .dayone-rise {
   transform-box: fill-box;
