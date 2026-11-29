@@ -11,7 +11,12 @@ import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { heroLead, type HeroLine, type LastSetsOf } from "@/lib/homeHero";
+import {
+  heroLead,
+  type HeroLine,
+  type HeroWeek,
+  type LastSetsOf,
+} from "@/lib/homeHero";
 import type { ComponentProps } from "react";
 
 const stagger = {
@@ -48,6 +53,7 @@ export default function StackedCTACards({
   liftReadiness = null,
   runReadiness = null,
   lastSetsOf,
+  week = null,
 }: {
   /** Today's session, as `todaySession` decided it. */
   session: TodaySession;
@@ -68,6 +74,9 @@ export default function StackedCTACards({
   /** Last time's counted sets for each lift, as Train's "Last:" line
    *  reads them (`lastSetsBySlot`), for the lift hero's line. */
   lastSetsOf: LastSetsOf;
+  /** On a day with no session, the week the hero leads with
+   *  (`heroWeek`): a rest day's, or a free run's. Null on any other day. */
+  week?: HeroWeek | null;
 }) {
   const { lift, run, rest } = session;
   // On a day with both, the run leads when running is the person's aim,
@@ -90,6 +99,7 @@ export default function StackedCTACards({
         freeLine={freeRunLine}
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
+        week={runLeads ? week : null}
       />
     </m.div>
   );
@@ -200,11 +210,16 @@ export default function StackedCTACards({
               inProgress={rest.inProgress}
               startTarget={rest.startTarget}
               freeLine={freeRunLine}
+              week={week}
             />
           ) : rest.kind === "first-meal" ? (
             <FirstMealCard navigate={navigate} />
           ) : (
-            <RestDayCard tomorrow={rest.tomorrow} navigate={navigate} />
+            <RestDayCard
+              tomorrow={rest.tomorrow}
+              navigate={navigate}
+              week={week}
+            />
           )}
         </m.div>
       )}

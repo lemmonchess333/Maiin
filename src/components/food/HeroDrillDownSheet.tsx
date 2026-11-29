@@ -38,12 +38,13 @@ interface DailyTotals {
 }
 
 // Micro reference colours (tokens only): fiber = positive green (a goal to
-// reach), sugar = carb gold (sugar is a carbohydrate), sodium = hydration
-// teal (a distinct calm mineral tone). Over-limit switches to the amber
-// warning register in MicroRow.
-const MICRO_COLORS: Record<"fiber" | "sugar" | "sodium", string> = {
+// reach), sugar = the carbs colour (sugar is a carbohydrate), sodium =
+// hydration teal (a distinct calm mineral tone). Over-limit switches to
+// the amber warning register in MicroRow. Sugar takes the palette's
+// carbs, which follows the theme, so it is given where the sheet reads
+// the palette.
+const MICRO_COLORS: Record<"fiber" | "sodium", string> = {
   fiber: THEME.semantic.positive,
-  sugar: THEME.macros.carbs,
   sodium: THEME.semantic.hydration,
 };
 
@@ -443,7 +444,9 @@ export default function HeroDrillDownSheet({
                 target={m.target}
                 unit={m.unit}
                 kind={m.kind}
-                color={MICRO_COLORS[m.key]}
+                color={
+                  m.key === "sugar" ? macroAccent.carbs : MICRO_COLORS[m.key]
+                }
               />
             ))}
           </section>

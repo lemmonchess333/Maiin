@@ -326,17 +326,18 @@ describe("TodayEnergy — HOME-TARGET-01 truthful targets/copy", () => {
 });
 
 describe("TodayEnergy — the tiles take the Food page's colours", function () {
-  it("colours each icon and bar with the macro's own colour, as Food does", function () {
+  it("draws each icon in the secondary grey and its bar in the macro's own colour, as Food does", function () {
     renderAt(A_DAY);
+    /* The name under the tile says which macro it is, so the glyph is
+       the grey and the colour is the bar's (owner, 28 November 2026). */
     const icon = tile("protein").querySelector("svg")!;
-    expect(icon.getAttribute("style")).toMatch(
-      /color: (#A21CAF|rgb\(162, 28, 175\))/i
-    );
+    expect(icon).toHaveClass("text-muted-foreground");
+    expect(icon.getAttribute("style") ?? "").not.toMatch(/color/i);
     const fill = tile("protein").querySelector(
       "[data-macro-bar] > div"
     ) as HTMLElement;
     expect(fill.getAttribute("style")).toMatch(
-      /background: (#A21CAF|rgb\(162, 28, 175\))/i
+      /background: (#825686|rgb\(130, 86, 134\))/i
     );
   });
 });
