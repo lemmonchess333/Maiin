@@ -45,6 +45,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
+import ChartEntranceScope from "@/components/ui/ChartEntranceScope";
 import PeriodSummaryCard, {
   type SummaryFigure,
 } from "@/components/analytics/PeriodSummaryCard";
@@ -1254,7 +1255,10 @@ export default function History() {
     return <Navigate to={badgeShelfPath(uid)} replace />;
   }
 
-  return (
+  /* One visit for the page's charts: each comes in once (owner,
+     29 November 2026), and a view switch that brings one back draws it
+     as it stands. */
+  const page = (
     <PageShell
       {...pullBindProps}
       className={ONE_CARD_RADIUS}
@@ -2132,4 +2136,5 @@ export default function History() {
       </Suspense>
     </PageShell>
   );
+  return <ChartEntranceScope>{page}</ChartEntranceScope>;
 }

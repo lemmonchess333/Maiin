@@ -1921,6 +1921,31 @@ need an iPhone.
       and nothing moves as the score and the range card arrive, at the
       default text size and at a larger one.
 
+## Progress's charts come in, once per visit (owner, 2026-11-29)
+
+Affects: every chart on Progress and its pages (`useChartEntrance`,
+`src/lib/chartEntrance.ts`): the Performance card's bars, the range
+card's weeks, the Trends lines, Fitness and form, the Lifting and Running
+weeks, the weight trend, calorie balance, the macro donut, an exercise's
+progress line and a run's elevation. The unit tests pin the timing, the
+once-per-visit rule and Reduce Motion; the captures were WebKitGTK on a
+desktop. The frame rate and the iPhone's own Reduce Motion are for a
+phone.
+
+- [ ] **They come in, once.** Open Progress on a TestFlight build.
+      Passing: the Performance bars fill and the usual-week marks land,
+      the range card's weeks rise one after another; scrolling down,
+      Fitness and form's days rise and its lines draw as it comes into
+      view. Change the range, open Lifting and come back to Overview:
+      nothing comes in again. Leave for Home and come back: it does.
+- [ ] **Frames.** Watch Fitness and form come in (six weeks of days,
+      about 110 bars). Passing: no stutter. SVG transforms are painted,
+      not composited, in WebKit; if it stutters, the cap on the bars'
+      spread (`BAR_SPREAD_MS`) or the day bars' entrance is what to cut.
+- [ ] **Reduce Motion.** Turn on Settings, Accessibility, Motion, Reduce
+      Motion and open Progress. Passing: every chart is drawn as it
+      stands from the first frame, with nothing hidden and nothing moving.
+
 ## The workout's docked cards, frosted over the list (DS6 step 5, 2026-11-18)
 
 Affects: the workout screen's dock (`WorkoutSession.tsx`: the new best and

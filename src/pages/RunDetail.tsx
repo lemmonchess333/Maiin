@@ -779,6 +779,7 @@ export default function RunDetail() {
             lapUnit={lapUnit}
             unit={unit}
             lapSplits={lapSplits}
+            averagePaceSeconds={avgPace}
           />
         )}
 
