@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   trainingWeek,
   weekDays,
+  weekDaysTrained,
   weekDone,
   weekRunsThatCount,
   type WeekRun,
@@ -325,4 +326,91 @@ describe("weekDays", () => {
       "2026-09-20",
     ]);
   });
+});
+
+/* The weekly recap's picture of the week (owner, 29 November 2026): each
+   day's sessions as the counts count them, with the minutes they took. */
+describe("weekDaysTrained", () => {
+  const days = (input: Partial<Parameters<typeof weekDaysTrained>[0]> = {}) =>
+    weekDaysTrained({
+      weekKey: WEEK,
+      profile: { weekSchedule: LIFT_AND_RUN },
+      programState: null,
+      workouts: [],
+      runs: [],
+      now: NOW,
+      ...input,
+    });
+
+  it("gives each day its lifts' and runs' minutes, null for none", () => {
+    const week = days({
+      workouts: [
+        { date: MON, durationMinutes: 52 },
+        { date: THU, durationMinutes: 40 },
+        { date: THU, durationMinutes: 20 },
+        { date: "2026-09-13", durationMinutes: 60 }, // the Sunday before
+      ],
+      runs: [run(TUE, { duration: 1800 }), run(THU, { duration: 2700 })],
+    });
+    expect(week.map((d) => d.day)).toEqual([MON, TUE, WED, THU, FRI, SAT, SUN]);
+    expect(week.map((d) => [d.liftMinutes, d.runMinutes])).toEqual([
+      [52, null],
+      [null, 30],
+      [null, null],
+      [60, 45],
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it("draws the runs the counts count, and a run marked done by hand", () => {
+    const programState = {
+      runDays: [runDay(TUE), runDay(FRI)],
+      manualCompletions: { [`day-${FRI}`]: { completedAt: 0 } },
+    } as Parameters<typeof trainingWeek>[0]["programState"];
+    const input = {
+      programState,
+      // Saved anyway: it counts nowhere, so it is not drawn.
+      runs: [run(TUE), run(WED, { savedAnyway: true })],
+    };
+    const week = days(input);
+    expect(week.map((d) => d.runMinutes)).toEqual([
+      null,
+      30,
+      null,
+      null,
+      0, // done by hand: drawn, with no minutes behind it
+      null,
+      null,
+    ]);
+    // The picture's days are the count's sessions, day for day.
+    const drawn = week.filter((d) => d.runMinutes !== null).length;
+    expect(drawn).toBe(trainingWeek({ ...baseWeek(), ...input }).runs.done);
+  });
+
+  it("marks the days before the account began", () => {
+    const week = days({ profile: { createdAt: createdOn(WED) } });
+    expect(week.map((d) => d.beforeStart)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  /** `week`'s defaults, as an input to `trainingWeek`. */
+  function baseWeek(): Parameters<typeof trainingWeek>[0] {
+    return {
+      weekKey: WEEK,
+      profile: { weekSchedule: LIFT_AND_RUN },
+      programState: null,
+      workouts: [],
+      runs: [],
+      now: NOW,
+    };
+  }
 });

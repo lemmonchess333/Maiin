@@ -55,7 +55,11 @@ import { isActiveMealDoc } from "@/lib/mealTotals";
 import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
 import { startDayKey } from "@/lib/startDay";
-import { trainingWeek, type TrainingWeekInput } from "@/lib/trainingWeek";
+import {
+  trainingWeek,
+  weekDaysTrained,
+  type TrainingWeekInput,
+} from "@/lib/trainingWeek";
 import {
   resolveDeloadRecommended,
   resolveLoadBand,
@@ -300,6 +304,11 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
         // in (weekKey, weekKey + 7d]. The previous week's is the latest
         // at or before weekKey. Read by range, never by id.
         const nextKey = weekKeyMinusN(weekKey, -1);
+        // The week before, for "2 more than the week before": its runs
+        // here, its lifts from the PR baseline below, which reads the
+        // latest sessions before this week.
+        const beforeKey = weekKeyMinusN(weekKey, 1);
+        const before = weekBounds(beforeKey);
 
         const [
           weekWorkoutDocs,
@@ -310,6 +319,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           prevPerfSnap,
           baselineDocs,
           programStateSnap,
+          runsBefore,
         ] = await Promise.all([
           // The week's workouts and runs through their one readers, with
           // any finished on this phone and not yet synced.
@@ -347,6 +357,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
             before: start,
           }),
           getDoc(doc(db, "users", user.uid, "programState", "current")),
+          fetchSavedRuns(user.uid, { since: before.start, until: before.end }),
         ]);
         if (cancelled) return;
 
@@ -456,6 +467,27 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           runs: savedRuns,
           now: new Date(),
         });
+        // The same week day by day, for the recap's picture of it.
+        const days = weekDaysTrained({
+          weekKey,
+          profile,
+          programState: planState,
+          workouts: weekWorkoutDocs,
+          runs: savedRuns,
+          now: new Date(),
+        });
+        // The week before, counted the same way. Its lifts are the PR
+        // baseline's: the latest 200 sessions before this week hold it.
+        const weekBefore = trainingWeek({
+          weekKey: beforeKey,
+          profile,
+          programState: planState,
+          workouts: baselineDocs.filter(
+            (w) => w.date >= before.start && w.date <= before.end
+          ),
+          runs: runsBefore,
+          now: new Date(),
+        });
 
         // Adaptive-TDEE retune inside the reviewed week?
         const appliedAt = profile?.adaptiveCapState?.lastAppliedAt;
@@ -480,6 +512,8 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           perf,
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
+          days,
+          weekBeforeSessions: weekBefore.lifts.done + weekBefore.runs.done,
           startKey,
           /* Resolved through the SAME precedence the PI's adherence
              scoring uses (adaptiveTarget's snapshot resolver, the pinned

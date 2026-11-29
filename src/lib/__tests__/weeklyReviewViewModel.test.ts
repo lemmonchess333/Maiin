@@ -6,8 +6,11 @@ import {
   inWeek,
   verdictFor,
   buildWeekPulse,
+  recapDays,
+  RECAP_BAR_FLOOR,
   type WeeklyReviewData,
 } from "../weeklyReviewViewModel";
+import type { WeekDayTrained } from "../trainingWeek";
 
 /* Reviewed week: Monday 2026-06-22 .. Sunday 2026-06-28, keyed by its
    Monday as `localWeekKey` keys every week. */
@@ -673,5 +676,121 @@ describe("verdict words (house voice)", () => {
     expect(
       verdictFor({ delta: -7, loadBand: "moderate", deloadRecommended: false })
     ).toBe("A softer week. This week’s plan resets the rhythm.");
+  });
+});
+
+/* The recap leads with the week's seven days (owner, 29 November 2026). */
+describe("the week's seven days", () => {
+  const day = (
+    n: number,
+    liftMinutes: number | null,
+    runMinutes: number | null
+  ): WeekDayTrained => ({
+    day: `2026-06-${22 + n}`,
+    liftMinutes,
+    runMinutes,
+    beforeStart: false,
+  });
+
+  it("measures each bar against the week's longest day", () => {
+    const bars = recapDays([
+      day(0, 60, null),
+      day(1, null, 30),
+      day(2, 40, 40), // the longest day: both, one on the other
+      day(3, null, null),
+      day(4, 10, null), // short: drawn at the floor
+      day(5, null, 0), // marked done by hand: at the floor
+      day(6, null, 80),
+    ]);
+    expect(bars.map((b) => [b.lift, b.run])).toEqual([
+      [0.75, null],
+      [null, 0.375],
+      [0.5, 0.5],
+      [null, null],
+      [RECAP_BAR_FLOOR, null],
+      [null, RECAP_BAR_FLOOR],
+      [null, 1],
+    ]);
+  });
+
+  it("keeps a floored bar and its partner within the picture, in proportion", () => {
+    // The longest day: a short lift under a long run. The lift's floor
+    // would push the two past the picture's top.
+    const [both] = recapDays([day(0, 5, 95)]);
+    expect(both.lift! + both.run!).toBeCloseTo(1);
+    expect(both.lift! / both.run!).toBeCloseTo(RECAP_BAR_FLOOR / 0.95);
+  });
+
+  it("draws every bar full in a week whose sessions carry no time", () => {
+    const bars = recapDays([day(0, 0, null), day(1, null, 0)]);
+    expect(bars.map((b) => b.lift ?? b.run)).toEqual([1, 1]);
+  });
+
+  it("hands the page the days with the training", () => {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((n) =>
+      day(n, n === 0 ? 45 : null, null)
+    );
+    const r = buildWeeklyReview(
+      base({ workouts: [{ date: "2026-06-22", tonnageKg: 2000 }], days })
+    );
+    expect(r?.training?.days).toHaveLength(7);
+    expect(r?.training?.days[0]).toMatchObject({ lift: 1, run: null });
+  });
+});
+
+/* "2 more than the week before" on an up week, "As many as the week
+   before" on a level one, and nothing on a week down (§14n rule 47). */
+describe("the week before", () => {
+  const twoLifts = [
+    { date: "2026-06-22", tonnageKg: 2000 },
+    { date: "2026-06-24", tonnageKg: 2000 },
+  ];
+  const review = (overrides: Partial<WeeklyReviewData>) =>
+    buildWeeklyReview(base({ workouts: twoLifts, ...overrides }));
+
+  it("says how many more sessions the week had than the one before", () => {
+    expect(
+      review({ weekBeforeSessions: 0 })?.training?.moreThanWeekBefore
+    ).toBe(2);
+    expect(
+      review({ weekBeforeSessions: 1 })?.training?.moreThanWeekBefore
+    ).toBe(1);
+  });
+
+  it("says a level week is level", () => {
+    expect(
+      review({ weekBeforeSessions: 2 })?.training?.moreThanWeekBefore
+    ).toBe(0);
+  });
+
+  it("says nothing of a week down", () => {
+    expect(
+      review({ weekBeforeSessions: 5 })?.training?.moreThanWeekBefore
+    ).toBeNull();
+  });
+
+  it("says nothing when the week before could not be read", () => {
+    expect(
+      review({ weekBeforeSessions: null })?.training?.moreThanWeekBefore
+    ).toBeNull();
+    expect(review({})?.training?.moreThanWeekBefore).toBeNull();
+  });
+
+  it("sets a week only against a full week the account had", () => {
+    // The account's first days: there is no week before.
+    expect(
+      review({ startKey: "2026-06-24", weekBeforeSessions: 0 })?.training
+        ?.moreThanWeekBefore
+    ).toBeNull();
+    // Begun inside the week before: its first days were not a week.
+    expect(
+      review({ startKey: "2026-06-17", weekBeforeSessions: 0 })?.training
+        ?.moreThanWeekBefore
+    ).toBeNull();
+    // Begun on its Monday: a whole week, and the week is up on it.
+    expect(
+      review({ startKey: "2026-06-15", weekBeforeSessions: 0 })?.training
+        ?.moreThanWeekBefore
+    ).toBe(2);
   });
 });
