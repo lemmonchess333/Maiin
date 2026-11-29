@@ -454,3 +454,110 @@ describe("a plan with no race date in the programme", () => {
     expect(none.programState.runPlan).toBeUndefined();
   });
 });
+
+/* Eng1 call 13: one climb rule for every plan. A rolling plan's long run
+   climbs at most a rung every two build weeks (its spec's top rate), and
+   this week's is held a rung past the runs done after a week that was
+   done, as a race block's is. */
+describe("a rolling plan's long run and the runs done (Eng1 call 13)", () => {
+  /** Week 12 of build to 10K, whose calendar long run is 12 km. */
+  const MONDAY = day(84);
+  /** Four weeks of three 5 km runs and a Sunday run of `sundayKm`, the
+   *  last week with only `lastWeekRuns` of them. */
+  const runs = (sundayKm: number, lastWeekRuns = 4) =>
+    [4, 3, 2, 1].flatMap((weeksBack) =>
+      [0, 2, 4, 6].slice(0, weeksBack === 1 ? lastWeekRuns : 4).map((d) => {
+        const km = d === 6 ? sundayKm : 5;
+        return {
+          date: localDateString(
+            addLocalDays(parseLocalDate(MONDAY), d - 7 * weeksBack)
+          ),
+          distance: km * 1000,
+          duration: km * PACE,
+        };
+      })
+    );
+  const week = (recentRuns?: ReturnType<typeof runs>) =>
+    generateRollingPlan({
+      goal: "build_10k",
+      weekSchedule: generateSchedule(0, 4),
+      weeklyRunDays: 4,
+      currentDate: MONDAY,
+      weekStart: MONDAY,
+      planWeek: 12,
+      recentLayoff: "none",
+      easyPaceSPerKm: PACE,
+      recentRuns,
+      recentRunsAsOf: MONDAY,
+      weeks: 2,
+    });
+  const longRun = (w: ScheduledRunDay[]) => w.find((r) => r.type === "long");
+
+  it("keeps the slower top rate as each goal's setting", () => {
+    for (const goal of ROLLING_GOALS)
+      expect(ROLLING_SPECS[goal].weeksPerLongRung).toBe(2);
+  });
+
+  it("holds this week's long run a rung past the longest run done", () => {
+    expect(longRun(week()[0])?.templateId).toBe("long_12k");
+    const [now, ahead] = week(runs(6));
+    expect(longRun(now)).toMatchObject({
+      templateId: "long_8k",
+      trainingBasis: {
+        originalTemplateId: "long_12k",
+        confirmedAt: MONDAY,
+        reason: "runs",
+      },
+    });
+    // The weeks ahead, not yet run, climb by the plan's own calendar.
+    expect(longRun(ahead)?.templateId).toBe("long_12k");
+    expect(longRun(ahead)?.trainingBasis).toBeUndefined();
+  });
+
+  it("climbs by the calendar for a person with no saved runs at all", () => {
+    // Eng1 call 13 STATUS (owner): none saved, none imported, ever.
+    const [now] = week([]);
+    expect(longRun(now)?.templateId).toBe("long_12k");
+    expect(longRun(now)?.trainingBasis).toBeUndefined();
+  });
+
+  it("holds it at the longest run done after a week not done", () => {
+    expect(longRun(week(runs(8, 1))[0])?.templateId).toBe("long_8k");
+  });
+
+  it("reads the longest run done from the 30 days before the long run's own day (Eng1 call 15)", () => {
+    // Runs on Monday, Wednesday, Friday and Saturday: the long run is
+    // Saturday's. A 12 km run 29 days before the Monday is in the 30 days
+    // before it, and 34 days before the long run: out, as the climb reads
+    // it, so the hold stays a rung past the 6 km runs.
+    const old = {
+      date: localDateString(addLocalDays(parseLocalDate(MONDAY), -29)),
+      distance: 12000,
+      duration: 12 * PACE,
+    };
+    const [now] = generateRollingPlan({
+      goal: "build_10k",
+      weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((d) => ({
+        day: d,
+        type: [1, 3, 5, 6].includes(d) ? ("run" as const) : ("rest" as const),
+      })),
+      weeklyRunDays: 4,
+      currentDate: MONDAY,
+      weekStart: MONDAY,
+      planWeek: 12,
+      recentLayoff: "none",
+      easyPaceSPerKm: PACE,
+      recentRuns: [old, ...runs(6)],
+      recentRunsAsOf: MONDAY,
+      weeks: 2,
+    });
+    expect(longRun(now)?.date).toBe(
+      localDateString(addLocalDays(parseLocalDate(MONDAY), 5))
+    );
+    expect(longRun(now)?.templateId).toBe("long_8k");
+  });
+
+  it("leaves a runner who has run the plan's long runs on the plan", () => {
+    expect(longRun(week(runs(12))[0])?.templateId).toBe("long_12k");
+  });
+});

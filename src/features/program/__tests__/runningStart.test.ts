@@ -495,6 +495,28 @@ describe("the climb from what was done, at the runner's own pace", () => {
     );
   });
 
+  it("climbs by the calendar for a person with no saved runs at all (Eng1 call 13 STATUS)", () => {
+    // Eight weeks on from the starting point, with nothing ever saved or
+    // imported: the climb is the calendar's, as with no runs read, not
+    // held at the starting point.
+    const eightWeeksOn = shift(MONDAY, 56);
+    const plannedWith = (recentRuns: [] | null) =>
+      generateRacePlanV2({
+        weekSchedule: planWeekSchedule(4, 6, undefined),
+        raceGoal: { distance: "marathon", targetDate: RACE },
+        weeklyRunDays: 6,
+        currentDate: eightWeeksOn,
+        weekStart: eightWeeksOn,
+        recentLayoff: "none",
+        runningBaseline: OWNER,
+        recentRuns,
+        planTotalWeeks: 25,
+      }).weeks[0];
+    const none = plannedWith([]);
+    expect(longest(none)).toBe(longest(plannedWith(null)));
+    expect(longest(none)).toBeGreaterThan(OWNER.longestRunMinutes);
+  });
+
   it("sizes the long-run rungs at the recent runs' pace, so 6 km waits for a 50-minute run", () => {
     const pace = 1516 / 2.85;
     const at = (n: number, done: boolean) =>

@@ -320,6 +320,20 @@ const eligibleRuns = (runs: readonly DatedRun[]) =>
   runs.filter((run) => !!run?.date && isVolumeEligible(run));
 
 /**
+ * Whether the runs read show the person runs with Tropos at all: one or
+ * more saved (or imported) runs that count. The read is the latest
+ * `RECENT_RUN_SCAN_LIMIT` with no date window, so none means none, ever.
+ * Eng1 call 13 STATUS (owner, 29 November 2026): with none, a long run
+ * climbs by the plan's calendar, as it always has; only saved runs that
+ * show a gap hold it (`climbFromDone`). Null (not read) is none known.
+ */
+export function hasSavedRuns(
+  runs: readonly DatedRun[] | null | undefined
+): runs is readonly DatedRun[] {
+  return !!runs && eligibleRuns(runs).length > 0;
+}
+
+/**
  * A week is done with two or more saved runs dated in it, as Run9a's
  * starter counts a week ("with two a week, both"). One definition, read by
  * the running starting point's climb and there for the starter's stages.
