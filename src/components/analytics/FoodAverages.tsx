@@ -61,6 +61,7 @@ export default function FoodAverages({
             height={32}
             fluid
             endDot
+            entranceId={`food-average-lead-${lead.key}`}
             className="mt-3 block"
           />
         )}
@@ -94,6 +95,7 @@ export default function FoodAverages({
                 <Sparkline
                   values={row.sparkline}
                   color={row.lineColor}
+                  entranceId={`food-average-${row.key}`}
                   className="shrink-0 @max-[20em]:hidden"
                 />
               )}

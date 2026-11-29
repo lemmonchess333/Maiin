@@ -10,6 +10,7 @@ import {
 import { CHART_TOOLTIP_STYLE, CHART_AXIS_TICK } from "./chartStyles";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { formatBinLabel } from "@/lib/chartGranularity";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 export interface ExerciseProgressPoint {
   date: string;
@@ -83,6 +84,13 @@ export default function ExerciseProgressChart({
      drifts. `chartGranularityUsage.test.ts` bans new copies. */
   const tickFormatter = (v: string) => formatBinLabel(v, "daily");
   const DotFn = useMemo(() => dotRenderer(accent), [accent]);
+  /* The line draws from the first session to the last, then its dots
+     land, once a visit; a metric or a range chosen afterwards redraws it
+     where it stands. Recharts' own entrance stays off on the line
+     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("exercise-progress", {
+    ready: data.length > 0,
+  });
 
   if (data.length === 0) {
     return (
@@ -107,7 +115,7 @@ export default function ExerciseProgressChart({
   const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}. ${prCount} new best${prCount === 1 ? "" : "s"}.`;
 
   return (
-    <div className="h-44" role="img" aria-label={ariaLabel}>
+    <div ref={entrance} className="h-44" role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height={176}>
         {/* `accessibilityLayer={false}`, because the wrapper above has
             already done this properly: it declares the graphic atomic

@@ -3,6 +3,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import EmptyState from "@/components/ui/EmptyState";
 import { useAuth } from "@/lib/auth";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
 import { formatWeightInUnit } from "@/lib/weightUnits";
 import { THEME } from "@/lib/theme";
@@ -33,6 +34,12 @@ export function TrendWeight() {
      with the Analytics overview's Body weight row, so the row quotes the
      figure this chart draws. */
   const { entries, points: data } = useBodyweightTrend();
+  /* The weigh-ins land one after another, then the trend draws through
+     them, once a visit. Recharts' own entrance stays off on both series
+     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("weight-trend", {
+    ready: data.length >= 3,
+  });
 
   const unit = profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg";
   // #984 "Hide the number" anti-anxiety mode. When on, every raw
@@ -199,7 +206,7 @@ export function TrendWeight() {
         </p>
       </div>
 
-      <div className="h-48">
+      <div ref={entrance} className="h-48">
         <ResponsiveContainer width="100%" height={192}>
           <ComposedChart
             /* Static, and deliberately carries no figure: the

@@ -136,6 +136,7 @@ export default function LiftProgressCard({
                     width={56}
                     height={16}
                     endDot
+                    entranceId={`lift-progress-${row.exerciseId || row.name}`}
                   />
                 )}
               </div>
