@@ -237,6 +237,38 @@ describe("lastSetsBySlot", () => {
     );
     expect(lastOf(light)).toEqual([{ weightKg: 85, reps: 5 }]);
   });
+
+  it("reads the newest session of the lift, not the slot's older one (owner, 29 Nov 2026)", () => {
+    /* The owner's Pull A: the slot's own session from five weeks back
+       read "Last: 60 kg × 10, 10" over the week's 52.5 kg, because the
+       newer session's lists disagreed and it recorded no slot. */
+    const newer = inSlots(
+      ["heavy", exercise("squat", [set(52.5, 10), set(50, 10)])],
+      ["face", exercise("face-pulls", [set(15, 12)])]
+    );
+    const lastOf = lastSetsBySlot(
+      [
+        { ...newer, exercises: newer.exercises.slice(0, 1) },
+        inSlots(["heavy", exercise("squat", [set(60, 10), set(60, 10)])]),
+      ],
+      [heavy]
+    );
+    expect(lastOf(heavy)).toEqual([
+      { weightKg: 52.5, reps: 10 },
+      { weightKg: 50, reps: 10 },
+    ]);
+  });
+
+  it("keeps the slot's own session when it is the newest", () => {
+    const lastOf = lastSetsBySlot(
+      [
+        inSlots(["heavy", exercise("squat", [set(85, 5)])]),
+        { exercises: [exercise("squat", [set(60, 8)])] },
+      ],
+      [heavy]
+    );
+    expect(lastOf(heavy)).toEqual([{ weightKg: 85, reps: 5 }]);
+  });
 });
 
 describe("groupLastSets", () => {

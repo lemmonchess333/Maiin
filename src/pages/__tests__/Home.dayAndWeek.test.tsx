@@ -569,7 +569,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
   });
 });
 
-describe("Home — the week's food days are days of 800 kcal or more", () => {
+describe("Home — the week counts every day with food logged", () => {
   beforeEach(() => {
     pinClock(WEDNESDAY);
   });
@@ -614,16 +614,19 @@ describe("Home — the week's food days are days of 800 kcal or more", () => {
     expect(weekPart("food")).toBeNull();
   });
 
-  it("counts a day once its meals reach 800 kcal, today included", () => {
+  /* The owner's call (29 November 2026): a day with any food logged is a
+     day with food logged. The recording's week said "Food logged 0 of 7
+     days" with 468 kcal logged on the Wednesday. */
+  it("counts any day with food logged, today included", () => {
     h.meals = [
       { id: "m1", date: monday(), calories: 2100 },
-      // A coffee and nothing else is not a day of eating.
+      // A coffee and nothing else is food logged.
       { id: "m2", date: tuesday(), calories: 150 },
-      { id: "m3", date: wednesday(), calories: 500 },
+      { id: "m3", date: wednesday(), calories: 168 },
       { id: "m4", date: wednesday(), calories: 300 },
     ];
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 2 of 7 days");
+    expect(weekPart("food")).toBe("Food logged 3 of 7 days");
   });
 });
 

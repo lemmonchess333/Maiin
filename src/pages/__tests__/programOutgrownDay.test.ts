@@ -42,8 +42,9 @@ describe("Train's notice for a day past its length", () => {
     expect(rule).toMatch(/status === "today" \|\| status === "upcoming"/);
     expect(rule).toMatch(/hasOutgrown\(estimatedMinutes, fittedLength\)/);
     expect(rule).toMatch(/!isLongDayKept\(user\?\.uid, outgrownKey\)/);
+    // A plan with no length is judged too (owner, 29 November 2026).
     expect(code).toMatch(
-      /const fittedLength = programState\?\.sessionMinutes;/
+      /judgedLength\(\s*programState\?\.sessionMinutes,\s*profile\?\.liftTimeBudgetMinutes\s*\)/
     );
   });
 
@@ -66,6 +67,7 @@ describe("Train's notice for a day past its length", () => {
     expect(handler).toMatch(/refreshProfile\(\)/);
     const props = code.slice(at, code.indexOf("/>", at));
     expect(props).toMatch(/length=\{fittedLength\}/);
+    expect(props).toMatch(/lengthChosen=\{lengthChosen\}/);
     expect(props).toMatch(/rebuildForLength\(fittedLength\)/);
   });
 });

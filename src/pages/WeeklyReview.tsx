@@ -162,20 +162,24 @@ function YourWeek({
             value={`${nutrition.daysLogged} of ${firstDays?.count ?? 7}`}
             caption={`${plural(nutrition.daysLogged, "day", "days")} with food logged`}
           >
-            <p className="text-sm text-muted-foreground">
-              <span className="font-mono tabular-nums">
-                {nutrition.avgCalories.toLocaleString()}
-              </span>{" "}
-              {CALORIE_UNIT} a day on average
-              {nutrition.target !== null && (
-                <>
-                  , target{" "}
-                  <span className="font-mono tabular-nums">
-                    {nutrition.target.toLocaleString()}
-                  </span>
-                </>
-              )}
-            </p>
+            {/* The average is over the food days, so a week whose
+                days with food logged reached none has none. */}
+            {nutrition.avgCalories !== null && (
+              <p className="text-sm text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  {nutrition.avgCalories.toLocaleString()}
+                </span>{" "}
+                {CALORIE_UNIT} a day on average
+                {nutrition.target !== null && (
+                  <>
+                    , target{" "}
+                    <span className="font-mono tabular-nums">
+                      {nutrition.target.toLocaleString()}
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
             {nutrition.retuned && (
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Sparkles

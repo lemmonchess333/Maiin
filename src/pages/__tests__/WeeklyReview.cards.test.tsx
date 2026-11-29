@@ -195,10 +195,11 @@ describe("WeeklyReview — the recap as cards", () => {
   it("gives the week's numbers big, each over what it counts", () => {
     mockReview = normal();
     renderRecap();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(
-      screen.getByText("sessions, 2 of 3 lifts and 2 runs")
-    ).toBeInTheDocument();
+    /* The figure over its own words: a bare "4" also matched a day of the
+       week ahead's strip wherever today made that day the 4th (Auckland
+       and Kiritimati on 29 November 2026). */
+    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
+    expect(sessions.previousElementSibling?.textContent).toBe("4");
     expect(screen.getByText("kg lifted")).toBeInTheDocument();
     expect(screen.getByText("11.0")).toBeInTheDocument();
     expect(screen.getByText("km run, longest 6.2 km")).toBeInTheDocument();
