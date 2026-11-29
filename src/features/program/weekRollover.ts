@@ -51,7 +51,8 @@ import type {
 } from "./programTypes";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
-import { clampPlanWeek } from "./runPlanTiming";
+import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import {
   generateRacePlanV2,
   runTuningFromProfile,
@@ -675,6 +676,13 @@ export function rollRunWeeks(
           {
             raceLegTrim: profile.raceLegTrim === true,
             primaryGoal: profile.primaryGoal,
+            weekSchedule: profile.weekSchedule,
+            backToBacks: weekendHoldsBackToBacks(
+              profile.runMode,
+              profile.raceGoal
+            ),
+            // The quality runs the week rolled into holds (Pgm9 STATUS).
+            qualityRunDays: plannedQualityRunDays(runs.runDays),
           }
         );
     advanced.runDays = runs.runDays;
@@ -713,6 +721,8 @@ export function rollLiftWeeks(
     const nextKey = localWeekKey(addLocalDays(parseLocalDate(current), 7));
     rolling = advanceWeek(rolling, profile.experience, nextKey, undefined, {
       primaryGoal: profile.primaryGoal,
+      weekSchedule: profile.weekSchedule,
+      backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
     });
     weeks++;
   }

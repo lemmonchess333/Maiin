@@ -36,6 +36,7 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "runner" },
     profile: { displayName: "Runner", darkMode: false },
   }),
+  useUid: () => "runner",
 }));
 vi.mock("@/hooks/useSessionDoc", () => ({
   useSessionDoc: () => ({
@@ -49,6 +50,14 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 }));
 vi.mock("@/hooks/usePrivacyZones", () => ({
   usePrivacyZones: () => ({ zones: [], loading: false, error: null }),
+}));
+vi.mock("@/hooks/useShoes", () => ({
+  useShoes: () => ({
+    shoes: [],
+    activeShoes: [],
+    defaultShoe: null,
+    loading: false,
+  }),
 }));
 vi.mock("@/hooks/useShareRoute", () => ({ useShareRoute: () => vi.fn() }));
 vi.mock("@/hooks/useSavedRoutes", () => ({
@@ -692,5 +701,66 @@ describe("RunDetail — segments (Run26 call 3)", () => {
     renderDetail();
     expect(screen.getByText("Saved despite invalid metrics")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Make a segment" })).toBeNull();
+  });
+});
+
+describe("RunDetail — TCX export", () => {
+  it("offers Export TCX for both outdoor GPS runs and indoor treadmill runs without GPS", () => {
+    h.run = savedRun({});
+    const { unmount } = renderDetail();
+    expect(screen.getByRole("button", { name: "Export GPX" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export TCX" })).toBeVisible();
+    unmount();
+
+    h.run = savedRun({ place: "treadmill", points: [] });
+    renderDetail();
+    expect(screen.queryByRole("button", { name: "Export GPX" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Export TCX" })).toBeVisible();
+  });
+});
+
+/* A tempo saved with "high_drift" before 28 November 2026 (the audit's
+   Appendix I): its second half was meant to be harder, so its page shows
+   the heart rate and no drift. An easy run keeps its drift line. */
+describe("RunDetail — heart-rate drift", () => {
+  const heartRate = {
+    averageBpm: 158,
+    maxBpm: 172,
+    coveredSeconds: 2700,
+    movingSeconds: 2700,
+    coverage: 1,
+    zoneSeconds: [0, 600, 900, 1200, 0],
+    belowZoneSeconds: 0,
+    maxHr: 190,
+    source: "apple-watch",
+    decoupling: {
+      pct: 16.4,
+      firstHalfAvgBpm: 153,
+      secondHalfAvgBpm: 168,
+      status: "high_drift",
+    },
+  };
+
+  it("shows no drift on a tempo run", () => {
+    h.run = savedRun({
+      activityType: "tempo",
+      runConfig: { activityType: "tempo" },
+      heartRate,
+    });
+    renderDetail();
+    expect(screen.getByText("158")).toBeInTheDocument();
+    expect(screen.queryByText(/second-half drift/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the drift on an easy run", () => {
+    h.run = savedRun({
+      activityType: "easy",
+      runConfig: { activityType: "easy" },
+      heartRate,
+    });
+    renderDetail();
+    expect(
+      screen.getByText(/Noticeable second-half drift/)
+    ).toBeInTheDocument();
   });
 });

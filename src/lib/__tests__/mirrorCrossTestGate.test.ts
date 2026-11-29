@@ -346,6 +346,12 @@ const PINNED: Record<string, string> = {
   // detector matched only "mirror"/"mirrors", not the gerund.
   "functions/lib/calorieTargetResolution.js":
     "src/lib/__tests__/adaptiveTargetMirror.cross.test.ts",
+  // The race taper's calorie move (Nutr4 STATUS 2026-11-28). The client's
+  // resolveTaper decides what Food shows; this copy decides what a race
+  // week is scored against (`taperedScoringTarget`). A basename pair with
+  // src/lib/taperNutrition.ts; the cross-test drives both day by day.
+  "functions/lib/taperNutrition.js":
+    "src/lib/__tests__/taperScoringTolerance.cross.test.ts",
   // Daily AI-scan limits. The cross-test predates this entry by months —
   // the mirror was declared only on the CLIENT side (subscription.ts's
   // "Mirror of functions/lib/aiScanQuota.js DAILY_LIMITS"), and a scan of
@@ -384,6 +390,11 @@ const PINNED: Record<string, string> = {
 
 // Flagged by the heuristic but NOT a TS↔JS equality mirror — reason each.
 const NOT_EQUALITY_MIRROR: Record<string, string> = {
+  "functions/lib/setupCounts.js":
+    "the two halves of one request, not two copies of a rule: the client " +
+    "module sends a step's name once a launch, the server one validates it " +
+    "and adds it to the day's totals; the step names they share are held " +
+    "by each side's own tests",
   "functions/lib/healthWorkoutLedger.js":
     "server deletion trigger only marks an existing receipt; the client module " +
     "reserves exports, checks consent and reconciles native cleanup, so they " +

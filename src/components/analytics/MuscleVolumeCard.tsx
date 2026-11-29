@@ -1,6 +1,9 @@
 import Card from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
-import { muscleRangeReading } from "@/lib/historyReadings";
+import {
+  antagonistBalanceReadings,
+  muscleRangeReading,
+} from "@/lib/historyReadings";
 import {
   JUDGEMENT_MUSCLE_LABEL,
   type VolumeStatus,
@@ -47,14 +50,15 @@ export default function MuscleVolumeCard({
   /** The user's lifting focus, as Settings names it: "Build muscle". */
   focus: string;
 }) {
+  /* A heading and a sentence sit on the page, not in a card (§14r). */
   if (weeks === 0) {
     return (
-      <Card as="section" aria-label="Sets per muscle" className="space-y-1">
+      <section aria-label="Sets per muscle" className="space-y-1">
         <h2 className="text-base font-bold text-foreground">Sets per muscle</h2>
         <p className="text-sm text-muted-foreground">
           After your first full week
         </p>
-      </Card>
+      </section>
     );
   }
   if (rows.length === 0) return null;
@@ -63,9 +67,15 @@ export default function MuscleVolumeCard({
     1.08;
   const pct = (n: number) => `${Math.min(100, (n / axisMax) * 100)}%`;
   const below = rows.filter((r) => r.status === "low");
+  const balanceNotes = antagonistBalanceReadings(rows);
 
   return (
-    <Card as="section" aria-label="Sets per muscle" className="space-y-3">
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Sets per muscle"
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-base font-bold text-foreground">Sets per muscle</h2>
         <p className="text-sm text-muted-foreground">
@@ -165,6 +175,19 @@ export default function MuscleVolumeCard({
           );
         })}
       </ul>
+
+      {balanceNotes.length > 0 && (
+        <div className="border-t border-border/50 pt-3 space-y-1">
+          {balanceNotes.map((note) => (
+            <p
+              key={note}
+              className="text-xs font-mono tabular-nums text-muted-foreground leading-relaxed"
+            >
+              {note}
+            </p>
+          ))}
+        </div>
+      )}
 
       <p
         className="flex items-center gap-2 text-xs text-muted-foreground"

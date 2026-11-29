@@ -26,6 +26,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve, relative } from "node:path";
+import ts from "typescript";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../..");
@@ -197,10 +198,10 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
 
 describe("D15 · DS invariant — numbers take one of the two number tiers", () => {
   /* Two tiers (DESIGN_GUIDE §0 rule 3, §4). A number inside a line of
-     text is `font-mono`: the text face, Plus Jakarta Sans, with tabular
+     text is `font-mono`: the text face, Barlow, with tabular
      figures, at the weight of the words beside it. A figure that stands
      on its own at display size is `font-figure`: Archivo, also tabular.
-     The owner's call: Archivo digits inside a Jakarta sentence ("3 sets
+     The owner's call: Archivo digits inside a sentence of words ("3 sets
      × 8 reps · 52.5 kg") have their own x-height and cap height and
      look heavier, so the line read as misaligned.
 
@@ -233,7 +234,7 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
   }
 
   it("an inline number is the text face; a figure is Archivo", () => {
-    expect(firstFamily("display")).toBe("Plus Jakarta Sans Variable");
+    expect(firstFamily("display")).toBe("Barlow");
     // `font-mono` means "a number", not a monospace face: inside a line
     // of text it is the words' own face.
     expect(firstFamily("mono")).toBe(firstFamily("display"));
@@ -402,6 +403,10 @@ describe("DS ratchets — surface-level drift", () => {
   // field asks for no meal.
   // 292 → 293: Report segment, the one row of the segment page's ⋯ menu
   // (App Review 1.2, owner 18 Nov), a menu row like the profile's.
+  // 293 → 292: locked in after prior Button-primitive migration freed one slot.
+  // 292 → 293: Turn off at the end of the health-details agreement's
+  // analytics line (owner, 23 November 2026), a link inside a sentence,
+  // whose 44 px target is padding the line takes back (AnalyticsNotice).
   const RAW_BUTTON_BASELINE = 293;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
@@ -450,12 +455,17 @@ describe("DS ratchets — surface-level drift", () => {
 
   // Ambient animation must respect prefers-reduced-motion: `motion-safe:`
   // is the Tailwind spelling of that promise. `animate-none` is a reset,
-  // not an animation, and is excluded.
-  const UNGUARDED_ANIMATION_BASELINE = 8;
+  // not an animation, and is excluded. Comments are stripped so JSDoc
+  // history notes don't count as live classes.
+  // Floor is 0: every animate-* class in code is now motion-safe:-guarded.
+  const UNGUARDED_ANIMATION_BASELINE = 0;
   it("animate-* classes without a motion-safe: prefix do not increase", () => {
     const { total, byFile } = scan((src) => {
+      const code = src
+        .replace(/\/\*[\s\S]*?\*\//g, " ")
+        .replace(/\/\/[^\n]*/g, " ");
       let n = 0;
-      for (const m of src.matchAll(/(motion-safe:)?\banimate-([a-z0-9-]+)/g)) {
+      for (const m of code.matchAll(/(motion-safe:)?\banimate-([a-z0-9-]+)/g)) {
         if (!m[1] && m[2] !== "none") n++;
       }
       return n;
@@ -487,7 +497,11 @@ describe("DS ratchets — surface-level drift", () => {
   // has no way off the token at all.
   // 20 since a shared post's and card's pages draw their one heading
   // through `SharedLanding` (owner's layout, 22 Nov 2026).
-  const OFF_SCALE_H1_BASELINE = 20;
+  // 20 → 8: migrated all 12 grandfathered text-lg / text-xl / text-2xl page
+  // headings (Terms, Privacy, Support, Diagnostics, Moderation, ExerciseHistory,
+  // MinVersionGate, AppErrorBoundary, RunTilePicker, RunLaunchCard) onto text-h1;
+  // only bespoke display/hero/sr-only headings remain.
+  const OFF_SCALE_H1_BASELINE = 8;
   const H1_PRIMITIVE = "src/components/ui/PageShell.tsx";
   // The website's own headline (troposfit.com, App1 Q52): a hero at the
   // website's scale, 36 px on a phone and 56 px at 1440, where the app's
@@ -559,7 +573,7 @@ describe("DS ratchets — surface-level drift", () => {
      modals and the empty states — they adopt the primitive as they are
      touched. */
   const CARD_PAIRINGS = new Set(["rounded-2xl p-4", "rounded-xl p-3"]);
-  const OFF_PAIRING_CARD_BASELINE = 32;
+  const OFF_PAIRING_CARD_BASELINE = 0;
   const CARD_PRIMITIVE = "src/components/ui/cardClasses.ts";
   it("hand-rolled bg-card surfaces off the two card pairings do not increase", () => {
     const { total, byFile } = scan((src) => {
@@ -589,6 +603,193 @@ describe("DS ratchets — surface-level drift", () => {
     expect(src).toMatch(/hero: \{ radius: "rounded-2xl", padding: "p-4" \}/);
     expect(src).toMatch(/compact: \{ radius: "rounded-xl", padding: "p-3" \}/);
     expect(src).toMatch(/card: "bg-card card-shadow"/);
+  });
+
+  /* Raised cards (DESIGN_GUIDE §14s rule 1, owner 24 November 2026).
+     The raised card, `card-shadow`'s lift and on dark its lit edge
+     (§14o), belongs to a screen's one hero. Every other card is a flat
+     plane: `tone="flat"` on `Card`, `tone: "flat"` in `cardClasses()`,
+     or `surface-flat` on a card drawn by hand. This counts what still
+     asks for the raised look outside the surfaces named below, each a
+     screen's hero or a dock that floats over the page:
+
+     - a `Card` with no `tone` or the `card` tone;
+     - a `cardClasses()` call with no `tone` or the `card` tone;
+     - a hand-written class string with `card-shadow` and no variant in
+       front of it. `dark:card-shadow` is the flat look's dark half (a
+       card whose light look is its own), and a `rounded-full` control
+       (a round Back button) is a button, not a card: neither counts.
+
+     A tone held in a variable is not followed: the count trades that for
+     reading every file the same way. The website (`src/website`) is
+     outside the app and keeps its own design doc
+     (`docs/website/design.md`), so it is not scanned.
+
+     At the start of the sweep (28 November 2026) the app had 130 raised
+     cards: 74 `Card` and `cardClasses()` uses and 56 hand-drawn, 120 of
+     them outside the heroes. The first PR flattened Progress, Food, Home,
+     Social and League (65 left); the second took Train, runs, workouts,
+     the finishes, setup and the rest to 0. The floor is 0: a new hero
+     is a screen's one primary card, named below with the screen it
+     leads, and every other card is flat. */
+  const RAISED_CARDS: Record<string, { uses: number; why: string }> = {
+    "src/components/analytics/PerformanceSection.tsx": {
+      uses: 2,
+      why: "Progress: the Performance card (§14r), and its slot before a first score",
+    },
+    "src/components/LoadingSkeleton.tsx": {
+      uses: 1,
+      why: "Progress: the Performance card's own skeleton",
+    },
+    "src/pages/League.tsx": {
+      uses: 3,
+      why: "League: your standing, and its slot before you have one (join, locked, waiting)",
+    },
+    "src/features/spaces/RaceHero.tsx": {
+      uses: 1,
+      why: "Together: your race's hero",
+    },
+    "src/pages/PublicPost.tsx": {
+      uses: 1,
+      why: "A shared post's page: the session's route",
+    },
+    "src/components/share/SharedLanding.tsx": {
+      uses: 1,
+      why: "A shared card's page: the card",
+    },
+    "src/components/share/ShareCardSheet.tsx": {
+      uses: 1,
+      why: "Share: the card being shared",
+    },
+    "src/components/program/SessionCommandCard.tsx": {
+      uses: 1,
+      why: "Train's Lift and Run tabs and the Plan page: the next session",
+    },
+    "src/components/WorkoutSession.tsx": {
+      uses: 2,
+      why: "A workout: the current exercise's set table; and the rest timer's dock, glass floating over the page (§14o), not a plane in it",
+    },
+    "src/components/workout/NewBestMoment.tsx": {
+      uses: 1,
+      why: "A workout: the new best's dock, glass floating over the page (§14o)",
+    },
+    "src/pages/Segment.tsx": {
+      uses: 1,
+      why: "A segment: your best time, the page's one large figure",
+    },
+  };
+  const RAISED_CARD_BASELINE = 0;
+  const CARD_PRIMITIVE_TSX = "src/components/ui/Card.tsx";
+
+  function raisedCardUses(src: string, rel: string): number {
+    // The primitive itself passes its caller's tone on.
+    if (rel.startsWith("src/website/") || rel === CARD_PRIMITIVE_TSX) return 0;
+    const file = ts.createSourceFile(
+      rel,
+      src,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+    );
+    const importsCard = /from "[^"]*\/ui\/Card"/.test(src);
+    /** No tone is the default, `card`; an expression is raised when it
+     *  can give "card". */
+    const raisedTone = (tone: ts.Node | undefined): boolean => {
+      if (!tone) return true;
+      let raised = false;
+      const look = (node: ts.Node) => {
+        if (
+          (ts.isStringLiteral(node) ||
+            ts.isNoSubstitutionTemplateLiteral(node)) &&
+          node.text === "card"
+        )
+          raised = true;
+        ts.forEachChild(node, look);
+      };
+      look(tone);
+      return raised;
+    };
+    let n = 0;
+    const visit = (node: ts.Node) => {
+      if (
+        importsCard &&
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        node.tagName.getText(file) === "Card"
+      ) {
+        const tone = node.attributes.properties.find(
+          (p): p is ts.JsxAttribute =>
+            ts.isJsxAttribute(p) && p.name.getText(file) === "tone"
+        );
+        if (!tone || raisedTone(tone.initializer)) n++;
+      } else if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "cardClasses"
+      ) {
+        const options = node.arguments[0];
+        const tone =
+          options && ts.isObjectLiteralExpression(options)
+            ? options.properties.find(
+                (p) =>
+                  (ts.isPropertyAssignment(p) ||
+                    ts.isShorthandPropertyAssignment(p)) &&
+                  p.name.getText(file) === "tone"
+              )
+            : undefined;
+        // `{ tone }` passes a variable on, which is not followed.
+        if (
+          !tone ||
+          (ts.isPropertyAssignment(tone) && raisedTone(tone.initializer))
+        )
+          n++;
+      } else if (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)
+      ) {
+        const tokens = node.text.split(/\s+/);
+        if (tokens.includes("card-shadow") && !tokens.includes("rounded-full"))
+          n++;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return n;
+  }
+
+  it("raised cards outside the named heroes do not increase (secondary cards are flat)", () => {
+    const { total, byFile } = scan((src, rel) =>
+      Math.max(0, raisedCardUses(src, rel) - (RAISED_CARDS[rel]?.uses ?? 0))
+    );
+    expectRatchet("raised card", total, RAISED_CARD_BASELINE, byFile);
+  });
+
+  it("each named surface is still raised, once per state named (positive pin)", () => {
+    // A hero that moved or went flat leaves a stale entry that would let
+    // another card in that file rise unseen: the list is kept exact.
+    for (const [rel, { uses }] of Object.entries(RAISED_CARDS)) {
+      const src = readFileSync(resolve(repoRoot, rel), "utf8");
+      expect(raisedCardUses(src, rel), rel).toBe(uses);
+    }
+  });
+
+  it("counts the three ways a card asks to be raised (positive pin)", () => {
+    const sample = [
+      'import { Card } from "@/components/ui/Card";',
+      'const a = <Card className="p-4" />;',
+      'const b = <Card tone="card" />;',
+      'const c = <Card tone="flat" />;',
+      'const d = cardClasses({ size: "compact" });',
+      'const e = cardClasses({ tone: "flat" });',
+      'const f = <div className="rounded-2xl bg-card card-shadow" />;',
+      'const g = <div className="rounded-2xl bg-card dark:card-shadow" />;',
+      'const h = <button className="rounded-full bg-card card-shadow" />;',
+      'const i = <div className="rounded-xl bg-card surface-flat" />;',
+    ].join("\n");
+    expect(raisedCardUses(sample, "src/sample.tsx")).toBe(4);
+    expect(raisedCardUses(sample, "src/website/sample.tsx")).toBe(0);
   });
 
   /* `shadow-card` is a trap, documented in index.css: Tailwind parses it
@@ -723,7 +924,9 @@ describe("DS ratchets — surface-level drift", () => {
      and 32px — and 60 half-step stacks (0.5 / 1.5 / 2.5) sat across the
      tree. The five route pages and the shell are pinned to the scale
      outright; the rest of the tree is ratcheted. */
-  const HALF_STEP_STACK_BASELINE = 56;
+  // 56 → 33 → 12 → 0: fully burned down — every vertical stack is now on
+  // whole-step spacing. Floor is 0: any half-step space-y-* fails.
+  const HALF_STEP_STACK_BASELINE = 0;
   it("half-step vertical stacks (space-y-0.5 / 1.5 / 2.5) do not increase", () => {
     const { total, byFile } = scan((src) => {
       let n = 0;
@@ -758,13 +961,11 @@ describe("DS ratchets — surface-level drift", () => {
   /* A section heading carries no margin of its own — its group's stack
      places it. A heading that brings `mt-6 mb-2` to a container that
      already spaces its children is how one page ends up with 56px between
-     sections while another gets 16. Analytics is fully burned down (its
-     four page sections and PerformanceSection all take their placement
-     from a `space-y-2` section stack); the five left are Shoes, run
-     setup, route setup, the challenge list and Programme settings' field
-     groups. Counted across `SectionHeading` and the legacy section-tier
+     sections while another gets 16. Fully burned down — every section
+     heading now takes placement from its parent stack. Floor is 0.
+     Counted across `SectionHeading` and the legacy section-tier
      label, so neither picks the habit up. Multi-line openers included. */
-  const SECTION_LABEL_MARGIN_BASELINE = 5;
+  const SECTION_LABEL_MARGIN_BASELINE = 0;
   it("section headings with their own vertical margin do not increase", () => {
     const { total, byFile } = scan((src) => {
       let n = 0;
@@ -814,7 +1015,7 @@ describe("type tiers", () => {
      (DESIGN_GUIDE §10). A unit with none of `font-mono`, `font-figure` or `tabular-nums`
      is counted as words; words belong on `text-micro` (12px) or above.
      The count holds the remaining word uses and may only fall. */
-  const CAPTION_WORDS_BASELINE = 58;
+  const CAPTION_WORDS_BASELINE = 0;
   it("text-caption on words does not increase (words sit on text-micro)", () => {
     const { total, byFile } = scan((src) => {
       let n = 0;

@@ -180,7 +180,7 @@ function RaceEventHeader({
   const entry = raceEntryLink(event, todayKey);
 
   return (
-    <div className="rounded-2xl bg-card card-shadow p-4 space-y-3">
+    <div className="rounded-2xl bg-card surface-flat p-4 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         <span
           className="inline-flex items-center px-2.5 py-1 rounded-full text-micro font-semibold"
@@ -284,7 +284,7 @@ function RaceEventHeader({
       )}
 
       {entry && (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <a
             href={entry.url}
             target="_blank"
@@ -692,7 +692,7 @@ export default function Space() {
               {def.name}
             </h1>
             <p
-              className={`text-caption font-medium mt-1 ${
+              className={`text-micro font-medium mt-1 ${
                 photo ? "text-white" : "text-muted-foreground"
               }`}
             >

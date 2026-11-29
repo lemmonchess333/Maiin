@@ -1113,6 +1113,7 @@ export default function CirclesSection({
         <div
           className={cardClasses({
             size: "compact",
+            tone: "flat",
             padded: false,
             className: "overflow-hidden",
           })}
@@ -1785,7 +1786,7 @@ export default function CirclesSection({
                   />
                 </Suspense>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <SectionHeading size="compact" as="h3">
                     Recent
                   </SectionHeading>

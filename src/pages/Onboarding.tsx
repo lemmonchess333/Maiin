@@ -86,6 +86,12 @@ import {
 } from "@/lib/healthConsent";
 import HealthConsentDeclineActions from "@/components/healthConsent/HealthConsentDeclineActions";
 import HealthConsentPolicyLink from "@/components/healthConsent/HealthConsentPolicyLink";
+import AnalyticsNotice from "@/components/healthConsent/AnalyticsNotice";
+import {
+  noteAnalyticsNoticeShown,
+  setUsageAnalytics,
+} from "@/lib/analyticsProvider";
+import { usageAnalyticsOnThisDevice } from "@/lib/usageAnalytics";
 import {
   buildOnboardingPlan,
   onboardingActivity,
@@ -692,11 +698,28 @@ export default function Onboarding() {
     if (user) saveOnboardingDraft(user.uid, answers);
     else saveSignedOutDraft(answers);
   }, [user, saving, answers]);
-  // The first time this phone opens setup (A6's first-run events).
-  const signedIn = !!user;
+  /* Google Analytics hears nothing before the agreement, whose line says
+     what it counts and how to turn it off: from its showing on, or from a
+     draft that already carries the agreement, it may run. */
+  const agreementShown = step === HEALTH_CONSENT_STEP || healthConsentGiven;
+  /* The line's Turn off: this device stops at once, and the choice goes to
+     the account with the plan (`completeOnboarding`), unless the account
+     has one already. */
+  const [analyticsOff, setAnalyticsOff] = useState(
+    () => !usageAnalyticsOnThisDevice()
+  );
+  const turnOffAnalytics = () => {
+    setUsageAnalytics(false);
+    setAnalyticsOff(true);
+  };
   useEffect(() => {
-    trackSetupStarted(signedIn);
-  }, [signedIn]);
+    if (agreementShown) noteAnalyticsNoticeShown();
+  }, [agreementShown]);
+  // Setup opened (A6's first-run events): counted on Tropos's server,
+  // never sent to Google, once a launch.
+  useEffect(() => {
+    trackSetupStarted();
+  }, []);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1323,6 +1346,11 @@ export default function Onboarding() {
           // Priv1 call 1: the agreement given on its step, which the
           // server dates and stores, and without which it saves nothing.
           healthDataConsent: setupHealthConsent(),
+          // Share usage analytics turned off on this device (the
+          // agreement's Turn off, or before): carried to the account, which
+          // keeps a choice it already has. On is the default and goes
+          // unsent.
+          ...(usageAnalyticsOnThisDevice() ? {} : { usageAnalytics: false }),
           // A yes to both emails the toggle names, with the words it
           // showed. Nothing is sent for a no: absent already means no.
           ...(askEmail && emailOptIn
@@ -1660,7 +1688,7 @@ export default function Onboarding() {
       </header>
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto min-h-0 pt-5 pb-6 space-y-6"
+        className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
         <div
           key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
@@ -1851,7 +1879,7 @@ export default function Onboarding() {
                     ]}
                   />
                   {runMode === "starter" && (
-                    <div className="space-y-4 rounded-2xl bg-card card-shadow p-4">
+                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
                       <p className="text-sm">
                         Run {STARTER_GOAL_NAME} in about nine weeks. It starts
                         with short runs and walks between them, and a week
@@ -1872,7 +1900,7 @@ export default function Onboarding() {
                     </div>
                   )}
                   {runMode === "rolling" && (
-                    <div className="space-y-4 rounded-2xl bg-card card-shadow p-4">
+                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
                       <p className="text-sm">
                         A plan that keeps going, with no race date. Change it or
                         add a race any time.
@@ -1902,7 +1930,7 @@ export default function Onboarding() {
                     </div>
                   )}
                   {runMode === "race_prep" && (
-                    <div className="space-y-4 rounded-2xl bg-card card-shadow p-4">
+                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
                       <label className="block text-sm">
                         Runs per week ·{" "}
                         <span className="font-mono tabular-nums">
@@ -2072,7 +2100,7 @@ export default function Onboarding() {
                   )}
                   {askRecentRace && (
                     <section
-                      className="rounded-2xl bg-card card-shadow p-4 space-y-3"
+                      className="rounded-2xl bg-card surface-flat p-4 space-y-3"
                       aria-label="Recent race"
                     >
                       {/* The distance drops under the heading at larger
@@ -2251,6 +2279,10 @@ export default function Onboarding() {
                 <p className="text-base">{HEALTH_CONSENT_COPY.use}</p>
                 <p className="text-base">{HEALTH_CONSENT_COPY.withdraw}</p>
                 <HealthConsentPolicyLink />
+                <AnalyticsNotice
+                  off={analyticsOff}
+                  onTurnOff={turnOffAnalytics}
+                />
                 {/* No to a question already answered yes takes the yes
                     back: the plan is saved only with an agreement. */}
                 <Button
@@ -2352,8 +2384,9 @@ export default function Onboarding() {
                   your age sets your heart-rate zones. Your year of birth is
                   never shown on your profile. The initial activity estimate
                   uses planned lifting frequency; running is accounted for as
-                  you log it. “Prefer not to say” uses the male calculation.
-                  These are estimates you can adjust in Settings.
+                  you log it. “Prefer not to say” uses the midpoint of the male
+                  and female calculations. These are estimates you can adjust in
+                  Settings.
                 </p>
               </details>
               <div className="space-y-3">
@@ -2462,7 +2495,7 @@ export default function Onboarding() {
             <div className="space-y-5">
               {runningFirst ? (
                 <section
-                  className="rounded-2xl bg-card card-shadow p-5 space-y-3"
+                  className="rounded-2xl bg-card surface-flat p-4 space-y-3"
                   aria-label="First run preview"
                 >
                   <SectionLabel className="text-running-strong">
@@ -2518,7 +2551,7 @@ export default function Onboarding() {
                 )}
 
               {validBody && <DailyTarget {...dailyTarget} />}
-              <details className="rounded-2xl bg-card card-shadow px-4">
+              <details className="rounded-2xl bg-card surface-flat px-4">
                 <summary className="min-h-11 py-3 cursor-pointer text-base font-semibold">
                   Your answers
                 </summary>
@@ -2644,7 +2677,7 @@ export default function Onboarding() {
                 disabled={saving}
               />
               {askEmail && (
-                <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-card card-shadow p-4">
+                <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-card surface-flat p-4">
                   <div className="min-w-0 flex-1 basis-40 space-y-1">
                     {/* At 200% text on a 320 px screen the switch drops
                         under the words rather than squeezing them until a

@@ -43,6 +43,7 @@ const launchMilestones = require("./lib/launchMilestones");
 const programCommands = require("./lib/programCommands");
 const { reconcileWorkoutMetrics } = require("./lib/workoutCorrections");
 const runRename = require("./lib/runRename");
+const runCorrections = require("./lib/runCorrections");
 const followRemoval = require("./lib/followRemoval");
 const followBackfill = require("./lib/followBackfill");
 const discoveryHidden = require("./lib/discoveryHidden");
@@ -774,6 +775,8 @@ function assertDisplayNameAllowed(displayName) {
    older ones included, now takes this journey in the app. */
 const ONE_ACTIVATION_JOURNEY_VERSION = 2;
 
+// Share usage analytics carried from setup (lib/setupAnalyticsChoice.js).
+const setupAnalyticsChoice = require("./lib/setupAnalyticsChoice");
 exports.completeOnboarding = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
@@ -822,6 +825,16 @@ exports.completeOnboarding = functions
         throw new functions.https.HttpsError(
           "invalid-argument",
           emailOptIn.error
+        );
+      }
+      // Share usage analytics turned off in setup, before the account
+      // (the agreement's Turn off), outside profileData as the email
+      // opt-in is (lib/setupAnalyticsChoice.js).
+      const setupAnalytics = setupAnalyticsChoice.readSetupUsageAnalytics(data);
+      if (setupAnalytics.error) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          setupAnalytics.error
         );
       }
       // Every account takes the one first-week journey (App1, whole-app
@@ -1072,6 +1085,14 @@ exports.completeOnboarding = functions
           ONE_ACTIVATION_JOURNEY_VERSION;
         if (onboardingPlatform) {
           nextProfileData.onboardingPlatform = onboardingPlatform;
+        }
+        // The account's own answer, if it has one, stands.
+        const usageAnalytics = setupAnalyticsChoice.usageAnalyticsToWrite(
+          setupAnalytics.answer,
+          existingData
+        );
+        if (usageAnalytics !== undefined) {
+          nextProfileData.usageAnalytics = usageAnalytics;
         }
         if (emailOptIn.optIn) {
           const consent = emailConsent.applyEmailConsent(
@@ -1575,7 +1596,7 @@ const aiConsent = require("./lib/aiConsent");
 const foodPhotoDetail = require("./lib/foodPhotoDetail");
 
 exports.analyzeFood = functions
-  .runWith(DEFAULT_HTTP_CAP)
+  .runWith({ ...DEFAULT_HTTP_CAP, memory: "512MB", timeoutSeconds: 60 })
   .https.onRequest((req, res) => {
     corsForAiEndpoints(req, res, async (corsError) => {
       if (corsError) {
@@ -1760,6 +1781,7 @@ exports.analyzeFood = functions
 
         const response = await fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(45_000),
           headers: {
             Authorization: "Bearer " + accessToken.access_token,
             "Content-Type": "application/json",
@@ -2004,6 +2026,7 @@ exports.analyzeFoodText = functions
         // instruction segment. See lib/foodTextRequest.js.
         const response = await fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(45_000),
           headers: {
             Authorization: "Bearer " + accessToken.access_token,
             "Content-Type": "application/json",
@@ -4650,8 +4673,6 @@ exports.sendTestPush = functions
 // a deliberate NON-mirror of the client's claim-map rule (different question,
 // different data shape); see that module's header.
 const raceDayCompletion = require("./lib/raceDayCompletion");
-const RACE_STRICT_DISTANCE_RATIO_FNS =
-  raceDayCompletion.RACE_STRICT_DISTANCE_RATIO;
 
 // Date helpers — `utcDateString` (YYYY-MM-DD in UTC) and
 // `parseUtcDate` (YYYY-MM-DD → UTC 00:00 Date) live in
@@ -6552,6 +6573,52 @@ exports.onRunUpdated = functions
         runId,
         nowMs: eventTimeMs(context),
       });
+    // A run whose track changed (a crop on its page) has every credit read
+    // from its distance made to match it (lib/runCorrections), and its
+    // segment efforts matched again from the trace it has now. Each step
+    // reads the current documents and is marker-guarded, so a retry or a
+    // late delivery corrects once; each runs whatever happens to the
+    // others, and a failure fails the event so it is delivered again.
+    const before = change.before.data() || {};
+    if (runCorrections.runTrackMayHaveChanged(before, change.after.data())) {
+      const steps = triggerSteps(`onRunUpdated ${uid}/${runId}`);
+      const fieldValue = admin.firestore.FieldValue;
+      await steps.run("lifetime distance", () =>
+        runCorrections.reconcileRunLifetimeDistance(db, uid, runId, {
+          fallbackApplied: runCorrections.lifetimeMetres(before),
+          fieldValue,
+        })
+      );
+      await steps.run("challenges", () =>
+        runCorrections.reconcileRunChallenges(db, uid, runId, {
+          applyFastestEffort: applyFastestEffortToChallenge,
+          fieldValue,
+        })
+      );
+      await steps.run("community goal", () =>
+        communityGoal.reconcileRunInCommunityGoals(db, {
+          uid,
+          runId,
+          fieldValue,
+        })
+      );
+      await steps.run("segments", async () => {
+        const nowMs = eventTimeMs(context);
+        await segments.removeRunEfforts(db, { uid, runId, nowMs });
+        const current = await change.after.ref.get();
+        if (current.exists)
+          await segments.matchRunToSegments(db, {
+            uid,
+            runId,
+            data: current.data(),
+            nowMs,
+          });
+      });
+      await steps.run("post", () =>
+        runCorrections.syncSharedRunFigures(db, uid, runId, { fieldValue })
+      );
+      steps.settle();
+    }
     return null;
   });
 
@@ -8654,6 +8721,9 @@ exports.onPublicProfileIdentityChanged = functions
     return null;
   });
 
+// Setup counts: plain daily totals, no identifier (lib/setupCounts.js).
+const setupCounts = require("./lib/setupCounts");
+
 /**
  * A new Auth account (any sign-in: email, Google, Apple). When its email
  * or sign-in id belonged to a restricted account that was deleted within
@@ -8677,6 +8747,21 @@ exports.onAuthUserCreated = functions
       now: Date.now(),
       logger: functions.logger,
     });
+    // The day's count of accounts made (lib/setupCounts.js): no uid, a
+    // number. Last, and never thrown, so a retry of the restriction above
+    // is the only retry, and an account is counted once.
+    try {
+      await setupCounts.addSetupCount({
+        db,
+        FieldValue: admin.firestore.FieldValue,
+        step: "account_created",
+        nowMs: Date.now(),
+      });
+    } catch (err) {
+      functions.logger.warn("onAuthUserCreated.setupCountFailed", {
+        message: String((err && err.message) || err),
+      });
+    }
     return null;
   });
 
@@ -9439,6 +9524,40 @@ exports.setEmailConsent = require("./email/emailConsent").setEmailConsent;
 const updateEmails = require("./updateEmails");
 exports.hourlyEmailSweep = updateEmails.hourlyEmailSweep;
 exports.emailUnsubscribe = updateEmails.emailUnsubscribe;
+
+// ══════════════════════════════════════════════
+// Setup counts (owner, 23 November 2026)
+// ══════════════════════════════════════════════
+//
+// How many times a day the welcome was shown and setup was started, as
+// plain totals with no identifier (lib/setupCounts.js). Anyone may send a
+// step, signed in or not, from the web or the iPhone; the body names the
+// step and nothing else is read. The ten-instance tier and each
+// instance's own allowance bound a flood without asking who sent it.
+const allowSetupCount = setupCounts.stepAllowance();
+exports.countSetupStep = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onRequest((req, res) => {
+    corsForAiEndpoints(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).end();
+        return;
+      }
+      try {
+        await setupCounts.serveSetupCount(req, res, {
+          db: admin.firestore(),
+          FieldValue: admin.firestore.FieldValue,
+          allow: allowSetupCount,
+          now: Date.now,
+        });
+      } catch (err) {
+        functions.logger.warn("countSetupStep.failed", {
+          message: String((err && err.message) || err),
+        });
+        if (!res.headersSent) res.status(204).end();
+      }
+    });
+  });
 
 // ══════════════════════════════════════════════
 // A shared post's public page (App1, Q50 and Q51)

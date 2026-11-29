@@ -8,7 +8,7 @@ import {
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
 import { useMeals } from "@/hooks/useMeals";
@@ -19,7 +19,8 @@ import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { useStallWatch } from "@/hooks/useStallWatch";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { useWorkouts, workoutTonnageKg } from "@/hooks/useWorkouts";
-import { runningPageInsight } from "@/lib/runInsights";
+import { recentWeeklyRunKm, runningPageInsight } from "@/lib/runInsights";
+import { TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
@@ -33,6 +34,7 @@ import {
 } from "@/lib/historyAccess";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
+import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
 import { THEME } from "@/lib/theme";
 import { adherenceTone } from "@/lib/adherenceTone";
 import { buildDelta } from "@/lib/deltaFormat";
@@ -90,7 +92,10 @@ import {
   volumeChange,
 } from "@/lib/periodSummary";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
-import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
+import {
+  paceTableFromFitness,
+  predictedRaceTimesFromFitness,
+} from "@/lib/runPaces";
 import FoodAverages from "@/components/analytics/FoodAverages";
 import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
@@ -99,6 +104,7 @@ import AnalyticsGoDeeper, {
   type AnalyticsPage,
 } from "@/components/analytics/AnalyticsGoDeeper";
 import RacePredictionsCard from "@/components/analytics/RacePredictionsCard";
+import RunIntensitySplitCard from "@/components/analytics/RunIntensitySplitCard";
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -157,11 +163,18 @@ import {
   RECOVERY_LOOKBACK_DAYS,
 } from "@/lib/muscleRecovery";
 
+import { Card } from "@/components/ui/Card";
+import { runIntensitySplit } from "@/lib/runIntensitySplit";
+import { computeTrainingMonotony } from "@/lib/trainingMonotony";
+
 const MuscleHeatMap = lazyRetry(
   () => import("@/components/analytics/MuscleHeatMap")
 );
 const MacroDistribution = lazyRetry(
   () => import("@/components/analytics/MacroDistribution")
+);
+const HybridLoadCard = lazyRetry(
+  () => import("@/components/analytics/HybridLoadCard")
 );
 const ShoeMileageSection = lazyRetry(
   () => import("@/components/run/ShoeMileageSection")
@@ -631,8 +644,20 @@ export default function History() {
     runs,
     loading: runsLoading,
     failed: runsError,
-    refresh: refreshRuns,
+    refresh: refreshRangeRuns,
   } = useRunningStats(rangeDays);
+  /* The training cards read a window of their own: the days the load
+     model reads (`TRAINING_LOAD_DAYS`), whatever range the pill shows.
+     Handed the pill's runs beside every workout, the same twelve weeks of
+     training read form -1.9 on 3M and -10.1 on 1W (the 28 November
+     audit, Appendix F). The marathon range's usual week is read from
+     them too. */
+  const { runs: trainingRuns, refresh: refreshTrainingRuns } =
+    useRunningStats(TRAINING_LOAD_DAYS);
+  const refreshRuns = useCallback(() => {
+    refreshRangeRuns();
+    refreshTrainingRuns();
+  }, [refreshRangeRuns, refreshTrainingRuns]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
   const { workouts, loading: workoutsLoading } = useWorkouts({
     coverage: "complete",
@@ -665,6 +690,16 @@ export default function History() {
     error: mealsError,
   });
   const { profile } = useAuth();
+  /* The range's run minutes, easy and hard, measured from each run's
+     heart rate or its kilometres against the runner's tempo pace, with no
+     verdict (owner, 28 November). It was an 80/20 card. */
+  const tempoSlowestPace = paceTableFromFitness(profile?.runFitness)
+    ?.threshold[1];
+  const intensitySplit = useMemo(
+    () =>
+      runIntensitySplit(runs, { tempoSlowestPace: tempoSlowestPace ?? null }),
+    [runs, tempoSlowestPace]
+  );
   /* This week as Home and the finish screens count it, read once: the
      lifts and runs the plan holds now (`trainingWeek`; grill Q14, one
      module for every weekly count). */
@@ -681,6 +716,26 @@ export default function History() {
   const range = useMemo(
     () => historyRange(rangeDays, { createdAt: profile?.createdAt, now }),
     [rangeDays, profile?.createdAt, now]
+  );
+  const trainingMonotony = useMemo(
+    () =>
+      computeTrainingMonotony({
+        workouts,
+        runs: trainingRuns,
+        todayKey: range.todayKey,
+      }),
+    [workouts, trainingRuns, range.todayKey]
+  );
+  /* Kilometres a week over the last four weeks, for the marathon range:
+     the runner's own weeks, never the chart's bars, which are days on 1W
+     and months on 6M and 1Y. */
+  const recentWeeklyKm = useMemo(
+    () =>
+      recentWeeklyRunKm(trainingRuns, {
+        todayKey: range.todayKey,
+        startKey: range.startKey,
+      }),
+    [trainingRuns, range.todayKey, range.startKey]
   );
   const { startKey, joinedInRange } = range;
   const historyReturnTo = `/history${searchParams.size ? `?${searchParams}` : ""}`;
@@ -790,6 +845,7 @@ export default function History() {
    * Reads the same effective targets Home and Food render, so the number on
    * this page cannot disagree with the number on those. */
   const effectiveTargets = useEffectiveTargets();
+  const trainingFuel = useTrainingFuelData(uid, range.todayKey);
   const macroTargets = {
     calories: effectiveTargets.finalTarget,
     protein: effectiveTargets.protein,
@@ -1231,7 +1287,7 @@ export default function History() {
           stacked three control rows under the title (52 + 44 + 52 pt,
           40% of the first screen with the tab bar; §14m rules 17-18). */}
       {(filter !== "analytics" || view === "overview") && (
-        <motion.div variants={pageItemVariant}>
+        <m.div variants={pageItemVariant}>
           <FilterPills
             filter={filter}
             setFilter={(next) => {
@@ -1241,7 +1297,7 @@ export default function History() {
               });
             }}
           />
-        </motion.div>
+        </m.div>
       )}
 
       <Suspense
@@ -1378,7 +1434,7 @@ export default function History() {
               stalledSources.length > 0 && (
                 <div
                   role="status"
-                  className="p-4 rounded-2xl bg-card space-y-2 card-shadow"
+                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
                 >
                   <p className="text-sm font-semibold text-foreground">
                     Still loading your {formatSourceList(stalledSources)}
@@ -1461,6 +1517,43 @@ export default function History() {
                       onOpen={() => setView("lifting")}
                     />
                   </SectionErrorBoundary>
+                  <Suspense fallback={null}>
+                    <HybridLoadCard
+                      workouts={workouts}
+                      runs={trainingRuns}
+                      todayKey={range.todayKey}
+                      programState={trainingFuel.program}
+                    />
+                  </Suspense>
+                  {trainingMonotony.status !== "insufficient" && (
+                    <Card size="compact" tone="flat" className="space-y-2">
+                      <div className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="font-medium text-foreground">
+                          Training load pattern
+                        </span>
+                        <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                          Monotony {trainingMonotony.monotony.toFixed(2)}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {trainingMonotony.status === "high"
+                          ? "Daily load has been very similar over the last 7 days. Mixing in lighter or rest days helps recovery."
+                          : trainingMonotony.status === "moderate"
+                            ? "Steady day-to-day load over the last 7 days. Keep easy sessions genuinely easy."
+                            : "Good mix of harder and lighter days across the last 7 days."}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {trainingMonotony.hasLift && trainingMonotony.hasRun
+                          ? "Combined lifting and running"
+                          : "Last 7 days"}{" "}
+                        ·{" "}
+                        <span className="font-mono tabular-nums">
+                          {trainingMonotony.activeDays}
+                        </span>{" "}
+                        active days
+                      </p>
+                    </Card>
+                  )}
                 </ArrivalFade>
               )}
 
@@ -1496,7 +1589,7 @@ export default function History() {
                      Retry re-issues the same one-shot getDocs — the read
                      is idempotent, and the usual cause (a transient
                      network or a wedged stream) clears on a second go. */
-                  <div className="p-4 rounded-2xl bg-card space-y-2 card-shadow">
+                  <div className="p-4 rounded-2xl bg-card space-y-2 surface-flat">
                     <p className="text-sm font-semibold text-foreground">
                       Couldn’t load your runs
                     </p>
@@ -1518,7 +1611,7 @@ export default function History() {
                     {/* Predictions are a today-snapshot (see the card's
                         carve-out footnote), so an empty WINDOW doesn't
                         hide them — only an empty lifetime does. */}
-                    <RacePredictionsCard />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                   </>
                 ) : runs.length === 0 ? (
                   /* The page's empty start keeps its domain's colour in the
@@ -1585,6 +1678,12 @@ export default function History() {
                         }
                       />
                     </SectionErrorBoundary>
+                    {intensitySplit.measuredRuns > 0 && (
+                      <RunIntensitySplitCard
+                        split={intensitySplit}
+                        rangeLabel={rollingRangeLabel(timeRange)}
+                      />
+                    )}
                     <SectionErrorBoundary sectionName="fastest-kilometres">
                       <FastestKilometresCard
                         rows={runningInsight.efforts}
@@ -1602,7 +1701,7 @@ export default function History() {
                         comparedWith={previousRangeLabel(timeRange)}
                       />
                     </SectionErrorBoundary>
-                    <RacePredictionsCard />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                     <ShoeMileageSection />
                   </>
                 )}
@@ -1819,7 +1918,7 @@ export default function History() {
                   appears — below that, the user already understands they
                   haven't logged much. */}
                     {nutrition.adherence < 50 && nutrition.daysLogged >= 5 && (
-                      <p className="text-caption text-warning-strong -mt-1 italic">
+                      <p className="text-micro text-warning-strong -mt-1 italic">
                         Averages below are based on too few logged days to be
                         reliable.
                       </p>
@@ -1962,7 +2061,7 @@ export default function History() {
                             {distanceUnitLabel(unit)}
                           </span>
                         </dd>
-                        <dd className="text-caption text-muted-foreground mt-0.5">
+                        <dd className="text-micro text-muted-foreground mt-0.5">
                           {lifetimeTotals.runCount}{" "}
                           {lifetimeTotals.runCount === 1 ? "run" : "runs"}
                         </dd>
@@ -1978,7 +2077,7 @@ export default function History() {
                             </span>
                           )}
                         </dd>
-                        <dd className="text-caption text-muted-foreground mt-0.5">
+                        <dd className="text-micro text-muted-foreground mt-0.5">
                           {lifetimeTotals.liftCount}{" "}
                           {/* "lifts", as the figure beside it says "runs":
                               the range card's "sessions" counts both. */}
@@ -1993,7 +2092,7 @@ export default function History() {
                             {lifetimeTotals.daysLogged === 1 ? "day" : "days"}
                           </span>
                         </dd>
-                        <dd className="text-caption text-muted-foreground mt-0.5">
+                        <dd className="text-micro text-muted-foreground mt-0.5">
                           logged
                         </dd>
                       </div>

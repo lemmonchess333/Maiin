@@ -33,6 +33,9 @@ import {
   timeOnFeetLongId,
 } from "@/lib/workoutTemplates";
 import {
+  layoffFromRuns,
+  longestCompletedRunInWindow,
+  RECENT_RUN_SCAN_LIMIT,
   recentPace,
   recentRunning,
   returnWeekKey,
@@ -3193,6 +3196,90 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     );
     return { longestKm, easyMinutes: climbed.otherMinutes / otherRuns };
   })();
+  /* The long-run cap, one rule for the week given and every week shown
+     ahead (Pgm9 STATUS, owner): for a runner coming back from a gap, a
+     week's long run is no more than 2 km (15 minutes on a time ladder) over
+     the longest run of the 21 days before it, and never under the return's
+     opening rung, so a week before which nothing was run (the first week
+     back after 21 days or more) opens at that rung. Run24 (6)'s rung,
+     counted from what was run (Frandsen 2025's single-run finding, in
+     running-evidence) instead of from where the ladder had reached; the 21
+     days are the layoff's own line.
+
+     A week is read as the rollover will read it on its Monday: the latest
+     runs (`RECENT_RUN_SCAN_LIMIT`, as `fetchRecentRunning` reads them), and
+     for a week after the day they were read, the plan's own runs before it
+     taken as run. So Train's weeks ahead show the long run each week will
+     be given if the plan is followed, coming back included and ending when
+     the read stops showing the gap, as the week given's does. A week before
+     the runs were read is history, and the taper and race week cut their
+     running already. A runner with a running starting point is held to it
+     too: their climb from it is a rung a week, so it binds only where the
+     runs done fall short of it. */
+  const runsReadWeek = localWeekKey(parseLocalDate(runsReadOn));
+  const returnFloorSize =
+    baseLongRung >= 0
+      ? (ladder.tiers[Math.max(0, baseLongRung - 1)]?.size ?? 0)
+      : 0;
+  /** Each week's runs as the plan holds it, as if run, by week key. */
+  const heldRuns = new Map<string, DatedRun[]>();
+  const heldRunsOf = (weekKey: string): DatedRun[] => {
+    if (!heldRuns.has(weekKey)) {
+      heldRuns.set(weekKey, []); // a week asked for while it is built
+      fittedWeek(
+        blockWeekRunsWithTrial(
+          startIndex + wholeWeeksBetween(thisWeekKey, weekKey)
+        )
+      );
+    }
+    return heldRuns.get(weekKey) ?? [];
+  };
+  /** The runs the rollover will read on `weekKey`'s Monday. */
+  const runsReadFor = (weekKey: string): readonly DatedRun[] => {
+    const read = input.recentRuns ?? [];
+    if (weekKey <= runsReadWeek) return read;
+    // Today's planned runs count as run, unless one was saved today.
+    const doneToday = read.some((run) => run.date === runsReadOn);
+    const followed: DatedRun[] = [];
+    for (
+      let week = runsReadWeek;
+      week < weekKey;
+      week = localWeekKey(addLocalDays(parseLocalDate(week), 7))
+    )
+      for (const run of heldRunsOf(week))
+        if (
+          run.date &&
+          run.date < weekKey &&
+          (run.date > runsReadOn || (run.date === runsReadOn && !doneToday))
+        )
+          followed.push(run);
+    return [...followed, ...read]
+      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+      .slice(0, RECENT_RUN_SCAN_LIMIT);
+  };
+  const longRunCapFor = (
+    weekKey: string
+  ): { km: number; minutes: number } | null => {
+    if (!input.recentRuns || weekKey < runsReadWeek) return null;
+    // Not coming back by the runs read: running more never makes it so.
+    if (returnWeek === null && input.recentLayoff === "none") return null;
+    // The read holds the last 20 runs, and every week of a race plan holds
+    // one or more: twenty weeks on, the gap is out of it.
+    if (wholeWeeksBetween(runsReadWeek, weekKey) > RECENT_RUN_SCAN_LIMIT)
+      return null;
+    const ahead = weekKey > runsReadWeek;
+    const read = runsReadFor(weekKey);
+    const returning = ahead
+      ? returnWeekKey(read, weekKey) !== null ||
+        layoffFromRuns(read, weekKey) !== "none"
+      : returnWeek !== null || input.recentLayoff !== "none";
+    if (!returning) return null;
+    const done = longestCompletedRunInWindow(read, weekKey);
+    return {
+      km: Math.max(returnFloorSize, (done?.longestKm ?? 0) + 2),
+      minutes: Math.max(returnFloorSize, (done?.longestMinutes ?? 0) + 15),
+    };
+  };
   /** A week of the block as the plan holds it: every fit applied, and the
    *  clash flag. */
   const fittedWeek = (week: ScheduledRunDay[]): ScheduledRunDay[] => {
@@ -3227,6 +3314,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // it, which only the taper's walk of the build builds, and the weeks
     // ahead go by the calendar, as if followed.
     const weekKey = week[0]?.weekKey;
+    const isCuttingWeek = (() => {
+      if (!weekKey) return false;
+      const index = wholeWeeksBetween(blockWeekZero, weekKey);
+      if (index < 0 || index >= blockWeeks) return false;
+      const phase = phaseOf(index);
+      return phase === "taper" || phase === "race";
+    })();
     const fitted = fitWeekToRunningBaseline(
       limited,
       baseline,
@@ -3250,15 +3344,68 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         : null,
       climbPace,
       // A taper or race week cuts its running (deep dive D13).
-      (() => {
-        if (!weekKey) return false;
-        const index = wholeWeeksBetween(blockWeekZero, weekKey);
-        if (index < 0 || index >= blockWeeks) return false;
-        const phase = phaseOf(index);
-        return phase === "taper" || phase === "race";
-      })()
+      isCuttingWeek
     );
-    return fitted.map((row, index) => {
+    // The long-run cap (`longRunCapFor`): one rung over the longest run of
+    // the last 21 days, for a runner coming back from a gap.
+    const recentCap = isCuttingWeek || !weekKey ? null : longRunCapFor(weekKey);
+    const capped = recentCap
+      ? fitted.map((row) => {
+          if (
+            row.type !== "long" ||
+            row.completed ||
+            row.userOverride ||
+            (row.status && row.status !== "planned")
+          ) {
+            return row;
+          }
+          const tmpl = RUN_TEMPLATES.find((t) => t.id === row.templateId);
+          if (!tmpl || tmpl.config.backToBack) return row;
+          if (ladder.inTime) {
+            if (plannedRunMinutes(tmpl, climbPace) <= recentCap.minutes)
+              return row;
+            const cappedId = longTierForKm(
+              recentCap.minutes,
+              climbPace,
+              longCeiling,
+              ladder
+            );
+            return cappedId === row.templateId
+              ? row
+              : { ...row, templateId: cappedId };
+          }
+          const plannedKm = tmpl.config.targetDistanceKm;
+          if (!plannedKm || plannedKm <= recentCap.km) return row;
+          const cappedId = longTierForKm(
+            recentCap.km,
+            climbPace,
+            longCeiling,
+            ladder
+          );
+          return cappedId === row.templateId
+            ? row
+            : { ...row, templateId: cappedId };
+        })
+      : fitted;
+    if (weekKey) {
+      // The week's runs as the plan holds it, which the weeks after it read
+      // as run (`runsReadFor`).
+      heldRuns.set(
+        weekKey,
+        capped.flatMap((row) => {
+          const template = RUN_TEMPLATES.find((t) => t.id === row.templateId);
+          if (!template || !row.date || row.type === "race") return [];
+          const minutes = plannedRunMinutes(template, climbPace);
+          const km =
+            template.config.targetDistanceKm ??
+            (climbPace ? (minutes * 60) / climbPace : 0);
+          return [
+            { date: row.date, distance: km * 1000, duration: minutes * 60 },
+          ];
+        })
+      );
+    }
+    return capped.map((row, index) => {
       const rd =
         row === week[index]
           ? row

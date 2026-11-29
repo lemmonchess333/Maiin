@@ -103,9 +103,11 @@ real kill, and a sandbox purchase from the offer.
       `trial_started` once the server has the trial.
 - [ ] **The first-run events.** On a phone that has never had Tropos, with
       Share usage analytics on, go from the welcome to Home. Passing: GA4
-      DebugView shows `welcome_viewed`, `setup_started`, `account_created`
-      (with its method), `onboarding_completed` and `trial_offer_viewed`,
-      each once, and none of them with Share usage analytics off.
+      DebugView shows `account_created` (with its method),
+      `onboarding_completed` and `trial_offer_viewed`, each once, and none
+      of them with Share usage analytics off. The welcome and setup's start
+      are not GA events since 2026-11-23: they are the server's setup counts
+      (the row "Google Analytics from the agreement on").
 
 ## Your top three on a run (Run29, 2026-11-22)
 
@@ -154,6 +156,30 @@ efforts; only production shows how long the real trigger takes.
       first time: no row for it. Save a run in airplane mode and stay on the
       finish: no segment rows until it syncs, then they come as on a
       connection.
+
+## A cropped run, and only runs imported (training audit fixes, 2026-11-28)
+
+Cropping a run on its page recomputes everything read from its track: its
+distance, time, splits and laps on the phone, its shoe's kilometres in the
+same transaction (`runCropSave.ts`, which needs the server, so a crop made
+offline fails and says so), and on the server its challenge progress,
+community-goal credit, lifetime distance, segment efforts and post figures
+(`onRunUpdated`, `functions/lib/runCorrections.js`). Its heart-rate summary
+is removed, as its readings never left the phone. The GPX and TCX import
+refuses another sport and a track past 12 m/s for a minute
+(`gpxImport.ts`). The unit and trigger tests drive all of it on the fakes;
+only a phone shows the Files picker and the deployed trigger.
+
+- [ ] **A crop on a phone.** Crop the last kilometre off a shared run with a
+      shoe and a heart rate, on a connection. Passing: the run's page shows
+      the new distance, its laps recomputed and no heart-rate card; the
+      shoe's kilometres drop by the same amount in Settings → Shoes; within
+      a minute the run's post in the feed shows the new distance, and a km
+      challenge you are in shows the lower total. In airplane mode the crop
+      says it couldn't be saved.
+- [ ] **A ride from the Files picker.** In Settings → Account → Import, pick
+      a Strava or Garmin GPX ride. Passing: "This file is a bike ride. Only
+      runs can be imported." and no run saved; a GPX run imports as before.
 
 ## The health-details agreement, in setup and once before the app (Priv1 call 1, 2026-11-21)
 
@@ -1287,10 +1313,11 @@ deploy and two real accounts can confirm the rest.
       sweep.
 - [ ] **The workouts saved before it, backfilled once.** After the row
       above passes (the functions deployed and `lifters.uid` Enabled), run
-      `node functions/scripts/backfill-lift-boards.js adaptive-fitness-af8bb`
-      with a service account: a dry run, which writes nothing and prints
-      the accounts, workouts and lifters it read. Then the same with
-      `apply` added. Passing: it ends with `"dryRun": false` and an
+      the Backfill lift boards workflow (Actions, or a dated line in
+      `.github/backfill-lift-boards.request` on main), which runs
+      `functions/scripts/backfill-lift-boards.js` as a dry run, printing
+      the accounts, workouts and lifters it read, then with `apply`.
+      Passing: it ends with `"dryRun": false` and an
       `entriesWritten` count, and a second `apply` run changes nothing
       (it is safe beside the live triggers). Put the date here:
       not yet.
@@ -6066,10 +6093,14 @@ phone has drawn it.
 - [ ] **Week 1 free.** A free account sets up a half marathon. Passing: the
       plan's first week (and any lead-in days) start as usual from Home and
       Train; setup and Run plan say the plan is Pro after its first week.
-- [ ] **Week 2 on.** The same account in its second week. Passing: Home's run
-      card reads "Your half marathon plan continues with Pro" with Try Pro
-      free (or See Pro); Train's Start says the same; Start free run on Train
-      still records a run.
+- [ ] **Week 2 on.** The same account in its second week. Passing: Home's
+      stack leaves the planned run out (under a lift there is no "Also
+      today"; on a day with no lift the hero is a free run, which starts);
+      Train's Start reads "Your half marathon plan continues with Pro" with
+      Try Pro free (or See Pro); Start free run on Train still records a run.
+      (Changed 23 Nov 2026: Home offered the locked run with a lock and Pro
+      in Start's place; the owner's recording asked that Home offer only
+      what can be started.)
 - [ ] **After the trial starts.** Passing: Start comes back on Home and Train
       at once, on the week the plan has reached.
 - [ ] **Race day and recovery.** Passing: Start race works on race day for a
@@ -7856,6 +7887,70 @@ phone.
 - [ ] **Offline.** Open the finish with the phone in Airplane Mode, save,
       then reconnect. Passing: nothing shows (the group could not be read
       before the save).
+
+## Run plan settings: one max heart rate, the sensor's search, a race's name and the keyboard (owner's recording, 2026-11-23)
+
+Affects: Settings › Run plan on the iPhone. The zones and every target heart rate read one max (`src/lib/maxHeartRate.ts`) from the one age (`profileAge`, which no longer reads an age nobody was let keep, such as a 2 the old TDEE field saved); the sensor's search waits for Bluetooth and ends when it is refused or off (`HeartRateSensorSection`); a distance that is not the race's takes the race's name and binding off the plan (`src/lib/raceLink.ts`); the save button is a new element for each goal chosen; the tab bar goes while the keyboard is up (`useOnScreenKeyboard`, app-wide); the climb takes six characters. Unit-tested and captured in Chromium; WebKit's painting, iOS's Bluetooth question and its keyboard are the phone's alone.
+
+- [ ] **The max heart rate.** On an account with no year of birth whose zones said 207 bpm, open Settings › Run plan. Passing: Heart-rate zones says "Add your year of birth to see zones"; add the year in Profile, come back, and the header and the field's grey suggestion show the same number (188 for someone born in 1998), and a run's target zone on Train matches the zones' bands.
+- [ ] **Searching waits for Bluetooth.** On a phone that has never been asked, with Bluetooth off in Control Center, tap Pair a sensor. Passing: while iOS asks, the button spins and nothing says "Looking for sensors…"; after Allow the card says only "Bluetooth is off. Turn it on in Control Center to pair a sensor." with Pair a sensor dimmed, and no Stop. Turn Bluetooth on: nothing searches until Pair a sensor is tapped again. On a second phone (or after Settings › General › Transfer or Reset › Reset Location & Privacy), tap Don't Allow. Passing: "Bluetooth is off for Tropos" with Open settings.
+- [ ] **The save names the goal chosen.** With a race plan saved, choose No race, then Plan, no race, then the race again. Passing: the save bar reads "Save run plan" for the first two at once, with no scroll needed, and the race's label for the third.
+- [ ] **No tab bar over the keyboard.** Tap the max heart rate field (Set), then the climb field, then the race name. Passing: the tab bar is gone while the keyboard is up and back when it goes, the Save bar sits on the keyboard rather than a bar's height above it, and the page does not jump. The same in Food's composer and a post's comments.
+
+## Google Analytics from the agreement on, and the setup counts (2026-11-23)
+
+Google Analytics stays on by default with Settings › Social & privacy ›
+Share usage analytics to turn it off (the statistical-purposes exception),
+and hears nothing before the person has met its line on the health-details
+agreement (`USAGE_ANALYTICS_NOTICE`, `analyticsProvider.ts`). The welcome
+and setup's start are counted instead on Tropos's own server as daily
+totals with no identifier (`countSetupStep`, `functions/lib/setupCounts.js`),
+and accounts made by `onAuthUserCreated`.
+
+- [x] **GA4 set up as the owner chose (23 November 2026).** In Google
+      Analytics › Admin for the Tropos property: Account settings › Data
+      sharing settings has Google products and services off, and Modelling
+      contributions and business insights, Technical support and
+      Recommendations on (the owner's call: Modelling shares aggregated,
+      de-identified data for benchmarks, which the Privacy Policy names);
+      Data collection, ads personalisation off for every region (0 of 307);
+      Data retention, event data 2 months and user data 14 months; Product
+      links, no Google Ads link; the web stream's enhanced measurement off;
+      `account_created` a key event. The owner sent a screenshot of each page
+      in the session on 23 November.
+- [ ] **Google signals stays off.** Admin › Data collection › Google signals
+      data collection reads off. It is off unless someone turns it on, and
+      the App Privacy label's "Tracking: No" depends on it. Passing: a
+      dated screenshot in this row.
+- [ ] **A fresh iPhone install sends nothing to Google before the
+      agreement.** Delete the app, install the TestFlight build, and with
+      the phone on a proxy (Charles or Proxyman, with its certificate
+      trusted) open it, look at the welcome, start setup and go as far as
+      the step before the health-details agreement. Passing: no request to
+      `app-measurement.com`, `google-analytics.com` or
+      `firebaselogging-pa.googleapis.com`, and one POST each to
+      `…cloudfunctions.net/countSetupStep` carrying `{"step":"welcome_viewed"}`
+      and `{"step":"setup_started"}` and no cookie or Authorization header.
+      Then reach the agreement: requests to `app-measurement.com` start.
+      Sign out, and on the next welcome they stop again until the agreement
+      is shown.
+- [ ] **Turn off on the agreement, on an iPhone.** On a fresh install with
+      the proxy on, reach the agreement and tap Turn off at the end of the
+      analytics line. Passing: the line reads "Google Analytics is off. You
+      can turn it on in Settings › Social & privacy.", no request to
+      `app-measurement.com` follows for the rest of setup, and once the plan
+      is saved Settings › Social & privacy shows Share usage analytics off.
+- [ ] **The same on the web.** In a private window on the Pages build,
+      with the network tab open, go from the welcome to the step before the
+      agreement. Passing: no `gtag` script and no request to
+      `google-analytics.com`; the two `countSetupStep` POSTs, each with no
+      cookie. Reaching the agreement loads `gtag`.
+- [ ] **The counts arrive.** After Deploy production, in Firebase Console ›
+      Firestore, `setupCounts/<today in UTC>` carries `welcome_viewed`,
+      `setup_started` and, after a test sign-up, `account_created`, with no
+      other field than `updatedAt` and `expiresAt`. Passing: the numbers
+      rise by one per showing, and Time-to-live lists `setupCounts` on
+      `expiresAt` as Serving.
 
 ## The exercise warning in setup, Lift plan and Run plan, and the Terms' consumer fixes (legal audit 6.3, 7.2 and 9.4, 2026-11-21)
 

@@ -66,8 +66,8 @@ import {
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
-import { targetZoneForRun, maxHrFromAge, zoneMetaItems } from "@/lib/hrZones";
-import { profileAge } from "@/lib/age";
+import { targetZoneForRun, zoneMetaItems } from "@/lib/hrZones";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import {
   parseLocalDate,
@@ -299,8 +299,7 @@ export default function DayActionContent({
   // (then we just don't show the pill — the pace pill still stands alone).
   const selectedRunHr: string[] = (() => {
     if (!selectedRunTemplate) return [];
-    const maxHr =
-      profile?.maxHeartRate ?? maxHrFromAge(profileAge(profile) ?? 0);
+    const { maxHr } = profileMaxHr(profile);
     const band = targetZoneForRun(
       selectedRunTemplate.type,
       maxHr,
@@ -548,12 +547,12 @@ export default function DayActionContent({
                 ))}
               </Select>
               {isRaceTemplate ? (
-                <span className="mt-1 block text-caption text-muted-foreground">
+                <span className="mt-1 block text-micro text-muted-foreground">
                   {goalDayName(profile?.raceGoal)} keeps its template.
                 </span>
               ) : (
                 run.isStartable && (
-                  <span className="mt-1 block text-caption text-muted-foreground">
+                  <span className="mt-1 block text-micro text-muted-foreground">
                     Changes this day only.
                   </span>
                 )

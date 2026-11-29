@@ -141,8 +141,8 @@ import {
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
-import { targetZoneForRun, maxHrFromAge, zoneShortLabel } from "@/lib/hrZones";
-import { profileAge } from "@/lib/age";
+import { targetZoneForRun, zoneShortLabel } from "@/lib/hrZones";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import AdjustWeekSheet from "./AdjustWeekSheet";
 import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
 import {
@@ -187,6 +187,7 @@ import { racePaceWorkFor } from "@/lib/racePace";
 import { isRunWalkTemplateId } from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
+import { freeRunOffer } from "@/features/program/freeRunOffer";
 import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 import { RACE_PLAN_UPGRADE_PATH } from "@/lib/racePlanAccess";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -635,6 +636,16 @@ export default function ProgrammeRunSection({
   // Run24 (3): a plan with no race date, offered on free running.
   const { dismissed: rollingOfferDismissed, dismiss: dismissRollingOffer } =
     useDismissOnce("tropos-rolling-plan-offer");
+  // One offer at a time on free running, the next once it is dismissed
+  // (owner, 28 November 2026; `freeRunOffer.ts` holds the order).
+  const runOffer = freeRunOffer({
+    starterOffered,
+    starterDoneShowing,
+    raceGoalDismissed: setRaceGoalDismissed,
+    rollingDismissed: rollingOfferDismissed,
+    hasNonRaceGoal: !!profile.nonRaceGoal,
+    newToRunning: profile.runFrequency === "new" && !profile.starterGoal,
+  });
 
   // Run8 PR1c — hero state machine. Single discriminator replaces
   // the scattered `currentMode === X && raceGoal && ...` conjunctions
@@ -1002,8 +1013,7 @@ export default function ProgrammeRunSection({
   // neither, so the card just shows pace/type as before.
   const selectedHrItems: string[] = (() => {
     if (!selectedTemplate) return [];
-    const maxHr =
-      profile.maxHeartRate ?? maxHrFromAge(profileAge(profile) ?? 0);
+    const { maxHr } = profileMaxHr(profile);
     const band = targetZoneForRun(
       selectedTemplate.type,
       maxHr,
@@ -1431,7 +1441,7 @@ export default function ProgrammeRunSection({
             sport="run"
             eyebrow="Start a run"
             title="Pick your pace today"
-            description="Easy, tempo, intervals or just go."
+            description="Easy, tempo, long or just go."
             meta={[]}
             /* Home's free run draws the easy runner; so does this card,
                as a planned run's does, where it had the icon tile. */
@@ -1464,7 +1474,7 @@ export default function ProgrammeRunSection({
               these two lines fade in once useRunningStats resolves.
               No spinner is shown over the Start CTA above. */}
           {runsLoading ? (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div
                 className="h-3.5 rounded bg-muted/60 motion-safe:animate-pulse"
                 style={{ width: "70%" }}
@@ -1485,7 +1495,7 @@ export default function ProgrammeRunSection({
               back up whenever you’re ready.
             </p>
           ) : (
-            <Card className="space-y-3 rounded-xl">
+            <Card tone="flat" className="space-y-3 rounded-xl">
               {/* R2-1 descriptive cadence headline (not a target). */}
               <p className="text-sm font-semibold text-foreground">
                 You’ve run {freeformCadence.count}× in the last{" "}
@@ -1560,8 +1570,12 @@ export default function ProgrammeRunSection({
           {/* Run9: the 30-minute goal, offered to a free runner who said
               they are new to running and has not had it. Opens Run plan on
               it; dismissed once. */}
-          {starterOffered && (
-            <Card size="compact" className="flex items-center gap-3">
+          {runOffer === "starter" && (
+            <Card
+              size="compact"
+              tone="flat"
+              className="@container flex items-center gap-3"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1582,7 +1596,7 @@ export default function ProgrammeRunSection({
                     About nine weeks, from short runs with walks between.
                   </p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
               <button
                 type="button"
@@ -1599,11 +1613,16 @@ export default function ProgrammeRunSection({
           )}
 
           {/* Run24 (3), deep dive D7: a plan with no race date, offered to a
-              free runner until dismissed (per account on this device). It
-              waits while the 30-minute goal is offered, and while the
-              starter goal's Done shows, which offer their own next goal. */}
-          {!rollingOfferDismissed && !starterOffered && !starterDoneShowing && (
-            <Card size="compact" className="flex items-center gap-3">
+              free runner until dismissed (per account on this device). One
+              offer shows at a time (`runOffer`): this one waits while the
+              30-minute goal is offered and while the starter goal's Done
+              shows, which offer their own next goal. */}
+          {runOffer === "rolling" && (
+            <Card
+              size="compact"
+              tone="flat"
+              className="@container flex items-center gap-3"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1625,7 +1644,7 @@ export default function ProgrammeRunSection({
                     week every fourth.
                   </p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
               <button
                 type="button"
@@ -1644,10 +1663,14 @@ export default function ProgrammeRunSection({
           {/* #975: one-time "Set a race goal" entry. Routes to the Race Goal
               Planner (/settings/run-plan). Dismissible; once a goal is set the
               mode flips to race_prep and this freeform block stops rendering.
-              It waits while the starter goal's Done shows: that card already
-              offers the next goal. */}
-          {!setRaceGoalDismissed && !starterDoneShowing && (
-            <Card size="compact" className="flex items-center gap-3">
+              One offer at a time (`runOffer`): for someone with no race this
+              one leads, unless their plan says otherwise. */}
+          {runOffer === "race-goal" && (
+            <Card
+              size="compact"
+              tone="flat"
+              className="@container flex items-center gap-3"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1671,7 +1694,7 @@ export default function ProgrammeRunSection({
                     Pick a distance and date, and we’ll build the plan.
                   </p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
               <button
                 type="button"
