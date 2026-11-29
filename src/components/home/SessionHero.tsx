@@ -205,13 +205,15 @@ export default function SessionHero({
   /* The picture's parts, for the session's large box and the week's
      smaller one. */
   const floor = <div aria-hidden="true" className="figure-floor" />;
-  const motion = picture?.motion && (
-    <HeroMotion
-      sheet={picture.motion}
-      cycles={heroMotionCycles(picture.motion)}
-      className={picture.className}
-    />
-  );
+  const moving = (className?: string) =>
+    picture?.motion && (
+      <HeroMotion
+        sheet={picture.motion}
+        cycles={heroMotionCycles(picture.motion)}
+        className={cn(picture.className, className)}
+      />
+    );
+  const motion = moving();
   const drawing = (className: string) =>
     picture && (
       <img
@@ -297,12 +299,19 @@ export default function SessionHero({
               )}
             </div>
             {picture && (
+              /* The box takes its width from the drawing, so the flipbook
+                 must not be held to a percentage of that width: a box
+                 sized by an aspect ratio under `max-width: 100%` is 0px
+                 wide to Safari's engine when its box measures it, and on
+                 iPhone the runner drew nothing (the sign-in lifter's bug,
+                 DS9 STATUS). Without the cap it is the frame at the box's
+                 height; under 14em the box goes, so nothing overflows. */
               <div
                 className="relative flex h-[176px] shrink-0 items-end justify-center @max-[20em]:h-[136px] @max-[14em]:hidden"
                 data-hero-figure-box=""
               >
                 {floor}
-                {motion || drawing("h-full")}
+                {moving("max-w-none") || drawing("h-full")}
               </div>
             )}
           </div>

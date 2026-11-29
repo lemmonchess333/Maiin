@@ -654,9 +654,9 @@ test.describe("large text", () => {
       await ready(page, page.getByRole("button", { name: "Join the league" }));
       await measure(page, "league", width, found);
 
-      /* The Feed on Following, where Social opens for anyone who follows
-         someone: its posts or its empty state, then the week card under
-         them past its spinner. */
+      /* The Feed on Following, the feed's own default for anyone who
+         follows someone: its posts or its empty state, then the week card
+         under them past its spinner. */
       await page.goto("social?tab=feed&feed=following");
       await ready(
         page,

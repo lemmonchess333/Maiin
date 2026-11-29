@@ -93,6 +93,7 @@ import ExercisePicker from "@/components/program/ExercisePicker";
 import { lastSetsBySlot } from "@/features/program/lastSets";
 import type { LiftSession } from "@/features/program/useLiftSession";
 import type { ProgramEngine } from "@/features/program/useProgramEngine";
+import { trainExercisePath } from "@/lib/sessionPages";
 
 /** What a lift session changes in the plan, from the programme engine. */
 export type LiftSessionProgram = Pick<
@@ -914,10 +915,9 @@ export default function LiftSessionView({
                                 type="button"
                                 onClick={() => {
                                   if (exercisePress.swallowClick()) return;
-                                  navigate(
-                                    `/history/exercise/${encodeURIComponent(ex.name)}`,
-                                    { state: { initialTab: "form" } }
-                                  );
+                                  navigate(trainExercisePath(ex.name), {
+                                    state: { initialTab: "form" },
+                                  });
                                 }}
                                 className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors active:bg-muted"
                                 onTouchStart={(e) => {
