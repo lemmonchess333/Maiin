@@ -733,6 +733,28 @@ behaviour.
   later included, so a page is simply there (`PageShell.test.tsx` pins
   it). Content replacing its placeholder fades in instead (`ArrivalFade`,
   under Pol1 below).
+- **Charts come in, once per visit** (owner, 29 November 2026, borrowed
+  from Repio). A chart's bars rise from the baseline one after another
+  (420 ms each, 60 ms apart, their starts spread over at most 480 ms),
+  its lines draw from left to right once the last bar is halfway up
+  (700 ms), a horizontal bar fills from its start (700 ms, 130 ms apart)
+  and the usual week lands on it as it settles, a scatter's points and a
+  donut's slices fade in one after another, and an outline or an average
+  fades in after the bars, all on `cubic-bezier(0.2, 0.8, 0.2, 1)`. A
+  chart plays it the first time it has something to draw and is on the
+  screen, so one below the fold comes in as it scrolls into view; a
+  re-render, a data refresh, a range or metric switch and a view switch
+  inside the page redraw it as it stands (`ChartEntranceScope` is the
+  visit), and leaving the page and coming back is a new visit. This is the
+  one exception to Pol1's "arriving by mount does not move" below: the
+  owner asked for it. Every chart goes through `useChartEntrance`
+  (`src/lib/chartEntrance.ts` holds the timing): transform, opacity and a
+  stroke's dash offset through the Web Animations API, never Recharts' own
+  entrance, which is a requestAnimationFrame loop and stays off on every
+  series. None of it under Reduce Motion. Score details (the score chart
+  and its cards) stand still: they open in place on a tap made to read
+  them. `chartEntranceCoverage.test.ts` holds every Recharts chart to one
+  or the other.
 - **Numbers and records:** no flash class. A figure counts up (above), a
   set ticked on screen pops its check (`SetCheck`, under Pol1 below) and a
   new best is the gold card docked above the workout's bottom bar

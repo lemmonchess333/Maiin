@@ -237,7 +237,12 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                sweep plays for a reader who asked the OS for no motion.
                And the chart's content is a six-point trend that is
                readable the instant it paints; an entrance that hides the
-               left half of it for a second buys nothing. */
+               left half of it for a second buys nothing.
+
+               That last reason still holds now that Progress's charts come
+               in (owner, 29 November 2026, `useChartEntrance`): this chart
+               opens in place under "Score details", on a tap made to read
+               it, so it stays still, and the cards beside it with it. */
             isAnimationActive={false}
             /* One colour, because the zone behind the dot now says what
                band the week was in. The dot was painted from
