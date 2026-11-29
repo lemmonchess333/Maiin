@@ -265,7 +265,17 @@ function YourWeek({
           </StatRow>
         )}
       </div>
-      <div className="mt-auto space-y-3 pt-8">
+      {/* Docked to the slide's foot: with the week's picture above the
+          counts the slide is taller than a 390 × 844 screen, and the way
+          on (the verdict and its button) stays on the first screen while
+          the counts scroll under it, as the finish screens keep Share and
+          Done in reach. On a slide that fits it simply ends the column.
+          It sticks past the slide's 16 px foot padding (`-bottom-4`), which
+          sticky positioning keeps clear, so nothing shows beneath it. */}
+      <div
+        data-slide-foot
+        className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-auto space-y-3 bg-background px-4 pt-6 pb-4"
+      >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and
             its details under Score details. */}

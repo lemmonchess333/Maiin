@@ -544,6 +544,20 @@ describe("WeeklyReview — the week's seven days lead", () => {
     expect(screen.queryByText(/the week before/)).toBeNull();
   });
 
+  it("keeps its verdict and its way on docked at the slide's foot", () => {
+    mockReview = normal();
+    renderRecap();
+    const next = screen.getByRole("button", { name: "Your best moment" });
+    const foot = next.closest("[data-slide-foot]");
+    expect(foot).toHaveClass("sticky", "-bottom-4", "bg-background");
+    expect(foot).toHaveTextContent("You trained more than your usual week.");
+    // Under the counts, so they scroll beneath it.
+    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
+    expect(
+      sessions.compareDocumentPosition(foot!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it("keeps the slide as it was when the days were not read", () => {
     mockReview = normal({ training: { ...normal().training, days: [] } });
     renderRecap();
