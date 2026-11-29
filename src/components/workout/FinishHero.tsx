@@ -93,6 +93,7 @@ export default function FinishHero({
   caption,
   line,
   lineIcon,
+  lineTone = null,
   fill = false,
 }: {
   kicker: string;
@@ -112,6 +113,10 @@ export default function FinishHero({
    *  on the summary. */
   line?: RewardLine | string | null;
   lineIcon?: "trophy" | "flame" | null;
+  /** The summary line's figure in a colour of its own, where the screen
+   *  is not a reward: a run's "week 3 of 10" in coral. A reward's figure
+   *  takes the reward's tone. */
+  lineTone?: FinishTone | null;
   /** Fill the height the page gives it: the object's area grows into the
    *  space, so the first screen has no empty band under its line (DS4,
    *  owner 7 November 2026). The page sizes it to leave the next section
@@ -120,6 +125,7 @@ export default function FinishHero({
 }) {
   const reduce = useReducedMotion();
   const titleId = useId();
+  const figureTone = tone ?? lineTone;
   useFinishConfetti(tone, confetti);
   const figureText =
     "value" in figure ? figure.value : figure.format(figure.to);
@@ -226,7 +232,7 @@ export default function FinishHero({
             ) : (
               <>
                 <InlineNumerals>{line.before}</InlineNumerals>
-                <span className={cn(tone ? STRONG[tone] : undefined)}>
+                <span className={figureTone ? STRONG[figureTone] : undefined}>
                   <InlineNumerals>{line.figure}</InlineNumerals>
                 </span>
                 <InlineNumerals>{line.after}</InlineNumerals>
