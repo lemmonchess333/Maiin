@@ -97,7 +97,13 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "sub-3-30": ["spike", "volume-jump"],
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],
-  "year-out-marathon": ["back-to-back", "spike", "volume-jump"],
+  // Eng1 call 9: the order the sized days take brings a squat stall.
+  "year-out-marathon": [
+    "back-to-back",
+    "lift:stall:squat",
+    "spike",
+    "volume-jump",
+  ],
   "hybrid-3-4-trim": ["back-to-back", "spike", "volume-jump"],
   "hybrid-3-4-no-trim": ["back-to-back", "spike", "volume-jump"],
   "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike"],

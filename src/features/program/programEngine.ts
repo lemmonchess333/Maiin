@@ -2357,14 +2357,9 @@ export function generateProgram(
   // D-LIFT-12: ensure no day picks the same exercise twice (e.g. a main
   // carried on a variation an accessory then matched). Re-picks the duplicate
   // to another variation in the same movement category.
-  // Backlog #10 (M6 adjacency): order the week so back-to-back days aren't the
-  // two that hammer the same lower back. Safe to apply on EVERY generation
-  // now that the carry keys on day NAME rather than position — reordering
-  // used to land a logged pull-up weight on bench press, which is what kept
-  // this unbuilt.
-  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks, {
-    qualityRunDays,
-  });
+  // The week's order (backlog #10's adjacency, Lift13's long run eve) is
+  // chosen at the end, once each day is sized (Eng1 call 9): every pass
+  // below works on the builders' order.
 
   // Everything below still matches the saved plan POSITIONALLY, so realign it
   // to the order the week actually ended up in. Missing this is exactly the
@@ -2505,6 +2500,19 @@ export function generateProgram(
   // plan's holds climb to a minute (`withHoldRanges`).
   if (limits?.equipment === "no_equipment")
     workouts = withHoldRanges(capSupermanVolume(workouts, { drop: true }));
+
+  // Backlog #10 (M6 adjacency) and Lift13: order the week so back-to-back
+  // days aren't the two that hammer the same lower back, and the heaviest
+  // leg day is off the long run's eve. Eng1 call 9 (28 November 2026,
+  // build-plan defect 7): chosen once each day is sized, so it weighs the
+  // days the person gets rather than the builders' drafts, and among the
+  // rotations of the builders' week only, so the six-day rotation (Pull,
+  // Push, Legs, Push, Pull, Legs) keeps its two halves. Whole days move, each
+  // with its own lifts, so nothing carried by name or position is touched.
+  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks, {
+    qualityRunDays,
+    rotationsOnly: true,
+  });
 
   // Backlog #5: stamp the steady-state volume anchor AFTER balancing and
   // seeding — advanceWeek derives each week's sets from baseSets.
