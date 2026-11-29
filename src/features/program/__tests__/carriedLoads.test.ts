@@ -178,6 +178,28 @@ describe("seedStartingLoads' fromSets (a plan built, reset or rebuilt)", () => {
     expect(withSets.exercises[0].weight).toBe(without.exercises[0].weight);
   });
 
+  it("reads a lift on two days at its higher-rep day's reps, so neither day starts above the person's sets", () => {
+    /* A bench on a 6-10 day and an 8-12 day, last done at 82.5 kg × 6:
+       his sets give 78.2 kg at 8 reps. Read at the programme's anchor
+       (6), both days took 82.5, the 8-12 day above his own e1RM's weight
+       for its reps (owner review, 29 November 2026). */
+    const week = [
+      {
+        dayName: "Full Body A",
+        exercises: [lift("bench-press", 6, { weight: 0 })],
+      },
+      {
+        dayName: "Full Body C",
+        exercises: [lift("bench-press", 8, { weight: 0 })],
+      },
+    ] as unknown as WorkoutDay[];
+    const seeded = seedStartingLoads(week, ctx, 6, { fromSets });
+    const eightRepWeight = scaleLoadForReps(82.5, 6, 8);
+    expect(eightRepWeight).toBe(77.5);
+    for (const day of seeded)
+      expect(day.exercises[0].weight).toBe(eightRepWeight);
+  });
+
   it("keeps a lift the plan has history for", () => {
     const [kept] = seedStartingLoads(
       day(
@@ -233,8 +255,25 @@ describe("a first plan built for an account with sessions (owner, 29 Nov 2026)",
     const after = build(true);
     // The seeded account in the capture harness: 60 kg and 90 kg before.
     expect(weightOf(before, "bench-press")).toBeLessThan(70);
-    expect(weightOf(after, "bench-press")).toBe(82.5);
-    expect(weightOf(after, "squat")).toBeGreaterThanOrEqual(100);
+    // At the highest reps the week asks of the bench, never over its sets.
+    const benchReps = Math.max(
+      ...after
+        .filter((e) => e.exerciseId === "bench-press")
+        .map((e) => e.baseReps ?? e.reps)
+    );
+    expect(weightOf(after, "bench-press")).toBe(
+      scaleLoadForReps(82.5, 6, benchReps)
+    );
+    expect(weightOf(after, "bench-press")).toBeGreaterThan(70);
+    const squatReps = Math.max(
+      ...after
+        .filter((e) => e.exerciseId === "squat")
+        .map((e) => e.baseReps ?? e.reps)
+    );
+    expect(weightOf(after, "squat")).toBe(scaleLoadForReps(105, 4, squatReps));
+    expect(weightOf(after, "squat")).toBeGreaterThan(
+      weightOf(before, "squat") ?? 0
+    );
   });
 
   it("changes nothing for a lift with no sets", () => {
