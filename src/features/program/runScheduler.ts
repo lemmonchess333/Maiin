@@ -35,6 +35,7 @@ import {
   timeOnFeetLongId,
 } from "@/lib/workoutTemplates";
 import {
+  hasSavedRuns,
   layoffFromRuns,
   longestCompletedRunInWindow,
   RECENT_RUN_SCAN_LIMIT,
@@ -3331,8 +3332,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             timeOnFeet: ladder.inTime,
             isStepBack: isStepBackWeek,
             done:
-              // A week begun by the day the runs were read.
-              input.recentRuns &&
+              // A week begun by the day the runs were read, by a person
+              // who saves runs (Eng1 call 13 STATUS: with none, ever, the
+              // calendar).
+              hasSavedRuns(input.recentRuns) &&
               weekKey === thisWeekKey &&
               weekKey <= runsReadOn
                 ? recentRunning(
@@ -3391,11 +3394,12 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
     // climb does (`holdLongRunToDone`); the weeks ahead climb by the
-    // plan's ramp, the same rule with every week done.
+    // plan's ramp, the same rule with every week done. A person with no
+    // saved runs at all climbs by the ramp too (`hasSavedRuns`).
     const heldToDone =
       !baseline &&
       weekKey &&
-      input.recentRuns &&
+      hasSavedRuns(input.recentRuns) &&
       weekKey === thisWeekKey &&
       weekKey <= runsReadOn
         ? holdLongRunToDone(capped, fitted, {
@@ -3774,11 +3778,13 @@ interface RollingLevel {
  * ladder, `doneRungOf`); never under the rung the plan opens on
  * (`floorRung`), and never over the rung the plan gave it. A runner with a
  * starting point is held by its own climb (`fitWeekToRunningBaseline`),
- * whose rows say so already. The long run it
- * holds says what it stands in for (`trainingBasis`, reason "runs"), so the
- * weekly long-run check and the weeks ahead still read the plan's own rung,
- * and the week keeps a plain long run (`withRacePaceLong`). `planned` is
- * the week before the long-run cap, whose long run is the plan's own.
+ * whose rows say so already. Called only for a person with saved runs
+ * (`hasSavedRuns`): with none at all the plan's calendar stands. The long
+ * run it holds says what it stands in for (`trainingBasis`, reason
+ * "runs"), so the weekly long-run check and the weeks ahead still read the
+ * plan's own rung, and the week keeps a plain long run
+ * (`withRacePaceLong`). `planned` is the week before the long-run cap,
+ * whose long run is the plan's own.
  */
 function holdLongRunToDone(
   week: ScheduledRunDay[],
@@ -4308,7 +4314,7 @@ export function generateRollingPlan(
             isStepBack: (key) =>
               stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
             done:
-              input.recentRuns &&
+              hasSavedRuns(input.recentRuns) &&
               weekKey === thisWeekKey &&
               weekKey <= runsReadOn
                 ? recentRunning(
@@ -4323,11 +4329,12 @@ export function generateRollingPlan(
     );
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
-    // (`holdLongRunToDone`); the weeks ahead climb at the spec's top rate.
+    // (`holdLongRunToDone`); the weeks ahead, and a person with no saved
+    // runs at all (`hasSavedRuns`), climb at the spec's top rate.
     const heldToDone =
       !baseline &&
       weekKey &&
-      input.recentRuns &&
+      hasSavedRuns(input.recentRuns) &&
       weekKey === thisWeekKey &&
       weekKey <= runsReadOn
         ? holdLongRunToDone(fitted, fitted, {

@@ -514,6 +514,13 @@ describe("a rolling plan's long run and the runs done (Eng1 call 13)", () => {
     expect(longRun(ahead)?.trainingBasis).toBeUndefined();
   });
 
+  it("climbs by the calendar for a person with no saved runs at all", () => {
+    // Eng1 call 13 STATUS (owner): none saved, none imported, ever.
+    const [now] = week([]);
+    expect(longRun(now)?.templateId).toBe("long_12k");
+    expect(longRun(now)?.trainingBasis).toBeUndefined();
+  });
+
   it("holds it at the longest run done after a week not done", () => {
     expect(longRun(week(runs(8, 1))[0])?.templateId).toBe("long_8k");
   });

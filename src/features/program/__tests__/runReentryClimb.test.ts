@@ -150,6 +150,25 @@ describe("a half-marathon plan after three weeks off", () => {
     });
   });
 
+  it("climbs by the calendar for a person with no saved runs at all (Eng1 call 13 STATUS)", () => {
+    // None saved, none imported, ever: nothing shows a gap, so the week is
+    // the plan's own, as with no runs read.
+    const without = generateRacePlanV2({
+      raceGoal: RACE,
+      weekSchedule: generateSchedule(2, 4),
+      weeklyRunDays: 4,
+      currentDate: day(56),
+      weekStart: day(56),
+      tuning: DEFAULT_RUN_TUNING,
+      recentLayoff: "none",
+      planTotalWeeks: 14,
+    }).weeks[0];
+    const none = weekOf(day(56), [], "none");
+    expect(long(none)).toBe(long(without));
+    expect(long(none)).toBe("long_18k_hmp");
+    expect(none.some((r) => r.trainingBasis)).toBe(false);
+  });
+
   it("holds the long run at the longest run done after a week not done (Eng1 call 13)", () => {
     // The week before this one held one run: the long run stays at 12 km.
     const missed = [

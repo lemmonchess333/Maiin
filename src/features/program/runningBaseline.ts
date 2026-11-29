@@ -259,8 +259,11 @@ export function runningClimb(
  * weeks in a rolling plan, and it is this rule with every week done, so the
  * weeks ahead, not yet run, are shown by it. A `planned` under `floor` (a
  * step-back, taper or return week) stands: the rule only ever holds a week
- * back. Run23's rule, with Run23 STATUS 2026-11-02's reading of what was
- * done; a Tropos heuristic in the RUN-EV-06 register.
+ * back. Run23's rule, with its STATUS line's reading of what was done; a
+ * Tropos heuristic in the RUN-EV-06 register. Eng1 call 13 STATUS
+ * (owner, 29 November 2026): a person with no saved runs at all, none
+ * saved or imported ever, climbs by the calendar (`hasSavedRuns`): only
+ * saved runs that show a gap hold a week.
  */
 export function climbFromDone(input: {
   planned: number;
