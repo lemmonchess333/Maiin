@@ -126,20 +126,34 @@ jobs:
               sys.exit("::error::No iOS Simulator runtime on this runner")
           runtime = covered[-1]
           rname = runtime["name"]
-          types = {t["name"]: t["identifier"] for t in runtime.get("supportedDeviceTypes", [])}
           wanted = [n.strip() for n in os.environ["SIM_DEVICES"].split(",") if n.strip()]
-          name = next((n for n in wanted if n in types), None)
-          if name is None:
-              phones = sorted(n for n in types if n.startswith("iPhone") and not n.startswith("iPhone Duo"))
-              print(f"::warning::None of {wanted} on {rname}; it has {phones}", file=sys.stderr)
-              if not phones:
-                  sys.exit("::error::No iPhone on " + rname)
-              name = phones[0]
           made = listed("devices", "available").get(runtime["identifier"], [])
-          found = next((d for d in made if d.get("deviceTypeIdentifier") == types[name]), None)
-          udid = found["udid"] if found else subprocess.check_output(
-              ["xcrun", "simctl", "create", name, types[name], runtime["identifier"]], text=True
-          ).strip()
+          types = {t["name"]: t["identifier"] for t in listed("devicetypes")}
+          print(f"{rname} has {sorted(d['name'] for d in made)}", file=sys.stderr)
+          udid = name = None
+          for want in wanted:
+              found = next((d for d in made if d["name"] == want), None)
+              if found:
+                  udid, name = found["udid"], want
+                  break
+              if want in types:
+                  made_now = subprocess.run(
+                      ["xcrun", "simctl", "create", want, types[want], runtime["identifier"]],
+                      capture_output=True, text=True,
+                  )
+                  if made_now.returncode == 0:
+                      udid, name = made_now.stdout.strip(), want
+                      break
+                  print(f"{want} could not be made on {rname}: {made_now.stderr.strip()}", file=sys.stderr)
+          if udid is None:
+              phones = sorted(
+                  (d for d in made if d["name"].startswith("iPhone") and not d["name"].startswith("iPhone Duo")),
+                  key=lambda d: d["name"],
+              )
+              if not phones:
+                  sys.exit("::error::No iPhone Simulator on " + rname)
+              udid, name = phones[0]["udid"], phones[0]["name"]
+              print(f"::warning::None of {wanted} on {rname}; using {name}", file=sys.stderr)
           print(f"{udid}\t{name}\t{rname}")
           PY
           )
