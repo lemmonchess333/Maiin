@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, useId } from "react";
 import * as maplibregl from "maplibre-gl";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -10,6 +10,60 @@ import { IconButton } from "@/components/ui/IconButton";
 import { routePaceColor, routePaceRatios } from "./routePace";
 import { lapMetresFor, type DistanceUnit } from "@/lib/distanceUnits";
 import { addBasemapCredit, basemapStyle } from "@/lib/basemap";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import {
+  lapShares,
+  routeDrawing,
+  ROUTE_DRAW_MS,
+  type RouteDrawing,
+  type RouteStretch,
+} from "./routeDrawIn";
+
+/** The route's layers and how strongly each is drawn, so the line can be
+ *  hidden while it draws itself in over the map and shown again after. */
+const ROUTE_LAYER_OPACITY: readonly [string, number][] = [
+  ["route-casing", 0.28],
+  ["route-line", 0.95],
+  ["pace-segments-line", 0.95],
+  ["pace-gaps-line", 1],
+];
+
+function showRouteLayers(map: maplibregl.Map, shown: boolean) {
+  for (const [id, opacity] of ROUTE_LAYER_OPACITY)
+    if (map.getLayer(id))
+      map.setPaintProperty(id, "line-opacity", shown ? opacity : 0);
+}
+
+/** A marker's element: the box the map positions, holding what is drawn,
+ *  so what is drawn can pop in without fighting the map's transform. A
+ *  `delayMs` pops it in then (`ds-route-marker`); null draws it at once. */
+function markerElement(
+  css: string,
+  text: string | null,
+  delayMs: number | null
+): HTMLDivElement {
+  const root = document.createElement("div");
+  root.style.cssText = "display:flex;";
+  const drawn = document.createElement("div");
+  drawn.style.cssText = css;
+  if (text !== null) drawn.textContent = text;
+  if (delayMs !== null) {
+    root.style.zIndex = "2";
+    drawn.classList.add("ds-route-marker");
+    drawn.style.animationDelay = `${Math.round(delayMs)}ms`;
+  }
+  root.appendChild(drawn);
+  return root;
+}
+
+/** A draw-in cut short: every marker still to pop in shows at once. */
+function settleMarkerPops(container: HTMLElement | null) {
+  container
+    ?.querySelectorAll<HTMLElement>(".ds-route-marker")
+    .forEach((drawn) => {
+      drawn.style.animation = "none";
+    });
+}
 
 interface RunMapProps {
   points: GPSPoint[];
@@ -60,6 +114,16 @@ interface RunMapProps {
   endMarkers?: boolean;
   /** Optional revision counter bumped as live GPS fixes append to `points`. */
   pointsVersion?: number;
+  /**
+   * The finish screen's entrance (owner, 29 November 2026): once the map
+   * has loaded, the finished route traces itself from start to end in
+   * about a second, and each lap's marker and the finish dot appear as the
+   * line reaches them (`routeDrawIn.ts`). Once per map, never on a live or
+   * replaying route, and not at all under Reduce Motion, where the route is
+   * simply there. A pan, a pinch or a change of the map's size ends it at
+   * once. Off by default.
+   */
+  drawIn?: boolean;
 }
 
 export default function RunMap({
@@ -80,8 +144,26 @@ export default function RunMap({
   targetRoute,
   endMarkers = true,
   highlight = null,
+  drawIn = false,
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  /* The draw-in (`drawIn`): the route as an SVG over the map while it
+     draws itself in, null otherwise. Started once per map: `drawnInRef`
+     keeps a new map (a change of theme) from playing it again. */
+  const reduceMotion = useReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  useEffect(() => {
+    reduceMotionRef.current = reduceMotion;
+  });
+  const [drawing, setDrawing] = useState<
+    (RouteDrawing & { width: number; height: number }) | null
+  >(null);
+  const drawnInRef = useRef(false);
+  const drawingRef = useRef<{ width: number; height: number } | null>(null);
+  const maskId = `route-draw-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
+  // The draw-in's end (`finishDraw`, below the map's set-up), read
+  // through a ref by the map's handlers and the timer.
+  const finishDrawRef = useRef<(cutShort: boolean) => void>(() => {});
   const mapRef = useRef<maplibregl.Map | null>(null);
   // Read through a ref, so a new callback never rebuilds the map.
   const onMapTapRef = useRef(onMapTap);
@@ -309,6 +391,23 @@ export default function RunMap({
     const onTap = (e: { lngLat: { lat: number; lng: number } }) =>
       onMapTapRef.current?.({ lat: e.lngLat.lat, lon: e.lngLat.lng });
     map.on("click", onTap);
+    // The draw-in's SVG sits where the route was on the screen: a hand on
+    // the map, or a new size, ends it at once.
+    const onHandMove = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent) finishDrawRef.current(true);
+    };
+    const onResize = () => {
+      const size = drawingRef.current;
+      const box = containerRef.current;
+      if (
+        size &&
+        box &&
+        (box.clientWidth !== size.width || box.clientHeight !== size.height)
+      )
+        finishDrawRef.current(true);
+    };
+    map.on("movestart", onHandMove);
+    map.on("resize", onResize);
     if (liveControls) {
       map.on("dragstart", onUserGesture);
       map.on("zoomstart", onUserGesture);
@@ -320,6 +419,8 @@ export default function RunMap({
     return () => {
       map.off("load", onLoad);
       map.off("click", onTap);
+      map.off("movestart", onHandMove);
+      map.off("resize", onResize);
       map.off("dragstart", onUserGesture);
       map.off("zoomstart", onUserGesture);
       map.off("rotatestart", onUserGesture);
@@ -336,9 +437,69 @@ export default function RunMap({
       // km markers belonged to the removed map; drop the refs so a re-init
       // (theme/mode change) rebuilds them instead of touching dead markers.
       kmMarkersRef.current = [];
+      // A draw-in belonged to it too; a new map shows its route at once.
+      drawingRef.current = null;
+      setDrawing(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- init runs once; points/currentPoint read only for the initial centre, updates handled by the route effect below
   }, [interactive, paceColored, darkMode, liveControls]);
+
+  /* The end of the draw-in: the map's own line shows again, and the SVG
+     goes once the map has drawn it, so no frame shows neither. Cut short
+     (a pan, a pinch, a new size), the markers still to come show at once. */
+  const finishDraw = (cutShort: boolean) => {
+    if (!drawingRef.current) return;
+    drawingRef.current = null;
+    if (cutShort) settleMarkerPops(containerRef.current);
+    const map = mapRef.current;
+    if (!map) {
+      setDrawing(null);
+      return;
+    }
+    showRouteLayers(map, true);
+    let cleared = false;
+    const clear = () => {
+      if (cleared) return;
+      cleared = true;
+      setDrawing(null);
+    };
+    if (cutShort) clear();
+    else {
+      map.once("render", clear);
+      window.setTimeout(clear, 250);
+    }
+  };
+  useEffect(() => {
+    finishDrawRef.current = finishDraw;
+  });
+  /* The dash's animation ending ends the draw. Should its end never come
+     (no animation ran, or it was taken away), the map's line is shown a
+     little after the draw would have ended, so the route is never left
+     hidden; an animation still playing (a page in the background) is
+     waited for. */
+  const dashRef = useRef<SVGPathElement>(null);
+  const drawingNow = drawing !== null;
+  useEffect(() => {
+    if (!drawingNow) return;
+    const dash = dashRef.current;
+    const ended = () => finishDrawRef.current(false);
+    let timer = 0;
+    const check = () => {
+      const playing = dash
+        ?.getAnimations?.()
+        .some((a) => a.playState === "running" || a.playState === "paused");
+      if (playing) timer = window.setTimeout(check, 500);
+      else ended();
+    };
+    dash?.addEventListener("animationend", ended);
+    dash?.addEventListener("animationcancel", ended);
+    timer = window.setTimeout(check, ROUTE_DRAW_MS + 600);
+    return () => {
+      dash?.removeEventListener("animationend", ended);
+      dash?.removeEventListener("animationcancel", ended);
+      window.clearTimeout(timer);
+    };
+  }, [drawingNow]);
 
   // Update route
   useEffect(() => {
@@ -362,7 +523,23 @@ export default function RunMap({
         });
       }
 
-      if (paceColored && avgPaceSecPerKm && visiblePoints.length > 1) {
+      /* The stretches as they are coloured, for the draw-in's SVG to draw
+         the same line: the pace's colours, or the plain coral. */
+      const stretches: RouteStretch[] = [];
+      const gapStretches: { from: GPSPoint; to: GPSPoint }[] = [];
+      const paced =
+        paceColored && !!avgPaceSecPerKm && visiblePoints.length > 1;
+      if (!paced)
+        for (let i = 1; i < visiblePoints.length; i++)
+          if (!visiblePoints[i].breakBefore)
+            stretches.push({
+              from: visiblePoints[i - 1],
+              to: visiblePoints[i],
+              // A route with no pace is the coral, the average's shade.
+              color: THEME.routePace.average,
+            });
+
+      if (paced && avgPaceSecPerKm) {
         const features: {
           type: "Feature";
           geometry: { type: "LineString"; coordinates: number[][] };
@@ -382,7 +559,11 @@ export default function RunMap({
           if (ratio === null) {
             // A break in the trace is not joined up; a stretch with no
             // pace is, faintly.
-            if (!visiblePoints[i].breakBefore)
+            if (!visiblePoints[i].breakBefore) {
+              gapStretches.push({
+                from: visiblePoints[i - 1],
+                to: visiblePoints[i],
+              });
               gaps.push({
                 type: "Feature" as const,
                 geometry: {
@@ -394,9 +575,15 @@ export default function RunMap({
                 },
                 properties: { color: "" },
               });
+            }
             continue;
           }
           const color = routePaceColor(ratio);
+          stretches.push({
+            from: visiblePoints[i - 1],
+            to: visiblePoints[i],
+            color,
+          });
 
           features.push({
             type: "Feature" as const,
@@ -493,10 +680,50 @@ export default function RunMap({
         );
       }
 
+      /* The draw-in (`drawIn`): once the finished route is in view, the
+         map's line is hidden and the same line, in an SVG at the same
+         place, is uncovered from start to end; the markers below pop in
+         as it reaches them. Drawn again if the route changes while it
+         plays (privacy zones arriving), where the animation carries on. */
+      const box = containerRef.current;
+      const project = (point: GPSPoint) => map.project([point.lon, point.lat]);
+      const lap = lapMetresFor(markerUnit);
+      let shares: number[] | null = null;
+      if (
+        drawIn &&
+        !currentPoint &&
+        replayIndex === undefined &&
+        visiblePoints.length > 1 &&
+        box &&
+        box.clientWidth > 0 &&
+        box.clientHeight > 0 &&
+        (drawingRef.current !== null ||
+          (!drawnInRef.current && !reduceMotionRef.current))
+      ) {
+        drawnInRef.current = true;
+        const size = { width: box.clientWidth, height: box.clientHeight };
+        drawingRef.current = size;
+        showRouteLayers(map, false);
+        setDrawing({
+          ...routeDrawing(visiblePoints, stretches, gapStretches, project),
+          ...size,
+        });
+        shares = lapShares(visiblePoints, lap, project, (a, b) =>
+          haversineQuick(a.lat, a.lon, b.lat, b.lon)
+        );
+      } else if (drawIn) drawnInRef.current = true;
+      /** When a marker pops in: as the line reaches `share` of the route,
+       *  or at once (null) when no draw is playing. */
+      const popAt = (share: number | undefined) =>
+        shares === null ? null : (share ?? 1) * ROUTE_DRAW_MS;
+
       // Start marker (green dot)
       if (endMarkers && points.length > 0 && !startMarkerRef.current) {
-        const el = document.createElement("div");
-        el.style.cssText = `width:14px;height:14px;border-radius:50%;background:${THEME.success};border:2px solid white;`;
+        const el = markerElement(
+          `width:14px;height:14px;border-radius:50%;background:${THEME.success};border:2px solid white;`,
+          null,
+          popAt(0)
+        );
         startMarkerRef.current = new maplibregl.Marker({ element: el })
           .setLngLat([points[0].lon, points[0].lat])
           .addTo(map);
@@ -520,7 +747,6 @@ export default function RunMap({
             visiblePoints[i].lon
           );
         }
-        const lap = lapMetresFor(markerUnit);
         if (markerLapRef.current !== lap) {
           for (const marker of kmMarkersRef.current) marker.remove();
           kmMarkersRef.current = [];
@@ -530,10 +756,11 @@ export default function RunMap({
         for (let km = kmMarkersRef.current.length + 1; km <= desired; km++) {
           const pos = positionAtDistance(visiblePoints, km * lap);
           if (!pos) break;
-          const el = document.createElement("div");
-          el.style.cssText =
-            "display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.75);border:1.5px solid white;color:white;font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;";
-          el.textContent = String(km);
+          const el = markerElement(
+            "display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.75);border:1.5px solid white;color:white;font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;",
+            String(km),
+            popAt(shares?.[km - 1])
+          );
           const marker = new maplibregl.Marker({ element: el })
             .setLngLat([pos[0], pos[1]])
             .addTo(map);
@@ -553,8 +780,11 @@ export default function RunMap({
         !endMarkerRef.current &&
         replayIndex === undefined
       ) {
-        const el = document.createElement("div");
-        el.style.cssText = `width:14px;height:14px;border-radius:50%;background:${THEME.running};border:2px solid white;`;
+        const el = markerElement(
+          `width:14px;height:14px;border-radius:50%;background:${THEME.running};border:2px solid white;`,
+          null,
+          popAt(1)
+        );
         endMarkerRef.current = new maplibregl.Marker({ element: el })
           .setLngLat([
             points[points.length - 1].lon,
@@ -588,6 +818,7 @@ export default function RunMap({
     darkMode,
     liveControls,
     endMarkers,
+    drawIn,
   ]);
 
   // Target route (static) — drawn independently of the live track so it shows
@@ -701,6 +932,80 @@ export default function RunMap({
       data-map-theme={darkMode ? "dark" : "light"}
       className={`@container relative w-full ${height} ${className}`}
     >
+      {drawing && (
+        /* The draw-in: the route in the map's own pixels, its stretches in
+           the map's colours over its dark casing, uncovered from start to
+           end by one dash along the whole route (`ds-route-draw`). Above
+           the map's canvas, under the markers and the credit. */
+        <svg
+          aria-hidden="true"
+          data-route-draw-in
+          width={drawing.width}
+          height={drawing.height}
+          className="pointer-events-none absolute left-0 top-0 z-[1]"
+        >
+          <defs>
+            <mask
+              id={maskId}
+              maskUnits="userSpaceOnUse"
+              x={0}
+              y={0}
+              width={drawing.width}
+              height={drawing.height}
+            >
+              <path
+                d={drawing.trace}
+                fill="none"
+                stroke="#fff"
+                strokeWidth={16}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="ds-route-draw"
+                style={{
+                  strokeDasharray: `${drawing.length} ${drawing.length}`,
+                  strokeDashoffset: drawing.length,
+                }}
+                ref={dashRef}
+              />
+            </mask>
+          </defs>
+          <g
+            mask={`url(#${maskId})`}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path
+              d={drawing.casing}
+              stroke="#000000"
+              // The map blurs its casing's edge by a pixel; a touch fainter
+              // here reads the same.
+              strokeOpacity={0.22}
+              strokeWidth={9}
+            />
+            {drawing.gaps && (
+              <path
+                d={drawing.gaps}
+                stroke={
+                  darkMode ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.35)"
+                }
+                strokeWidth={3}
+                strokeLinecap="butt"
+                strokeDasharray="4.5 4.5"
+              />
+            )}
+            {drawing.strokes.map((stroke, i) => (
+              <path
+                key={i}
+                d={stroke.d}
+                stroke={stroke.color}
+                strokeOpacity={0.95}
+                strokeWidth={5}
+              />
+            ))}
+          </g>
+        </svg>
+      )}
       {liveControls && (
         // On-map control stack (right edge, clear of the top GPS pills and the
         // bottom stats sheet). Glass zoom +/- always; Recenter appears only

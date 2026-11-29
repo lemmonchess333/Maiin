@@ -97,7 +97,7 @@ w19 2026-07-13  taper, plan week 19 of 20  counted 4/4  plan 122 min, long 0.0 k
   ran     Tue easy_30 4.9 km/30 min 6:08 [on target] · Thu sharpener_trail 5.5 km/32 min 5:50 · Sat easy_30 5.0 km/30 min 6:03 [on target] · Sun easy_30 5.0 km/30 min 5:59 [on target]
   week    122 min · 20.4 km · easy 96% · longest ×0.16 the month's
   runner  VDOT 41.76 · fitness 287 min · easy own 5:46–6:30, prescribed 5:45–6:28
-w20 2026-07-20  recovery, plan week 20 of 20  counted 3/3  plan 345 min, long 0.0 km, quality 0
+w20 2026-07-20  recovery, plan week 20 of 20  counted 3/3  plan 346 min, long 0.0 km, quality 0
   planned Tue:easy_20 · Thu:easy_20 · Sat:50k_race
   ran     Tue easy_20 3.3 km/20 min 6:08 [on target] · Thu easy_20 3.3 km/20 min 6:01 [on target] · Sat 50k_race 50.0 km/369 min 7:23 INJURY long finish 6:08:53
   week    409 min · 56.6 km · easy 100% · longest ×1.47 the month's
