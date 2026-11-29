@@ -17,7 +17,11 @@ import {
   type DistanceUnit,
 } from "@/lib/distanceUnits";
 import { raceDistanceLabel } from "@/lib/runProgrammeViewModel";
-import { formatDuration, formatShortWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatDuration,
+  formatShortWeekdayDayMonth,
+  keepTogether,
+} from "@/utils/formatters";
 
 /** The engine's phase names, as the run plan's rail says them. */
 export const PHASE_NAMES: Record<Exclude<PlanPhase, "race">, string> = {
@@ -100,13 +104,13 @@ export function planWeekTitle(
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
-/** A picked week's lifting: its sessions and their minutes. Null for a
- *  week with none. */
+/** A picked week's lifting: its sessions and their minutes, the minutes
+ *  kept on one line. Null for a week with none. */
 export function planWeekLifting(
   week: Pick<PlanShapeWeek, "liftSessions" | "liftMinutes">
 ): string | null {
   if (week.liftSessions === 0) return null;
-  return `${count(week.liftSessions, "session", "sessions")} · ${formatDuration(week.liftMinutes * 60)}`;
+  return `${count(week.liftSessions, "session", "sessions")} · ${keepTogether(formatDuration(week.liftMinutes * 60))}`;
 }
 
 /** A picked week's running: its runs and their minutes, then the race in
@@ -119,12 +123,14 @@ export function planWeekRunning(
   if (week.runs === 0) return null;
   const parts = [
     count(week.runs, "run", "runs"),
-    formatDuration(week.runMinutes * 60),
+    keepTogether(formatDuration(week.runMinutes * 60)),
   ];
   if (week.raceWeek && distance) parts.push(raceDistanceLabel(distance));
   else if (week.longKm) {
     const value = Math.round(distanceIn(week.longKm * 1000, unit) * 10) / 10;
-    parts.push(`Long run ${value} ${distanceUnitLabel(unit)}`);
+    parts.push(
+      `Long run ${keepTogether(`${value} ${distanceUnitLabel(unit)}`)}`
+    );
   }
   return parts.join(" · ");
 }

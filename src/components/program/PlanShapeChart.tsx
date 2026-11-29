@@ -180,7 +180,7 @@ export default function PlanShapeChart({
         ) : (
           <dl className="mt-1 space-y-1 text-sm">
             {lifting && (
-              <div className="flex items-baseline gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
                   <span
                     className="size-2 rounded-[2px] bg-lifting"
@@ -188,11 +188,13 @@ export default function PlanShapeChart({
                   />
                   Lifting
                 </dt>
-                <dd className="min-w-0 font-mono tabular-nums">{lifting}</dd>
+                <dd className="min-w-0 max-w-full font-mono tabular-nums">
+                  {lifting}
+                </dd>
               </div>
             )}
             {running && (
-              <div className="flex items-baseline gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
                   <span
                     className="size-2 rounded-[2px] bg-running"
@@ -200,7 +202,9 @@ export default function PlanShapeChart({
                   />
                   Running
                 </dt>
-                <dd className="min-w-0 font-mono tabular-nums">{running}</dd>
+                <dd className="min-w-0 max-w-full font-mono tabular-nums">
+                  {running}
+                </dd>
               </div>
             )}
           </dl>

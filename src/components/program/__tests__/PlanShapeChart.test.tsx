@@ -175,12 +175,13 @@ describe("a picked week's words", () => {
         "km"
       )
     ).toBeNull();
+    // A span and a distance keep together on one line.
     expect(
       planWeekRunning(
         { runs: 1, runMinutes: 64, raceWeek: false, longKm: 16 },
         "half",
         "mi"
       )
-    ).toBe("1 run · 1 h 4 min · Long run 9.9 mi");
+    ).toBe("1 run · 1\u00a0h\u00a04\u00a0min · Long run 9.9\u00a0mi");
   });
 });
