@@ -50,26 +50,39 @@ const WEEKS = [
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
 /** A placeholder for a card's words: a rounded bar, in the quiet grey
- *  unless the words it stands for are coloured. */
+ *  unless the words it stands for are coloured. Faded by `fillOpacity`,
+ *  not a `/25` class: that is a `color-mix()`, which iOS 15's WebKit
+ *  cannot read, and an SVG fill it cannot read paints black. */
 function Words({
   x,
   y,
   w,
   h = 8,
-  className = "fill-muted-foreground/25",
+  className = "fill-muted-foreground",
+  opacity = 0.25,
 }: {
   x: number;
   y: number;
   w: number;
   h?: number;
   className?: string;
+  opacity?: number;
 }) {
   return (
-    <rect x={x} y={y} width={w} height={h} rx={h / 2} className={className} />
+    <rect
+      x={x}
+      y={y}
+      width={w}
+      height={h}
+      rx={h / 2}
+      className={className}
+      fillOpacity={opacity}
+    />
   );
 }
 
-/** A track a bar fills: cut in on dark, a grey step on light. */
+/** A track a bar fills: darker than the card on dark, as the page's own
+ *  tracks are cut in (§14o), and a hairline grey on light. */
 function Track({ x, y, w }: { x: number; y: number; w: number }) {
   return (
     <rect
@@ -78,7 +91,7 @@ function Track({ x, y, w }: { x: number; y: number; w: number }) {
       width={w}
       height={5}
       rx={2.5}
-      className="fill-muted-foreground/15 dark:fill-track"
+      className="fill-border dark:fill-track"
     />
   );
 }
@@ -135,7 +148,8 @@ export function DayOnePicture() {
           y={32}
           w={120}
           h={14}
-          className="fill-lifting-strong/55"
+          className="fill-lifting-strong"
+          opacity={0.55}
         />
         <Track x={14} y={62} w={182} />
         <rect
@@ -198,7 +212,8 @@ export function DayOnePicture() {
           width={34}
           height={12}
           rx={4}
-          className="fill-success/50"
+          className="fill-success"
+          fillOpacity={0.5}
         />
         <path
           d="M16 82 C 36 80, 44 70, 62 72 S 92 58, 110 62 S 142 46, 172 42"

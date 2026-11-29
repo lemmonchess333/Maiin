@@ -55,12 +55,17 @@ describe("ProgressDayOne", () => {
     expect(picture.querySelectorAll(".fill-running")).toHaveLength(5);
   });
 
-  it("colours the drawing by class, never by var() in an SVG attribute", () => {
+  it("colours the drawing by class, never by var() or color-mix()", () => {
     const { container } = draw();
     for (const el of container.querySelectorAll("svg *")) {
       for (const attr of ["fill", "stroke"]) {
         expect(el.getAttribute(attr) ?? "").not.toContain("var(");
       }
+      // A `fill-x/25` class is a color-mix(), which iOS 15's WebKit
+      // cannot read: an SVG fill it cannot read paints black.
+      expect(el.getAttribute("class") ?? "").not.toMatch(
+        /(fill|stroke)-[a-z-]+\/\d+/
+      );
     }
   });
 
