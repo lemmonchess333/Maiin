@@ -96,6 +96,7 @@ export default function FinishHero({
   week,
   lineTone = null,
   fill = false,
+  compactObject = false,
 }: {
   kicker: string;
   tone: FinishTone | null;
@@ -126,6 +127,11 @@ export default function FinishHero({
    *  owner 7 November 2026). The page sizes it to leave the next section
    *  peeking above the pinned buttons. */
   fill?: boolean;
+  /** The object's area starts smaller (at most 220 px, the drawn runner
+   *  of the owner's plan-finish mockup), for a reward that has more under
+   *  its line on the first screen: a finished plan's weeks and its next
+   *  goals. It still grows into any height left. */
+  compactObject?: boolean;
 }) {
   const reduce = useReducedMotion();
   const titleId = useId();
@@ -165,16 +171,21 @@ export default function FinishHero({
           data-finish-object
           className={cn(
             "relative mt-2 flex w-full items-center justify-center",
-            /* With the week under the line the object gives up a little
-               of its floor, so on a short phone (320 by 568) the week's
-               caption, what comes next, stays on the first screen. */
-            week
+            /* A plan's weeks under the line (`compactObject`) take the
+               most room; with the week under the line the object gives up
+               a little of its floor, so on a short phone (320 by 568) the
+               week's caption, what comes next, stays on the first screen. */
+            compactObject
               ? fill
-                ? "min-h-[clamp(200px,35svh,340px)] flex-1"
-                : "h-[clamp(200px,35svh,340px)]"
-              : fill
-                ? "min-h-[clamp(240px,40svh,340px)] flex-1"
-                : "h-[clamp(240px,40svh,340px)]"
+                ? "min-h-[clamp(150px,24svh,220px)] flex-1"
+                : "h-[clamp(150px,24svh,220px)]"
+              : week
+                ? fill
+                  ? "min-h-[clamp(200px,35svh,340px)] flex-1"
+                  : "h-[clamp(200px,35svh,340px)]"
+                : fill
+                  ? "min-h-[clamp(240px,40svh,340px)] flex-1"
+                  : "h-[clamp(240px,40svh,340px)]"
           )}
         >
           <m.div

@@ -27,6 +27,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "./dateHelpers";
+import { starterGoalReached } from "@/features/program/starterProgress";
 import type { PlanWeekFacts } from "./postMoments";
 import { racePlanWeek, type RacePlanWeekArgs } from "./racePlanWeek";
 import { claimableRuns, claimMapFor, type SavedRunDoc } from "./runClaims";
@@ -158,4 +159,41 @@ export function runPlanFacts({
       weekDone: !doneBefore && doneAfter,
     },
   };
+}
+
+/**
+ * Whether this run finished its plan (owner, 29 November 2026): the goal
+ * race run (`isGoalRaceRun`, the server's rule for the race), or the run
+ * that reached the starter goal, 30 minutes without stopping, whose last
+ * stage it completed (`starterGoalReached`: reached with this run's day
+ * among the runs, and not without it). A goal finished before is not
+ * finished again. Against the whole history only, as the post's moments
+ * are claimed; nothing while it is unknown.
+ */
+export function runPlanFinished({
+  goalRace,
+  profile,
+  programState,
+  earlierRunDays,
+  runDay,
+  counts,
+}: {
+  /** This run is the goal race. */
+  goalRace: boolean;
+  profile: Parameters<typeof starterGoalReached>[0];
+  programState: Parameters<typeof starterGoalReached>[1];
+  /** The days of the runner's other saved runs; null while unknown. */
+  earlierRunDays: readonly string[] | null;
+  /** This run's day. */
+  runDay: string;
+  /** A run that counts nowhere finishes nothing. */
+  counts: boolean;
+}): boolean {
+  if (!counts) return false;
+  if (goalRace) return true;
+  if (!earlierRunDays) return false;
+  return (
+    !starterGoalReached(profile, programState, earlierRunDays) &&
+    starterGoalReached(profile, programState, [...earlierRunDays, runDay])
+  );
 }

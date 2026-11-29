@@ -168,6 +168,25 @@
   }
 }
 
+/* ─── A FINISHED PLAN'S WEEKS FILL IN (PlanWeeksBar) ───────────
+   Each week's segment fills from the left as the plan's reward opens,
+   one after another, the delay set inline: transform only (§14h), from
+   nothing, as a progress bar fills. Only when motion is welcome; under
+   Reduce Motion every week is simply filled. */
+@keyframes ds-plan-week-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-plan-week-fill {
+    animation: ds-plan-week-fill 0.26s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
 /* ─── SKELETON (LoadingSkeleton's `Skeleton`) ─────────────────
    A breathing opacity and a sweep across the theme-flipped
    `--skeleton-shimmer` gradient the component sets inline. Only when
@@ -191,6 +210,27 @@
     animation:
       ds-skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite,
       shimmer 1.5s linear infinite;
+  }
+}
+
+/* ─── THE RECAP'S BARS RISE (the weekly recap's week, `RecapWeek`) ──
+   Each day's bars grow up from the card's floor once as the slide opens,
+   a day after the one before (the delay is set on the bar). Transform
+   only (§14h), and only when motion is welcome: under Reduce Motion the
+   reset below would keep each bar's delay, so they would sit at nothing
+   for it first. */
+@keyframes ds-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-bar-rise {
+    transform-origin: bottom;
+    animation: ds-bar-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
 
