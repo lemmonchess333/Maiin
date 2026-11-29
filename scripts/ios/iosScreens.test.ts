@@ -185,6 +185,10 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
   Lift: { file: "src/pages/Program.tsx", drawn: ["<span>Lift</span>"] },
   Run: { file: "src/pages/Program.tsx", drawn: ["<span>Run</span>"] },
   Together: { file: "src/pages/Social.tsx", drawn: ['label: "Together"'] },
+  "Got it": {
+    file: "src/components/guide/GuideHint.tsx",
+    drawn: ["Got it"],
+  },
   "All sessions": { file: "src/pages/History.tsx", drawn: ["All sessions"] },
   "Lift(,? .*)?": {
     file: "src/pages/TrainingHistory.tsx",
@@ -195,6 +199,11 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
 const flows = readdirSync(resolve(root, "e2e/ios"))
   .filter((f) => f.endsWith(".yaml"))
   .sort();
+/** Flows the two run as steps (`runFlow: subflows/…`). */
+const subflows = readdirSync(resolve(root, "e2e/ios/subflows"))
+  .filter((f) => f.endsWith(".yaml"))
+  .sort()
+  .map((f) => `subflows/${f}`);
 
 /** The strings a flow taps or waits on. */
 function selectors(flow: string): string[] {
@@ -213,9 +222,37 @@ describe("the Maestro flows", () => {
       expect(workflow).toContain(`scripts/ios/maestro-flow.sh e2e/ios/${flow}`);
   });
 
-  it.each(flows)("%s matches only words the app draws", (flow) => {
+  it("runs only subflows that exist, and every one of them", () => {
+    const used = new Set(
+      flows.flatMap((flow) =>
+        [...read(`e2e/ios/${flow}`).matchAll(/runFlow:\s*(subflows\/\S+\.yaml)/g)].map(
+          (m) => m[1]
+        )
+      )
+    );
+    expect([...used].sort()).toEqual(subflows);
+  });
+
+  it("closes a guide hint before every signed-in frame", () => {
+    /* On the Simulator the app does not know it is driven, so the
+       first-use hints show and covered Train's hero and Food's log
+       (run 46302372113). */
+    const lines = read("e2e/ios/signed-in.yaml").split("\n");
+    const shots = lines
+      .map((line, i) => ({ line, i }))
+      .filter(({ line }) => /takeScreenshot:/.test(line));
+    expect(shots.length).toBeGreaterThanOrEqual(7);
+    for (const { line, i } of shots) {
+      const before = lines.slice(Math.max(0, i - 4), i).join("\n");
+      expect(before, line.trim()).toContain(
+        "runFlow: subflows/close-hint.yaml"
+      );
+    }
+  });
+
+  it.each([...flows, ...subflows])("%s matches only words the app draws", (flow) => {
     const found = selectors(flow);
-    expect(found.length).toBeGreaterThan(2);
+    expect(found.length).toBeGreaterThan(flow.startsWith("subflows/") ? 0 : 2);
     for (const selector of found) {
       const word = WORDS[selector];
       expect(word, `${flow}: "${selector}" is not listed in WORDS`).toBeTruthy();

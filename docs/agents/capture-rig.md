@@ -206,9 +206,11 @@ that way) can be seen before it reaches a phone.
   no GPU on a runner, too busy to answer Maestro for minutes, and the
   rig's own frames are taken with animations off.
 - **What the frames show that the rig's do not**: the app on iOS WebKit
-  at the phone's size, and what a person sees on a first visit, the
-  guide's hints included (`navigator.webdriver` is false in the app, so
-  `guideAllowedHere` lets them show). The seeded account's own theme is
+  at the phone's size. The first-use guide's hints show in the app
+  (`navigator.webdriver` is false there, so `guideAllowedHere` lets them),
+  and covered Train's hero and Food's log, so the signed-in flow closes
+  any hint with its Got it before each frame
+  (`e2e/ios/subflows/close-hint.yaml`). The seeded account's own theme is
   light (`darkMode: false`).
 - **Time**: about 15 minutes when the native build comes from the cache
   and the runner is quick; 24 minutes building it on a quick runner and
