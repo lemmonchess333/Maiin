@@ -11,7 +11,7 @@ import { RUN_POSE_CUTOUTS } from "@/lib/runPoses.data";
 import { heroMotionFor } from "@/lib/heroMotion";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import { runHeroLine, type HeroLine, type HeroWeek } from "@/lib/homeHero";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
@@ -57,6 +57,7 @@ export default function RunCTACard({
   freeLine = null,
   variant = "hero",
   readiness = null,
+  week = null,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -91,6 +92,9 @@ export default function RunCTACard({
   } | null;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
+  /** A free run's hero leads with the week (`heroWeek`, owner 28 November
+   *  2026): no run is planned, so the week is what the day can say. */
+  week?: HeroWeek | null;
 }) {
   const tmpl = todayRun
     ? RUN_TEMPLATES.find(function (t) {
@@ -229,6 +233,7 @@ export default function RunCTACard({
       }}
       line={line}
       action={action}
+      week={variant === "hero" ? week : null}
       preview={{
         label: tmpl ? `Open ${runLabel} in Train` : "Open today in Train",
         onOpen: function () {

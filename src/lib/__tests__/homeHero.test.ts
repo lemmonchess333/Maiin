@@ -8,6 +8,8 @@ import {
   heroKicker,
   heroLead,
   heroLeadExercise,
+  heroLeadsWithWeek,
+  heroWeek,
   liftHeroLine,
   nextSessionLine,
   planPosition,
@@ -714,5 +716,125 @@ describe("the next session beside the week", () => {
         })
       )
     ).toBeNull();
+  });
+});
+
+describe("a day with no session leads with the week (owner, 2026-11-28)", () => {
+  const counts = {
+    lifts: { done: 2, planned: 3 },
+    runs: { done: 0, planned: 2 },
+  };
+  const nextLift = {
+    label: "Pull A",
+    target: "/program?day=0",
+    dateKey: "2026-09-28",
+    daysAhead: 1,
+  };
+  const restDay = day({
+    rest: {
+      kind: "rest",
+      tomorrow: { label: "Pull A", target: "/program?day=0" },
+    },
+    next: nextLift,
+  });
+
+  it("is a rest day, a free runner's rest day and a run day with no run written", () => {
+    expect(heroLeadsWithWeek(restDay)).toBe(true);
+    expect(
+      heroLeadsWithWeek(
+        day({ rest: { kind: "free-run", startTarget: runStartTarget(null) } })
+      )
+    ).toBe(true);
+    expect(heroLeadsWithWeek(day({ type: "run", run: run() }))).toBe(true);
+  });
+
+  it("is not a day with a session: a lift, a planned run, a first workout or a first meal", () => {
+    expect(heroLeadsWithWeek(day({ type: "lift", lift: lift() }))).toBe(false);
+    expect(
+      heroLeadsWithWeek(day({ type: "run", run: run({ name: "Easy 30" }) }))
+    ).toBe(false);
+    // A free run drawn beside a lift: the lift is the day's session.
+    expect(
+      heroLeadsWithWeek(
+        day({ type: "both", lift: lift(), run: run(), runFirst: true })
+      )
+    ).toBe(false);
+    expect(
+      heroLeadsWithWeek(
+        day({
+          rest: {
+            kind: "first-workout",
+            workout: WORKOUT,
+            index: 0,
+            ...liftTargets(0),
+          },
+        })
+      )
+    ).toBe(false);
+    expect(heroLeadsWithWeek(day({ rest: { kind: "first-meal" } }))).toBe(
+      false
+    );
+  });
+
+  it("says the sessions done of planned and the next session with its day", () => {
+    expect(heroWeek(restDay, counts)).toEqual({
+      counted: true,
+      done: 2,
+      of: 5,
+      next: "Pull A tomorrow",
+    });
+    expect(
+      heroWeek(
+        day({
+          type: "run",
+          run: run(),
+          next: {
+            ...nextLift,
+            label: "Lower A",
+            dateKey: "2026-10-01",
+            daysAhead: 4,
+          },
+        }),
+        counts
+      )?.next
+    ).toBe("Lower A on Thursday");
+  });
+
+  it("counts what was done in a week that plans nothing", () => {
+    expect(
+      heroWeek(day({ type: "run", run: run() }), {
+        lifts: { done: 0, planned: null },
+        runs: { done: 3, planned: null },
+      })
+    ).toEqual({ counted: true, done: 3, of: null, next: null });
+  });
+
+  it("names a race plan's rest day's next session a week out by its date", () => {
+    // Seven days ahead is the same weekday as today, so the weekday alone
+    // would read as today's.
+    expect(
+      heroWeek(
+        day({
+          rest: {
+            kind: "rest",
+            tomorrow: {
+              label: "Easy 30",
+              target: "/program?tab=run",
+              dateKey: "2026-10-04",
+            },
+          },
+          next: null,
+        }),
+        counts
+      )?.next
+    ).toBe("Easy 30 on Sun 4 Oct");
+  });
+
+  it("holds the count while the week's sessions are read", () => {
+    expect(heroWeek(restDay, counts, false)?.counted).toBe(false);
+  });
+
+  it("is null on a day that keeps its hero", () => {
+    expect(heroWeek(day({ type: "lift", lift: lift() }), counts)).toBeNull();
   });
 });
