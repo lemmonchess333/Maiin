@@ -67,6 +67,14 @@ interface Lift {
  * that records no slot (a routine, or a save from before completions were
  * kept) is read as before. A session waiting to sync records its slot when
  * it syncs; until then its slot reads the session before it.
+ *
+ * The newest session wins (owner, 29 November 2026). A session that ran the
+ * lift but records no slot (its saved exercises and its prescription
+ * disagree, say) is newer than the slot's own last session more often than
+ * not, and reading the slot first showed "Last: 60 kg × 10, 10" from five
+ * weeks before over the 52.5 kg the person lifted that week, and the hero
+ * said "25 kg less than last time" against it. So a slot reads its own last
+ * session only when no newer session of the lift is read by the exercise.
  */
 export function lastSetsBySlot(
   workouts: readonly Pick<Workout, "exercises" | "programmeCompletion">[],
@@ -77,27 +85,39 @@ export function lastSetsBySlot(
       lift.instanceId ? [slotKey(lift.instanceId, lift.exerciseId)] : []
     )
   );
-  const bySlot = new Map<string, LastSet[]>();
-  const elsewhere: { exercises: WorkoutExercise[] }[] = [];
+  /** Each read with the place of its session in the newest-first list, so
+   *  a slot's and the exercise's can be told apart by age. */
+  type Read = { sets: LastSet[]; at: number };
+  const bySlot = new Map<string, Read>();
+  const byExercise = new Map<string, Read>();
   // Newest first, so the first session found for a slot is its last.
-  for (const workout of workouts) {
+  workouts.forEach((workout, at) => {
     const slots = slotsOf(workout);
-    const unplaced: WorkoutExercise[] = [];
     workout.exercises.forEach((exercise, index) => {
       const slot = slots?.[index];
       const key = slot ? slotKey(slot, exercise.exerciseId) : null;
       if (key && !bySlot.has(key)) {
         const sets = countedSets(exercise.sets);
-        if (sets.length) bySlot.set(key, sets);
+        if (sets.length) bySlot.set(key, { sets, at });
       }
-      if (!key || !planSlots.has(key)) unplaced.push(exercise);
+      if (
+        (!key || !planSlots.has(key)) &&
+        !byExercise.has(exercise.exerciseId)
+      ) {
+        const sets = countedSets(exercise.sets);
+        if (sets.length) byExercise.set(exercise.exerciseId, { sets, at });
+      }
     });
-    elsewhere.push({ exercises: unplaced });
-  }
-  const byExercise = lastSetsByExercise(elsewhere);
-  return ({ exerciseId, instanceId }) =>
-    (instanceId ? bySlot.get(slotKey(instanceId, exerciseId)) : undefined) ??
-    byExercise.get(exerciseId);
+  });
+  return ({ exerciseId, instanceId }) => {
+    const own = instanceId
+      ? bySlot.get(slotKey(instanceId, exerciseId))
+      : undefined;
+    const any = byExercise.get(exerciseId);
+    // The newer of the two; the slot's own on the same session.
+    if (own && (!any || own.at <= any.at)) return own.sets;
+    return any?.sets;
+  };
 }
 
 function slotKey(instanceId: string, exerciseId: string): string {
