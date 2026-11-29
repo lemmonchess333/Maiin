@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {
   useState,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -134,7 +135,15 @@ import {
 } from "@/lib/runName";
 import { racePaceWorkFor } from "@/lib/racePace";
 import { isPaceEligible, isVolumeEligible } from "../lib/runStatsEligibility";
-import { runPlanFacts, type RunPlanFacts } from "@/lib/runPlanFacts";
+import {
+  runPlanFacts,
+  runPlanFinished,
+  type RunPlanFacts,
+} from "@/lib/runPlanFacts";
+import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { starterDoneKey } from "@/features/program/starterProgress";
+import { STARTER_STAGES } from "@/features/program/starterPlan";
+import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
 import { startDayKey } from "@/lib/startDay";
 import type { FinishedSession } from "@/lib/anniversaries";
 import AnniversaryGate from "@/components/workout/AnniversaryGate";
@@ -250,6 +259,15 @@ function RetryBanner({
 const WeekPulseView = lazyRetry(() => import("@/components/WeekPulseView"), {
   reloadOnChunkError: false,
 });
+/* A finished plan's weeks and the starter goal's next goals come with a
+   plan's reward only, a few times in a runner's life: loaded then. */
+const PlanWeeksBar = lazyRetry(() => import("@/components/run/PlanWeeksBar"), {
+  reloadOnChunkError: false,
+});
+const StarterNextGoals = lazyRetry(
+  () => import("@/components/run/StarterNextGoals"),
+  { reloadOnChunkError: false }
+);
 const SavedSessionKudos = lazyRetry(
   () => import("@/components/social/SavedSessionKudos"),
   { reloadOnChunkError: false }
@@ -559,6 +577,10 @@ export default function RunSummary() {
     firstOfSport: boolean;
     /** Where its 1K, 5K and 10K placed among the runner's own (Run29). */
     placings: RunPlacing[];
+    /** The plan this run finished, as it stood at the save: its length,
+     *  for the reward's bar of weeks, and whether it was the starter goal,
+     *  whose next goals the reward offers. Null when it finished none. */
+    planFinish: { weeks: number; starter: boolean } | null;
   } | null>(null);
   const atFirstSave = useRef<{
     streak: StreakChange | null;
@@ -882,6 +904,12 @@ export default function RunSummary() {
       goalRace
     ) === true;
   const raceLog = useRacePredictionLog(user?.uid, isGoalRace);
+  /* The starter goal's Done, answered once for Home, Train and here: a
+     next goal taken on the finish of the run that reached it answers it. */
+  const starterDone = useDismissOnce(
+    starterDoneKey(profile?.starterGoal?.startedOn ?? "")
+  );
+  const nextId = useId();
 
   // Pace insight (Pro) — reuse the already-fetched history. The just-saved run
   // is the candidate that can cross the threshold; dedupe it out of the
@@ -1125,6 +1153,23 @@ export default function RunSummary() {
     });
     return historyRead.known ? facts : { day: facts.day, plan: null };
   })();
+  /* Whether this run finished its plan (`runPlanFinished`): the goal race,
+     or the run that reached the starter goal. Then the finish is the
+     plan's reward (rules 29-32), and the post says the plan complete. */
+  const planFinished = runPlanFinished({
+    goalRace: isGoalRace,
+    profile,
+    programState,
+    earlierRunDays:
+      historyRead && historyRead.uid === uid && historyRead.known
+        ? historyRead.runs
+            .filter((run) => run.id !== savedRunId)
+            .map((run) => run.day)
+        : null,
+    runDay: pendingWeekRun?.date ?? localDateString(),
+    counts: !(pendingWeekRun?.isInvalid ?? false),
+  });
+
   /* The planned day this run counted for, by its session's name. */
   const plannedDayName = (() => {
     const day = planFacts.day;
@@ -1159,6 +1204,20 @@ export default function RunSummary() {
     : null;
   const finishReward =
     finishRegistered?.register === "reward" ? finishRegistered : null;
+  /* A finished plan (rules 29-32): the reward opens on the drawn runner,
+     as the mockup the owner approved has it, with the plan's weeks under
+     its sentence; the route moves under the first screen. */
+  const finishPlan = finishReward?.moment.kind === "planComplete";
+  const planReward = finishPlan ? (finishFacts?.planFinish ?? null) : null;
+  const routeBand = points.length > 1 && !finishPlan;
+  /* Today's predicted 5K for the starter's next goals, from a confirmed
+     benchmark only, as the race predictions read it; none, and the 5K
+     keeps its line. */
+  const fitness = profile?.runFitness;
+  const fiveKToday =
+    planReward?.starter && fitness && !fitness.pendingConfirmation
+      ? (predictedRaceTimesFromFitness(fitness)?.["5k"] ?? null)
+      : null;
   const finishLineContext: RewardLineContext = {
     sport: "run",
     distanceUnit: unit,
@@ -1533,6 +1592,7 @@ export default function RunSummary() {
             ? earlierRunHistory(historyRead.runs, saveRunId)
             : null,
         plan: planFacts.plan,
+        planFinished,
       };
       const completion = completeRun({
         uid: user.uid,
@@ -1671,6 +1731,14 @@ export default function RunSummary() {
           historyRead && historyRead.uid === user.uid && historyRead.known
             ? runPlacings(placedRun, historyRead.runs)
             : [],
+        /* A race plan's length, or the starter goal's stages. */
+        planFinish: planFinished
+          ? isGoalRace
+            ? programState?.runPlan?.totalWeeks
+              ? { weeks: programState.runPlan.totalWeeks, starter: false }
+              : null
+            : { weeks: STARTER_STAGES, starter: true }
+          : null,
       });
       setAnniversaryRun({
         id: saveRunId,
@@ -1838,7 +1906,7 @@ export default function RunSummary() {
       <div
         className={cn(
           "px-4",
-          isInvalid || points.length < 2 ? "pt-4" : "absolute z-20 pt-3"
+          isInvalid || !routeBand ? "pt-4" : "absolute z-20 pt-3"
         )}
       >
         <IconButton
@@ -1909,7 +1977,7 @@ export default function RunSummary() {
                 tone={finishReward?.tone ?? null}
                 confetti={finishReward?.confetti ?? false}
                 band={
-                  points.length > 1 ? (
+                  routeBand ? (
                     <div
                       data-finish-band
                       className="absolute inset-y-0 -inset-x-4 overflow-hidden"
@@ -1927,7 +1995,7 @@ export default function RunSummary() {
                   ) : undefined
                 }
                 picture={
-                  points.length > 1 ? undefined : (
+                  routeBand ? undefined : (
                     <FinishFigure
                       src={runPoseUrl(
                         runPoseFor(
@@ -1938,6 +2006,9 @@ export default function RunSummary() {
                             : undefined
                         )
                       )}
+                      // The plan's reward draws its runner at the mockup's
+                      // 220 px, so its weeks and next goals fit under it.
+                      className={finishPlan ? "max-h-[13.75rem]" : undefined}
                     />
                   )
                 }
@@ -1954,12 +2025,67 @@ export default function RunSummary() {
                   (paceVerdict?.speaks ? paceVerdict.line : null)
                 }
                 lineTone={weekLine ? "running" : null}
+                compactObject={finishPlan}
                 lineIcon={
                   finishReward?.tone === "achievement" ? "trophy" : null
                 }
               />
+              {planReward && (
+                <div className="mt-5 min-h-8 w-full">
+                  <OptionalSummaryBoundary>
+                    <Suspense fallback={null}>
+                      <PlanWeeksBar
+                        weeks={planReward.weeks}
+                        unit={planReward.starter ? "stage" : "week"}
+                      />
+                    </Suspense>
+                  </OptionalSummaryBoundary>
+                </div>
+              )}
+              {/* The starter goal reached: what comes next, on the spot, the
+                  same goals Home's and Train's Done card offers (owner, 29
+                  November 2026). Taking one answers that card too; Done here
+                  does not, so the card still asks on Home. */}
+              {planReward?.starter && profile?.starterGoal?.startedOn && (
+                <section
+                  aria-labelledby={nextId}
+                  className="mt-6 w-full space-y-2 text-left"
+                >
+                  <SectionHeading id={nextId} size="compact" className="px-1">
+                    What’s next
+                  </SectionHeading>
+                  <OptionalSummaryBoundary>
+                    <Suspense fallback={null}>
+                      <StarterNextGoals
+                        labelledBy={nextId}
+                        fiveKSeconds={fiveKToday}
+                        onSelect={(path) => {
+                          starterDone.dismiss();
+                          navigate(path);
+                        }}
+                      />
+                    </Suspense>
+                  </OptionalSummaryBoundary>
+                </section>
+              )}
             </div>
           </div>
+
+          {/* The plan's reward stands on the runner, as a lift's reward on
+              its lift: the run's route comes under it. */}
+          {finishPlan && points.length > 1 && (
+            <div className="mx-4 mt-6 h-56 overflow-hidden rounded-2xl">
+              <RunMap
+                points={points}
+                currentPoint={null}
+                interactive={true}
+                distanceMarkers={true}
+                markerUnit={unit}
+                height="h-full"
+                darkMode={darkTheme}
+              />
+            </div>
+          )}
 
           {/* Below the first screen: the week, the run's numbers, its
               splits and climb, and what the runner adds to it. */}
