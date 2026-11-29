@@ -366,7 +366,7 @@ export default function RunPlanSettings({
       // Eng1 call 4: a race set up here starts with the leg trim on, as
       // setup's does, and the switch turns it off. A race already running
       // keeps its answer, and one set up before the question existed was
-      // never asked, so it reads as no (Lift4 STATUS 2026-10-06).
+      // never asked, so it reads as no (Lift4's October STATUS).
       raceLegTrim: profile.raceLegTrim ?? profile.runMode !== "race_prep",
     }),
     [profile, savedRollingGoal]
