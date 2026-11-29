@@ -1370,7 +1370,11 @@ reduced-motion` always gets the settled static state — no entrance, no
   hexagon, accent tinting, and reduced-motion handling. A first use is not
   an empty state (DS4, §0 rule 11): it leads with the first action and draws
   the goal at full size, so a new account's screens do not all end in the
-  same hexagon (8 of 27 captured screens did, before DS4).
+  same hexagon (8 of 27 captured screens did, before DS4). Progress before
+  the first session draws three of its own cards empty, tilted back and
+  landing one after another over the words and the button
+  (`ProgressDayOne`, owner, 29 November 2026): a picture of what fills,
+  built from the tokens, still under Reduce Motion.
 
 ### 14i. Button variants (canonical CTA mapping)
 

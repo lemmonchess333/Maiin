@@ -160,6 +160,39 @@ efforts; only production shows how long the real trigger takes.
       finish: no segment rows until it syncs, then they come as on a
       connection.
 
+## The run finish's moments (owner, 29 November 2026; #3661, #3664, #3668)
+
+The run finish draws its route in over a second, shaded within coral by
+pace (`RunMap` `drawIn`, `routeDrawIn.ts`: an SVG over the map uncovered
+by one stroke-dashoffset animation, then the map's own line); names a
+planned day's session and says "You finished week 3 of 10." when a run
+finishes its race plan's week (`runPlanFacts`); and opens as the plan's
+reward, with confetti, the weeks filled and the starter goal's next
+goals, on the run that reaches the starter goal or the goal race
+(`runPlanFinished`). The unit tests drive each on jsdom and the captures
+were WebKitGTK; only a phone shows the animation's cost and its seam.
+
+- [ ] **The route draws in smoothly, and hands over without a seam.** On an
+      iPhone, finish an outdoor run of a few kilometres. Passing: the line
+      runs from the start dot to the finish in about a second at an even
+      speed, each kilometre's marker pops as the line reaches it, nothing
+      drops frames, and at the end the line does not flicker, thicken or
+      move as the map's own line replaces it. Pan the map while it draws:
+      the whole route and every marker show at once. With Reduce Motion
+      on, the route is simply there.
+- [ ] **A planned run's week.** On a race plan, run the week's last planned
+      run (any session type) and save on a connection. Passing: the
+      headline names the planned session, "You finished week N of M." sits
+      under the distance with its figure in coral, and the run's post on
+      the feed carries "Week N of M done".
+- [ ] **The plan's reward.** Reach the starter goal with a run (or run the
+      goal race). Passing: after Save, confetti, the drawn runner, "You
+      finished the last week of your plan.", every stage (or week) filled,
+      and, for the starter goal, What's next with the three goals, the 5K
+      with "About m:ss today." when a benchmark is set. Tap Done: Home
+      still shows the Done card; tap a goal instead: Run plan opens with it
+      chosen and the card is gone from Home and Train.
+
 ## A cropped run, and only runs imported (training audit fixes, 2026-11-28)
 
 Cropping a run on its page recomputes everything read from its track: its
@@ -1868,6 +1901,26 @@ the resume in jsdom. WKWebView's own resume events need a device.
       the background from Wednesday to Thursday. On Thursday's return the
       session shows as skipped, under the "Race week" banner ("No lifting
       in the two days before your race…").
+
+## Progress on day one, drawn from its own cards (owner, 2026-11-29)
+
+Affects: Progress before the first session (`ProgressDayOne`, the
+`dayone-*` rules in `animations.css`). Three of the page's own cards,
+empty and tilted back, land one after another on the plain page and
+then fill, rise and draw. The unit tests pin the words, the button,
+the drawing and the Reduce Motion gate; the captures were WebKitGTK on a
+desktop at 390 and 320 px and at double text. The 3D tilt and the frame
+rate in WKWebView are for a phone.
+
+- [ ] **The picture.** Sign up a new account on a TestFlight build and
+      open Progress. Passing: the three cards stand tilted back with their
+      lit edges in dark and their shadows in light, the words and Start a
+      workout under them as before, nothing past the screen's edge.
+- [ ] **The entrance.** Passing: each card lands about 0.4 s after the
+      last, then its bars fill, its weeks rise or its line draws; no
+      stutter.
+- [ ] **Reduce Motion.** With Reduce Motion on, open Progress on the same
+      account. Passing: the picture is there whole from the first frame.
 
 ## The polish round on a phone (Pol1, 2026-10-11)
 
