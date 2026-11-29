@@ -29,4 +29,9 @@ while IFS= read -r -d '' frame; do
   copied=$((copied + 1))
 done < <(find "$logs" -type f -name '[0-9][0-9]-*.png' -print0)
 echo "$name: $copied frames, Maestro exit $status"
+if [ "$status" -ne 0 ]; then
+  # What the step that failed was waiting for, without opening the files.
+  log=$(find "$logs" -name 'maestro.log' | head -n 1)
+  [ -n "$log" ] && tail -n 60 "$log"
+fi
 exit "$status"

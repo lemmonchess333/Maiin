@@ -259,7 +259,37 @@ describe("the workflow", () => {
   it("holds no secret and signs nothing", () => {
     expect(workflow).not.toContain("secrets.");
     expect(workflow).toContain("CODE_SIGNING_ALLOWED=NO");
-    expect(workflow).toContain("permissions:\n  contents: read");
+  });
+
+  it("keeps its token off the disk until it pushes the ios-screens branch", () => {
+    /* The token can write the repository. npm's install scripts, Maestro
+       and the app's own build all run first, so the checkout must not
+       leave it in .git/config, and only the step that pushes reads it. */
+    expect(workflow).toContain("permissions:\n  contents: write");
+    expect(workflow).toMatch(
+      /uses: actions\/checkout@\S+ # v\S+\n\s+with:\n\s+persist-credentials: false/
+    );
+    const uses = workflow.match(/\$\{\{ github\.token \}\}/g) ?? [];
+    expect(uses).toHaveLength(1);
+    const step = workflow.slice(
+      workflow.indexOf("- name: Publish to the ios-screens branch"),
+      workflow.indexOf("- name: Summary")
+    );
+    expect(step).toContain("GH_TOKEN: ${{ github.token }}");
+    expect(step).toContain("HEAD:refs/heads/ios-screens");
+    expect(step).toContain("git init");
+  });
+
+  it("builds the native app only when something it reads changed", () => {
+    expect(workflow).toContain(
+      "hashFiles('ios/**', 'package-lock.json', 'capacitor.config.ts', 'patches/**')"
+    );
+    const restore = workflow.indexOf("- name: Restore the native build");
+    for (const writer of [
+      "npx cap sync ios",
+      "GoogleService-Info.plist <<",
+    ])
+      expect(workflow.indexOf(writer)).toBeGreaterThan(restore);
   });
 });
 
