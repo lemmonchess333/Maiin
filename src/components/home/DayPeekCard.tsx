@@ -321,7 +321,7 @@ export default function DayPeekCard({
   /* A day before today says what happened, not how to do it (owner's
      recording, 29 November 2026): its run's dose, feel and "Why this run"
      and its lift's reason are for a session ahead, and a session it held
-     that was not done says "Not done", as Your plan does (#3624). */
+     that was not done says "Not done", as Your plan does. */
   const pastDay = dateKey < todayKey;
   const skippedHere = day?.skippedHere ?? [];
   const restsForRace = !!day && day.rest === "race";
