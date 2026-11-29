@@ -32,6 +32,10 @@ name: iOS screens
 # the emulators.
 
 on:
+  # BRING-UP ONLY, removed before review: a workflow never seen on the
+  # default branch cannot be dispatched until it has run once.
+  push:
+    branches: ["claude/ios-sim-screens"]
   workflow_dispatch:
     inputs:
       flows:
