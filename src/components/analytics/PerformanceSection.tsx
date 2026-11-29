@@ -202,6 +202,10 @@ export default function PerformanceSection({
         currentWeek.signals,
         leadEvidence(currentWeek, plan, new Date())
       );
+  const takeMore = takeMoreLine(
+    establishing ? null : verb.state,
+    currentWeek.signals
+  );
   const { measures } = performanceWeekBreakdown(currentWeek, {
     distanceUnit,
     liftUnit,
@@ -246,13 +250,16 @@ export default function PerformanceSection({
             <p className="text-sm text-muted-foreground">{line}</p>
           </div>
           <LoadAgainstUsual measures={measures} />
-          {/* Whether you can take more (Q10), in the engine's own terms. */}
-          <p
-            className="text-sm font-semibold text-foreground"
-            data-take-more=""
-          >
-            {takeMoreLine(establishing ? null : verb.state)}
-          </p>
+          {/* Whether you can take more (Q10), in the engine's own terms;
+              nothing, when the window holds nothing. */}
+          {takeMore && (
+            <p
+              className="text-sm font-semibold text-foreground"
+              data-take-more=""
+            >
+              {takeMore}
+            </p>
+          )}
         </Card>
       </ArrivalFade>
 

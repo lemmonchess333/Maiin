@@ -314,7 +314,6 @@ function PageLoader() {
   );
 }
 
-
 /* ================================
    ROUTES
 ================================ */
@@ -914,6 +913,17 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <RunSession />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* An exercise opened from Train: its page, with
+                              Train's tab lit and the engine kept, so Back
+                              finds the plan on screen. */}
+                          <Route
+                            path="/program/exercise/:name"
+                            element={
+                              <RouteErrorBoundary>
+                                <ExerciseHistory />
                               </RouteErrorBoundary>
                             }
                           />

@@ -1,11 +1,27 @@
 import { Toaster } from "sonner";
 import { TOAST_DURATION_MS } from "@/lib/toastDurations";
+import { SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
+import { useSheetClearance } from "@/hooks/useSheetClearance";
 
 /** Clears the bottom tab bar (~64px) plus a small gap, so a toast never
  *  sits on the bar or takes its taps. */
 const ABOVE_TAB_BAR = "calc(env(safe-area-inset-bottom, 0px) + 80px)";
 
+/** While a bottom sheet is open, its top edge plus the same 8px gap
+ *  (`useSheetClearance`), so a toast stands over the dimmed page and never
+ *  on the sheet's buttons (owner's recording, 29 November 2026: "Logged
+ *  Heavy cream · Undo" sat over the meal sheet's Delete). Held under the
+ *  status bar by a one-line toast's height (64px) and the gap, so on a
+ *  sheet near the screen's full height it covers at most the sheet's
+ *  handle, never its action row. */
+const ABOVE_SHEET = `min(calc(var(${SHEET_CLEARANCE_VAR}, 0px) + 8px), calc(100dvh - env(safe-area-inset-top, 0px) - 72px))`;
+
+/** The higher of the two: the tab bar with no sheet open, the sheet's
+ *  top edge with one. */
+const TOAST_BOTTOM = `max(${ABOVE_TAB_BAR}, ${ABOVE_SHEET})`;
+
 export function ToastProvider() {
+  useSheetClearance();
   return (
     <>
       <style>{`
@@ -98,6 +114,15 @@ export function ToastProvider() {
           height: 44px !important;
           transform: translateY(-50%) !important;
         }
+        /* A toast takes its own taps. An open sheet is modal: the page
+           under it takes no pointer (body pointer-events: none), and a
+           toast, a child of the page, inherited that, so a tap on its
+           Undo went through to whatever lay under it, the meal sheet's
+           Delete in the owner's recording (29 November 2026). sonner's
+           own rule still leaves a hidden toast untappable. */
+        [data-sonner-toast]:not([data-visible="false"]) {
+          pointer-events: auto !important;
+        }
         /* Status icons keep their semantic colour. */
         [data-sonner-toast][data-type="success"] [data-icon] svg {
           color: var(--ds-success) !important;
@@ -148,13 +173,13 @@ export function ToastProvider() {
         // margin: on a 393px phone every toast was 233px wide, its title
         // wrapping and its action pushed onto a line of its own. The sides
         // keep sonner's own margins (16px on a phone, 24px wider).
-        offset={{ bottom: ABOVE_TAB_BAR }}
+        offset={{ bottom: TOAST_BOTTOM }}
         // CRITICAL: sonner only applies `offset` on viewports ≥600px; phones
         // use `mobileOffset`, which DEFAULTS TO 16px. Without this mirror,
         // every toast on a phone rendered on top of the bottom tab bar and
         // intercepted its taps — an infinite-duration toast (the old SW
         // update prompt) made the whole nav permanently untappable on iOS.
-        mobileOffset={{ bottom: ABOVE_TAB_BAR }}
+        mobileOffset={{ bottom: TOAST_BOTTOM }}
         aria-live="polite"
         // The shortest life a toast gets. Errors and toasts with an action
         // stay longer, set per toast by `@/lib/toast` (sonner has no
