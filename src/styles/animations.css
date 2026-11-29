@@ -43,6 +43,27 @@
   }
 }
 
+/* ─── A WEEK'S SEGMENT FILLS IN (a lift's finish, `WeekSegment`) ──
+   The session just saved fills its day's track from the left, once.
+   Transform only (§14h), and no glow (DS11 call 3). Only when motion is
+   welcome: under Reduce Motion the segment is drawn filled (the reset
+   below shortens a duration but keeps a delay, so the fill would sit
+   empty for its delay first). */
+@keyframes ds-segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-segment-fill {
+    transform-origin: left;
+    animation: ds-segment-fill 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+  }
+}
+
 /* ─── DAY ONE ON PROGRESS (ProgressDayOne) ────────────────────
    Progress before the first session draws three of its own cards,
    empty and tilted back, on the flat page with no light behind them

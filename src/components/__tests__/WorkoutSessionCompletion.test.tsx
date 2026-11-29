@@ -7,7 +7,6 @@ import {
   releaseAllReads,
   resumeReads,
 } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 /* The saved screen's reminder offer reads providers this file does not
    mount; it shows on a saved screen with no share, as a workout found on
    the server on reopening has. ReminderOffer's own tests cover it. */
