@@ -15,7 +15,8 @@ export function ToastProvider() {
            grey line holds AA with no blur at all, over the worst thing
            that can pass behind, with a margin: 94% on light over black
            (4.77:1; at 92% it was 4.56:1, at 90% 4.35:1) and 90% on dark
-           over white (5.28:1; at 85% it was 4.42:1), the fills the
+           over white (6.78:1 since the dark grey rose to 73% on 28 November
+           2026; it was 5.28:1, and 4.42:1 at 85%), the fills the
            workout's docked cards use. On
            dark the edge is the card's lit edge, a hairline of light along
            the top and a faint outline, in place of the grey border. The

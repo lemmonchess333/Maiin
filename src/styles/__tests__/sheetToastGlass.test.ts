@@ -97,17 +97,21 @@ describe("a toast is glass that reads with no blur at all", () => {
     ).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("records why the fills are not lower: 90% and 85% miss AA", () => {
+  it("records why the fills are not lower: 90% on light and 75% on dark miss AA", () => {
     expect(
       contrast(
         hslToken("light", "muted-foreground"),
         over(hslToken("light", "card"), 0.9, BLACK)
       )
     ).toBeLessThan(4.5);
+    /* Dark was 85% (4.42:1) until the dark grey rose to 73% on 28
+       November 2026; the grey now holds AA down to 80%. The dark fill
+       stays at 90%, the workout's docked cards' fill, where the rest ring
+       sits on its 3:1 floor at 88% (components.css). */
     expect(
       contrast(
         hslToken("dark", "muted-foreground"),
-        over(hslToken("dark", "card"), 0.85, WHITE)
+        over(hslToken("dark", "card"), 0.75, WHITE)
       )
     ).toBeLessThan(4.5);
   });
