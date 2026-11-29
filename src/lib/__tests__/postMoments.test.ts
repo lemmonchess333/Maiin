@@ -463,6 +463,21 @@ describe("liftPostMoments and runPostMoments", () => {
       { kind: "fastestEffort", meters: 5000, seconds: 1490 },
       { kind: "planWeek", week: 3, weeks: 10 },
     ]);
+    // A run that finished the plan says the plan complete, in its last
+    // week's place, ahead of everything else.
+    expect(
+      runPostMoments(
+        { distance: 5000, bestEfforts: [{ distance: 5000, time: 1490 }] },
+        {
+          history: history({ fastestSeconds: { 5000: 1500 } }),
+          plan: { ...plan, week: 10 },
+          planFinished: true,
+        }
+      )
+    ).toEqual([
+      { kind: "planComplete" },
+      { kind: "fastestEffort", meters: 5000, seconds: 1490 },
+    ]);
     // A run that left the week's plan unfinished says nothing of it.
     expect(
       runPostMoments(

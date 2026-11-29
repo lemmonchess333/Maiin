@@ -45,7 +45,6 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
-import EmptyState from "@/components/ui/EmptyState";
 import ChartEntranceScope from "@/components/ui/ChartEntranceScope";
 import PeriodSummaryCard, {
   type SummaryFigure,
@@ -100,6 +99,7 @@ import {
 import FoodAverages from "@/components/analytics/FoodAverages";
 import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
+import ProgressDayOne from "@/components/analytics/ProgressDayOne";
 import AnalyticsGoDeeper, {
   AnalyticsBackRow,
   type AnalyticsPage,
@@ -111,7 +111,7 @@ import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
-import { Footprints, Trophy, UtensilsCrossed, LineChart } from "lucide-react";
+import { Footprints, Trophy, UtensilsCrossed } from "lucide-react";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import {
   Skeleton,
@@ -1509,21 +1509,10 @@ export default function History() {
               !dataLoading &&
               isAnalyticsColdStart && (
                 <ArrivalFade {...overviewArrival}>
-                  <EmptyState
-                    icon={LineChart}
-                    /* Day one is a starting line (DS4 words rules): the
-                       first step, and what fills. The rules' rewrite of
-                       "No analytics yet". */
-                    headline="Your first week starts here"
-                    sub="Finish your first workout and this page draws your sessions, kg lifted and km run."
-                    /* The screen's one filled button is neutral, as Home's
-                       and Train's Start are (§14m rule 12). */
-                    action={{
-                      label: "Start a workout",
-                      href: "/program",
-                      variant: "neutral",
-                    }}
-                  />
+                  {/* Three of the page's own cards, empty, over the
+                      words and the button the card has always had
+                      (owner, 29 November 2026). */}
+                  <ProgressDayOne />
                 </ArrivalFade>
               )}
 
