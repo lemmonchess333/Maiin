@@ -205,11 +205,12 @@
   box-shadow: var(--ds-shadow-card);
 }
 
-/* A secondary card's plane (DESIGN_GUIDE §14s rule 1): the card's step
-   and a hairline round it, with no lift in either theme, and on dark no
-   lit top edge: that is the hero's alone (owner, 28 November 2026). One
-   token, `--ds-shadow-flat`, drawn through Tailwind's shadow variable so
-   a focus ring on the same element is drawn with it. */
+/* A secondary card's surface (DESIGN_GUIDE §14s). The name is from the
+   flat sweep of 24 to 28 November 2026; since the owner's call of 29
+   November it draws the raised card, the lift on light and the lit edge
+   on dark, the same as `card-shadow`. One token, `--ds-shadow-flat`,
+   drawn through Tailwind's shadow variable so a focus ring on the same
+   element is drawn with it. */
 @utility surface-flat {
   @apply shadow-[var(--ds-shadow-flat)];
 }
