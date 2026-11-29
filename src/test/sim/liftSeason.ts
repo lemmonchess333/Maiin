@@ -50,7 +50,7 @@ import { liftWorkoutExercises, liftWorkoutId } from "@/lib/liftCompletion";
 import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
-import { layOutWeek } from "@/lib/layOutWeek";
+import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { ClaimState } from "@/lib/scheduledRunCompletion";
 import {
@@ -76,7 +76,6 @@ import {
   type LoadGrid,
 } from "@/features/program/loadSteps";
 import { migrateProgramState } from "@/features/program/migrations";
-import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { easeBackIn } from "@/features/program/programEngine";
 import {
   normalizeProgramState,
@@ -1249,7 +1248,8 @@ export function simulateLiftSeason(
         const lift = card.lift;
         if (lift && lift.status === "planned" && lift.index !== null) {
           offered++;
-          const train = nextUpIndex(state);
+          // Train's today, by the week's own rule (Eng1 call 3).
+          const train = nextPlanLiftIndex(state, profile, date, saved);
           if (lift.index !== train)
             fail(
               "home-train",
@@ -1295,7 +1295,7 @@ export function simulateLiftSeason(
           !(lift && lift.status === "planned") &&
           lifter.chance(elsewhere)
         ) {
-          const index = nextUpIndex(state);
+          const index = nextPlanLiftIndex(state, profile, date, saved);
           if (index >= 0) {
             const result = runSession(state, index, date, card.restContext);
             state = result.state;

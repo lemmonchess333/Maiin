@@ -139,6 +139,9 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      medium-long under the hour where no weekday is clear of the weekend,
      so Monday is not one more demanding day after it. */
   "road-100k": ["spike"],
+  /* Eng1 call 3: a leg day that slides onto the long run's eve now gives
+     the day to a lighter lift. The owner's season reorders from week 7,
+     and its Romanian deadlift stall is gone from it. */
   "owner-marathon": [
     "derived-low",
     "easy-nag",
