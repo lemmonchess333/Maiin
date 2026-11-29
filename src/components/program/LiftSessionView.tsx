@@ -94,7 +94,10 @@ import {
 import SortableExerciseRow from "@/components/SortableExerciseRow";
 import IconButton from "@/components/ui/IconButton";
 import ExercisePicker from "@/components/program/ExercisePicker";
-import { lastSetsBySlot } from "@/features/program/lastSets";
+import {
+  lastSetsByExercise,
+  lastSetsBySlot,
+} from "@/features/program/lastSets";
 import type { LiftSession } from "@/features/program/useLiftSession";
 import type { ProgramEngine } from "@/features/program/useProgramEngine";
 import { trainExercisePath } from "@/lib/sessionPages";
@@ -356,10 +359,13 @@ export default function LiftSessionView({
     // the name and category from the catalog rather than trusting a
     // client-supplied exercise object, which is the boundary's security stance.
     // Equivalent because both sides start an added movement UNCALIBRATED at
-    // 3x10x0; that is what separates this from `replaceExercise`.
+    // 3x10x0; that is what separates this from `replaceExercise`. Its
+    // weight starts from the person's last session of it, where there is
+    // one, as an exercise added in a session does (owner, 29 Nov 2026).
     return addExercisesToDayCmd(
       dayIdx,
-      exercises.map((e) => e.id)
+      exercises.map((e) => e.id),
+      lastSetsByExercise(recentWorkouts)
     );
   };
 

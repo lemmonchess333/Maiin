@@ -2146,7 +2146,15 @@ export function generateProgram(
    * weighed as the long run's eve is, at half weight. Absent or empty: a
    * plan with no quality run, and nothing is weighed.
    */
-  qualityRunDays?: readonly number[]
+  qualityRunDays?: readonly number[],
+  /**
+   * A lift's first weight from the person's own saved sets, or null for a
+   * lift they have not done (owner, 29 November 2026): tried before the
+   * profile's guess for every lift the week builds with no history
+   * (`seedStartingLoads`). Built by the caller from the saved workouts
+   * (`lastLoadFor` over `lastSetsByExercise`). Absent: the profile's guess.
+   */
+  fromSets?: (exercise: ProgramExercise, reps: number) => number | null
 ): { splitType: SplitType; workouts: WorkoutDay[] } {
   // 0 lift days → run-only athlete, return empty workouts
   if (weeklyTarget <= 0) {
@@ -2482,6 +2490,7 @@ export function generateProgram(
     {
       building: { kept: existingWorkouts, injuries: limits?.injuries },
       injuries: limits?.injuries,
+      ...(fromSets ? { fromSets } : {}),
     }
   );
   // Lift21: time sets how many lifts a day has, not how many sets each

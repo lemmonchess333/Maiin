@@ -470,6 +470,7 @@ export function seedStartingLoads(
     unloadedOnly = false,
     building,
     injuries = [],
+    fromSets,
   }: {
     /** Seed only lifts at 0 kg: a plan the person already has keeps the
      *  loads it shows, and only a lift with none gets a first guess. */
@@ -482,8 +483,28 @@ export function seedStartingLoads(
      *  (`noneUnderTheBar`). Unset, as for a settings save that keeps the
      *  week, every lift is the person's own. */
     building?: Building;
+    /** A lift's first weight from the person's own saved sets, at the
+     *  reps given (`lastLoadFor` over `lastSetsByExercise`), or null for a
+     *  lift they have not done. Tried before the profile's guess (owner,
+     *  29 November 2026). Passed in, since the rule reads the role table
+     *  this module sits under. */
+    fromSets?: (exercise: ProgramExercise, reps: number) => number | null;
   } = {}
 ): WorkoutDay[] {
+  // The highest rep target each lift is prescribed at anywhere in the
+  // week (a slot's `baseReps`, else its `reps`), for `fromSets`: a lift
+  // held on two days keeps one load, read at its lightest day's reps, so
+  // no slot starts above what the person's own sets support. The heavier
+  // day starts a little light and progresses (owner review, 29 Nov 2026).
+  const topReps = new Map<string, number>();
+  if (fromSets)
+    for (const day of workouts)
+      for (const ex of day.exercises) {
+        if (ex.repUnit === "seconds") continue;
+        const reps = ex.baseReps ?? ex.reps;
+        if (Number.isFinite(reps) && reps > (topReps.get(ex.exerciseId) ?? 0))
+          topReps.set(ex.exerciseId, reps);
+      }
   const seeded = workouts.map((day) => ({
     ...day,
     exercises: day.exercises.map((ex: ProgramExercise) => {
@@ -506,6 +527,23 @@ export function seedStartingLoads(
         if (carriedLoad) return ex; // genuinely calibrated — never touch it
       }
       if (unloadedOnly && (ex.weight ?? 0) > 0) return ex;
+      // The person's own last session of the lift first, at the highest
+      // reps the week asks of it (`topReps`), not the programme's one
+      // anchor: the anchor's guess leans on the table's conservatism (the
+      // note below), and real sets have none to lean on. One load across
+      // the lift's days still, and the scaling never adds load.
+      const own =
+        fromSets?.(
+          ex,
+          topReps.get(ex.exerciseId) ?? repAnchor ?? SEED_REP_ANCHOR
+        ) ?? null;
+      if (own !== null && own > 0)
+        return {
+          ...ex,
+          weight: own,
+          lastSuccessfulWeight: own,
+          lastAttemptedWeight: own,
+        };
       const fromTheBar =
         !ctx &&
         !BODYWEIGHT_IDS.has(ex.exerciseId) &&

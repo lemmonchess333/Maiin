@@ -13,46 +13,73 @@
  * keeps the plan's first weight, and so do a bodyweight lift, which starts
  * from last time in the session itself (`startingSetRows`), and one timed
  * in seconds.
+ *
+ * Since the owner's call of 29 November 2026 it is the rule for every first
+ * weight, not only Add lifting's: a plan built, reset or rebuilt seeds a
+ * lift it has no history for from the person's saved sets before the
+ * profile's guess (`seedStartingLoads`' `fromSets`), and both Adds start an
+ * exercise from them (`addedLiftWeight`). A plan's first weights had been
+ * 41 to 73% of what the person's own sessions showed.
  */
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
 import type { LastSet } from "./lastSets";
-import type { WorkoutDay } from "./programTypes";
+import type { ProgramExercise, WorkoutDay } from "./programTypes";
+import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
 import { followedWeight, sameWeight } from "./sessionSets";
+import { addedExerciseWeight, type StartingLoadContext } from "./startingLoads";
+
+/** Each exercise's sets in its last session (`lastSetsByExercise`). */
+export type LastSetsMap = ReadonlyMap<string, readonly LastSet[]>;
+
+/**
+ * The weight a lift starts at from its last session, for `reps`: the weight
+ * most of its sets were lifted at (`followedWeight`), moved from the fewest
+ * reps done at it to `reps` by `scaleLoadForReps`, which never adds load.
+ * Null for a lift with no last session, a bodyweight lift (which starts
+ * from last time in the session itself, `startingSetRows`) and one timed in
+ * seconds.
+ */
+export function lastLoadFor(
+  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
+  reps: number,
+  lastSets: LastSetsMap,
+  /** The plan's kit (`settings.loadUnit`), for the step a weight rounds to. */
+  unit: LiftUnit = "kg"
+): number | null {
+  if (exercise.repUnit === "seconds") return null;
+  if (isBodyweightExerciseId(exercise.exerciseId)) return null;
+  const sets = lastSets.get(exercise.exerciseId);
+  if (!sets?.length) return null;
+  const followed = followedWeight(sets.map((s) => ({ weight: s.weightKg })));
+  if (followed === null || followed <= 0) return null;
+  // The fewest reps done at that weight: the load it says they can lift
+  // for the plan's reps is the lighter reading.
+  const done = Math.min(
+    ...sets.filter((s) => sameWeight(s.weightKg, followed)).map((s) => s.reps)
+  );
+  const weight = scaleLoadForReps(followed, done, reps, unit);
+  return weight > 0 ? weight : null;
+}
 
 export function withLastLoads(
   workouts: readonly WorkoutDay[],
   /** Each exercise's sets in its last session (`lastSetsByExercise`). */
-  lastSets: ReadonlyMap<string, readonly LastSet[]>,
+  lastSets: LastSetsMap,
   /** The plan's kit (`settings.loadUnit`), for the step a weight rounds to. */
   unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   return workouts.map((day) => ({
     ...day,
     exercises: day.exercises.map((exercise) => {
-      if (exercise.repUnit === "seconds") return exercise;
-      if (isBodyweightExerciseId(exercise.exerciseId)) return exercise;
-      const sets = lastSets.get(exercise.exerciseId);
-      if (!sets?.length) return exercise;
-      const followed = followedWeight(
-        sets.map((s) => ({ weight: s.weightKg }))
-      );
-      if (followed === null || followed <= 0) return exercise;
-      // The fewest reps done at that weight: the load it says they can lift
-      // for the plan's reps is the lighter reading.
-      const reps = Math.min(
-        ...sets
-          .filter((s) => sameWeight(s.weightKg, followed))
-          .map((s) => s.reps)
-      );
-      const weight = scaleLoadForReps(
-        followed,
-        reps,
+      const weight = lastLoadFor(
+        exercise,
         exercise.baseReps ?? exercise.reps,
+        lastSets,
         unit
       );
-      if (weight <= 0) return exercise;
+      if (weight === null) return exercise;
       return {
         ...exercise,
         weight,
@@ -61,4 +88,67 @@ export function withLastLoads(
       };
     }),
   }));
+}
+
+/** The reps every added lift starts at, on Train and in a session, before
+ *  its role's numbers move its load to the role's reps (Lift5). */
+export const ADDED_LIFT_REPS = 10;
+
+/**
+ * The first weight of an exercise added to a day, by Train's Add exercise
+ * and by Add exercise in a session alike (owner, 29 November 2026): the
+ * person's last session of it where they have one (`lastLoadFor`, at the
+ * reps an added lift starts at), else the profile's first guess
+ * (`addedExerciseWeight`). Both then take the role's numbers, which move
+ * the load to the role's reps, so the two Adds give one weight. They
+ * disagreed: Train's took the profile's guess for a lift the person had
+ * just done (an incline bench at 45 kg after 25 kg × 12), and a session's
+ * kept the weight as lifted.
+ */
+export function addedLiftWeight(
+  exerciseId: string,
+  {
+    lastSets,
+    loadContext,
+  }: {
+    lastSets?: LastSetsMap;
+    loadContext?: StartingLoadContext;
+  }
+): number {
+  const repUnit = repUnitForExerciseId(exerciseId);
+  const carried = lastSets
+    ? lastLoadFor(
+        { exerciseId, ...(repUnit !== undefined ? { repUnit } : {}) },
+        ADDED_LIFT_REPS,
+        lastSets,
+        loadContext?.unit ?? "kg"
+      )
+    : null;
+  return carried ?? addedExerciseWeight(exerciseId, loadContext, repUnit);
+}
+
+/**
+ * An added exercise's first weight from its last session alone, moved to
+ * its reps as its role's numbers move it (`scaleLoadForReps` from the reps
+ * an added lift starts at). For an exercise added in a session before last
+ * time was read: once it is, the rows start where `addedLiftWeight` would
+ * have started them. Null with no last session.
+ */
+export function addedLiftWeightFromSets(
+  exercise: Pick<
+    ProgramExercise,
+    "exerciseId" | "repUnit" | "reps" | "baseReps"
+  >,
+  lastSets: LastSetsMap,
+  unit: LiftUnit = "kg"
+): number | null {
+  const atStart = lastLoadFor(exercise, ADDED_LIFT_REPS, lastSets, unit);
+  if (atStart === null) return null;
+  const moved = scaleLoadForReps(
+    atStart,
+    ADDED_LIFT_REPS,
+    exercise.baseReps ?? exercise.reps,
+    unit
+  );
+  return moved > 0 ? moved : null;
 }

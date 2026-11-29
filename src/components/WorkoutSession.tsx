@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
+import { addedLiftWeightFromSets } from "@/features/program/carriedLoads";
 import { accountStartMs, startDayKey } from "@/lib/startDay";
 import AnniversaryGate from "@/components/workout/AnniversaryGate";
 import {
@@ -592,6 +593,11 @@ export default function WorkoutSession({
   const lastSetsById = useRef(
     new Map<string, { weight: number; reps: number }[]>()
   );
+  /** The same last sessions as `LastSet`s, for an added exercise's first
+   *  weight (`addedLiftWeight`, as Train's Add reads them). */
+  const lastSetsByExerciseRef = useRef<ReadonlyMap<string, readonly LastSet[]>>(
+    new Map()
+  );
   /** Last time, once it has been read: each lift's sets in its own slot
    *  (or its exercise's, `lastSetsBySlot`). Null until then. */
   const [history, setHistory] = useState<{
@@ -775,6 +781,7 @@ export default function WorkoutSession({
       const asRows = (sets: readonly LastSet[]) =>
         sets.map(({ weightKg, reps }) => ({ weight: weightKg, reps }));
       const byExercise = lastSetsByExercise(done);
+      lastSetsByExerciseRef.current = byExercise;
       lastSetsById.current = new Map(
         [...byExercise].map(([id, sets]) => [id, asRows(sets)])
       );
@@ -841,9 +848,9 @@ export default function WorkoutSession({
 
   /* The rows waiting to start, started once last time is read: from the
      session as it is now, so an exercise added while the read was out
-     starts from its own last sets too, with the weight it was last lifted
-     at. A row with a set done, or a resumed draft's, holds what is
-     there. */
+     starts from its own last sets too, at the first weight an added
+     exercise takes (`addedLiftWeightFromSets`). A row with a set done, or
+     a resumed draft's, holds what is there. */
   useEffect(() => {
     if (!history || rowsToStart.current.size === 0) return;
     const waiting = new Set(rowsToStart.current);
@@ -856,9 +863,14 @@ export default function WorkoutSession({
       if (!waiting.has(key) || !weightsToFollow.current.has(key)) return ex;
       weightsToFollow.current.delete(key);
       if (!untouched(i)) return ex;
-      const last = lastSetsById.current.get(ex.exerciseId);
-      const weight = last ? followedWeight(last) : null;
-      return weight && weight > 0 ? { ...ex, weight } : ex;
+      // As an exercise added once last time was read starts
+      // (`addedLiftWeight`), so the two Adds give one weight.
+      const weight = addedLiftWeightFromSets(
+        ex,
+        lastSetsByExerciseRef.current,
+        liftUnit
+      );
+      return weight !== null ? { ...ex, weight } : ex;
     });
     const rebuilt = buildInitialSetLogs(followed, liftUnit);
     const byKey = new Map(followed.map((ex, i) => [rowKey(ex, i), ex]));
@@ -2085,16 +2097,15 @@ export default function WorkoutSession({
     // Before last time is read, an added exercise starts from a first
     // guess, and its rows wait to start (`rowsToStart`).
     const known = history !== null;
-    const added = picked.map((exercise) => {
-      const last = known ? lastSetsById.current.get(exercise.id) : undefined;
-      return exerciseAddedToday(exercise.id, {
+    const added = picked.map((exercise) =>
+      exerciseAddedToday(exercise.id, {
         instanceId: generateInstanceId(),
         goal: profile?.primaryGoal,
         experience,
         loadContext,
-        lastWeight: last ? followedWeight(last) : null,
-      });
-    });
+        ...(known ? { lastSets: lastSetsByExerciseRef.current } : {}),
+      })
+    );
     // The warm-up ramp goes to the first loaded lift for each body part,
     // so the rows are built as part of the whole session.
     const rows = buildInitialSetLogs([...day.exercises, ...added], liftUnit)

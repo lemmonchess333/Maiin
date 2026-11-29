@@ -1655,3 +1655,49 @@ describe("buildPlan · a rebuild inside a lighter week", () => {
     expect(legsOf(rebuilt)).toEqual(before);
   });
 });
+
+/* Owner, 29 November 2026: a plan built, reset or rebuilt starts a lift it
+   has no history for from the person's saved sets (`lastSets`), and from
+   the profile only for a lift they have never done. */
+describe("buildPlan · first weights from the person's saved sets", () => {
+  const lastSets = new Map([
+    ["bench-press", [6, 6, 6, 6].map((reps) => ({ weightKg: 82.5, reps }))],
+  ]);
+  const weightOf = (
+    plan: ReturnType<typeof buildPlan>,
+    exerciseId: string
+  ): number[] =>
+    plan.programState.workouts.flatMap((d) =>
+      d.exercises
+        .filter((e) => e.exerciseId === exerciseId)
+        .map((e) => e.weight)
+    );
+
+  it("starts the bench from them, and every other lift as before", () => {
+    const input = makeInput({ bodyweightKg: 82, sex: "male" });
+    const before = buildPlan(input);
+    const after = buildPlan({ ...input, lastSets });
+    expect(weightOf(before, "bench-press").length).toBeGreaterThan(0);
+    for (const w of weightOf(after, "bench-press")) expect(w).toBe(82.5);
+    for (const w of weightOf(before, "bench-press"))
+      expect(w).toBeLessThan(82.5);
+    const others = (plan: ReturnType<typeof buildPlan>) =>
+      plan.programState.workouts.flatMap((d) =>
+        d.exercises
+          .filter((e) => e.exerciseId !== "bench-press")
+          .map((e) => [e.exerciseId, e.weight])
+      );
+    expect(others(after)).toEqual(others(before));
+  });
+
+  it("changes nothing for a new account with no sets", () => {
+    const input = makeInput({ bodyweightKg: 82, sex: "male" });
+    const weights = (plan: ReturnType<typeof buildPlan>) =>
+      plan.programState.workouts.flatMap((d) =>
+        d.exercises.map((e) => [e.exerciseId, e.weight])
+      );
+    expect(weights(buildPlan({ ...input, lastSets: new Map() }))).toEqual(
+      weights(buildPlan(input))
+    );
+  });
+});

@@ -65,6 +65,7 @@ import BaseSectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { logger } from "@/lib/logger";
 import { buildPlan } from "@/features/program/planBuilder";
+import { fetchLastSets } from "@/features/program/savedLastSets";
 import {
   configureLiftPlan,
   liftPlanInput,
@@ -643,6 +644,9 @@ export default function ProgrammeSettings({
     setConfirmRebuild(false);
     setSaving(true);
     try {
+      // A lift the save builds with no history starts from the person's
+      // last session of it (owner, 29 November 2026).
+      const lastSets = await fetchLastSets(profile.uid);
       const plan = buildPlan({
         ...liftPlanInput({
           profile,
@@ -660,6 +664,7 @@ export default function ProgrammeSettings({
           },
           recentLayoff,
           recentRuns,
+          ...(lastSets ? { lastSets } : {}),
         }),
         // Eng1 call 6: the person's answer to the supporting-sets offer.
         ...(updateSets && levelSets ? { updateSupportingSets: true } : {}),

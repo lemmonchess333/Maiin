@@ -67,6 +67,7 @@ import {
   DEFAULT_PROGRAM_SETTINGS,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
+import { lastLoadFor, type LastSetsMap } from "./carriedLoads";
 import {
   addLocalDays,
   localDateString,
@@ -261,6 +262,15 @@ export interface PlanBuilderInput {
   /** Lift18: the lifter's kit is in lb, for a new plan's settings and its
    *  starting loads; a plan the person has keeps the setting it has. */
   loadUnit?: LiftUnit;
+
+  /**
+   * Each exercise's sets in the person's last session of it
+   * (`lastSetsByExercise` over their saved workouts). A lift the plan
+   * builds with no history of its own starts from them before the
+   * profile's guess (owner, 29 November 2026, `lastLoadFor`). Absent for a
+   * caller that has not read the workouts, and empty for a new account.
+   */
+  lastSets?: LastSetsMap;
 
   injuries: string[];
 
@@ -465,6 +475,7 @@ type LiftProgramInput = Pick<
   | "preserveHistory"
   | "rebuildLiftDays"
   | "loadUnit"
+  | "lastSets"
 >;
 
 function buildLiftProgram(
@@ -487,6 +498,18 @@ function buildLiftProgram(
     liftingWeightUnit:
       input.existingState?.settings?.loadUnit ?? input.loadUnit,
   });
+  // A lift built with no history of its own starts from the person's last
+  // session of it (owner, 29 November 2026).
+  const lastSets = input.lastSets;
+  const fromSets = lastSets
+    ? (exercise: ProgramExercise, reps: number) =>
+        lastLoadFor(
+          exercise,
+          reps,
+          lastSets,
+          input.existingState?.settings?.loadUnit ?? input.loadUnit
+        )
+    : undefined;
   const sameDayCount =
     !!existing &&
     existing.length > 0 &&
@@ -529,7 +552,8 @@ function buildLiftProgram(
           weekendHoldsBackToBacks(input.runMode, input.raceGoal),
           // The run plan's own quality days, so the day before one is
           // weighed as the long run's eve is, at half (Pgm9 STATUS).
-          qualityRunDays
+          qualityRunDays,
+          fromSets
         );
 
   // Experience gate (2026-07-28). `generateProgram` gates internally, but that
@@ -711,6 +735,7 @@ function buildLiftProgram(
     {
       unloadedOnly: !loadCtx,
       injuries: input.injuries,
+      ...(fromSets ? { fromSets } : {}),
       // Pgm8 L15, as generateProgram built the week, or this pass would put
       // a lift it started at the bar back under it. The week is fitted, so
       // nothing new is built here. A save that keeps the week builds
