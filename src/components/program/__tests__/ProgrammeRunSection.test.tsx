@@ -2934,3 +2934,76 @@ describe("ProgrammeRunSection — the lighter-week offer (Q11)", () => {
     ).toBeNull();
   });
 });
+
+/* Eng1 call 17 (owner, 28 November 2026): the ease-week nudge shows on
+   every plan with runs. It showed only on race plans, from before plans
+   without a race date existed, so a rolling plan's runner who rated two
+   runs harder than expected was offered nothing. */
+describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
+  const today = localDateString();
+  const weekKey = localWeekKey(parseLocalDate(today));
+  const harder = (id: string, daysAgo: number) => ({
+    id,
+    distance: 6000,
+    duration: 2100,
+    avgPace: 350,
+    elevationGain: 0,
+    calories: 0,
+    activityType: "easy",
+    relativeEffort: "harder",
+    completedAt: addLocalDays(parseLocalDate(today), -daysAgo),
+  });
+  const weekOf = (templateId: string, type: ScheduledRunDay["type"]) =>
+    makeRunDay({
+      id: `runday_${today}_x_${templateId}`,
+      templateId,
+      type,
+      date: today,
+      weekKey,
+    });
+
+  it("offers a plan with no race date an easier week, the long run kept", async () => {
+    window.localStorage.clear();
+    mockRecentRuns = [harder("a", 1), harder("b", 3)] as never;
+    const props = commonProps();
+    const profile = makeProfile({ runMode: "freeform", raceGoal: undefined });
+    renderWith(
+      <ProgrammeRunSection
+        {...props}
+        profile={profile}
+        runsTarget={3}
+        programState={makeProgramState([weekOf("long_12k", "long")], {
+          runPlan: {
+            mode: "rolling",
+            rollingGoal: "build_10k",
+            currentWeek: 4,
+            blockInputs: {
+              startingPoint: null,
+              runsPaceSPerKm: null,
+              heldLongKm: 12,
+            },
+          },
+        })}
+      />
+    );
+    expect(screen.getByText("Take this week easier?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review easier week" }));
+    expect(await screen.findByText("Long 10K")).toBeInTheDocument();
+    expect(screen.queryByText(/Your race date stays put/)).toBeNull();
+  });
+
+  it("stays quiet for free running, which has no plan to ease", () => {
+    window.localStorage.clear();
+    mockRecentRuns = [harder("a", 1), harder("b", 3)] as never;
+    const props = commonProps();
+    renderWith(
+      <ProgrammeRunSection
+        {...props}
+        profile={makeProfile({ runMode: "freeform", raceGoal: undefined })}
+        runsTarget={0}
+        programState={makeProgramState([], { runPlan: undefined })}
+      />
+    );
+    expect(screen.queryByText("Take this week easier?")).toBeNull();
+  });
+});
