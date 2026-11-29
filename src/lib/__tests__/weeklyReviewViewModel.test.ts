@@ -745,33 +745,35 @@ describe("the week before", () => {
     { date: "2026-06-22", tonnageKg: 2000 },
     { date: "2026-06-24", tonnageKg: 2000 },
   ];
+  /** The week before this one (Monday 15 June) and its sessions. */
+  const before = (sessions: number) => ({ weekKey: "2026-06-15", sessions });
   const review = (overrides: Partial<WeeklyReviewData>) =>
     buildWeeklyReview(base({ workouts: twoLifts, ...overrides }));
 
   it("says how many more sessions the week had than the one before", () => {
     expect(
-      review({ weekBeforeSessions: 0 })?.training?.moreThanWeekBefore
+      review({ weekBefore: before(0) })?.training?.moreThanWeekBefore
     ).toBe(2);
     expect(
-      review({ weekBeforeSessions: 1 })?.training?.moreThanWeekBefore
+      review({ weekBefore: before(1) })?.training?.moreThanWeekBefore
     ).toBe(1);
   });
 
   it("says a level week is level", () => {
     expect(
-      review({ weekBeforeSessions: 2 })?.training?.moreThanWeekBefore
+      review({ weekBefore: before(2) })?.training?.moreThanWeekBefore
     ).toBe(0);
   });
 
   it("says nothing of a week down", () => {
     expect(
-      review({ weekBeforeSessions: 5 })?.training?.moreThanWeekBefore
+      review({ weekBefore: before(5) })?.training?.moreThanWeekBefore
     ).toBeNull();
   });
 
   it("says nothing when the week before could not be read", () => {
     expect(
-      review({ weekBeforeSessions: null })?.training?.moreThanWeekBefore
+      review({ weekBefore: null })?.training?.moreThanWeekBefore
     ).toBeNull();
     expect(review({})?.training?.moreThanWeekBefore).toBeNull();
   });
@@ -779,17 +781,17 @@ describe("the week before", () => {
   it("sets a week only against a full week the account had", () => {
     // The account's first days: there is no week before.
     expect(
-      review({ startKey: "2026-06-24", weekBeforeSessions: 0 })?.training
+      review({ startKey: "2026-06-24", weekBefore: before(0) })?.training
         ?.moreThanWeekBefore
     ).toBeNull();
     // Begun inside the week before: its first days were not a week.
     expect(
-      review({ startKey: "2026-06-17", weekBeforeSessions: 0 })?.training
+      review({ startKey: "2026-06-17", weekBefore: before(0) })?.training
         ?.moreThanWeekBefore
     ).toBeNull();
     // Begun on its Monday: a whole week, and the week is up on it.
     expect(
-      review({ startKey: "2026-06-15", weekBeforeSessions: 0 })?.training
+      review({ startKey: "2026-06-15", weekBefore: before(0) })?.training
         ?.moreThanWeekBefore
     ).toBe(2);
   });

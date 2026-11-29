@@ -513,7 +513,10 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
           days,
-          weekBeforeSessions: weekBefore.lifts.done + weekBefore.runs.done,
+          weekBefore: {
+            weekKey: beforeKey,
+            sessions: weekBefore.lifts.done + weekBefore.runs.done,
+          },
           startKey,
           /* Resolved through the SAME precedence the PI's adherence
              scoring uses (adaptiveTarget's snapshot resolver, the pinned

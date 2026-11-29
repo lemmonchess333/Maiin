@@ -42,7 +42,6 @@ import { computeDataConfidence } from "@/lib/dataConfidence";
 import { hasFoodLogged, isFoodDay } from "@/lib/foodDay";
 import type { TrainingWeek, WeekDayTrained } from "@/lib/trainingWeek";
 import { parseLocalDate, localDateString } from "@/lib/dateHelpers";
-import { weekKeyMinusN } from "@/lib/performanceEngine";
 
 /* ── Week bounds ──────────────────────────────────────────────── */
 
@@ -140,9 +139,10 @@ export interface WeeklyReviewData {
   /** The reviewed week day by day, as its counts read it
    *  (`weekDaysTrained`), for the recap's picture of its seven days. */
   days?: readonly WeekDayTrained[];
-  /** The sessions the week before counted (`trainingWeek`, lifts and runs
-   *  done); null when it could not be read. */
-  weekBeforeSessions?: number | null;
+  /** The week before: its Monday, by the review's own week arithmetic
+   *  (the data layer's), and the sessions it counted (`trainingWeek`,
+   *  lifts and runs done). Null when it could not be read. */
+  weekBefore?: { weekKey: string; sessions: number } | null;
   /** The day the account began ("yyyy-MM-dd"): a week it began inside
    *  is reviewed from that day (startDay.ts). */
   startKey?: string | null;
@@ -483,11 +483,13 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
      before: a plan builds and eases its kilometres on purpose, so "more"
      would grade the plan's shape, not what you did. */
   const sessions = week.lifts.done + week.runs.done;
-  const beforeKey = weekKeyMinusN(weekKey, 1);
+  const weekBefore = data.weekBefore ?? null;
   const before =
-    firstDays || (data.startKey && data.startKey > beforeKey)
+    !weekBefore ||
+    firstDays ||
+    (data.startKey && data.startKey > weekBefore.weekKey)
       ? null
-      : (data.weekBeforeSessions ?? null);
+      : weekBefore.sessions;
   const moreThanWeekBefore =
     before !== null && sessions >= before ? sessions - before : null;
   const training =
