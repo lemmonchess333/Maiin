@@ -96,8 +96,8 @@ describe("PlanShapeStrip", () => {
       heightOf(week(n)?.querySelector('[data-sport="run"]'));
     const lift = (n: number) =>
       heightOf(week(n)?.querySelector('[data-sport="lift"]'));
-    expect(run(16) + lift(16)).toBeCloseTo(32 - 8);
-    expect(run(4) + lift(4)).toBeCloseTo((32 - 8) / 2);
+    expect(run(16) + lift(16)).toBeCloseTo(48 - 8);
+    expect(run(4) + lift(4)).toBeCloseTo((48 - 8) / 2);
     expect(lift(1)).toBeCloseTo(run(1));
   });
 
@@ -113,9 +113,9 @@ describe("PlanShapeStrip", () => {
     expect(container.querySelectorAll("[data-race-week]")).toHaveLength(1);
     const bar = (n: number) =>
       container.querySelector(`[data-week="${n}"] .ds-plan-bar`);
-    expect(bar(5)).not.toHaveClass("opacity-40");
-    expect(bar(6)).not.toHaveClass("opacity-40");
-    expect(bar(7)).toHaveClass("opacity-40");
+    expect(bar(5)).not.toHaveClass("opacity-55");
+    expect(bar(6)).not.toHaveClass("opacity-55");
+    expect(bar(7)).toHaveClass("opacity-55");
   });
 
   it("names the race plan's phases under the bars, and the race by its flag", () => {

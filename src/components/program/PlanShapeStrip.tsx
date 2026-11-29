@@ -3,7 +3,7 @@
  * as small bars under the header line, this week dotted and race week
  * flagged, opening Your plan. It sits in the header, under the line that
  * names the week, and stays quiet beside the session hero below it (§14m,
- * one hero): no card, 32 px of bars, the colour the data's own.
+ * one hero): no card, 40 px of bars, the colour the data’s own.
  *
  * Nothing shows where the plan has no shape to draw (`planShapeOutline`
  * is null: a new lifter on their own, a free runner with no lifts, a race
@@ -38,7 +38,7 @@ export default function PlanShapeStrip({
       data-testid="plan-shape-strip"
       className="-mx-1 block min-h-[44px] rounded-lg px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-primary"
     >
-      <PlanShapeBars outline={outline} shape={shape} height={32} />
+      <PlanShapeBars outline={outline} shape={shape} height={48} />
     </Link>
   );
 }

@@ -6,7 +6,7 @@
  * numbers. Train's strip draws it small; Your plan draws it tall.
  *
  * Colour is the data's only (DESIGN_GUIDE §0): purple is the lifting, coral
- * the running. The weeks ahead stand at 40%, so this week and the ones
+ * the running. The weeks ahead stand at 55%, so this week and the ones
  * done read first, and a bar is never wider than 20 px, so a short plan's
  * few wide weeks keep to the colour budget (§14m rule 9). Each column sits on a short grey track, the week's
  * place before its figures are worked out (`usePlanShape`'s outline) and
@@ -88,7 +88,7 @@ export default function PlanShapeBars({
                 <div
                   className={cn(
                     "ds-plan-bar mx-auto flex w-full max-w-[20px] flex-col gap-px",
-                    slot.when === "ahead" && "opacity-40"
+                    slot.when === "ahead" && "opacity-55"
                   )}
                   style={
                     { "--rise-delay": `${i * stagger}ms` } as CSSProperties
