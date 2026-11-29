@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, type Ref, type RefObject } from "react";
 import { Camera, PenLine, SendHorizontal } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
@@ -78,10 +72,6 @@ interface FoodComposerCardProps {
   scanOverrides: ScanOverrides;
   onUpgrade: () => void;
   onManualOpen: () => void;
-  /** Rendered directly under the field — the page passes the Pro hint
-   *  (FoodProHint) here, so it sits with the control it explains
-   *  rather than as a card above the composer. */
-  proHint?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -89,7 +79,8 @@ interface FoodComposerCardProps {
  * The Food page's input surface: one field holding the manual-entry
  * pencil, the NL textarea (what was eaten) with the send button trailing
  * it, and the camera at its end; then the suggestions dropdown and the
- * conditional quota caption / Pro hint.
+ * conditional quota caption. Food's Pro offer is the page's, at its foot
+ * (`FoodProOffer`).
  *
  * The field asks for no meal (the owner, 11 November 2026). The page
  * files a log under the meal the clock says, and the sheet a diary row
@@ -143,7 +134,6 @@ function FoodComposerCard({
   scanOverrides,
   onUpgrade,
   onManualOpen,
-  proHint,
   ref: suggestionsRef,
 }: FoodComposerCardProps) {
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -356,7 +346,6 @@ function FoodComposerCard({
           />
         )}
       </div>
-      {proHint}
       {/* Quota caption (wave2 B) — a single 11px muted line directly under
           the input row, ONLY when a real quota is scarce: a consumable
           limit exists (limit > 0) and remaining <= 1. No standing quota

@@ -13,11 +13,6 @@ import {
   offersTrial,
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
-import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
-
-/** "Not now" hides the card for this long, per account on this device. */
-const PERSONAL_TARGET_SNOOZE_DAYS = 30;
-const PERSONAL_TARGET_SNOOZE_KEY = "tropos-personal-target-snooze";
 
 /**
  * Food tells a free account its personal target (whole-app grill Q49, Q87)
@@ -25,9 +20,12 @@ const PERSONAL_TARGET_SNOOZE_KEY = "tropos-personal-target-snooze";
  * two weeks of meals and weigh-ins, so a trial taken at setup could never
  * show it working, and one taken here starts on it the same day.
  *
- * It sits where the warmup bar was, under the wheel, today only. The number
- * is the person's to keep: the card says it whether or not they take Pro,
- * which applies it and keeps it moving. "Not now" hides it for a month.
+ * It is Food's one Pro offer when it is due, today only, at the foot of the
+ * page (`FoodProOffer`; owner, 28 November 2026: one Pro prompt a screen,
+ * below the main content). It sat under the wheel, between the page's hero
+ * and its week. The number is the person's to keep: the card says it
+ * whether or not they take Pro, which applies it and keeps it moving.
+ * "Not now" hides it for a month.
  */
 export default function PersonalTargetCard({
   personalTarget,
@@ -49,12 +47,7 @@ export default function PersonalTargetCard({
     trialOffered
   );
   return (
-    <Card
-      as="section"
-      tone="flat"
-      aria-labelledby="personal-target-heading"
-      className="mt-3"
-    >
+    <Card as="section" tone="flat" aria-labelledby="personal-target-heading">
       <div className="flex items-start gap-2">
         <h3
           id="personal-target-heading"
@@ -97,22 +90,19 @@ export default function PersonalTargetCard({
 /**
  * The card with what it needs from the account: whether the trial is still
  * on offer (the account's own record and the App Store's answer, as Home's
- * Pro strip asks) and the month-long "Not now". Draws nothing while snoozed.
+ * Pro offer asks). Its "Not now" is the caller's (`usePersonalTargetSnooze`).
  */
 export function PersonalTargetOffer({
   personalTarget,
   currentTarget,
+  onDismiss,
 }: {
   personalTarget: number;
   currentTarget: number;
+  onDismiss: () => void;
 }) {
-  const { user, profile } = useAuth();
+  const { profile } = useAuth();
   const store = useStoreTrialEligibility();
-  const { snoozed, snooze } = useSnoozeDismiss(
-    `${PERSONAL_TARGET_SNOOZE_KEY}:${user?.uid ?? "anon"}`,
-    PERSONAL_TARGET_SNOOZE_DAYS
-  );
-  if (snoozed) return null;
   return (
     <PersonalTargetCard
       personalTarget={personalTarget}
@@ -122,7 +112,7 @@ export function PersonalTargetOffer({
         store,
         DEFAULT_PLAN
       )}
-      onDismiss={snooze}
+      onDismiss={onDismiss}
     />
   );
 }
