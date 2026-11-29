@@ -1,0 +1,292 @@
+/**
+ * The iPhone Simulator screens (`.github/workflows/ios-screens.yml`): the
+ * parts a pull request can break without that workflow running, since it
+ * runs only when dispatched.
+ *
+ * - The web bundle's policy change (`emulator-web-bundle.ts`) against the
+ *   real index.html, and the emulator addresses against the app's own.
+ * - The Maestro flows (`e2e/ios/`) find the app's screens by their words.
+ *   A word renamed in the app would leave a flow waiting on nothing, found
+ *   only at the next dispatch, so every word a flow taps or waits on is
+ *   listed here with the source that draws it.
+ * - The signed-in flow runs against the capture rig's seed chain, the same
+ *   seeds in the same order (captureSeedChain.test.ts holds the rig's two
+ *   copies together; this holds the third).
+ * - Maestro is fetched at one version and checked against its digest.
+ */
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { sheetLayout } from "./contact-sheet";
+import {
+  E2E_MARKER,
+  EMULATOR_ORIGINS,
+  patchBundle,
+  pointAtEmulators,
+} from "./emulator-web-bundle";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const read = (rel: string) =>
+  readFileSync(resolve(root, rel), "utf8").replace(/\r\n/g, "\n");
+const workflow = read(".github/workflows/ios-screens.yml");
+
+/** The CSP meta tag's content, one directive per entry. */
+function csp(html: string): Map<string, string[]> {
+  const content = html.match(
+    /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/
+  )?.[1];
+  expect(content, "index.html's CSP meta tag").toBeTruthy();
+  return new Map(
+    content!
+      .split(";")
+      .map((d) => d.trim().split(/\s+/))
+      .filter((parts) => parts[0])
+      .map(([name, ...sources]) => [name, sources])
+  );
+}
+
+describe("the web bundle pointed at the emulators", () => {
+  const html = read("index.html");
+  const patched = pointAtEmulators(html);
+
+  it("lets the web view reach each emulator, and Storage's pictures", () => {
+    const before = csp(html);
+    const after = csp(patched);
+    const origins = Object.values(EMULATOR_ORIGINS);
+    for (const origin of origins) {
+      expect(before.get("connect-src")).not.toContain(origin);
+      expect(after.get("connect-src")).toContain(origin);
+    }
+    expect(after.get("img-src")).toContain(EMULATOR_ORIGINS.storage);
+    expect(after.get("connect-src")).toEqual([
+      "'self'",
+      ...origins,
+      ...before.get("connect-src")!.slice(1),
+    ]);
+  });
+
+  it("changes nothing else in the policy", () => {
+    const before = csp(html);
+    const after = csp(patched);
+    expect([...after.keys()]).toEqual([...before.keys()]);
+    for (const [name, sources] of before) {
+      if (name === "connect-src" || name === "img-src") continue;
+      expect(after.get(name), name).toEqual(sources);
+    }
+  });
+
+  it("hides the emulator's banner, which sits over the tab bar", () => {
+    expect(patched).toMatch(
+      /<style id="ios-screens-emulator">\.firebase-emulator-warning\{display:none !important\}<\/style>\s*<\/head>/
+    );
+  });
+
+  it("is the same when run twice", () => {
+    expect(pointAtEmulators(patched)).toBe(patched);
+  });
+
+  it("refuses a bundle without the e2e build's marker", () => {
+    const dist = mkdtempSync(join(tmpdir(), "ios-screens-"));
+    writeFileSync(join(dist, "index.html"), html);
+    expect(() => patchBundle(dist)).toThrow(E2E_MARKER);
+    expect(read(join(dist, "index.html"))).toBe(html);
+    writeFileSync(join(dist, E2E_MARKER), E2E_MARKER);
+    patchBundle(dist);
+    expect(read(join(dist, "index.html"))).toBe(patched);
+  });
+
+  it("names the addresses the emulator build connects to", () => {
+    const firebase = read("src/lib/firebase.ts");
+    const app = read("src/lib/firebaseApp.ts");
+    expect(app).toContain(
+      `connectAuthEmulator(auth, "${EMULATOR_ORIGINS.auth}")`
+    );
+    for (const service of ["firestore", "storage", "functions"] as const) {
+      const { hostname, port } = new URL(EMULATOR_ORIGINS[service]);
+      expect(firebase).toMatch(
+        new RegExp(`connect\\w+Emulator\\(\\w+, "${hostname}", ${port}\\)`)
+      );
+    }
+    const ports = JSON.parse(read("firebase.json")).emulators;
+    expect(new URL(EMULATOR_ORIGINS.auth).port).toBe(String(ports.auth.port));
+    expect(new URL(EMULATOR_ORIGINS.firestore).port).toBe(
+      String(ports.firestore.port)
+    );
+    expect(new URL(EMULATOR_ORIGINS.storage).port).toBe(
+      String(ports.storage.port)
+    );
+  });
+});
+
+/** Every word a flow matches: what it is, the file that draws it and the
+ *  text there. Maestro's selectors are regular expressions matched
+ *  against the whole of an element's text. */
+const WORDS: Record<string, { file: string; drawn: string[] }> = {
+  "Get started": { file: "src/pages/Login.tsx", drawn: ["Get started"] },
+  "Sign in": { file: "src/pages/Login.tsx", drawn: ["Sign in"] },
+  "Welcome back": { file: "src/pages/Login.tsx", drawn: ["Welcome back"] },
+  ".*Build muscle.*": {
+    file: "src/features/program/programLabels.ts",
+    drawn: ['"Build muscle"'],
+  },
+  "Email( address)?": {
+    file: "src/components/auth/AccountForm.tsx",
+    drawn: ["Email address", 'placeholder="Email"'],
+  },
+  Password: {
+    file: "src/components/auth/AccountForm.tsx",
+    drawn: ['placeholder="Password"'],
+  },
+  Progress: {
+    file: "src/components/Layout.tsx",
+    drawn: ['label: "Progress"'],
+  },
+  Train: { file: "src/components/Layout.tsx", drawn: ['label: "Train"'] },
+  Food: { file: "src/components/Layout.tsx", drawn: ['label: "Food"'] },
+  "Social(, new activity)?": {
+    file: "src/components/BottomNavigation.tsx",
+    drawn: [
+      'SOCIAL_NEW_ACTIVITY = "new activity"',
+      "`${tab.label}, ${SOCIAL_NEW_ACTIVITY}`",
+    ],
+  },
+  Lift: { file: "src/pages/Program.tsx", drawn: ["<span>Lift</span>"] },
+  Run: { file: "src/pages/Program.tsx", drawn: ["<span>Run</span>"] },
+  "All sessions": { file: "src/pages/History.tsx", drawn: ["All sessions"] },
+  "Lift(,? .*)?": {
+    file: "src/pages/TrainingHistory.tsx",
+    drawn: ['session.kind === "lift" ? "Lift" : "Run"', 'label: "Lifts"'],
+  },
+};
+
+const flows = readdirSync(resolve(root, "e2e/ios"))
+  .filter((f) => f.endsWith(".yaml"))
+  .sort();
+
+/** The strings a flow taps or waits on. */
+function selectors(flow: string): string[] {
+  const text = read(`e2e/ios/${flow}`);
+  return [
+    ...text.matchAll(/^\s*-?\s*(?:tapOn|visible):\s*"([^"]+)"\s*$/gm),
+  ].map((m) => m[1]);
+}
+
+describe("the Maestro flows", () => {
+  it("are the two the workflow runs", () => {
+    expect(flows).toEqual(["signed-in.yaml", "signed-out.yaml"]);
+    for (const flow of flows)
+      expect(workflow).toContain(`scripts/ios/maestro-flow.sh e2e/ios/${flow}`);
+  });
+
+  it.each(flows)("%s matches only words the app draws", (flow) => {
+    const found = selectors(flow);
+    expect(found.length).toBeGreaterThan(2);
+    for (const selector of found) {
+      const word = WORDS[selector];
+      expect(word, `${flow}: "${selector}" is not listed in WORDS`).toBeTruthy();
+      const source = read(word.file);
+      for (const drawn of word.drawn)
+        expect(source, `${word.file} should draw ${drawn}`).toContain(drawn);
+    }
+  });
+
+  it("tells a saved lift's row from the Lifts filter", () => {
+    const row = new RegExp(`^(?:Lift(,? .*)?)$`);
+    expect(row.test("Lift")).toBe(true);
+    expect(row.test("Lift 27 November 2026 Upper A")).toBe(true);
+    expect(row.test("Lift, 27 November 2026")).toBe(true);
+    expect(row.test("Lifts")).toBe(false);
+  });
+
+  it("number their frames, once each, in the order the sheet shows", () => {
+    const names = flows.flatMap((flow) =>
+      [...read(`e2e/ios/${flow}`).matchAll(/takeScreenshot:\s*(\S+)/g)].map(
+        (m) => m[1]
+      )
+    );
+    expect(names.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name).toMatch(/^\d\d-[a-z-]+$/);
+    // The signed-out frames come first on the sheet.
+    const out = names.filter((n) => n.startsWith("0"));
+    expect(out).toEqual(["01-welcome", "02-sign-in", "03-setup-goal"]);
+  });
+
+  it("sign in as the account the seeds make", () => {
+    const flow = read("e2e/ios/signed-in.yaml");
+    const seed = read("scripts/seed-e2e-user.ts");
+    const email = flow.match(/EMAIL: (\S+)/)?.[1];
+    const password = flow.match(/PASSWORD: (\S+)/)?.[1];
+    expect(seed).toContain(`email: "${email}"`);
+    expect(seed).toContain(`password: "${password}"`);
+  });
+});
+
+describe("the workflow", () => {
+  /** The seeds run before a line's flow or specs, in order. */
+  const chain = (text: string, marker: string) => {
+    const lines = text
+      .split("\n")
+      .filter((l) => l.includes(marker) && l.includes("npm run seed:"));
+    expect(lines).toHaveLength(1);
+    return [...lines[0].matchAll(/npm run (seed:[\w:-]+)/g)].map((m) => m[1]);
+  };
+
+  it("seeds what the capture rig seeds", () => {
+    const rig = chain(read(".github/workflows/emulator-tests.yml"), "capture.spec.ts");
+    expect(rig).toContain("seed:e2e");
+    expect(chain(workflow, "e2e/ios/signed-in.yaml")).toEqual(rig);
+  });
+
+  it("is run by hand, never by a push or a pull request", () => {
+    const on = workflow.match(/^on:\n([\s\S]*?)\n(?=\S)/m)?.[1] ?? "";
+    expect(on).toMatch(/^ {2}workflow_dispatch:/m);
+    expect(on).not.toMatch(/^ {2}(push|pull_request\w*|schedule):/m);
+  });
+
+  it("fetches one version of Maestro and checks its digest", () => {
+    expect(workflow).toMatch(/MAESTRO_VERSION: \d+\.\d+\.\d+\n/);
+    expect(workflow).toMatch(/MAESTRO_SHA256: [0-9a-f]{64}\n/);
+    expect(workflow).toContain(
+      "releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+    );
+    expect(workflow).toContain('| shasum -a 256 -c -');
+    expect(workflow).not.toMatch(/get\.maestro\.mobile\.dev/);
+  });
+
+  it("holds no secret and signs nothing", () => {
+    expect(workflow).not.toContain("secrets.");
+    expect(workflow).toContain("CODE_SIGNING_ALLOWED=NO");
+    expect(workflow).toContain("permissions:\n  contents: read");
+  });
+});
+
+describe("the contact sheet", () => {
+  it("lays frames out in rows of four, each under its label", () => {
+    const layout = sheetLayout(5, {
+      columns: 4,
+      cellWidth: 300,
+      cellHeight: 650,
+      label: 34,
+      gap: 16,
+    });
+    expect(layout.width).toBe(16 + 4 * 316);
+    expect(layout.height).toBe(16 + 2 * (34 + 650 + 16));
+    expect(layout.cells[0]).toEqual({ left: 16, labelTop: 16, top: 50 });
+    expect(layout.cells[3].left).toBe(16 + 3 * 316);
+    expect(layout.cells[4]).toEqual({ left: 16, labelTop: 716, top: 750 });
+  });
+
+  it("is no wider than its frames when there are fewer than four", () => {
+    const layout = sheetLayout(2, {
+      columns: 4,
+      cellWidth: 300,
+      cellHeight: 650,
+      label: 34,
+      gap: 16,
+    });
+    expect(layout.width).toBe(16 + 2 * 316);
+  });
+});
