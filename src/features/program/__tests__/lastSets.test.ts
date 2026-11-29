@@ -99,6 +99,31 @@ describe("lastSetsByExercise", () => {
     ]);
   });
 
+  it("leaves out a loaded lift's sets at 0 kg, as Bests do (owner, 29 Nov 2026)", () => {
+    /* "Last: 10, 10 reps" under an overhead press: a session saved with
+       no weight typed. The one before it is what the lift was done with. */
+    const map = lastSetsByExercise([
+      {
+        exercises: [
+          exercise("overhead-press", [set(0, 10), set(0, 10)]),
+          exercise("rope-tricep-pushdown", [set(12.5, 12), set(0, 10)]),
+        ],
+      },
+      { exercises: [exercise("overhead-press", [set(37.5, 12)])] },
+    ]);
+    expect(map.get("overhead-press")).toEqual([{ weightKg: 37.5, reps: 12 }]);
+    expect(map.get("rope-tricep-pushdown")).toEqual([
+      { weightKg: 12.5, reps: 12 },
+    ]);
+  });
+
+  it("leaves out a set with no reps", () => {
+    const map = lastSetsByExercise([
+      { exercises: [exercise("pull-ups", [set(0, 8), set(0, 0)])] },
+    ]);
+    expect(map.get("pull-ups")).toEqual([{ weightKg: 0, reps: 8 }]);
+  });
+
   it("looks further back when the latest session counted no sets", () => {
     const map = lastSetsByExercise([
       { exercises: [exercise("bench", [set(50, 12, "dropset")])] },
