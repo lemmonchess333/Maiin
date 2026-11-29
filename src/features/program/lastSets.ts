@@ -1,4 +1,5 @@
 import type { Workout, WorkoutExercise, WorkoutSet } from "@/lib/savedWorkouts";
+import { isBodyweightExerciseId } from "@/lib/exercises";
 import { followedWeight, sameWeight } from "./sessionSets";
 
 /** One set as Train's "Last:" line shows it. */
@@ -26,6 +27,13 @@ export interface LastSetGroup {
  * saved, but a document from before sets had types (D2) can hold a light
  * set typed in by hand, so an untyped set under half the heaviest is still
  * read as a warm-up, as the best-set line did.
+ *
+ * A set with no reps, and a loaded lift's set at 0 kg, are left out, as
+ * Bests leave them out (`bestSetPerExercise`): a set saved with no weight
+ * typed is not what the lift was done with, and it read "Last: 10, 10
+ * reps" under an overhead press (owner, 29 November 2026). A bodyweight
+ * lift's sets at no weight are its sets, and read "BW". A session with
+ * none left reads the one before it.
  */
 export function lastSetsByExercise(
   workouts: readonly { exercises: readonly WorkoutExercise[] }[]
@@ -35,7 +43,7 @@ export function lastSetsByExercise(
   for (const workout of workouts) {
     for (const exercise of workout.exercises) {
       if (map.has(exercise.exerciseId)) continue;
-      const sets = countedSets(exercise.sets);
+      const sets = countedSets(exercise);
       if (sets.length) map.set(exercise.exerciseId, sets);
     }
   }
@@ -97,14 +105,14 @@ export function lastSetsBySlot(
       const slot = slots?.[index];
       const key = slot ? slotKey(slot, exercise.exerciseId) : null;
       if (key && !bySlot.has(key)) {
-        const sets = countedSets(exercise.sets);
+        const sets = countedSets(exercise);
         if (sets.length) bySlot.set(key, { sets, at });
       }
       if (
         (!key || !planSlots.has(key)) &&
         !byExercise.has(exercise.exerciseId)
       ) {
-        const sets = countedSets(exercise.sets);
+        const sets = countedSets(exercise);
         if (sets.length) byExercise.set(exercise.exerciseId, { sets, at });
       }
     });
@@ -145,7 +153,14 @@ function slotsOf(
   return ran.map((ex) => ex.instanceId);
 }
 
-function countedSets(sets: readonly WorkoutSet[]): LastSet[] {
+function countedSets({
+  exerciseId,
+  sets,
+}: {
+  exerciseId: string;
+  sets: readonly WorkoutSet[];
+}): LastSet[] {
+  const loaded = !isBodyweightExerciseId(exerciseId);
   const heaviest = Math.max(0, ...sets.map((set) => set.weightKg));
   return sets
     .filter((set) =>
@@ -153,6 +168,7 @@ function countedSets(sets: readonly WorkoutSet[]): LastSet[] {
         ? set.weightKg >= heaviest * 0.5
         : set.type === "working" || set.type === "failure"
     )
+    .filter((set) => set.reps > 0 && (!loaded || set.weightKg > 0))
     .map(({ weightKg, reps }) => ({ weightKg, reps }));
 }
 
