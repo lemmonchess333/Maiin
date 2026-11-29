@@ -62,9 +62,8 @@ jobs:
     timeout-minutes: 50
     env:
       FLOWS: ${{ inputs.flows || 'all' }}
-      # The owner's phone is an iPhone 13 (6.1-inch, 390 x 844 points). The
-      # 6.1-inch models on sale share that size; the first of these the
-      # runtime has is used, and the summary names it.
+      # A current 6.1-inch iPhone: the first of these the runtime has. The
+      # summary names the one used.
       SIM_DEVICES: iPhone 17e,iPhone 16e,iPhone 16
       # cli-2.10.0's maestro.zip, its digest from the release's
       # checksums_sha256.txt.
@@ -124,36 +123,38 @@ jobs:
           covered = [r for r in runtimes if version(r["identifier"]) <= sdk] or runtimes
           if not covered:
               sys.exit("::error::No iOS Simulator runtime on this runner")
-          runtime = covered[-1]
-          rname = runtime["name"]
           wanted = [n.strip() for n in os.environ["SIM_DEVICES"].split(",") if n.strip()]
-          made = listed("devices", "available").get(runtime["identifier"], [])
           types = {t["name"]: t["identifier"] for t in listed("devicetypes")}
-          print(f"{rname} has {sorted(d['name'] for d in made)}", file=sys.stderr)
-          udid = name = None
-          for want in wanted:
-              found = next((d for d in made if d["name"] == want), None)
-              if found:
-                  udid, name = found["udid"], want
-                  break
-              if want in types:
-                  made_now = subprocess.run(
-                      ["xcrun", "simctl", "create", want, types[want], runtime["identifier"]],
-                      capture_output=True, text=True,
-                  )
-                  if made_now.returncode == 0:
-                      udid, name = made_now.stdout.strip(), want
-                      break
-                  print(f"{want} could not be made on {rname}: {made_now.stderr.strip()}", file=sys.stderr)
-          if udid is None:
-              phones = sorted(
-                  (d for d in made if d["name"].startswith("iPhone") and not d["name"].startswith("iPhone Duo")),
-                  key=lambda d: d["name"],
-              )
-              if not phones:
-                  sys.exit("::error::No iPhone Simulator on " + rname)
-              udid, name = phones[0]["udid"], phones[0]["name"]
-              print(f"::warning::None of {wanted} on {rname}; using {name}", file=sys.stderr)
+          devices = listed("devices", "available")
+          def is_phone(name):
+              return name.startswith("iPhone") and not name.startswith("iPhone Duo")
+          def pick():
+              # Newest runtime first. An image can carry a runtime made for
+              # one device (27.1 held only the iPhone Duo on 29 Nov 2026),
+              # where any other phone is refused as incompatible.
+              for runtime in reversed(covered):
+                  rname = runtime["name"]
+                  made = devices.get(runtime["identifier"], [])
+                  print(f"{rname} has {sorted(d['name'] for d in made)}", file=sys.stderr)
+                  for want in wanted:
+                      found = next((d for d in made if d["name"] == want), None)
+                      if found:
+                          return found["udid"], want, rname
+                      if want in types:
+                          made_now = subprocess.run(
+                              ["xcrun", "simctl", "create", want, types[want], runtime["identifier"]],
+                              capture_output=True, text=True,
+                          )
+                          if made_now.returncode == 0:
+                              return made_now.stdout.strip(), want, rname
+                          print(f"{want} on {rname}: {made_now.stderr.strip()}", file=sys.stderr)
+              for runtime in reversed(covered):
+                  phones = sorted((d for d in devices.get(runtime["identifier"], []) if is_phone(d["name"])), key=lambda d: d["name"])
+                  if phones:
+                      print(f"::warning::None of {wanted} could be had; using {phones[0]['name']}", file=sys.stderr)
+                      return phones[0]["udid"], phones[0]["name"], runtime["name"]
+              sys.exit("::error::No iPhone Simulator on this runner")
+          udid, name, rname = pick()
           print(f"{udid}\t{name}\t{rname}")
           PY
           )
