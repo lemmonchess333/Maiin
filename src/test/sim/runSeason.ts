@@ -54,6 +54,7 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import type { ClaimState } from "@/lib/scheduledRunCompletion";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import { DEFAULT_CONFIG } from "@/components/run/runConfigDefaults";
+import { runMinutesAtPace } from "@/features/program/planShape";
 import { resolveAutoDerive } from "@/hooks/useRunFitnessAutoDerive";
 import {
   datedRuns,
@@ -305,19 +306,15 @@ export function sessionSegments(
 }
 
 /**
- * The minutes a planned session takes this runner: a distance at their easy
- * pace, a set time, or the session's own estimate.
+ * The minutes a planned session takes at `easyPace`: a distance at that
+ * pace, a set time, or the session's own estimate. The app's own function
+ * (`runMinutesAtPace`), which the plan's shape draws with.
  */
 export function plannedRunMinutes(
   templateId: string,
   easyPace: number
 ): number {
-  const template = templateOf(templateId);
-  if (!template) return 0;
-  const { targetDistanceKm, targetDurationMinutes } = template.config;
-  if (targetDistanceKm) return (targetDistanceKm * easyPace) / 60;
-  if (targetDurationMinutes) return targetDurationMinutes;
-  return template.estimatedDuration;
+  return runMinutesAtPace(templateId, easyPace);
 }
 
 /**
