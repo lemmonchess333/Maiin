@@ -79,6 +79,37 @@ function useQueuedChanges(uid: string | null) {
   return { count, failedWorkouts, failedRuns, failedMeals, refused };
 }
 
+/** How long an online change waits on this phone before the banner says
+ *  so. A meal deleted online goes through the durable queue and syncs in
+ *  well under a second, and saying so flashed the banner for half a
+ *  second each time (owner's recording, 29 November 2026). Two seconds
+ *  is a Tropos heuristic: past the one second people notice as a wait,
+ *  so a change that has not synced by then is worth naming. */
+const SYNC_LINE_HOLD_MS = 2000;
+
+/**
+ * Whether the "waiting to sync" banner is due while changes are queued.
+ * It is due at once when there is something to act on or the phone is
+ * offline (`showNow`), and otherwise once the changes have waited
+ * `SYNC_LINE_HOLD_MS`. Once shown it stays until the queue empties, so
+ * coming back online never hides it for the length of the hold.
+ *
+ * React's adjust-state-while-rendering pattern for the latch and the
+ * reset, as in `useArrivedAfterLoading`; only the hold's timer sets state
+ * from an effect.
+ */
+function useSyncLineDue(pending: boolean, showNow: boolean): boolean {
+  const [due, setDue] = useState(false);
+  if (!pending && due) setDue(false);
+  if (pending && showNow && !due) setDue(true);
+  useEffect(() => {
+    if (!pending || due) return;
+    const id = window.setTimeout(() => setDue(true), SYNC_LINE_HOLD_MS);
+    return () => window.clearTimeout(id);
+  }, [pending, due]);
+  return pending && (due || showNow);
+}
+
 const tabs: { to: string; icon: TabIcon; label: string }[] = [
   { to: "/", icon: HomeTabIcon, label: "Home" },
   { to: "/program", icon: TrainTabIcon, label: "Train" },
@@ -136,6 +167,10 @@ export default function Layout() {
         ? "session"
         : "run"
       : "workout";
+  const syncLineDue = useSyncLineDue(
+    queueCount > 0,
+    !isOnline || failedCount > 0 || refused > 0
+  );
   const waitingCount = Math.max(0, queueCount - failedCount);
   const pendingText =
     failedCount > 0
@@ -240,7 +275,7 @@ export default function Layout() {
           whether the transition plays. */}
       <div aria-live="polite">
         <AnimatePresence>
-          {(!isOnline || queueCount > 0) && (
+          {(!isOnline || syncLineDue) && (
             <m.div
               key="pending-sync"
               initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
