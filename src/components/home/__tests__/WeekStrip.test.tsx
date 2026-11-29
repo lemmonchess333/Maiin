@@ -762,14 +762,14 @@ describe("WeekStrip — the week you are in, not the week ahead", () => {
   });
 });
 
-describe("WeekStrip — today is an outline, selection a ring outside it", () => {
-  // DS4: today is outlined in the foreground on whichever state the day is
-  // in, so a finished today still reads as today (a planned day is
-  // outlined in its sport colour, so a purple ring would read as a planned
-  // lift). Selection is a ring OUTSIDE the segment, so the two compose
+describe("WeekStrip — today is its letter's disc, selection a ring outside the segment", () => {
+  // Owner, 28 November 2026 (the days readable at a glance): today is its
+  // letter in a filled disc of the foreground colour, so today's segment is
+  // free to say what the day holds (a planned day is outlined in its sport
+  // colour). Selection is a ring OUTSIDE the segment, so the two compose
   // instead of one masking the other.
-  it("marks today with the foreground outline and nothing else", () => {
-    const { container } = render(
+  const strip = (selectedDate: string | null) =>
+    render(
       <WeekStrip
         todayKey={localDateString()}
         dayMap={new Map()}
@@ -779,36 +779,29 @@ describe("WeekStrip — today is an outline, selection a ring outside it", () =>
           programState: null,
           claimMap: emptyClaimMap,
         })}
-        selectedDate={null}
+        selectedDate={selectedDate}
         onDayTap={vi.fn()}
       />
     );
+
+  it("marks today with its letter's disc, and only today", () => {
+    const { container } = strip(null);
     const todayButton = container.querySelector('button[aria-current="date"]');
     expect(todayButton).not.toBeNull();
+    const discs = container.querySelectorAll("[data-today-letter]");
+    expect(discs).toHaveLength(1);
+    expect(todayButton!.contains(discs[0])).toBe(true);
+    expect(discs[0]).toHaveClass("bg-foreground", "text-background");
+    // The segment no longer carries today: it says what the day holds.
     const cls = todayCircle(container).className;
-    expect(cls).toContain("border-foreground");
+    expect(cls).not.toMatch(/\bborder-foreground\b(?!\/)/);
     expect(cls).not.toContain("ring-foreground");
   });
 
-  it("keeps today's ring when today is also the selected day", () => {
-    const todayKey = localDateString(new Date());
-    const { container } = render(
-      <WeekStrip
-        todayKey={localDateString()}
-        dayMap={new Map()}
-        week={stripWeek({
-          todayKey: localDateString(),
-          profile: null,
-          programState: null,
-          claimMap: emptyClaimMap,
-        })}
-        selectedDate={todayKey}
-        onDayTap={vi.fn()}
-      />
-    );
-    const cls = todayCircle(container).className;
-    expect(cls).toContain("border-foreground");
-    expect(cls).toContain("ring-foreground");
+  it("keeps today's disc when today is also the selected day", () => {
+    const { container } = strip(localDateString(new Date()));
+    expect(container.querySelectorAll("[data-today-letter]")).toHaveLength(1);
+    expect(todayCircle(container).className).toContain("ring-foreground");
   });
 });
 

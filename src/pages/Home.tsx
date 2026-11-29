@@ -8,6 +8,7 @@ import {
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import TrialEndingStrip from "@/components/home/TrialEndingStrip";
+import HomeProOffer from "@/components/home/HomeProOffer";
 import { lbToKg } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
@@ -50,7 +51,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
 import BrandMark from "@/components/ui/BrandMark";
-import { Sparkles, X } from "lucide-react";
 import { useWaterLog } from "@/hooks/useWaterLog";
 import { toast } from "@/lib/toast";
 import { realignResultMessage } from "@/lib/realignCopy";
@@ -130,7 +130,6 @@ import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import TrackSectionView from "@/components/home/TrackSectionView";
 import ContextualTipBanner from "@/components/home/ContextualTipBanner";
-import { IconButton } from "@/components/ui/IconButton";
 import TrialEndedDialog from "@/components/home/TrialEndedDialog";
 import { targetHasAdapted } from "@/hooks/useTrialReminder";
 import { recalibrationCheckIn } from "@/lib/recalibrationCheckIn";
@@ -1334,85 +1333,11 @@ export default function Home() {
       }
     >
       {programController}
-      {/* Persistent trial / upgrade strip */}
-      {isInTrial && (
-        <button
-          type="button"
-          onClick={function () {
-            if (trialDaysLeft <= 2) {
-              setShowProModal(true);
-            } else {
-              navigate("/upgrade?from=trial_strip");
-            }
-          }}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl w-full text-left bg-primary/8 hover:bg-primary/12 transition-colors"
-        >
-          <Sparkles
-            aria-hidden="true"
-            className="size-4 text-primary shrink-0"
-          />
-          <span className="text-xs font-medium text-foreground flex-1 text-pretty">
-            {trialDaysLeft <= 1 ? (
-              "Trial ends tomorrow"
-            ) : trialDaysLeft === 2 ? (
-              <>
-                Last <span className="font-mono tabular-nums">2</span> days of
-                trial
-              </>
-            ) : (
-              <>
-                Pro trial &middot;{" "}
-                <span className="font-mono tabular-nums">{trialDaysLeft}</span>{" "}
-                days left
-              </>
-            )}
-          </span>
-          <span className="text-micro font-semibold text-primary-foreground bg-primary-strong rounded-full px-2.5 py-1 shrink-0">
-            Subscribe
-          </span>
-        </button>
-      )}
       {/* A store trial's last two days (Sub1 pin 12): when it ends and what
-          it costs after, with the store's own page to manage it. */}
+          it costs after, with the store's own page to manage it. It sells
+          nothing, so it is not the page's Pro offer (`HomeProOffer`, at
+          the foot): it stays here, seen before the charge. */}
       <TrialEndingStrip trial={profile.subscriptionTrial} />
-      {/* home-declutter 6b — the upgrade strip is snoozeable (uid-scoped,
-          30 days) so the funnel resurfaces monthly instead of living
-          permanently at the top of every session. Who sees it is
-          `shouldShowHomeProStrip`: a free account a few days old, or one
-          whose old free week has lapsed. The TRIAL countdown strip above
-          is exempt: time-critical billing info that self-expires. */}
-      {showProStrip && (
-        <div className="flex items-center gap-1 rounded-xl bg-primary/8 hover:bg-primary/12 transition-colors">
-          <button
-            type="button"
-            onClick={function () {
-              navigate("/upgrade?from=home_strip");
-            }}
-            className="flex items-center gap-2.5 pl-3 py-2 flex-1 min-h-[44px] text-left"
-          >
-            <Sparkles
-              aria-hidden="true"
-              className="size-4 text-primary shrink-0"
-            />
-            <span className="text-xs font-medium text-foreground flex-1 text-pretty">
-              {proStripOffersTrial
-                ? "Your personal target is ready: try Pro free for 7 days"
-                : proStripTrialEligible
-                  ? "Log meals from a photo with Pro"
-                  : "Upgrade to Pro"}
-            </span>
-            <span className="text-micro font-semibold text-primary-foreground bg-primary-strong rounded-full px-2.5 py-1 shrink-0">
-              {proStripOffersTrial ? "Start trial" : "See plans"}
-            </span>
-          </button>
-          <IconButton
-            aria-label="Hide upgrade banner for a month"
-            onClick={snoozeProStrip}
-            icon={<X aria-hidden="true" />}
-          />
-        </div>
-      )}
-
       {/* Streak count stays in the header. Recovery remains available through
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
@@ -1704,6 +1629,21 @@ export default function Home() {
             invitation: Train's Run tab carries the same card where run
             plans live, and this copy only worked on days 8 to 14. */}
       </div>
+
+      {/* The page's one Pro offer, after everything the person came to
+          Home for (owner, 28 November 2026: one Pro prompt a screen, below
+          the main content). Nothing while the trial-ended prompt is open,
+          so the two never ask at once. */}
+      <HomeProOffer
+        trialDaysLeft={isInTrial ? trialDaysLeft : null}
+        showStrip={showProStrip && !trialSurface.active}
+        stripOffersTrial={proStripOffersTrial}
+        stripTrialEligible={proStripTrialEligible}
+        onSnoozeStrip={snoozeProStrip}
+        onOpenProModal={function () {
+          setShowProModal(true);
+        }}
+      />
 
       {streakSheet !== "unopened" && (
         <Suspense fallback={null}>

@@ -679,7 +679,10 @@ Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the acce
   themselves) → YearRecapRow (the week before a yearly Pro renewal, the
   year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
   RemindersQuietCard (once, when a reminder went quiet after 3 went
-  unopened, App1 Q62) → TodayEnergy → WaterCard → WeightTile. Home says the week once and
+  unopened, App1 Q62) → TodayEnergy → WaterCard → WeightTile →
+  HomeProOffer (the page's one Pro offer, under everything else: owner,
+  28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,
+  stays at the top, since it sells nothing). Home says the week once and
   carries no performance score (Trim1 call 1, 2026-11-11): the "This
   week" card that closed the page, with its Performance row, is gone,
   and the score is on Progress. Nor does it carry a steps count (App1

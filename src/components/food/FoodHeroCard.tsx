@@ -20,7 +20,6 @@ import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import AdaptiveWarmupBar from "./AdaptiveWarmupBar";
-import { PersonalTargetOffer } from "./PersonalTargetCard";
 import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 
@@ -372,13 +371,9 @@ export default function FoodHeroCard({
         />
       )}
       {/* Where the bar leads for a free account (whole-app grill Q49, Q71,
-          Q87): its personal target, and the 7-day trial offered then. */}
-      {isToday && dailyTargets.personalTarget != null && (
-        <PersonalTargetOffer
-          personalTarget={dailyTargets.personalTarget}
-          currentTarget={dailyTargets.finalTarget}
-        />
-      )}
+          Q87), its personal target and the 7-day trial, is the page's one
+          Pro offer, at its foot (`FoodProOffer`), not here between the
+          wheel and the week. */}
       {/* Last week's steps against the activity level the target assumes
           (whole-app grill Q31): an offer of the level they fall in, beside
           the target it changes. Phone and Pro only; never on the web. */}

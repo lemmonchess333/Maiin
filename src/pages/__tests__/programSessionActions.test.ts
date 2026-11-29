@@ -106,7 +106,7 @@ describe("a past week's open day reads as missed", () => {
   it("asks the day's state with whether its week is past", () => {
     /* `liftDayStatus` holds the rule and its own tests. This holds that
        Train passes the history flag, which is what turns "Upcoming" into
-       "Missed" on a day that can no longer come up. */
+       "Not done" on a day that can no longer come up. */
     expect(code).toMatch(
       /liftDayStatus\(selectedWorkout, \{\s*pastWeek: isViewingHistory,/
     );
