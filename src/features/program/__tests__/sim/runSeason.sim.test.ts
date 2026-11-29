@@ -147,12 +147,19 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "road-100k": ["spike"],
   /* Eng1 call 3: a leg day that slides onto the long run's eve now gives
      the day to a lighter lift. The owner's season reorders from week 7,
-     and its Romanian deadlift stall is gone from it. */
+     and its Romanian deadlift stall is gone from it. With calls 3, 4 and 9
+     together, the race week's one lift is a push day, not the squat day:
+     that week leaves the quads and posterior chain out instead of the
+     chest and shoulders (`lift:acsm-coverage`), and with no race-week
+     squat at half weight to break it, the squat's 87.5 kg × 10, held
+     through the trimmed build, the taper and the weeks after the race,
+     reads as one run of held weeks (`lift:stall:squat`). */
   "owner-marathon": [
     "derived-low",
     "easy-nag",
-    "lift:acsm-coverage:chest",
-    "lift:acsm-coverage:shoulders",
+    "lift:acsm-coverage:posterior",
+    "lift:acsm-coverage:quads",
+    "lift:stall:squat",
     "long-share",
     "spike",
     "taper-long",
