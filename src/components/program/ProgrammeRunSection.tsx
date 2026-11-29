@@ -94,6 +94,7 @@ import {
   Check,
   Play,
   ChevronRight,
+  Lock,
   MoreVertical,
   Trophy,
   X,
@@ -1928,6 +1929,14 @@ export default function ProgrammeRunSection({
                      the Lift tab's Start begins its workout and Home's
                      Start does (`startOnArrival`). Another day's opens the
                      run's own card to look it over. */
+                  /* A button that opens Pro carries Pro's lock, as the
+                     pace card's does: the play mark says start, and this
+                     starts nothing (owner's recording, 29 November 2026). */
+                  primaryActionIcon={
+                    selectedLocked ? (
+                      <Lock className="size-4" aria-hidden="true" />
+                    ) : undefined
+                  }
                   primaryActionLabel={
                     selectedLocked
                       ? proCtaLabel

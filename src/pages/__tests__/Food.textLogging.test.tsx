@@ -553,6 +553,39 @@ describe("food text logging", () => {
 
 /* A meal typed and not logged survives a tab switch (`foodDraft`), and a
    meal the words could not be read into offers the manual form. */
+/* Owner's recording, 29 November 2026: the field's placeholder rotates
+   through examples while it is idle and stopped where it was on focus, so
+   it stood at "Eggs" over the unfiltered Log again list, which read as a
+   search for eggs that had not filtered anything. Focused, it asks for a
+   search. */
+describe("the composer's placeholder", () => {
+  it("asks for a search while the field is focused, whatever example it showed", () => {
+    // Only the rotation's interval is faked; afterEach restores the clock
+    // (restoreRealTimers).
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    // An empty field: a draft another case kept for the visit
+    // (`foodDraft`) would stop the rotation.
+    sessionStorage.clear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({}) }))
+    );
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    const input = screen.getByLabelText("What did you eat");
+    expect(input).toHaveAttribute("placeholder", "Search a food");
+    act(() => {
+      vi.advanceTimersByTime(2 * 2800);
+    });
+    expect(input).toHaveAttribute("placeholder", "Eggs");
+    fireEvent.focus(input);
+    expect(input).toHaveAttribute("placeholder", "Search a food");
+  });
+});
+
 describe("a typed meal, kept and recovered", () => {
   beforeEach(() => sessionStorage.clear());
 
