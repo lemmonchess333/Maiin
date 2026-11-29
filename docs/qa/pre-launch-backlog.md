@@ -193,6 +193,38 @@ were WebKitGTK; only a phone shows the animation's cost and its seam.
       still shows the Done card; tap a goal instead: Run plan opens with it
       chosen and the card is gone from Home and Train.
 
+## The lift finish's week and the recap's seven days (owner, 29 November 2026; #3665, #3666)
+
+The lift's saved finish draws Home's seven week segments under its
+figure and line, the session's own segment filling in once from the left
+(`WeekSegment`'s `arriving`, `ds-segment-fill`; no glow, DS11 call 3),
+with Home's counts and "Next: …" as their caption (`FinishWeek`, read once
+after the save by `useSessionWeek`). The weekly recap's first slide opens
+on the reviewed week's bars, which rise once a day after the day before
+(`RecapWeek`, `ds-bar-rise`), says "2 more than the week before" or "As
+many as the week before" under the sessions, and docks its verdict and
+button at the slide's foot. The unit tests drive both on jsdom and the
+captures were WebKitGTK; only a phone shows the motion's cost.
+
+- [ ] **The segment fills and the bars rise at 60 Hz.** On an iPhone, save
+      a lift, then open last week's review. Passing: the finish's segment
+      for today fills from its left edge in about half a second and the
+      recap's bars rise one day after another from Monday, neither
+      dropping a frame nor jumping at its end, and nothing else on either
+      screen moves with them.
+- [ ] **Both still under Reduce Motion.** Turn on Settings › Accessibility
+      › Motion › Reduce Motion and repeat. Passing: today's segment is
+      drawn filled from the first frame and never shows empty first, the
+      recap's bars stand at their heights from the first frame, and
+      nothing on the finish glows.
+- [ ] **The week after each kind of lift.** Save a lift from Train's plan,
+      a saved routine and an empty workout. Passing: each finish shows the
+      week holding today's lift with its segment filled, the same days
+      filled as Home's week card shows afterwards, "Lifts N of M" (and
+      "Runs N" for a runner) under the segments, and "Next: …" beside them
+      for the plan's lift only; the routine and the empty workout show the
+      counts alone, and no screen says what comes next twice.
+
 ## A cropped run, and only runs imported (training audit fixes, 2026-11-28)
 
 Cropping a run on its page recomputes everything read from its track: its
