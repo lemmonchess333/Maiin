@@ -1,5 +1,8 @@
 # TestFlight script — what's left before 1.0
 
+**Superseded on 29 November 2026 by `docs/qa/launch-list.md`**, which is
+now the launch gate. This script is kept as a record of the October triage.
+
 Made on 17 October 2026 from a full triage of `docs/qa/pre-launch-backlog.md`.
 That file is still the record: tick its row when a step here passes. Of its 225
 open checks, 61 were already proven by tests, deploy logs or later work, or no

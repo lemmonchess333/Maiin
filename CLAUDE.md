@@ -749,6 +749,10 @@ verification, operator console steps — live in
 `docs/qa/pre-launch-backlog.md`. Read its rows for an area before you
 ship, deploy or verify there; tick a row when a run proves it; and add a
 row when you ship something only a device or a console can confirm.
+`docs/qa/launch-list.md` is the launch gate: the checks that must pass
+before the App Store submission, cut from the backlog on 29 November 2026.
+The backlog is the after-launch list; a new check that meets the launch
+list's bar goes on both.
 
 ## Agent skills
 
