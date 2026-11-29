@@ -117,8 +117,13 @@ describe("ActivityCard with worst-case data", () => {
     const item = feedItem({ prHit: true, prExercise: "Deadlift" });
     item.prWeight = 142.8816;
     const { container } = renderCard(item);
-    // `formatLoad`'s kg, two decimals at most, as the workout screen prints it.
-    expect(container.textContent).toContain("New best: Deadlift 142.88 kg");
+    // `formatLoad`'s kg, two decimals at most, as the workout screen
+    // prints it; the PR leads the card (owner, 28 November 2026).
+    expect(
+      container
+        .querySelector("[data-lead-figure]")
+        ?.textContent?.replace(/\u00A0/g, " ")
+    ).toBe("142.88 kg");
     expect(container.textContent).not.toContain("142.8816");
   });
 
