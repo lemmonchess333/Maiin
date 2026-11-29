@@ -7884,15 +7884,22 @@ and accounts made by `onAuthUserCreated`.
 
 - [x] **GA4 set up as the owner chose (23 November 2026).** In Google
       Analytics › Admin for the Tropos property: Account settings › Data
-      sharing settings has Google products and services off, and Modelling
-      contributions and business insights, Technical support and
-      Recommendations on (the owner's call: Modelling shares aggregated,
-      de-identified data for benchmarks, which the Privacy Policy names);
+      sharing settings has Google products and services off, Modelling
+      contributions and business insights off (on at first; the owner turned
+      it off on 29 November 2026, since pooling the data for Google's own
+      benchmarks falls outside PECR's statistical exception), and Technical
+      support and Recommendations on;
       Data collection, ads personalisation off for every region (0 of 307);
       Data retention, event data 2 months and user data 14 months; Product
       links, no Google Ads link; the web stream's enhanced measurement off;
       `account_created` a key event. The owner sent a screenshot of each page
       in the session on 23 November.
+- [ ] **Modelling contributions off (owner, 29 November 2026).** In Google
+      Analytics › Admin › Account settings › Data sharing settings, turn off
+      Modelling contributions and business insights. Passing: the switch reads
+      off, and a screenshot is in the session. The Privacy Policy says Google
+      uses the data only to give Tropos the analytics, which is true only once
+      this is off.
 - [ ] **Google signals stays off.** Admin › Data collection › Google signals
       data collection reads off. It is off unless someone turns it on, and
       the App Privacy label's "Tracking: No" depends on it. Passing: a

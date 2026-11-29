@@ -1510,21 +1510,21 @@ describe("Google Analytics as the owner set it up, and why the law allows it", (
   it("says what Google does with the data, as GA4's sharing settings stand", () => {
     expect(ga4Row()).toMatch(/Google products and services off/);
     expect(ga4Row()).toMatch(
-      /Modelling contributions and business insights, Technical support and Recommendations on/
+      /Modelling contributions and business insights off/
     );
+    expect(ga4Row()).toMatch(/Technical support and Recommendations on/);
     expect(ga4Row()).toMatch(/ads personalisation off for every region/);
     expect(ga4Row()).toMatch(/no Google Ads link/);
     for (const claim of [
-      /We have turned off Google signals, ad personalisation and the sharing of this data with Google’s other products and services, and no Google Ads account is linked\./,
-      /Google may use our analytics data, combined with other apps’ data in totals that cannot identify you, to provide benchmarks and improve its services\./,
+      /Google processes this data only to give us the analytics\./,
+      /We have turned off Google signals, ad personalisation, the sharing of this data with Google’s other products and services, and its use in Google’s own benchmarks, and no Google Ads account is linked\./,
       /Tropos does not use analytics for advertising\./,
     ]) {
       expect(analytics()).toMatch(claim);
     }
-    // With Modelling contributions on, Google is not only our analyst.
-    expect(PRIVACY_PROSE).not.toMatch(
-      /so Google uses this data only to give us the analytics/
-    );
+    // Modelling contributions off: Google is only our analyst, as PECR's
+    // statistical exception needs (owner, 29 November 2026).
+    expect(PRIVACY_PROSE).not.toMatch(/to provide benchmarks/);
   });
 
   it("gives analytics' retention and the setup counts' at the console's and the code's numbers", () => {

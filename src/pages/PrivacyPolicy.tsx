@@ -464,13 +464,11 @@ export default function PrivacyPolicy() {
               <strong className="text-foreground">
                 What Google does with it.
               </strong>{" "}
-              Google processes this data to give us the analytics. We have
-              turned off Google signals, ad personalisation and the sharing of
-              this data with Google’s other products and services, and no Google
-              Ads account is linked. Google may use our analytics data, combined
-              with other apps’ data in totals that cannot identify you, to
-              provide benchmarks and improve its services. Tropos does not use
-              analytics for advertising.
+              Google processes this data only to give us the analytics. We have
+              turned off Google signals, ad personalisation, the sharing of this
+              data with Google’s other products and services, and its use in
+              Google’s own benchmarks, and no Google Ads account is linked.
+              Tropos does not use analytics for advertising.
             </p>
             <p>
               <strong className="text-foreground">
