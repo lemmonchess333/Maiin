@@ -157,7 +157,7 @@ import {
   getEasedWeekKey,
 } from "@/lib/easeWeekNudgeMarkers";
 import { planEasierWeek } from "@/lib/adjustWeek";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { planNewRunnerUntil } from "@/features/program/newRunner";
 import { track as trackProgram } from "@/lib/programAnalytics";
 import RaceCockpitCard from "./RaceCockpitCard";
 import StarterGoalCard from "./StarterGoalCard";
@@ -733,7 +733,7 @@ export default function ProgrammeRunSection({
   const coachingReady =
     !runsLoading && !runsFailed && runsEvidenceReady !== false;
   // Run20 (5): the day a new runner's first weeks end, for easing a week.
-  const newRunnerUntil = profileNewRunnerUntil(profile);
+  const newRunnerUntil = planNewRunnerUntil(profile, programState?.runPlan);
   // Eng1 call 16: the highest long run the block has held, for an easier
   // week's long run, a rung under it.
   const blockInputs = programState?.runPlan?.blockInputs;

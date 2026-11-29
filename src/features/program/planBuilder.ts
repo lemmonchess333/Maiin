@@ -1012,6 +1012,7 @@ function buildRunPlan(
         newRunnerUntil: input.newRunnerUntil ?? null,
       },
       goal,
+      runWalk: continuing ? existing.runWalk : undefined,
       planWeek:
         (continuing ? (existing.currentWeek ?? 0) : 0) +
         Math.max(0, wholeWeeksBetween(weekKey, weekStart)),
