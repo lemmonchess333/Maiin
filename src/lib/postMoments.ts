@@ -426,6 +426,9 @@ export interface RunMomentContext {
   /** The race plan's week the run finished (`runPlanFacts`), ranked as a
    *  lift's is: the quietest moment. */
   plan?: PlanWeekFacts | null;
+  /** The run finished its plan (`runPlanFinished`): the goal race, or the
+   *  starter goal reached. The plan complete, in its last week's place. */
+  planFinished?: boolean;
 }
 
 /** A run post's moments, from the run's distance and best efforts. */
@@ -444,7 +447,9 @@ export function runPostMoments(
     streakMoment(context.streak),
     ...fastestEffortMoments(run.bestEfforts, history),
     longestRunMoment(run.distance, history),
-    planMoment(context.plan),
+    context.planFinished
+      ? ({ kind: "planComplete" } as const)
+      : planMoment(context.plan),
   ]);
 }
 

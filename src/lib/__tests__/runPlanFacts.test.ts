@@ -16,7 +16,11 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import type { SavedRun } from "@/lib/savedRuns";
-import { runPlanFacts, type FinishedRunForPlan } from "@/lib/runPlanFacts";
+import {
+  runPlanFacts,
+  runPlanFinished,
+  type FinishedRunForPlan,
+} from "@/lib/runPlanFacts";
 
 const MONDAY = localWeekKey(new Date());
 /** This week's day: 0 is Monday. */
@@ -230,5 +234,70 @@ describe("runPlanFacts — the race plan's week it finished", () => {
     });
     expect(facts.day?.id).toBe("rd-sun");
     expect(facts.plan).toBeNull();
+  });
+});
+
+describe("runPlanFinished — the run that finished its plan", () => {
+  /** A starter in the last of its nine stages since this week's Monday. */
+  const starter = {
+    profile: {
+      runMode: "starter" as const,
+      starterGoal: { startedOn: day(-56) },
+    },
+    programState: {
+      runPlan: {
+        mode: "starter",
+        stage: 9,
+        stageWeekKey: MONDAY,
+        stageStartedWeek: MONDAY,
+      },
+    },
+  };
+  const finishedBy = (
+    earlierRunDays: string[] | null,
+    runDay: string,
+    over: Partial<{ goalRace: boolean; counts: boolean }> = {}
+  ) =>
+    runPlanFinished({
+      goalRace: false,
+      counts: true,
+      ...starter,
+      programState: starter.programState as never,
+      earlierRunDays,
+      runDay,
+      ...over,
+    });
+
+  it("is the goal race", () => {
+    expect(
+      runPlanFinished({
+        goalRace: true,
+        profile: null,
+        programState: null,
+        earlierRunDays: null,
+        runDay: day(5),
+        counts: true,
+      })
+    ).toBe(true);
+  });
+
+  it("is the run that completes the starter goal's last stage", () => {
+    // Two run days in the last stage's week make it done.
+    expect(finishedBy([day(0)], day(2))).toBe(true);
+  });
+
+  it("is not a run before the last stage is done, nor one after it was", () => {
+    expect(finishedBy([], day(2))).toBe(false);
+    expect(finishedBy([day(0), day(2)], day(4))).toBe(false);
+    // A second run on a day that already counted adds no day.
+    expect(finishedBy([day(0)], day(0))).toBe(false);
+  });
+
+  it("finishes nothing while the history is unknown, or for a run that counts nowhere", () => {
+    expect(finishedBy(null, day(2))).toBe(false);
+    expect(finishedBy([day(0)], day(2), { counts: false })).toBe(false);
+    expect(finishedBy(null, day(2), { goalRace: true, counts: false })).toBe(
+      false
+    );
   });
 });
