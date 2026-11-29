@@ -12,6 +12,12 @@
  * hides the emulator's "Running in emulator mode" banner, which the
  * capture specs hide the same way because it sits over the tab bar.
  *
+ * It also adds `ios-screens-console.js`, which sends each console line,
+ * uncaught error and load the policy refused to the runner
+ * (`scripts/ios/console_relay.py`, at `CONSOLE_RELAY`): on the Simulator
+ * nothing else keeps the web view's console, since Capacitor prints it to
+ * the app's standard output, which goes nowhere.
+ *
  * It refuses a bundle without the e2e build's marker
  * (`TROPOS_E2E_BUILD_DO_NOT_DEPLOY`, vite.config.ts), so it can only ever
  * widen the policy of a bundle no deploy accepts.
@@ -34,8 +40,51 @@ export const EMULATOR_ORIGINS = {
   functions: "http://127.0.0.1:5001",
 } as const;
 
+/** Where the console relay listens on the runner. */
+export const CONSOLE_RELAY = "http://127.0.0.1:9877";
+export const CONSOLE_SCRIPT = "ios-screens-console.js";
+
 const BANNER_STYLE =
   '<style id="ios-screens-emulator">.firebase-emulator-warning{display:none !important}</style>';
+
+/** A classic script, so it runs before the app's deferred modules and sees
+ *  their first line. Plain ES5 and no dependency: it must not fail where
+ *  the app might. */
+export const CONSOLE_SOURCE = `(function () {
+  var relay = ${JSON.stringify(CONSOLE_RELAY)} + "/console?";
+  function text(value) {
+    if (value instanceof Error) return value.name + ": " + value.message;
+    if (value && typeof value === "object") {
+      try { return JSON.stringify(value); } catch (e) { return String(value); }
+    }
+    return String(value);
+  }
+  function send(level, values) {
+    try {
+      var line = Array.prototype.map.call(values, text).join(" ").slice(0, 2000);
+      fetch(relay + "l=" + level + "&m=" + encodeURIComponent(line), { mode: "no-cors" })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  ["log", "info", "warn", "error", "debug"].forEach(function (level) {
+    var original = console[level];
+    console[level] = function () {
+      send(level, arguments);
+      return original.apply(console, arguments);
+    };
+  });
+  addEventListener("error", function (e) {
+    send("uncaught", [e.message + " at " + e.filename + ":" + e.lineno]);
+  });
+  addEventListener("unhandledrejection", function (e) {
+    send("unhandled", [e.reason]);
+  });
+  document.addEventListener("securitypolicyviolation", function (e) {
+    send("csp", [e.violatedDirective + " refused " + e.blockedURI]);
+  });
+  send("info", ["console relay on " + location.href]);
+})();
+`;
 
 function addSources(html: string, directive: string, sources: string[]) {
   const needle = `${directive} 'self'`;
@@ -52,12 +101,18 @@ export function pointAtEmulators(html: string): string {
   if (html.includes('id="ios-screens-emulator"')) return html;
   if (!html.includes('http-equiv="Content-Security-Policy"'))
     throw new Error("index.html has no Content-Security-Policy meta tag");
-  let out = addSources(html, "connect-src", Object.values(EMULATOR_ORIGINS));
+  let out = addSources(html, "connect-src", [
+    ...Object.values(EMULATOR_ORIGINS),
+    CONSOLE_RELAY,
+  ]);
   out = addSources(out, "img-src", [EMULATOR_ORIGINS.storage]);
   const head = out.split("</head>").length - 1;
   if (head !== 1)
     throw new Error(`index.html should have one </head>, found ${head}`);
-  return out.replace("</head>", `${BANNER_STYLE}\n</head>`);
+  return out.replace(
+    "</head>",
+    `${BANNER_STYLE}\n<script src="/${CONSOLE_SCRIPT}"></script>\n</head>`
+  );
 }
 
 /** Patches `<dist>/index.html` in place; refuses a deployable bundle. */
@@ -68,6 +123,7 @@ export function patchBundle(dist: string): void {
     );
   const file = join(dist, "index.html");
   writeFileSync(file, pointAtEmulators(readFileSync(file, "utf8")));
+  writeFileSync(join(dist, CONSOLE_SCRIPT), CONSOLE_SOURCE);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

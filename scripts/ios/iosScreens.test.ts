@@ -21,6 +21,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { sheetLayout } from "./contact-sheet";
 import {
+  CONSOLE_RELAY,
+  CONSOLE_SCRIPT,
+  CONSOLE_SOURCE,
   E2E_MARKER,
   EMULATOR_ORIGINS,
   patchBundle,
@@ -63,6 +66,7 @@ describe("the web bundle pointed at the emulators", () => {
     expect(after.get("connect-src")).toEqual([
       "'self'",
       ...origins,
+      CONSOLE_RELAY,
       ...before.get("connect-src")!.slice(1),
     ]);
   });
@@ -79,8 +83,25 @@ describe("the web bundle pointed at the emulators", () => {
 
   it("hides the emulator's banner, which sits over the tab bar", () => {
     expect(patched).toMatch(
-      /<style id="ios-screens-emulator">\.firebase-emulator-warning\{display:none !important\}<\/style>\s*<\/head>/
+      /<style id="ios-screens-emulator">\.firebase-emulator-warning\{display:none !important\}<\/style>/
     );
+  });
+
+  it("sends the web view's console to the runner before the app starts", () => {
+    const tag = `<script src="/${CONSOLE_SCRIPT}"></script>`;
+    expect(patched).toContain(`${tag}\n</head>`);
+    // Under the policy, which covers only what follows it.
+    expect(patched.indexOf(tag)).toBeGreaterThan(
+      patched.indexOf('http-equiv="Content-Security-Policy"')
+    );
+    expect(CONSOLE_SOURCE).toContain(JSON.stringify(CONSOLE_RELAY));
+    for (const hook of ["unhandledrejection", "securitypolicyviolation"])
+      expect(CONSOLE_SOURCE).toContain(hook);
+    // It runs in the web view as written: plain script that parses.
+    expect(() => new Function(CONSOLE_SOURCE)).not.toThrow();
+    const relay = read("scripts/ios/console_relay.py");
+    expect(relay).toContain(`PORT = int(sys.argv[2]) if len(sys.argv) > 2 else ${new URL(CONSOLE_RELAY).port}`);
+    expect(workflow).toContain("scripts/ios/console_relay.py");
   });
 
   it("is the same when run twice", () => {
@@ -95,6 +116,7 @@ describe("the web bundle pointed at the emulators", () => {
     writeFileSync(join(dist, E2E_MARKER), E2E_MARKER);
     patchBundle(dist);
     expect(read(join(dist, "index.html"))).toBe(patched);
+    expect(read(join(dist, CONSOLE_SCRIPT))).toBe(CONSOLE_SOURCE);
   });
 
   it("names the addresses the emulator build connects to", () => {
