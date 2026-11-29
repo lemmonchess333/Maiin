@@ -1833,7 +1833,9 @@ export default function RunSummary() {
               the date and time, the run done, the distance as the one
               display figure, and one line. A first, a new best or a streak
               milestone is the reward, in its own colour; any other run is
-              the calm summary. The route is the run's coral. Saved, the
+              the calm summary. The route is the run's coral, deeper where
+              it was faster and lighter where slower, and it draws itself
+              in as the screen opens (owner, 29 November 2026). Saved, the
               map's band grows to fill the screen above the footer (6rem)
               less 4.5rem, so the top of the stats card peeks above Share
               and Done as the cue that there is more. */}
@@ -1870,6 +1872,9 @@ export default function RunSummary() {
                         markerUnit={unit}
                         height="h-full"
                         darkMode={darkTheme}
+                        paceColored={avgPaceSeconds > 0}
+                        avgPaceSecPerKm={avgPaceSeconds}
+                        drawIn
                       />
                     </div>
                   ) : undefined
@@ -2341,6 +2346,7 @@ export default function RunSummary() {
                 lapUnit={lapUnit}
                 unit={unit}
                 lapSplits={state.lapSplits}
+                averagePaceSeconds={avgPaceSeconds}
               />
             </div>
           )}

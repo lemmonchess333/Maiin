@@ -212,7 +212,8 @@ THEME.semantic.nutrition; // #D9884E orange — food/calories/macros
 THEME.semantic.vitals; // #D4637A coral  — running (== running)
 THEME.semantic.positive; // #4DB872 green  — a done state, beside its tick
 THEME.danger; // #EF4444 red  — an error or a destructive action, with its icon
-THEME.pace; // fast #F9D86A · average #D97706 · slow #2975E0 (DS10 call 2)
+THEME.pace; // fast #F9D86A · average #D97706 · slow #2975E0 (DS10 call 2): the live run's pace bar
+THEME.routePace; // fast #A8344F · average #D4637A · slow #EDA8B7: a finished run's route and splits, within coral
 THEME.hrZoneMax; // #CD1D93 heart-rate zone 5: not the running coral, not the error red
 
 // Macros (dark-tuned; see 3d). Protein orchid, carbs wheat, fat jade (DS10; calmer 28 Nov 2026)
@@ -291,7 +292,8 @@ Protein is one colour everywhere, Progress's protein trend included.
 | Text and muted grey | The chrome: selection (one selected state, `--segment-selected` under a white label, or a foreground border and tint), links and text buttons, switches, focus rings, chrome icons and callouts, Pro's buttons (DS10)                                                          |
 | Coral `#D4637A`     | Running, and nothing else (DS10 call 2): never "slow", "behind" or an error on a run screen. Slow and behind are neutral with their chevron or word                                                                                                                            |
 | Red `#EF4444`       | An error or a destructive action, always with its icon (`THEME.danger`, `--destructive`)                                                                                                                                                                                       |
-| Pace scale          | Fast light yellow `#F9D86A`, the run's average amber `#D97706`, slow blue `#2975E0` (`THEME.pace`): the route on a run's detail and finish, and the live run's pace bar. Light to dark, each step 15 or more apart in normal, deutan and protan vision (`paceScale.test.ts`)   |
+| Pace scale          | Fast light yellow `#F9D86A`, around the target amber `#D97706`, slow blue `#2975E0` (`THEME.pace`): the live run's pace bar. Light to dark, each step 15 or more apart in normal, deutan and protan vision (`paceScale.test.ts`)                                               |
+| Route pace          | A finished run's route and its splits' bars, within the coral (`THEME.routePace`, owner 29 Nov 2026): faster deep `#A8344F`, the average `#D4637A`, slower light `#EDA8B7`. Each step 15 or more apart in all three visions                                                    |
 | Heart-rate zones    | Teal, green, two ambers and zone 5's raspberry `#CD1D93` (`THEME.hrZoneMax`, DS10 call 2: neither the running coral nor the error red), a dot beside its name ("HR Z5") with the bpm in the stat colour                                                                        |
 | Orange `#D9884E`    | Nutrition / calories / macros                                                                                                                                                                                                                                                  |
 | Teal `#52A3BD`      | Hydration / water                                                                                                                                                                                                                                                              |

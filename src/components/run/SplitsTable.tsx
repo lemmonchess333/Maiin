@@ -13,6 +13,7 @@ import {
   type DistanceUnit,
 } from "@/lib/distanceUnits";
 import { cn } from "@/lib/utils";
+import { routePaceColor } from "./routePace";
 
 const LapSplitsTable = lazyRetry(() => import("./LapSplitsTable"));
 
@@ -31,6 +32,11 @@ interface SplitsTableProps {
   unit: DistanceUnit;
   /** Optional per-interval or manual lap splits captured during the run. */
   lapSplits?: readonly RunLapSplit[];
+  /** The run's average pace, seconds per km. Given, each bar takes its
+   *  lap's shade of the route's coral (`routePaceColor`, the map's own
+   *  steps): deeper for a lap faster than the run's average, lighter for
+   *  one slower. Without it the bars are the plain coral. */
+  averagePaceSeconds?: number;
 }
 
 /** A split's pace in seconds per km, or null for a lap with no usable
@@ -59,7 +65,8 @@ function signedClimb(split: Split, unit: DistanceUnit): string {
  * any, and a coral bar whose length is the lap's SPEED against the
  * fastest lap's, so the fastest lap's bar is the full width and a lap 10%
  * slower has a bar 10% shorter. The bars start at zero on purpose: a
- * clipped baseline would make an evenly paced run look ragged.
+ * clipped baseline would make an evenly paced run look ragged. Given the
+ * run's average pace, each bar is shaded as the route over it is.
  *
  * When a run also recorded per-interval or manual laps (`lapSplits`), a
  * lazy sibling mounts the compact switcher between distance splits and
@@ -70,6 +77,7 @@ export default function SplitsTable({
   lapUnit,
   unit,
   lapSplits,
+  averagePaceSeconds,
 }: SplitsTableProps) {
   const headingId = useId();
   const hasDistanceSplits = splits.length > 0;
@@ -93,6 +101,10 @@ export default function SplitsTable({
       metres(split.elevationGain) > 0 || metres(split.elevationLoss) > 0
   );
   const lapNoun = lapUnit === "mi" ? "mile" : "km";
+  const shaded =
+    typeof averagePaceSeconds === "number" &&
+    Number.isFinite(averagePaceSeconds) &&
+    averagePaceSeconds > 0;
   const paceUnit = paceUnitLabel(unit);
 
   const fastestDistanceLine =
@@ -158,8 +170,20 @@ export default function SplitsTable({
                     {compared && pace !== null && fastestPace !== null && (
                       <div
                         data-testid="split-bar"
-                        className="h-full rounded-r-full bg-running"
-                        style={{ width: `${(fastestPace / pace) * 100}%` }}
+                        className={cn(
+                          "h-full rounded-r-full",
+                          !shaded && "bg-running"
+                        )}
+                        style={{
+                          width: `${(fastestPace / pace) * 100}%`,
+                          ...(shaded
+                            ? {
+                                background: routePaceColor(
+                                  pace / (averagePaceSeconds as number)
+                                ),
+                              }
+                            : {}),
+                        }}
                       />
                     )}
                   </div>
