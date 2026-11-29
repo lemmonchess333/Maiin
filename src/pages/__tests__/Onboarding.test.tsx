@@ -882,10 +882,11 @@ describe("answers the user has not given", () => {
 });
 
 /* Run9a lands a persisted race_prep with no usable date on the freeform
-   substrate rather than leaving a dangling raceGoal, and that stays. What
-   changed is that onboarding no longer CREATES that state: the control
-   read "Race prep" while the plan being built was free running. */
-describe("a race needs a date", () => {
+   substrate rather than leaving a dangling raceGoal, and that stays. Eng1
+   call 18 (owner, 28 November 2026): the substrate holds the race
+   distance's plan with no race date until a date is set, and setup says
+   so under the date, so a race picked with no date goes on. */
+describe("a race with or without its date", () => {
   const reachRunningPlan = () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
@@ -894,11 +895,29 @@ describe("a race needs a date", () => {
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
   };
 
-  it("holds the step while race prep is chosen with no date", () => {
+  it("holds the step while race prep is chosen and race or on your own isn't", () => {
     reachRunningPlan();
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("goes on with no date, saying the plan it builds until there is one (Eng1 call 18)", () => {
+    reachRunningPlan();
+    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
+    fireEvent.change(screen.getByLabelText("Minutes a week"), {
+      target: { value: "90" },
+    });
+    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+      target: { value: "30" },
+    });
+    expect(
+      screen.getByText(
+        "No date yet? Until you set one, your plan is Build to 10K. Add the date in Run plan when you have it."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
   it("releases it once a date, the race or on your own, and the running it starts from are given", () => {
@@ -971,6 +990,30 @@ describe("a race needs a date", () => {
       targetDate: raceDay,
       entry: "own",
     });
+  });
+
+  it("saves a half with no date as Build to 10K, with no race goal (Eng1 call 18)", async () => {
+    await loadWordFilter();
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      runMode: "race_prep",
+      raceDistance: "half",
+      raceTargetDate: "",
+      raceEntry: "own",
+      runningWeekMinutes: "150",
+      runningLongestMinutes: "60",
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    const { profileData, programState } = complete.mock.calls[0][0];
+    expect(profileData.runMode).toBe("freeform");
+    expect(profileData).not.toHaveProperty("raceGoal");
+    expect(programState.runPlan).toMatchObject({
+      mode: "rolling",
+      rollingGoal: "build_10k",
+    });
+    expect(programState.runDays.length).toBeGreaterThan(0);
   });
 
   // Run26 (2): an ultra with its climb, from a setup's draft to the goal
@@ -1072,12 +1115,10 @@ describe("a race needs a date", () => {
   });
 
   it("releases it by going back to free running", () => {
-    // The other half of the choice, and the one the copy points at.
+    // The other half of the choice.
     reachRunningPlan();
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
-    expect(
-      screen.getByText(/Pick your race date, or choose Free running/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^No date yet\?/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Free running" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });

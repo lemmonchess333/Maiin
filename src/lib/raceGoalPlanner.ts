@@ -61,6 +61,10 @@ import {
 } from "@/features/program/runScheduler";
 import { raceDistanceLabel } from "./runProgrammeViewModel";
 import {
+  ROLLING_GOAL_NAMES,
+  rollingGoalForRace,
+} from "@/features/program/rollingPlan";
+import {
   paceTableFromFitness,
   raceTargetBand,
   vdotFromRace,
@@ -790,4 +794,20 @@ export function raceTargetVerdict(input: {
     currentVdot,
     line,
   };
+}
+
+/**
+ * Eng1 call 18: what setup says under the race date while none is picked.
+ * The race gets its distance's plan with no race date until a date is set
+ * (`rollingGoalForRace`); a longer race is told it is a base for it.
+ */
+export function undatedRaceLine(distance: string): string {
+  const goal = ROLLING_GOAL_NAMES[rollingGoalForRace(distance)];
+  const forRace =
+    distance === "5k" || distance === "10k"
+      ? ""
+      : `, a base for the ${raceDistanceLabel(distance)
+          .toLowerCase()
+          .replace(/k$/, "K")}`;
+  return `No date yet? Until you set one, your plan is ${goal}${forRace}. Add the date in Run plan when you have it.`;
 }

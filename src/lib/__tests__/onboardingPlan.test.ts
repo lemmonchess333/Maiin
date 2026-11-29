@@ -17,7 +17,8 @@ import {
   savedPastStep,
 } from "../onboardingPlan";
 import { ONBOARDING_STEP_IDS, type OnboardingDraft } from "../onboardingDraft";
-import { getRaceGoalPlannerState } from "../raceGoalPlanner";
+import { getRaceGoalPlannerState, undatedRaceLine } from "../raceGoalPlanner";
+import { rollingGoalForRace } from "@/features/program/rollingPlan";
 
 const draft: OnboardingDraft = {
   step: 7,
@@ -63,7 +64,7 @@ describe("onboarding preview and commit plan", () => {
     }
   );
   it.each(["", "2026-09-01"])(
-    "resolves race prep with unusable date %s to free running",
+    "resolves race prep with unusable date %s to free running, with the distance's plan with no race date (Eng1 call 18)",
     (raceTargetDate) => {
       const plan = buildOnboardingPlan(
         { ...draft, runMode: "race_prep", raceTargetDate },
@@ -71,9 +72,45 @@ describe("onboarding preview and commit plan", () => {
         today
       );
       expect(plan.profileUpdates.runMode).toBe("freeform");
-      expect(plan.profileUpdates.weeklyRunsTarget).toBe(0);
+      expect(plan.profileUpdates).not.toHaveProperty("raceGoal");
+      expect(plan.programState.runPlan).toMatchObject({
+        mode: "rolling",
+        rollingGoal: rollingGoalForRace(draft.raceDistance),
+      });
+      expect(plan.profileUpdates.weeklyRunsTarget).toBeGreaterThanOrEqual(2);
     }
   );
+  it.each([
+    ["5k", "build_5k"],
+    ["10k", "build_10k"],
+    ["half", "build_10k"],
+    ["marathon", "build_10k"],
+    ["50k", "build_10k"],
+  ] as const)(
+    "gives a %s with no date the plan %s until a date is set (Eng1 call 18)",
+    (raceDistance, goal) => {
+      const plan = buildOnboardingPlan(
+        { ...draft, runMode: "race_prep", raceDistance, raceTargetDate: "" },
+        "recomp",
+        today
+      );
+      expect(plan.programState.runPlan).toMatchObject({
+        mode: "rolling",
+        rollingGoal: goal,
+      });
+    }
+  );
+  it("says what a race with no date gets until there is one", () => {
+    expect(undatedRaceLine("5k")).toBe(
+      "No date yet? Until you set one, your plan is Build to 5K. Add the date in Run plan when you have it."
+    );
+    expect(undatedRaceLine("half")).toBe(
+      "No date yet? Until you set one, your plan is Build to 10K, a base for the half marathon. Add the date in Run plan when you have it."
+    );
+    expect(undatedRaceLine("50k")).toBe(
+      "No date yet? Until you set one, your plan is Build to 10K, a base for the 50K. Add the date in Run plan when you have it."
+    );
+  });
   it("plans a race on at least two run days, whatever an older draft held (A7)", () => {
     const plan = buildOnboardingPlan(
       {

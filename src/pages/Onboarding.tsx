@@ -56,6 +56,7 @@ import {
 } from "@/lib/age";
 import {
   getRaceGoalPlannerState,
+  undatedRaceLine,
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
 } from "@/lib/raceGoalPlanner";
@@ -1016,20 +1017,17 @@ export default function Onboarding() {
       : displayNameValidation.message;
   /* A race with no date is not a race plan. Run9a lands a persisted
      race_prep with no usable date on the freeform substrate rather than
-     leaving a dangling raceGoal — correct, and it stays as the backstop for
-     resumed drafts and dates that expire. But as the FIRST answer it meant
-     the segmented control read "Race prep" while the plan being built was
-     free running, with a muted line under the date field carrying the whole
-     difference. Requiring the date here means onboarding never creates the
-     state Run9a exists to absorb: pick a race and say when, or pick free
-     running. */
+     leaving a dangling raceGoal. Eng1 call 18 (owner, 28 November 2026):
+     that substrate holds the race distance's plan with no race date
+     (`rollingGoalForRace`) until a date is set, so a race picked with no
+     date is a plan, said as one under the date field, and the step goes
+     on. A date in the past still holds it. */
   const validRun =
     runConfirmed &&
     !(
       runFrequency !== "none" &&
       runMode === "race_prep" &&
       (racePreview.status === "invalid" ||
-        racePreview.status === "empty" ||
         raceEntry === undefined ||
         raceClimbM === null)
     ) &&
@@ -2062,8 +2060,7 @@ export default function Onboarding() {
                       {runningNowFields}
                       {racePreview.status === "empty" ? (
                         <p className="text-sm text-muted-foreground">
-                          Pick your race date, or choose Free running to start
-                          without one.
+                          {undatedRaceLine(raceDistance)}
                         </p>
                       ) : (
                         <div
@@ -2098,29 +2095,33 @@ export default function Onboarding() {
                         </p>
                       )}
                       {/* Only where a yes changes something: a plan whose
-                          leg lifts have two sets each loses none. On for
-                          everyone with a race (Eng1 call 4): the switch is
-                          there to turn it off. */}
-                      {hasLifting && legTrimCut > 0 && (
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm text-foreground">
-                              Lighten leg sessions while your runs build
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
-                            </p>
+                          leg lifts have two sets each loses none, and a
+                          race with no date has no race plan to lighten
+                          them in (Eng1 call 18). On for everyone with a
+                          race (Eng1 call 4): the switch is there to turn
+                          it off. */}
+                      {hasLifting &&
+                        legTrimCut > 0 &&
+                        racePreview.status !== "empty" && (
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-sm text-foreground">
+                                Lighten leg sessions while your runs build
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
+                              </p>
+                            </div>
+                            <Toggle
+                              checked={raceLegTrim ?? true}
+                              label="Lighten leg sessions while your runs build"
+                              className="ml-3"
+                              onChange={() =>
+                                setRaceLegTrim(!(raceLegTrim ?? true))
+                              }
+                            />
                           </div>
-                          <Toggle
-                            checked={raceLegTrim ?? true}
-                            label="Lighten leg sessions while your runs build"
-                            className="ml-3"
-                            onChange={() =>
-                              setRaceLegTrim(!(raceLegTrim ?? true))
-                            }
-                          />
-                        </div>
-                      )}
+                        )}
                     </div>
                   )}
                   {askRecentRace && (
