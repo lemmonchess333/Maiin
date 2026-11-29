@@ -318,6 +318,11 @@ export default function DayPeekCard({
     movedFrom: planLift?.movedFrom ?? null,
   };
   const slidOut = day && !planLift ? day.slidOut : [];
+  /* A day before today says what happened, not how to do it (owner's
+     recording, 29 November 2026): its run's dose, feel and "Why this run"
+     and its lift's reason are for a session ahead, and a session it held
+     that was not done says "Not done", as Your plan does (#3624). */
+  const pastDay = dateKey < todayKey;
   const skippedHere = day?.skippedHere ?? [];
   const restsForRace = !!day && day.rest === "race";
   const dayLabel = formatShortWeekdayDayMonth(parseLocalDate(dateKey));
@@ -621,7 +626,7 @@ export default function DayPeekCard({
                 <LiftNoteRow
                   key={`gone-${gone.lift.index ?? gone.to}`}
                   name={liftName(programState, gone.lift)}
-                  note={whereItWent(gone, todayKey)}
+                  note={whereItWent(gone, todayKey, pastDay)}
                 />
               ))}
               {/* A lift skipped from this day, today or later: it stays
@@ -637,7 +642,7 @@ export default function DayPeekCard({
               {/* The planned lift's reason, as the run row below carries
                   "Why this run". Outside the row: it can be a button, and
                   a disclosure cannot sit inside one. */}
-              {plannedLiftName && !multiSession && (
+              {plannedLiftName && !multiSession && !pastDay && (
                 <LiftPurpose
                   programme={programState}
                   day={dayLift.workout}
@@ -713,11 +718,13 @@ export default function DayPeekCard({
                         {" "}
                         · race day passed
                       </span>
+                    ) : pastDay ? (
+                      <span className="text-muted-foreground"> · Not done</span>
                     ) : null}
                   </span>
                 </div>
               )}
-              {runTemplate && (
+              {runTemplate && !pastDay && (
                 <div className="pl-5 space-y-1">
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     <span className="font-mono tabular-nums">
@@ -837,12 +844,19 @@ function liftName(programState: ProgramState | null, lift: LayoutLift): string {
 }
 
 /** Where a passed lift day's lift went: to a later day, still to do this
- *  week, or skipped. */
-function whereItWent(gone: SlidOut, todayKey: string): string {
+ *  week, or skipped. On a day before today a lift still to do was not
+ *  done there, and says so as Your plan does: "Not done". */
+function whereItWent(
+  gone: SlidOut,
+  todayKey: string,
+  pastDay: boolean
+): string {
   return gone.to === "skipped"
     ? "skipped"
     : gone.to === "still-to-do"
-      ? "still to do"
+      ? pastDay
+        ? "Not done"
+        : "still to do"
       : gone.to === todayKey
         ? "moved to today"
         : `moved to ${formatWeekday(parseLocalDate(gone.to))}`;
