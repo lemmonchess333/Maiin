@@ -213,6 +213,34 @@
   }
 }
 
+/* ─── PLAN SHAPE (PlanShapeBars: Train's strip, Your plan's chart) ──
+   The plan's weeks rise once as they arrive, left to right, with the
+   recap's rise (`ds-bar-rise`, above): each week's bar grows from its
+   foot, transform only (§14h), its delay in `--rise-delay`; then this
+   week's dot and race week's flag fade in. The owner asked for the rise
+   (29 November 2026), so it runs on arrival, where content arriving by
+   mount otherwise just shows (§8). Only when motion is wanted: under
+   Reduce Motion the bars are simply there. */
+@keyframes ds-plan-mark-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-plan-bar {
+    transform-origin: bottom;
+    animation: ds-bar-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: var(--rise-delay, 0ms);
+  }
+  .ds-plan-mark {
+    animation: ds-plan-mark-in 320ms ease-out both;
+    animation-delay: var(--rise-delay, 0ms);
+  }
+}
+
 /* ─── REDUCED MOTION ──────────────────────────────────────────
    The three lines below are the widely-copied reset, and the
    widely-copied reset omits the fourth. `scroll-behavior` is not an

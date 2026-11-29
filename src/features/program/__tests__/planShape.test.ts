@@ -20,6 +20,7 @@ import { planShape, runMinutesAtPace } from "@/features/program/planShape";
 import {
   MAX_SHAPE_WEEKS,
   OPEN_PLAN_WEEKS,
+  planShapeLayout,
   type PlanShape,
 } from "@/features/program/planShapeLayout";
 import {
@@ -135,6 +136,18 @@ function shapeOf(plan: Plan): PlanShape | null {
   });
 }
 
+function outlineOf(plan: Plan) {
+  return (
+    planShapeLayout({
+      profile: plan.profile,
+      programState: plan.state,
+      recentLayoff: "none",
+      recentRuns: null,
+      today: plan.today,
+    })?.outline ?? null
+  );
+}
+
 const numbersWhere = (
   shape: PlanShape,
   test: (w: PlanShape["weeks"][number]) => boolean
@@ -210,6 +223,31 @@ describe("planShape", () => {
     expect(numbersWhere(shape, (w) => w.lighter)).toEqual([
       4, 8, 12, 14, 15, 16,
     ]);
+  });
+
+  it("the layout places the same weeks without working out their sessions", () => {
+    const plan = liveOn(setUp(HYBRID_RACER, { runs: true }), 5);
+    const outline = outlineOf(plan)!;
+    const shape = shapeOf(plan)!;
+    expect(outline.now).toBe(shape.now);
+    expect(outline.kind).toBe(shape.kind);
+    expect(outline.slots).toEqual(
+      shape.weeks.map(
+        ({ weekKey, number, when, phase, raceWeek, runStepBack }) => ({
+          weekKey,
+          number,
+          when,
+          phase,
+          raceWeek,
+          runStepBack,
+        })
+      )
+    );
+    // Where the picture says nothing, so does the layout.
+    expect(outlineOf(setUp({ experience: "beginner" }))).toBeNull();
+    expect(
+      outlineOf({ ...plan, today: day(HYBRID_RACER.raceTargetDate!, 1) })
+    ).toBeNull();
   });
 
   it("a new lifter lifting alone draws nothing: no week differs from the next", () => {
