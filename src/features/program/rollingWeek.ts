@@ -1,10 +1,14 @@
 import type { UserProfile } from "@/lib/auth";
-import { wholeWeeksBetween } from "@/lib/dateHelpers";
+import {
+  localWeekKey,
+  parseLocalDate,
+  wholeWeeksBetween,
+} from "@/lib/dateHelpers";
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { profileNewRunnerUntil, runWalkProgressFor } from "./newRunner";
 import type {
   ManualCompletion,
   RunPlan,
@@ -94,6 +98,9 @@ export function rollingWeeksFrom(input: {
   recentLayoff: LayoffClass;
   recentRuns: readonly DatedRun[] | null;
   recentRunsAsOf: string;
+  /** Eng1 call 14: the day a new runner's first weeks end as the plan has
+   *  moved it (`planNewRunnerUntil`); absent, the calendar's. */
+  newRunnerUntil?: string | null;
 }): ScheduledRunDay[][] {
   const runner = rollingRunnerOf(input.profile);
   return generateRollingPlan({
@@ -108,7 +115,10 @@ export function rollingWeeksFrom(input: {
     easyPaceSPerKm: runner.easyPaceSPerKm,
     runningBaseline: runner.runningBaseline,
     runTimeLimits: runner.runTimeLimits,
-    newRunnerUntil: runner.newRunnerUntil,
+    newRunnerUntil:
+      input.newRunnerUntil === undefined
+        ? runner.newRunnerUntil
+        : input.newRunnerUntil,
     recentRuns: input.recentRuns,
     recentRunsAsOf: input.recentRunsAsOf,
   });
@@ -152,12 +162,25 @@ export function regenerateRollingPlan(input: {
     manualCompletions?: Record<string, ManualCompletion>;
   };
   plannedFrom?: string;
+  /** Eng1 call 14: the plan's run-walk ladder as it stands
+   *  (`RunPlan.runWalk`), moved on here by the weeks done; absent on a plan
+   *  made now, which begins it at the calendar's day. */
+  runWalk?: unknown;
 }): {
   runDays: ScheduledRunDay[];
   runPlan: RunPlan;
   manualCompletions?: Record<string, ManualCompletion>;
 } {
   const { runner } = input;
+  /* Eng1 call 14: a new runner's run-walk ladder moves on the weeks they
+     do, as a race block's does (`runWalkProgressFor`). */
+  const runWalk = runWalkProgressFor({
+    stored: input.runWalk,
+    calendarUntil: runner.newRunnerUntil,
+    weekKey: localWeekKey(parseLocalDate(input.weekStart)),
+    runsReadOn: input.recentRunsAsOf ?? input.currentDate,
+    runs: input.recentRuns,
+  });
   /** The plan's week of the Monday `from`: one week on for each week
    *  moved, except in a plan made now, which starts where it is built. */
   const planWeekOf = (from: string) =>
@@ -176,7 +199,7 @@ export function regenerateRollingPlan(input: {
       easyPaceSPerKm: runner.easyPaceSPerKm,
       runningBaseline: runner.runningBaseline,
       runTimeLimits: runner.runTimeLimits,
-      newRunnerUntil: runner.newRunnerUntil,
+      newRunnerUntil: runWalk?.until ?? null,
       recentRuns: input.recentRuns,
       recentRunsAsOf: input.recentRunsAsOf,
     }),
@@ -215,7 +238,10 @@ export function regenerateRollingPlan(input: {
   }
   return {
     runDays,
-    runPlan: rollingRunPlan(input.goal, planWeekOf(weekStart), weekStart),
+    runPlan: {
+      ...rollingRunPlan(input.goal, planWeekOf(weekStart), weekStart),
+      ...(runWalk ? { runWalk } : {}),
+    },
     ...(manualCompletions ? { manualCompletions } : {}),
   };
 }

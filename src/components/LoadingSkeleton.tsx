@@ -345,9 +345,11 @@ function PillRowSkeleton({ count }: { count: number }) {
 /**
  * Progress while its page loads, block for block in the overview's own
  * order and rhythm (Pol1): PageShell's title, the Overview / Bests
- * switch, Performance under its heading, the range, and the range
- * card. In any other order the whole page reshuffles as it arrives. `historySkeleton
- * .test.tsx` holds the order to History's.
+ * switch, Performance under its heading, then "This period": its
+ * heading, the range and the range card, 12 pt apart under a section's
+ * extra 16 pt (owner, 28 November 2026). In any other order the whole
+ * page reshuffles as it arrives. `historySkeleton.test.tsx` holds the
+ * order to History's.
  */
 export function HistorySkeleton() {
   return (
@@ -370,11 +372,17 @@ export function HistorySkeleton() {
         {/* The "Score details" row under the card: 44 px. */}
         <div className="min-h-11" />
       </div>
-      <div data-skeleton-for="range">
+      {/* "This period", as History draws it: its heading, the range,
+          and the range card inside the same section. */}
+      <div data-skeleton-for="range" className="space-y-3 pt-4">
+        <LineBar
+          text="text-h3 font-bold tracking-tight leading-tight"
+          className="w-32"
+        />
         <TrackBar />
-      </div>
-      <div data-skeleton-for="period-summary">
-        <PeriodSummarySkeleton />
+        <div data-skeleton-for="period-summary">
+          <PeriodSummarySkeleton />
+        </div>
       </div>
     </div>
   );

@@ -703,68 +703,6 @@ export function segmentsFromEasyWithStrides(
 }
 
 /**
- * A2 — a long run finishing at goal race pace: easy majority, then the
- * final block at the user's own goal pace (finish-fast, per Pfitzinger's
- * race-pace long runs). Both segments are DISTANCE-based, so the player
- * walks them on GPS metres. Distance is conserved: the two segments sum
- * to exactly `totalKm` (pinned in tests).
- *
- * The goal pace is user-declared (raceGoal.targetTimeS), not derived
- * from a benchmark — so the RUN-EV-08 consent gate does not apply, and
- * the pace is `pacePinned` so the in-run shell never re-suffixes it
- * with the fitness band.
- */
-export function segmentsFromLongWithRacePace(
-  totalKm: number,
-  blockKm: number,
-  goalPaceS: number,
-  unit: DistanceUnit,
-  /** Run24 (9): the pace is a marathon's band, with no goal time typed. */
-  marathonBand = false
-): SessionSegment[] {
-  const easyKm = Math.max(0, totalKm - blockKm);
-  const named = marathonBand ? "marathon pace" : "goal pace";
-  const paceLabel = paceMinSec(Math.round(goalPaceS), unit);
-  /* The block lengths are PLAN data in kilometres; only their labels move.
-     The distance TARGETS below stay in metres either way, so a converted
-     label never changes what the player actually measures. */
-  /* The old metric labels used the "7K" suffix, which has no imperial
-     analogue — "4.3M" reads as metres, or millions. Both units now name the
-     unit explicitly, and a whole number keeps its compact form ("7 km",
-     not "7.0 km"). */
-  const compact = (km: number) =>
-    distanceIn(km * 1000, unit)
-      .toFixed(1)
-      .replace(/\.0$/, "");
-  const easyLabel = compact(easyKm);
-  const blockLabel = compact(blockKm);
-  const u = distanceUnitLabel(unit);
-  return [
-    {
-      type: "easy",
-      label: `Easy ${easyLabel} ${u}`,
-      instruction: "Conversational pace. Race pace comes at the end",
-      target: { kind: "distance", meters: Math.round(easyKm * 1000) },
-      cue: "Easy running. Settle in. The race-pace block comes at the end.",
-      eyebrow: EFFORT_EYEBROW.easy,
-    },
-    {
-      type: "moderate",
-      label: `${blockLabel} ${u} @ ${paceLabel} ${paceUnitLabel(unit)}`,
-      instruction: marathonBand
-        ? "Marathon pace. Strong to the finish"
-        : "Your goal race pace. Strong to the finish",
-      target: { kind: "distance", meters: Math.round(blockKm * 1000) },
-      paceTarget: goalPaceS,
-      pacePinned: true,
-      effort: `${blockKm}K @ ${named}`,
-      eyebrow: "RACE PACE",
-      cue: `Race-pace block. ${blockKm} kilometres at ${marathonBand ? "marathon pace" : "your goal pace"}. Strong to the finish.`,
-    },
-  ];
-}
-
-/**
  * Run24 (5), deep dive D5: a long run with blocks at race pace
  * (`RunTemplate.config.racePaceBlocks`). Easy running, the blocks with easy
  * running between, then easy to the finish, every segment by distance, so

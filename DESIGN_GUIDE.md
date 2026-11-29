@@ -215,8 +215,8 @@ THEME.danger; // #EF4444 red  — an error or a destructive action, with its ico
 THEME.pace; // fast #F9D86A · average #D97706 · slow #2975E0 (DS10 call 2)
 THEME.hrZoneMax; // #CD1D93 heart-rate zone 5: not the running coral, not the error red
 
-// Macros (dark-tuned; see 3d). Protein orchid, carbs gold, fat jade (DS10)
-THEME.macros.protein; // #EC8AF5   THEME.macros.carbs // #EAB308   THEME.macros.fat // #0D907B
+// Macros (dark-tuned; see 3d). Protein orchid, carbs wheat, fat jade (DS10; calmer 28 Nov 2026)
+THEME.macros.protein; // #D1A1D5   THEME.macros.carbs // #F0D496   THEME.macros.fat // #348F7C
 ```
 
 ### 3c. Tints via hex-alpha suffix (the `${THEME.x}14` pattern)
@@ -250,21 +250,36 @@ is for a domain colour; the chrome's tints are `THEME.chrome.tint` or
 
 The raw `THEME.macros.*` values are tuned for dark mode. Protein and fat are
 **under 3:1 on white even as fills**, so every macro colour comes through the
-`useMacroPalette()` hook: `accent` for fills (bars, the donut, icons, tints)
-and `text` for words, each the dark value in dark and `MACROS_LIGHT` /
-`MACROS_TEXT_LIGHT` in light. Carbs keeps its yellow fill in both themes.
+`useMacroPalette()` hook: `accent` for fills (bars, the donut, swatches,
+tints) and `text` for words, each the dark value in dark and `MACROS_LIGHT` /
+`MACROS_TEXT_LIGHT` in light. Carbs is a wheat on dark and keeps yellow-500
+on light.
+
+**A calmer set (owner, 28 November 2026).** The macros are data, but they
+sit beside the food ring, which is Food's hero. Each is less colourful than
+the ring (OKLCH chroma under its 0.124; on dark all three at 0.09, where
+protein was 0.178 and carbs 0.162), so the ring leads and the three step
+down together. Light carbs stays yellow-500: no calmer yellow keeps 20 from
+the ring, its distance from it at deutan and protan 100 and its 1.9:1 on white. A macro's icon (Beef, Wheat, the avocado)
+is drawn bare in the secondary grey wherever its name is beside it: the name
+says which macro it is, so the colour goes only where it carries meaning,
+the bar, the meal's bar, the donut and a swatch that keys them
+(`MacroColumn`, `macroPalette.test.ts`).
 
 The macros were picked by measurement (DS10 call 3, owner 22 November 2026).
 On Food, Home and Progress › Food each is 20 or more
 (CIEDE2000) from the ring, carbs, the other macro, running coral, water teal
 and lifting purple in normal vision, and 15 or more at deutan and protan 100
 from the ring, carbs and the other macro, which colour alone separates in the
-meal's bar and the donut (`macroPalette.test.ts`).
+meal's bar and the donut (`macroPalette.test.ts`). The calmer set of 28
+November keeps every one of those floors, and dark's carbs now meets them too
+(yellow-500 was 12 from the ring at deutan 100).
 
-| Macro   | Dark      | Light     | Closest in normal vision | Closest at deutan/protan 100 (colour alone)  |
-| ------- | --------- | --------- | ------------------------ | -------------------------------------------- |
-| Protein | `#EC8AF5` | `#A21CAF` | purple 22 (both)         | fat 26; the ring 47 (dark), 52 (light)       |
-| Fat     | `#0D907B` | `#007058` | water 21 / 22            | the ring 16 (dark), the deep ring 17 (light) |
+| Macro   | Dark      | Light     | Closest in normal vision        | Closest at deutan/protan 100 (colour alone)  |
+| ------- | --------- | --------- | ------------------------------- | -------------------------------------------- |
+| Protein | `#D1A1D5` | `#825686` | coral 22 (both), purple 23 / 21 | fat 22 (dark), 17 (light); the ring 39 / 44  |
+| Carbs   | `#F0D496` | `#EAB308` | the ring 23 / 21                | the ring 15 (dark); light unchanged, 12      |
+| Fat     | `#348F7C` | `#007058` | water 20 / 22                   | the ring 17 (dark), the deep ring 17 (light) |
 
 Protein is one colour everywhere, Progress's protein trend included.
 
@@ -976,7 +991,7 @@ These sat in CLAUDE.md's design-system section until 2026-10-05, loaded on every
 - Page background: `240 6% 93%` ≈ #ECECEE (light) / #0E0E11 (dark). The dark page is also the cold-start colour (splash, manifest, theme-color, and the launch overlay's `--launch` in both themes), derived from the token and pinned by `coldStartChrome.test.ts`: move the token, re-run `node scripts/art/gen-splash.mjs`, and update the three hex copies and the `--launch` token it names
 - Raised surface (`--muted`: chips, tracks, tiles inside a card): #212127 (dark)
 - New bests: gold, the `--achievement` family (`text-achievement-strong` for small text). Gold means a personal best and nothing else: a new best's value on the finish, the longest streak, and a best's trophy and New chip; the Bests page's values are plain, as Strava's and Hevy's are (DS10 call 4). Success green is a tick beside neutral words, never "PR"
-- Text muted: the theme-aware `--muted-foreground` token (light `240 3.8% 43%`, dark `240 5% 65%` ≈ #A1A1AA) — tuned to clear 4.5:1 on card, muted AND page background in both themes. The old fixed #8E8E93 was deleted in the DS2 consolidation (2026-08-22, owner-decided): one grey serving both themes measured 2.53–3.26:1 across the light surfaces it rendered on. No fractional `text-muted-foreground/<n>` anywhere — de-emphasis is the type scale's job (banned + pinned in `tokenContrast.test.ts`). In JS/style contexts use `"hsl(var(--muted-foreground))"`.
+- Text muted: the theme-aware `--muted-foreground` token (light `240 3.8% 43%`, dark `240 5% 73%` ≈ #B7B7BE) — tuned to clear 4.5:1 on card, muted AND page background in both themes, and on dark to read at APCA Lc 60 or more on all three (owner, 28 November 2026: at 65%, #A1A1AA, the small captions read dim on dark, Lc 49 to 51 against the light theme's 66 to 77, though WCAG 2 measured 6.25:1 or more). The old fixed #8E8E93 was deleted in the DS2 consolidation (2026-08-22, owner-decided): one grey serving both themes measured 2.53–3.26:1 across the light surfaces it rendered on. No fractional `text-muted-foreground/<n>` anywhere — de-emphasis is the type scale's job (banned + pinned in `tokenContrast.test.ts`). In JS/style contexts use `"hsl(var(--muted-foreground))"`.
 
 ### 14c. Typography (Barlow + Archivo)
 
@@ -1543,6 +1558,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **First use.** (33) Day 1 leads with the first action (7 of 8 reference home screens); a metric at zero is drawn full size at zero (15 of 18); the hero keeps at least 75% of its size; the icon-only "nothing yet" block stays for no results and errors.
 - **Mockups.** `docs/visual-audit/ds4-2026-11-07/` holds the current frames and mockups that pass these numbers, each with its measured colour share, hero share and largest text.
 - **Order of work.** Home's hero in its four states (lift, run, rest, first day), the week strip folded into it; the lift and run finish screens and the share card; Food; the profile, the streak and the badges; the plan on Train; a reading under every History chart. One PR each, with before and after captures (§0 rule 13).
+- **Home's hero on a day with no session (owner, 28 November 2026; DS4 STATUS).** A free day showed "Free run" over a running figure taking most of the first screen, with "0 km this week" under it, and a rest day the walker at the same size: a picture about nothing that could be done. On a day with no session planned (a rest day, the free runner's rest day, or a run day whose run the plan has not written) the hero leads with the week: the day's name steps down to a label in its sport's colour, the sessions done of those planned are its figure (`text-display`, 48 px, the "of" a caption between them), "sessions this week" under them, then the next session and its day ("Pull A tomorrow", "Lower A on Monday"). The day's picture stands beside them at 176 px, where it was 280, on its floor, and goes under 14em of hero (large text). The free run keeps its distance line and Start run, and the rest day its suggestion and See tomorrow. The week card under the hero then drops the line that said the count and the next session, and keeps its segments and summary. While the week's sessions are read the count's place is held, never a zero. On these days rule 24's picture is under a tenth of the first screen, by the owner's call; a day with a session (a lift, a planned run, a new person's first workout) keeps its hero, and so does a new person's first meal. The words are `heroWeek` and `heroLeadsWithWeek` (`homeHero.ts`); which card a day gets is still `todaySession`'s.
 
 ### 14n. Habit loops, setup, logging and selling (DS5, 10 November 2026)
 
@@ -1570,7 +1586,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **Heroes stand on the flat page (owner, 23 November 2026, after designers said the app looked AI-generated).** A radial light behind a hero is a named tell of a generated app, so nothing is drawn behind a hero or a figure: Home's session, the finish screens, the rest day, sign-in's lifter, Food's wheel, a medal, a badge, a league tier and the share card's stage all stand on the page or the card as it is. The calorie ring keeps its arc and its colour and has no glow, even when the day's goals are met: "Goal hit" says so. A feed card's route and lift panels are the card's own surface, ruled off from the post under them, with no tint or gradient. Depth comes from type, contrast and the surface levels: the hero's headline or display figure, the drawing's own light and shadow, and the lit edges above. A drawn figure stands on a short floor shadow under its feet (`.figure-floor`, Home's hero and `FinishFigure` on every finish), so it sits on the page instead of floating; on a finish the figure is as wide as the screen allows, up to 22rem, so the space the light took is the drawing's. A reward is loud through its object, its figure, its coloured line, its rays and its confetti, never a light. The run screen's Resume is the coral fill with a neutral shadow, no glow. Kept: the live pulse's ring, which says sessions are happening now; the muscle map's glow on the muscles it counts; the seal's glint and its flash as it breaks; and the welcome photographs' dark fade, which holds the words' contrast. The Live Activity card's light (§14q) and the website's hero lights (`docs/website/design.md`) are outside the app and follow in their own passes.
 - **Still out.** Neon (a saturated outline or glow on chrome, text or buttons), a "nice blue", a two-hue or rainbow gradient, a coloured wash over a whole page, a light behind a hero or a figure, and glass on data.
 - **Check on a phone.** Backdrop blur costs paint in a web view. Each frosted surface is checked on a phone while content scrolls behind it, and one that drops frames goes back to solid with its rim.
-- **Toasts are glass; sheets stay solid (step 4, 18 November 2026).** A toast floats over the page with nothing between, so it is glass: the card's colour at 94% on light and 90% on dark over a static blur, so the grey line holds 4.5:1 with a margin (4.77:1 and 5.28:1) over black and over white with no blur at all, and the lit edge on dark. A sheet sits under a 50% black overlay on a near-black page: measured, a blur at the 90% fill its words need moved no pixel by more than 3 levels in 255 on dark, and on light the grey line falls to 3.7:1 at 90%. So a sheet keeps its solid fill and takes what shows, the lit rim along its top on dark (`sheet-surface`) and a grab handle that can be seen (`sheet-handle`, the secondary grey at 45%).
+- **Toasts are glass; sheets stay solid (step 4, 18 November 2026).** A toast floats over the page with nothing between, so it is glass: the card's colour at 94% on light and 90% on dark over a static blur, so the grey line holds 4.5:1 with a margin (4.77:1 and 5.28:1; 6.78:1 on dark since the dark grey rose to 73% on 28 November 2026, §14b) over black and over white with no blur at all, and the lit edge on dark. A sheet sits under a 50% black overlay on a near-black page: measured, a blur at the 90% fill its words need moved no pixel by more than 3 levels in 255 on dark, and on light the grey line falls to 3.7:1 at 90%. So a sheet keeps its solid fill and takes what shows, the lit rim along its top on dark (`sheet-surface`) and a grab handle that can be seen (`sheet-handle`, the secondary grey at 45%).
 - **Solid under Reduce Transparency, everywhere (21 November 2026).** A Tailwind `backdrop-blur` on a chip or a bar (a Space's hero chips and the directory's, the run map's chips and controls, a run's Back and Replay, the comment bar, the plan editors' sticky footers) carries `transparency-reduce:backdrop-blur-none` and a solid `transparency-reduce:bg-*` in the same class string. The variant (`src/index.css`) keys on the same attribute, so the setting reaches it on iPhone and in a browser alike. A scrim chip goes solid black, a page-coloured bar the page's colour, a map control the card's: taking the blur away alone would leave a 55% fill over a busy photo, which reads worse than the frosted one. A fill set inline (which a button variant's hover tint cannot grey on a pointer) needs the important form, `bg-black!`, to win over the style, and so does a fill on a button whose variant has a translucent hover tint, which outranks a variant at equal weight (Run summary's Back). `reducedTransparencyChips.test.ts` holds every class string to it, and refuses a blur set as a style prop.
 - **Order of work.** The card and tile tokens; chips, pills and tracks; the tab bar's rim and a fade under it; sheets and toasts; the workout's docked cards. One PR each, with before and after captures (§0 rule 13). The captures are in `docs/visual-audit/ds6-2026-11-10/`; from the second step they are the real components, built with the app's stylesheet into a harness page, since the emulator rig cannot run where they were made.
 
@@ -1614,6 +1630,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **No card holds only a heading and a sentence**, and no card sits inside another. An empty day is a row on the page with its picture (the Food diary's plate).
 - **No chip behind an icon.** An icon on a row or a tile sits bare at the label's size (14 to 20 pt), in the colour the row already had; where the label says it alone, the icon goes. The tinted rounded square is gone from Settings rows, the notifications tray, Home's Water and Weight tiles and Food's water row.
 - **What stays a card.** Progress's Performance card (the screen's hero), the range summary with its chart and controls, the muscles map (one tap opens Lifting), the two charts on Progress › Food, Home's week and food cards and its tiles, the Settings groups, and every card of a session, a meal or an offer.
+- **Progress reads in sections (owner, 28 November 2026).** The overview had become a wall: Performance, Score details, the range pill, the range card, Trends, Muscles trained, Fitness and form and the load pattern one after another, at 16 pt apart. It now reads in the order a person asks: the Performance hero; "This period" (the range pill, the range's summary and its chart); "Trends" (ruled rows); "Muscles and form" (the muscles map, Fitness and form, the load pattern); then "Go deeper" and "Lifetime". Each is a heading on the page about 32 pt from the next (§14m rule 20), with its cards 12 pt apart under it; a card keeps its own small title, as Fitness and form's always had, and the muscles card's name moved inside it. "Muscles and form" hides when none of its cards has anything to draw. On dark the muscle map's untrained body is `#4E4E57` (2.2:1 on the card, where `#2A2A30` was 1.25:1 and the figure's head and arms went into the card), and the most-trained muscles take the lightest purple, so on both themes more sets stand further from the body. `History.overviewSections.test.tsx` and `muscleMapDark.test.tsx` hold both.
 - **Built.** `AnalyticsGoDeeper` (ruled rows: name, its line, chevron), `AnalyticsTrends` and the Lifetime line on the overview; `FoodAverages` and `FoodDaysCard` on Progress › Food; `SettingsRow`, `NotificationsSheet`, `WaterCard`, `WeightTile`, `FoodWaterRow` and the empty diary row. Before and after captures are on the pull request.
 
 ### 14s. Athletic Hierarchy & Visual Restraint (2026-11-24)

@@ -1291,27 +1291,33 @@ describe("A2 — the goal time turns into training", () => {
   // 1:45:30 half → 6330 / 21.0975 ≈ 300.04 s/km goal pace.
   const halfTarget = { distance: "half" as const, targetTimeS: 6330 };
 
-  it("build-phase long run ≥12K closes with a pinned race-pace block", () => {
-    const { prefill } = computePlanMetadata({
-      displayUnit: "km",
-      profileRunMode: "race_prep",
-      todayDayIndex: MONDAY,
-      runPlan: halfPlan(5),
-      runDays: [makeRunDay(MONDAY, "long_15k", "long")],
-      urlTemplateId: null,
-      urlType: null,
-      raceTarget: halfTarget,
-    });
-    // Target stays the distance contract (metres) — segments ADD structure.
-    expect(prefill.target).toEqual({ type: "distance", value: 15000 });
-    const segs = prefill.segments!;
-    expect(segs.map((s) => s.type)).toEqual(["easy", "moderate"]);
-    // 15K → 5K block; distance conserved.
-    expect(segs[0].target).toEqual({ kind: "distance", meters: 10000 });
-    expect(segs[1].target).toEqual({ kind: "distance", meters: 5000 });
-    expect(segs[1].paceTarget).toBeCloseTo(300.04, 1);
-    expect(segs[1].pacePinned).toBe(true);
-    expect(segs[1].eyebrow).toBe("RACE PACE");
+  /* Eng1 call 12 (owner, 28 November 2026): race pace in a long run is the
+     plan's alone, its race-pace blocks; a plain long run stays easy. A
+     plain build long run of 12 km or more used to close with a pinned
+     race-pace block at launch, the peak and the step-back weeks too. */
+  it("a build-phase plain long run stays a plain long; the plan's race-pace long run carries the goal pace (Eng1 call 12)", () => {
+    const launch = (id: string) =>
+      computePlanMetadata({
+        displayUnit: "km",
+        profileRunMode: "race_prep",
+        todayDayIndex: MONDAY,
+        runPlan: halfPlan(5),
+        runDays: [makeRunDay(MONDAY, id, "long")],
+        urlTemplateId: null,
+        urlType: null,
+        raceTarget: halfTarget,
+      }).prefill;
+    const plain = launch("long_16k");
+    expect(plain.target).toEqual({ type: "distance", value: 16000 });
+    expect(plain.segments).toBeUndefined();
+    const blocks = (launch("long_16k_hmp").segments ?? []).filter(
+      (s) => s.pacePinned === true
+    );
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block.paceTarget).toBeCloseTo(300.04, 1);
+      expect(block.pacePinned).toBe(true);
+    }
   });
 
   it("base-phase long run stays a plain unstructured long", () => {
@@ -1456,20 +1462,21 @@ describe("A2 — the goal time turns into training", () => {
   });
 
   it("the URL-template path enriches the same as today_plan", () => {
-    const { prefill } = computePlanMetadata({
-      displayUnit: "km",
-      profileRunMode: "race_prep",
-      todayDayIndex: MONDAY,
-      runPlan: halfPlan(5),
-      runDays: [],
-      urlTemplateId: "long_20k",
-      urlType: null,
-      raceTarget: halfTarget,
-    });
-    const segs = prefill.segments!;
-    // 20K → 7K block (round(20/3)).
-    expect(segs[1].target).toEqual({ kind: "distance", meters: 7000 });
-    expect(segs[0].target).toEqual({ kind: "distance", meters: 13000 });
+    const launch = (runDays: ScheduledRunDay[], urlTemplateId: string | null) =>
+      computePlanMetadata({
+        displayUnit: "km",
+        profileRunMode: "race_prep",
+        todayDayIndex: MONDAY,
+        runPlan: halfPlan(5),
+        runDays,
+        urlTemplateId,
+        urlType: null,
+        raceTarget: halfTarget,
+      }).prefill.segments;
+    expect(launch([], "long_20k_hmp")).toEqual(
+      launch([makeRunDay(MONDAY, "long_20k_hmp", "long")], null)
+    );
+    expect(launch([], "long_20k")).toBeUndefined();
   });
 });
 
@@ -1505,10 +1512,17 @@ describe("a long run's race-pace finish: the launch's gate, for the plan's surfa
       raceTarget: raceTargetFromProfile(profile),
     }).prefill.segments?.find((s) => s.eyebrow === "RACE PACE");
 
-  it("finds a build-phase long run's finish: a third of it, at the goal pace", () => {
-    const finish = racePaceWorkFor(template("long_15k"), runner(), halfPlan(5));
-    expect(finish).toMatchObject({ kind: "finish", blockKm: 5 });
-    expect(finish?.goalPaceS).toBeCloseTo(300.04, 1);
+  it("finds no finish on a plain build long run, and the goal pace on the plan's race-pace one (Eng1 call 12)", () => {
+    expect(
+      racePaceWorkFor(template("long_15k"), runner(), halfPlan(5))
+    ).toBeNull();
+    const blocks = racePaceWorkFor(
+      template("long_16k_hmp"),
+      runner(),
+      halfPlan(5)
+    );
+    expect(blocks).toMatchObject({ kind: "blocks" });
+    expect(blocks?.goalPaceS).toBeCloseTo(300.04, 1);
   });
 
   it("finds none where the launch plays none", () => {
@@ -1575,26 +1589,22 @@ describe("a long run's race-pace finish: the launch's gate, for the plan's surfa
     }
   });
 
-  it("agrees with the launch for every long run in every week", () => {
-    // The plain long runs: one with race-pace blocks (Run24 (5)) never
-    // finishes at race pace, and has its own case below.
+  it("agrees with the launch for every long run in every week: a plain one carries no race pace (Eng1 call 12)", () => {
+    // The plain long runs: one with race-pace blocks (Run24 (5)) has its
+    // own case below.
     const longs = RUN_TEMPLATES.filter(
       (t) => t.type === "long" && !t.config.racePaceBlocks
     );
     for (const t of longs) {
       for (let week = 0; week < 10; week++) {
-        const block = launch(t.id, week, runner());
-        const finish = racePaceWorkFor(t, runner(), halfPlan(week));
-        expect(Boolean(block), `${t.id}, week ${week + 1}`).toBe(
-          finish !== null
-        );
-        if (finish) {
-          expect(finish.kind).toBe("finish");
-          expect(block?.target).toEqual({
-            kind: "distance",
-            meters: finish.kind === "finish" ? finish.blockKm * 1000 : 0,
-          });
-        }
+        expect(
+          launch(t.id, week, runner()),
+          `${t.id}, week ${week + 1}`
+        ).toBeUndefined();
+        expect(
+          racePaceWorkFor(t, runner(), halfPlan(week)),
+          `${t.id}, week ${week + 1}`
+        ).toBeNull();
       }
     }
   });
@@ -1657,7 +1667,9 @@ describe("A2 — the long-shot feasibility gate", () => {
     totalWeeks: 10,
     currentWeek: 5, // build
   };
-  const buildLong = [makeRunDay(MONDAY, "long_15k", "long")];
+  // Eng1 call 12: the plan's race-pace long run, the one long run that
+  // takes the goal pace.
+  const buildLong = [makeRunDay(MONDAY, "long_16k_hmp", "long")];
   const buildTempo = [makeRunDay(MONDAY, "tempo_20", "tempo")];
   const compute = (
     runDays: ScheduledRunDay[],
@@ -1691,7 +1703,10 @@ describe("A2 — the long-shot feasibility gate", () => {
     ).toBe("long_shot");
 
     const long = compute(buildLong, LONG_SHOT_HALF, currentVdot);
-    expect(long.prefill.segments).toBeUndefined();
+    // Its blocks are run by effort, with no goal pace pinned.
+    expect(
+      (long.prefill.segments ?? []).some((s) => s.pacePinned === true)
+    ).toBe(false);
     const tempo = compute(buildTempo, LONG_SHOT_HALF, currentVdot);
     // Threshold pace from the template fallback path, NOT 1:20-half pace
     // (~227 s/km).
@@ -1713,17 +1728,15 @@ describe("A2 — the long-shot feasibility gate", () => {
     ).not.toBe("long_shot");
 
     const long = compute(buildLong, FAIR_HALF, currentVdot);
-    expect(long.prefill.segments!.map((s) => s.type)).toEqual([
-      "easy",
-      "moderate",
-    ]);
+    expect(
+      (long.prefill.segments ?? []).some((s) => s.pacePinned === true)
+    ).toBe(true);
   });
 
   it("with no benchmark there is nothing to judge against — the goal stands", () => {
     const long = compute(buildLong, 80 * 60, null);
-    expect(long.prefill.segments!.map((s) => s.type)).toEqual([
-      "easy",
-      "moderate",
-    ]);
+    expect(
+      (long.prefill.segments ?? []).some((s) => s.pacePinned === true)
+    ).toBe(true);
   });
 });

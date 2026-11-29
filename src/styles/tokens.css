@@ -200,7 +200,7 @@
      measure 4.9–5.2:1 on these surfaces and reads as a white outline
      round every field. The fill parts from the page at 1.20:1 and the
      card at 1.12:1, and the field is named by its label or placeholder
-     (6.25:1 on this fill); WCAG 1.4.11 asks for a 3:1 boundary only
+     (8.03:1 on this fill); WCAG 1.4.11 asks for a 3:1 boundary only
      where nothing else identifies the input. Focus turns the edge
      primary. */
   --ds-color-input-fill-rest: hsl(var(--muted));

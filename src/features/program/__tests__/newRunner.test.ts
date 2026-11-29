@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  advanceRunWalk,
   NEW_RUNNER_WEEKS,
+  planNewRunnerUntil,
+  runWalkStage,
   newRunnerBuildMinutes,
   newRunnerLongestRunMinutes,
   newRunnerUntil,
@@ -584,5 +587,139 @@ describe("the run-walk session for a week", () => {
   it("is none for anyone else", () => {
     expect(runWalkTemplateIdForWeek("2026-09-07", null)).toBeNull();
     expect(runWalkTemplateIdForWeek("2026-09-07", undefined)).toBeNull();
+  });
+});
+
+/* Eng1 call 14 (owner, 28 November 2026; Run20 (5) changed): the run-walk
+   ladder moves on done weeks in every plan, as the starter goal's does. A
+   race plan's beginner moved on by the calendar: six weeks from setup,
+   whatever they ran, so a runner who missed two weeks was moved on anyway. */
+describe("the run-walk ladder moves on the weeks done (Eng1 call 14)", () => {
+  const start = "2026-09-07";
+  const until = newRunnerUntil("new", start)!; // 2026-10-19
+  const begun = { until, stageStartedWeek: start, weighedTo: start };
+  const next = (key: string, weeks = 1) =>
+    localDateString(addLocalDays(parseLocalDate(key), weeks * 7));
+
+  it("moves on after a week with two running days, as the calendar did", () => {
+    const moved = advanceRunWalk(begun, next(start), [
+      "2026-09-08",
+      "2026-09-10",
+    ]);
+    expect(moved).toEqual({
+      until,
+      stageStartedWeek: next(start),
+      weighedTo: next(start),
+    });
+    expect(runWalkStage(next(start), moved.until)).toBe(2);
+  });
+
+  it("repeats a stage after a week short of it, and counts its days on", () => {
+    const held = advanceRunWalk(begun, next(start), ["2026-09-08"]);
+    expect(held.until).toBe(next(until));
+    expect(held.stageStartedWeek).toBe(start);
+    expect(runWalkStage(next(start), held.until)).toBe(1);
+    // One more running day the next week makes two at the stage.
+    const moved = advanceRunWalk(held, next(start, 2), [
+      "2026-09-08",
+      "2026-09-16",
+    ]);
+    expect(moved.until).toBe(next(until));
+    expect(runWalkStage(next(start, 2), moved.until)).toBe(2);
+  });
+
+  it("steps back a stage on the third empty week in a row", () => {
+    const twoDone = advanceRunWalk(begun, next(start, 2), [
+      "2026-09-08",
+      "2026-09-10",
+      "2026-09-15",
+      "2026-09-17",
+    ]);
+    expect(runWalkStage(next(start, 2), twoDone.until)).toBe(3);
+    const away = advanceRunWalk(twoDone, next(start, 5), [
+      "2026-09-08",
+      "2026-09-10",
+      "2026-09-15",
+      "2026-09-17",
+    ]);
+    // Two weeks held at 3, then the third empty week steps it back to 2.
+    expect(runWalkStage(next(start, 5), away.until)).toBe(2);
+    expect(away.until).toBe(next(until, 4));
+  });
+
+  it("weighs nothing when the runs couldn't be read, or once the weeks are over", () => {
+    expect(advanceRunWalk(begun, next(start, 3), null)).toEqual(begun);
+    const over = { until, stageStartedWeek: until, weighedTo: until };
+    expect(advanceRunWalk(over, next(until, 3), []).until).toBe(until);
+  });
+
+  it("is the plan's, never before the calendar's, for anyone new to running", () => {
+    const profile = {
+      runFrequency: "new",
+      createdAt: { toMillis: () => new Date(2026, 8, 7, 9).getTime() },
+    } as never;
+    const stored = { ...begun, until: next(until, 2) };
+    expect(planNewRunnerUntil(profile, null)).toBe(until);
+    expect(
+      planNewRunnerUntil(profile, { blockInputs: { runWalk: stored } } as never)
+    ).toBe(next(until, 2));
+    expect(planNewRunnerUntil(profile, { runWalk: stored } as never)).toBe(
+      next(until, 2)
+    );
+    expect(
+      planNewRunnerUntil(profile, {
+        runWalk: { ...begun, until: "2026-10-01" },
+      } as never)
+    ).toBe(until);
+    expect(
+      planNewRunnerUntil(
+        { runFrequency: "regular" } as never,
+        {
+          runWalk: stored,
+        } as never
+      )
+    ).toBeNull();
+  });
+
+  it("holds a race plan's beginner on their week when it wasn't done", () => {
+    const race = {
+      distance: "5k" as const,
+      targetDate: localDateString(addLocalDays(parseLocalDate(start), 83)),
+    };
+    const week = (
+      weekStart: string,
+      blockInputs: RacePlanV2Input["blockInputs"],
+      runs: { date: string; distance: number; duration: number }[]
+    ) =>
+      generateRacePlanV2({
+        recentLayoff: "none",
+        weekSchedule: generateSchedule(0, 3),
+        weeklyRunDays: 3,
+        raceGoal: race,
+        currentDate: weekStart,
+        weekStart,
+        newRunnerUntil: until,
+        planTotalWeeks: 12,
+        blockInputs,
+        recentRuns: runs,
+      });
+    const first = week(start, undefined, []);
+    expect(first.blockInputs?.runWalk).toEqual(begun);
+    const sessions = (w: ScheduledRunDay[]) => [
+      ...new Set(w.filter((r) => r.type !== "race").map((r) => r.templateId)),
+    ];
+    // A week with one run: the next week repeats run_walk_1.
+    const missed = week(next(start), first.blockInputs, [
+      { date: "2026-09-08", distance: 2000, duration: 1200 },
+    ]);
+    expect(sessions(missed.weeks[0])).toEqual(["run_walk_1"]);
+    expect(missed.blockInputs?.runWalk?.until).toBe(next(until));
+    // A week with two: run_walk_2, as on the calendar.
+    const done = week(next(start), first.blockInputs, [
+      { date: "2026-09-08", distance: 2000, duration: 1200 },
+      { date: "2026-09-10", distance: 2000, duration: 1200 },
+    ]);
+    expect(sessions(done.weeks[0])).toEqual(["run_walk_2"]);
+    expect(done.blockInputs?.runWalk?.until).toBe(until);
   });
 });

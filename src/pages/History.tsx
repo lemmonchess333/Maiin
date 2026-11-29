@@ -1374,14 +1374,66 @@ export default function History() {
                 </SectionErrorBoundary>
               )}
 
-            {/* The range scopes the history below it. On a page it shares
-                the way back's row, above. */}
+            {/* "This period" (owner, 28 November 2026: fewer, clearer
+                sections in the order a person reads them). Each section
+                of the overview sits about 32 pt from the next (§14m rule
+                20), PageShell's space-y-4 and a pt-4 of its own, with its
+                cards 12 pt apart under its heading: the range pill
+                and the range's summary with its chart, under one heading
+                on the page. The range scopes everything under it apart
+                from Fitness and form, which reads its own 84 days. On a
+                page the pill shares the way back's row, above. Before the
+                first session the page has no period to show yet, so the
+                pill stands alone over the first-week card. */}
             {view === "overview" && (
-              <TimeRangePills
-                selected={timeRange}
-                onChange={setTimeRange}
-                locked={lockedTimeRanges}
-              />
+              <section aria-label="This period" className="space-y-3 pt-4">
+                {!(filter === "analytics" && isAnalyticsColdStart) && (
+                  <SectionHeading>This period</SectionHeading>
+                )}
+                <TimeRangePills
+                  selected={timeRange}
+                  onChange={setTimeRange}
+                  locked={lockedTimeRanges}
+                />
+                {/* The range card's own shape (Pol1), so the chart
+                    arriving moves nothing under it. */}
+                {filter === "analytics" && dataLoading && (
+                  <PeriodSummarySkeleton />
+                )}
+                {filter === "analytics" &&
+                  !dataLoading &&
+                  !isAnalyticsColdStart && (
+                    <ArrivalFade {...overviewArrival}>
+                      <SectionErrorBoundary sectionName="period-summary">
+                        <PeriodSummaryCard
+                          title={rollingRangeLabel(timeRange)}
+                          comparedWith={
+                            joinedInRange ? null : previousRangeLabel(timeRange)
+                          }
+                          sinceLabel={
+                            startKey
+                              ? `Since you joined on ${formatDayMonth(parseLocalDate(startKey))}`
+                              : undefined
+                          }
+                          figures={summaryFigures}
+                          bins={periodSummary.bins}
+                          granularity={periodSummary.granularity}
+                          sessionsLink={{
+                            to: periodHistoryHref,
+                            returnTo: historyReturnTo,
+                          }}
+                          /* This week's planned sessions from the plan as
+                             it is now (`trainingWeek`, the count Home and
+                             the finish screens show), not the days asked
+                             for at setup, which are written once (App1's
+                             third settings fault). */
+                          plannedThisWeek={plannedThisWeek}
+                          distanceUnit={unit}
+                        />
+                      </SectionErrorBoundary>
+                    </ArrivalFade>
+                  )}
+              </section>
             )}
 
             {/* Hist5b pin 1 — sticky anchor chip row. Only renders on
@@ -1409,11 +1461,6 @@ export default function History() {
                 Splitting the three states keeps them mutually exclusive and
                 exhaustive: loading → skeleton, then cold-start → card, else
                 → overview. */}
-            {/* The range card's own shape (Pol1), so the chart arriving
-                moves nothing under it. */}
-            {filter === "analytics" && view === "overview" && dataLoading && (
-              <PeriodSummarySkeleton />
-            )}
 
             {/*
               Skeletons that never resolve were the shape of the original
@@ -1480,87 +1527,78 @@ export default function History() {
               view === "overview" &&
               !dataLoading &&
               !isAnalyticsColdStart && (
-                <ArrivalFade {...overviewArrival} className="space-y-4">
-                  <SectionErrorBoundary sectionName="period-summary">
-                    <PeriodSummaryCard
-                      title={rollingRangeLabel(timeRange)}
-                      comparedWith={
-                        joinedInRange ? null : previousRangeLabel(timeRange)
-                      }
-                      sinceLabel={
-                        startKey
-                          ? `Since you joined on ${formatDayMonth(parseLocalDate(startKey))}`
-                          : undefined
-                      }
-                      figures={summaryFigures}
-                      bins={periodSummary.bins}
-                      granularity={periodSummary.granularity}
-                      sessionsLink={{
-                        to: periodHistoryHref,
-                        returnTo: historyReturnTo,
-                      }}
-                      /* This week's planned sessions from the plan as it is
-                         now (`trainingWeek`, the count Home and the finish
-                         screens show), not the days asked for at setup,
-                         which are written once (App1's third settings
-                         fault). */
-                      plannedThisWeek={plannedThisWeek}
-                      distanceUnit={unit}
-                    />
-                  </SectionErrorBoundary>
+                <ArrivalFade {...overviewArrival} className="space-y-4 pt-4">
                   <SectionErrorBoundary sectionName="trends">
                     <AnalyticsTrends rows={trendRows} onOpen={setView} />
                   </SectionErrorBoundary>
-                  <SectionErrorBoundary sectionName="muscles">
-                    <AnalyticsMuscles
-                      data={liftingData.muscleData}
-                      onOpen={() => setView("lifting")}
-                    />
-                  </SectionErrorBoundary>
-                  <Suspense fallback={null}>
-                    <HybridLoadCard
-                      workouts={workouts}
-                      runs={trainingRuns}
-                      todayKey={range.todayKey}
-                      programState={trainingFuel.program}
-                    />
-                  </Suspense>
-                  {trainingMonotony.status !== "insufficient" && (
-                    <Card size="compact" tone="flat" className="space-y-2">
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="font-medium text-foreground">
-                          Training load pattern
-                        </span>
-                        <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                          Monotony {trainingMonotony.monotony.toFixed(2)}
-                        </span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {trainingMonotony.status === "high"
-                          ? "Daily load has been very similar over the last 7 days. Mixing in lighter or rest days helps recovery."
-                          : trainingMonotony.status === "moderate"
-                            ? "Steady day-to-day load over the last 7 days. Keep easy sessions genuinely easy."
-                            : "Good mix of harder and lighter days across the last 7 days."}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {trainingMonotony.hasLift && trainingMonotony.hasRun
-                          ? "Combined lifting and running"
-                          : "Last 7 days"}{" "}
-                        ·{" "}
-                        <span className="font-mono tabular-nums">
-                          {trainingMonotony.activeDays}
-                        </span>{" "}
-                        active days
-                      </p>
-                    </Card>
-                  )}
+                  {/* "Muscles and form": what the training is doing to
+                      you, the muscles the range's sets went to, Fitness
+                      and form, and the load pattern, under one heading on
+                      the page (owner, 28 November 2026). Each card can be
+                      empty for a while (no lifting in the range, under 5
+                      active days in 6 weeks, under 4 in the last 7), so
+                      the heading hides when none of them draws anything:
+                      `:has()` sees the cards as they arrive, the lazy
+                      Fitness and form included, where a count made here
+                      would have to load its model to know. */}
+                  <section
+                    aria-label="Muscles and form"
+                    className="space-y-3 pt-4 [&:not(:has(>[data-section-cards]>*))]:hidden"
+                  >
+                    <SectionHeading>Muscles and form</SectionHeading>
+                    <div data-section-cards="" className="space-y-3">
+                      <SectionErrorBoundary sectionName="muscles">
+                        <AnalyticsMuscles
+                          data={liftingData.muscleData}
+                          onOpen={() => setView("lifting")}
+                        />
+                      </SectionErrorBoundary>
+                      <Suspense fallback={null}>
+                        <HybridLoadCard
+                          workouts={workouts}
+                          runs={trainingRuns}
+                          todayKey={range.todayKey}
+                          programState={trainingFuel.program}
+                        />
+                      </Suspense>
+                      {trainingMonotony.status !== "insufficient" && (
+                        <Card size="compact" tone="flat" className="space-y-2">
+                          <div className="flex items-baseline justify-between gap-2 text-sm">
+                            <span className="font-medium text-foreground">
+                              Training load pattern
+                            </span>
+                            <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                              Monotony {trainingMonotony.monotony.toFixed(2)}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {trainingMonotony.status === "high"
+                              ? "Daily load has been very similar over the last 7 days. Mixing in lighter or rest days helps recovery."
+                              : trainingMonotony.status === "moderate"
+                                ? "Steady day-to-day load over the last 7 days. Keep easy sessions genuinely easy."
+                                : "Good mix of harder and lighter days across the last 7 days."}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {trainingMonotony.hasLift && trainingMonotony.hasRun
+                              ? "Combined lifting and running"
+                              : "Last 7 days"}{" "}
+                            ·{" "}
+                            <span className="font-mono tabular-nums">
+                              {trainingMonotony.activeDays}
+                            </span>{" "}
+                            active days
+                          </p>
+                        </Card>
+                      )}
+                    </div>
+                  </section>
                 </ArrivalFade>
               )}
 
             {/* The way into the four pages. Shown in cold start too: the
                 Body page holds a weight chart that needs no session. */}
             {filter === "analytics" && view === "overview" && !dataLoading && (
-              <ArrivalFade {...overviewArrival}>
+              <ArrivalFade {...overviewArrival} className="pt-4">
                 <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
               </ArrivalFade>
             )}
@@ -2040,7 +2078,7 @@ export default function History() {
                 <section
                   id="analytics-lifetime"
                   aria-label="Lifetime totals"
-                  className="space-y-2"
+                  className="space-y-2 pt-4"
                 >
                   <SectionHeading>Lifetime</SectionHeading>
                   {/* One line of three figures on the page, each with its

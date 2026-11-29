@@ -53,6 +53,23 @@ describe("recorded running context", () => {
     expect(result.averageWeeklyMinutes).toBe(17.5);
     expect(result.longestMinutes).toBe(40);
   });
+  it("reads the longest run from the last 30 days, the window the plan reads it from (Eng1 call 15)", () => {
+    // 29 days ago, today included, is the window's first day: outside the
+    // four weeks' count and average, and the longest run.
+    const result = recentRunningContext(
+      [run("today", 13), run("long", -16, { duration: 5400 })],
+      now
+    );
+    expect(result.count).toBe(1);
+    expect(result.averageWeeklyMinutes).toBe(7.5);
+    expect(result.longestMinutes).toBe(90);
+    expect(
+      recentRunningContext(
+        [run("today", 13), run("too-old", -17, { duration: 5400 })],
+        now
+      ).longestMinutes
+    ).toBe(30);
+  });
   it("has no latest date when nothing eligible is recorded", () => {
     expect(recentRunningContext([], now)).toEqual({
       count: 0,

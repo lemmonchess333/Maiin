@@ -47,7 +47,7 @@ export interface SessionExplainerInput {
   /** The run's work at the goal race pace (`racePaceWorkFor`): a long run
    *  that finishes at it rehearses race day, and a tempo at it practises
    *  the pace, in place of the reasons for a tempo at fitness pace. */
-  racePace?: "finish" | "tempo" | "blocks" | null;
+  racePace?: "tempo" | "blocks" | null;
   /** The run is one of the recovery's, after race day (`isRecoveryRunDay`).
    *  The plan's week counter still points at race week then, so without
    *  this its runs read as race week's. */
@@ -244,7 +244,7 @@ export function runSessionExplainer(
   if (config?.backToBack) {
     return "Back-to-back long runs teach your legs to keep going when they’re already tired, as they will be late in your race.";
   }
-  if (type === "long" && config?.timeOnFeet && input.racePace !== "finish") {
+  if (type === "long" && config?.timeOnFeet) {
     return phase === "base"
       ? "The long run anchors the week, by time on feet, and climbs a step at a time through the base."
       : "The week’s anchor run, by time on feet: the hours your race asks of you, built a step at a time.";
@@ -273,11 +273,9 @@ export function runSessionExplainer(
     if (phase === "base") {
       return "The long run anchors the week, and its volume ramps gradually through the base.";
     }
-    return input.racePace === "finish"
-      ? "It rehearses race day on tired legs: your pace, your fuelling and your focus."
-      : weekHasQuality
-        ? "The week’s anchor run: the long run keeps growing while the quality sessions sharpen around it."
-        : "The week’s anchor run: it builds the endurance the race needs.";
+    return weekHasQuality
+      ? "The week’s anchor run: the long run keeps growing while the quality sessions sharpen around it."
+      : "The week’s anchor run: it builds the endurance the race needs.";
   }
   if (type === "tempo" && input.racePace === "tempo") {
     return "It teaches your legs and breathing what race pace feels like, so it’s familiar when it counts.";

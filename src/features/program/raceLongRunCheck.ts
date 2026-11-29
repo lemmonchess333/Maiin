@@ -6,8 +6,10 @@
  * never tripped the fell-behind check, which counts runs, and their plan
  * quietly shrank its long runs, its taper, and then the race at five times
  * the month's longest run. This reads the race from the runs instead: the
- * farthest run of the last four weeks, built on by 2 km a week (the long
- * run's rungs, a Tropos heuristic) through the weeks left before the taper.
+ * farthest run of the last 30 days (`LONGEST_RECENT_RUN_DAYS`, the window
+ * the plan reads a longest recent run from everywhere), built on by 2 km a
+ * week (the long run's rungs, a Tropos heuristic) through the weeks left
+ * before the taper.
  * When the runner has fallen behind the long runs the plan put in their
  * week, and that reach is under half the race or under what the plan
  * itself builds to, whichever is shorter, Home opens the fell-behind sheet
@@ -33,13 +35,11 @@ import {
 import { resolveRunPlan } from "@/lib/runPlanResolver";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
-import type { DatedRun } from "./layoffDetection";
+import { LONGEST_RECENT_RUN_DAYS, type DatedRun } from "./layoffDetection";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import { DONE_RUNG_SHARE } from "./runningBaseline";
 import { TAPER_WEEKS_BY_DISTANCE } from "./runPlanTiming";
 
-/** The weeks of runs the reach is read from. */
-const LOOKBACK_DAYS = 28;
 /** How far a long run builds in a week, km: the plan's rungs. */
 const KM_PER_WEEK = 2;
 /** A plan's first weeks are its setup's to describe: the check starts once
@@ -82,7 +82,7 @@ export function peakPlannedLongRunKm(
 }
 
 export interface RaceLongRunCheck {
-  /** The farthest run of the last four weeks, km. */
+  /** The farthest run of the last 30 days, km. */
   longestKm: number;
   /** What it builds to before the taper at `KM_PER_WEEK`, km. */
   reachKm: number;
@@ -104,7 +104,7 @@ export function raceCheckDismissKey(weekKey: string | null): string {
  * whenever it is not the check's to say: no race plan, a plan in its first
  * two weeks, its taper, race week or recovery, a week with no long run in
  * the plan, a plan stored before it carried its peak (until its next
- * build), runs not yet read, or no run in four weeks, which is the run
+ * build), runs not yet read, or no run in 30 days, which is the run
  * return's to greet.
  */
 export function raceLongRunCheck(input: {
@@ -152,8 +152,9 @@ export function raceLongRunCheck(input: {
   const peakKm = runPlan?.peakLongRunKm;
   if (plannedKm <= 0 || typeof peakKm !== "number") return null;
 
+  // The 30 days to today, today's included.
   const from = localDateString(
-    addLocalDays(parseLocalDate(today), -LOOKBACK_DAYS)
+    addLocalDays(parseLocalDate(today), 1 - LONGEST_RECENT_RUN_DAYS)
   );
   let longestKm = 0;
   let ran = false;

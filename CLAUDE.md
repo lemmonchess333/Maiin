@@ -662,8 +662,12 @@ Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the acce
   StackedCTACards, the hero (LiftCTACard / RunCTACard / RestDayCard drawn
   by SessionHero: the session's name, its focus and minutes, its picture,
   one line against last time, one neutral Start; a day's second session
-  is a compact card under it; the words are `homeHero.ts`'s) → the week
-  card: WeekSessions over WeekStrip's seven segments, then WeekSummary
+  is a compact card under it; on a day with no session, a rest day or a
+  free run, it leads with the week's count and the next session instead,
+  its picture smaller (`heroWeek`, owner 2026-11-28); the words are
+  `homeHero.ts`'s) → the week
+  card: WeekSessions (left out when the hero says it) over WeekStrip's
+  seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
   WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the
   tapped day) →
@@ -749,6 +753,10 @@ verification, operator console steps — live in
 `docs/qa/pre-launch-backlog.md`. Read its rows for an area before you
 ship, deploy or verify there; tick a row when a run proves it; and add a
 row when you ship something only a device or a console can confirm.
+`docs/qa/launch-list.md` is the launch gate: the checks that must pass
+before the App Store submission, cut from the backlog on 29 November 2026.
+The backlog is the after-launch list; a new check that meets the launch
+list's bar goes on both.
 
 ## Agent skills
 

@@ -6,6 +6,7 @@ import {
   type LayoutRun,
   type WeekLayout,
   manageLiftOn,
+  nextPlanLiftIndex,
 } from "../layOutWeek";
 import { todaySession } from "../todaySession";
 import { trainingWeek, weekDays } from "../trainingWeek";
@@ -1059,5 +1060,99 @@ describe("a week across a change of clocks", () => {
       "C",
     ]);
     expect(dayOf(w, days[6]).date).toBe("2026-04-05");
+  });
+});
+
+/* Eng1 call 3 (deep dive decision 15): a leg day that slides onto the day
+   before the week's long run gives that day to the next waiting lift that
+   loads the legs less. Nothing dropped, nothing pinned to a weekday. */
+describe("a leg day sliding onto the long run's eve", () => {
+  /** Lifts Mon, Tue, Thu and Sat; runs Wed and Fri, the long run Sunday. */
+  const FOUR = layoutOf("run", "lift", "lift", "run", "lift", "run", "lift");
+  const lowerA = session("Lower A", {}, true);
+  const upperA = session("Upper A");
+  const lowerB = session("Lower B", {}, true);
+  const upperB = session("Upper B");
+  const runs = [
+    runDay(WED),
+    runDay(FRI),
+    runDay(SUN, { templateId: "long_10k", type: "long" }),
+  ];
+  const at = (today: string, workouts: WorkoutDay[], runDays = runs) =>
+    week({
+      today,
+      profile: profile({ weekSchedule: FOUR }),
+      programState: plan(workouts, { runDays }),
+      workouts: workouts
+        .map((w, i) => (w.completed ? saved([MON, TUE, THU, SAT][i]) : null))
+        .filter((w): w is { id: string; date: string } => w !== null),
+    });
+
+  it("gives Saturday to the waiting upper day, and the leg day waits", () => {
+    // Monday's lower day done, Tuesday's upper day missed: everything
+    // slides a lift day, which put Lower B on Saturday, the long run's eve.
+    const w = at(THU, [doneOn(lowerA, MON), upperA, lowerB, upperB]);
+    expect(lifts(w)[THU]).toEqual(["A today"]);
+    expect(lifts(w)[SAT]).toEqual(["B planned"]);
+    expect(liftsOn(w, SAT)[0].workout?.dayName).toBe("Upper B");
+    // Lower B is not dropped: it waits, and opens next week first.
+    expect(names(w.stillToDo)).toEqual(["B"]);
+    expect(w.stillToDo[0].workout?.dayName).toBe("Lower B");
+    expect(planIndices(w)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("on the eve itself, Home and Train name the same lift", () => {
+    // Saturday, Thursday's lower day missed: it slid onto the long run's
+    // eve, and Upper B takes the day. Train's today reads the same rule.
+    const workouts = [doneOn(lowerA, MON), doneOn(upperA, TUE), lowerB, upperB];
+    const w = at(SAT, workouts);
+    expect(liftsOn(w, SAT)[0].workout?.dayName).toBe("Upper B");
+    expect(w.next?.index).toBe(3);
+    expect(
+      nextPlanLiftIndex(
+        plan(workouts, { runDays: runs }),
+        profile({ weekSchedule: FOUR }),
+        SAT
+      )
+    ).toBe(3);
+    // With nothing to slide, it is the next-up cursor's lift.
+    expect(
+      nextPlanLiftIndex(
+        plan([doneOn(lowerA, MON), upperA, lowerB, upperB], {
+          runDays: runs,
+        }),
+        profile({ weekSchedule: FOUR }),
+        TUE
+      )
+    ).toBe(1);
+  });
+
+  it("leaves a leg day on its own planned day, as the plan made it", () => {
+    // Nothing missed: Lower B is Thursday's, Upper B Saturday's.
+    const w = at(MON, [lowerA, upperA, lowerB, upperB]);
+    expect(liftsOn(w, SAT)[0].workout?.dayName).toBe("Upper B");
+    // And a plan whose own Saturday is a leg day keeps it there.
+    const own = at(MON, [lowerA, upperA, upperB, lowerB]);
+    expect(liftsOn(own, SAT)[0].workout?.dayName).toBe("Lower B");
+  });
+
+  it("moves nothing when no lighter lift is waiting, or no long run follows", () => {
+    // Every day a leg day: the slid one keeps the eve.
+    const legs = [
+      doneOn(session("Legs A", {}, true), MON),
+      session("Legs B", {}, true),
+      session("Legs C", {}, true),
+      session("Legs D", {}, true),
+    ];
+    const w = at(THU, legs);
+    expect(liftsOn(w, SAT)[0].workout?.dayName).toBe("Legs C");
+    // No long run on Sunday: Lower B slides to Saturday as before.
+    const easy = at(
+      THU,
+      [doneOn(lowerA, MON), upperA, lowerB, upperB],
+      [runDay(WED), runDay(FRI), runDay(SUN)]
+    );
+    expect(liftsOn(easy, SAT)[0].workout?.dayName).toBe("Lower B");
+    expect(easy.stillToDo[0].workout?.dayName).toBe("Upper B");
   });
 });

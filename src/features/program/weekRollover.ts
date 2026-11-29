@@ -31,7 +31,7 @@ import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { planNewRunnerUntil, profileNewRunnerUntil } from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   isStarterPlanRunning,
@@ -460,6 +460,7 @@ export function nextRunWeek(
     const week = regenerateRollingPlan({
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
+      runWalk: runPlan?.runWalk,
       planWeek: (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),
@@ -484,7 +485,7 @@ export function nextRunWeek(
     const recoveryDays = scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart: next.weekStart,
-      newRunnerUntil: profileNewRunnerUntil(profile),
+      newRunnerUntil: planNewRunnerUntil(profile, runPlan),
       race: runPlan.raceGoal,
     });
     return {

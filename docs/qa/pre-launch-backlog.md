@@ -1,8 +1,11 @@
 # Pre-launch QA backlog
 
-**Start with `docs/qa/testflight-script.md`.** It orders what is left here into
-steps, with the launch blockers first (triaged 2026-10-17). Tick the row here
-when a step passes.
+**The launch gate is `docs/qa/launch-list.md`.** It holds the 48 checks that
+must pass before the App Store submission, cut from this file on 29 November
+2026, and each names the headings here it came from. Every other open row is
+after-launch work: tick it when a run proves it, as before. Rows that triage
+found obsolete are ticked with what replaced them. `docs/qa/testflight-script.md`
+(17 October) is the older ordering, superseded by the launch list.
 
 Moved here from CLAUDE.md, which points at this file. Sections it names
 without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
@@ -266,11 +269,16 @@ the job removes it. The one writer that does this at scale is #3465's
 after this job's first run (the row below), so the meals already past
 their 30 days go first and the others do not get their 30 days again.
 
-- [ ] **The index is built before the job runs.** Passing: the Deploy
+- [x] **The index is built before the job runs.** Passing: the Deploy
       production run's Firestore readiness gate
       (`scripts/verify-firestore-readiness.py`) is green, and Firestore
       console → Indexes → Single field lists `meals` / `deletedAt` with a
       collection-group ascending index, Enabled.
+      Verified 2026-11-29 (launch-list.md, agent check 1): Deploy production
+      run 46192983325 (28 Nov, 5f634f30) passed
+      `verify-firestore-readiness.py` with "all configured indexes READY and
+      retention TTL policies ACTIVE"; `firestore.indexes.json` holds the
+      `meals` / `deletedAt` collection-group index.
 - [ ] **The job ran.** Passing: an hour after the release, Cloud Logging
       for `purgeSoftDeletedMeals` shows `purgeSoftDeletedMeals.done` with
       its counts and no `FAILED_PRECONDITION` (a missing index), and
@@ -394,9 +402,12 @@ permission; only a phone shows the system prompt and the reminder.
 - [ ] **Denied.** As above, but tap Don't Allow. Passing: the card says
       notifications are off and where to allow them, and reminders stay
       off.
-- [ ] **Asked in setup.** Make a new account with setup's reminder row on,
+- [x] **Asked in setup.** Make a new account with setup's reminder row on,
       then save a first workout. Passing: no reminder offer on the finish
       screen, and no steps question on Home until the app is next opened.
+      Retired: setup's reminder row went with Q66 (13 November 2026). The one
+      ask is now on the first finish screen, checked by "One prompt, both
+      channels". (Triage for launch-list.md, 2026-11-29.)
 
 ## Standard and pilot iOS builds (XB1 calls 4 and 5, 2026-10-31)
 
@@ -408,12 +419,15 @@ The unit suites resolve both kinds of build from the project file and the
 verifier is tested offline; only a Mac, App Store Connect and a phone show
 the builds themselves.
 
-- [ ] **The pull request compile builds both kinds.** On the first pull
+- [x] **The pull request compile builds both kinds.** On the first pull
       request after this, `iOS native compile` passes its two checks:
       "Check the standard build carries no Watch app" and "Check the pilot
       build embeds the Watch app". If the standard check finds
       `App.app/Watch`, Xcode did not apply `EXCLUDED_SOURCE_FILE_NAMES` to
       the embed phase; say so on the XB1 row before trying another way.
+      Verified 2026-11-29 (launch-list.md, agent check 3): iOS native compile
+      run 46190824058 (28 Nov) passed "Check the standard build carries no
+      Watch app" and "Check the pilot build embeds the Watch app".
 - [ ] **A standard TestFlight build has no Watch app.** Run Deploy iOS to
       TestFlight with the pilot box unchecked. Passing: the archive check
       finds `App.app` alone, the verifier reports a standard build, and on
@@ -842,20 +856,26 @@ The unit suites run the permission and the schedule against fakes; only a
 phone shows the system prompt and the notification itself. On the web the
 reminder is a timer in the open page, and the row says so.
 
-- [ ] **Turn it on in setup on an iPhone.** A new account, at the review:
+- [x] **Turn it on in setup on an iPhone.** A new account, at the review:
       the row is off and nothing has been asked. Turning it on brings up
       the iOS notification prompt; Allow leaves it on with a time field.
       Passing: after Start my plan, Settings → Notifications shows
       Workouts on at the chosen time, and its Next line counts down to the
       first training day.
+      Retired: setup's reminder row went with Q66 (13 November 2026). "One
+      prompt, both channels" checks the ask that replaced it. (Triage for
+      launch-list.md, 2026-11-29.)
 - [ ] **The reminder names the session.** With reminders on and the time
       a minute or two ahead on a lift day, lock the phone. Passing: the
       notification reads the next workout as Home's card names it
       ("Upper A today"); after logging that workout and reopening the app,
       the next lift day's reminder names the one after it.
-- [ ] **Refusing in setup leaves it off.** Don't Allow at the prompt.
+- [x] **Refusing in setup leaves it off.** Don't Allow at the prompt.
       Passing: the switch stays off with the note on where to allow
       notifications, and Settings → Notifications shows Workouts off.
+      Retired: setup's reminder row went with Q66 (13 November 2026). "One
+      prompt, both channels" checks the ask that replaced it. (Triage for
+      launch-list.md, 2026-11-29.)
 
 ## Space post notices open the post (2026-10-25)
 
@@ -1754,12 +1774,16 @@ TestFlight script names each one.
 - [ ] **A lawyer reads the Privacy Policy and the Terms.** Not a check:
       every claim in them was verified against the code, and that is not a
       legal review.
-- [ ] **The run's lock-screen card needs its widget extension.** Not a
+- [x] **The run's lock-screen card needs its widget extension.** Not a
       check: the app's half and the plugin are in
       (`src/lib/runLiveActivity.ts`), but the Xcode target in
       `docs/run-live-activity.md` was never added, so `startActivity`
       rejects and nothing shows on the lock screen. That doc's device table
       is the test once it exists. After 1.0.
+      Superseded: the LiveActivities target is in the Xcode project (#3353,
+      Wid1 and Wid2 in #3373), and build 1.2.0 (21) signed and archived it.
+      Its device checks are under "A lift's rest outside the app" and "The
+      island's live figure". (Triage for launch-list.md, 2026-11-29.)
 
 ## The Firebase key lets the iPhone app and troposfit.com sign in (2026-10-17)
 
@@ -2343,8 +2367,13 @@ phone, Xcode or a console.
       online, Save works offline. If it never reached the server, the
       Retry banner says the privacy zones couldn't be checked, and Retry
       saves once online, with the zone cut from the route.
-- [ ] **Archive** (Xcode 16.3 or later): the Swift tools 6.1 traits
+- [x] **Archive** (Xcode 16.3 or later): the Swift tools 6.1 traits
       resolve, the Facebook SDK is not fetched, GoogleSignIn is.
+      Verified 2026-11-29 (launch-list.md, agent check 3): Deploy iOS run
+      45095398546 (23 Nov) archived with Xcode 27.1; its resolved packages
+      include GoogleSignIn 9.2.0 and no Facebook SDK, and the analytics plugin
+      is built with the `AnalyticsWithoutAdIdSupport` trait
+      (`ios/App/CapApp-SPM/Package.swift`).
 - [ ] **No tracking framework in the binary:** `otool -L` on the built app
       lists neither AppTrackingTransparency.framework nor
       AdSupport.framework.
@@ -3294,7 +3323,12 @@ answers are in `docs/app-store/submission-pack.md`.
 Distribution decision: Tropos ships **App Store now + Google Play later; no web billing is sold**. The working Stripe backend (checkout → webhook → tier, hardened in #822) is **kept dormant, NOT torn out** — Apple takes 15–30% vs Stripe's ~3%, so web billing is the single biggest future margin lever and pre-launch is the wrong moment to foreclose it. Do NOT build `createStripeBillingPortal` (the web Manage button's never-defined callable — it never fires on iOS, where the native branch redirects to Apple's subscriptions page) and do NOT start the ~46-file teardown; revisit removal only if still App-Store-only well after real revenue. Two known costs of dormancy, accepted: functions deploys require `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` to stay provisioned (closing the Stripe account needs a code change first), and billing-adjacent PRs keep threading Stripe branches.
 
 - [x] ~~**Launch gate:** add the web App-Store steer~~ Not built, by the owner's call (17 October): the web build is not a sales surface, and web Pro comes later through a Stripe website (#2866). Was: — signed-in web visitors on `/upgrade` (and the ProModal paywall) see "Get the iOS app" instead of Stripe checkout tiles. One component change, NOT a backend migration. Deliberately not built pre-launch: the web build is the active dev/preview surface and the operator still exercises the checkout/trial flows there.
-- [ ] When #2866 builds the website, confirm no web surface but its checkout reaches Stripe (`useProCheckout` call sites).
+- [x] When #2866 builds the website, confirm no web surface but its checkout reaches Stripe (`useProCheckout` call sites).
+      Superseded: the website shipped as the App Store page with no checkout
+      (App1 Q52), and it will sell through RevenueCat Billing, not Stripe
+      Checkout (owner, 13 November 2026). No client code reaches Stripe
+      (`src/lib/purchaseProvider.ts`). (Triage for launch-list.md,
+      2026-11-29.)
 
 ### The website sells through RevenueCat Billing on Stripe (owner, 13 November 2026)
 
@@ -3302,6 +3336,7 @@ The whole-app grill (Q77) moved web sales to RevenueCat Billing, on Tropos's own
 
 - [ ] RevenueCat: the Web Billing app on the Stripe account, the two products with the App Store's identifiers, the offering's `$rc_monthly` and `$rc_annual` packages, a Purchase Link redirecting to `https://troposfit.com/upgrade?checkout=success`, and the repository variable `REVENUECAT_WEB_PURCHASE_TOKEN` (production token). Then re-run Deploy production.
 - [ ] **Before the Purchase Link goes live (App1 Q52, 15 November 2026):** troposfit.com no longer serves the app, so nothing on it can start this checkout. The return also needs a signed parameter: `?checkout=success` is unsigned, so anyone can type it, and until the return carries something the website can verify, the page can only say what is true if they paid. The website first needs either a signed-in Pro corner (an existing account signs in, then the checkout as that account, its `?checkout=success` return and Manage subscription) or an anonymous purchase the iPhone app redeems into the account (RevenueCat's redemption links, native work). The owner is choosing; either is its own PR. Until then `/upgrade` and `/settings/account` show the App Store page, and the web trial email's "sign in to Tropos on the web" steps (`functions/lib/trialReminderEmail.js`) and iOS Upgrade's "Manage your subscription at troposfit.com" point at nothing that manages a subscription.
+- [ ] **Before `REVENUECAT_WEB_PURCHASE_TOKEN` is set (2026-11-21):** the Terms' section 4 says Pro is bought through Apple's In-App Purchase and charged to the Apple ID. Checked on Deploy production run 44919815737 (main at `79f567d`): the variable is empty in the Hosting build, so the website sells nothing today. Before it is set, the Terms' section 4 and the Privacy Policy's payment lines (RevenueCat, Stripe) must cover a website buyer: who charges them, how to cancel, and how to get a refund.
 - [ ] With the sandbox link, signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, a Stripe test card: back on Upgrade, "Payment received" and Pro on; Settings, Account, Manage subscription opens the portal; cancelling there turns the trial reminder off.
 - [ ] Whether RevenueCat fills `management_url` for a web purchase: if Manage subscription says there is nothing to manage for a web subscriber, the portal link has to come another way.
 - [ ] Once the above has worked: retire `createCheckoutSession`, `stripeWebhook` and the Stripe secrets they bind (Sub4's note lists what the removal touches).
@@ -3331,10 +3366,14 @@ emulator, which CI's `emulator-tests` job runs.
 
 In this order:
 
-- [ ] **The release closes the prefix.** Merge, and let Deploy production
+- [x] **The release closes the prefix.** Merge, and let Deploy production
       finish. Passing: its Storage stage is green, and Firebase console →
       Storage → Rules shows the `food-photos` block as
       `allow read, write: if false`.
+      Verified 2026-11-29 (launch-list.md, agent check 1): Deploy production
+      run 46192983325 (28 Nov) deployed Storage and passed "Verify active
+      Storage Rules source"; `storage.rules` on that commit closes
+      `food-photos/` with `allow read, write: if false`.
 - [ ] **Dry run.** Actions tab → "Purge legacy meal photos" → Run
       workflow, on main, mode `dry-run` (the default), bucket left empty
       (it uses the app's own, `VITE_FIREBASE_STORAGE_BUCKET`). Passing:
@@ -3987,7 +4026,7 @@ Affects: `functions/index.js` `stripeWebhook` handler, `stripeEvents/{event.id}`
 
 - [x] _(Proven 2026-10-18: `functions/__tests__/stripeWebhookDedup.test.js` 'claims the event, processes it, and records both claimedAt and processedAt' and 'skips a second delivery of the same event id, writing nothing'. They drive the real handler with a payload signed by the Stripe SDK's test helper, on the in-memory Firestore. No real delivery will come while Stripe is dormant (#2866).)_ Post-deploy, on the next real Stripe webhook delivery, confirm the `stripeEvents/<event.id>` doc has a `claimedAt` field (new) AND a `processedAt` field (existing). Pre-fix only `processedAt` was set.
 - [x] _(Proven 2026-10-18: `functions/__tests__/stripeWebhookDedup.test.js` 'releases the claim when processing fails, so Stripe's retry is processed'. The user read fails after the claim and the handler answers 500. `stripeEvents/{id}` is set, then deleted, and the same id redelivered is processed.)_ If a webhook handler crashes mid-process (force via stripe-cli test event), confirm the `stripeEvents/<event.id>` doc is DELETED so Stripe's retry can re-attempt. Pre-fix the partial claim would persist and the retry would silently skip.
-- [ ] **The endpoint sends `invoice.paid`.** The activation report's first
+- [x] **The endpoint sends `invoice.paid`.** The activation report's first
       paid period from Stripe is read from `invoice.paid` (and a paid
       Checkout session), and a Stripe endpoint receives only the events it
       is subscribed to. When Stripe is woken (#2866), in the Stripe
@@ -3998,6 +4037,10 @@ Affects: `functions/index.js` `stripeWebhook` handler, `stripeEvents/{event.id}`
       with a 200, and that account's `activationBillingFirsts.paid` is set.
       A measurement that fails to save is logged
       (`activationBilling.record_failed`) and never answers Stripe 500.
+      Superseded: Stripe Checkout will not be woken. The website sells through
+      RevenueCat Billing (owner, 13 November 2026), and `stripeWebhook` is
+      retired once that works (the rows under "The website sells through
+      RevenueCat Billing on Stripe"). (Triage for launch-list.md, 2026-11-29.)
 
 ## Blocking is now server-enforced (kudos + comments)
 
@@ -4375,11 +4418,14 @@ user. The plan's start weight was overwritten.
 - [ ] **An email sign-up on a phone:** no wall before the questions, the
       link arrives during onboarding, and after tapping it in Mail and
       coming back, Home's "Verify your email" notice has gone.
-- [ ] _(Superseded 2026-11-15 by the DS9 STATUS: after signing out, the
+- [x] _(Superseded 2026-11-15 by the DS9 STATUS: after signing out, the
       same phone opens on the welcome too. Check it in "The welcome opens
       whenever no one is signed in" below.)_ **The first screen:** a fresh
       install opens on the welcome screen; after signing out, the same
       phone opens on Sign in.
+      Superseded: by the DS9 STATUS (2026-11-15), as the row says. "Signed
+      out, the photographs" checks the first screen. (Triage for
+      launch-list.md, 2026-11-29.)
 - [ ] **A Google sign-up's photo** is still on their profile, seen from a
       second account, after onboarding.
 - [x] _(Proven 2026-10-18: e2e/loseFatGoalWeight.auth.spec.ts 'the plan's target is under maintenance, and Nutrition shows the goal and pace' (emulator rig, Start my plan answered by the real completeOnboarding handler): sign up, Lose fat, 80 kg with a goal of 70 kg at 0.25 kg a week. The review shows 2,470 kcal; the saved profile has goalWeightKg 70 and weeklyRateKg -0.25; Settings → Nutrition shows 70.0 kg, Relaxed, "Losing → Cut", Base TDEE 2,740 and Daily target 2,470 cal (the review's figure), with the Cut offset the difference.)_ **Lose fat with a goal weight:** the plan's target is below
@@ -5900,11 +5946,16 @@ by 176 px both times); no iPhone has drawn the fix.
       Account. Passing: the app opens on Sign in with "Your account and all
       data have been deleted." above the buttons; close and reopen the app,
       and it opens on the welcome.
-- [ ] **The funnel in GA4 DebugView.** Sign out and back in on a phone that
+- [x] **The funnel in GA4 DebugView.** Sign out and back in on a phone that
       has had an account. Passing: `auth_screen_viewed` with
       `screen: welcome` and `returningDevice: true`, then `screen: sign_in`.
       To read the first rung in reports, register `returningDevice` as an
       event-scoped custom dimension (Admin → Custom definitions).
+      Superseded: since 2026-11-23 Google Analytics hears nothing on the
+      welcome or sign-in after a sign-out until the agreement is shown, so
+      these events never reach DebugView. The server's setup counts took their
+      place ("Google Analytics from the agreement on, and the setup counts").
+      (Triage for launch-list.md, 2026-11-29.)
 
 ## Social covers and the race list's photographs (2026-11-12)
 
@@ -6968,9 +7019,14 @@ Unit-tested; no phone has drawn it.
       four digits fit at 320 px with the text at double size, and leaving
       the Profile field saves it (the targets change on Food within a few
       seconds for an account with a goal weight).
-- [ ] **The under-16 line.** At About you, type this year less 15. Passing:
+- [x] **The under-16 line.** At About you, type this year less 15. Passing:
       "You need to be at least 16 to use Tropos." shows at once and Continue
       stays off; this year less 16 clears it.
+      Superseded: Biz1 call 4 raised the minimum age to 18 (`AGE_YEARS` in
+      `src/lib/bodyMetrics.ts` and `functions/profileSanitizer.js`). Setup now
+      says "You need to be at least 18 to use Tropos.", pinned by
+      `src/lib/__tests__/age.test.ts`. (Triage for launch-list.md,
+      2026-11-29.)
 - [ ] **An older account.** An account set up with an age range, so with an
       `age` and no `birthYear`. Passing: Profile's field is empty with "Until
       you add it, they use an age of N."; Nutrition keeps its Age field;
@@ -7118,13 +7174,16 @@ removal that follows it (the mode out of the types, the scheduler, the
 server's enums) merges only once this reads 0. Saved runs keep the mode as
 history; their line does not hold the removal back.
 
-- [ ] **The count, before the removal merges.** From the repo root, with a
+- [x] **The count, before the removal merges.** From the repo root, with a
       service account that can read Firestore:
       `GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json node functions/scripts/countStructuredRunMode.js adaptive-fitness-af8bb`.
       Passing: `"holding": 0` and the line "No account holds the
       structured run mode: the removal can merge." Above 0, add `--uids`
       to see which accounts, and run it again once they have opened the
       app (each moves to free running when it does).
+      Superseded: the removal merged in #3446, after #3385 moved the last test
+      account off the mode, so a count before it is moot. (Triage for
+      launch-list.md, 2026-11-29.)
 
 ## One switch and one time per reminder; the app picks phone or push (App1 Q26, 2026-11-13)
 
@@ -7691,9 +7750,12 @@ is deleted). Unit-tested on both sides (`Home.firstVisitGuide.test.tsx`,
       the Health steps prompt may hold off for that first visit, as they
       do on a new account's; the strip is back on the next visit to Home
       and the prompt on the next open of the app.
-- [ ] **A new account on the new build.** Passing: Start my plan lands on
+- [x] **A new account on the new build.** Passing: Start my plan lands on
       Today with no Pro page between; Settings → Support & legal has no
       Show me around.
+      Superseded: A6 (2026-11-22) puts the trial offer between Save your plan
+      and Today. "Sign in with Apple at the end of setup" checks that flow.
+      (Triage for launch-list.md, 2026-11-29.)
 - [ ] **A new account on an older build** (a TestFlight build from before
       this change), against the deployed server. Passing: the console
       shows `activationJourneyVersion: 2` on the new profile, and setup
@@ -7779,9 +7841,13 @@ content="noindex" />` in the page's head (legal audit §3.2). Unit-tested
 updated but could not run locally (the emulator jar's host is blocked
 there), so CI's emulator job is its first run.
 
-- [ ] **The storage rules suite in CI.** On the pull request, the
+- [x] **The storage rules suite in CI.** On the pull request, the
       emulator job's `storage.rules.test.ts` passes, "refuses a photo of
       7MB or more, which Vision could not screen" among it.
+      Verified 2026-11-29 (launch-list.md, agent check 4): Firebase Emulator
+      Tests run 46192983346 on main (5f634f30) passed "Run storage.rules
+      tests", which holds "refuses a photo of 7MB or more, which Vision could
+      not screen".
 - [ ] **After Deploy production, the post page's headers.** Passing:
       `curl -sI https://troposfit.com/activity/<id>`, for a public post's
       id, shows `x-robots-tag: noindex`, and `curl -s` of the same address has one
@@ -7807,9 +7873,13 @@ App Store and no invite code. Unit-tested;
 `firestore.sharedCards.rules.test.ts` passed in CI's emulator job. Nothing
 has been deployed, and no phone or messaging app has opened a card's link.
 
-- [ ] **The rules suite in CI.** On the pull request, the emulator job's
+- [x] **The rules suite in CI.** On the pull request, the emulator job's
       `firestore.sharedCards.rules.test.ts` passes: no client reads, lists,
       writes or deletes a `sharedCards` document, its owner included.
+      Verified 2026-11-29 (launch-list.md, agent check 4): Firebase Emulator
+      Tests run 46192983346 on main (5f634f30) passed "Run firestore.rules
+      tests", which runs `firestore.sharedCards.rules.test.ts` (reads, lists,
+      writes and deletes all refused).
 - [ ] **The rewrite is live.** After Deploy production,
       `curl -sI https://troposfit.com/card/AbCdEfGhIjKlMnOpQrStUv` answers 200
       with `x-robots-tag: noindex`, and the page reads "This card isn’t
@@ -7970,3 +8040,38 @@ and accounts made by `onAuthUserCreated`.
       other field than `updatedAt` and `expiresAt`. Passing: the numbers
       rise by one per showing, and Time-to-live lists `setupCounts` on
       `expiresAt` as Serving.
+
+## The exercise warning in setup, Lift plan and Run plan, and the Terms' consumer fixes (legal audit 6.3, 7.2 and 9.4, 2026-11-21)
+
+One sentence (`src/lib/exerciseWarning.ts`, drawn by
+`src/components/legal/ExerciseWarning.tsx`) now shows in five places: under
+setup's limitation choices, on setup's review just above the footer, under
+Lift plan's Add lifting limitation choices, under Lift plan's Injuries
+group, and under Run plan's Add running question. The Terms' Health section
+points at it ("follow the warnings in the app"). Unit-tested in each spot
+(`Onboarding.test.tsx`, `AddLiftingFlow.test.tsx`,
+`ProgrammeSettings.test.tsx`, `RunPlanSettings.test.tsx`,
+`legalCopyClaims.test.ts`); the first four were measured in a browser
+harness at 393 and 320 px with 135% and 200% text: no breaks, seven lines
+at the extreme. No phone has shown it.
+
+- [ ] **Setup on a phone.** On a TestFlight build, make a new account and go
+      through setup as a lifter. Passing: "Check with a doctor before you
+      start…" is under Wrist on the limitations step, in the grey small
+      print, and stays put when Knee opens "What this changes" below it;
+      on the review it is under the invite code, just above the footer,
+      and Start my plan is still reachable without the footer covering it,
+      at the largest text size too.
+- [ ] **Setup as a runner.** Choose Running. Passing: no limitations
+      step, and the warning is on the review.
+- [ ] **Lift plan.** Settings → Lift plan. Passing: the warning is under
+      Elbow in Injuries. On an account with no lift days, Add lifting's
+      third question shows it under Wrist.
+- [ ] **Add running.** On an account with no runs on its plan, Settings →
+      Run plan. Passing: the warning is under Regular runner, above the
+      running goal's cards once a level is chosen.
+- [ ] **The Terms' first material change after launch.** The Terms now
+      promise notice in the app before a material change takes effect
+      (section 11), and the app has no notice built for it. Before the
+      first such change, decide how it is told (a Home card or a push)
+      and when, and leave time to cancel Pro or delete the account.

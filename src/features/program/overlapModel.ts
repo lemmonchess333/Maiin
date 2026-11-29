@@ -63,6 +63,7 @@ import {
 } from "./variationBank";
 import { allowsComplexity, type Experience } from "./experienceModel";
 import { longRunDaysOf } from "./runPlacement";
+import { legSets } from "./legSets";
 
 /** Patterns whose systemic cost is capped independently of muscle volume. */
 export const EXPENSIVE_PATTERNS: ReadonlySet<MovementCategory> = new Set([
@@ -407,19 +408,6 @@ export function posteriorChainOverlap(a: WorkoutDay, b: WorkoutDay): number {
   return total;
 }
 
-/** The lower body's direct and indirect sets in a session (Lift13). */
-const LEGS: ReadonlySet<CanonicalMuscle> = new Set([
-  "Quads",
-  "Hamstrings",
-  "Glutes",
-] as CanonicalMuscle[]);
-
-function legSets(day: WorkoutDay): number {
-  return weeklyVolumeByMuscle([day])
-    .filter((v) => LEGS.has(v.muscle))
-    .reduce((sum, v) => sum + v.sets, 0);
-}
-
 /**
  * What two sessions on consecutive days cost the order: the posterior chain
  * they share (M6), and the leg work stacked across the two days, the
@@ -523,10 +511,13 @@ export function sessionsBeforeQualityRuns(
  * produced. Deterministic: ties keep the earlier permutation, so the same
  * week in always gives the same week out.
  *
- * The CALLER must only apply this when there is no existing plan to carry —
- * `workouts[i]` is matched to saved state positionally, so reordering an
- * established plan would land a user's logged bench weight on squats. That
- * has already caused two silent data-loss bugs in this arc.
+ * It moves whole days, each with its own lifts and their history, so a
+ * caller may apply it to a plan the person has: the rollover does, keeping
+ * its opening session first (`pinFirst`), and setup does once each day is
+ * sized (`rotationsOnly`, Eng1 call 9). (This said a caller must only apply
+ * it with no plan to carry, from when the carry matched saved state by
+ * position; it keys on day names now, and a reorder at the rollover moves
+ * days, not slots. The tree's stale-claims fix 14.)
  */
 export function orderForAdjacency(
   workouts: WorkoutDay[],
@@ -539,6 +530,10 @@ export function orderForAdjacency(
     /** The weekdays of the week's real quality runs
      *  (`plannedQualityRunDays`); absent or empty, none is weighed. */
     qualityRunDays?: readonly number[];
+    /** Weigh only the rotations of the given order (Eng1 call 9): the week
+     *  keeps the builders' sequence, Pull, Push, Legs and so on, and only
+     *  which session opens it moves. */
+    rotationsOnly?: boolean;
   }
 ): WorkoutDay[] {
   const n = workouts.length;
@@ -604,7 +599,16 @@ export function orderForAdjacency(
       permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, rest[i]]);
     }
   };
-  if (options?.pinFirst) {
+  if (options?.rotationsOnly) {
+    for (let r = 1; r < n; r += 1) {
+      const rotated = identity.map((_, i) => (i + r) % n);
+      const c = cost(rotated);
+      if (c < bestCost) {
+        bestCost = c;
+        best = rotated;
+      }
+    }
+  } else if (options?.pinFirst) {
     permute(identity.slice(1), [identity[0]]);
   } else {
     permute(identity, []);

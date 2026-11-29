@@ -23,6 +23,7 @@ import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import NonRaceGoalSettings from "@/components/run/NonRaceGoalSettings";
 import {
@@ -118,6 +119,7 @@ import {
 import { weekScheduleFor } from "@/lib/trainingResolver";
 import { configureLiftPlan } from "@/features/program/liftPlanRebuild";
 import RunLevelQuestion from "@/components/onboarding/RunLevelQuestion";
+import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import StopSportDialog from "./StopSportDialog";
@@ -362,8 +364,11 @@ export default function RunPlanSettings({
       nonRaceGoal: isNonRaceGoal(profile.nonRaceGoal)
         ? profile.nonRaceGoal
         : null,
-      // Lift4 (10): never asked reads as no.
-      raceLegTrim: profile.raceLegTrim === true,
+      // Eng1 call 4: a race set up here starts with the leg trim on, as
+      // setup's does, and the switch turns it off. A race already running
+      // keeps its answer, and one set up before the question existed was
+      // never asked, so it reads as no (Lift4's October STATUS).
+      raceLegTrim: profile.raceLegTrim ?? profile.runMode !== "race_prep",
     }),
     [profile, savedRollingGoal]
   );
@@ -552,12 +557,13 @@ export default function RunPlanSettings({
 
   /* R5: a race plan set up or changed with no starting point starts from
      the person's own running: the runs recorded here in the last four
-     weeks, or, with none, the two numbers they give. */
+     weeks and the longest of the last 30 days, or, with none, the two
+     numbers they give. */
   const {
     runs: recentRuns,
     loading: recentLoading,
     failed: recentFailed,
-  } = useRunningStats(28);
+  } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
   const recentStart = useMemo(
@@ -1251,6 +1257,9 @@ export default function RunPlanSettings({
               setWeeklyRunDays(start.weeklyRunDays);
             }}
           />
+          {/* Someone starting to run sees the warning setup shows a runner
+              (legal audit 6.3, `EXERCISE_WARNING`). */}
+          <ExerciseWarning />
         </div>
       )}
       {showPlan && (

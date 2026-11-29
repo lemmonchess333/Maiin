@@ -108,10 +108,12 @@ describe("a half-marathon plan after three weeks off", () => {
   });
 
   it("leaves a runner who kept running on the plan's own week", () => {
+    // Long runs of 16 km, the rung under the plan's 18 (Eng1 call 13: a
+    // long run comes a rung past the longest run done).
     const steady = [
       ...TRAINED,
       ...[5, 6, 7].flatMap((w) =>
-        [0, 2, 4, 6].map((d) => run(day(w * 7 + d), d === 6 ? 12 : 5))
+        [0, 2, 4, 6].map((d) => run(day(w * 7 + d), d === 6 ? 16 : 5))
       ),
     ];
     const withRuns = weekOf(day(56), steady, "none");
@@ -126,5 +128,56 @@ describe("a half-marathon plan after three weeks off", () => {
       planTotalWeeks: 14,
     }).weeks[0];
     expect(long(withRuns)).toBe(long(without));
+  });
+
+  it("holds a runner whose long runs stayed at 12 km a rung past them (Eng1 call 13)", () => {
+    // No starting point: the plan's 18 km half-pace long run comes down
+    // to a plain 14 km, a rung past the month's longest run, and says
+    // what it stands in for.
+    const steady = [
+      ...TRAINED,
+      ...[5, 6, 7].flatMap((w) =>
+        [0, 2, 4, 6].map((d) => run(day(w * 7 + d), d === 6 ? 12 : 5))
+      ),
+    ];
+    const week = weekOf(day(56), steady, "none");
+    const longRun = week.find((r) => r.templateId.startsWith("long_"));
+    expect(longRun?.templateId).toBe("long_14k");
+    expect(longRun?.trainingBasis).toEqual({
+      originalTemplateId: "long_18k",
+      confirmedAt: day(56),
+      reason: "runs",
+    });
+  });
+
+  it("climbs by the calendar for a person with no saved runs at all (Eng1 call 13 STATUS)", () => {
+    // None saved, none imported, ever: nothing shows a gap, so the week is
+    // the plan's own, as with no runs read.
+    const without = generateRacePlanV2({
+      raceGoal: RACE,
+      weekSchedule: generateSchedule(2, 4),
+      weeklyRunDays: 4,
+      currentDate: day(56),
+      weekStart: day(56),
+      tuning: DEFAULT_RUN_TUNING,
+      recentLayoff: "none",
+      planTotalWeeks: 14,
+    }).weeks[0];
+    const none = weekOf(day(56), [], "none");
+    expect(long(none)).toBe(long(without));
+    expect(long(none)).toBe("long_18k_hmp");
+    expect(none.some((r) => r.trainingBasis)).toBe(false);
+  });
+
+  it("holds the long run at the longest run done after a week not done (Eng1 call 13)", () => {
+    // The week before this one held one run: the long run stays at 12 km.
+    const missed = [
+      ...TRAINED,
+      ...[5, 6].flatMap((w) =>
+        [0, 2, 4, 6].map((d) => run(day(w * 7 + d), d === 6 ? 12 : 5))
+      ),
+      run(day(49), 5),
+    ];
+    expect(long(weekOf(day(56), missed, "none"))).toBe("long_12k");
   });
 });

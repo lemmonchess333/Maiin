@@ -422,7 +422,7 @@ describe("FellBehindSheet — the race register", () => {
   it("gives the longest run, what it builds to and the race", () => {
     setupCheck();
     expect(
-      screen.getByText("Your longest run in four weeks: 4 km")
+      screen.getByText("Your longest run in 30 days: 4 km")
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -438,7 +438,7 @@ describe("FellBehindSheet — the race register", () => {
   it("names no long-run cap or ramp rule", () => {
     setupCheck();
     expect(
-      screen.getByText("Your longest run in four weeks: 4 km")
+      screen.getByText("Your longest run in 30 days: 4 km")
     ).toBeInTheDocument();
     expect(screen.queryByText(/cap/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/10%/)).not.toBeInTheDocument();
@@ -458,7 +458,7 @@ describe("FellBehindSheet — the race register", () => {
   it("says the distances in miles for a reader in miles", () => {
     setupCheck("mi");
     expect(
-      screen.getByText(/Your longest run in four weeks: 2\.5 mi/)
+      screen.getByText(/Your longest run in 30 days: 2\.5 mi/)
     ).toBeInTheDocument();
   });
 });

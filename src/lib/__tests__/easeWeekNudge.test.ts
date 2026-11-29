@@ -24,7 +24,7 @@ const run = (
 
 function base(overrides: Partial<EaseWeekNudgeInput> = {}): EaseWeekNudgeInput {
   return {
-    isRacePrep: true,
+    hasRunPlan: true,
     runs: [],
     today: TODAY,
     phaseSuppressed: false,
@@ -130,9 +130,9 @@ describe("evaluateEaseWeekNudge — trigger", () => {
 describe("evaluateEaseWeekNudge — scope + suppression", () => {
   const triggering = [run("2026-07-11", "harder"), run("2026-07-09", "harder")];
 
-  it("suppressed outside a race-prep block (freeform has no plan)", () => {
+  it("suppressed without a plan with runs (freeform has no plan)", () => {
     expect(
-      evaluateEaseWeekNudge(base({ isRacePrep: false, runs: triggering })).show
+      evaluateEaseWeekNudge(base({ hasRunPlan: false, runs: triggering })).show
     ).toBe(false);
   });
 
@@ -221,7 +221,7 @@ describe("A6 — pace-miss trigger", () => {
     paceVerdictTone: tone,
   });
   const base = (runs: EaseWeekNudgeRun[]): EaseWeekNudgeInput => ({
-    isRacePrep: true,
+    hasRunPlan: true,
     runs,
     today: TODAY,
     phaseSuppressed: false,
@@ -340,7 +340,7 @@ describe("A6 — pace-miss trigger", () => {
       evaluateEaseWeekNudge({ ...base(runs), phaseSuppressed: true }).show
     ).toBe(false);
     expect(
-      evaluateEaseWeekNudge({ ...base(runs), isRacePrep: false }).show
+      evaluateEaseWeekNudge({ ...base(runs), hasRunPlan: false }).show
     ).toBe(false);
   });
 });

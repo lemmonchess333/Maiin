@@ -18,7 +18,12 @@ import {
 import { qualityRungsFor } from "@/lib/planDeloadWeek";
 import { plannedRunMinutes } from "./runTimeLimits";
 import type { DatedRun } from "./layoffDetection";
-import { STARTER_STAGES, starterNewRunnerUntil } from "./starterPlan";
+import {
+  nextStarterStage,
+  STARTER_STAGES,
+  starterNewRunnerUntil,
+} from "./starterPlan";
+import type { RunPlan, RunWalkProgress } from "./programTypes";
 
 /**
  * A new runner's first weeks (Run20 (5)): no tempo or intervals in them, so
@@ -123,6 +128,141 @@ export function profileNewRunnerUntil(
     startDayKey(profile?.onboardingCompletedAt) ??
       startDayKey(profile?.createdAt)
   );
+}
+
+/** A date `weeks` weeks after `day`. */
+const weeksLater = (day: string, weeks: number) =>
+  localDateString(addLocalDays(parseLocalDate(day), weeks * 7));
+
+const isDateKey = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** Whether a stored value is a run-walk ladder's progress
+ *  (`RunWalkProgress`). */
+export function isRunWalkProgress(value: unknown): value is RunWalkProgress {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as RunWalkProgress;
+  return (
+    isDateKey(v.until) &&
+    isDateKey(v.stageStartedWeek) &&
+    isDateKey(v.weighedTo)
+  );
+}
+
+/**
+ * Eng1 call 14 (owner, 28 November 2026; Run20 (5) changed): the run-walk
+ * ladder moved on by the weeks done, from `progress` to the week starting
+ * `weekKey`, as the starter goal's does (`nextStarterStage`): each week
+ * before it not yet weighed is weighed by the days of `runDays` (the saved
+ * runs' Lift3 days). A week at a stage with two running days moves the
+ * ladder on, so the day the first weeks end stays where it was; a week
+ * short of them repeats its stage, a week later; the week that makes three
+ * in a row with no run steps it back one, two weeks later. Weeks from the
+ * day the run-walk weeks end move nothing: the build after them counts from
+ * that day (`newRunnerBuildMinutes`). `runDays` null: the runs couldn't be
+ * read, and nothing is weighed, so a later read weighs those weeks.
+ */
+export function advanceRunWalk(
+  progress: RunWalkProgress,
+  weekKey: string,
+  runDays: readonly string[] | null
+): RunWalkProgress {
+  if (!runDays) return progress;
+  let at = progress;
+  while (at.weighedTo < weekKey) {
+    const week = at.weighedTo;
+    const next = localWeekKey(addLocalDays(parseLocalDate(week), 7));
+    const stage = runWalkStage(week, at.until);
+    if (stage === null) {
+      at = { ...at, weighedTo: next };
+      continue;
+    }
+    const step = nextStarterStage(stage, week, runDays, at.stageStartedWeek);
+    at =
+      step.stage > stage
+        ? { until: at.until, stageStartedWeek: next, weighedTo: next }
+        : step.stage === stage
+          ? {
+              until: weeksLater(at.until, 1),
+              stageStartedWeek: at.stageStartedWeek,
+              weighedTo: next,
+            }
+          : {
+              until: weeksLater(at.until, 2),
+              stageStartedWeek: next,
+              weighedTo: next,
+            };
+  }
+  return at;
+}
+
+/**
+ * Where a new runner's run-walk ladder stands in the week starting
+ * `weekKey` (Eng1 call 14): the plan's stored progress (`stored`), or one
+ * begun this week from the calendar's day (`calendarUntil`,
+ * `profileNewRunnerUntil`), moved on by the weeks done before it whose runs
+ * were read by `runsReadOn` (`advanceRunWalk`). Its day is never before the
+ * calendar's: the ladder can't be done faster than a stage a week. Null for
+ * anyone who isn't new to running (`calendarUntil` null).
+ */
+export function runWalkProgressFor(input: {
+  stored: unknown;
+  calendarUntil: string | null | undefined;
+  weekKey: string;
+  runsReadOn: string;
+  /** The recent saved runs, null when they couldn't be read. */
+  runs: readonly DatedRun[] | null;
+}): RunWalkProgress | null {
+  const { calendarUntil, weekKey } = input;
+  if (!calendarUntil) return null;
+  const start: RunWalkProgress = isRunWalkProgress(input.stored)
+    ? input.stored
+    : { until: calendarUntil, stageStartedWeek: weekKey, weighedTo: weekKey };
+  // The weeks wholly behind the day the runs were read.
+  const readWeek = localWeekKey(parseLocalDate(input.runsReadOn));
+  const moved = advanceRunWalk(
+    start,
+    readWeek < weekKey ? readWeek : weekKey,
+    input.runs
+      ? input.runs
+          .filter((run) => !!run?.date && isVolumeEligible(run))
+          .map((run) => run.date!)
+      : null
+  );
+  return moved.until < calendarUntil
+    ? { ...moved, until: calendarUntil }
+    : moved;
+}
+
+/**
+ * The day a new runner's first weeks end for a plan (Eng1 call 14): its
+ * run-walk ladder's, moved on the weeks done (`RaceBlockInputs.runWalk`,
+ * `RunPlan.runWalk`), else the calendar's (`profileNewRunnerUntil`). Every
+ * reader of a plan's first weeks reads it here, so the week given, the
+ * easier week and the plan's checks agree.
+ */
+export function planNewRunnerUntil(
+  profile: NewRunnerProfile | null | undefined,
+  runPlan: Pick<RunPlan, "blockInputs" | "runWalk"> | null | undefined
+): string | null {
+  const calendar = profileNewRunnerUntil(profile);
+  if (!calendar) return null;
+  const stored = runPlan?.blockInputs?.runWalk ?? runPlan?.runWalk;
+  return isRunWalkProgress(stored) && stored.until > calendar
+    ? stored.until
+    : calendar;
+}
+
+/** The run-walk ladder's stage, 1 to its last, in the week starting
+ *  `weekKey` for first weeks that end on `until`; null from that day on. */
+export function runWalkStage(
+  weekKey: string,
+  until: string | null | undefined
+): number | null {
+  const id = runWalkTemplateIdForWeek(weekKey, until);
+  return id === null
+    ? null
+    : (RUN_WALK_TEMPLATE_IDS as readonly string[]).indexOf(id) + 1;
 }
 
 /**

@@ -1067,9 +1067,10 @@ describe("todaySession — one day", () => {
   });
 });
 
-describe("todaySession — a long run that finishes at race pace (Run21 (2))", () => {
-  // Half, 10 weeks: week 6 is the build, where a goal time gives a long run
-  // of 12 km or more a race-pace finish (the launch's gate).
+describe("todaySession — race pace in a long run is the plan's alone (Eng1 call 12)", () => {
+  // Half, 10 weeks: week 6 is the build. A goal time gave a long run of
+  // 12 km or more a race-pace finish here; since Eng1 call 12 (owner, 28
+  // November 2026) only the plan's race-pace long run carries race pace.
   const racePlan = (runDays: unknown[]) =>
     programStateWith({
       runDays,
@@ -1094,16 +1095,28 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
     });
   const long15 = { templateId: "long_15k", type: "long" };
 
-  it("gives today's run card the finish its name says", () => {
+  it("gives a plain long run no race pace, and its plain name", () => {
     const session = todaySession(
       input({
         profile: racer({ 3: "run" }, 6330),
         programState: racePlan([runDay(WEDNESDAY, long15)]),
       })
     );
-    expect(session.run?.racePace).toMatchObject({ kind: "finish", blockKm: 5 });
+    expect(session.run?.racePace).toBeNull();
     // Named as its card names it, which the first-visit walk reads (FV3).
-    expect(session.run?.name).toBe("Long 15K with race pace");
+    expect(session.run?.name).toBe("Long 15K");
+  });
+
+  it("gives the plan's race-pace long run its blocks at the goal pace", () => {
+    const session = todaySession(
+      input({
+        profile: racer({ 3: "run" }, 6330),
+        programState: racePlan([
+          runDay(WEDNESDAY, { templateId: "long_16k_hmp", type: "long" }),
+        ]),
+      })
+    );
+    expect(session.run?.racePace).toMatchObject({ kind: "blocks" });
   });
 
   it("gives none without a goal time", () => {
@@ -1136,7 +1149,7 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
     });
   });
 
-  it("names it so on the rest day before it", () => {
+  it("names a plain long run as itself on the rest day before it", () => {
     const session = todaySession(
       input({
         profile: racer({ 4: "run" }, 6330),
@@ -1144,7 +1157,7 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
       })
     );
     expect(session.rest).toMatchObject({
-      tomorrow: { label: "Long 15K with race pace" },
+      tomorrow: { label: "Long 15K" },
     });
   });
 });

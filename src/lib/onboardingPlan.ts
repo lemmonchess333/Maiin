@@ -1,7 +1,9 @@
 import type { RunTimeLimits } from "@/features/program/runTimeLimits";
+import { weekScheduleOnDays } from "@/lib/scheduleUtils";
 import type { RunFitnessInput } from "./runPaces";
 import { buildPlan } from "@/features/program/planBuilder";
 import { newRunnerUntil } from "@/features/program/newRunner";
+import { rollingGoalForRace } from "@/features/program/rollingPlan";
 import type { Goal } from "@/features/program/programTypes";
 import {
   HEALTH_CONSENT_STEP,
@@ -43,6 +45,7 @@ export function buildOnboardingPlan(
     | "pullUpBar"
     | "smallPlates"
     | "raceLegTrim"
+    | "trainingDays"
     | "weightDisplayUnit"
   >,
   nutritionPhase: Goal,
@@ -62,10 +65,13 @@ export function buildOnboardingPlan(
     ),
   });
   // Run24 (3): free running may hold a plan with no race date; someone who
-  // does not run has none.
+  // does not run has none. Eng1 call 18: a race picked with no date (or
+  // one already past) gets its distance's, until a date is set.
   const rollingGoal =
     runMode === "freeform" && draft.runFrequency !== "none"
-      ? (draft.rollingGoal ?? null)
+      ? draft.runMode === "race_prep"
+        ? rollingGoalForRace(draft.raceDistance)
+        : (draft.rollingGoal ?? null)
       : null;
   // A race plan, and a plan with no race date, need at least two run days
   // a week (Pgm7 A7); the starter goal takes two or three (Run9).
@@ -75,6 +81,12 @@ export function buildOnboardingPlan(
       : runMode === "starter"
         ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
         : Math.max(MIN_RACE_RUN_DAYS, draft.weeklyRunDays);
+  // Eng1 call 2: the days that usually suit them, when they picked some;
+  // "Lay it out for me" leaves the default week. Days that cannot hold the
+  // week leave it too (setup asks for enough before it moves on).
+  const onTheirDays = draft.trainingDays?.length
+    ? weekScheduleOnDays(draft.daysPerWeek, weeklyRunDays, draft.trainingDays)
+    : null;
   return buildPlan({
     primaryGoal: draft.primaryGoal,
     nutritionPhase,
@@ -89,12 +101,11 @@ export function buildOnboardingPlan(
     smallPlates: draft.smallPlates,
     // Lift18: the kit the loads round to, from the body-weight unit.
     loadUnit: liftUnitForBodyWeight(draft.weightDisplayUnit),
-    // Lift4 (10): asked with a race, of someone who lifts; yes unless
-    // answered for Support my running, no unless answered otherwise.
+    // Eng1 call 4 (replacing Lift4 (10)'s yes for Support my running only):
+    // leg work steps down through a race build for everyone with a race who
+    // lifts; setup's switch is there to turn it off.
     ...(runMode === "race_prep" && draft.daysPerWeek > 0
-      ? {
-          raceLegTrim: draft.raceLegTrim ?? draft.primaryGoal === "running",
-        }
+      ? { raceLegTrim: draft.raceLegTrim ?? true }
       : {}),
     preferredSplit: "auto",
     runMode,
@@ -126,6 +137,7 @@ export function buildOnboardingPlan(
     injuries: draft.injuries,
     currentDate,
     preserveHistory: false,
+    ...(onTheirDays ? { weekSchedule: onTheirDays } : {}),
   });
 }
 

@@ -380,11 +380,16 @@ function renderHome() {
   );
 }
 
-/** The week's count above the segments ("1 of 2 sessions this week"). A
- *  week with one discipline says its lifts or runs here and nowhere else
+/** The week's count ("1 of 2 sessions this week"): the line above the
+ *  segments, or on a day with no session the hero's, which leads with the
+ *  week (owner, 2026-11-28); the page says it once either way. A week
+ *  with one discipline says its lifts or runs here and nowhere else
  *  (Trim1 call 1). */
 function weekCount(): string {
-  const line = screen.getByText(/sessions? this\s+week/);
+  expect(screen.getAllByText(/sessions? this\s+week/)).toHaveLength(1);
+  const line =
+    document.querySelector("[data-hero-week-line]") ??
+    screen.getByText(/sessions? this\s+week/);
   return (line.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
@@ -395,13 +400,13 @@ function weekPart(key: "lifts" | "runs" | "food"): string | null {
   return part ? (part.textContent ?? "").replace(/\s+/g, " ").trim() : null;
 }
 
-/** The rest hero's next session, as "Pull A · Tomorrow": its name, then
- *  when. Null when it names none; its suggestion is there either way. */
+/** The rest hero's next session with its day, under the week it leads
+ *  with ("Pull A tomorrow"). Null when it names none; its suggestion is
+ *  there either way. */
 function restCardNext(): string | null {
   expect(screen.getByText("A walk or some mobility helps.")).toBeTruthy();
-  const when = screen.queryByText(/^(Tomorrow|Next session, .+)$/);
-  if (!when) return null;
-  return `${when.previousElementSibling?.textContent ?? ""} · ${when.textContent}`;
+  const next = document.querySelector("[data-hero-week-next]");
+  return next ? (next.textContent ?? "").replace(/\s+/g, " ").trim() : null;
 }
 
 /* 2026 dates, chosen for their weekday: 27 September is a Sunday and
@@ -635,7 +640,7 @@ describe("Home — the rest-day card names tomorrow", () => {
     renderHome();
 
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeTruthy();
-    expect(restCardNext()).toBe("Run · Tomorrow");
+    expect(restCardNext()).toBe("Run tomorrow");
     fireEvent.click(screen.getByRole("button", { name: "See tomorrow" }));
     // Runs are pinned to dates (ADR-0002), so the day opens by its date.
     expect(screen.getByTestId("location").textContent).toBe(
@@ -655,7 +660,7 @@ describe("Home — the rest-day card names tomorrow", () => {
     // Anchor: with the run still on Thursday, the card names it.
     h.programState = programStateWith({ runDays: [runDay(thursday)] });
     const kept = renderHome();
-    expect(restCardNext()).toBe("Easy 30 · Tomorrow");
+    expect(restCardNext()).toBe("Easy 30 tomorrow");
     kept.unmount();
 
     h.programState = programStateWith({
@@ -663,7 +668,8 @@ describe("Home — the rest-day card names tomorrow", () => {
     });
     renderHome();
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeTruthy();
-    expect(restCardNext()).toBeNull();
+    // Not Thursday's: the next session is the run on the day it moved to.
+    expect(restCardNext()).toBe("Easy 30 on Friday");
   });
 
   it("reads a run with no date or week as this week's, as the resolver does", () => {
@@ -683,13 +689,15 @@ describe("Home — the rest-day card names tomorrow", () => {
     // Anchor: the same plan with a Thursday run names it.
     h.programState = programStateWith({ runDays: [undated(1), undated(4)] });
     const withThursday = renderHome();
-    expect(restCardNext()).toBe("Easy 30 · Tomorrow");
+    expect(restCardNext()).toBe("Easy 30 tomorrow");
     withThursday.unmount();
 
     h.programState = programStateWith({ runDays: [undated(1)] });
     renderHome();
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeTruthy();
-    expect(restCardNext()).toBeNull();
+    // Not Thursday's: the next is Monday's, a run day of next week whose
+    // runs are not yet written.
+    expect(restCardNext()).toBe("Run on Monday");
   });
 
   it("names a lift day as Train names it in its week", () => {
@@ -703,7 +711,7 @@ describe("Home — the rest-day card names tomorrow", () => {
       ],
     });
     renderHome();
-    expect(restCardNext()).toBe("Pull A · Tomorrow");
+    expect(restCardNext()).toBe("Pull A tomorrow");
   });
 });
 

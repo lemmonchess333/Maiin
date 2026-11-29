@@ -216,6 +216,10 @@ export interface OnboardingDraft {
    *  setup's kit (Lift4 (11)). */
   pullUpBar?: boolean;
   smallPlates?: boolean;
+  /** The days that usually suit them (Eng1 call 2), 0 = Sunday to 6 =
+   *  Saturday: the week is laid on these. Absent or empty: "Lay it out for
+   *  me", the default week. */
+  trainingDays?: number[];
   /** Lift4 (10): "Lighten leg sessions while your runs build?", asked with
    *  a race. Unanswered, the plan takes yes for Support my running and no
    *  otherwise. */
@@ -333,6 +337,15 @@ export function isValidDraft(
     (d.pullUpBar === undefined || typeof d.pullUpBar === "boolean") &&
     (d.smallPlates === undefined || typeof d.smallPlates === "boolean") &&
     (d.raceLegTrim === undefined || typeof d.raceLegTrim === "boolean") &&
+    (d.trainingDays === undefined ||
+      (Array.isArray(d.trainingDays) &&
+        d.trainingDays.length <= 7 &&
+        (d.trainingDays as unknown[]).every(
+          (day) =>
+            Number.isInteger(day) &&
+            (day as number) >= 0 &&
+            (day as number) <= 6
+        ))) &&
     (d.recentRaceDistance === undefined ||
       oneOf(DRAFT_RECENT_RACE_DISTANCES, d.recentRaceDistance)) &&
     (d.recentRaceMinutes === undefined ||

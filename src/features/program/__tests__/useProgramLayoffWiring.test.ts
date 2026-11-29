@@ -140,15 +140,19 @@ async function firstPlanWritten(uid: string): Promise<void> {
   );
 }
 
-/** Seed `uid`'s runs: a trained history ending `daysAgo` days back. */
+/** Seed `uid`'s runs: a trained history ending `daysAgo` days back, with
+ *  one 24 km long run, as a runner mid-block has run (Eng1 call 13: a long
+ *  run comes a rung past the month's longest run). */
 function seedRunHistory(uid: string, daysAgo: number, count = 10): void {
   const tree: Record<string, Record<string, unknown>> = {};
   for (let i = 0; i < count; i++) {
     const date = shift(TODAY, -(daysAgo + i * 3));
-    tree[`users/${uid}/runs/r${i}`] = savedRunDoc(date, {
-      distance: 9000,
-      duration: 3000,
-    });
+    tree[`users/${uid}/runs/r${i}`] = savedRunDoc(
+      date,
+      i === 1
+        ? { distance: 24000, duration: 8400 }
+        : { distance: 9000, duration: 3000 }
+    );
   }
   seedFirestore(tree);
 }
@@ -671,11 +675,14 @@ describe("a rebuild the person asks for waits for the layoff read", () => {
   function seedHistoryBefore(daysAway: number): void {
     const today = localDateString(new Date());
     const tree: Record<string, Record<string, unknown>> = {};
+    // One 24 km long run among them, as `seedRunHistory` holds.
     for (let i = 0; i < 10; i++) {
-      tree[`${RUNS}/r${i}`] = savedRunDoc(shift(today, -(daysAway + i * 3)), {
-        distance: 9000,
-        duration: 3000,
-      });
+      tree[`${RUNS}/r${i}`] = savedRunDoc(
+        shift(today, -(daysAway + i * 3)),
+        i === 1
+          ? { distance: 24000, duration: 8400 }
+          : { distance: 9000, duration: 3000 }
+      );
     }
     seedFirestore(tree);
   }

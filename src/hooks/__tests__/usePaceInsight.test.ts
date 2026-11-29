@@ -110,8 +110,9 @@ describe("usePaceInsightFromRuns — gating", () => {
       usePaceInsightFromRuns([run()], { everyAccount: true })
     );
     expect(none.result.current.insight?.direction).toBe("first");
-    // First paces are the adaptive part, as faster ones are: Pro's to take.
-    expect(none.result.current.locked).toBe(true);
+    // Eng1 call 11: first paces, after the plan's own time trial or another
+    // effort, are every account's to take; faster ones after them are Pro's.
+    expect(none.result.current.locked).toBe(false);
     authState.profile = {
       uid: "A",
       runFitness: { vdot: 45, pendingConfirmation: true },

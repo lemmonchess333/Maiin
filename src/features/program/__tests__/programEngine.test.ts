@@ -2471,11 +2471,13 @@ describe("coach-read audit pins (2026-08-03)", () => {
             weeklyVolumeByJudgementMuscle([d]).map((r) => r.muscle as string)
           )
       );
-      // Abs legitimately sits on one day (day A's core slot; mv 0). Every
-      // other trained muscle must appear in BOTH sessions — the entire
-      // point of the split flip.
+      // The small muscles (calves, side delts, abs and arms) legitimately
+      // sit on one day: a lift of their own once a week is their rule
+      // (Eng1 call 5). Every big trained muscle must appear in BOTH
+      // sessions — the entire point of the split flip.
+      const { DIRECT_ONCE_MUSCLES } = await import("../weeklyFrequency");
       for (const { muscle } of weekly) {
-        if (muscle === "Abs") continue;
+        if (DIRECT_ONCE_MUSCLES.has(muscle)) continue;
         const days = perDay.filter((s) => s.has(muscle)).length;
         expect(days, `${goal}: ${muscle} trained on ${days}/2 days`).toBe(2);
       }
@@ -2553,13 +2555,13 @@ describe("coach-read audit pins (2026-08-03)", () => {
   });
 });
 
-// Lift4 (5): every muscle at least twice a week on two or more days, as far
-// as the time allows (`weeklyFrequency.ts`). Since Lift21 time takes lifts
-// off the end of a day, and the lifts added for the two days go first: the
-// big muscles keep their two days from 45 minutes, and the three small
-// ones nothing else reaches (side delts, calves, abs) get theirs at 75 on
-// six days.
-describe("every muscle on two days a week (Lift4 (5))", () => {
+// Eng1 call 5 (replacing Lift4 (5)'s every muscle twice): the big muscles
+// on two days a week, and calves, side delts, abs and arms a lift of their
+// own once, as far as the time allows (`weeklyFrequency.ts`). Since Lift21
+// time takes lifts off the end of a day, and the added lifts go first: the
+// big muscles keep their two days from 45 minutes. A six-day week at 75
+// minutes still works every muscle twice, from the builders' own lifts.
+describe("big muscles on two days a week (Eng1 call 5)", () => {
   const plan = (
     days: number,
     minutes: number,
