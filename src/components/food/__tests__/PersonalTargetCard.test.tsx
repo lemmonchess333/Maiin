@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import FoodHeroCard from "../FoodHeroCard";
+import FoodProOffer from "../FoodProOffer";
+import { foodProPrompt } from "@/lib/foodProPrompt";
 import { PersonalTargetOffer } from "../PersonalTargetCard";
-import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 
 const h = vi.hoisted(() => ({
   profile: {} as Record<string, unknown>,
@@ -40,6 +40,7 @@ function renderOffer(personalTarget = 2340, currentTarget = 2500) {
             <PersonalTargetOffer
               personalTarget={personalTarget}
               currentTarget={currentTarget}
+              onDismiss={() => {}}
             />
           }
         />
@@ -86,61 +87,75 @@ describe("PersonalTargetOffer (whole-app grill Q49, Q71, Q87)", () => {
     renderOffer();
     expect(screen.getByRole("button", { name: "See Pro" })).toBeVisible();
   });
-
-  it("Not now hides it, and it stays hidden for this account", () => {
-    const first = renderOffer();
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(
-      screen.queryByRole("region", { name: "Your personal target is ready" })
-    ).toBeNull();
-    first.unmount();
-    renderOffer();
-    expect(
-      screen.queryByRole("region", { name: "Your personal target is ready" })
-    ).toBeNull();
-  });
 });
 
-describe("FoodHeroCard draws it under the wheel, today only", () => {
-  const base = {
-    finalTarget: 2500,
-    protein: 150,
-    carbs: 250,
-    fat: 70,
-    showWarmup: false,
-    warmupFraction: 1,
-    adaptiveStalled: false,
-  };
-  const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+const PRO_SCAN = { limit: 15, isUnlimited: true, loading: false };
+const FREE_SCAN = { limit: 0, isUnlimited: false, loading: false };
 
-  function hero(targets: Partial<EffectiveTargets>, isToday = true) {
-    return render(
-      <MemoryRouter>
-        <FoodHeroCard
-          selectedDate="2026-11-13"
-          isToday={isToday}
-          dailyTargets={{ ...base, ...targets } as unknown as EffectiveTargets}
-          dailyTotals={totals}
-        />
-      </MemoryRouter>
-    );
-  }
+function offer(props: Partial<Parameters<typeof FoodProOffer>[0]> = {}) {
+  return render(
+    <MemoryRouter>
+      <FoodProOffer
+        isToday
+        personalTarget={2340}
+        currentTarget={2500}
+        scan={FREE_SCAN}
+        photoLineWaits={false}
+        {...props}
+      />
+    </MemoryRouter>
+  );
+}
 
-  it("shows the card for a free account whose target is ready", () => {
-    hero({ personalTarget: 2340 });
-    expect(
-      screen.getByRole("region", { name: "Your personal target is ready" })
-    ).toBeInTheDocument();
+const card = () =>
+  screen.queryByRole("region", { name: "Your personal target is ready" });
+const photoLine = () => screen.queryByText("Photo logging is part of Pro");
+
+describe("Food's one Pro offer (owner, 28 November 2026)", () => {
+  it("shows the personal target, and not the photo line, when both are due", () => {
+    offer();
+    expect(card()).toBeInTheDocument();
+    expect(photoLine()).toBeNull();
   });
 
-  it("shows nothing before it is ready, or on another day", () => {
-    hero({ personalTarget: null });
+  it("shows the photo line when no target is ready, or on another day", () => {
+    const first = offer({ personalTarget: null });
+    expect(card()).toBeNull();
+    expect(photoLine()).toBeInTheDocument();
+    first.unmount();
+    offer({ isToday: false });
+    expect(card()).toBeNull();
+    expect(photoLine()).toBeInTheDocument();
+  });
+
+  it("Not now hides the card for this account, and the photo line takes its place", () => {
+    const first = offer();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(card()).toBeNull();
+    expect(photoLine()).toBeInTheDocument();
+    first.unmount();
+    offer();
+    expect(card()).toBeNull();
+  });
+
+  it("shows nothing for Pro, and the line waits for the composer's first hint", () => {
+    const first = offer({ personalTarget: null, scan: PRO_SCAN });
+    expect(card()).toBeNull();
+    expect(photoLine()).toBeNull();
+    first.unmount();
+    offer({ personalTarget: null, photoLineWaits: true });
+    expect(photoLine()).toBeNull();
+  });
+
+  it("chooses at most one", () => {
+    expect(foodProPrompt({ personalTargetDue: true, photoLineDue: true })).toBe(
+      "personal-target"
+    );
     expect(
-      screen.queryByRole("region", { name: "Your personal target is ready" })
-    ).toBeNull();
-    hero({ personalTarget: 2340 }, false);
+      foodProPrompt({ personalTargetDue: false, photoLineDue: true })
+    ).toBe("photo-logging");
     expect(
-      screen.queryByRole("region", { name: "Your personal target is ready" })
+      foodProPrompt({ personalTargetDue: false, photoLineDue: false })
     ).toBeNull();
   });
 });

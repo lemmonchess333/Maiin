@@ -125,7 +125,7 @@ import { useScanButtonOverrides } from "@/components/food/scanButtonOverrides";
 import FoodComposerCard from "@/components/food/FoodComposerCard";
 import ScanGrow from "@/components/food/ScanGrow";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import FoodProHint from "@/components/food/FoodProHint";
+import FoodProOffer from "@/components/food/FoodProOffer";
 import { FoodSkeleton } from "@/components/LoadingSkeleton";
 import type {
   PantrySuggestion,
@@ -2266,22 +2266,6 @@ export default function Food() {
           row's Log comes after it. */}
       <m.div variants={pageItemVariant}>
         <FoodComposerCard
-          /* Photo logging gated for this tier: one line under the field
-             says why the camera is locked and where Pro is. Mounted only
-             when it has something to say, so the ungated tiers never
-             run its hooks and never carry an empty step in the rhythm. */
-          proHint={
-            !proLineWaits &&
-            !scanUsage.loading &&
-            !scanUsage.isUnlimited &&
-            scanUsage.limit === 0 ? (
-              <FoodProHint
-                limit={scanUsage.limit}
-                isUnlimited={scanUsage.isUnlimited}
-                loading={scanUsage.loading}
-              />
-            ) : null
-          }
           ref={suggestionsRef}
           nlInput={nlInput}
           setNlInput={setNlInput}
@@ -2357,6 +2341,7 @@ export default function Food() {
            breakfast" ran 74px past the card. */
         <Card
           size="compact"
+          tone="flat"
           className="flex flex-wrap items-center gap-2"
           role="group"
           aria-labelledby={usualHeadingId}
@@ -2553,6 +2538,21 @@ export default function Food() {
             <FoodWaterRow date={selectedDate} />
           </Suspense>
         </SectionErrorBoundary>
+      </m.div>
+
+      {/* The page's one Pro offer, under the diary (owner, 28 November
+          2026: one Pro prompt a screen, below the main content): the
+          personal target when it is ready, otherwise the photo logging
+          line. Both sat higher, the card between the wheel and the week
+          and the line under the composer. */}
+      <m.div variants={pageItemVariant}>
+        <FoodProOffer
+          isToday={isToday}
+          personalTarget={dailyTargets.personalTarget}
+          currentTarget={dailyTargets.finalTarget}
+          scan={scanUsage}
+          photoLineWaits={proLineWaits}
+        />
       </m.div>
 
       <Suspense fallback={null}>

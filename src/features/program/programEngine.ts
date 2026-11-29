@@ -69,6 +69,8 @@ import {
   capRepeatedLifts,
   lowCostAlternative,
   orderForAdjacency,
+  sessionsBeforeLongRuns,
+  sessionsBeforeQualityRuns,
   surplusExposures,
 } from "./overlapModel";
 import { applyComplexityGate, offerableTo } from "./experienceModel";
@@ -2135,7 +2137,15 @@ export function generateProgram(
    * back-to-back is weighed as the one before the long run is (Lift13).
    * Absent: no back-to-back.
    */
-  backToBacks?: boolean
+  backToBacks?: boolean,
+  /**
+   * The weekdays of the plan's real quality runs in the week the lifts
+   * start (`plannedQualityRunDays` on the run plan's own sessions). Read
+   * with `weekSchedule`, for one thing: the session the day before one is
+   * weighed as the long run's eve is, at half weight. Absent or empty: a
+   * plan with no quality run, and nothing is weighed.
+   */
+  qualityRunDays?: readonly number[]
 ): { splitType: SplitType; workouts: WorkoutDay[] } {
   // 0 lift days → run-only athlete, return empty workouts
   if (weeklyTarget <= 0) {
@@ -2351,7 +2361,9 @@ export function generateProgram(
   // now that the carry keys on day NAME rather than position — reordering
   // used to land a logged pull-up weight on bench press, which is what kept
   // this unbuilt.
-  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks);
+  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks, {
+    qualityRunDays,
+  });
 
   // Everything below still matches the saved plan POSITIONALLY, so realign it
   // to the order the week actually ended up in. Missing this is exactly the
@@ -3303,6 +3315,10 @@ export function advanceWeek(
     weekSchedule?: ReadonlyArray<{ day: number; type: string }> | null;
     /** Whether the plan carries ultra weekend back-to-back runs. */
     backToBacks?: boolean;
+    /** The weekdays of the coming week's real quality runs
+     *  (`plannedQualityRunDays` on the run days the rollover just built),
+     *  so the reorder weighs the quality runs that week holds. */
+    qualityRunDays?: readonly number[];
   } = {}
 ): ProgramState {
   /* Did the week being rolled OUT of actually happen?
@@ -3490,35 +3506,34 @@ export function advanceWeek(
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
-  if (options.weekSchedule && raceWeek !== "race") {
-    const backToBacks = options.backToBacks === true;
-    const allFinished =
-      weekWasTrained &&
-      state.workouts.every((day) => day.completed || day.skipped);
-    if (upNext > 0) {
-      // Keep Lift4's opening session pinned at index 0 while pulling
-      // lower-body lifts off the eve of long or quality runs.
-      workouts = orderForAdjacency(
-        workouts,
-        options.weekSchedule,
-        backToBacks,
-        {
-          pinFirst: true,
-          runEvesOnly: true,
-        }
-      );
-    } else if (allFinished) {
-      // A fully completed week starts clean, pulling any rotated leg session
-      // back off long/quality run eves without disturbing pure lifting splits.
-      workouts = orderForAdjacency(
-        workouts,
-        options.weekSchedule,
-        backToBacks,
-        {
-          runEvesOnly: true,
-        }
-      );
-    }
+  /* Pgm9 STATUS (owner): the rollover's reorder, with two fixes. Where
+     the week has a lift on the eve of the long run or of a real quality
+     run, a rotated week is ordered as setup orders one, its opening
+     session kept first (Lift4 (11)): leg sets off those eves, and two leg
+     days kept off consecutive days where another order allows it
+     (`orderForAdjacency`'s back-to-back cost), which weighing the eves
+     alone gave away. A week finished as planned is not rotated and keeps
+     its order (Lift13: a plan the person has keeps its order); a week
+     with no lift on a run's eve keeps the rotation, as it always did. */
+  const schedule = options.weekSchedule;
+  const backToBacks = options.backToBacks === true;
+  if (
+    schedule &&
+    raceWeek !== "race" &&
+    upNext > 0 &&
+    (sessionsBeforeLongRuns(schedule, workouts.length, backToBacks).length >
+      0 ||
+      sessionsBeforeQualityRuns(
+        schedule,
+        workouts.length,
+        options.qualityRunDays,
+        backToBacks
+      ).length > 0)
+  ) {
+    workouts = orderForAdjacency(workouts, schedule, backToBacks, {
+      pinFirst: true,
+      qualityRunDays: options.qualityRunDays,
+    });
   }
   if (raceWeek === "race") {
     workouts = raceWeekSession(

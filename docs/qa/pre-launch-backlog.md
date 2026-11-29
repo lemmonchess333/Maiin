@@ -157,6 +157,30 @@ efforts; only production shows how long the real trigger takes.
       finish: no segment rows until it syncs, then they come as on a
       connection.
 
+## A cropped run, and only runs imported (training audit fixes, 2026-11-28)
+
+Cropping a run on its page recomputes everything read from its track: its
+distance, time, splits and laps on the phone, its shoe's kilometres in the
+same transaction (`runCropSave.ts`, which needs the server, so a crop made
+offline fails and says so), and on the server its challenge progress,
+community-goal credit, lifetime distance, segment efforts and post figures
+(`onRunUpdated`, `functions/lib/runCorrections.js`). Its heart-rate summary
+is removed, as its readings never left the phone. The GPX and TCX import
+refuses another sport and a track past 12 m/s for a minute
+(`gpxImport.ts`). The unit and trigger tests drive all of it on the fakes;
+only a phone shows the Files picker and the deployed trigger.
+
+- [ ] **A crop on a phone.** Crop the last kilometre off a shared run with a
+      shoe and a heart rate, on a connection. Passing: the run's page shows
+      the new distance, its laps recomputed and no heart-rate card; the
+      shoe's kilometres drop by the same amount in Settings → Shoes; within
+      a minute the run's post in the feed shows the new distance, and a km
+      challenge you are in shows the lower total. In airplane mode the crop
+      says it couldn't be saved.
+- [ ] **A ride from the Files picker.** In Settings → Account → Import, pick
+      a Strava or Garmin GPX ride. Passing: "This file is a bike ride. Only
+      runs can be imported." and no run saved; a GPX run imports as before.
+
 ## The health-details agreement, in setup and once before the app (Priv1 call 1, 2026-11-21)
 
 Setup asks for the agreement to store health details on its own screen
@@ -6081,10 +6105,14 @@ phone has drawn it.
 - [ ] **Week 1 free.** A free account sets up a half marathon. Passing: the
       plan's first week (and any lead-in days) start as usual from Home and
       Train; setup and Run plan say the plan is Pro after its first week.
-- [ ] **Week 2 on.** The same account in its second week. Passing: Home's run
-      card reads "Your half marathon plan continues with Pro" with Try Pro
-      free (or See Pro); Train's Start says the same; Start free run on Train
-      still records a run.
+- [ ] **Week 2 on.** The same account in its second week. Passing: Home's
+      stack leaves the planned run out (under a lift there is no "Also
+      today"; on a day with no lift the hero is a free run, which starts);
+      Train's Start reads "Your half marathon plan continues with Pro" with
+      Try Pro free (or See Pro); Start free run on Train still records a run.
+      (Changed 23 Nov 2026: Home offered the locked run with a lock and Pro
+      in Start's place; the owner's recording asked that Home offer only
+      what can be started.)
 - [ ] **After the trial starts.** Passing: Start comes back on Home and Train
       at once, on the week the plan has reached.
 - [ ] **Race day and recovery.** Passing: Start race works on race day for a
@@ -7871,6 +7899,15 @@ phone.
 - [ ] **Offline.** Open the finish with the phone in Airplane Mode, save,
       then reconnect. Passing: nothing shows (the group could not be read
       before the save).
+
+## Run plan settings: one max heart rate, the sensor's search, a race's name and the keyboard (owner's recording, 2026-11-23)
+
+Affects: Settings › Run plan on the iPhone. The zones and every target heart rate read one max (`src/lib/maxHeartRate.ts`) from the one age (`profileAge`, which no longer reads an age nobody was let keep, such as a 2 the old TDEE field saved); the sensor's search waits for Bluetooth and ends when it is refused or off (`HeartRateSensorSection`); a distance that is not the race's takes the race's name and binding off the plan (`src/lib/raceLink.ts`); the save button is a new element for each goal chosen; the tab bar goes while the keyboard is up (`useOnScreenKeyboard`, app-wide); the climb takes six characters. Unit-tested and captured in Chromium; WebKit's painting, iOS's Bluetooth question and its keyboard are the phone's alone.
+
+- [ ] **The max heart rate.** On an account with no year of birth whose zones said 207 bpm, open Settings › Run plan. Passing: Heart-rate zones says "Add your year of birth to see zones"; add the year in Profile, come back, and the header and the field's grey suggestion show the same number (188 for someone born in 1998), and a run's target zone on Train matches the zones' bands.
+- [ ] **Searching waits for Bluetooth.** On a phone that has never been asked, with Bluetooth off in Control Center, tap Pair a sensor. Passing: while iOS asks, the button spins and nothing says "Looking for sensors…"; after Allow the card says only "Bluetooth is off. Turn it on in Control Center to pair a sensor." with Pair a sensor dimmed, and no Stop. Turn Bluetooth on: nothing searches until Pair a sensor is tapped again. On a second phone (or after Settings › General › Transfer or Reset › Reset Location & Privacy), tap Don't Allow. Passing: "Bluetooth is off for Tropos" with Open settings.
+- [ ] **The save names the goal chosen.** With a race plan saved, choose No race, then Plan, no race, then the race again. Passing: the save bar reads "Save run plan" for the first two at once, with no scroll needed, and the race's label for the third.
+- [ ] **No tab bar over the keyboard.** Tap the max heart rate field (Set), then the climb field, then the race name. Passing: the tab bar is gone while the keyboard is up and back when it goes, the Save bar sits on the keyboard rather than a bar's height above it, and the page does not jump. The same in Food's composer and a post's comments.
 
 ## Google Analytics from the agreement on, and the setup counts (2026-11-23)
 

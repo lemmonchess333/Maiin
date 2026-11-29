@@ -1,6 +1,4 @@
-import { useState } from "react";
 import Card from "@/components/ui/Card";
-import SegmentedControl from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/utils";
 import {
   antagonistBalanceReadings,
@@ -42,71 +40,50 @@ const DOT: Record<VolumeStatus, string> = {
  */
 export default function MuscleVolumeCard({
   rows,
-  fractionalRows,
   weeks,
   focus,
 }: {
   rows: readonly MuscleWeekVolume[];
-  /** Optional 0.5× synergist view alongside the ADR-0010 1× default. */
-  fractionalRows?: readonly MuscleWeekVolume[];
   /** How many whole weeks the averages cover; 0 before the user's first
    *  whole week, when the card says so rather than averaging a part. */
   weeks: number;
   /** The user's lifting focus, as Settings names it: "Build muscle". */
   focus: string;
 }) {
-  const [countingMode, setCountingMode] = useState<"full" | "fractional">(
-    "full"
-  );
-
+  /* A heading and a sentence sit on the page, not in a card (§14r). */
   if (weeks === 0) {
     return (
-      <Card as="section" aria-label="Sets per muscle" className="space-y-1">
+      <section aria-label="Sets per muscle" className="space-y-1">
         <h2 className="text-base font-bold text-foreground">Sets per muscle</h2>
         <p className="text-sm text-muted-foreground">
           After your first full week
         </p>
-      </Card>
+      </section>
     );
   }
-  const hasFractional = Boolean(fractionalRows && fractionalRows.length > 0);
-  const activeRows =
-    countingMode === "fractional" && hasFractional ? fractionalRows! : rows;
-  if (activeRows.length === 0) return null;
+  if (rows.length === 0) return null;
   const axisMax =
-    Math.max(
-      ...activeRows.map((r) => Math.max(r.landmark.high, r.setsPerWeek))
-    ) * 1.08;
+    Math.max(...rows.map((r) => Math.max(r.landmark.high, r.setsPerWeek))) *
+    1.08;
   const pct = (n: number) => `${Math.min(100, (n / axisMax) * 100)}%`;
-  const below = activeRows.filter((r) => r.status === "low");
-  const balanceNotes = antagonistBalanceReadings(activeRows);
+  const below = rows.filter((r) => r.status === "low");
+  const balanceNotes = antagonistBalanceReadings(rows);
 
   return (
-    <Card as="section" aria-label="Sets per muscle" className="space-y-3">
-      <div className="space-y-2">
-        <div>
-          <h2 className="text-base font-bold text-foreground">
-            Sets per muscle
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {weeks === 1
-              ? "Your last full week"
-              : `Weekly average, ${weeks} weeks`}
-            . Your focus: {focus}.
-          </p>
-        </div>
-        {hasFractional && (
-          <SegmentedControl
-            ariaLabel="Synergist set counting"
-            value={countingMode}
-            onChange={setCountingMode}
-            layout="fill-wrap"
-            options={[
-              { value: "full", label: "Full (1×)" },
-              { value: "fractional", label: "Indirect (0.5×)" },
-            ]}
-          />
-        )}
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Sets per muscle"
+      className="space-y-3"
+    >
+      <div>
+        <h2 className="text-base font-bold text-foreground">Sets per muscle</h2>
+        <p className="text-sm text-muted-foreground">
+          {weeks === 1
+            ? "Your last full week"
+            : `Weekly average, ${weeks} weeks`}
+          . Your focus: {focus}.
+        </p>
       </div>
 
       <p
@@ -119,7 +96,7 @@ export default function MuscleVolumeCard({
             range" and "Below range: abs" carried no number, and the
             words rules ask a verdict for one and what it is out of. */}
         {muscleRangeReading({
-          total: activeRows.length,
+          total: rows.length,
           below: below.map((r) => JUDGEMENT_MUSCLE_LABEL[r.muscle]),
           namedMax: NAMED_BELOW,
         })}
@@ -131,7 +108,7 @@ export default function MuscleVolumeCard({
           narrow), then the range bar, the count and the status word.
           Wide-first. */}
       <ul className="@container space-y-2">
-        {activeRows.map((row) => {
+        {rows.map((row) => {
           const label = JUDGEMENT_MUSCLE_LABEL[row.muscle];
           const verdict =
             row.status === "low"

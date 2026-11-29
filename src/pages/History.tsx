@@ -19,7 +19,8 @@ import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { useStallWatch } from "@/hooks/useStallWatch";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { useWorkouts, workoutTonnageKg } from "@/hooks/useWorkouts";
-import { runningPageInsight } from "@/lib/runInsights";
+import { recentWeeklyRunKm, runningPageInsight } from "@/lib/runInsights";
+import { TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
@@ -91,7 +92,10 @@ import {
   volumeChange,
 } from "@/lib/periodSummary";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
-import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
+import {
+  paceTableFromFitness,
+  predictedRaceTimesFromFitness,
+} from "@/lib/runPaces";
 import FoodAverages from "@/components/analytics/FoodAverages";
 import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
@@ -100,6 +104,7 @@ import AnalyticsGoDeeper, {
   type AnalyticsPage,
 } from "@/components/analytics/AnalyticsGoDeeper";
 import RacePredictionsCard from "@/components/analytics/RacePredictionsCard";
+import RunIntensitySplitCard from "@/components/analytics/RunIntensitySplitCard";
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -159,7 +164,7 @@ import {
 } from "@/lib/muscleRecovery";
 
 import { Card } from "@/components/ui/Card";
-import { computePolarizedSplit } from "@/lib/polarizedSplit";
+import { runIntensitySplit } from "@/lib/runIntensitySplit";
 import { computeTrainingMonotony } from "@/lib/trainingMonotony";
 
 const MuscleHeatMap = lazyRetry(
@@ -639,9 +644,20 @@ export default function History() {
     runs,
     loading: runsLoading,
     failed: runsError,
-    refresh: refreshRuns,
+    refresh: refreshRangeRuns,
   } = useRunningStats(rangeDays);
-  const polarizedSplit = useMemo(() => computePolarizedSplit(runs), [runs]);
+  /* The training cards read a window of their own: the days the load
+     model reads (`TRAINING_LOAD_DAYS`), whatever range the pill shows.
+     Handed the pill's runs beside every workout, the same twelve weeks of
+     training read form -1.9 on 3M and -10.1 on 1W (the 28 November
+     audit, Appendix F). The marathon range's usual week is read from
+     them too. */
+  const { runs: trainingRuns, refresh: refreshTrainingRuns } =
+    useRunningStats(TRAINING_LOAD_DAYS);
+  const refreshRuns = useCallback(() => {
+    refreshRangeRuns();
+    refreshTrainingRuns();
+  }, [refreshRangeRuns, refreshTrainingRuns]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
   const { workouts, loading: workoutsLoading } = useWorkouts({
     coverage: "complete",
@@ -674,6 +690,16 @@ export default function History() {
     error: mealsError,
   });
   const { profile } = useAuth();
+  /* The range's run minutes, easy and hard, measured from each run's
+     heart rate or its kilometres against the runner's tempo pace, with no
+     verdict (owner, 28 November). It was an 80/20 card. */
+  const tempoSlowestPace = paceTableFromFitness(profile?.runFitness)
+    ?.threshold[1];
+  const intensitySplit = useMemo(
+    () =>
+      runIntensitySplit(runs, { tempoSlowestPace: tempoSlowestPace ?? null }),
+    [runs, tempoSlowestPace]
+  );
   /* This week as Home and the finish screens count it, read once: the
      lifts and runs the plan holds now (`trainingWeek`; grill Q14, one
      module for every weekly count). */
@@ -695,10 +721,21 @@ export default function History() {
     () =>
       computeTrainingMonotony({
         workouts,
-        runs,
+        runs: trainingRuns,
         todayKey: range.todayKey,
       }),
-    [workouts, runs, range.todayKey]
+    [workouts, trainingRuns, range.todayKey]
+  );
+  /* Kilometres a week over the last four weeks, for the marathon range:
+     the runner's own weeks, never the chart's bars, which are days on 1W
+     and months on 6M and 1Y. */
+  const recentWeeklyKm = useMemo(
+    () =>
+      recentWeeklyRunKm(trainingRuns, {
+        todayKey: range.todayKey,
+        startKey: range.startKey,
+      }),
+    [trainingRuns, range.todayKey, range.startKey]
   );
   const { startKey, joinedInRange } = range;
   const historyReturnTo = `/history${searchParams.size ? `?${searchParams}` : ""}`;
@@ -1397,7 +1434,7 @@ export default function History() {
               stalledSources.length > 0 && (
                 <div
                   role="status"
-                  className="p-4 rounded-2xl bg-card space-y-2 card-shadow"
+                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
                 >
                   <p className="text-sm font-semibold text-foreground">
                     Still loading your {formatSourceList(stalledSources)}
@@ -1483,7 +1520,7 @@ export default function History() {
                   <Suspense fallback={null}>
                     <HybridLoadCard
                       workouts={workouts}
-                      runs={runs}
+                      runs={trainingRuns}
                       todayKey={range.todayKey}
                       programState={trainingFuel.program}
                     />
@@ -1552,7 +1589,7 @@ export default function History() {
                      Retry re-issues the same one-shot getDocs — the read
                      is idempotent, and the usual cause (a transient
                      network or a wedged stream) clears on a second go. */
-                  <div className="p-4 rounded-2xl bg-card space-y-2 card-shadow">
+                  <div className="p-4 rounded-2xl bg-card space-y-2 surface-flat">
                     <p className="text-sm font-semibold text-foreground">
                       Couldn’t load your runs
                     </p>
@@ -1574,13 +1611,7 @@ export default function History() {
                     {/* Predictions are a today-snapshot (see the card's
                         carve-out footnote), so an empty WINDOW doesn't
                         hide them — only an empty lifetime does. */}
-                    <RacePredictionsCard
-                      recentWeeklyKm={
-                        runningInsight.averageM != null
-                          ? runningInsight.averageM / 1000
-                          : null
-                      }
-                    />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                   </>
                 ) : runs.length === 0 ? (
                   /* The page's empty start keeps its domain's colour in the
@@ -1647,33 +1678,11 @@ export default function History() {
                         }
                       />
                     </SectionErrorBoundary>
-                    {polarizedSplit.status !== "insufficient" && (
-                      <div className="border-t border-border pt-4 space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-sm">
-                          <span className="font-medium text-foreground">
-                            Intensity balance (80/20)
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {polarizedSplit.status === "polarized"
-                              ? "On target for 80/20"
-                              : polarizedSplit.status === "too_hard"
-                                ? "High-intensity share is high"
-                                : "All easy aerobic volume"}
-                          </span>
-                        </div>
-                        <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full bg-primary transition-all"
-                            style={{
-                              width: `${polarizedSplit.lowIntensityPct}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
-                          <span>Easy {polarizedSplit.lowIntensityPct}%</span>
-                          <span>Hard {polarizedSplit.highIntensityPct}%</span>
-                        </div>
-                      </div>
+                    {intensitySplit.measuredRuns > 0 && (
+                      <RunIntensitySplitCard
+                        split={intensitySplit}
+                        rangeLabel={rollingRangeLabel(timeRange)}
+                      />
                     )}
                     <SectionErrorBoundary sectionName="fastest-kilometres">
                       <FastestKilometresCard
@@ -1692,13 +1701,7 @@ export default function History() {
                         comparedWith={previousRangeLabel(timeRange)}
                       />
                     </SectionErrorBoundary>
-                    <RacePredictionsCard
-                      recentWeeklyKm={
-                        runningInsight.averageM != null
-                          ? runningInsight.averageM / 1000
-                          : null
-                      }
-                    />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                     <ShoeMileageSection />
                   </>
                 )}
@@ -1776,7 +1779,6 @@ export default function History() {
                     <SectionErrorBoundary sectionName="muscle-volume">
                       <MuscleVolumeCard
                         rows={liftingInsight.muscles}
-                        fractionalRows={liftingInsight.musclesFractional}
                         weeks={liftingInsight.muscleWeeks}
                         focus={focusLabel(liftGoal ?? "general")}
                       />

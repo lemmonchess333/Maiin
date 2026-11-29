@@ -62,7 +62,7 @@ import {
   rescaleForSwap,
 } from "./variationBank";
 import { allowsComplexity, type Experience } from "./experienceModel";
-import { longRunDaysOf, qualityRunDaysOf } from "./runPlacement";
+import { longRunDaysOf } from "./runPlacement";
 
 /** Patterns whose systemic cost is capped independently of muscle volume. */
 export const EXPENSIVE_PATTERNS: ReadonlySet<MovementCategory> = new Set([
@@ -421,6 +421,27 @@ function legSets(day: WorkoutDay): number {
 }
 
 /**
+ * What two sessions on consecutive days cost the order: the posterior chain
+ * they share (M6), and the leg work stacked across the two days, the
+ * smaller of the two sessions' leg sets. The second is what keeps a squat
+ * day and a deadlift day apart: their shared posterior chain alone is
+ * smaller than a quality run's eve, so a rollover that had to keep its
+ * opening session first put them on Monday and Tuesday (Pgm9 STATUS: no
+ * squat and deadlift days back to back). An upper day beside a lower one
+ * stacks nothing, and full-body days stack the same in every order, so
+ * neither moves for it. A Tropos heuristic, in the leg-set units the eves
+ * are weighed in.
+ */
+function backToBackCost(
+  a: WorkoutDay,
+  b: WorkoutDay,
+  legsA = legSets(a),
+  legsB = legSets(b)
+): number {
+  return posteriorChainOverlap(a, b) + Math.min(legsA, legsB);
+}
+
+/**
  * Which sessions, by their place in the week's order, fall the day before a
  * long run (Lift13): none with no run day, or no lift the day before. The
  * long run's day is the run plans' own pick (`longRunDaysOf`); Sunday's lift
@@ -445,16 +466,20 @@ export function sessionsBeforeLongRuns(
 }
 
 /**
- * Which lift sessions fall the day before a quality run (tempo / intervals),
- * excluding any index already counted by `sessionsBeforeLongRuns` so long
- * runs keep priority.
+ * Which sessions, by their place in the week's order, fall the day before
+ * one of the week's real quality runs (`plannedQualityRunDays`: the
+ * scheduler's own tempo and interval days), leaving out any already counted
+ * as the day before a long run, which keeps its full weight. None when the
+ * week holds no quality run, or no lift the day before one.
  */
 export function sessionsBeforeQualityRuns(
   schedule: ReadonlyArray<{ day: number; type: string }> | undefined | null,
   sessionCount: number,
+  qualityRunDays: readonly number[] | undefined,
   backToBacks = false
 ): number[] {
   if (!schedule || schedule.length === 0) return [];
+  if (!qualityRunDays || qualityRunDays.length === 0) return [];
   const longEves = new Set(
     sessionsBeforeLongRuns(schedule, sessionCount, backToBacks)
   );
@@ -463,7 +488,7 @@ export function sessionsBeforeQualityRuns(
     .map((d) => weekPosition(d.day))
     .sort((a, b) => a - b)
     .slice(0, sessionCount);
-  return qualityRunDaysOf(schedule, backToBacks)
+  return [...new Set(qualityRunDays)]
     .map((day) => liftDays.indexOf((weekPosition(day) + 6) % 7))
     .filter((at) => at >= 0 && !longEves.has(at));
 }
@@ -486,6 +511,12 @@ export function sessionsBeforeQualityRuns(
  * keeps its order, and a clash they make themselves is the note, as Lift4
  * (10) locked.
  *
+ * The day before one of the week's real quality runs (`qualityRunDays`,
+ * read off the run plan's own sessions) is weighed the same way at half
+ * weight, so where a lift day without leg work can go there, it does; the
+ * long run keeps the full weight (a Tropos heuristic, from the same
+ * day-after evidence: running-evidence finding 8, Doma 2013 and 2019).
+ *
  * Returns the input untouched when there is nothing to do — no back-to-back
  * pairs (the Mon/Wed/Fri case) and no lift the day before the long run, a
  * single session, or no ordering that improves on the one the builders
@@ -501,18 +532,28 @@ export function orderForAdjacency(
   workouts: WorkoutDay[],
   schedule: ReadonlyArray<{ day: number; type: string }> | undefined | null,
   backToBacks = false,
-  options?: { pinFirst?: boolean; runEvesOnly?: boolean }
+  options?: {
+    /** Keep the first session first: the rollover's opening session, the
+     *  one not reached last week (Lift4 (11)). */
+    pinFirst?: boolean;
+    /** The weekdays of the week's real quality runs
+     *  (`plannedQualityRunDays`); absent or empty, none is weighed. */
+    qualityRunDays?: readonly number[];
+  }
 ): WorkoutDay[] {
   const n = workouts.length;
   if (n < 2 || n > 6) return workouts; // nothing to permute
   if (options?.pinFirst && n < 3) return workouts;
-  const runEvesOnly = options?.runEvesOnly === true;
   // Under three sessions no seam is worth a reorder; the long run's eve is.
-  const adjacency = runEvesOnly || n < 3 ? [] : backToBackPairs(schedule, n);
-  const wrapAdjacent =
-    !runEvesOnly && n >= 3 && weekWrapsBackToBack(schedule, n);
+  const adjacency = n < 3 ? [] : backToBackPairs(schedule, n);
+  const wrapAdjacent = n >= 3 && weekWrapsBackToBack(schedule, n);
   const eves = sessionsBeforeLongRuns(schedule, n, backToBacks);
-  const qualityEves = sessionsBeforeQualityRuns(schedule, n, backToBacks);
+  const qualityEves = sessionsBeforeQualityRuns(
+    schedule,
+    n,
+    options?.qualityRunDays,
+    backToBacks
+  );
   if (
     !adjacency.some(Boolean) &&
     !wrapAdjacent &&
@@ -521,26 +562,28 @@ export function orderForAdjacency(
   )
     return workouts;
 
+  // Each session's leg sets and each pair's back-to-back cost, worked out
+  // once: the search below scores up to 720 orders.
+  const legsOf = workouts.map(legSets);
+  const seams = new Map<number, number>();
+  const seam = (a: number, b: number) => {
+    const key = a * n + b;
+    let c = seams.get(key);
+    if (c === undefined) {
+      c = backToBackCost(workouts[a], workouts[b], legsOf[a], legsOf[b]);
+      seams.set(key, c);
+    }
+    return c;
+  };
   const cost = (order: number[]) => {
     let total = 0;
-    for (const eve of eves) total += legSets(workouts[order[eve]]);
-    for (const qEve of qualityEves)
-      total += legSets(workouts[order[qEve]]) * 0.5;
-    if (!runEvesOnly) {
-      for (let i = 0; i + 1 < order.length; i += 1) {
-        if (!adjacency[i]) continue; // only back-to-back seams are penalised
-        total += posteriorChainOverlap(
-          workouts[order[i]],
-          workouts[order[i + 1]]
-        );
-      }
-      if (wrapAdjacent) {
-        total += posteriorChainOverlap(
-          workouts[order[order.length - 1]],
-          workouts[order[0]]
-        );
-      }
+    for (const eve of eves) total += legsOf[order[eve]];
+    for (const qEve of qualityEves) total += legsOf[order[qEve]] * 0.5;
+    for (let i = 0; i + 1 < order.length; i += 1) {
+      if (!adjacency[i]) continue; // only back-to-back seams are penalised
+      total += seam(order[i], order[i + 1]);
     }
+    if (wrapAdjacent) total += seam(order[order.length - 1], order[0]);
     return total;
   };
 

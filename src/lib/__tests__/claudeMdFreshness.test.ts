@@ -45,6 +45,7 @@ describe("CLAUDE.md — the Home composition sentence", () => {
     "TodayEnergy",
     "WaterCard",
     "WeightTile",
+    "HomeProOffer",
   ];
 
   const homeSrc = readFileSync(resolve(repoRoot, "src/pages/Home.tsx"), "utf8");

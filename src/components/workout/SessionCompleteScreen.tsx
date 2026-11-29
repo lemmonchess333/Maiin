@@ -29,7 +29,6 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
-import { buildProgressionPreview } from "@/features/program/progressionPreview";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
 import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
@@ -467,7 +466,7 @@ export default function SessionCompleteScreen({
               still be changed: when it started, and an empty workout's
               name. */}
           {!saved && (onChangeStart || onRename) && (
-            <Card padded={false} className="divide-y divide-border">
+            <Card padded={false} tone="flat" className="divide-y divide-border">
               {onRename && (
                 <DetailRow
                   label="Name"
@@ -591,7 +590,11 @@ export default function SessionCompleteScreen({
                   {listedBests.length}
                 </span>
               </SectionHeading>
-              <Card padded={false} className="divide-y divide-border">
+              <Card
+                padded={false}
+                tone="flat"
+                className="divide-y divide-border"
+              >
                 {listedBests.map(({ key, name, exerciseId, result }) => (
                   <div key={key} className="flex items-center gap-3 p-3">
                     <ExerciseThumb exerciseId={exerciseId ?? ""} />
@@ -703,7 +706,7 @@ export default function SessionCompleteScreen({
           )}
 
           {hasMuscleFigure(muscleCategories) && (
-            <Card className="@container">
+            <Card tone="flat" className="@container">
               {/* The session's drawing is the first screen's, so the
                   muscles figure stands here, unless it already stands up
                   there. At larger text sizes it goes above the list, so it
@@ -739,39 +742,6 @@ export default function SessionCompleteScreen({
               </div>
             </Card>
           )}
-
-          {(() => {
-            if (!saved || !planWeek || sessionVariant === "easier_today")
-              return null;
-            const progressionItems = buildProgressionPreview(
-              exercises,
-              setLogs,
-              liftUnit
-            );
-            if (progressionItems.length === 0) return null;
-            return (
-              <Card size="compact" tone="flat" className="space-y-2">
-                <SectionHeading size="compact" as="h3">
-                  Next session
-                </SectionHeading>
-                <ul className="space-y-2">
-                  {progressionItems.map((item) => (
-                    <li
-                      key={item.exerciseId}
-                      className="flex items-baseline justify-between gap-3 text-sm"
-                    >
-                      <span className="min-w-0 truncate text-foreground">
-                        {item.name}
-                      </span>
-                      <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                        {item.detail}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })()}
 
           <details className="group space-y-4">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">

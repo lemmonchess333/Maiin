@@ -432,6 +432,18 @@ describe("FellBehindSheet — the race register", () => {
     expect(screen.queryByText(/ of .* runs \(/i)).not.toBeInTheDocument();
   });
 
+  /* Owner, 28 November: no "Safe next long run cap … +10%" line (#3529).
+     It made a safety claim the owner keeps, from the 10% rule the running
+     handoff does not adopt, and Run24 (6) keeps the ramp off screen. */
+  it("names no long-run cap or ramp rule", () => {
+    setupCheck();
+    expect(
+      screen.getByText("Your longest run in four weeks: 4 km")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/cap/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/10%/)).not.toBeInTheDocument();
+  });
+
   it("leads with moving the race, and keeps the realign one tap below", async () => {
     const { onRaceMoved, onClose } = setupCheck();
     const buttons = screen.getAllByRole("button").map((b) => b.textContent);
