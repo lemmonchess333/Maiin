@@ -43,6 +43,91 @@
   }
 }
 
+/* ─── DAY ONE ON PROGRESS (ProgressDayOne) ────────────────────
+   Progress before the first session draws three of its own cards,
+   empty, tilted back over one soft light of the lifting purple (owner,
+   29 November 2026, the "Progress on day one" mock). Each card lands
+   380 ms after the last and what it holds moves once it has landed: the
+   bars fill from their start, the weeks rise from their baseline, the
+   line draws from its left. Transform, opacity and a stroke's dash
+   offset only (§14h), and only when motion is welcome: under Reduce
+   Motion the picture stands as drawn, its delays included, which the
+   reset below would leave holding the first frame. */
+.dayone-tilt {
+  transform: perspective(900px) rotateX(14deg) rotateY(14deg) rotateZ(-6deg);
+}
+.dayone-glow {
+  background-image: radial-gradient(
+    closest-side,
+    hsl(var(--lifting) / 0.14),
+    hsl(var(--lifting) / 0)
+  );
+}
+.dark .dayone-glow {
+  background-image: radial-gradient(
+    closest-side,
+    hsl(var(--lifting) / 0.22),
+    hsl(var(--lifting) / 0)
+  );
+}
+.dayone-rise {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.dayone-grow {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+}
+.dayone-draw {
+  stroke-dasharray: 1;
+}
+@keyframes dayone-land {
+  from {
+    opacity: 0;
+    transform: translate(26px, 34px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dayone-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes dayone-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes dayone-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dayone-land {
+    animation: dayone-land 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dayone-rise {
+    animation: dayone-rise 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dayone-grow {
+    animation: dayone-grow 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dayone-draw {
+    animation: dayone-draw 700ms ease-out both;
+  }
+}
+
 /* ─── SKELETON (LoadingSkeleton's `Skeleton`) ─────────────────
    A breathing opacity and a sweep across the theme-flipped
    `--skeleton-shimmer` gradient the component sets inline. Only when

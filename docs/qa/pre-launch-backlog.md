@@ -1869,6 +1869,26 @@ the resume in jsdom. WKWebView's own resume events need a device.
       session shows as skipped, under the "Race week" banner ("No lifting
       in the two days before your race…").
 
+## Progress on day one, drawn from its own cards (owner, 2026-11-29)
+
+Affects: Progress before the first session (`ProgressDayOne`, the
+`dayone-*` rules in `animations.css`). Three of the page's own cards,
+empty and tilted back, land one after another over a soft purple light
+and then fill, rise and draw. The unit tests pin the words, the button,
+the drawing and the Reduce Motion gate; the captures were WebKitGTK on a
+desktop at 390 and 320 px and at double text. The 3D tilt and the frame
+rate in WKWebView are for a phone.
+
+- [ ] **The picture.** Sign up a new account on a TestFlight build and
+      open Progress. Passing: the three cards stand tilted back with their
+      lit edges in dark and their shadows in light, the words and Start a
+      workout under them as before, nothing past the screen's edge.
+- [ ] **The entrance.** Passing: each card lands about 0.4 s after the
+      last, then its bars fill, its weeks rise or its line draws; no
+      stutter.
+- [ ] **Reduce Motion.** With Reduce Motion on, open Progress on the same
+      account. Passing: the picture is there whole from the first frame.
+
 ## The polish round on a phone (Pol1, 2026-10-11)
 
 Affects: the workout screen's rest timer and set ticks
