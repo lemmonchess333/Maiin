@@ -1,9 +1,9 @@
 /**
- * Which tab Social opens on (Mob2 call 6): Feed once the viewer follows
- * anyone, Together until then, and an explicit ?tab= always wins. The
- * choice is made once a visit: a follow made during it doesn't move the
- * page. Firestore is the one fake (ADR-0009), with follows seeded as the
- * app writes them; the two tab views only say whether they are showing.
+ * Which tab Social opens on: Together, on every visit, whoever the viewer
+ * follows (owner, 29 November 2026, reversing Mob2 call 6, which opened
+ * on Feed once the viewer followed anyone). Only ?tab=feed opens Feed.
+ * Firestore is the one fake (ADR-0009), with follows seeded as the app
+ * writes them; the two tab views only say whether they are showing.
  */
 import { vi, expect, it, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
@@ -85,12 +85,26 @@ function open(url = "/social") {
 afterEach(cleanup);
 beforeEach(() => resetFirestore());
 
-it("opens on Feed for someone who follows anyone", async () => {
+it("opens on Together for someone who follows anyone", async () => {
   seedFirestore(follow("friend"));
   open();
-  expect(await screen.findByText("Feed showing")).toBeInTheDocument();
-  expect(screen.queryByText("Together showing")).toBeNull();
-  expect(screen.getByRole("radio", { name: "Feed" })).toBeChecked();
+  expect(await screen.findByText("Together showing")).toBeInTheDocument();
+  await act(async () => {
+    await flushSnapshots();
+  });
+  expect(screen.getByText("Together showing")).toBeInTheDocument();
+  expect(screen.queryByText("Feed showing")).toBeNull();
+  expect(screen.getByRole("radio", { name: "Together" })).toBeChecked();
+});
+
+/* The recording (t=49.3) opened on an empty page with neither tab
+   chosen while the follow count was read. Together is there from the
+   first frame. */
+it("shows Together from its first frame, before the follows are read", () => {
+  seedFirestore(follow("friend"));
+  open();
+  expect(screen.getByText("Together showing")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Together" })).toBeChecked();
 });
 
 it("opens on Together for someone who follows nobody yet", async () => {
@@ -111,12 +125,15 @@ it.each([
   ["/social?tab=together", "Together showing"],
   ["/social?tab=crews", "Together showing"],
   ["/social?circleCreate=race&circleTitle=Berlin", "Together showing"],
-])("an explicit %s wins over the follows", async (url, showing) => {
-  seedFirestore(follow("friend"));
-  open(url);
-  expect(await screen.findByText(showing)).toBeInTheDocument();
-  expect(screen.queryByText("Feed showing")).toBeNull();
-});
+])(
+  "%s opens on Together for someone who follows anyone",
+  async (url, showing) => {
+    seedFirestore(follow("friend"));
+    open(url);
+    expect(await screen.findByText(showing)).toBeInTheDocument();
+    expect(screen.queryByText("Feed showing")).toBeNull();
+  }
+);
 
 /* Together's Circles section strips the hand-off's params once it has
    read them (CirclesSection's effect); this does the same on a tap. */
@@ -150,10 +167,15 @@ it("stays on Together once the Circle hand-off's params are stripped", async () 
   expect(screen.queryByText("Feed showing")).toBeNull();
 });
 
-it("an explicit ?tab=feed wins for someone who follows nobody", async () => {
-  open("/social?tab=feed");
-  expect(await screen.findByText("Feed showing")).toBeInTheDocument();
-});
+it.each([[false], [true]])(
+  "an explicit ?tab=feed opens Feed (follows anyone: %s)",
+  async (followsAnyone) => {
+    if (followsAnyone) seedFirestore(follow("friend"));
+    open("/social?tab=feed");
+    expect(await screen.findByText("Feed showing")).toBeInTheDocument();
+    expect(screen.queryByText("Together showing")).toBeNull();
+  }
+);
 
 it("stays on Together when the first follow lands during the visit", async () => {
   open();
@@ -171,10 +193,13 @@ it("stays on Together when the first follow lands during the visit", async () =>
   expect(screen.queryByText("Feed showing")).toBeNull();
 });
 
-it("choosing Together from Feed says so in the address", async () => {
+it("choosing Feed says so in the address, and Together from Feed", async () => {
   seedFirestore(follow("friend"));
   open();
-  await screen.findByText("Feed showing");
+  await screen.findByText("Together showing");
+  act(() => screen.getByRole("radio", { name: "Feed" }).click());
+  expect(await screen.findByText("Feed showing")).toBeInTheDocument();
+  expect(screen.getByTestId("where")).toHaveTextContent("?tab=feed");
   act(() => screen.getByRole("radio", { name: "Together" }).click());
   expect(await screen.findByText("Together showing")).toBeInTheDocument();
   expect(screen.getByTestId("where")).toHaveTextContent("?tab=together");
