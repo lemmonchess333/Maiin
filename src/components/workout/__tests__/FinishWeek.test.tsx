@@ -88,13 +88,12 @@ describe("FinishWeek", () => {
     expect(arriving).toHaveLength(1);
     expect(arriving[0]).toHaveAttribute("data-state", "lift-done");
     expect(arriving[0]).toHaveAttribute("data-today");
-    // The fill grows inside the track, and the glow is the lifting purple.
+    // The fill grows inside the track, with no glow (DS11 call 3).
     expect(arriving[0].firstElementChild).toHaveClass(
       "ds-segment-fill",
       "bg-lifting"
     );
-    const glow = container.querySelector("[data-segment-glow]");
-    expect(glow).toHaveClass("ds-segment-glow", "text-lifting");
+    expect(container.innerHTML).not.toMatch(/glow|box-shadow/);
   });
 
   it("moves nothing under Reduce Motion: the segment is drawn filled", () => {
@@ -103,7 +102,6 @@ describe("FinishWeek", () => {
       <FinishWeek read={readyWeek()} sessionDay={today} next={null} />
     );
     expect(container.querySelector("[data-arriving]")).toBeNull();
-    expect(container.querySelector("[data-segment-glow]")).toBeNull();
     expect(container.querySelector(".ds-segment-fill")).toBeNull();
     expect(container.querySelector("[data-today]")).toHaveAttribute(
       "data-state",

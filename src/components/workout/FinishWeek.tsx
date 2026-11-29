@@ -22,8 +22,8 @@ import { formatDayMonthLong, formatWeekdayDayMonth } from "@/utils/formatters";
  * `sessionWeek`), so a lift's finish and Home cannot draw one day two
  * ways; the counts are Home's words (`WeekSummary`), lifts and runs listed
  * whichever the week holds, since no line above the segments says the
- * count here. The session's own day fills in once, with a soft glow of
- * the lifting purple, and only where motion is welcome.
+ * count here. The session's own day fills in once, only where motion is
+ * welcome, and nothing glows (DS11 call 3).
  *
  * The days are not buttons: the finish screen has no day to open. Each is
  * read out as Home's strip reads it, and the row is one list.

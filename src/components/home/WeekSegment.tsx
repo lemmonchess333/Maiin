@@ -78,11 +78,10 @@ const DONE = new Set<WeekDayState>(["lift-done", "run-done", "both-done"]);
  * selection a ring outside the segment, and the two compose.
  *
  * `arriving` is the session the screen is about, done just now: its
- * colour fills the track from the left once, with a soft glow of its
- * sport that settles (`ds-segment-fill`, `ds-segment-glow`). The glow is
- * a still, blurred layer whose opacity moves (§14h), and the motion runs
- * only where motion is welcome; under Reduce Motion the segment is drawn
- * filled, its glow settled. A day that is not done takes no arrival.
+ * colour fills the track from the left once (`ds-segment-fill`), and
+ * nothing glows (DS11 call 3: no glows). The motion runs only where motion
+ * is welcome; under Reduce Motion the segment is drawn filled. A day that
+ * is not done takes no arrival.
  */
 export default function WeekSegment({
   day,
@@ -102,33 +101,23 @@ export default function WeekSegment({
     selected && "ring-2 ring-foreground ring-offset-2 ring-offset-card";
   if (arriving && DONE.has(state)) {
     return (
-      <div className="relative w-full">
-        <span
-          aria-hidden="true"
-          data-segment-glow
-          className={cn(
-            "ds-segment-glow pointer-events-none absolute inset-0 rounded-full",
-            state === "run-done" ? "text-running" : "text-lifting"
-          )}
-        />
+      <div
+        data-state={state}
+        data-today={day.isToday || undefined}
+        data-arriving
+        className={cn(
+          "h-3.5 w-full overflow-hidden rounded-full",
+          GROOVE[surface],
+          ring
+        )}
+      >
         <div
-          data-state={state}
-          data-today={day.isToday || undefined}
-          data-arriving
           className={cn(
-            "relative h-3.5 w-full overflow-hidden rounded-full",
-            GROOVE[surface],
-            ring
+            "ds-segment-fill h-full w-full",
+            stateClasses(state, surface)
           )}
-        >
-          <div
-            className={cn(
-              "ds-segment-fill h-full w-full",
-              stateClasses(state, surface)
-            )}
-            style={style}
-          />
-        </div>
+          style={style}
+        />
       </div>
     );
   }
