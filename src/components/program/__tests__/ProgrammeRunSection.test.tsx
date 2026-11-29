@@ -882,7 +882,12 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
           "After your free week, your race plan is part of Pro. Runs you record stay free."
         )
       ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Try Pro free" }));
+      /* It opens Pro, so it carries Pro's lock, not the play mark that
+         says start (owner's recording, 29 November 2026). */
+      const pro = screen.getByRole("button", { name: "Try Pro free" });
+      expect(pro.querySelector("svg.lucide-lock")).not.toBeNull();
+      expect(pro.querySelector("svg.lucide-play")).toBeNull();
+      fireEvent.click(pro);
       expect(navigateMock).toHaveBeenLastCalledWith("/upgrade?from=race_plan");
       week2.unmount();
     }
