@@ -38,10 +38,6 @@ name: iOS screens
 # kept off the disk until then.
 
 on:
-  # BRING-UP ONLY, removed before review: a workflow never seen on the
-  # default branch cannot be dispatched until it has run once.
-  push:
-    branches: ["claude/ios-sim-screens"]
   workflow_dispatch:
     inputs:
       flows:
@@ -64,10 +60,11 @@ permissions:
 jobs:
   screens:
     runs-on: xcode-27
-    # A run measured 50 minutes on a slow runner (29 Nov 2026, run
-    # 46287317282: checkout 3, npm's cache 4, the native build 18). The
-    # native build is cached, so most runs take well under this.
-    timeout-minutes: 60
+    # Runners vary: the native build took 7.5 minutes on one and 24.5 on
+    # another (29 Nov 2026), so a run that must build it on a slow one
+    # needs most of this. The build is cached, and a run that reuses it
+    # takes well under.
+    timeout-minutes: 75
     env:
       FLOWS: ${{ inputs.flows || 'all' }}
       # A current 6.1-inch iPhone: the first of these the runtime has. The
@@ -328,8 +325,13 @@ jobs:
         run: |
           nohup python3 scripts/ios/console_relay.py "$OUT/console.log" 9877 \
             > "$RUNNER_TEMP/console-relay.log" 2>&1 &
-          sleep 1
-          curl -fsS "http://127.0.0.1:9877/console?l=info&m=relay%20up"
+          # Python took more than a second to start on a slow runner.
+          for _ in $(seq 1 30); do
+            curl -fsS "http://127.0.0.1:9877/console?l=info&m=relay%20up" && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/console-relay.log"
+          exit 1
 
       - name: Signed-out screens
         id: signed-out
