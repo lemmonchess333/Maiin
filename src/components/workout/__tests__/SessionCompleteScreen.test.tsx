@@ -41,7 +41,6 @@ vi.mock("@/lib/auth", () => ({
   }),
 }));
 // Not under test here, and it pulls the streaks provider + Firestore in.
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 
 function exercise(name: string, sets: number): ProgramExercise {
   return {

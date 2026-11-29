@@ -25,13 +25,12 @@ vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: { uid: "u-1" }, profile: mockProfile }),
   useUid: () => "u-1",
 }));
-vi.mock("@/hooks/useWeekPulse", () => ({ useWeekPulse: () => pulse }));
 
-import WeekPulseCard from "../WeekPulseCard";
+import WeekPulseView from "../WeekPulseView";
 
 function renderAt(unit: "km" | "mi") {
   mockProfile = { preferredDistanceUnit: unit } as Partial<UserProfile>;
-  return render(<WeekPulseCard />);
+  return render(<WeekPulseView pulse={pulse} />);
 }
 
 afterEach(() => {
@@ -39,7 +38,7 @@ afterEach(() => {
   mockProfile = null;
 });
 
-describe("WeekPulseCard — week distance follows the reader's unit", () => {
+describe("WeekPulseView — week distance follows the reader's unit", () => {
   it("prints kilometres for a metric reader", () => {
     renderAt("km");
     expect(screen.getByText(/42\.2 km/)).toBeTruthy();

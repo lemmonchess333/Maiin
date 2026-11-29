@@ -93,6 +93,7 @@ export default function FinishHero({
   caption,
   line,
   lineIcon,
+  week,
   fill = false,
 }: {
   kicker: string;
@@ -112,6 +113,9 @@ export default function FinishHero({
    *  on the summary. */
   line?: RewardLine | string | null;
   lineIcon?: "trophy" | "flame" | null;
+  /** The week the session was done in, under the line (`FinishWeek`, a
+   *  lift's finish): the last block above the buttons. */
+  week?: ReactNode;
   /** Fill the height the page gives it: the object's area grows into the
    *  space, so the first screen has no empty band under its line (DS4,
    *  owner 7 November 2026). The page sizes it to leave the next section
@@ -235,6 +239,7 @@ export default function FinishHero({
           </span>
         </m.p>
       )}
+      {week && <div className="mt-5 w-full">{week}</div>}
     </section>
   );
 }

@@ -43,6 +43,47 @@
   }
 }
 
+/* ─── A WEEK'S SEGMENT FILLS IN (a lift's finish, `WeekSegment`) ──
+   The session just saved fills its day's track from the left, once, and
+   a soft glow of its sport rises and fades around it. Transform and
+   opacity only (§14h): the glow is a still blurred layer whose opacity
+   moves, never an animated blur. Only when motion is welcome: under
+   Reduce Motion the segment is drawn filled and the glow is not shown
+   (the reset below shortens a duration but keeps a delay, so the fill
+   would sit empty for its delay first). */
+@keyframes ds-segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ds-segment-glow {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ds-segment-glow {
+  box-shadow: 0 0 14px 3px currentColor;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-segment-fill {
+    transform-origin: left;
+    animation: ds-segment-fill 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+  }
+  .ds-segment-glow {
+    animation: ds-segment-glow 1100ms ease-out 550ms both;
+  }
+}
+
 /* ─── SKELETON (LoadingSkeleton's `Skeleton`) ─────────────────
    A breathing opacity and a sweep across the theme-flipped
    `--skeleton-shimmer` gradient the component sets inline. Only when
