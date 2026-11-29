@@ -365,3 +365,60 @@ describe("the first weights for each answer to sex", () => {
     expect(none).toBeGreaterThan(firstSquat("female"));
   });
 });
+
+/* Eng1 call 2: the days that usually suit them, asked at setup. */
+describe("the week on the days they pick", () => {
+  const race = {
+    ...draft,
+    runMode: "race_prep" as const,
+    raceTargetDate: "2026-12-20",
+    daysPerWeek: 3 as const,
+    weeklyRunDays: 3,
+  };
+  const on = (plan: ReturnType<typeof buildOnboardingPlan>) =>
+    plan.weekSchedule.filter((d) => d.type !== "rest").map((d) => d.day);
+
+  it("lays every session on the picked days, and the plan's lifts and runs follow", () => {
+    // Tue, Thu, Sat, Sun.
+    const plan = buildOnboardingPlan(
+      { ...race, trainingDays: [2, 4, 6, 0] },
+      "recomp",
+      today
+    );
+    expect(on(plan).sort()).toEqual([0, 2, 4, 6]);
+    const runDays = (plan.programState.runDays ?? []).filter(
+      (r) => r.weekKey === plan.programState.runDays?.[0]?.weekKey
+    );
+    for (const run of runDays) {
+      expect([0, 2, 4, 6]).toContain(new Date(`${run.date}T12:00`).getDay());
+    }
+    // And it passes the server's checks as any setup's week does.
+    expect(
+      validatePlanPayload({
+        profileData: sanitizeProfileData(plan.profileUpdates),
+        programState: sanitizeProgramState(plan.programState).value,
+        weekSchedule: plan.weekSchedule,
+      })
+    ).toEqual([]);
+  });
+
+  it("'Lay it out for me' (no days) is the week setup always made", () => {
+    const laid = buildOnboardingPlan(race, "recomp", today);
+    const empty = buildOnboardingPlan(
+      { ...race, trainingDays: [] },
+      "recomp",
+      today
+    );
+    expect(empty.weekSchedule).toEqual(laid.weekSchedule);
+  });
+
+  it("days that cannot hold the week leave the default one", () => {
+    const laid = buildOnboardingPlan(race, "recomp", today);
+    const two = buildOnboardingPlan(
+      { ...race, trainingDays: [1, 3] },
+      "recomp",
+      today
+    );
+    expect(two.weekSchedule).toEqual(laid.weekSchedule);
+  });
+});

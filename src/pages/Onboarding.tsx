@@ -161,6 +161,10 @@ import { normaliseInviteCode } from "@/lib/inviteCode";
 import { useInviteCodeInput } from "@/hooks/usePendingInvite";
 import { raceLegTrimCut } from "@/features/program/programEngine";
 import { legTrimEffect } from "@/lib/legTrimEffect";
+import UsualDaysQuestion, {
+  type UsualDays,
+} from "@/components/onboarding/UsualDaysQuestion";
+import { fewestDaysFor } from "@/lib/scheduleUtils";
 import {
   clearPendingInvite,
   pendingInviteUnchanged,
@@ -448,6 +452,11 @@ export default function Onboarding() {
   const [raceLegTrim, setRaceLegTrim] = useState<boolean | undefined>(
     draft?.raceLegTrim
   );
+  // Eng1 call 2: the days that usually suit them; null is "Lay it out for
+  // me", the default week.
+  const [trainingDays, setTrainingDays] = useState<UsualDays>(
+    draft?.trainingDays?.length ? draft.trainingDays : null
+  );
   // Until the person picks one, the draft week is a beginner's: an unknown
   // level is a beginner's everywhere (Lift4 (5)).
   const [experience, setExperience] = useState<OnboardingDraft["experience"]>(
@@ -633,6 +642,7 @@ export default function Onboarding() {
       pullUpBar,
       smallPlates,
       raceLegTrim,
+      ...(trainingDays ? { trainingDays } : {}),
       recentRaceDistance,
       recentRaceMinutes,
       recentRaceSeconds,
@@ -681,6 +691,7 @@ export default function Onboarding() {
       pullUpBar,
       smallPlates,
       raceLegTrim,
+      trainingDays,
       recentRaceDistance,
       recentRaceMinutes,
       recentRaceSeconds,
@@ -897,6 +908,7 @@ export default function Onboarding() {
           ...(takesPullUpBar(equipment) ? { pullUpBar } : {}),
           smallPlates: takesSmallPlates(equipment) && smallPlates,
           raceLegTrim,
+          ...(trainingDays ? { trainingDays } : {}),
           weightDisplayUnit,
         },
         goalPlan.fitnessGoal,
@@ -928,6 +940,7 @@ export default function Onboarding() {
       pullUpBar,
       smallPlates,
       raceLegTrim,
+      trainingDays,
       weightDisplayUnit,
       goalPlan.fitnessGoal,
       currentDate,
@@ -1040,11 +1053,17 @@ export default function Onboarding() {
     healthConsentGiven &&
     (!hasLifting || injuries.length > 0) &&
     validBody;
+  // Eng1 call 2: the usual days are asked on the week's last screen (the
+  // running one, or a lifter's days), and picked days must hold the week.
+  const usualDaysOnRunStep = trainingActivity !== "lifting";
+  const fewestDays = fewestDaysFor(hasLifting ? daysPerWeek : 0, planRunDays);
+  const usualDaysHold =
+    trainingDays === null || trainingDays.length >= fewestDays;
   const canAdvance = [
     goalConfirmed,
-    true,
+    usualDaysOnRunStep || usualDaysHold,
     equipmentConfirmed && experienceConfirmed,
-    validRun,
+    validRun && (!usualDaysOnRunStep || usualDaysHold),
     injuries.length > 0,
     validBody,
     true,
@@ -1813,6 +1832,13 @@ export default function Onboarding() {
                   ? "The draft below follows your choices."
                   : "No lifts will be scheduled."}
               </p>
+              {hasLifting && !usualDaysOnRunStep && (
+                <UsualDaysQuestion
+                  days={trainingDays}
+                  onChange={setTrainingDays}
+                  fewest={fewestDays}
+                />
+              )}
               {hasLifting && (
                 <WeekPreview
                   schedule={plan.weekSchedule}
@@ -2181,6 +2207,13 @@ export default function Onboarding() {
                     </section>
                   )}
                 </div>
+              )}
+              {runConfirmed && (
+                <UsualDaysQuestion
+                  days={trainingDays}
+                  onChange={setTrainingDays}
+                  fewest={fewestDays}
+                />
               )}
               {runConfirmed && (
                 <WeekPreview

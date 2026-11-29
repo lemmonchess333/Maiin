@@ -1,4 +1,5 @@
 import type { RunTimeLimits } from "@/features/program/runTimeLimits";
+import { weekScheduleOnDays } from "@/lib/scheduleUtils";
 import type { RunFitnessInput } from "./runPaces";
 import { buildPlan } from "@/features/program/planBuilder";
 import { newRunnerUntil } from "@/features/program/newRunner";
@@ -43,6 +44,7 @@ export function buildOnboardingPlan(
     | "pullUpBar"
     | "smallPlates"
     | "raceLegTrim"
+    | "trainingDays"
     | "weightDisplayUnit"
   >,
   nutritionPhase: Goal,
@@ -75,6 +77,12 @@ export function buildOnboardingPlan(
       : runMode === "starter"
         ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
         : Math.max(MIN_RACE_RUN_DAYS, draft.weeklyRunDays);
+  // Eng1 call 2: the days that usually suit them, when they picked some;
+  // "Lay it out for me" leaves the default week. Days that cannot hold the
+  // week leave it too (setup asks for enough before it moves on).
+  const onTheirDays = draft.trainingDays?.length
+    ? weekScheduleOnDays(draft.daysPerWeek, weeklyRunDays, draft.trainingDays)
+    : null;
   return buildPlan({
     primaryGoal: draft.primaryGoal,
     nutritionPhase,
@@ -126,6 +134,7 @@ export function buildOnboardingPlan(
     injuries: draft.injuries,
     currentDate,
     preserveHistory: false,
+    ...(onTheirDays ? { weekSchedule: onTheirDays } : {}),
   });
 }
 
