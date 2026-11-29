@@ -199,7 +199,9 @@ const flows = readdirSync(resolve(root, "e2e/ios"))
 function selectors(flow: string): string[] {
   const text = read(`e2e/ios/${flow}`);
   return [
-    ...text.matchAll(/^\s*-?\s*(?:tapOn|visible):\s*"([^"]+)"\s*$/gm),
+    ...text.matchAll(
+      /^\s*-?\s*(?:tapOn|visible|notVisible|text):\s*"([^"]+)"\s*$/gm
+    ),
   ].map((m) => m[1]);
 }
 

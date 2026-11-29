@@ -115,9 +115,28 @@ jobs:
           echo "XCODE_NAME=$(basename "$XCODE") ($(xcodebuild -version | tr '\n' ' '))" >> "$GITHUB_ENV"
           echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
 
+      # The native app, kept by everything a native build reads and nothing
+      # else (this run's web bundle is copied into it below), so a run whose
+      # change is in the web app alone skips the 8 to 18 minute build. Keyed
+      # before anything writes into ios/.
+      - name: Restore the native build
+        id: native
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ios-app
+          key: ios-screens-app-v2-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**', 'package-lock.json', 'capacitor.config.ts', 'patches/**') }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
       # The phone on the newest iOS runtime the SDK covers that has it, made
       # there when the image has none. It boots in the background while the
-      # app builds (about a minute, 29 Nov 2026).
+      # app builds (about a minute, 29 Nov 2026), after the cache and npm
+      # have unpacked: a first boot's disk work beside the native build's
+      # unpacking stretched 10 seconds to 5 minutes (run 46296887311).
       - name: Pick and boot the iPhone Simulator
         run: |
           set -euo pipefail
@@ -181,23 +200,6 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "$NAME on $RUNTIME: $UDID"
           nohup xcrun simctl bootstatus "$UDID" -b > "$RUNNER_TEMP/boot.log" 2>&1 &
-
-      # The native app, kept by everything a native build reads and nothing
-      # else (this run's web bundle is copied into it below), so a run whose
-      # change is in the web app alone skips the 8 to 18 minute build. Keyed
-      # before anything writes into ios/.
-      - name: Restore the native build
-        id: native
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ios-app
-          key: ios-screens-app-v1-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**', 'package-lock.json', 'capacitor.config.ts', 'patches/**') }}
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
 
       # The Firebase emulators and Maestro both run on the JVM; firebase-tools
       # needs 21 or later.
@@ -269,6 +271,9 @@ jobs:
             build
           mkdir -p "$(dirname "$APP")"
           cp -R "$RUNNER_TEMP/tropos-ios-build/Build/Products/Release-iphonesimulator/App.app" "$APP"
+          # The web bundle is this run's, copied in below: kept out of the
+          # cache, whose thousands of small files are most of its unpacking.
+          rm -rf "$APP/public"
 
       - name: Keep the native build
         if: steps.native.outputs.cache-hit != 'true'
