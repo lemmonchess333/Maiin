@@ -407,7 +407,7 @@ export default function FeedView({
             {/* All three sources stay visible. The shared control supplies
                 the 44px touch floor and keyboard navigation. Its parts
                 wrap rather than cut a source's name at large text on a
-                narrow phone: the Feed is where Social opens. */}
+                narrow phone. */}
             <SegmentedControl<FeedSubTab>
               ariaLabel="Feed source"
               emphasis="tabs"

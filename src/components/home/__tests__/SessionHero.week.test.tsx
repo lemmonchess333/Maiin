@@ -11,6 +11,7 @@ import SessionHero from "../SessionHero";
 import RestDayCard from "../RestDayCard";
 import RunCTACard from "../RunCTACard";
 import type { HeroWeek } from "@/lib/homeHero";
+import { heroMotionFor } from "@/lib/heroMotion";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/homeAnalytics", () => ({ track: vi.fn() }));
@@ -71,6 +72,32 @@ describe("the hero on a day with no session", () => {
     expect(box).toHaveClass("h-[176px]");
     expect(box?.querySelector(".figure-floor")).not.toBeNull();
     expect(box?.querySelector("img")).not.toBeNull();
+  });
+
+  /* Owner's recording, 29 November 2026: on iPhone the free run's hero
+     drew no runner. The box beside the week takes its width from what is
+     in it, and the runner is a flipbook (HeroMotion): a box sized by an
+     aspect ratio under `max-width: 100%`, which Safari's engine counts as
+     0px wide when its box measures it (the sign-in lifter's bug, DS9
+     STATUS). Measured in WebKitGTK 2.52: the box was 0 by 176px before
+     this and 99 by 176px after; Chromium drew 99 both times. jsdom does no
+     layout, so this holds the class that made the difference. */
+  it("never holds the moving runner to a percentage of its box's width", () => {
+    const sheet = heroMotionFor("form-art/run-easy.webp");
+    expect(sheet, "the runner's flipbook").not.toBeNull();
+    const { container } = render(
+      <SessionHero
+        sport="run"
+        title="Free run"
+        picture={{ src: "/form-art/run-easy.webp", motion: sheet }}
+        week={WEEK}
+      />
+    );
+    const box = container.querySelector("[data-hero-figure-box]");
+    const runner = box?.querySelector("[data-hero-motion]");
+    expect(runner, "the runner, moving, in the week's box").toBeTruthy();
+    expect(runner).not.toHaveClass("max-w-full");
+    expect(runner).toHaveClass("h-full");
   });
 
   it("counts a week that plans nothing by what was done", () => {
