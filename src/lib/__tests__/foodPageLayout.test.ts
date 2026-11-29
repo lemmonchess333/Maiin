@@ -3,7 +3,9 @@
  * (2026-09-20): the meal leads the composer's field (a chip inside it
  * since Food11 call 3, a row of pills above it before); the Pro gate
  * is one line under the field, not a card above the composer; and the
- * weekly-focus card follows the diary instead of interrupting it.
+ * weekly-focus card follows the diary instead of interrupting it. Since
+ * 28 November 2026 (owner: one Pro prompt a screen, below the main
+ * content) the page's one Pro offer is under the diary.
  *
  * Since Food11 (2026-11-11, call 1) the page draws no large title: the
  * date switcher, which shared the title's row, is the header row, and
@@ -75,10 +77,24 @@ describe("Food page order", () => {
     );
   });
 
-  it("the Pro gate is the composer's hint line, and the strip is gone", () => {
-    expect(food).toContain("proHint={");
-    expect(food).toContain("<FoodProHint");
+  it("has one Pro offer, under the diary, and the strip is gone", () => {
+    // Owner, 28 November 2026: one Pro prompt a screen, below the main
+    // content. The personal target card sat between the wheel and the
+    // week, and the photo line under the composer (2026-09-20); both are
+    // FoodProOffer's now, which shows one of them.
+    expect(food.match(/<FoodProOffer(?![A-Za-z0-9_])/g)).toHaveLength(1);
+    expect(food.indexOf("<FoodProOffer")).toBeGreaterThan(
+      food.indexOf("<FoodWaterRow")
+    );
+    expect(food).not.toContain("<FoodProHint");
+    expect(food).not.toContain("proHint={");
     expect(food).not.toContain("FoodProStrip");
+    expect(composer).not.toContain("proHint");
+    const heroSource = readFileSync(
+      resolve(root, "src/components/food/FoodHeroCard.tsx"),
+      "utf8"
+    );
+    expect(heroSource).not.toContain("<PersonalTargetOffer");
   });
 
   it("the field asks for no meal, and nothing says Adding to", () => {
@@ -92,11 +108,12 @@ describe("Food page order", () => {
     expect(composer).not.toContain("Cancel adding to");
   });
 
-  it("nothing follows the diary but the water row", () => {
+  it("nothing follows the diary but the water row and the one Pro offer", () => {
     // Trim1 call 4 (the owner, 11 November 2026: "streamline all"). The
     // weekly logging focus card and the multi-step CopyMealsSheet closed the
     // page. An empty-day one-tap "Copy yesterday’s meals" button stays
-    // scoped inside the diary when zero meals are logged.
+    // scoped inside the diary when zero meals are logged. The page's one
+    // Pro offer comes last (owner, 28 November 2026).
     const timeline = food.indexOf("<FoodTimeline");
     const water = food.indexOf("<FoodWaterRow");
     expect(timeline).toBeGreaterThan(-1);

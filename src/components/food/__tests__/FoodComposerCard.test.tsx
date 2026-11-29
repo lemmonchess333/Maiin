@@ -268,15 +268,6 @@ describe("FoodComposerCard — the camera at the end of the field", () => {
       "size-[48px]"
     );
   });
-
-  it("renders the Pro hint slot directly under the field", () => {
-    renderComposer({ proHint: <p data-testid="hint">hint</p> });
-    const field = screen.getByRole("textbox", { name: "What did you eat" });
-    const hint = screen.getByTestId("hint");
-    expect(
-      field.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-  });
 });
 
 describe("FoodComposerCard — visible manual entry", () => {
