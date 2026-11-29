@@ -313,6 +313,11 @@ jobs:
           # en-GB, the owner's own, before the app first starts.
           xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLanguages -array en-GB
           xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLocale -string en_GB
+          # Reduce Motion, as the capture rig takes its frames with
+          # animations off: Home's endless water animation kept the
+          # Simulator, which draws without a GPU on a runner, too busy to
+          # answer Maestro for minutes at a time (run 46292763147).
+          xcrun simctl spawn "$SIM_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
           xcrun simctl status_bar "$SIM_UDID" override --time "09:41" \
             --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 \
@@ -369,6 +374,13 @@ jobs:
         run: |
           set -euo pipefail
           [ -d "$OUT" ] || { echo "nothing to publish"; exit 0; }
+          PUB="$RUNNER_TEMP/ios-screens-branch"
+          rm -rf "$PUB"
+          cp -R "$OUT" "$PUB"
+          # GitHub refuses a file over 100 MB; the Simulator's own log,
+          # which Maestro keeps, ran to 121 MB. Anything that size stays in
+          # the artifact.
+          find "$PUB" -type f -size +20M -print -delete
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           {
             echo "# iOS screens"
@@ -380,8 +392,8 @@ jobs:
             echo "- \`contact-sheet.png\`: all of them on one page"
             echo "- \`maestro/<flow>/\`: Maestro's logs, and its own screenshot of a step that failed"
             echo "- \`app.log\`: the app's log, with its web view's console"
-          } > "$OUT/README.md"
-          cd "$OUT"
+          } > "$PUB/README.md"
+          cd "$PUB"
           git init -q -b ios-screens
           git config user.name "tropos-screenshot-bot"
           git config user.email "bot@tropos.local"
@@ -389,7 +401,6 @@ jobs:
           git commit -q -m "iOS screens: run $GITHUB_RUN_ID of $GITHUB_REF_NAME at ${GITHUB_SHA::8} [skip ci]"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ios-screens
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          rm -rf .git
 
       - name: Summary
         if: ${{ always() && env.SIM_UDID != '' }}
@@ -416,6 +427,20 @@ jobs:
             fi
             find "$OUT/frames" -name '*.png' 2>/dev/null | sort | while read -r f; do echo "- $(basename "$f")"; done
           } >> "$GITHUB_STEP_SUMMARY"
+          # A flow takes a screen inside a tab only when its way in is
+          # there, so a frame can be missing from a flow that passed.
+          MISSING=""
+          for FLOW in signed-out signed-in; do
+            OUTCOME=$([ "$FLOW" = signed-out ] && echo "$SIGNED_OUT" || echo "$SIGNED_IN")
+            [ -n "$OUTCOME" ] && [ "$OUTCOME" != skipped ] || continue
+            for NAME in $(sed -n 's/^ *- takeScreenshot: *//p' "e2e/ios/$FLOW.yaml"); do
+              [ -f "$OUT/frames/$NAME.png" ] || MISSING="$MISSING $NAME"
+            done
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Frames not taken:$MISSING"
+            echo "Not taken:$MISSING" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Keep the screens
         if: always()

@@ -3,8 +3,9 @@
 # account (scripts/seed-e2e-user.ts, enriched by the rest of the rig's
 # seed chain) against the Firebase emulators on the runner. Home, Train's
 # Lift and Run, Food, Social's Together, Progress, then a saved workout
-# from All sessions. Each tab's wait is optional, so a slow screen is
-# still taken and the flow goes on; a tap that finds nothing stops it.
+# from All sessions. The tab bar's taps must work; a screen reached
+# inside a tab is taken only when its way in is on screen, so one missing
+# control costs one frame, and the run's summary names the frames missed.
 # The words matched here are pinned to the app's source by
 # scripts/ios/iosScreens.test.ts.
 appId: com.tropos.app
@@ -33,7 +34,7 @@ env:
     visible: "Progress"
     timeout: 90000
 - waitForAnimationToEnd:
-    timeout: 5000
+    timeout: 3000
 - takeScreenshot: 11-home
 
 - tapOn: "Train"
@@ -42,22 +43,25 @@ env:
     timeout: 30000
     optional: true
 - waitForAnimationToEnd:
-    timeout: 4000
+    timeout: 3000
 - takeScreenshot: 12-train-lift
-
-- tapOn: "Run"
-- waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: 13-train-run
+- runFlow:
+    when:
+      visible: "Run"
+    commands:
+      - tapOn: "Run"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: 13-train-run
 
 - tapOn: "Food"
 - waitForAnimationToEnd:
-    timeout: 4000
+    timeout: 3000
 - takeScreenshot: 14-food
 
 - tapOn: "Social(, new activity)?"
 - waitForAnimationToEnd:
-    timeout: 4000
+    timeout: 3000
 - takeScreenshot: 15-social-together
 
 - tapOn: "Progress"
@@ -66,16 +70,25 @@ env:
     timeout: 30000
     optional: true
 - waitForAnimationToEnd:
-    timeout: 4000
+    timeout: 3000
 - takeScreenshot: 16-progress
 
 # A saved lift's row: its icon is named "Lift", and the row's name starts
 # with it ("Lifts" is the filter above, which this leaves alone).
-- tapOn: "All sessions"
-- extendedWaitUntil:
-    visible: "Lift(,? .*)?"
-    timeout: 30000
-- tapOn: "Lift(,? .*)?"
-- waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: 17-workout-detail
+- runFlow:
+    when:
+      visible: "All sessions"
+    commands:
+      - tapOn: "All sessions"
+      - extendedWaitUntil:
+          visible: "Lift(,? .*)?"
+          timeout: 30000
+          optional: true
+- runFlow:
+    when:
+      visible: "Lift(,? .*)?"
+    commands:
+      - tapOn: "Lift(,? .*)?"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: 17-workout-detail

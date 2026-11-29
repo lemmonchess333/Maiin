@@ -30,8 +30,12 @@ while IFS= read -r -d '' frame; do
 done < <(find "$logs" -type f -name '[0-9][0-9]-*.png' -print0)
 echo "$name: $copied frames, Maestro exit $status"
 if [ "$status" -ne 0 ]; then
-  # What the step that failed was waiting for, without opening the files.
+  # What the step that failed was waiting for, without opening the files,
+  # and what Maestro could see on the screen it stopped on (bounded: a
+  # busy web view can take minutes to describe).
   log=$(find "$logs" -name 'maestro.log' | head -n 1)
   [ -n "$log" ] && tail -n 60 "$log"
+  perl -e 'alarm shift; exec @ARGV' 180 \
+    maestro --udid "$SIM_UDID" hierarchy > "$logs/hierarchy.json" 2> "$logs/hierarchy.err" || true
 fi
 exit "$status"
