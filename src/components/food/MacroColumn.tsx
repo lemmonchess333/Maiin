@@ -34,7 +34,10 @@ interface MacroColumnProps {
   target: number;
   /** The macro's name, as said: "Protein". */
   label: string;
-  /** Saturated brand colour for this macro */
+  /** The macro's colour, for its bar. The icon is the secondary grey:
+   *  the name beside it already says which macro it is, so the colour
+   *  goes where it carries meaning, the bar that matches the meal bars
+   *  and Progress's donut (owner, 28 November 2026). */
   color: string;
   /** Display mode — "left" shows remaining, "eaten" shows what's logged */
   mode: CalorieRingMode;
@@ -141,8 +144,9 @@ export default function MacroColumn({
     ? `${label} ${figureWords} ${displayLabel}`
     : `${figureWords} ${displayLabel} ${label}`;
 
-  // Food7 (audit #34 — calm the loudest screen): the macro hue now lives
-  // ONLY on the icon + progress bar; the big number renders neutral
+  // Food7 (audit #34 — calm the loudest screen): the macro hue lives ONLY
+  // on the progress bar (the icon went grey on 28 November 2026, see the
+  // icon below); the big number renders neutral
   // (text-foreground), mirroring the calorie ring's unified-colour story
   // (the ring stays one colour, only the centre label changes). This is
   // the single biggest cut to the Food page's hue count — three saturated
@@ -239,7 +243,13 @@ export default function MacroColumn({
       to "over", and the sr-only announcement below still tells
       screen readers. Only the decorative mark is gone.
 
-      Keep the scale pop — that is per-log feedback, not a state. */
+      Keep the scale pop — that is per-log feedback, not a state.
+
+      And no colour: the glyph is the secondary grey (owner, 28 November
+      2026, "a calmer macro palette"). The name beside it says which
+      macro it is, so its colour said nothing the bar under it does not,
+      and three coloured glyphs beside the ring put five accents on one
+      card. */
   const icon = (
     <m.span
       className="relative inline-flex shrink-0 items-center justify-center"
@@ -247,10 +257,9 @@ export default function MacroColumn({
     >
       <Icon
         className={cn(
-          "relative",
+          "relative text-muted-foreground",
           row ? "size-4" : compact ? "size-5" : "size-6"
         )}
-        style={{ color }}
         strokeWidth={2}
         aria-hidden="true"
       />
@@ -258,7 +267,7 @@ export default function MacroColumn({
   );
 
   /* Big number — Food7: neutral foreground (not the macro hue). The
-      macro identity is carried by the icon + progress bar; a neutral
+      macro identity is carried by the name and the progress bar; a neutral
       number is the calorie ring's unified-colour story applied to the
       tiles. text-foreground is theme-aware (dark on light, light on
       dark) so there's no AA concern. */

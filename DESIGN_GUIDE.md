@@ -215,8 +215,8 @@ THEME.danger; // #EF4444 red  — an error or a destructive action, with its ico
 THEME.pace; // fast #F9D86A · average #D97706 · slow #2975E0 (DS10 call 2)
 THEME.hrZoneMax; // #CD1D93 heart-rate zone 5: not the running coral, not the error red
 
-// Macros (dark-tuned; see 3d). Protein orchid, carbs gold, fat jade (DS10)
-THEME.macros.protein; // #EC8AF5   THEME.macros.carbs // #EAB308   THEME.macros.fat // #0D907B
+// Macros (dark-tuned; see 3d). Protein orchid, carbs wheat, fat jade (DS10; calmer 28 Nov 2026)
+THEME.macros.protein; // #D1A1D5   THEME.macros.carbs // #F0D496   THEME.macros.fat // #348F7C
 ```
 
 ### 3c. Tints via hex-alpha suffix (the `${THEME.x}14` pattern)
@@ -250,21 +250,36 @@ is for a domain colour; the chrome's tints are `THEME.chrome.tint` or
 
 The raw `THEME.macros.*` values are tuned for dark mode. Protein and fat are
 **under 3:1 on white even as fills**, so every macro colour comes through the
-`useMacroPalette()` hook: `accent` for fills (bars, the donut, icons, tints)
-and `text` for words, each the dark value in dark and `MACROS_LIGHT` /
-`MACROS_TEXT_LIGHT` in light. Carbs keeps its yellow fill in both themes.
+`useMacroPalette()` hook: `accent` for fills (bars, the donut, swatches,
+tints) and `text` for words, each the dark value in dark and `MACROS_LIGHT` /
+`MACROS_TEXT_LIGHT` in light. Carbs is a wheat on dark and keeps yellow-500
+on light.
+
+**A calmer set (owner, 28 November 2026).** The macros are data, but they
+sit beside the food ring, which is Food's hero. Each is less colourful than
+the ring (OKLCH chroma under its 0.124; on dark all three at 0.09, where
+protein was 0.178 and carbs 0.162), so the ring leads and the three step
+down together. Light carbs stays yellow-500: no calmer yellow keeps 20 from
+the ring, its distance from it at deutan and protan 100 and its 1.9:1 on white. A macro's icon (Beef, Wheat, the avocado)
+is drawn bare in the secondary grey wherever its name is beside it: the name
+says which macro it is, so the colour goes only where it carries meaning,
+the bar, the meal's bar, the donut and a swatch that keys them
+(`MacroColumn`, `macroPalette.test.ts`).
 
 The macros were picked by measurement (DS10 call 3, owner 22 November 2026).
 On Food, Home and Progress › Food each is 20 or more
 (CIEDE2000) from the ring, carbs, the other macro, running coral, water teal
 and lifting purple in normal vision, and 15 or more at deutan and protan 100
 from the ring, carbs and the other macro, which colour alone separates in the
-meal's bar and the donut (`macroPalette.test.ts`).
+meal's bar and the donut (`macroPalette.test.ts`). The calmer set of 28
+November keeps every one of those floors, and dark's carbs now meets them too
+(yellow-500 was 12 from the ring at deutan 100).
 
-| Macro   | Dark      | Light     | Closest in normal vision | Closest at deutan/protan 100 (colour alone)  |
-| ------- | --------- | --------- | ------------------------ | -------------------------------------------- |
-| Protein | `#EC8AF5` | `#A21CAF` | purple 22 (both)         | fat 26; the ring 47 (dark), 52 (light)       |
-| Fat     | `#0D907B` | `#007058` | water 21 / 22            | the ring 16 (dark), the deep ring 17 (light) |
+| Macro   | Dark      | Light     | Closest in normal vision        | Closest at deutan/protan 100 (colour alone)  |
+| ------- | --------- | --------- | ------------------------------- | -------------------------------------------- |
+| Protein | `#D1A1D5` | `#825686` | coral 22 (both), purple 23 / 21 | fat 22 (dark), 17 (light); the ring 39 / 44  |
+| Carbs   | `#F0D496` | `#EAB308` | the ring 23 / 21                | the ring 15 (dark); light unchanged, 12      |
+| Fat     | `#348F7C` | `#007058` | water 20 / 22                   | the ring 17 (dark), the deep ring 17 (light) |
 
 Protein is one colour everywhere, Progress's protein trend included.
 

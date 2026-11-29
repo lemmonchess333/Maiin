@@ -109,6 +109,33 @@ describe("MacroColumn — tap contract", () => {
    * that reintroduces the disc would most likely do it on one branch,
    * which is exactly how the original asymmetry arose.
    */
+  it("draws the icon in the secondary grey and keeps the colour for the bar", () => {
+    /* Owner, 28 November 2026 ("a calmer macro palette"): the name beside
+       the glyph says which macro it is, so the glyph is the grey and the
+       macro's colour is the bar's, where it matches the meal bars and
+       Progress's donut. */
+    const { container } = render(
+      <MacroColumn
+        macroKey="protein"
+        Icon={Beef}
+        consumed={80}
+        target={160}
+        label="Protein"
+        color="#D1A1D5"
+        mode="eaten"
+      />
+    );
+    const icon = container.querySelector("svg")!;
+    expect(icon).toHaveClass("text-muted-foreground");
+    expect(icon.getAttribute("style") ?? "").not.toMatch(/color/i);
+    const fill = container.querySelector<HTMLElement>(
+      "[data-macro-bar] > div"
+    )!;
+    expect(fill.getAttribute("style")).toMatch(
+      /background: (#D1A1D5|rgb\(209, 161, 213\))/i
+    );
+  });
+
   it("renders NO disc behind the icon, goal met or not", () => {
     function discOf(container: HTMLElement) {
       return container.querySelector<HTMLElement>(
