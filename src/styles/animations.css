@@ -192,6 +192,27 @@
   }
 }
 
+/* ─── THE RECAP'S BARS RISE (the weekly recap's week, `RecapWeek`) ──
+   Each day's bars grow up from the card's floor once as the slide opens,
+   a day after the one before (the delay is set on the bar). Transform
+   only (§14h), and only when motion is welcome: under Reduce Motion the
+   reset below would keep each bar's delay, so they would sit at nothing
+   for it first. */
+@keyframes ds-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-bar-rise {
+    transform-origin: bottom;
+    animation: ds-bar-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
 /* ─── REDUCED MOTION ──────────────────────────────────────────
    The three lines below are the widely-copied reset, and the
    widely-copied reset omits the fourth. `scroll-behavior` is not an
