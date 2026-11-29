@@ -279,8 +279,8 @@ test.describe("axe", () => {
     await open(page, "history?view=lifting", nav);
     await check(page, "history-lifting", found);
 
-    /* Together, asked for by name: Social opens on the Feed for anyone
-       who follows someone, as the seeded account does. The Community
+    /* Together, asked for by name, though Social opens on it (owner,
+       29 November 2026). The Community
        section, then (in `settle`) its skeletons gone: which Circles card
        it shows depends on what other specs on the shared account have
        done, so the marker names none of them. */
