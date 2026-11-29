@@ -39,7 +39,7 @@ import {
   projectGoalDate,
 } from "@/utils/weightTrend";
 import { computeDataConfidence } from "@/lib/dataConfidence";
-import { isFoodDay } from "@/lib/foodDay";
+import { hasFoodLogged, isFoodDay } from "@/lib/foodDay";
 import type { TrainingWeek } from "@/lib/trainingWeek";
 import { parseLocalDate, localDateString } from "@/lib/dateHelpers";
 
@@ -187,8 +187,11 @@ export interface WeeklyReview {
     best: WeekBest | null;
   } | null;
   nutrition: {
+    /** Days with any food logged, as Home's week counts them. */
     daysLogged: number;
-    avgCalories: number;
+    /** The average over the week's food days (`isFoodDay`); null when no
+     *  day reached one. */
+    avgCalories: number | null;
     target: number | null;
     retuned: boolean;
   } | null;
@@ -424,19 +427,25 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
       : null;
 
   /* Nutrition — adherence-neutral: days logged + average, never a
-     per-day judgement. The days are food days (`foodDay.ts`), as every
-     screen counts them: a coffee on a rest day is not a day's eating, and
-     averaged in it read 2,000 a day as 1,736. The count and the average are
-     over the same days. Collapses when no day was logged in full. */
+     per-day judgement. The count is the days with food logged, any food,
+     as Home's week and the review email count them (owner, 29 November
+     2026). The average is over the food days (`foodDay.ts`): a coffee on a
+     rest day is not a day's eating, and averaged in it read 2,000 a day as
+     1,736; with no food day there is no average. Collapses when no food
+     was logged. */
+  const loggedDays = mealDays.filter((m) => hasFoodLogged(m.calories));
   const fullFoodDays = mealDays.filter((m) => isFoodDay(m.calories));
   const nutrition =
-    fullFoodDays.length > 0
+    loggedDays.length > 0
       ? {
-          daysLogged: fullFoodDays.length,
-          avgCalories: Math.round(
-            fullFoodDays.reduce((s, m) => s + m.calories, 0) /
-              fullFoodDays.length
-          ),
+          daysLogged: loggedDays.length,
+          avgCalories:
+            fullFoodDays.length > 0
+              ? Math.round(
+                  fullFoodDays.reduce((s, m) => s + m.calories, 0) /
+                    fullFoodDays.length
+                )
+              : null,
           target: data.calorieTarget,
           retuned: data.adaptiveRetunedInWeek,
         }

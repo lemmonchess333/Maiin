@@ -2116,10 +2116,14 @@ export default function Food() {
 
       {/* The wheel, then the week it belongs to, then the macros (Food11
           call 4), 8px apart as one group. The week strip sat above the
-          calorie card until then, a section of its own. */}
+          calorie card until then, a section of its own. The wheel and the
+          macros are remounted per day, each under a key of its own: as
+          siblings with the day alone as their key, React lost the old
+          wheel on a day change and its node stayed on the page, a wheel
+          more for each day visited (Food.dayHero.test.tsx). */}
       <m.div variants={pageItemVariant} className="space-y-2">
         <FoodHeroCard
-          key={selectedDate}
+          key={`wheel-${selectedDate}`}
           drawIn={heroDrawIn}
           holdWheel={logFlight.holdWheel}
           selectedDate={selectedDate}
@@ -2150,7 +2154,7 @@ export default function Food() {
           dailyTotals.calories === 0
         ) && (
           <FoodMacroRow
-            key={selectedDate}
+            key={`macros-${selectedDate}`}
             drawIn={heroDrawIn}
             dailyTargets={dailyTargets}
             dailyTotals={{
@@ -2290,7 +2294,13 @@ export default function Food() {
           placeholderPrompt={
             describeHint
               ? "What is this product?"
-              : NL_EXAMPLE_PROMPTS[placeholderIdx]
+              : /* Focused, the field asks for a search: an example left
+                   standing there ("Eggs", where the rotation stopped)
+                   read as a query over the unfiltered Log again list
+                   (owner's recording, 29 November 2026). */
+                inputFocused
+                ? NL_EXAMPLE_PROMPTS[0]
+                : NL_EXAMPLE_PROMPTS[placeholderIdx]
           }
           onParse={handleNLParse}
           inputRef={inputRef}
