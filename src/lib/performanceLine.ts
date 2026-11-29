@@ -187,10 +187,11 @@ export function getLine(
   { trainedMore = false, sessions = null }: LineEvidence = {}
 ): string {
   switch (state) {
-    /* The engine backs off for four reasons (`shouldRecommendDeload` and
-       the overreach band): recovery under 45 at 80 or more, adherence
-       under 50 at 70 or more, 85 or more two weeks running, or 85 or
-       more this week. "More than your usual week" is none of them, so it
+    /* The engine backs off for three reasons (`shouldRecommendDeload` and
+       the overreach band): recovery under 45 at 80 or more, 85 or more
+       two weeks running, or 85 or more this week. (Adherence under 50 at
+       70 or more was a fourth until Eng1 call 7 removed it, 28 November
+       2026.) "More than your usual week" is none of them, so it
        is said only on the week's own figures; otherwise the line says
        the reason the signals show. */
     case "backing-off":
@@ -203,6 +204,12 @@ export function getLine(
       return sportLine(signals) ?? STRONG_7_DAYS;
 
     case "sharpening":
+      /* A high week with food far off its targets was flagged for a
+         lighter week by the engine's adherence branch, and said so under
+         Backing off. Eng1 call 7 (28 November 2026) removed that branch:
+         food logging is no reason to deload. The week now lands here, and
+         the line still says what happened rather than "A strong 7 days". */
+      if (signals.adherenceWeak) return offPlanLine(sessions);
       return sportLine(signals) ?? (trainedMore ? TRAINED_MORE : STRONG_7_DAYS);
 
     case "cruising":

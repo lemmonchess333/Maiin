@@ -267,7 +267,7 @@ export function storedRunTemplate(config: RunConfig) {
 
 /**
  * A run under way, named as its card names it: its template's name
- * ("Easy 30", "Long 15K with race pace"), else its type ("Free run",
+ * ("Easy 30", "20 Min Tempo at race pace"), else its type ("Free run",
  * "Tempo run").
  */
 export function storedRunName(

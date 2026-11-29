@@ -1,12 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
-import { Lock, Play } from "lucide-react";
-import { track as trackPaywall } from "@/lib/paywallAnalytics";
-import {
-  RACE_PLAN_UPGRADE_PATH,
-  lockedPlanRunStarts,
-} from "@/lib/racePlanAccess";
+import { Play } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { unlockSpeech } from "@/lib/speechUnlock";
@@ -16,7 +11,7 @@ import { RUN_POSE_CUTOUTS } from "@/lib/runPoses.data";
 import { heroMotionFor } from "@/lib/heroMotion";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import { runHeroLine, type HeroLine, type HeroWeek } from "@/lib/homeHero";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
@@ -25,7 +20,9 @@ import {
   isScheduledRunStartable,
 } from "@/lib/scheduledRunStatus";
 import InProgressStrip from "@/components/session/InProgressStrip";
+import ReadinessStrip from "@/components/home/ReadinessStrip";
 import SessionHero from "@/components/home/SessionHero";
+import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import { useEffect } from "react";
 import { getCurrentWeather } from "@/lib/weather";
@@ -42,7 +39,9 @@ import { isHeatAdjustable } from "@/lib/heatAdjustment";
  * runner is its picture, as the lift hero draws its lead lift: the fast
  * stride for a tempo, intervals or a race (`runPoseFor`). A free run has
  * no plan to put in numbers, so its line is the week's distance, which
- * Home reads and words (`freeRunHeroLine`).
+ * Home reads and words (`freeRunHeroLine`). A planned session on a race
+ * plan past its free week never reaches it: `todaySession` leaves it out of
+ * Home's stack, and Train keeps the Pro offer (Q85).
  */
 export default function RunCTACard({
   todayRun,
@@ -57,7 +56,8 @@ export default function RunCTACard({
   intervalPaceSPerKm = null,
   freeLine = null,
   variant = "hero",
-  planLocked = null,
+  readiness = null,
+  week = null,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -82,12 +82,19 @@ export default function RunCTACard({
   /** A free run's line (`freeRunHeroLine`): this week's distance against
    *  last week's. Drawn only where no planned run is named. */
   freeLine?: HeroLine | null;
-  /** The half, marathon or ultra plan has passed its free first week
-   *  (whole-app grill Q85, Run27 (18)): the button offers Pro instead of
-   *  Start, with its words. The race itself still starts. */
-  planLocked?: { cta: string; raceName: string } | null;
+  /** Today's readiness for the run hero (`useTodayReadiness`), shown above
+   *  Start on the hero card only. */
+  readiness?: {
+    today: TodayReadiness;
+    easierTarget?: string | null;
+    easierSummary?: string;
+    connectBody?: (() => Promise<void>) | null;
+  } | null;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
+  /** A free run's hero leads with the week (`heroWeek`, owner 28 November
+   *  2026): no run is planned, so the week is what the day can say. */
+  week?: HeroWeek | null;
 }) {
   const tmpl = todayRun
     ? RUN_TEMPLATES.find(function (t) {
@@ -117,42 +124,25 @@ export default function RunCTACard({
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
   const meta = tmpl && dose ? dose.split(" · ") : [];
-  /* Q85: past the plan's free first week a planned session offers Pro;
-     the race itself still starts, and so does a free run. */
-  const locked = !!planLocked && !!tmpl && !lockedPlanRunStarts(tmpl.type);
-  const line: HeroLine | null = locked
-    ? {
-        title: `Your ${planLocked?.raceName ?? "race"} plan continues with Pro`,
-        detail:
-          "After your free week, the plan is part of Pro. Runs you record stay free.",
-        mark: "run",
-      }
-    : tmpl
-      ? runHeroLine(
-          withPlannedRest(tmpl, intervalPaceSPerKm),
-          easyPaceSPerKm,
-          unit
-        )
-      : freeLine;
+  const line: HeroLine | null = tmpl
+    ? runHeroLine(
+        withPlannedRest(tmpl, intervalPaceSPerKm),
+        easyPaceSPerKm,
+        unit
+      )
+    : freeLine;
 
   /* A planned run to start today reads the weather now, so the run page
      finds it known and, on a hot day, shows the run's card with its heat
      offer instead of starting (startOnArrival) without a wait. The hero
      itself says nothing of it. */
-  const readsWeather =
-    startable && !inProgress && !locked && isHeatAdjustable(tmpl?.type);
+  const readsWeather = startable && !inProgress && isHeatAdjustable(tmpl?.type);
   useEffect(
     function () {
       if (readsWeather) void getCurrentWeather();
     },
     [readsWeather]
   );
-
-  const offerPro = function () {
-    haptic();
-    trackPaywall("paywall_cta_clicked", { source: "race_plan" });
-    navigate(RACE_PLAN_UPGRADE_PATH);
-  };
 
   const start = function () {
     // The run starts as the Run page opens, so the voice cues are
@@ -179,31 +169,40 @@ export default function RunCTACard({
           navigate(inProgress.resumeTarget);
         }}
       />
-    ) : startable && locked ? (
-      <Button
-        variant={variant === "hero" ? "neutral" : "sport-tinted"}
-        className={
-          variant === "hero"
-            ? "pointer-events-auto w-full text-base"
-            : "pointer-events-auto shrink-0"
-        }
-        onClick={offerPro}
-      >
-        <Lock className="size-4" aria-hidden="true" />
-        {planLocked?.cta}
-      </Button>
     ) : startable ? (
       variant === "hero" ? (
-        /* The screen's one full-width filled button is neutral (DS4,
-           DESIGN_GUIDE §14i): the running colour stays on the data. */
-        <Button
-          variant="neutral"
-          className="pointer-events-auto w-full text-base"
-          onClick={start}
-        >
-          <Play className="size-4 fill-current" aria-hidden="true" />
-          Start run
-        </Button>
+        <div className="space-y-3">
+          {readiness && (
+            <ReadinessStrip
+              readiness={readiness.today.readiness}
+              feel={readiness.today.feel}
+              onFeel={readiness.today.setFeel}
+              easierSummary={readiness.easierSummary}
+              onConnectBody={readiness.connectBody ?? null}
+              onEasier={
+                readiness.easierTarget
+                  ? function () {
+                      trackHomeEvent("home_card_tapped", {
+                        card: "today_run",
+                        action: "start",
+                      });
+                      navigate(readiness.easierTarget!);
+                    }
+                  : null
+              }
+            />
+          )}
+          {/* The screen's one full-width filled button is neutral (DS4,
+              DESIGN_GUIDE §14i): the running colour stays on the data. */}
+          <Button
+            variant="neutral"
+            className="pointer-events-auto w-full text-base"
+            onClick={start}
+          >
+            <Play className="size-4 fill-current" aria-hidden="true" />
+            Start run
+          </Button>
+        </div>
       ) : (
         /* The compact card under the hero keeps the screen to one filled
            button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
@@ -234,6 +233,7 @@ export default function RunCTACard({
       }}
       line={line}
       action={action}
+      week={variant === "hero" ? week : null}
       preview={{
         label: tmpl ? `Open ${runLabel} in Train` : "Open today in Train",
         onOpen: function () {

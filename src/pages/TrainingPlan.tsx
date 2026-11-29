@@ -378,7 +378,7 @@ export default function TrainingPlan() {
             <SessionCommandCard
               compact
               eyebrow="Next lift"
-              title={model.nextLift.dayName}
+              title={model.nextLiftName ?? model.nextLift.dayName}
               // What follows wraps as a sentence: day names run long, and a
               // meta item never breaks.
               description={
@@ -386,15 +386,10 @@ export default function TrainingPlan() {
                   ? `Then ${model.thenLifts.join(" · ")}`
                   : undefined
               }
-              meta={[
-                `${model.nextLift.exercises.length} exercises`,
-                "Follows your rotation",
-              ]}
+              meta={[`${model.nextLift.exercises.length} exercises`]}
               sport="lift"
               primaryActionLabel={
-                readiness === "ready"
-                  ? `Start ${model.nextLift.dayName}`
-                  : undefined
+                readiness === "ready" ? "Start workout" : undefined
               }
               onPrimaryAction={() =>
                 navigate(`/program?tab=lift&day=${model.nextLiftIndex}&start=1`)
@@ -517,6 +512,7 @@ export default function TrainingPlan() {
             <Card
               padded={false}
               size="compact"
+              tone="flat"
               className="overflow-hidden @container"
             >
               <ol className="divide-y divide-border">
@@ -533,7 +529,16 @@ export default function TrainingPlan() {
                       <p className="text-xs text-muted-foreground">
                         {formatShortWeekday(parseLocalDate(day.dateKey))}
                       </p>
-                      <p className="text-base font-semibold font-mono tabular-nums">
+                      {/* A day before the plan began is its date alone,
+                          in the grey of a day with nothing to say. */}
+                      <p
+                        className={cn(
+                          "text-base font-semibold font-mono tabular-nums",
+                          day.beforeStart &&
+                            day.isEmpty &&
+                            "text-muted-foreground"
+                        )}
+                      >
                         {parseLocalDate(day.dateKey).getDate()}
                       </p>
                       {day.isToday && (
@@ -545,14 +550,32 @@ export default function TrainingPlan() {
                     <div className="min-w-0 flex-1 space-y-2">
                       {!historyUnknown &&
                         day.activities.map((activity) => {
+                          /* A session left undone is drawn quietly: the
+                             grey of the words beside it, no sport colour and
+                             no bold, and no word but on the most recent
+                             (owner, 28 November 2026). */
+                          const quiet = !!activity.notDone;
+                          /* The one undone session that keeps its offer:
+                             the most recent run, when it can still move
+                             this week (the Move a run sheet, opened on it).
+                             Its Move stands where the chevron was. */
+                          const moveOffer =
+                            activity.latestNotDone &&
+                            canEdit &&
+                            !!activity.runDay?.id &&
+                            eligibleRuns.some(
+                              (run) => run.id === activity.runDay?.id
+                            );
                           const content = (
                             <>
                               <span
                                 className={cn(
                                   "mt-1 shrink-0",
-                                  activity.kind === "run"
-                                    ? "text-running-strong"
-                                    : "text-lifting-strong"
+                                  quiet
+                                    ? "text-muted-foreground"
+                                    : activity.kind === "run"
+                                      ? "text-running-strong"
+                                      : "text-lifting-strong"
                                 )}
                               >
                                 {activity.kind === "run" ? (
@@ -568,19 +591,28 @@ export default function TrainingPlan() {
                                 )}
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className="block text-base font-bold">
+                                <span
+                                  className={cn(
+                                    "block text-base",
+                                    quiet
+                                      ? "font-medium text-muted-foreground"
+                                      : "font-bold"
+                                  )}
+                                >
                                   {activity.title}
                                 </span>
-                                <span className="block text-xs text-muted-foreground">
-                                  {activity.meta}
-                                </span>
+                                {activity.meta && (
+                                  <span className="block text-xs text-muted-foreground">
+                                    {activity.meta}
+                                  </span>
+                                )}
                               </span>
                               {activity.completed ? (
                                 <CheckCircle2
                                   className="size-4 mt-1 shrink-0 text-muted-foreground"
                                   aria-label="Completed"
                                 />
-                              ) : (
+                              ) : moveOffer ? null : (
                                 <ChevronRight
                                   className="size-4 mt-1 shrink-0 text-muted-foreground"
                                   aria-hidden="true"
@@ -588,42 +620,68 @@ export default function TrainingPlan() {
                               )}
                             </>
                           );
-                          return activity.href ? (
+                          const label = [
+                            activity.title,
+                            activity.meta || (quiet ? "not done" : null),
+                            formatWeekday(parseLocalDate(day.dateKey)),
+                          ]
+                            .filter(Boolean)
+                            .join(", ");
+                          const row = activity.href ? (
                             <Link
                               key={activity.id}
                               to={activity.href}
-                              className="flex min-h-[44px] items-start gap-2 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-primary"
-                              aria-label={`${activity.title}, ${activity.meta}, ${formatWeekday(parseLocalDate(day.dateKey))}`}
+                              className="flex min-h-[44px] flex-1 items-start gap-2 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-primary"
+                              aria-label={label}
                             >
                               {content}
                             </Link>
                           ) : (
                             <div
                               key={activity.id}
-                              className="flex min-h-[44px] items-start gap-2 py-1"
+                              className="flex min-h-[44px] flex-1 items-start gap-2 py-1"
                             >
                               {content}
                             </div>
                           );
+                          return moveOffer ? (
+                            <div
+                              key={activity.id}
+                              className="flex items-start gap-1"
+                            >
+                              {row}
+                              <Button
+                                variant="ghost"
+                                className="shrink-0 text-running-strong"
+                                onClick={() =>
+                                  setMove({ id: activity.runDay?.id })
+                                }
+                                aria-label={`Move ${activity.title}`}
+                              >
+                                Move
+                              </Button>
+                            </div>
+                          ) : (
+                            row
+                          );
                         })}
-                      {(day.isEmpty || historyUnknown) && (
+                      {/* A day before the plan began says nothing: it held
+                          no plan to keep or to miss. */}
+                      {(historyUnknown ||
+                        (day.isEmpty && !day.beforeStart)) && (
                         <div className="py-1">
                           <p className="text-base font-bold">
                             {evidenceFailed
                               ? "Activity unavailable"
                               : evidencePending
                                 ? "Loading activities"
-                                : day.beforeStart
-                                  ? "Before your programme"
-                                  : "Rest day"}
+                                : "Rest day"}
                           </p>
-                          <p className="text-xs text-muted-foreground">
-                            {evidencePending || evidenceFailed
-                              ? "Saved sessions are still arriving or need a reload"
-                              : day.beforeStart
-                                ? "Your programme had not started"
-                                : "No activity planned"}
-                          </p>
+                          {(evidencePending || evidenceFailed) && (
+                            <p className="text-xs text-muted-foreground">
+                              Saved sessions are still arriving or need a reload
+                            </p>
+                          )}
                           {/* Today's rest day can still take a session:
                               an empty workout or a free run. */}
                           {day.isToday &&
@@ -658,22 +716,7 @@ export default function TrainingPlan() {
                 ))}
               </ol>
             </Card>
-            <p className="text-xs text-muted-foreground">
-              Lift days show your usual pattern. Your next lift follows the
-              rotation.
-            </p>
           </section>
-          {!evidencePending && !evidenceFailed && eligibleRuns.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No planned runs to move this week.{" "}
-              <Link
-                to="/settings/run-plan"
-                className="underline text-running-strong"
-              >
-                Edit run plan
-              </Link>
-            </p>
-          )}
           <section className="space-y-2" aria-label="Programme setup">
             <Button
               variant="ghost"
@@ -741,7 +784,7 @@ export default function TrainingPlan() {
           weekSchedule={profile.weekSchedule ?? []}
           todayKey={todayKey}
           unit={resolveDistanceUnit(profile.preferredDistanceUnit)}
-          nextLiftName={model.nextLift?.dayName}
+          nextLiftName={model.nextLiftName ?? undefined}
           initialRunId={move.id}
           blocked={!canEdit}
           goalDay={goalDayName(profile.raceGoal)}

@@ -39,7 +39,7 @@ const evaluate = (runs: EaseWeekNudgeRun[]) =>
   evaluateEaseWeekNudge({
     runs,
     today: "2026-09-13",
-    isRacePrep: true,
+    hasRunPlan: true,
     phaseSuppressed: false,
     weekAlreadyEased: false,
     fellBehindPending: false,

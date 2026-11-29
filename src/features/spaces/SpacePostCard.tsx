@@ -106,16 +106,11 @@ export default function SpacePostCard({
   };
 
   return (
-    <article className="rounded-2xl bg-card card-shadow overflow-hidden">
-      {/* Attached-session art — full-bleed top panel, ActivityCard
-          hero grammar (static layers only). */}
+    <article className="rounded-2xl bg-card surface-flat overflow-hidden">
+      {/* Attached-session art: a full-bleed top panel on the card's own
+          flat surface, ActivityCard's hero grammar. */}
       {isRunAttach && activity && (
-        <div
-          className="relative h-24 border-b border-border/50"
-          style={{
-            background: `linear-gradient(150deg, ${THEME.running}24 0%, ${THEME.running}0A 55%, ${THEME.running}12 100%)`,
-          }}
-        >
+        <div className="relative h-24 border-b border-border/50">
           {/* The numbers in a row under the route, not over it, as on
               the feed's card: laid over it, a route starting at a corner
               drew its start ring on one. */}
@@ -151,12 +146,7 @@ export default function SpacePostCard({
         </div>
       )}
       {isLiftAttach && activity && (
-        <div
-          className="relative h-24 border-b border-border/50 overflow-hidden"
-          style={{
-            background: `linear-gradient(150deg, ${THEME.lifting}22 0%, ${THEME.lifting}08 55%, ${THEME.lifting}10 100%)`,
-          }}
-        >
+        <div className="relative h-24 border-b border-border/50 overflow-hidden">
           {/* Centred: the volume holds the left corner and the exercise
               count the right, which a drawing at the right covered. */}
           {leadArt ? (
@@ -232,14 +222,14 @@ export default function SpacePostCard({
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */
-                <span className="inline-flex max-w-full items-center text-caption font-semibold px-1.5 py-0.5 rounded bg-muted text-foreground">
+                <span className="inline-flex max-w-full items-center text-micro font-semibold px-1.5 py-0.5 rounded bg-muted text-foreground">
                   Tropos Team
                 </span>
               )}
             </div>
             {/* Pinned rides the time line, not the name row: beside the
                 name and the Team badge it squeezed the name to "Tropos T…". */}
-            <p className="text-caption text-muted-foreground">
+            <p className="text-micro text-muted-foreground">
               {[
                 (post.createdAt as Timestamp)?.toDate
                   ? getTimeAgo((post.createdAt as Timestamp).toDate())

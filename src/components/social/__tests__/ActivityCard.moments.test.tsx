@@ -74,7 +74,15 @@ const draw = (item: FeedItem, liftUnit: LiftUnit = "kg") => {
       </MemoryRouter>
     </LiftUnitContext>
   );
+  const read = (selector: string) =>
+    (container.querySelector(selector)?.textContent ?? "").replace(
+      /\u00A0/g,
+      " "
+    );
   return {
+    /* What the lift's lead panel says: its figure, and all of it. */
+    figure: read("[data-lead-figure]"),
+    lead: read("[data-lift-lead]"),
     text: (container.textContent ?? "").replace(/\u00A0/g, " "),
     tiles: [...container.querySelectorAll("[data-moment-tone]")].map((el) =>
       el.getAttribute("data-moment-tone")
@@ -87,8 +95,8 @@ describe("moments on the feed card", () => {
     h.distanceUnit = "km";
   });
 
-  it("draws a lift's moments, and its PR count on the hero", () => {
-    const { text, tiles } = draw(
+  it("leads a lift with its best, draws its other moments, and counts its bests", () => {
+    const { figure, lead, text, tiles } = draw(
       post("workout", {
         activityTitle: "Push",
         totalVolume: 4200,
@@ -101,12 +109,17 @@ describe("moments on the feed card", () => {
         ],
       })
     );
+    // The best leads the card (owner, 28 November 2026), and is not said
+    // again among the moments under it.
+    expect(lead).toContain("New best");
+    expect(figure).toBe("90 kg × 5");
+    expect(lead).toContain("Bench Press");
     expect(text).toContain("30-day streak");
-    expect(text).toContain("New best");
-    expect(text).toContain("Bench Press 90 kg × 5");
     expect(text).toContain("Week 4 of 12 done");
-    expect(text).toContain("2 bests");
-    expect(tiles).toEqual(["milestone", "best", "milestone"]);
+    expect(text.match(/New best/g)).toHaveLength(1);
+    expect(tiles).toEqual(["milestone", "milestone"]);
+    // The count says there was more than the one best it names.
+    expect(text).toContain("2Bests");
   });
 
   it("draws a first session in its sport's colour: coral on a run, purple on a lift", () => {
@@ -129,7 +142,7 @@ describe("moments on the feed card", () => {
   });
 
   it("reads a lift's PR in the reader's load unit", () => {
-    const { text } = draw(
+    const { figure, lead } = draw(
       post("workout", {
         exercises: [BENCH_ROW],
         moments: [
@@ -138,7 +151,8 @@ describe("moments on the feed card", () => {
       }),
       "lbs"
     );
-    expect(text).toContain("Bench Press 198.4 lb × 5");
+    expect(figure).toBe("198.4 lb × 5");
+    expect(lead).toContain("Bench Press");
   });
 
   it("draws a run's moments in the reader's distance unit", () => {
@@ -164,8 +178,8 @@ describe("moments on the feed card", () => {
     expect(tiles).toEqual(["best", "best", "best"]);
   });
 
-  it("still draws an older post's PR and challenge lines as before", () => {
-    const { text, tiles } = draw(
+  it("leads an older post with its PR line, and keeps its challenge line", () => {
+    const { figure, lead, text, tiles } = draw(
       post(
         "workout",
         {
@@ -178,19 +192,27 @@ describe("moments on the feed card", () => {
         { prHit: true, prExercise: "Bench Press", prWeight: 100 }
       )
     );
-    expect(text).toContain("New best: Bench Press 100 kg");
+    // The PR line stored the weight alone, so the lead has no reps; it
+    // is not drawn again under the rows.
+    expect(lead).toContain("New best");
+    expect(figure).toBe("100 kg");
+    expect(lead).toContain("Bench Press");
+    expect(text).not.toContain("New best: Bench Press");
     expect(text).toContain("Week 3 complete");
     expect(tiles).toEqual([]);
   });
 
   it("draws nothing new for a post with no moments, or none it can read", () => {
     for (const moments of [undefined, [], [{ kind: "localLegend" }], "PR"]) {
-      const { text, tiles } = draw(
+      const { figure, lead, text, tiles } = draw(
         post("workout", { exercises: [BENCH_ROW], moments })
       );
       expect(tiles).toEqual([]);
       expect(text).not.toContain("New best");
       expect(text).not.toContain("streak");
+      // It leads with its lead lift's set as the post lists it.
+      expect(figure).toBe("90 kg × 5");
+      expect(lead).toContain("Bench Press · 3 sets");
     }
   });
 });

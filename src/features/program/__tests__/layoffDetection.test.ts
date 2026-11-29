@@ -22,6 +22,7 @@ import {
   LAYOFF_DETRAINED_DAYS,
   LAYOFF_GAP_DAYS,
   LAYOFF_REENTRY_DAYS,
+  LONGEST_RECENT_RUN_DAYS,
   absenceFromDays,
   classifyLayoff,
   layoffFromRuns,
@@ -224,5 +225,11 @@ describe("runsAtOwnPace (Run24 (2), (4))", () => {
     ).toBe(true);
     expect(runsAtOwnPace({ activityType: "freerun" })).toBe(true);
     expect(runsAtOwnPace({})).toBe(true);
+  });
+});
+
+describe("the longest recent run is the last 30 days' (Eng1 call 15)", () => {
+  it("is the evidence's 30 days (Frandsen 2025)", () => {
+    expect(LONGEST_RECENT_RUN_DAYS).toBe(30);
   });
 });

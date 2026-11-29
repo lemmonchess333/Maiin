@@ -217,6 +217,27 @@ describe("getLine — sharpening state", () => {
     expect(getLine("sharpening", ZERO_SIGNALS)).toBe("A strong 7 days");
   });
 
+  /* Eng1 call 7: a high week with food far off its targets is no longer
+     flagged for a lighter week, so it lands here, and must not read as
+     a strong one. */
+  it("adherenceWeak: says the sessions and the food, never a strong week", () => {
+    expect(
+      getLine("sharpening", { ...ZERO_SIGNALS, adherenceWeak: true })
+    ).toBe("Your sessions or food were well off your plan");
+    expect(
+      getLine(
+        "sharpening",
+        { ...ZERO_SIGNALS, adherenceWeak: true, liftAheadOfBaseline: 0.3 },
+        {
+          trainedMore: true,
+          sessions: { done: 5, planned: 5, foodCounted: true },
+        }
+      )
+    ).toBe(
+      "You did 5 of 5 planned sessions in these 7 days. Food was well off your targets"
+    );
+  });
+
   it("liftAheadOfBaseline at exactly 0.15 falls through (strict >)", () => {
     expect(
       getLine(

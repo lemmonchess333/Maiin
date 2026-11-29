@@ -35,6 +35,7 @@ import WeekPreview from "@/components/onboarding/WeekPreview";
 import FirstLiftPreview from "@/components/onboarding/FirstLiftPreview";
 import InjuryChangesList from "@/components/onboarding/InjuryChangesList";
 import DailyTarget from "@/components/onboarding/DailyTarget";
+import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { injuryChanges } from "@/features/program/injuryChanges";
 import {
@@ -56,6 +57,7 @@ import {
 } from "@/lib/age";
 import {
   getRaceGoalPlannerState,
+  undatedRaceLine,
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
 } from "@/lib/raceGoalPlanner";
@@ -85,6 +87,12 @@ import {
 } from "@/lib/healthConsent";
 import HealthConsentDeclineActions from "@/components/healthConsent/HealthConsentDeclineActions";
 import HealthConsentPolicyLink from "@/components/healthConsent/HealthConsentPolicyLink";
+import AnalyticsNotice from "@/components/healthConsent/AnalyticsNotice";
+import {
+  noteAnalyticsNoticeShown,
+  setUsageAnalytics,
+} from "@/lib/analyticsProvider";
+import { usageAnalyticsOnThisDevice } from "@/lib/usageAnalytics";
 import {
   buildOnboardingPlan,
   onboardingActivity,
@@ -155,6 +163,10 @@ import { normaliseInviteCode } from "@/lib/inviteCode";
 import { useInviteCodeInput } from "@/hooks/usePendingInvite";
 import { raceLegTrimCut } from "@/features/program/programEngine";
 import { legTrimEffect } from "@/lib/legTrimEffect";
+import UsualDaysQuestion, {
+  type UsualDays,
+} from "@/components/onboarding/UsualDaysQuestion";
+import { fewestDaysFor } from "@/lib/scheduleUtils";
 import {
   clearPendingInvite,
   pendingInviteUnchanged,
@@ -210,10 +222,7 @@ const STEP_META = [
     "What would you like to work towards?",
     "Choose the focus for your training plan.",
   ],
-  [
-    "Find your starting rhythm",
-    "Choose the training you want in your week. You can change this later.",
-  ],
+  ["Find your starting rhythm", "Choose the training you want in your week."],
   [LIFT_KIT_QUESTION.title, LIFT_KIT_QUESTION.hint],
   ["How does running fit in?", "Keep runs flexible, or work towards a race."],
   [LIFT_LIMITS_QUESTION.title, LIFT_LIMITS_QUESTION.hint],
@@ -222,10 +231,7 @@ const STEP_META = [
     "These set your nutrition targets and your initial loads.",
   ],
   ["Review your plan", "Check your answers before creating your plan."],
-  [
-    "Your plan",
-    "Your first week, built from your answers. Change anything before you start.",
-  ],
+  ["Your plan", "Your first week, built from your answers."],
   [HEALTH_CONSENT_COPY.title, HEALTH_CONSENT_COPY.stored],
 ];
 const GOALS = [
@@ -448,6 +454,11 @@ export default function Onboarding() {
   const [raceLegTrim, setRaceLegTrim] = useState<boolean | undefined>(
     draft?.raceLegTrim
   );
+  // Eng1 call 2: the days that usually suit them; null is "Lay it out for
+  // me", the default week.
+  const [trainingDays, setTrainingDays] = useState<UsualDays>(
+    draft?.trainingDays?.length ? draft.trainingDays : null
+  );
   // Until the person picks one, the draft week is a beginner's: an unknown
   // level is a beginner's everywhere (Lift4 (5)).
   const [experience, setExperience] = useState<OnboardingDraft["experience"]>(
@@ -633,6 +644,7 @@ export default function Onboarding() {
       pullUpBar,
       smallPlates,
       raceLegTrim,
+      ...(trainingDays ? { trainingDays } : {}),
       recentRaceDistance,
       recentRaceMinutes,
       recentRaceSeconds,
@@ -681,6 +693,7 @@ export default function Onboarding() {
       pullUpBar,
       smallPlates,
       raceLegTrim,
+      trainingDays,
       recentRaceDistance,
       recentRaceMinutes,
       recentRaceSeconds,
@@ -697,11 +710,28 @@ export default function Onboarding() {
     if (user) saveOnboardingDraft(user.uid, answers);
     else saveSignedOutDraft(answers);
   }, [user, saving, answers]);
-  // The first time this phone opens setup (A6's first-run events).
-  const signedIn = !!user;
+  /* Google Analytics hears nothing before the agreement, whose line says
+     what it counts and how to turn it off: from its showing on, or from a
+     draft that already carries the agreement, it may run. */
+  const agreementShown = step === HEALTH_CONSENT_STEP || healthConsentGiven;
+  /* The line's Turn off: this device stops at once, and the choice goes to
+     the account with the plan (`completeOnboarding`), unless the account
+     has one already. */
+  const [analyticsOff, setAnalyticsOff] = useState(
+    () => !usageAnalyticsOnThisDevice()
+  );
+  const turnOffAnalytics = () => {
+    setUsageAnalytics(false);
+    setAnalyticsOff(true);
+  };
   useEffect(() => {
-    trackSetupStarted(signedIn);
-  }, [signedIn]);
+    if (agreementShown) noteAnalyticsNoticeShown();
+  }, [agreementShown]);
+  // Setup opened (A6's first-run events): counted on Tropos's server,
+  // never sent to Google, once a launch.
+  useEffect(() => {
+    trackSetupStarted();
+  }, []);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -880,6 +910,7 @@ export default function Onboarding() {
           ...(takesPullUpBar(equipment) ? { pullUpBar } : {}),
           smallPlates: takesSmallPlates(equipment) && smallPlates,
           raceLegTrim,
+          ...(trainingDays ? { trainingDays } : {}),
           weightDisplayUnit,
         },
         goalPlan.fitnessGoal,
@@ -911,6 +942,7 @@ export default function Onboarding() {
       pullUpBar,
       smallPlates,
       raceLegTrim,
+      trainingDays,
       weightDisplayUnit,
       goalPlan.fitnessGoal,
       currentDate,
@@ -986,20 +1018,17 @@ export default function Onboarding() {
       : displayNameValidation.message;
   /* A race with no date is not a race plan. Run9a lands a persisted
      race_prep with no usable date on the freeform substrate rather than
-     leaving a dangling raceGoal — correct, and it stays as the backstop for
-     resumed drafts and dates that expire. But as the FIRST answer it meant
-     the segmented control read "Race prep" while the plan being built was
-     free running, with a muted line under the date field carrying the whole
-     difference. Requiring the date here means onboarding never creates the
-     state Run9a exists to absorb: pick a race and say when, or pick free
-     running. */
+     leaving a dangling raceGoal. Eng1 call 18 (owner, 28 November 2026):
+     that substrate holds the race distance's plan with no race date
+     (`rollingGoalForRace`) until a date is set, so a race picked with no
+     date is a plan, said as one under the date field, and the step goes
+     on. A date in the past still holds it. */
   const validRun =
     runConfirmed &&
     !(
       runFrequency !== "none" &&
       runMode === "race_prep" &&
       (racePreview.status === "invalid" ||
-        racePreview.status === "empty" ||
         raceEntry === undefined ||
         raceClimbM === null)
     ) &&
@@ -1023,11 +1052,17 @@ export default function Onboarding() {
     healthConsentGiven &&
     (!hasLifting || injuries.length > 0) &&
     validBody;
+  // Eng1 call 2: the usual days are asked on the week's last screen (the
+  // running one, or a lifter's days), and picked days must hold the week.
+  const usualDaysOnRunStep = trainingActivity !== "lifting";
+  const fewestDays = fewestDaysFor(hasLifting ? daysPerWeek : 0, planRunDays);
+  const usualDaysHold =
+    trainingDays === null || trainingDays.length >= fewestDays;
   const canAdvance = [
     goalConfirmed,
-    true,
+    usualDaysOnRunStep || usualDaysHold,
     equipmentConfirmed && experienceConfirmed,
-    validRun,
+    validRun && (!usualDaysOnRunStep || usualDaysHold),
     injuries.length > 0,
     validBody,
     true,
@@ -1328,6 +1363,11 @@ export default function Onboarding() {
           // Priv1 call 1: the agreement given on its step, which the
           // server dates and stores, and without which it saves nothing.
           healthDataConsent: setupHealthConsent(),
+          // Share usage analytics turned off on this device (the
+          // agreement's Turn off, or before): carried to the account, which
+          // keeps a choice it already has. On is the default and goes
+          // unsent.
+          ...(usageAnalyticsOnThisDevice() ? {} : { usageAnalytics: false }),
           // A yes to both emails the toggle names, with the words it
           // showed. Nothing is sent for a no: absent already means no.
           ...(askEmail && emailOptIn
@@ -1665,7 +1705,7 @@ export default function Onboarding() {
       </header>
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto min-h-0 pt-5 pb-6 space-y-6"
+        className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
         <div
           key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
@@ -1750,11 +1790,7 @@ export default function Onboarding() {
                   }
                 />
               ))}
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                {goalConfirmed
-                  ? "This sets your training focus. You can add a goal weight when you get to About you."
-                  : "Choose one to continue. You can revisit it before creating your plan."}
-              </p>
+
               <NewAccountMethodNote
                 method={signInMethodOf(user?.providerData?.[0]?.providerId)}
                 email={user?.email ?? null}
@@ -1792,9 +1828,16 @@ export default function Onboarding() {
               )}
               <p className="text-sm text-muted-foreground">
                 {hasLifting
-                  ? "Choose lift sessions per week and about how long each one is. The draft below updates with your plan."
-                  : "No lifts will be scheduled. Next, choose free running, 30 minutes without stopping, or a race."}
+                  ? "The draft below follows your choices."
+                  : "No lifts will be scheduled."}
               </p>
+              {hasLifting && !usualDaysOnRunStep && (
+                <UsualDaysQuestion
+                  days={trainingDays}
+                  onChange={setTrainingDays}
+                  fewest={fewestDays}
+                />
+              )}
               {hasLifting && (
                 <WeekPreview
                   schedule={plan.weekSchedule}
@@ -1860,7 +1903,7 @@ export default function Onboarding() {
                     ]}
                   />
                   {runMode === "starter" && (
-                    <div className="space-y-4 rounded-2xl bg-card card-shadow p-4">
+                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
                       <p className="text-sm">
                         Run {STARTER_GOAL_NAME} in about nine weeks. It starts
                         with short runs and walks between them, and a week
@@ -1881,7 +1924,7 @@ export default function Onboarding() {
                     </div>
                   )}
                   {runMode === "rolling" && (
-                    <div className="space-y-4 rounded-2xl bg-card card-shadow p-4">
+                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
                       <p className="text-sm">
                         A plan that keeps going, with no race date. Change it or
                         add a race any time.
@@ -1911,7 +1954,7 @@ export default function Onboarding() {
                     </div>
                   )}
                   {runMode === "race_prep" && (
-                    <div className="space-y-4 rounded-2xl bg-card card-shadow p-4">
+                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
                       <label className="block text-sm">
                         Runs per week ·{" "}
                         <span className="font-mono tabular-nums">
@@ -2018,8 +2061,7 @@ export default function Onboarding() {
                       {runningNowFields}
                       {racePreview.status === "empty" ? (
                         <p className="text-sm text-muted-foreground">
-                          Pick your race date, or choose Free running to start
-                          without one.
+                          {undatedRaceLine(raceDistance)}
                         </p>
                       ) : (
                         <div
@@ -2054,34 +2096,38 @@ export default function Onboarding() {
                         </p>
                       )}
                       {/* Only where a yes changes something: a plan whose
-                          leg lifts have two sets each loses none. */}
-                      {hasLifting && legTrimCut > 0 && (
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm text-foreground">
-                              Lighten leg sessions while your runs build
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
-                            </p>
+                          leg lifts have two sets each loses none, and a
+                          race with no date has no race plan to lighten
+                          them in (Eng1 call 18). On for everyone with a
+                          race (Eng1 call 4): the switch is there to turn
+                          it off. */}
+                      {hasLifting &&
+                        legTrimCut > 0 &&
+                        racePreview.status !== "empty" && (
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-sm text-foreground">
+                                Lighten leg sessions while your runs build
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
+                              </p>
+                            </div>
+                            <Toggle
+                              checked={raceLegTrim ?? true}
+                              label="Lighten leg sessions while your runs build"
+                              className="ml-3"
+                              onChange={() =>
+                                setRaceLegTrim(!(raceLegTrim ?? true))
+                              }
+                            />
                           </div>
-                          <Toggle
-                            checked={raceLegTrim ?? primaryGoal === "running"}
-                            label="Lighten leg sessions while your runs build"
-                            className="ml-3"
-                            onChange={() =>
-                              setRaceLegTrim(
-                                !(raceLegTrim ?? primaryGoal === "running")
-                              )
-                            }
-                          />
-                        </div>
-                      )}
+                        )}
                     </div>
                   )}
                   {askRecentRace && (
                     <section
-                      className="rounded-2xl bg-card card-shadow p-4 space-y-3"
+                      className="rounded-2xl bg-card surface-flat p-4 space-y-3"
                       aria-label="Recent race"
                     >
                       {/* The distance drops under the heading at larger
@@ -2163,6 +2209,13 @@ export default function Onboarding() {
                     </section>
                   )}
                 </div>
+              )}
+              {runConfirmed && (
+                <UsualDaysQuestion
+                  days={trainingDays}
+                  onChange={setTrainingDays}
+                  fewest={fewestDays}
+                />
               )}
               {runConfirmed && (
                 <WeekPreview
@@ -2260,6 +2313,10 @@ export default function Onboarding() {
                 <p className="text-base">{HEALTH_CONSENT_COPY.use}</p>
                 <p className="text-base">{HEALTH_CONSENT_COPY.withdraw}</p>
                 <HealthConsentPolicyLink />
+                <AnalyticsNotice
+                  off={analyticsOff}
+                  onTurnOff={turnOffAnalytics}
+                />
                 {/* No to a question already answered yes takes the yes
                     back: the plan is saved only with an agreement. */}
                 <Button
@@ -2361,8 +2418,9 @@ export default function Onboarding() {
                   your age sets your heart-rate zones. Your year of birth is
                   never shown on your profile. The initial activity estimate
                   uses planned lifting frequency; running is accounted for as
-                  you log it. “Prefer not to say” uses the male calculation.
-                  These are estimates you can adjust in Settings.
+                  you log it. “Prefer not to say” uses the midpoint of the male
+                  and female calculations. These are estimates you can adjust in
+                  Settings.
                 </p>
               </details>
               <div className="space-y-3">
@@ -2471,7 +2529,7 @@ export default function Onboarding() {
             <div className="space-y-5">
               {runningFirst ? (
                 <section
-                  className="rounded-2xl bg-card card-shadow p-5 space-y-3"
+                  className="rounded-2xl bg-card surface-flat p-4 space-y-3"
                   aria-label="First run preview"
                 >
                   <SectionLabel className="text-running-strong">
@@ -2522,13 +2580,12 @@ export default function Onboarding() {
                 (profile?.runTimeLimits?.sessionMinutes ||
                   profile?.runTimeLimits?.longRunMinutes) && (
                   <p className="text-sm text-muted-foreground">
-                    This plan uses your saved running time limits. You can
-                    change them in Run plan settings.
+                    This plan uses your saved running time limits.
                   </p>
                 )}
 
               {validBody && <DailyTarget {...dailyTarget} />}
-              <details className="rounded-2xl bg-card card-shadow px-4">
+              <details className="rounded-2xl bg-card surface-flat px-4">
                 <summary className="min-h-11 py-3 cursor-pointer text-base font-semibold">
                   Your answers
                 </summary>
@@ -2635,8 +2692,7 @@ export default function Onboarding() {
                   id="onboarding-name-note"
                   className="text-sm text-muted-foreground"
                 >
-                  Other people can see this name on your profile. You can change
-                  it later.
+                  Other people see this name on your profile.
                 </p>
                 {nameMessage && (
                   <p
@@ -2655,7 +2711,7 @@ export default function Onboarding() {
                 disabled={saving}
               />
               {askEmail && (
-                <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-card card-shadow p-4">
+                <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-card surface-flat p-4">
                   <div className="min-w-0 flex-1 basis-40 space-y-1">
                     {/* At 200% text on a 320 px screen the switch drops
                         under the words rather than squeezing them until a
@@ -2675,6 +2731,9 @@ export default function Onboarding() {
                   />
                 </div>
               )}
+              {/* The last thing read before Start my plan, for runners
+                  too, who never see the limitation step's copy. */}
+              <ExerciseWarning />
               {!answersValid && (
                 <p role="alert" className="text-sm text-destructive-strong">
                   Check the answers above before creating your plan.
@@ -2712,11 +2771,9 @@ export default function Onboarding() {
       ) : (
         !declinedHere && (
           <footer className="@container shrink-0 border-t border-border pt-4 space-y-2">
-            {step === 7 && (
+            {step === 7 && !user && (
               <p className="text-sm text-muted-foreground">
-                {user
-                  ? "Today shows your plan and what to do next. Start when you’re ready."
-                  : "Next, save your plan to an account."}
+                Next, save your plan to an account.
               </p>
             )}
             <div className="flex gap-3 @max-[15em]:flex-col-reverse">

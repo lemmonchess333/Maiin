@@ -111,9 +111,15 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "swaps-squat-today": ["stall:leg-press"],
   "replaces-row": ["acsm-heavy:seated-row", "stall:db-curl"],
   "lighter-after-misses": ["misses:bench-press", "stall:barbell-row"],
+  /* Eng1 call 9 moved these both ways, as build-plan defect 7's trial
+     found: the deadlift and squat stalls go; bench, Romanian deadlift and
+     seated calf raise stalls come, and two demanding runs fall back to
+     back (`back-to-back`) on the order the sized days take. */
   "hybrid-lighter-week": [
-    "lift:stall:deadlift",
-    "lift:stall:squat",
+    "back-to-back",
+    "lift:stall:bench-press",
+    "lift:stall:romanian-deadlift",
+    "lift:stall:seated-calf-raise",
     "spike",
     "volume-jump",
   ],

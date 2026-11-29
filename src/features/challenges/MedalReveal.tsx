@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -35,8 +35,8 @@ const MEDAL_H = Math.round((MEDAL_W * 4) / 3);
 
 /**
  * A medal's reveal (Soc15): the loud register DESIGN_GUIDE §14l allows
- * Social and rewards. A full screen on the dark stage, with the tier's
- * light behind it, opening as a new badge does (owner, 3 November 2026):
+ * Social and rewards. A full screen on the flat dark stage, with no light
+ * behind the medal (DESIGN_GUIDE §14o), opening as a new badge does (owner, 3 November 2026):
  * on the badges' sealed capsule in the medal's tier, which the person
  * taps open (SealStage and useSealBreak, the badge's own ceremony, so the
  * taps, sounds, haptics and confetti are the same). The medal is what is
@@ -126,7 +126,7 @@ export default function MedalReveal({
   }, [medal, sharing]);
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -137,18 +137,10 @@ export default function MedalReveal({
       // badge's: the moment cannot be skipped by tapping beside it.
       onClick={revealed ? undefined : seal.tap}
     >
-      {/* The tier's light behind the seal, and behind the medal after it. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background: `radial-gradient(circle at 50% 34%, ${tier}59, transparent 62%)`,
-        }}
-      />
       {/* Its rays, blooming in on the break. */}
       <AnimatePresence>
         {revealed && (
-          <motion.div
+          <m.div
             key="rays"
             aria-hidden="true"
             className="pointer-events-none fixed left-1/2 top-[34%] size-[560px] -ml-[280px] -mt-[280px]"
@@ -180,14 +172,14 @@ export default function MedalReveal({
         aria-labelledby={revealed ? titleId : undefined}
         className="relative mx-auto flex min-h-full w-full max-w-sm flex-col items-center justify-center gap-4 px-4 pt-[calc(var(--safe-top)+24px)] pb-[calc(env(safe-area-inset-bottom)+24px)] text-center"
       >
-        <motion.p
+        <m.p
           className="text-small font-semibold text-stage-muted"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: reduce ? 0 : 0.15 }}
         >
           New medal
-        </motion.p>
+        </m.p>
 
         <SealStage
           seal={seal}
@@ -213,7 +205,7 @@ export default function MedalReveal({
             className="w-full space-y-4"
             style={{ visibility: revealed ? "visible" : "hidden" }}
           >
-            <motion.div
+            <m.div
               className="w-full min-w-0 space-y-1"
               initial={{ opacity: 0 }}
               animate={{ opacity: revealed ? 1 : 0 }}
@@ -242,9 +234,9 @@ export default function MedalReveal({
                   ? ` · Still running. ${medalEndsLine(medal)}`
                   : ""}
               </p>
-            </motion.div>
+            </m.div>
 
-            <motion.div
+            <m.div
               className="w-full space-y-2 pt-2"
               initial={{ opacity: 0 }}
               animate={{ opacity: revealed ? 1 : 0 }}
@@ -269,7 +261,7 @@ export default function MedalReveal({
               >
                 Done
               </Button>
-            </motion.div>
+            </m.div>
           </div>
         </div>
       </div>
@@ -280,6 +272,6 @@ export default function MedalReveal({
         liftUnit={liftUnit}
         distanceUnit={distanceUnit}
       />
-    </motion.div>
+    </m.div>
   );
 }

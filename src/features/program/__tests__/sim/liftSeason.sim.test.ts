@@ -104,6 +104,10 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
     "stall:goblet-squat",
   ],
   "off-sick": ["misses:overhead-press", "stall:db-curl"],
+  /* Eng1 call 9: the order is chosen once each day is sized, among the
+     builders' rotations, and this season's overhead press now misses (as
+     build-plan defect 7's trial found). */
+  "advanced-man": ["misses:overhead-press"],
   "over-55": [
     "misses:bench-press",
     "misses:deadlift",

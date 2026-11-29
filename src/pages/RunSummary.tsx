@@ -32,6 +32,7 @@ import { resolveRunPlan } from "../lib/runPlanResolver";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import { useAuth } from "../lib/auth";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import { logger } from "../lib/logger";
 import { appErrorMessage } from "@/lib/callableErrors";
 import { detectBestEfforts, toGPX, estimateRunCalories } from "../lib/gps";
@@ -39,6 +40,7 @@ import { postedActivityId, type SessionShareAction } from "../lib/sessionPost";
 import type { GPSPoint, Split } from "../lib/gps";
 import type { RunConfig } from "../components/run/RunSetupModal";
 import RunMap from "../components/run/RunMapLazy";
+import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
 import { IconButton } from "@/components/ui/IconButton";
 import {
@@ -53,7 +55,9 @@ import { formatClock } from "@/utils/formatters";
 import SegmentedControl from "../components/ui/SegmentedControl";
 import SplitsTable from "../components/run/SplitsTable";
 import BestEffortsCard from "../components/run/BestEffortsCard";
-import TopThreeCard from "../components/run/TopThreeCard";
+import RunResultsCard from "../components/run/RunResultsCard";
+import { useRunSegmentEfforts } from "@/hooks/useRunSegmentEfforts";
+import { FINISH_SEGMENT_WAIT_MS, segmentPlacings } from "@/lib/segments";
 import {
   runPlacings,
   type PlacedRun,
@@ -85,6 +89,7 @@ import { RUN_TEMPLATES } from "../lib/workoutTemplates";
 import { plannedRunVerdict, workPaceSeconds } from "../lib/plannedRunVerdict";
 import { pinnedWorkPace } from "../lib/runSegments";
 import type { WorkPortion } from "../hooks/useSessionPlayer";
+import type { RunLapSplit } from "@/lib/runLaps";
 import { paceMinSec, distanceLabel2, distanceValue } from "../lib/runLabels";
 import { splitsForDisplay } from "../lib/gps";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -141,14 +146,15 @@ import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
 import {
   clearHeartRateSession,
+  getHeartRateSession,
   getRecoveredHeartRateSession,
 } from "@/lib/heartRateSession";
 import {
   heartRateCoverageBand,
-  maxHrFromAge,
   summarizeHeartRate,
+  type HeartRateSample,
 } from "@/lib/hrZones";
-import { profileAge } from "@/lib/age";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import { queueHealthWorkoutExport } from "@/lib/healthWorkoutExport";
 import { clearWatchRunSession } from "@/lib/watchRunBridge";
 import { queueWatchRunSyncStatus } from "@/lib/watchRunSyncStatus";
@@ -159,7 +165,7 @@ import {
   WifiOff,
   CheckCircle,
   Trophy,
-  ChevronLeft,
+  ArrowLeft,
   AlertCircle,
   Pencil,
   Share,
@@ -322,7 +328,7 @@ function InvalidRunReview({
   return (
     <div className="mx-4 mt-3 mb-6 p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
       {/* Announce the saved heading without repeating the pre-save warning. */}
-      <div className="space-y-1.5" aria-live="polite">
+      <div className="space-y-2" aria-live="polite">
         <p className="text-base font-semibold text-foreground">{heading}</p>
         {bodyCopy && (
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -343,7 +349,7 @@ function InvalidRunReview({
             <p className="text-xs text-muted-foreground text-center">
               {isOnline
                 ? "Saved on this phone · waiting to sync."
-                : "Saved locally — will sync when online."}
+                : "Saved on this phone. Syncs when you’re back online."}
             </p>
           )}
           <button
@@ -426,6 +432,8 @@ interface RunData {
   /** The time and distance in the session's work segments
    *  (`useSessionPlayer`), null for a run with none. */
   workPortion?: WorkPortion | null;
+  /** Per-interval or manual lap splits captured during the run. */
+  lapSplits?: RunLapSplit[];
 }
 
 export default function RunSummary() {
@@ -458,9 +466,12 @@ export default function RunSummary() {
       : (routeState ?? recoveredState);
   const [heartRatePreview, setHeartRatePreview] =
     useState<ReturnType<typeof summarizeHeartRate>>(null);
-  // The age the zones' estimate reads: from the year of birth, else an
-  // older account's age (App1, Q57).
-  const ageYears = profileAge(profile);
+  // The max the zones are drawn on: measured, else the age estimate
+  // (`profileMaxHr`, the one reading every zone in the app uses).
+  const { maxHr: profileMax } = profileMaxHr(profile);
+  // In-memory only (cleared automatically on unmount) so Export GPX can still
+  // emit Garmin gpxtpx:hr extensions after Save clears the session store.
+  const capturedHeartRateSamplesRef = useRef<HeartRateSample[]>([]);
   useEffect(() => {
     // Any run with a session: the Watch reads outdoor runs, and a paired
     // Bluetooth sensor any run, the treadmill's too. With no readings the
@@ -469,18 +480,31 @@ export default function RunSummary() {
       return;
     let active = true;
     void getRecoveredHeartRateSession(user.uid, state.identity.sessionId)
-      .then(({ samples, activeIntervals }) => {
+      .then(async ({ samples, activeIntervals }) => {
         if (!active) return;
-        const measuredMax = profile?.maxHeartRate ?? 0;
-        const maxHr =
-          measuredMax > 0 ? measuredMax : maxHrFromAge(ageYears ?? 0);
+        if (samples.length > 0) capturedHeartRateSamplesRef.current = samples;
+        const maxHr = profileMax;
         const summary = summarizeHeartRate(
           samples,
           activeIntervals,
           maxHr,
           state.elapsed
         );
-        if (summary) setHeartRatePreview(summary);
+        if (summary) {
+          const { computeAerobicDecoupling } =
+            await import("@/lib/aerobicDecoupling");
+          if (!active) return;
+          const decoupling = computeAerobicDecoupling({
+            samples,
+            activeIntervals,
+            points: state.points ?? [],
+            plan: state.runConfig,
+            movingSecondsOverride: state.elapsed,
+          });
+          setHeartRatePreview(
+            decoupling ? { ...summary, decoupling } : summary
+          );
+        }
       })
       .catch((error) =>
         logger.warn("[RunSummary] Heart rate unavailable", error)
@@ -492,8 +516,9 @@ export default function RunSummary() {
     user?.uid,
     state?.identity,
     state?.elapsed,
-    profile?.maxHeartRate,
-    ageYears,
+    state?.points,
+    state?.runConfig,
+    profileMax,
   ]);
   const unit = useDistanceUnit();
   // The basemap follows the theme on screen, not the profile field.
@@ -766,6 +791,33 @@ export default function RunSummary() {
     () => (state ? applyPrivacyZones(state.points, privacyZones) : []),
     [state, privacyZones]
   );
+  /* The run's segment results (Run30 call 1). The server times a saved run
+     on its segments a few seconds after the run reaches it (onRunCreated),
+     so the finish listens for them, from the moment this screen's save is
+     on the server and the phone is online, for FINISH_SEGMENT_WAIT_MS, and
+     shows nothing until they arrive. A run saved offline is listened for
+     once it syncs; a run that never syncs while the screen is open shows
+     none. The first time the conditions hold is kept (React's adjust state
+     during render), so going offline after does not drop rows that came. */
+  const [segmentsFor, setSegmentsFor] = useState<string | null>(null);
+  if (
+    segmentsFor === null &&
+    finishFacts !== null &&
+    savedRunId !== null &&
+    saveStatus === "saved" &&
+    isOnline &&
+    !pendingSync &&
+    (state?.points.length ?? 0) > 1
+  )
+    setSegmentsFor(savedRunId);
+  const segmentEfforts = useRunSegmentEfforts(user?.uid, segmentsFor, {
+    listenMs: FINISH_SEGMENT_WAIT_MS,
+  });
+  const segmentResults = useMemo(
+    () => segmentPlacings(segmentEfforts.rows),
+    [segmentEfforts.rows]
+  );
+
   // Keep the run's clock independently of the coordinates privacy zones cut.
   const startedAt = state?.identity?.startedAt ?? state?.points[0]?.timestamp;
   /* The date the run goes out of the app under (the share card, a GPX's
@@ -1323,16 +1375,31 @@ export default function RunSummary() {
             setSaveStatus("idle");
             return;
           }
-          const measuredMax = profile?.maxHeartRate ?? 0;
-          const maxHr =
-            measuredMax > 0 ? measuredMax : maxHrFromAge(ageYears ?? 0);
-          heartRate = summarizeHeartRate(
+          if (captured.samples.length > 0) {
+            capturedHeartRateSamplesRef.current = captured.samples;
+          }
+          const maxHr = profileMax;
+          const rawHeartRate = summarizeHeartRate(
             captured.samples,
             captured.activeIntervals,
             maxHr,
             elapsed
           );
-          if (heartRate) setHeartRatePreview(heartRate);
+          if (rawHeartRate) {
+            const { computeAerobicDecoupling } =
+              await import("@/lib/aerobicDecoupling");
+            const decoupling = computeAerobicDecoupling({
+              samples: captured.samples,
+              activeIntervals: captured.activeIntervals,
+              points: state.points ?? [],
+              plan: runConfig,
+              movingSecondsOverride: elapsed,
+            });
+            heartRate = decoupling
+              ? { ...rawHeartRate, decoupling }
+              : rawHeartRate;
+            setHeartRatePreview(heartRate);
+          }
         } catch (error) {
           logger.warn("[RunSave] Heart rate unavailable:", error);
         }
@@ -1386,6 +1453,7 @@ export default function RunSummary() {
         invalidReason: invalidReason ?? null,
         routeQuality: state.routeQuality ?? null,
         workPortion: state.workPortion ?? null,
+        lapSplits: state.lapSplits,
         shoeId: effectiveShoeId,
         bestEfforts,
         name: nameToSave,
@@ -1510,7 +1578,7 @@ export default function RunSummary() {
               );
             } else if (alert === "warning") {
               toast.warning(
-                "Your shoes are at 85% of their recommended mileage. Start thinking about a replacement.",
+                "Your shoes are at 85% of their recommended mileage.",
                 { duration: 5000 }
               );
             }
@@ -1617,12 +1685,21 @@ export default function RunSummary() {
       toast.error("Couldn’t check your privacy settings. Try again");
       return;
     }
+    const hrSamples =
+      capturedHeartRateSamplesRef.current.length > 0
+        ? capturedHeartRateSamplesRef.current
+        : user?.uid && state?.identity
+          ? getHeartRateSession(user.uid, state.identity.sessionId).samples
+          : undefined;
     // Track name travels into other apps with the export — a stable
     // "22 Aug 2026", not whatever the device locale renders.
     // The raw fixes, cut by the privacy zones on those coordinates.
     const gpx = toGPX(
       exportTrace(state?.points ?? [], privacyZones),
-      `Tropos Run ${formatDayMonthYear(runDate)}`
+      `Tropos Run ${formatDayMonthYear(runDate)}`,
+      hrSamples && hrSamples.length > 0
+        ? { heartRateSamples: hrSamples }
+        : undefined
     );
     /* The share sheet on the iPhone, where a blob download is dropped
        without a word, and a download on the web; the same handover and
@@ -1717,7 +1794,7 @@ export default function RunSummary() {
           variant="secondary"
           className="bg-background/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background!"
           onClick={() => navigate(-1)}
-          icon={<ChevronLeft className="size-5" aria-hidden="true" />}
+          icon={<ArrowLeft className="size-4" aria-hidden="true" />}
         />
       </div>
 
@@ -1799,7 +1876,7 @@ export default function RunSummary() {
                 }
                 picture={
                   points.length > 1 ? undefined : (
-                    <img
+                    <FinishFigure
                       src={runPoseUrl(
                         runPoseFor(
                           activityType === "tempo" ||
@@ -1809,11 +1886,6 @@ export default function RunSummary() {
                             : undefined
                         )
                       )}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      decoding="async"
-                      className="h-full max-h-80 w-[min(70%,17rem)] object-contain"
                     />
                   )
                 }
@@ -1838,17 +1910,23 @@ export default function RunSummary() {
               splits and climb, and what the runner adds to it. */}
           <div className="h-6" aria-hidden="true" />
 
-          {/* Your top three (Run29): under the reward, the distances this
-              run placed 1st to 3rd at, quiet; a new best is the reward
-              above. Under a reward's sentence it says none of its own. */}
-          {finishFacts && finishFacts.placings.length > 0 && (
-            <div className="mx-4 mb-4">
-              <TopThreeCard
-                placings={finishFacts.placings}
-                rewardAbove={finishLine !== null}
-              />
-            </div>
-          )}
+          {/* Results, as Strava's: under the reward, the distances this
+              run placed 1st to 3rd at (Run29), then its segments that
+              placed (Run30 call 1), which join it when the server has
+              timed them. A new best at a distance is the reward above.
+              Under a reward's sentence it says none of its own. */}
+          {finishFacts &&
+            (finishFacts.placings.length > 0 || segmentResults.length > 0) && (
+              <div className="mx-4 mb-4">
+                <RunResultsCard
+                  placings={finishFacts.placings}
+                  segments={segmentResults}
+                  runId={savedRunId}
+                  unit={unit}
+                  rewardAbove={finishLine !== null}
+                />
+              </div>
+            )}
 
           {/* Offline notice */}
           {!isOnline && !saved && (
@@ -2073,7 +2151,7 @@ export default function RunSummary() {
               under the distance headline at the top of the page. Every
               other run goes from the headline to the stats card. */}
           {primaryStat && (
-            <div className="mx-4 mb-3 p-4 rounded-2xl text-center card-shadow bg-running/8">
+            <div className="mx-4 mb-3 p-4 rounded-2xl text-center surface-flat bg-running/8">
               <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running">
                 {primaryStat.value}
               </p>
@@ -2155,6 +2233,23 @@ export default function RunSummary() {
               </Suspense>
             </OptionalSummaryBoundary>
           </div>
+
+          {/* The league line (Run30 call 2), under the week as on the lift:
+              it lands seconds after the save, so it goes below the run's
+              figures and pushes none of them down, and it reserves no space
+              when it has nothing to say. Mounted before the save, so it
+              reads the group first; drawn only when the saved run raised
+              your place. */}
+          <LeagueRiseLine
+            className="mx-4 mb-4"
+            stage={
+              saveStatus === "idle" && savedRunId === null
+                ? "before"
+                : saved && savedRunId !== null && !pendingSync
+                  ? "onServer"
+                  : "saving"
+            }
+          />
 
           {/* Pace Trend Badge + Run8-Vocab Adherence chip.
               Adherence chip surfaces "Planned" / "Custom" / "Extra"
@@ -2239,12 +2334,13 @@ export default function RunSummary() {
           {/* Splits: one table, lap, pace and climb, with a bar per lap
               for its speed, and the only view of the laps here. A saved
               run shows the same table. */}
-          {displaySplits.length > 0 && (
+          {(displaySplits.length > 0 || (state.lapSplits?.length ?? 0) > 0) && (
             <div className="px-4 mb-4">
               <SplitsTable
                 splits={displaySplits}
                 lapUnit={lapUnit}
                 unit={unit}
+                lapSplits={state.lapSplits}
               />
             </div>
           )}
@@ -2306,7 +2402,7 @@ export default function RunSummary() {
                 and saving without touching it is fine. The notes field
                 below keeps free text but no longer owns "how did it feel". */}
             {!isInvalid && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <SectionHeading size="compact" className="px-1">
                   How did it feel?
                 </SectionHeading>
@@ -2393,7 +2489,7 @@ export default function RunSummary() {
                 if (!template) return null;
                 return (
                   <p className="text-sm text-muted-foreground">
-                    Next run: {runTemplateName(template.name, unit)} —{" "}
+                    Next run: {runTemplateName(template.name, unit)} ·{" "}
                     {new Date(`${next.date}T12:00:00`).toLocaleDateString(
                       "en-GB",
                       { weekday: "long" }
@@ -2494,7 +2590,7 @@ export default function RunSummary() {
                     {pendingSync
                       ? isOnline
                         ? "Saved on this phone · waiting to sync"
-                        : "Saved locally — will sync when online"
+                        : "Saved on this phone. Syncs when you’re back online"
                       : "Run saved"}
                   </p>
                 </>

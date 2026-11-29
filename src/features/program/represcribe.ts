@@ -451,7 +451,9 @@ export function blockConsequence(input: {
     input;
   const weeks = `${durationWeeks} weeks`;
   const trimmed = "starting from the short session";
-  const hold = "Your weights hold steady for the first two weeks.";
+  /* "Easing back in" says what Lighter says: its two-week weight hold went
+     on 28 November 2026 (Eng1 call 8), and easing back is Welcome back's
+     Ease back in, the one way back (Lift4 (11)). */
 
   if (focus !== currentFocus) {
     // Get stronger and Support my running share every target, so a block
@@ -468,23 +470,21 @@ export function blockConsequence(input: {
     // Build muscle → Get stronger, the first two entries in the picker and
     // the likeliest change anyone makes, which lowers every target.
     const loadDrops = targetsRise(currentFocus, focus, experience);
-    const aiming = changes ? " — only what you’re aiming for changes." : ".";
+    const aiming = changes ? ". Only what you’re aiming for changes." : ".";
+    // "Same exercises, same days" is only true at pace `full`. Once the
+    // short session is promoted, the trim drops accessories and cuts sets —
+    // so the lead would promote a trim and the tail deny one, in the same
+    // sentence pair.
     const tail =
-      pace === "easing"
-        ? ` ${hold}`
-        : // "Same exercises, same days" is only true at pace `full`. Once
-          // the short session is promoted, the trim drops accessories and
-          // cuts sets — so the lead would promote a trim and the tail deny
-          // one, in the same sentence pair.
-          pace !== "full"
-          ? loadDrops
-            ? " The weights come down a little to match the new target," +
-              " then climb again."
-            : ` Your weights stay where they are${aiming}`
-          : loadDrops
-            ? " Same exercises, same days — the weights come down a little to" +
-              " match the new target, then climb again."
-            : ` Same exercises, same days, same weights${aiming}`;
+      pace !== "full"
+        ? loadDrops
+          ? " The weights come down a little to match the new target," +
+            " then climb again."
+          : ` Your weights stay where they are${aiming}`
+        : loadDrops
+          ? " Same exercises, same days. The weights come down a little to" +
+            " match the new target, then climb again."
+          : ` Same exercises, same days, same weights${aiming}`;
     return lead + tail;
   }
 
@@ -494,12 +494,9 @@ export function blockConsequence(input: {
     // The focus's name is the person's own goal ("Support my running"),
     // so it goes in whole, as the thing kept, not lowercased into the
     // sentence.
-    return `Nothing about your sessions changes — the block just gives the next ${weeks} a shape and a finish line. Your focus stays ${focusLabel(currentFocus)}.`;
+    return `Nothing about your sessions changes for the next ${weeks}. Your focus stays ${focusLabel(currentFocus)}.`;
   }
-  if (pace === "lighter") {
-    return `Same prescription for ${weeks}, ${trimmed} each time — the full one is always a tap away.`;
-  }
-  return `Same prescription, ${trimmed} each time. ${hold}`;
+  return `Same prescription for ${weeks}, ${trimmed} each time. The full session is a tap away.`;
 }
 
 /**

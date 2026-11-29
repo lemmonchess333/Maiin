@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
 import { startLabel } from "@/features/program/sessionStart";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import WeekPulseCard from "@/components/WeekPulseCard";
+import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import CompletionExtras from "@/components/workout/CompletionExtras";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
@@ -23,12 +24,13 @@ import { liftSessionDay } from "@/lib/liftCompletion";
 import { sessionWork, setsFigure, workFigure } from "@/lib/liftFigures";
 import { ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
+import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
 import {
   finishKicker,
@@ -121,6 +123,8 @@ interface SessionCompleteScreenProps {
   /** The saved workout's id, once saved: a shared card's page goes with
    *  it (Soc17 call 1). */
   savedWorkoutId?: string;
+  /** Optional host-specific post-save slot (e.g. routine template sync). */
+  completionExtras?: ReactNode;
 }
 
 export default function SessionCompleteScreen({
@@ -148,6 +152,7 @@ export default function SessionCompleteScreen({
   moments = null,
   firstOfSport = false,
   savedWorkoutId,
+  completionExtras,
 }: SessionCompleteScreenProps) {
   const today = useLocalDateKey();
   /* The detail being changed: when it started, or its name. */
@@ -362,7 +367,7 @@ export default function SessionCompleteScreen({
     sessionVariant === "easier_today"
       ? "Easier session. Your regular plan stays in place."
       : sessionVariant === "time_budget"
-        ? "Session prepared for your usual time. Your full programme stays in place."
+        ? "Session prepared for your usual time."
         : sessionVariant
           ? `Express ${sessionVariant === "express45" ? "45" : "30"}: the essentials, done.`
           : null;
@@ -380,14 +385,10 @@ export default function SessionCompleteScreen({
         }
       : leadArt;
   const picture = object ? (
-    <img
+    <FinishFigure
       src={formArtCutoutUrl(object.cutout)}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      decoding="async"
-      data-lead-drawing={object.exerciseName}
-      className="exercise-drawing h-full max-h-80 w-[min(70%,17rem)] object-contain"
+      leadDrawing={object.exerciseName}
+      className="exercise-drawing"
     />
   ) : hasMuscleFigure(muscleCategories) ? (
     <MiniMuscleFigure
@@ -407,7 +408,7 @@ export default function SessionCompleteScreen({
     : `${dayLabel} · ${finishKicker(startedAt, endedAt)}`;
 
   return (
-    <motion.div
+    <m.div
       /* No fade under Reduce Motion: the screen is there at once, as every
          entrance inside it already is. */
       initial={reduce ? false : { opacity: 0 }}
@@ -421,7 +422,7 @@ export default function SessionCompleteScreen({
           on a long one. The footer owns the safe area once it shows. */}
       <div
         className={cn(
-          "max-w-md mx-auto px-5 min-h-full flex flex-col",
+          "max-w-md md:max-w-lg mx-auto px-5 min-h-full flex flex-col",
           !saved && "pb-[calc(2rem+var(--safe-bottom))]"
         )}
       >
@@ -465,7 +466,7 @@ export default function SessionCompleteScreen({
               still be changed: when it started, and an empty workout's
               name. */}
           {!saved && (onChangeStart || onRename) && (
-            <Card padded={false} className="divide-y divide-border">
+            <Card padded={false} tone="flat" className="divide-y divide-border">
               {onRename && (
                 <DetailRow
                   label="Name"
@@ -568,7 +569,7 @@ export default function SessionCompleteScreen({
               little large and settling, and their trophy after them
               (Pol1). */}
           {listedBests.length > 0 && (
-            <motion.section
+            <m.section
               aria-labelledby="session-new-bests"
               className="space-y-2 origin-top"
               initial={reduce ? false : { opacity: 0, scale: 0.94 }}
@@ -589,7 +590,11 @@ export default function SessionCompleteScreen({
                   {listedBests.length}
                 </span>
               </SectionHeading>
-              <Card padded={false} className="divide-y divide-border">
+              <Card
+                padded={false}
+                tone="flat"
+                className="divide-y divide-border"
+              >
                 {listedBests.map(({ key, name, exerciseId, result }) => (
                   <div key={key} className="flex items-center gap-3 p-3">
                     <ExerciseThumb exerciseId={exerciseId ?? ""} />
@@ -615,7 +620,7 @@ export default function SessionCompleteScreen({
                         </p>
                       )}
                     </div>
-                    <motion.span
+                    <m.span
                       className="shrink-0"
                       initial={
                         reduce ? false : { opacity: 0, scale: 0.4, rotate: -18 }
@@ -631,11 +636,11 @@ export default function SessionCompleteScreen({
                         className="size-5 text-achievement"
                         aria-hidden="true"
                       />
-                    </motion.span>
+                    </m.span>
                   </div>
                 ))}
               </Card>
-            </motion.section>
+            </m.section>
           )}
 
           {/* The badge this session earned sits with its new bests, the
@@ -669,6 +674,20 @@ export default function SessionCompleteScreen({
           {/* The week the lift counts for: the day it started, which a
               session begun on Sunday night keeps past midnight. */}
           {saved && <WeekPulseCard sessionDay={liftSessionDay(startedAt)} />}
+          {/* The league line (Run30 call 2): mounted from the review, so it
+              reads the group before the save, and drawn only when the
+              saved session raised your place. */}
+          <LeagueRiseLine
+            stage={
+              saved
+                ? saveStatus === "synced"
+                  ? "onServer"
+                  : "saving"
+                : completing || saveStatus !== undefined
+                  ? "saving"
+                  : "before"
+            }
+          />
           {saved && (
             <CompletionExtras share={share} badge={false} kind="lift" />
           )}
@@ -687,7 +706,7 @@ export default function SessionCompleteScreen({
           )}
 
           {hasMuscleFigure(muscleCategories) && (
-            <Card className="@container">
+            <Card tone="flat" className="@container">
               {/* The session's drawing is the first screen's, so the
                   muscles figure stands here, unless it already stands up
                   there. At larger text sizes it goes above the list, so it
@@ -774,6 +793,9 @@ export default function SessionCompleteScreen({
               </div>
             </div>
           </details>
+          {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
+          {saved && completionExtras}
+
           {/* The saved workout, where it can be changed or deleted, and the
               food log for a recovery meal, as after a run (App1 Q30). */}
           {saved && (onViewWorkout || onLogFood) && (
@@ -880,7 +902,7 @@ export default function SessionCompleteScreen({
           />
         </Suspense>
       )}
-    </motion.div>
+    </m.div>
   );
 }
 

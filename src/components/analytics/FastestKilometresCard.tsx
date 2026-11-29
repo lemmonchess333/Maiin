@@ -44,14 +44,17 @@ export default function FastestKilometresCard({
 }) {
   if (rows.length === 0) return null;
   return (
-    <Card as="section" aria-label="Fastest kilometres" className="space-y-3">
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Fastest kilometres"
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-base font-bold text-foreground">
           Fastest kilometres
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Your quickest 1, 5 and 10 km within a run. {subtitle}.
-        </p>
+        <p className="text-sm text-muted-foreground">{subtitle}.</p>
       </div>
       <ul className="-mx-2">
         {rows.map(({ km, inRange, allTime }) => {

@@ -31,7 +31,7 @@ import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { planNewRunnerUntil, profileNewRunnerUntil } from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   isStarterPlanRunning,
@@ -51,7 +51,8 @@ import type {
 } from "./programTypes";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
-import { clampPlanWeek } from "./runPlanTiming";
+import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import {
   generateRacePlanV2,
   runTuningFromProfile,
@@ -459,6 +460,7 @@ export function nextRunWeek(
     const week = regenerateRollingPlan({
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
+      runWalk: runPlan?.runWalk,
       planWeek: (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),
@@ -483,7 +485,7 @@ export function nextRunWeek(
     const recoveryDays = scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart: next.weekStart,
-      newRunnerUntil: profileNewRunnerUntil(profile),
+      newRunnerUntil: planNewRunnerUntil(profile, runPlan),
       race: runPlan.raceGoal,
     });
     return {
@@ -675,6 +677,13 @@ export function rollRunWeeks(
           {
             raceLegTrim: profile.raceLegTrim === true,
             primaryGoal: profile.primaryGoal,
+            weekSchedule: profile.weekSchedule,
+            backToBacks: weekendHoldsBackToBacks(
+              profile.runMode,
+              profile.raceGoal
+            ),
+            // The quality runs the week rolled into holds (Pgm9 STATUS).
+            qualityRunDays: plannedQualityRunDays(runs.runDays),
           }
         );
     advanced.runDays = runs.runDays;
@@ -713,6 +722,8 @@ export function rollLiftWeeks(
     const nextKey = localWeekKey(addLocalDays(parseLocalDate(current), 7));
     rolling = advanceWeek(rolling, profile.experience, nextKey, undefined, {
       primaryGoal: profile.primaryGoal,
+      weekSchedule: profile.weekSchedule,
+      backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
     });
     weeks++;
   }

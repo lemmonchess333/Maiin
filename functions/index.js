@@ -43,6 +43,7 @@ const launchMilestones = require("./lib/launchMilestones");
 const programCommands = require("./lib/programCommands");
 const { reconcileWorkoutMetrics } = require("./lib/workoutCorrections");
 const runRename = require("./lib/runRename");
+const runCorrections = require("./lib/runCorrections");
 const followRemoval = require("./lib/followRemoval");
 const followBackfill = require("./lib/followBackfill");
 const discoveryHidden = require("./lib/discoveryHidden");
@@ -192,6 +193,8 @@ const communityGoal = require("./lib/communityGoal");
 const pulse = require("./lib/pulse");
 // Run26 call 3: segments, their efforts and the boards of who you follow.
 const segments = require("./lib/segments");
+// Run30 call 3: each barbell lift's board of the people you follow.
+const liftBoards = require("./lib/liftBoards");
 const spacePostPhoto = require("./lib/spacePostPhoto");
 // A run post's map images, deleted with the post (Soc15 call 5).
 const routeMapFiles = require("./lib/routeMapFiles");
@@ -772,6 +775,8 @@ function assertDisplayNameAllowed(displayName) {
    older ones included, now takes this journey in the app. */
 const ONE_ACTIVATION_JOURNEY_VERSION = 2;
 
+// Share usage analytics carried from setup (lib/setupAnalyticsChoice.js).
+const setupAnalyticsChoice = require("./lib/setupAnalyticsChoice");
 exports.completeOnboarding = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
@@ -820,6 +825,16 @@ exports.completeOnboarding = functions
         throw new functions.https.HttpsError(
           "invalid-argument",
           emailOptIn.error
+        );
+      }
+      // Share usage analytics turned off in setup, before the account
+      // (the agreement's Turn off), outside profileData as the email
+      // opt-in is (lib/setupAnalyticsChoice.js).
+      const setupAnalytics = setupAnalyticsChoice.readSetupUsageAnalytics(data);
+      if (setupAnalytics.error) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          setupAnalytics.error
         );
       }
       // Every account takes the one first-week journey (App1, whole-app
@@ -1070,6 +1085,14 @@ exports.completeOnboarding = functions
           ONE_ACTIVATION_JOURNEY_VERSION;
         if (onboardingPlatform) {
           nextProfileData.onboardingPlatform = onboardingPlatform;
+        }
+        // The account's own answer, if it has one, stands.
+        const usageAnalytics = setupAnalyticsChoice.usageAnalyticsToWrite(
+          setupAnalytics.answer,
+          existingData
+        );
+        if (usageAnalytics !== undefined) {
+          nextProfileData.usageAnalytics = usageAnalytics;
         }
         if (emailOptIn.optIn) {
           const consent = emailConsent.applyEmailConsent(
@@ -1573,7 +1596,7 @@ const aiConsent = require("./lib/aiConsent");
 const foodPhotoDetail = require("./lib/foodPhotoDetail");
 
 exports.analyzeFood = functions
-  .runWith(DEFAULT_HTTP_CAP)
+  .runWith({ ...DEFAULT_HTTP_CAP, memory: "512MB", timeoutSeconds: 60 })
   .https.onRequest((req, res) => {
     corsForAiEndpoints(req, res, async (corsError) => {
       if (corsError) {
@@ -1758,6 +1781,7 @@ exports.analyzeFood = functions
 
         const response = await fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(45_000),
           headers: {
             Authorization: "Bearer " + accessToken.access_token,
             "Content-Type": "application/json",
@@ -2002,6 +2026,7 @@ exports.analyzeFoodText = functions
         // instruction segment. See lib/foodTextRequest.js.
         const response = await fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(45_000),
           headers: {
             Authorization: "Bearer " + accessToken.access_token,
             "Content-Type": "application/json",
@@ -4648,8 +4673,6 @@ exports.sendTestPush = functions
 // a deliberate NON-mirror of the client's claim-map rule (different question,
 // different data shape); see that module's header.
 const raceDayCompletion = require("./lib/raceDayCompletion");
-const RACE_STRICT_DISTANCE_RATIO_FNS =
-  raceDayCompletion.RACE_STRICT_DISTANCE_RATIO;
 
 // Date helpers — `utcDateString` (YYYY-MM-DD in UTC) and
 // `parseUtcDate` (YYYY-MM-DD → UTC 00:00 Date) live in
@@ -6013,6 +6036,17 @@ exports.onWorkoutCreated = functions
       })
     );
 
+    // Run30 call 3: the workout's heaviest set of each barbell lift, and
+    // the lifter's board entries on those lifts (lib/liftBoards), read
+    // from the workout as it is now, so a retry writes the same.
+    await steps.run("lift boards", () =>
+      liftBoards.syncWorkoutEfforts(db, {
+        uid,
+        workoutId,
+        nowMs: eventTimeMs(context),
+      })
+    );
+
     steps.settle();
 
     // PI1a: skip recompute when the workout falls outside the rolling
@@ -6463,6 +6497,15 @@ exports.onWorkoutUpdated = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Run30 call 3: a workout shared, unshared, corrected or moved to
+    // another day changes its efforts or which of them may be shown, so
+    // they and its board entries are written again from the workout now.
+    if (liftBoards.workoutBoardMayHaveChanged(before, after))
+      await liftBoards.syncWorkoutEfforts(db, {
+        uid,
+        workoutId,
+        nowMs: eventTimeMs(context),
+      });
     if (
       !(after.revision > 0) ||
       (before.revision === after.revision &&
@@ -6530,6 +6573,52 @@ exports.onRunUpdated = functions
         runId,
         nowMs: eventTimeMs(context),
       });
+    // A run whose track changed (a crop on its page) has every credit read
+    // from its distance made to match it (lib/runCorrections), and its
+    // segment efforts matched again from the trace it has now. Each step
+    // reads the current documents and is marker-guarded, so a retry or a
+    // late delivery corrects once; each runs whatever happens to the
+    // others, and a failure fails the event so it is delivered again.
+    const before = change.before.data() || {};
+    if (runCorrections.runTrackMayHaveChanged(before, change.after.data())) {
+      const steps = triggerSteps(`onRunUpdated ${uid}/${runId}`);
+      const fieldValue = admin.firestore.FieldValue;
+      await steps.run("lifetime distance", () =>
+        runCorrections.reconcileRunLifetimeDistance(db, uid, runId, {
+          fallbackApplied: runCorrections.lifetimeMetres(before),
+          fieldValue,
+        })
+      );
+      await steps.run("challenges", () =>
+        runCorrections.reconcileRunChallenges(db, uid, runId, {
+          applyFastestEffort: applyFastestEffortToChallenge,
+          fieldValue,
+        })
+      );
+      await steps.run("community goal", () =>
+        communityGoal.reconcileRunInCommunityGoals(db, {
+          uid,
+          runId,
+          fieldValue,
+        })
+      );
+      await steps.run("segments", async () => {
+        const nowMs = eventTimeMs(context);
+        await segments.removeRunEfforts(db, { uid, runId, nowMs });
+        const current = await change.after.ref.get();
+        if (current.exists)
+          await segments.matchRunToSegments(db, {
+            uid,
+            runId,
+            data: current.data(),
+            nowMs,
+          });
+      });
+      await steps.run("post", () =>
+        runCorrections.syncSharedRunFigures(db, uid, runId, { fieldValue })
+      );
+      steps.settle();
+    }
     return null;
   });
 
@@ -6631,6 +6720,14 @@ exports.onWorkoutDeleted = functions
         kind: "workout",
         sessionId: workoutId,
         fieldValue: admin.firestore.FieldValue,
+        nowMs: eventTimeMs(context),
+      })
+    );
+    // Run30 call 3: its lift efforts, and the boards they were on.
+    await steps.run("lift boards", () =>
+      liftBoards.removeWorkoutEfforts(db, {
+        uid,
+        workoutId,
         nowMs: eventTimeMs(context),
       })
     );
@@ -6933,6 +7030,63 @@ exports.onPrivacyZoneWritten = functions
     )
       return null;
     await segments.refreshAllBoardEntries(db, uid, {
+      nowMs: eventTimeMs(context),
+    });
+    return null;
+  });
+
+// ══════════════════════════════════════════════
+// LIFT BOARDS (Run30 call 3) — lib/liftBoards.js
+// ══════════════════════════════════════════════
+
+/**
+ * getLiftBoard — a barbell lift's board as the caller may see it: the
+ * heaviest shown set of each person they follow who has done it
+ * (lib/liftBoards.js readLiftBoard says what is shown and why). The
+ * caller's own row is the app's, from their own workouts.
+ */
+exports.getLiftBoard = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
+    }
+    const uid = context.auth.uid;
+    const exerciseId = data && data.exerciseId;
+    if (!liftBoards.isBoardLift(exerciseId)) {
+      throw new functions.https.HttpsError("invalid-argument", "Which lift?");
+    }
+    if (await isRateLimited(uid, "liftBoard", 60, 60_000)) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many attempts. Try again in a minute."
+      );
+    }
+    return liftBoards.readLiftBoard(db, { viewerUid: uid, exerciseId });
+  });
+
+/**
+ * A lift post made, deleted or moved between who may see it: the board
+ * entries of the workouts that link to it are recomputed from the current
+ * documents (lib/liftBoards.js). Board reads check the post again, so a
+ * post made private is hidden before this lands. Every other write to a
+ * post (props, a comment count, a photo) returns before reading anything.
+ */
+exports.onLiftPostWritten = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true })
+  .firestore.document("activities/{activityId}")
+  .onWrite(async (change, context) => {
+    if (pastRetryWindow(context)) return null;
+    const before = change.before.exists ? change.before.data() : null;
+    const after = change.after.exists ? change.after.data() : null;
+    if (!liftBoards.postMayMoveBoards(before, after)) return null;
+    // Recomputed from the current documents, and each write reads the
+    // deletion freeze in its transaction, so a retry or an account being
+    // erased writes nothing it should not.
+    await liftBoards.refreshPostEntries(db, {
+      activityId: context.params.activityId,
+      before,
+      after,
       nowMs: eventTimeMs(context),
     });
     return null;
@@ -8567,6 +8721,9 @@ exports.onPublicProfileIdentityChanged = functions
     return null;
   });
 
+// Setup counts: plain daily totals, no identifier (lib/setupCounts.js).
+const setupCounts = require("./lib/setupCounts");
+
 /**
  * A new Auth account (any sign-in: email, Google, Apple). When its email
  * or sign-in id belonged to a restricted account that was deleted within
@@ -8590,6 +8747,21 @@ exports.onAuthUserCreated = functions
       now: Date.now(),
       logger: functions.logger,
     });
+    // The day's count of accounts made (lib/setupCounts.js): no uid, a
+    // number. Last, and never thrown, so a retry of the restriction above
+    // is the only retry, and an account is counted once.
+    try {
+      await setupCounts.addSetupCount({
+        db,
+        FieldValue: admin.firestore.FieldValue,
+        step: "account_created",
+        nowMs: Date.now(),
+      });
+    } catch (err) {
+      functions.logger.warn("onAuthUserCreated.setupCountFailed", {
+        message: String((err && err.message) || err),
+      });
+    }
     return null;
   });
 
@@ -9352,6 +9524,40 @@ exports.setEmailConsent = require("./email/emailConsent").setEmailConsent;
 const updateEmails = require("./updateEmails");
 exports.hourlyEmailSweep = updateEmails.hourlyEmailSweep;
 exports.emailUnsubscribe = updateEmails.emailUnsubscribe;
+
+// ══════════════════════════════════════════════
+// Setup counts (owner, 23 November 2026)
+// ══════════════════════════════════════════════
+//
+// How many times a day the welcome was shown and setup was started, as
+// plain totals with no identifier (lib/setupCounts.js). Anyone may send a
+// step, signed in or not, from the web or the iPhone; the body names the
+// step and nothing else is read. The ten-instance tier and each
+// instance's own allowance bound a flood without asking who sent it.
+const allowSetupCount = setupCounts.stepAllowance();
+exports.countSetupStep = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onRequest((req, res) => {
+    corsForAiEndpoints(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).end();
+        return;
+      }
+      try {
+        await setupCounts.serveSetupCount(req, res, {
+          db: admin.firestore(),
+          FieldValue: admin.firestore.FieldValue,
+          allow: allowSetupCount,
+          now: Date.now,
+        });
+      } catch (err) {
+        functions.logger.warn("countSetupStep.failed", {
+          message: String((err && err.message) || err),
+        });
+        if (!res.headersSent) res.status(204).end();
+      }
+    });
+  });
 
 // ══════════════════════════════════════════════
 // A shared post's public page (App1, Q50 and Q51)

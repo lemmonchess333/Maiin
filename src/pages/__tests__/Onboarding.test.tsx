@@ -31,10 +31,12 @@ import {
   HEALTH_DATA_CONSENT_VERSION,
 } from "@/lib/healthConsent";
 import * as planning from "@/lib/onboardingPlan";
+import { USUAL_DAYS_COPY } from "@/lib/usualDaysCopy";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/profanityFilter";
 import { track } from "@/lib/lifecycleAnalytics";
 import { loadWordFilter } from "@/lib/wordFilter";
+import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
@@ -52,6 +54,13 @@ const { complete, refresh, signOut } = vi.hoisted(() => ({
   refresh: vi.fn().mockResolvedValue(undefined),
   signOut: vi.fn().mockResolvedValue(undefined),
 }));
+import { noteAnalyticsNoticeShown } from "@/lib/analyticsProvider";
+import {
+  USAGE_ANALYTICS_NOTICE,
+  USAGE_ANALYTICS_OFF_NOTICE,
+  USAGE_ANALYTICS_TURN_OFF,
+  usageAnalyticsOnThisDevice,
+} from "@/lib/usageAnalytics";
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: "setup-test", email: "test@example.com" },
@@ -66,6 +75,10 @@ vi.mock("@/lib/firestoreWrite", () => ({
   setDocGuarded: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/lifecycleAnalytics", () => ({ track: vi.fn() }));
+vi.mock("@/lib/analyticsProvider", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analyticsProvider")>()),
+  noteAnalyticsNoticeShown: vi.fn(),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 /* A race date about seven months ahead, from the clock: a literal here
@@ -177,10 +190,8 @@ describe("onboarding chapters and commit", () => {
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
     open();
     expect(
-      screen.getByText(
-        "Today shows your plan and what to do next. Start when you’re ready."
-      )
-    ).toBeInTheDocument();
+      screen.queryByText("Next, save your plan to an account.")
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit lift sessions" }));
     fireEvent.click(screen.getByRole("radio", { name: "5" }));
     fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
@@ -394,7 +405,7 @@ describe("what do you have? (Lift4 (11))", () => {
   });
 });
 
-describe("the legs while the runs build (Lift4 (10))", () => {
+describe("the legs while the runs build (Eng1 call 4, replacing Lift4 (10)'s default)", () => {
   const legTrim = () =>
     screen.queryByRole("switch", {
       name: "Lighten leg sessions while your runs build",
@@ -407,24 +418,24 @@ describe("the legs while the runs build (Lift4 (10))", () => {
       ...over,
     });
 
-  it("asks with a race, no unless running comes first, and the plan keeps the answer", () => {
+  it("starts at yes for everyone with a race, and turning it off is kept", () => {
     withRace();
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
-    expect(legTrim()).toHaveAttribute("aria-checked", "false");
-    expect(builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim).toBe(
-      false
-    );
-    fireEvent.click(legTrim()!);
     expect(legTrim()).toHaveAttribute("aria-checked", "true");
-    expect(builder.mock.calls.at(-1)![0].raceLegTrim).toBe(true);
     expect(builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim).toBe(
       true
     );
+    fireEvent.click(legTrim()!);
+    expect(legTrim()).toHaveAttribute("aria-checked", "false");
+    expect(builder.mock.calls.at(-1)![0].raceLegTrim).toBe(false);
+    expect(builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim).toBe(
+      false
+    );
   });
 
-  it("starts at yes for Support my running", () => {
+  it("starts at yes for Support my running too", () => {
     withRace({ primaryGoal: "running" });
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
     open();
@@ -444,6 +455,66 @@ describe("the legs while the runs build (Lift4 (10))", () => {
     expect(
       builder.mock.results.at(-1)!.value.profileUpdates.raceLegTrim
     ).toBeUndefined();
+  });
+});
+
+/* Eng1 call 2: setup asks the days that usually suit them on one screen,
+   the week's last ("Lay it out for me" the default). */
+describe("the days that suit them", () => {
+  const usual = () =>
+    screen.getByRole("radiogroup", { name: USUAL_DAYS_COPY.title });
+  const active = (schedule: { day: number; type: string }[]) =>
+    schedule.filter((d) => d.type !== "rest").map((d) => d.day);
+
+  it("starts at 'Lay it out for me', and picked days lay the week once they hold it", () => {
+    saveOnboardingDraft("setup-test", draft);
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    expect(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.layItOut })
+    ).toHaveAttribute("aria-checked", "true");
+    const laidOut = builder.mock.results.at(-1)!.value.weekSchedule;
+    fireEvent.click(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.pick })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Wed" }));
+    // Three lifts and three runs need three days: until then the week
+    // stays as laid out, and the step waits.
+    expect(screen.getByText(USUAL_DAYS_COPY.fewest(3))).toBeInTheDocument();
+    expect(builder.mock.results.at(-1)!.value.weekSchedule).toEqual(laidOut);
+    expect(
+      screen.getByRole("button", { name: "Back to review" })
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Fri" }));
+    expect(builder.mock.calls.at(-1)![0].trainingDays).toEqual([1, 3, 5]);
+    expect(active(builder.mock.results.at(-1)!.value.weekSchedule)).toEqual([
+      1, 3, 5,
+    ]);
+    expect(
+      screen.getByRole("button", { name: "Back to review" })
+    ).not.toBeDisabled();
+  });
+
+  it("asks a lifter on the lift sessions screen", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      trainingActivity: "lifting",
+      runFrequency: "none",
+      weeklyRunDays: 0,
+    });
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit lift sessions" }));
+    fireEvent.click(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.pick })
+    );
+    for (const day of ["Tue", "Thu", "Sat"])
+      fireEvent.click(screen.getByRole("button", { name: day }));
+    expect(active(builder.mock.results.at(-1)!.value.weekSchedule)).toEqual([
+      2, 4, 6,
+    ]);
   });
 });
 
@@ -494,10 +565,8 @@ describe("activity-relevant setup", () => {
       screen.queryByRole("region", { name: "First lift preview" })
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText(
-        "Today shows your plan and what to do next. Start when you’re ready."
-      )
-    ).toBeInTheDocument();
+      screen.queryByText("Next, save your plan to an account.")
+    ).not.toBeInTheDocument();
     const openWeek = screen.getByRole("region", { name: "Your week shape" });
     expect(openWeek).toHaveTextContent("Free running");
     expect(openWeek).not.toHaveTextContent("0 lifts");
@@ -814,10 +883,11 @@ describe("answers the user has not given", () => {
 });
 
 /* Run9a lands a persisted race_prep with no usable date on the freeform
-   substrate rather than leaving a dangling raceGoal, and that stays. What
-   changed is that onboarding no longer CREATES that state: the control
-   read "Race prep" while the plan being built was free running. */
-describe("a race needs a date", () => {
+   substrate rather than leaving a dangling raceGoal, and that stays. Eng1
+   call 18 (owner, 28 November 2026): the substrate holds the race
+   distance's plan with no race date until a date is set, and setup says
+   so under the date, so a race picked with no date goes on. */
+describe("a race with or without its date", () => {
   const reachRunningPlan = () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
@@ -826,11 +896,29 @@ describe("a race needs a date", () => {
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
   };
 
-  it("holds the step while race prep is chosen with no date", () => {
+  it("holds the step while race prep is chosen and race or on your own isn't", () => {
     reachRunningPlan();
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("goes on with no date, saying the plan it builds until there is one (Eng1 call 18)", () => {
+    reachRunningPlan();
+    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
+    fireEvent.change(screen.getByLabelText("Minutes a week"), {
+      target: { value: "90" },
+    });
+    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+      target: { value: "30" },
+    });
+    expect(
+      screen.getByText(
+        "No date yet? Until you set one, your plan is Build to 10K. Add the date in Run plan when you have it."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
   it("releases it once a date, the race or on your own, and the running it starts from are given", () => {
@@ -903,6 +991,30 @@ describe("a race needs a date", () => {
       targetDate: raceDay,
       entry: "own",
     });
+  });
+
+  it("saves a half with no date as Build to 10K, with no race goal (Eng1 call 18)", async () => {
+    await loadWordFilter();
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      runMode: "race_prep",
+      raceDistance: "half",
+      raceTargetDate: "",
+      raceEntry: "own",
+      runningWeekMinutes: "150",
+      runningLongestMinutes: "60",
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    const { profileData, programState } = complete.mock.calls[0][0];
+    expect(profileData.runMode).toBe("freeform");
+    expect(profileData).not.toHaveProperty("raceGoal");
+    expect(programState.runPlan).toMatchObject({
+      mode: "rolling",
+      rollingGoal: "build_10k",
+    });
+    expect(programState.runDays.length).toBeGreaterThan(0);
   });
 
   // Run26 (2): an ultra with its climb, from a setup's draft to the goal
@@ -1004,12 +1116,10 @@ describe("a race needs a date", () => {
   });
 
   it("releases it by going back to free running", () => {
-    // The other half of the choice, and the one the copy points at.
+    // The other half of the choice.
     reachRunningPlan();
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
-    expect(
-      screen.getByText(/Pick your race date, or choose Free running/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^No date yet\?/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Free running" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
@@ -2234,6 +2344,18 @@ describe("the agreement to store health details", () => {
     fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
   };
 
+  /* Google Analytics hears nothing before this step, whose line says what
+     it counts and how to turn it off (owner, 23 November 2026). */
+  it("carries the analytics line, and lets analytics run only from here", () => {
+    vi.mocked(noteAnalyticsNoticeShown).mockClear();
+    open();
+    expect(noteAnalyticsNoticeShown).not.toHaveBeenCalled();
+    cleanup();
+    toAgreement();
+    expect(screen.getByText(USAGE_ANALYTICS_NOTICE)).toBeInTheDocument();
+    expect(noteAnalyticsNoticeShown).toHaveBeenCalled();
+  });
+
   it("asks before the limitations, in its own words, with its own button", () => {
     toAgreement();
     expect(healthStep()).toHaveFocus();
@@ -2295,6 +2417,45 @@ describe("the agreement to store health details", () => {
     expect(complete.mock.calls[0][0].profileData).not.toHaveProperty(
       "healthDataConsent"
     );
+  });
+
+  /* The line ends in Turn off (owner, 23 November 2026): this phone stops
+     at once, and the plan carries the choice to the account. */
+  it("Turn off stops analytics on this phone, and the plan carries it to the account", async () => {
+    toAgreement();
+    expect(usageAnalyticsOnThisDevice()).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: USAGE_ANALYTICS_TURN_OFF })
+    );
+    expect(usageAnalyticsOnThisDevice()).toBe(false);
+    expect(screen.getByText(USAGE_ANALYTICS_OFF_NOTICE)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: USAGE_ANALYTICS_TURN_OFF })
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    saveOnboardingDraft("setup-test", draft);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(complete.mock.calls[0][0].usageAnalytics).toBe(false);
+    expect(complete.mock.calls[0][0].profileData).not.toHaveProperty(
+      "usageAnalytics"
+    );
+  });
+
+  it("sends no analytics answer with the plan when it was left on", async () => {
+    saveOnboardingDraft("setup-test", draft);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(complete.mock.calls[0][0]).not.toHaveProperty("usageAnalytics");
+  });
+
+  it("says somebody's earlier Turn off on this phone, with Settings as the way back", () => {
+    localStorage.setItem("tropos.usageAnalytics.off", "1");
+    toAgreement();
+    expect(screen.getByText(USAGE_ANALYTICS_OFF_NOTICE)).toBeInTheDocument();
   });
 
   it("says why on Not now, and offers going back, deleting the account and signing out", async () => {
@@ -2482,5 +2643,46 @@ describe("sex is stored only when answered", () => {
         none.targetCalories - (male.targetCalories + female.targetCalories) / 2
       )
     ).toBeLessThanOrEqual(1);
+  });
+});
+
+/* The Terms tell people to "follow the warnings in the app" (the Terms'
+   Health section). Setup shows it twice: under the limitation choices, and
+   on the review, the one screen a runner and a lifter both reach. */
+describe("the exercise warning", () => {
+  const follows = (first: Element, then: Element) =>
+    Boolean(
+      first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
+
+  it("sits under the limitation choices", () => {
+    saveOnboardingDraft("setup-test", { ...draft, step: 4, injuries: [] });
+    open();
+    const warning = screen.getByText(EXERCISE_WARNING);
+    expect(
+      follows(screen.getByRole("button", { name: "Wrist" }), warning)
+    ).toBe(true);
+  });
+
+  it.each([
+    ["a lifter", {}],
+    ["a runner", { primaryGoal: "running", trainingActivity: "running" }],
+  ] as const)("is on the review for %s, before Start my plan", (_, more) => {
+    saveOnboardingDraft("setup-test", { ...draft, step: 7, ...more });
+    open();
+    const warning = screen.getByText(EXERCISE_WARNING);
+    expect(
+      follows(screen.getByLabelText("Your public display name"), warning)
+    ).toBe(true);
+    expect(
+      follows(warning, screen.getByRole("button", { name: "Start my plan" }))
+    ).toBe(true);
+  });
+
+  it("is not on the steps between", () => {
+    saveOnboardingDraft("setup-test", { ...draft, step: 5 });
+    open();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(EXERCISE_WARNING)).not.toBeInTheDocument();
   });
 });

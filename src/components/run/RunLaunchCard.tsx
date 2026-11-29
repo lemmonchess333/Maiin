@@ -72,6 +72,16 @@ interface RunLaunchCardProps {
   /** The work pace as a range, in place of the one pace, once the run is
    *  adjusted for heat. */
   paceRange?: string | null;
+  /** Readiness step-down offer on a hard run (e.g. leg day yesterday, low
+   *  readiness feel, or Apple Health sleep/HR signal): offers a calm one-tap
+   *  swap to an easy run while keeping Start as the primary button. */
+  readiness?: {
+    word: string;
+    line: string | null;
+    swapLabel: string;
+    swapSummary: string;
+    onSwap: () => void;
+  } | null;
 }
 
 /** Compact interval summary, e.g. "5 × 1K" or "6 × 3 min". */
@@ -104,6 +114,7 @@ export default function RunLaunchCard({
   gpsSignal,
   heat = null,
   paceRange = null,
+  readiness = null,
 }: RunLaunchCardProps) {
   const unit = useDistanceUnit();
   const name = runSessionName(workout, racePace, unit);
@@ -134,18 +145,13 @@ export default function RunLaunchCard({
       .replace(/\.0$/, "")} ${distanceUnitLabel(unit)}`;
   const blocks = workout.config.racePaceBlocks;
   const racePaceLine =
-    racePace?.kind === "finish"
-      ? `Last ${compactDistance(racePace.blockKm)} at ${paceMinSec(
+    racePace?.kind === "blocks" && blocks
+      ? /* Run24 (5): the long run's blocks at race pace. */
+        `${blocks.reps} \u00d7 ${compactDistance(blocks.blockKm)} at ${paceMinSec(
           Math.round(racePace.goalPaceS),
           unit
         )} ${paceUnitLabel(unit)}`
-      : racePace?.kind === "blocks" && blocks
-        ? /* Run24 (5): the long run's blocks at race pace. */
-          `${blocks.reps} \u00d7 ${compactDistance(blocks.blockKm)} at ${paceMinSec(
-            Math.round(racePace.goalPaceS),
-            unit
-          )} ${paceUnitLabel(unit)}`
-        : null;
+      : null;
 
   const eyebrow = isExtra
     ? "Extra run"
@@ -184,7 +190,9 @@ export default function RunLaunchCard({
                 {eyebrow}
               </p>
               <div className="flex items-baseline gap-2 flex-wrap">
-                <h1 className="text-2xl font-bold truncate">{name}</h1>
+                <h1 className="text-h1 leading-tight tracking-tight font-extrabold truncate">
+                  {name}
+                </h1>
                 {distanceKm != null && (
                   <span className="text-xl font-bold font-mono tabular-nums text-running">
                     {distanceKm} km
@@ -233,6 +241,27 @@ export default function RunLaunchCard({
             adjust={heat.adjust}
             swap={heat.swap}
           />
+        )}
+
+        {readiness && (
+          <div
+            role="note"
+            aria-label="Readiness"
+            className="rounded-xl bg-muted/40 border border-border/50 px-3.5 py-3 space-y-2"
+          >
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-foreground">
+                {readiness.word}
+                {readiness.line ? ` · ${readiness.line}` : ""}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {readiness.swapSummary}
+              </p>
+            </div>
+            <Button variant="outline" fullWidth onClick={readiness.onSwap}>
+              {readiness.swapLabel}
+            </Button>
+          </div>
         )}
 
         <ShoeSelector selectedShoeId={selectedShoeId} onSelect={onSelectShoe} />

@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import type { EarnedBadge } from "./badges";
 import {
   BADGE_ART,
@@ -52,7 +52,7 @@ export function BadgeEarnedContent({
   const tier = TIER_COLORS[badge.tier];
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -66,14 +66,14 @@ export function BadgeEarnedContent({
       // skip the moment). Post-reveal: a backdrop tap dismisses.
       onClick={revealed ? onDismiss : tapSeal}
     >
-      <motion.div
+      <m.div
         ref={focusTrapRef}
         role={inline ? "region" : "dialog"}
         aria-modal={inline ? undefined : true}
         aria-label={
           revealed
             ? `Badge earned: ${badge.name}`
-            : `New ${badge.tier} badge — tap the seal to break it open`
+            : `New ${badge.tier} badge. Tap the seal to open it`
         }
         initial={{ scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -86,19 +86,10 @@ export function BadgeEarnedContent({
           border: `1.5px solid ${tier}40`,
         }}
       >
-        {/* Tier wash */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-10 pointer-events-none"
-          style={{
-            background: `radial-gradient(circle at 50% 32%, ${tier}, transparent 70%)`,
-          }}
-        />
-
         {/* Rotating light rays — bloom in on reveal, behind the badge. */}
         <AnimatePresence>
           {revealed && (
-            <motion.div
+            <m.div
               key="rays"
               aria-hidden="true"
               className="absolute left-1/2 top-[34%] pointer-events-none"
@@ -141,7 +132,7 @@ export function BadgeEarnedContent({
             Done is disabled, so the focus trap counts only the seal. */}
         <div className="relative w-full space-y-4">
           <SealPrompt seal={seal} className="absolute inset-x-0 top-0" />
-          <motion.div
+          <m.div
             className="relative z-10 space-y-1"
             style={{ visibility: revealed ? "visible" : "hidden" }}
             aria-hidden={!revealed}
@@ -161,9 +152,9 @@ export function BadgeEarnedContent({
                 Come back tomorrow to build your streak.
               </p>
             )}
-          </motion.div>
+          </m.div>
 
-          <motion.button
+          <m.button
             data-motion-driven
             type="button"
             disabled={!revealed}
@@ -180,10 +171,10 @@ export function BadgeEarnedContent({
             className="relative z-10 w-full py-3 rounded-xl text-sm font-semibold transition-colors"
           >
             Nice
-          </motion.button>
+          </m.button>
         </div>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 

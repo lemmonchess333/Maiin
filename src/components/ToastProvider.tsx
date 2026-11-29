@@ -15,7 +15,8 @@ export function ToastProvider() {
            grey line holds AA with no blur at all, over the worst thing
            that can pass behind, with a margin: 94% on light over black
            (4.77:1; at 92% it was 4.56:1, at 90% 4.35:1) and 90% on dark
-           over white (5.28:1; at 85% it was 4.42:1), the fills the
+           over white (6.78:1 since the dark grey rose to 73% on 28 November
+           2026; it was 5.28:1, and 4.42:1 at 85%), the fills the
            workout's docked cards use. On
            dark the edge is the card's lit edge, a hairline of light along
            the top and a faint outline, in place of the grey border. The
@@ -66,7 +67,7 @@ export function ToastProvider() {
         /* A toast with BOTH an action and a cancel ("Retry" + "Log
            manually" on the Food page’s failed-search toast) at phone width:
            the pills are flex-shrink:0 below, so the title collapsed to its
-           min-content — one character per line ("C o u l d n ' t …",
+           min-content, one character per line ("C o u l d n ' t …",
            reproduced at 393px). Let the row wrap so the
            buttons drop beneath the title, and give the content a real share
            of the width; a single short action still fits beside the title. */
@@ -104,7 +105,7 @@ export function ToastProvider() {
         [data-sonner-toast][data-type="error"] [data-icon] svg {
           color: var(--ds-error) !important;
         }
-        /* Title/description hierarchy — sonner’s flat default made the
+        /* Title/description hierarchy: sonner’s flat default made the
            whole toast read as one undifferentiated line. */
         [data-sonner-toast] [data-title] {
           font-weight: 600 !important;
@@ -112,7 +113,7 @@ export function ToastProvider() {
         [data-sonner-toast] [data-description] {
           color: hsl(var(--muted-foreground)) !important;
         }
-        /* Action button — sonner’s default is an unstyled near-black pill
+        /* Action button: sonner’s default is an unstyled near-black pill
            that reads as a third-party artefact (the "Refresh" button on the
            update toast). Restyle to the app’s filled button: the text
            colour filled with the page's colour on it, pill radius,
@@ -166,6 +167,9 @@ export function ToastProvider() {
         toastOptions={{
           style: {
             fontSize: "0.875rem",
+            // sonner sets the system face on its toaster; a toast is in
+            // the text face like everything else (DESIGN_GUIDE §0 rule 4).
+            fontFamily: "var(--font-display)",
           },
         }}
         closeButton

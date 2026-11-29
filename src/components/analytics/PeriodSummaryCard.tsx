@@ -198,9 +198,11 @@ export default function PeriodSummaryCard({
   }
 
   return (
-    <Card as="section" aria-label={title} className="space-y-4">
+    <Card as="section" tone="flat" aria-label={title} className="space-y-4">
       <div>
-        <h2 className="text-base font-bold text-foreground">{title}</h2>
+        {/* h3: the card sits under the overview's "This period" heading
+            (owner, 28 November 2026). */}
+        <h3 className="text-base font-bold text-foreground">{title}</h3>
         {/* The chart's figure against the range before, in a sentence,
             where "Compared with the 30 days before" stood: the sentence
             names the same range, with the number and which way it moved,

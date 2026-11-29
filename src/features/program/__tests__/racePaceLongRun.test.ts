@@ -164,7 +164,7 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
     ).toEqual([]);
   });
 
-  it("stays plain in a week the starting point's climb holds short", () => {
+  it("stays plain where the starting point's climb holds the long run short", () => {
     const out = plan("marathon", 20, 4, {
       runningBaseline: {
         version: 1,
@@ -176,15 +176,45 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
       },
     });
     const held = out.weeks.filter((week) =>
-      week.some((run) => run.trainingBasis)
+      week.some((run) =>
+        run.trainingBasis?.originalTemplateId.startsWith("long_")
+      )
     );
-    // The climb holds this runner's later weeks short, and none of those
-    // holds blocks; the plain plan held two.
+    // The climb holds this runner's later long runs short, and none of
+    // those weeks holds blocks; the plain plan held two.
     expect(held.length).toBeGreaterThan(0);
     for (const week of held)
       expect(week.some((run) => isTwin(run.templateId))).toBe(false);
     expect(twinWeeks(plan("marathon", 20, 4))).toHaveLength(2);
     expect(twinWeeks(out).length).toBeLessThan(2);
+  });
+
+  /* Eng1 call 12: the blocks are the only race pace a long run holds, so a
+     climb that holds an easy run or a session short, with the long run at
+     the plan's own rung, no longer keeps them out: read from every run, a
+     runner with a starting point never ran them. */
+  it("holds them where the climb holds another run short and the long run is the plan's", () => {
+    const out = plan("marathon", 20, 4, {
+      runningBaseline: {
+        version: 1,
+        experience: "regular",
+        weeklyMinutes: 170,
+        longestRunMinutes: 150,
+        confirmedAt: "2026-03-01",
+        source: "self_reported",
+      },
+    });
+    const twins = out.weeks.filter((week) =>
+      week.some((run) => isTwin(run.templateId))
+    );
+    expect(twins.length).toBeGreaterThan(0);
+    // The climb holds the week's other runs short in those weeks.
+    for (const week of twins)
+      expect(week.some((run) => run.trainingBasis)).toBe(true);
+    for (const week of twins)
+      expect(week.some((run) => run.type === "long" && run.trainingBasis)).toBe(
+        false
+      );
   });
 });
 

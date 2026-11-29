@@ -375,6 +375,8 @@ export interface WeekSnapshot {
   workouts: WorkoutDay[];
   /** A lighter week, so the next can't be one too (Lift4 (9)). */
   lighter?: true;
+  weekKey?: string;
+  restedLifts?: number;
 }
 
 /**
@@ -584,10 +586,15 @@ export interface ScheduledRunDay {
 
   /** Explains a shorter generated prescription selected for saved availability. */
   timeLimit?: { minutes: number; originalTemplateId: string };
+  /** A run the plan held short of its own session, which it names: to a
+   *  running starting point confirmed on `confirmedAt` ("experience",
+   *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
+   *  starting point held to the runs done before its week ("runs"), whose
+   *  `confirmedAt` is the day those runs were read. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
-    reason: "experience" | "longest" | "weekly" | "review";
+    reason: "experience" | "longest" | "weekly" | "review" | "runs";
   };
 
   /** Authoritative status enum (v7+). Optional in v1 type because
@@ -655,6 +662,30 @@ export interface RaceBlockInputs {
   /** A beginner's block: the first week that may hold quality, a week key,
    *  once the runs have shown it (`beginnerQualityWeek`). */
   qualityFrom?: string;
+  /** Eng1 call 14: where a new runner's run-walk ladder stands, moved on
+   *  the weeks they do (`advanceRunWalk`). Absent for anyone else. */
+  runWalk?: RunWalkProgress;
+}
+
+/**
+ * Eng1 call 14 (owner, 28 November 2026; Run20 (5) changed): a new
+ * runner's run-walk ladder moves on done weeks in every plan, as the
+ * starter goal's does (`nextStarterStage`): two running days at a stage
+ * move it on, a week short of them repeats it, and the week that makes
+ * three in a row with no run steps it back one. Kept on the plan
+ * (`RaceBlockInputs.runWalk`, `RunPlan.runWalk` for a plan with no race
+ * date), as the day the first weeks end, which a repeated week moves a week
+ * later and a step back two.
+ */
+export interface RunWalkProgress {
+  /** The day the run-walk weeks end, as the weeks done have moved it: the
+   *  first weeks' `newRunnerUntil`. Never before the calendar's. */
+  until: string;
+  /** The first week at the stage the ladder stands at, a week key: its
+   *  running days count towards it while it repeats. */
+  stageStartedWeek: string;
+  /** The first week not yet weighed, a week key: the weeks before it are. */
+  weighedTo: string;
 }
 
 /** The goals a plan with no race date can have (Run24 (3)); its specs and
@@ -686,6 +717,9 @@ export interface RunPlan {
   stageStartedWeek?: string;
   /** Calendar anchor for an intentionally empty race-training week. */
   emptyRunWeekKey?: string;
+  /** Eng1 call 14: a plan with no race date's run-walk ladder, as a race
+   *  block keeps it (`RaceBlockInputs.runWalk`). */
+  runWalk?: RunWalkProgress;
   raceGoal?: {
     distance: string;
     targetDate: string;

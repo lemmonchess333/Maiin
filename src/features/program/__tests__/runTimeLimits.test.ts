@@ -87,6 +87,43 @@ describe("recurring run availability", () => {
     ).toBe(true);
   });
 
+  /* Eng1 call 10 (owner, 28 November 2026): every minutes check sizes a
+     run at the runner's stored pace, confirmed or else the kept recent
+     pace. Measured on main (the engine tree's appendix B): a runner at
+     7:30 /km with no benchmark and a 90-minute long-run limit was given
+     16 km long runs, 120 minutes, the limit read at the template's 5:37. */
+  it("holds a long run to the limit at the runner's own pace, with no benchmark (Eng1 call 10)", () => {
+    const start = "2026-03-09";
+    const easyAt730 = Array.from({ length: 16 }, (_, i) => ({
+      date: localDateString(addLocalDays(parseLocalDate(start), -2 - i * 2)),
+      distance: 6000,
+      duration: 2700,
+    }));
+    const plan = generateRacePlanV2({
+      weekSchedule: generateSchedule(0, 4),
+      raceGoal: {
+        distance: "half",
+        targetDate: localDateString(
+          addLocalDays(parseLocalDate(start), 14 * 7 - 1)
+        ),
+      },
+      currentDate: start,
+      weekStart: start,
+      weeklyRunDays: 4,
+      recentLayoff: "none",
+      recentRuns: easyAt730,
+      runTimeLimits: { sessionMinutes: null, longRunMinutes: 90 },
+    });
+    expect(plan.blockInputs?.runsPaceSPerKm).toBe(450);
+    const longKm = plan.weeks
+      .flat()
+      .filter((run) => run.type === "long")
+      .map((run) => template(run.templateId).config.targetDistanceKm ?? 0);
+    expect(longKm.length).toBeGreaterThan(0);
+    // 90 minutes at 7:30 /km is 12 km: no long run past it.
+    expect(Math.max(...longKm)).toBeLessThanOrEqual(12);
+  });
+
   it("regenerates each future week to exactly the saved capped block, including taper", () => {
     const args = {
       ...input,

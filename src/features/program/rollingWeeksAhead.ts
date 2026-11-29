@@ -48,6 +48,7 @@ import type { RollingGoal } from "./rollingPlan";
 import { rollingRunPlan, rollingWeeksFrom } from "./rollingWeek";
 import { isRollingStepBack, ROLLING_CYCLE_WEEKS } from "./runPlanTiming";
 import { nextRunWeek } from "./weekRollover";
+import { planNewRunnerUntil } from "./newRunner";
 
 /** The coming weeks the outline lists: three of the plan's four-week
  *  cycles. */
@@ -219,6 +220,8 @@ function walkRollingWeeks(
     recentLayoff: input.recentLayoff,
     recentRuns: input.recentRuns ?? null,
     recentRunsAsOf: input.today,
+    // Eng1 call 14: the run-walk ladder as the plan has moved it.
+    newRunnerUntil: planNewRunnerUntil(profile, state.runPlan),
   });
   ahead.forEach((runDays, offset) => {
     weeks.push(

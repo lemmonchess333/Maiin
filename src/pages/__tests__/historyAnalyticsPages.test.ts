@@ -190,13 +190,20 @@ describe("Analytics — links into the pages", () => {
       history.indexOf("</div>", history.indexOf("<AnalyticsBackRow"))
     );
     expect(row).toContain("<TimeRangePills");
-    // The overview's own, indented less deeply than the page row's.
-    expect(
-      conditionBefore(
-        "<TimeRangePills\n                selected={timeRange}",
-        60
+    // The overview's own heads its "This period" section, with the
+    // range's summary under it (owner, 28 November 2026).
+    expect(conditionBefore('<section aria-label="This period"', 60)).toMatch(
+      /view === "overview"/
+    );
+    const period = history.slice(
+      history.indexOf('<section aria-label="This period"'),
+      history.indexOf(
+        "</section>",
+        history.indexOf('<section aria-label="This period"')
       )
-    ).toMatch(/view === "overview"/);
+    );
+    expect(period).toContain("<TimeRangePills");
+    expect(period).toContain("<PeriodSummaryCard");
   });
 });
 

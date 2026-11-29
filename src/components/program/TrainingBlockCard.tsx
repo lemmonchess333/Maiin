@@ -280,14 +280,14 @@ export default function TrainingBlockCard({
     });
     setBusy(false);
     if (!ok) {
-      toast.error("Couldn’t start the block. Nothing changed — try again.");
+      toast.error("Couldn’t start the block. Nothing changed. Try again.");
       return;
     }
     setShowCreate(false);
     haptic("light");
     toast.success(
       focus !== currentFocus
-        ? `${focusLabel(focus)} — ${duration} weeks. Your programme’s updated.`
+        ? `${focusLabel(focus)}, ${duration} weeks. Your programme’s updated.`
         : `${duration} weeks. Your programme’s unchanged.`
     );
   };
@@ -348,14 +348,14 @@ export default function TrainingBlockCard({
           }}
           /* DS3: a plain row on the card surface, no tinted icon tile,
              like the day's exercise list above it. */
-          className="w-full min-h-[44px] p-3 rounded-xl bg-card card-shadow flex items-center gap-3 text-left active:scale-[0.97] transition-transform"
+          className="w-full min-h-[44px] p-3 rounded-xl bg-card surface-flat flex items-center gap-3 text-left active:scale-[0.97] transition-transform"
         >
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-foreground">
               Start a training block
             </p>
             <p className="text-xs text-muted-foreground">
-              Pick what the next few weeks are for. Your programme follows.
+              Pick what the next few weeks are for.
             </p>
           </div>
           <ChevronRight
@@ -377,7 +377,7 @@ export default function TrainingBlockCard({
             if (finished) void openReview(block);
             else setShowDetail(true);
           }}
-          className="w-full min-h-[44px] p-3 rounded-xl bg-card card-shadow flex items-center gap-3 text-left active:scale-[0.97] transition-transform"
+          className="w-full min-h-[44px] p-3 rounded-xl bg-card surface-flat flex items-center gap-3 text-left active:scale-[0.97] transition-transform"
         >
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-foreground">
@@ -389,14 +389,12 @@ export default function TrainingBlockCard({
             </p>
             <p className="text-xs text-muted-foreground">
               {finished
-                ? "Block complete — see what changed."
+                ? "Block complete. See what changed."
                 : !block.owned
                   ? `Block week ${week ?? 1} of ${block.durationWeeks}.`
-                  : block.pace === "easing" && week !== null && week <= 2
-                    ? "Weights holding steady this week. Just show up."
-                    : block.pace !== "full"
-                      ? "Shorter sessions for now."
-                      : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`}
+                  : block.pace !== "full"
+                    ? "Shorter sessions for now."
+                    : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`}
             </p>
           </div>
           <ChevronRight
@@ -680,7 +678,7 @@ export default function TrainingBlockCard({
                 minus sign, and "never a guilt trip" is one of this surface's
                 locked constraints. */}
             {review.anchors.some((a) => a.endE1rm) && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <SectionLabel>Main lifts</SectionLabel>
                 {review.anchors
                   .filter((a) => a.endE1rm)

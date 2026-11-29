@@ -1,7 +1,7 @@
 import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Trophy, X } from "lucide-react";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { THEME } from "@/lib/theme";
@@ -62,13 +62,12 @@ export function ChallengeFinaleCard({
     : -1;
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className="relative rounded-2xl bg-card border overflow-hidden p-4"
       style={{
         borderColor: `${accent}40`,
-        backgroundImage: `radial-gradient(circle at 14% 25%, ${accent}14, transparent 60%)`,
       }}
     >
       <div className="flex items-start gap-3">
@@ -97,8 +96,8 @@ export function ChallengeFinaleCard({
                 You finished with{" "}
                 <span className="font-semibold text-foreground">
                   {TIER_LABELS[tier]}
-                </span>{" "}
-                —{" "}
+                </span>
+                ,{" "}
                 <span className="font-mono tabular-nums">
                   {formatValue(
                     challenge.metric,
@@ -158,6 +157,6 @@ export function ChallengeFinaleCard({
         onClose={() => setMedalOpen(false)}
         trophyCaseHref={selfUid ? "/user/" + selfUid : undefined}
       />
-    </motion.div>
+    </m.div>
   );
 }

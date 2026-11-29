@@ -66,8 +66,8 @@ import {
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
-import { targetZoneForRun, maxHrFromAge, zoneMetaItems } from "@/lib/hrZones";
-import { profileAge } from "@/lib/age";
+import { targetZoneForRun, zoneMetaItems } from "@/lib/hrZones";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import {
   parseLocalDate,
@@ -299,8 +299,7 @@ export default function DayActionContent({
   // (then we just don't show the pill — the pace pill still stands alone).
   const selectedRunHr: string[] = (() => {
     if (!selectedRunTemplate) return [];
-    const maxHr =
-      profile?.maxHeartRate ?? maxHrFromAge(profileAge(profile) ?? 0);
+    const { maxHr } = profileMaxHr(profile);
     const band = targetZoneForRun(
       selectedRunTemplate.type,
       maxHr,
@@ -400,8 +399,8 @@ export default function DayActionContent({
             className="size-3.5 mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          Quality run and a lift share this day — if recovery’s tight, go easier
-          on one of them.
+          A quality run and a lift share this day. If you’re tired, go easier on
+          one.
         </p>
       )}
 
@@ -538,7 +537,7 @@ export default function DayActionContent({
                     ? `${goalDayName(profile?.raceGoal)} · template locked`
                     : run.isStartable
                       ? "Run template"
-                      : `${run.status} — template locked`
+                      : `${run.status} · template locked`
                 }
               >
                 {RUN_TEMPLATES.map((t) => (
@@ -548,12 +547,12 @@ export default function DayActionContent({
                 ))}
               </Select>
               {isRaceTemplate ? (
-                <span className="mt-1 block text-caption text-muted-foreground">
-                  {goalDayName(profile?.raceGoal)} — the template is locked.
+                <span className="mt-1 block text-micro text-muted-foreground">
+                  {goalDayName(profile?.raceGoal)} keeps its template.
                 </span>
               ) : (
                 run.isStartable && (
-                  <span className="mt-1 block text-caption text-muted-foreground">
+                  <span className="mt-1 block text-micro text-muted-foreground">
                     Changes this day only.
                   </span>
                 )
@@ -649,7 +648,7 @@ export default function DayActionContent({
                         }
                         className="w-full py-3 rounded-xl text-sm font-bold bg-destructive/10 text-destructive-strong active:scale-[0.97] transition-transform"
                       >
-                        DNF — Started but didn’t finish
+                        DNF: started but didn’t finish
                       </button>
                       <button
                         type="button"
@@ -661,7 +660,7 @@ export default function DayActionContent({
                         }
                         className="w-full py-3 rounded-xl text-sm font-bold bg-destructive/10 text-destructive-strong active:scale-[0.97] transition-transform"
                       >
-                        DNS — Didn’t start
+                        DNS: didn’t start
                       </button>
                     </>
                   )}
@@ -727,7 +726,7 @@ export default function DayActionContent({
                                   key={opt.dayIndex}
                                   type="button"
                                   disabled={!opt.available || pending}
-                                  aria-label={`${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][opt.dayIndex]}${opt.warning ? " — has a trade-off" : opt.available ? "" : " — unavailable"}`}
+                                  aria-label={`${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][opt.dayIndex]}${opt.warning ? ", has a trade-off" : opt.available ? "" : ", unavailable"}`}
                                   onClick={() =>
                                     void act(() =>
                                       moveRunDay(
