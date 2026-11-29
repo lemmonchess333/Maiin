@@ -240,7 +240,30 @@ describe("the weekly race check from the long runs done", () => {
     ).toBeNull();
   });
 
-  it("leaves a runner with no run in four weeks to the run return", () => {
+  it("reads the longest run of the last 30 days, the window the plan reads it from everywhere (Eng1 call 15)", () => {
+    // A 16 km long run 29 days ago keeps up with the plan's long runs: the
+    // check used to read 28 days, and named 4 km the longest.
+    const withLong = [...noLongRuns, run(-29, 16)];
+    expect(
+      raceLongRunCheck({
+        profile: marathon(7),
+        programState: plan(12),
+        recentRuns: withLong,
+        today: TODAY,
+      })
+    ).toBeNull();
+    // A day further back, it is outside the window.
+    expect(
+      raceLongRunCheck({
+        profile: marathon(7),
+        programState: plan(12),
+        recentRuns: [...noLongRuns, run(-30, 16)],
+        today: TODAY,
+      })
+    ).toMatchObject({ longestKm: 4 });
+  });
+
+  it("leaves a runner with no run in 30 days to the run return", () => {
     expect(
       raceLongRunCheck({
         profile: marathon(7),

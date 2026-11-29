@@ -1418,6 +1418,32 @@ function rampLongTierId(
   return ladder.tiers[held.rungs[week]].id;
 }
 
+/**
+ * The day a week's longest run falls on, for the 30 days its climb reads
+ * the runner's longest recent run from (Eng1 call 15,
+ * `LONGEST_RECENT_RUN_DAYS`): the long run's (or a back-to-back's), else
+ * the week's last run's, else its Monday.
+ */
+function longRunDayOf(
+  week: readonly ScheduledRunDay[],
+  weekKey: string
+): string {
+  const dated = week.filter((row) => !!row.date);
+  const long = dated.find(
+    (row) =>
+      row.type === "long" ||
+      RUN_TEMPLATES.find((t) => t.id === row.templateId)?.config.backToBack
+  );
+  return (
+    long?.date ??
+    dated
+      .map((row) => row.date!)
+      .sort()
+      .at(-1) ??
+    weekKey
+  );
+}
+
 /** Run23's climb for one plan: each ramp's rungs, week by week. */
 type LongRunClimb = Map<string, { rungs: number[]; highest: number }>;
 
@@ -3199,12 +3225,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /* The long-run cap, one rule for the week given and every week shown
      ahead (Pgm9 STATUS, owner): for a runner coming back from a gap, a
      week's long run is no more than 2 km (15 minutes on a time ladder) over
-     the longest run of the 21 days before it, and never under the return's
-     opening rung, so a week before which nothing was run (the first week
-     back after 21 days or more) opens at that rung. Run24 (6)'s rung,
-     counted from what was run (Frandsen 2025's single-run finding, in
-     running-evidence) instead of from where the ladder had reached; the 21
-     days are the layoff's own line.
+     the longest run of the 30 days before it, and never under the return's
+     opening rung, so a long run before which nothing was run in those days
+     (a first week back after a long gap) opens at that rung. Run24 (6)'s
+     rung, counted from what was run (Frandsen 2025's single-run finding, in
+     running-evidence) instead of from where the ladder had reached; the 30
+     days are the evidence's, counted back from the long run's own day
+     (`LONGEST_RECENT_RUN_DAYS`, Eng1 call 15).
 
      A week is read as the rollover will read it on its Monday: the latest
      runs (`RECENT_RUN_SCAN_LIMIT`, as `fetchRecentRunning` reads them), and
@@ -3258,7 +3285,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       .slice(0, RECENT_RUN_SCAN_LIMIT);
   };
   const longRunCapFor = (
-    weekKey: string
+    weekKey: string,
+    /** The long run's day, for the 30 days before it. */
+    longRunOn: string
   ): { km: number; minutes: number } | null => {
     if (!input.recentRuns || weekKey < runsReadWeek) return null;
     // Not coming back by the runs read: running more never makes it so.
@@ -3274,7 +3303,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         layoffFromRuns(read, weekKey) !== "none"
       : returnWeek !== null || input.recentLayoff !== "none";
     if (!returning) return null;
-    const done = longestCompletedRunInWindow(read, weekKey);
+    const done = longestCompletedRunInWindow(read, weekKey, longRunOn);
     return {
       km: Math.max(returnFloorSize, (done?.longestKm ?? 0) + 2),
       minutes: Math.max(returnFloorSize, (done?.longestMinutes ?? 0) + 15),
@@ -3337,7 +3366,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
                 ? recentRunning(
                     input.recentRuns,
                     weekKey,
-                    Math.min(input.weeklyRunDays, availableRunSlots.length)
+                    Math.min(input.weeklyRunDays, availableRunSlots.length),
+                    longRunDayOf(limited, weekKey)
                   )
                 : null,
           })
@@ -3347,8 +3377,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       isCuttingWeek
     );
     // The long-run cap (`longRunCapFor`): one rung over the longest run of
-    // the last 21 days, for a runner coming back from a gap.
-    const recentCap = isCuttingWeek || !weekKey ? null : longRunCapFor(weekKey);
+    // the 30 days before the long run, for a runner coming back from a gap.
+    const recentCap =
+      isCuttingWeek || !weekKey
+        ? null
+        : longRunCapFor(weekKey, longRunDayOf(fitted, weekKey));
     const capped = recentCap
       ? fitted.map((row) => {
           if (
@@ -4208,7 +4241,8 @@ export function generateRollingPlan(
                 ? recentRunning(
                     input.recentRuns,
                     weekKey,
-                    Math.min(input.weeklyRunDays, availableRunSlots.length)
+                    Math.min(input.weeklyRunDays, availableRunSlots.length),
+                    longRunDayOf(limited, weekKey)
                   )
                 : null,
           })

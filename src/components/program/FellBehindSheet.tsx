@@ -278,7 +278,7 @@ export default function FellBehindSheet({
           </SectionLabel>
           <p className="text-base font-semibold text-foreground mt-0.5">
             {checked
-              ? `Your longest run in four weeks: ${checked.longest}`
+              ? `Your longest run in 30 days: ${checked.longest}`
               : ledger
                 ? `${ledger.realRunCount} of ${ledger.weeklyTarget} runs (${Math.round(ledger.completedRatio * 100)}%)`
                 : "It’s been a while between runs"}
