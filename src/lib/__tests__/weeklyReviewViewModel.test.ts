@@ -388,11 +388,14 @@ describe("nutrition (adherence-neutral)", () => {
     });
   });
 
-  it("counts and averages only the days logged in full", () => {
+  /* The count is the days with food logged, as Home's week and the review
+     email count them (owner, 29 November 2026); the average stays over the
+     days logged in full. */
+  it("counts every day with food logged and averages only the days logged in full", () => {
     // Five days at 2,000 and two rest days with one 150 kcal coffee each.
     // Averaged in, the coffees read the week as (5 x 2000 + 2 x 150) / 7 =
-    // 1,471 against a 2,000 target. A day counts from 800 kcal, the adaptive
-    // estimator's floor, and the count is the days the average is over.
+    // 1,471 against a 2,000 target. A day is averaged from 800 kcal, the
+    // adaptive estimator's floor.
     const days = [
       "2026-06-22",
       "2026-06-23",
@@ -410,10 +413,10 @@ describe("nutrition (adherence-neutral)", () => {
         calorieTarget: 2000,
       })
     );
-    expect(r?.nutrition).toMatchObject({ daysLogged: 5, avgCalories: 2000 });
+    expect(r?.nutrition).toMatchObject({ daysLogged: 7, avgCalories: 2000 });
   });
 
-  it("a day at the floor counts; one under it does not", () => {
+  it("averages a day at the floor and not one under it", () => {
     const r = buildWeeklyReview(
       base({
         mealDays: [
@@ -422,14 +425,14 @@ describe("nutrition (adherence-neutral)", () => {
         ],
       })
     );
-    expect(r?.nutrition).toMatchObject({ daysLogged: 1, avgCalories: 800 });
+    expect(r?.nutrition).toMatchObject({ daysLogged: 2, avgCalories: 800 });
   });
 
-  it("collapses when no day was logged in full, but the week is not quiet", () => {
+  it("counts a week with food logged but no day in full, with no average", () => {
     const r = buildWeeklyReview(
       base({ mealDays: [{ date: "2026-06-23", calories: 150 }] })
     );
-    expect(r?.nutrition).toBeNull();
+    expect(r?.nutrition).toMatchObject({ daysLogged: 1, avgCalories: null });
     expect(r?.kind).not.toBe("quiet");
   });
 
