@@ -2294,7 +2294,13 @@ export default function Food() {
           placeholderPrompt={
             describeHint
               ? "What is this product?"
-              : NL_EXAMPLE_PROMPTS[placeholderIdx]
+              : /* Focused, the field asks for a search: an example left
+                   standing there ("Eggs", where the rotation stopped)
+                   read as a query over the unfiltered Log again list
+                   (owner's recording, 29 November 2026). */
+                inputFocused
+                ? NL_EXAMPLE_PROMPTS[0]
+                : NL_EXAMPLE_PROMPTS[placeholderIdx]
           }
           onParse={handleNLParse}
           inputRef={inputRef}
