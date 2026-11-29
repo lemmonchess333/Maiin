@@ -150,7 +150,11 @@ const EXPECTED_BARE_USES: Record<(typeof IDENTITY)[number], number> = {
   // chrome's colour.
   // 2026-11-23: 16 → 14. Cards1: Progress's Go deeper rows and Lifetime
   // line carry no icons, so the dumbbell and the trophy went.
-  lifting: 14, // Redesign consolidates onboarding option icons.
+  // 2026-11-28: 14 → 13. A lift post leads with what was done (owner):
+  // the volume numeral and a circuit's rounds numeral became one lead
+  // figure, a text-4xl extrabold numeral (large text), and the volume
+  // under the rows steps down to the text colour.
+  lifting: 13, // Redesign consolidates onboarding option icons.
   // 2026-09-27: 4 → 5. Analytics' Go deeper tiles: the Food tile's apple
   // ICON; its words are foreground.
   // 2026-09-27: 5 → 4. The weekly recap's food icon, retired with its

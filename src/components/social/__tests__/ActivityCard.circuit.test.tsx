@@ -71,8 +71,9 @@ describe("a circuit's post (Circ1 (11))", () => {
   it("draws its rounds, minutes and moves", () => {
     const card = renderCard(feedItem({ ...POST }));
     expect(screen.getByText("20-minute circuit")).toBeInTheDocument();
-    expect(screen.getByText("rounds").previousElementSibling).toHaveTextContent(
-      "4"
+    // It leads with its rounds (owner, 28 November 2026), large.
+    expect(card.querySelector("[data-lead-figure]")).toHaveTextContent(
+      "4 rounds"
     );
     expect(screen.getByText("min").previousElementSibling).toHaveTextContent(
       "20"
@@ -89,7 +90,7 @@ describe("a circuit's post (Circ1 (11))", () => {
       screen.queryByRole("button", { name: /, compare with yours$/ })
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /routine/i })).toBeNull();
-    // The hero is the first move's drawing.
+    // The drawing beside it is the first move's.
     const lead = circuit.moves.find((move) =>
       getFormArtCutout(move.exerciseId)
     );
@@ -109,16 +110,18 @@ describe("a circuit's post (Circ1 (11))", () => {
     );
     expect(screen.queryByText("rounds")).toBeNull();
     expect(screen.getAllByText("min")).toHaveLength(1);
-    const lead = screen.getByText("min").previousElementSibling;
-    expect(lead).toHaveTextContent("8");
-    expect(lead).toHaveClass("text-2xl", "text-lifting");
+    const lead = card.querySelector("[data-lead-figure]");
+    expect(lead).toHaveTextContent("8 min");
+    expect(lead).toHaveClass("text-4xl", "text-lifting");
     expect(card.textContent).toContain("40 s on, 20 s off");
   });
 
   it("calls one round a round", () => {
-    renderCard(feedItem({ ...POST, circuit: { ...POST.circuit, rounds: 1 } }));
-    expect(screen.getByText("round").previousElementSibling).toHaveTextContent(
-      "1"
+    const card = renderCard(
+      feedItem({ ...POST, circuit: { ...POST.circuit, rounds: 1 } })
+    );
+    expect(card.querySelector("[data-lead-figure]")).toHaveTextContent(
+      "1 round"
     );
   });
 

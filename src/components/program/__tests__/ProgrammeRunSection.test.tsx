@@ -2183,7 +2183,7 @@ describe("ProgrammeRunSection — #975 Set a race goal entry", () => {
     expect(screen.queryByText(/Set a race goal/i)).not.toBeInTheDocument();
   });
 
-  it("offers a plan with no race date beside it (Run24 (3)), dismissible", () => {
+  it("offers a plan with no race date once the race goal is dismissed (Run24 (3)), one at a time", () => {
     const { props, profile } = freeformProps();
     renderWith(
       <ProgrammeRunSection
@@ -2192,6 +2192,14 @@ describe("ProgrammeRunSection — #975 Set a race goal entry", () => {
         runsTarget={0}
         programState={makeProgramState([], { runPlan: undefined })}
       />
+    );
+    // The race goal leads for someone with no race; the other waits.
+    expect(screen.getByText(/Set a race goal/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText("Keep your running going")
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Dismiss set a race goal/i })
     );
     fireEvent.click(screen.getByText("Keep your running going"));
     expect(navigateMock).toHaveBeenCalledWith(
@@ -2205,6 +2213,26 @@ describe("ProgrammeRunSection — #975 Set a race goal entry", () => {
     expect(
       screen.queryByText("Keep your running going")
     ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Set a race goal/i)).not.toBeInTheDocument();
+  });
+
+  it("leads with the plan with no race date for a runner with a weekly goal of their own", () => {
+    const props = commonProps();
+    const profile = makeProfile({
+      runMode: "freeform",
+      raceGoal: undefined,
+      nonRaceGoal: { kind: "runs", target: 3 },
+    });
+    renderWith(
+      <ProgrammeRunSection
+        {...props}
+        profile={profile}
+        runsTarget={0}
+        programState={makeProgramState([], { runPlan: undefined })}
+      />
+    );
+    expect(screen.getByText("Keep your running going")).toBeInTheDocument();
+    expect(screen.queryByText(/Set a race goal/i)).not.toBeInTheDocument();
   });
 
   it("draws a plan with no race date as a plan: its week, not the free running offers", () => {
@@ -2819,6 +2847,24 @@ describe("ProgrammeRunSection — the 30-minute goal offered", () => {
       makeProgramState([], { runPlan: undefined })
     );
     expect(offer()).not.toBeInTheDocument();
+  });
+
+  it("shows alone, and a plan with no race date follows it once dismissed", () => {
+    renderSection(
+      { ...commonProps(), profile: freeNewRunner() },
+      makeProgramState([], { runPlan: undefined })
+    );
+    expect(offer()).toBeInTheDocument();
+    expect(screen.queryByText(/Set a race goal/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Keep your running going")
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss the 30-minute goal" })
+    );
+    // New to running: building up comes before a race date.
+    expect(screen.getByText("Keep your running going")).toBeInTheDocument();
+    expect(screen.queryByText(/Set a race goal/i)).not.toBeInTheDocument();
   });
 });
 

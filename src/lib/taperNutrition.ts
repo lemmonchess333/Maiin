@@ -11,6 +11,11 @@
  * It also defines the dates that must be EXCLUDED from adaptive-TDEE estimation
  * (taper + race + ~1 week post-race), so glycogen/water swings and the reduced
  * taper intake don't poison the learned maintenance estimate.
+ *
+ * The server scores a race week against these same numbers (Nutr4):
+ * `functions/lib/taperNutrition.js` is its copy of
+ * `resolveTaper`, held to this one by `taperScoringTolerance.cross.test.ts`.
+ * Change the taper here and that test says what the server needs.
  */
 import { parseLocalDate, localDateString } from "./dateHelpers";
 import { clamp } from "@/lib/utils";
@@ -89,7 +94,9 @@ function raceContext(
  * Mirrors `useAdaptiveTdee`'s `goalCalorieOffset` through `attestedWeeklyRateKg`
  * so unsigned legacy rates can never flip a cut into a surplus.
  */
-function goalDeficitOffset(profile: UserProfile | null | undefined): number {
+export function goalDeficitOffset(
+  profile: UserProfile | null | undefined
+): number {
   const rate = attestedWeeklyRateKg(profile);
   if (rate !== null) return offsetFromWeeklyRate(rate);
   const phase = getNutritionPhase(profile);
