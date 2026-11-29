@@ -392,11 +392,9 @@ export default function TrainingBlockCard({
                 ? "Block complete. See what changed."
                 : !block.owned
                   ? `Block week ${week ?? 1} of ${block.durationWeeks}.`
-                  : block.pace === "easing" && week !== null && week <= 2
-                    ? "Weights holding steady this week. Just show up."
-                    : block.pace !== "full"
-                      ? "Shorter sessions for now."
-                      : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`}
+                  : block.pace !== "full"
+                    ? "Shorter sessions for now."
+                    : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`}
             </p>
           </div>
           <ChevronRight
