@@ -31,7 +31,11 @@ import {
 import SessionCommandCard from "@/components/program/SessionCommandCard";
 import LiftPurpose from "@/components/program/LiftPurpose";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
-import { hasOutgrown, outgrownDayKey } from "@/features/program/outgrownDay";
+import {
+  hasOutgrown,
+  judgedLength,
+  outgrownDayKey,
+} from "@/features/program/outgrownDay";
 import { isLongDayKept, keepLongDay } from "@/lib/keptLongDays";
 import { pickLiftAdvice } from "@/lib/programNotices";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
@@ -487,15 +491,19 @@ export default function LiftSessionView({
   // A day still to train that runs well past the length its plan is fitted
   // to (slice 4): said under the day's card, with the rebuild one tap away,
   // unless the person chose to keep this day as it is. A plan from before
-  // plans were fitted to a length trims at Start instead (`usualPlan`).
-  const fittedLength = programState?.sessionMinutes;
-  const outgrownKey =
-    selectedWorkout && fittedLength !== undefined
-      ? outgrownDayKey(selectedWorkout, fittedLength)
-      : null;
+  // plans were fitted to a length is judged against the length one is
+  // built for (`judgedLength`), so its long days are said too; with a
+  // usual time set it trims at Start (`usualPlan`), and its estimate is
+  // the trimmed day's.
+  const { length: fittedLength, chosen: lengthChosen } = judgedLength(
+    programState?.sessionMinutes,
+    profile?.liftTimeBudgetMinutes
+  );
+  const outgrownKey = selectedWorkout
+    ? outgrownDayKey(selectedWorkout, fittedLength)
+    : null;
   const showOutgrown =
     outgrownKey !== null &&
-    fittedLength !== undefined &&
     (status === "today" || status === "upcoming") &&
     hasOutgrown(estimatedMinutes, fittedLength) &&
     !isLongDayKept(user?.uid, outgrownKey) &&
@@ -752,24 +760,23 @@ export default function LiftSessionView({
               {/* Gives way to the week-level notice, as the level
                   suggestion does (`programNotices`): one notice under the
                   day at a time. */}
-              {showOutgrown &&
-                fittedLength !== undefined &&
-                liftAdvice !== "deload" && (
-                  <div className="px-3">
-                    <OutgrownDayNotice
-                      dayName={weekDayNames[idx] ?? selectedWorkout.dayName}
-                      minutes={estimatedMinutes}
-                      length={fittedLength}
-                      rebuilding={rebuildingDays}
-                      onRebuild={() => void rebuildForLength(fittedLength)}
-                      onKeep={() => {
-                        haptic("light");
-                        keepLongDay(user?.uid, outgrownKey);
-                        setKeptDay(outgrownKey);
-                      }}
-                    />
-                  </div>
-                )}
+              {showOutgrown && liftAdvice !== "deload" && (
+                <div className="px-3">
+                  <OutgrownDayNotice
+                    dayName={weekDayNames[idx] ?? selectedWorkout.dayName}
+                    minutes={estimatedMinutes}
+                    length={fittedLength}
+                    lengthChosen={lengthChosen}
+                    rebuilding={rebuildingDays}
+                    onRebuild={() => void rebuildForLength(fittedLength)}
+                    onKeep={() => {
+                      haptic("light");
+                      keepLongDay(user?.uid, outgrownKey);
+                      setKeptDay(outgrownKey);
+                    }}
+                  />
+                </div>
+              )}
               {(status === "today" || status === "upcoming") && (
                 <LiftPurpose
                   programme={programState}
