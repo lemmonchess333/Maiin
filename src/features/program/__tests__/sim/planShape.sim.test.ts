@@ -14,7 +14,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-import { planShape, type PlanShape } from "@/features/program/planShape";
+import { planShape } from "@/features/program/planShape";
+import type { PlanShape } from "@/features/program/planShapeLayout";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { simulateLiftSeason } from "@/test/sim/liftSeason";
 import { HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";

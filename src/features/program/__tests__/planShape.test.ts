@@ -16,13 +16,12 @@ import {
 import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { migrateProgramState } from "@/features/program/migrations";
+import { planShape, runMinutesAtPace } from "@/features/program/planShape";
 import {
   MAX_SHAPE_WEEKS,
   OPEN_PLAN_WEEKS,
-  planShape,
-  runMinutesAtPace,
   type PlanShape,
-} from "@/features/program/planShape";
+} from "@/features/program/planShapeLayout";
 import {
   normalizeProgramState,
   type ProgramState,
