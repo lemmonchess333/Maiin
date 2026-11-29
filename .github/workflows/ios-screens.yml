@@ -277,12 +277,12 @@ jobs:
           path: ${{ runner.temp }}/ios-app
           key: ${{ steps.native.outputs.cache-primary-key }}
 
-      # This run's web bundle into the app, then three changes to this copy,
-      # none of them to what ships: the compile check's Firebase-format IDs,
-      # so the native SDKs' checks at launch pass; ATS's local-networking
-      # exception, since iOS 17 refuses plain HTTP to an IP address (Apple's
-      # NSAllowsLocalNetworking page), which is where the emulators are; and
-      # the web view's console written to the app's log, kept below.
+      # This run's web bundle into the app, then two changes to this copy,
+      # neither of them to what ships: the compile check's Firebase-format
+      # IDs, so the native SDKs' checks at launch pass; and ATS's
+      # local-networking exception, since iOS 17 refuses plain HTTP to an IP
+      # address (Apple's NSAllowsLocalNetworking page), which is where the
+      # emulators are.
       - name: Ready the app for the emulators
         id: app
         run: |
@@ -296,13 +296,6 @@ jobs:
           plutil -replace GCM_SENDER_ID -string "123456789012" "$PLIST"
           plutil -replace API_KEY -string "AIzaSyA00000000000000000000000000000000" "$PLIST"
           plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$APP/Info.plist"
-          python3 - "$APP/capacitor.config.json" <<'PY'
-          import json, sys
-          path = sys.argv[1]
-          config = json.load(open(path))
-          config["loggingBehavior"] = "production"
-          json.dump(config, open(path, "w"), indent=2)
-          PY
 
       - name: Install the app on the booted Simulator
         timeout-minutes: 15
@@ -346,15 +339,19 @@ jobs:
           firebase emulators:exec --only auth,firestore --project demo-tropos \
             'npm run seed:e2e && npm run seed:rich && npm run seed:circles && npm run seed:experience && npm run seed:fellbehind && npm run seed:liftreturn && npm run seed:season && bash scripts/ios/maestro-flow.sh e2e/ios/signed-in.yaml'
 
-      # The app's own log: native lines and, with the logging change above,
-      # its web view's console. Where a flow stopped, this says why.
-      - name: Keep the app's log
+      # The app's native log (XCTest's own lines left out: they are most of
+      # it) and the Firestore emulator's, which shows what the app asked of
+      # it. The web view's console is not in either: Capacitor prints it to
+      # the app's standard output, which nothing keeps on the Simulator.
+      - name: Keep the logs
         if: ${{ always() && env.SIM_UDID != '' }}
         run: |
           mkdir -p "$OUT"
           xcrun simctl spawn "$SIM_UDID" log show --last 30m --style compact \
-            --predicate 'process == "App"' 2>&1 | tail -n 20000 > "$OUT/app.log" || true
-          grep -E "⚡️|App Transport Security|Content Security Policy" "$OUT/app.log" | tail -n 80 || true
+            --predicate 'process == "App" AND subsystem != "com.apple.dt.xctest"' \
+            2>&1 | tail -n 20000 > "$OUT/app.log" || true
+          grep -E "App Transport Security|NSURLErrorDomain|WebContent" "$OUT/app.log" | tail -n 40 || true
+          cp firestore-debug.log "$OUT/" 2>/dev/null || true
           xcrun simctl shutdown "$SIM_UDID" || true
 
       - name: Contact sheet
@@ -391,7 +388,7 @@ jobs:
             echo "- \`frames/\`: the Simulator's screenshots, named by the flows in e2e/ios/"
             echo "- \`contact-sheet.png\`: all of them on one page"
             echo "- \`maestro/<flow>/\`: Maestro's logs, and its own screenshot of a step that failed"
-            echo "- \`app.log\`: the app's log, with its web view's console"
+            echo "- \`app.log\`, \`firestore-debug.log\`: the app's native log and the Firestore emulator's"
           } > "$PUB/README.md"
           cd "$PUB"
           git init -q -b ios-screens

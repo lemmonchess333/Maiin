@@ -29,7 +29,26 @@ env:
 - tapOn: "Password"
 - inputText: ${PASSWORD}
 - pressKey: Enter
-# The tab bar is drawn only signed in.
+# The tab bar is drawn only signed in. The account's first read can miss
+# on a cold Simulator, which draws without a GPU on a runner ("Couldn't
+# load your account", run 46295437450); its Try again reads it again, as
+# a person would, twice at most.
+- extendedWaitUntil:
+    visible: "Progress|Try again"
+    timeout: 90000
+- runFlow:
+    when:
+      visible: "Try again"
+    commands:
+      - tapOn: "Try again"
+      - extendedWaitUntil:
+          visible: "Progress|Try again"
+          timeout: 60000
+- runFlow:
+    when:
+      visible: "Try again"
+    commands:
+      - tapOn: "Try again"
 - extendedWaitUntil:
     visible: "Progress"
     timeout: 90000

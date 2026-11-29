@@ -143,6 +143,14 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
     file: "src/components/Layout.tsx",
     drawn: ['label: "Progress"'],
   },
+  "Progress|Try again": {
+    file: "src/components/ProfileUnavailable.tsx",
+    drawn: ["Try again"],
+  },
+  "Try again": {
+    file: "src/components/ProfileUnavailable.tsx",
+    drawn: ["Try again"],
+  },
   Train: { file: "src/components/Layout.tsx", drawn: ['label: "Train"'] },
   Food: { file: "src/components/Layout.tsx", drawn: ['label: "Food"'] },
   "Social(, new activity)?": {
