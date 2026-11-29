@@ -134,6 +134,7 @@ import {
 } from "@/lib/runName";
 import { racePaceWorkFor } from "@/lib/racePace";
 import { isPaceEligible, isVolumeEligible } from "../lib/runStatsEligibility";
+import { runPlanFacts, type RunPlanFacts } from "@/lib/runPlanFacts";
 import { startDayKey } from "@/lib/startDay";
 import type { FinishedSession } from "@/lib/anniversaries";
 import AnniversaryGate from "@/components/workout/AnniversaryGate";
@@ -1096,6 +1097,43 @@ export default function RunSummary() {
     const tmpl = RUN_TEMPLATES.find((t) => t.id === tmplId);
     return tmpl ? runTemplateName(tmpl.name, unit) : null;
   })();
+  /* What the run did to its plan (`runPlanFacts`): the planned day it
+     counted for, which the finish names ("Easy 30 done") whatever the run
+     was started as, from the runs read even offline; and the race plan's
+     week it finished, a moment on its post, only against the whole
+     history, as the post's firsts and bests are claimed. Worked out on
+     each render from what the screen holds: the plan's days and the runs
+     around them are few. */
+  const planFacts: RunPlanFacts = (() => {
+    if (!historyRead || historyRead.uid !== uid)
+      return { day: null, plan: null };
+    const facts = runPlanFacts({
+      run: {
+        id: savedRunId ?? receipt?.id ?? state.identity?.runId ?? "this-run",
+        day: pendingWeekRun?.date ?? localDateString(),
+        distance,
+        avgPace: avgPaceSeconds,
+        templateId: runTemplateIdOf(runConfig?.planMetadata),
+        activityType,
+        place: runConfig?.place ?? null,
+        counts: !(pendingWeekRun?.isInvalid ?? false),
+        atSeconds: Math.floor(openedAt / 1000),
+      },
+      earlierRuns: historyRead.runs,
+      programState,
+      raceGoal: goalRace,
+    });
+    return historyRead.known ? facts : { day: facts.day, plan: null };
+  })();
+  /* The planned day this run counted for, by its session's name. */
+  const plannedDayName = (() => {
+    const day = planFacts.day;
+    if (!day) return null;
+    const tmpl = RUN_TEMPLATES.find(
+      (t) => t.id === (day.userOverride ?? day.templateId)
+    );
+    return tmpl ? runTemplateName(tmpl.name, unit) : null;
+  })();
   /* The name the run is given before the runner changes it: the planned
      session's, a race-pace finish included (Run21 (2)), else its type's,
      else the time of day it started. */
@@ -1135,6 +1173,15 @@ export default function RunSummary() {
   const finishLine = finishReward
     ? rewardLine(finishReward.moment, finishLineContext)
     : null;
+  /* A routine run that finished its race plan's week says so, as the
+     lift's finish does ("You finished week 3 of 10."), its figure in the
+     run's coral. Not a reward: a week of a plan comes every week. */
+  const weekMoment = finishReward
+    ? null
+    : finishFacts?.moments.find((moment) => moment.kind === "planWeek");
+  const weekLine = weekMoment
+    ? rewardLine(weekMoment, finishLineContext)
+    : null;
   /* The share card's form of it, which names no one ("Ran 5K in …"). */
   const finishCardLine = finishReward
     ? rewardSentence(
@@ -1155,6 +1202,10 @@ export default function RunSummary() {
     if (heroTemplateName && adherenceLabel === "Planned") {
       return `${heroTemplateName} done`;
     }
+    /* A run that counted for a planned day is that day's session, however
+       it was started (owner, 29 November 2026): a free run that filled
+       Tuesday's tempo is "Tempo 5K done". */
+    if (plannedDayName) return `${plannedDayName} done`;
     if (heroTemplateName && adherenceLabel === "Custom") {
       return `${heroTemplateName} · custom`;
     }
@@ -1481,6 +1532,7 @@ export default function RunSummary() {
           historyRead && historyRead.uid === user.uid && historyRead.known
             ? earlierRunHistory(historyRead.runs, saveRunId)
             : null,
+        plan: planFacts.plan,
       };
       const completion = completeRun({
         uid: user.uid,
@@ -1897,8 +1949,11 @@ export default function RunSummary() {
                 }}
                 caption={`${distanceUnitLabel(unit)} in ${formatClock(elapsed)}`}
                 line={
-                  finishLine ?? (paceVerdict?.speaks ? paceVerdict.line : null)
+                  finishLine ??
+                  weekLine ??
+                  (paceVerdict?.speaks ? paceVerdict.line : null)
                 }
+                lineTone={weekLine ? "running" : null}
                 lineIcon={
                   finishReward?.tone === "achievement" ? "trophy" : null
                 }
