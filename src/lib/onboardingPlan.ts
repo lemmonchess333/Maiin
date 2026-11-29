@@ -97,12 +97,11 @@ export function buildOnboardingPlan(
     smallPlates: draft.smallPlates,
     // Lift18: the kit the loads round to, from the body-weight unit.
     loadUnit: liftUnitForBodyWeight(draft.weightDisplayUnit),
-    // Lift4 (10): asked with a race, of someone who lifts; yes unless
-    // answered for Support my running, no unless answered otherwise.
+    // Eng1 call 4 (replacing Lift4 (10)'s yes for Support my running only):
+    // leg work steps down through a race build for everyone with a race who
+    // lifts; setup's switch is there to turn it off.
     ...(runMode === "race_prep" && draft.daysPerWeek > 0
-      ? {
-          raceLegTrim: draft.raceLegTrim ?? draft.primaryGoal === "running",
-        }
+      ? { raceLegTrim: draft.raceLegTrim ?? true }
       : {}),
     preferredSplit: "auto",
     runMode,

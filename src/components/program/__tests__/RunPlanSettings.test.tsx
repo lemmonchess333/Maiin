@@ -961,15 +961,14 @@ describe("RunPlanSettings", () => {
     expect(payload.profileUpdates.runDifficulty).toBe("gentler");
   });
 
-  it("Lift4 (10): asks a lifter about the legs while the runs build, and saves the answer with the plan", async () => {
+  it("Eng1 call 4: a race set up here starts with the legs lightened, and the switch turns it off", async () => {
     renderPage(baseProfile);
     pickRacePrep();
     const legTrim = screen.getByRole("switch", {
       name: "Lighten leg sessions while your runs build",
     });
-    // Never asked reads as no.
-    expect(legTrim).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(legTrim);
+    // On for everyone with a race, as setup's is.
+    expect(legTrim).toHaveAttribute("aria-checked", "true");
     fireEvent.change(screen.getByLabelText(/Target date/i), {
       target: { value: RACE_TARGET_DATE },
     });
@@ -978,6 +977,24 @@ describe("RunPlanSettings", () => {
     );
     await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
     expect(sentPayload().profileUpdates.raceLegTrim).toBe(true);
+  });
+
+  it("Eng1 call 4: turning it off at race setup is saved", async () => {
+    renderPage(baseProfile);
+    pickRacePrep();
+    const legTrim = screen.getByRole("switch", {
+      name: "Lighten leg sessions while your runs build",
+    });
+    fireEvent.click(legTrim);
+    expect(legTrim).toHaveAttribute("aria-checked", "false");
+    fireEvent.change(screen.getByLabelText(/Target date/i), {
+      target: { value: RACE_TARGET_DATE },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Save .*plan/i })
+    );
+    await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    expect(sentPayload().profileUpdates.raceLegTrim).toBe(false);
   });
 
   it("Lift4 (10): the answer alone is a change to save", async () => {
@@ -998,6 +1015,21 @@ describe("RunPlanSettings", () => {
     );
     await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
     expect(sentPayload().profileUpdates.raceLegTrim).toBe(false);
+  });
+
+  it("Eng1 call 4: a race set up before the question existed keeps its no", () => {
+    // Never asked: the trim was never agreed for this race (Lift4 STATUS
+    // 2026-10-06), so its plan does not change under it.
+    renderPage({
+      ...baseProfile,
+      runMode: "race_prep",
+      raceGoal: { distance: "10k", targetDate: RACE_TARGET_DATE },
+    } as UserProfile);
+    expect(
+      screen.getByRole("switch", {
+        name: "Lighten leg sessions while your runs build",
+      })
+    ).toHaveAttribute("aria-checked", "false");
   });
 
   it("Lift4 (10): not asked of someone who doesn't lift", () => {

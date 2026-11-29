@@ -1373,7 +1373,8 @@ export function simulateLiftSeason(
           ...raceWeekFailures(
             season,
             raceDate,
-            persona.answers.raceLegTrim === true
+            // Setup's switch is on unless turned off (Eng1 call 4).
+            persona.answers.raceLegTrim !== false
           )
         );
       season.events.push(...runSide.events);

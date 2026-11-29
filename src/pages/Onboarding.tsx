@@ -2098,7 +2098,9 @@ export default function Onboarding() {
                         </p>
                       )}
                       {/* Only where a yes changes something: a plan whose
-                          leg lifts have two sets each loses none. */}
+                          leg lifts have two sets each loses none. On for
+                          everyone with a race (Eng1 call 4): the switch is
+                          there to turn it off. */}
                       {hasLifting && legTrimCut > 0 && (
                         <div className="flex items-center justify-between">
                           <div>
@@ -2110,13 +2112,11 @@ export default function Onboarding() {
                             </p>
                           </div>
                           <Toggle
-                            checked={raceLegTrim ?? primaryGoal === "running"}
+                            checked={raceLegTrim ?? true}
                             label="Lighten leg sessions while your runs build"
                             className="ml-3"
                             onChange={() =>
-                              setRaceLegTrim(
-                                !(raceLegTrim ?? primaryGoal === "running")
-                              )
+                              setRaceLegTrim(!(raceLegTrim ?? true))
                             }
                           />
                         </div>

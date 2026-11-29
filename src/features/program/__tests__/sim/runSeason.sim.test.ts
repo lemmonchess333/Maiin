@@ -120,7 +120,9 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      long runs (14 and 12 km) are past the 50 minutes their own running has
      climbed to, and the starting point's fit makes each an easy run of
      those minutes (a 6 km long run takes 51 at their pace): no long run in
-     the two weeks before race week (`taper-long`). */
+     the two weeks before race week (`taper-long`). With the race build's
+     leg trim on by default (Eng1 call 4), their Romanian deadlift no longer
+     stalls. */
   /* Run26 (2): a 50K over hills on four runs and about five hours a week,
      lifting twice. Its long run climbs a 15-minute rung a week in time on
      feet, each past the single-run guard (`spike`), as every race plan's
@@ -142,7 +144,6 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
     "easy-nag",
     "lift:acsm-coverage:chest",
     "lift:acsm-coverage:shoulders",
-    "lift:stall:romanian-deadlift",
     "long-share",
     "spike",
     "taper-long",
