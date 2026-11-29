@@ -40,7 +40,7 @@ export function ToastProvider() {
            one in -webkit-backdrop-filter), and sonner moves the toast
            itself, so no fading ancestor cuts the blur off. */
         [data-sonner-toast] {
-          background: hsl(var(--card) / 0.94) !important;
+          background: hsl(var(--frost) / 0.94) !important;
           border: 1px solid hsl(var(--border)) !important;
           color: hsl(var(--foreground)) !important;
           border-radius: 14px !important;
@@ -50,7 +50,7 @@ export function ToastProvider() {
           backdrop-filter: blur(24px) saturate(1.3) !important;
         }
         .dark [data-sonner-toast] {
-          background: hsl(var(--card) / 0.9) !important;
+          background: hsl(var(--frost) / 0.9) !important;
           border-color: transparent !important;
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.14),
@@ -64,19 +64,19 @@ export function ToastProvider() {
         @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
           [data-sonner-toast],
           .dark [data-sonner-toast] {
-            background: hsl(var(--card)) !important;
+            background: hsl(var(--frost)) !important;
           }
         }
         @media (prefers-reduced-transparency: reduce) {
           [data-sonner-toast],
           .dark [data-sonner-toast] {
-            background: hsl(var(--card)) !important;
+            background: hsl(var(--frost)) !important;
             -webkit-backdrop-filter: none !important;
             backdrop-filter: none !important;
           }
         }
         :root[data-reduced-transparency] [data-sonner-toast] {
-          background: hsl(var(--card)) !important;
+          background: hsl(var(--frost)) !important;
           -webkit-backdrop-filter: none !important;
           backdrop-filter: none !important;
         }

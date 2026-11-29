@@ -279,30 +279,36 @@ describe("the lit edge on dark surfaces (DS6, §14o)", () => {
   });
 });
 
-/* The owner's call of 28 November 2026 (DESIGN_GUIDE §14o, §14s rule 1):
-   on dark a flat card keeps its step and a plain hairline, and the
-   hairline of light along the top is the hero's alone. Read from the
-   tokens, since one token draws every flat card. */
-describe("a flat card on dark has no lit top edge (owner, 28 November 2026)", () => {
+/* The owner's call of 29 November 2026 (DESIGN_GUIDE §14s): "the cards
+   flattening I don't think was a good idea." A secondary card is raised
+   again, the lift on light and the lit edge on dark, as every card was
+   under DS6 (§14o). Read from the tokens, since one token draws every
+   secondary card. */
+describe("a secondary card is raised (owner, 29 November 2026)", () => {
   const tokens = readFileSync("src/styles/tokens.css", "utf8");
+  const light = tokens.slice(0, tokens.indexOf("\n.dark {"));
   const dark = tokens.slice(tokens.indexOf("\n.dark {"));
   const value = (block: string, name: string) =>
     new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1].replace(/\s+/g, " ");
 
-  it("the flat token is a hairline round the card, with no light along its top", () => {
-    const flat = value(dark, "--ds-shadow-flat");
-    expect(flat).toBe("inset 0 0 0 1px hsl(var(--border) / 0.4)");
-    expect(flat).not.toMatch(/inset 0 1px 0/);
-    expect(flat).not.toMatch(/--ds-shadow-card/);
+  it("the secondary token is the raised card's, in both themes", () => {
+    expect(value(light, "--ds-shadow-flat")).toBe("var(--ds-shadow-card)");
+    expect(value(dark, "--ds-shadow-flat")).toBe("var(--ds-shadow-card)");
   });
 
-  it("the hero's card keeps the light along its top (positive pin)", () => {
-    expect(value(dark, "--ds-shadow-card")).toMatch(
-      /^inset 0 1px 0 rgba\(255, 255, 255, 0\.08\)/
+  it("the raised card lifts on light, more than before it was flattened", () => {
+    expect(value(light, "--ds-shadow-card")).toBe(
+      "0 1px 2px rgba(16, 16, 24, 0.08), 0 4px 12px -2px rgba(16, 16, 24, 0.08), 0 18px 34px -12px rgba(16, 16, 24, 0.14)"
     );
   });
 
-  it("surface-flat draws the flat token and nothing else", () => {
+  it("the raised card's lit rim on dark is the tab bar's, clearer than DS6's", () => {
+    expect(value(dark, "--ds-shadow-card")).toMatch(
+      /^inset 0 1px 0 rgba\(255, 255, 255, 0\.14\), inset 0 0 0 1px rgba\(255, 255, 255, 0\.08\)/
+    );
+  });
+
+  it("surface-flat draws the secondary token and nothing else", () => {
     const css = readFileSync("src/index.css", "utf8");
     expect(css).toMatch(
       /@utility surface-flat \{\s*@apply shadow-\[var\(--ds-shadow-flat\)\];\s*\}/

@@ -605,33 +605,37 @@ describe("DS ratchets — surface-level drift", () => {
     expect(src).toMatch(/card: "bg-card card-shadow"/);
   });
 
-  /* Raised cards (DESIGN_GUIDE §14s rule 1, owner 24 November 2026).
-     The raised card, `card-shadow`'s lift and on dark its lit edge
-     (§14o), belongs to a screen's one hero. Every other card is a flat
-     plane: `tone="flat"` on `Card`, `tone: "flat"` in `cardClasses()`,
-     or `surface-flat` on a card drawn by hand. This counts what still
-     asks for the raised look outside the surfaces named below, each a
-     screen's hero or a dock that floats over the page:
+  /* A screen's hero and its other cards (DESIGN_GUIDE §14s). From 24 to
+     29 November 2026 every card but a screen's one hero was a flat plane.
+     The owner then called the flattening a mistake ("I think they looked
+     better before they got flattened"), so every card is raised again,
+     the hero and the rest alike: the secondary token, `--ds-shadow-flat`,
+     is `var(--ds-shadow-card)` (litEdges.test.ts holds that). The split
+     stays in the code as a seam, so how the cards that are not a hero
+     look stays one line in tokens.css if the call moves again: a hero
+     asks for `card-shadow` (the `card` tone), and every other card asks
+     for the secondary token, `tone="flat"` on `Card`, `tone: "flat"` in
+     `cardClasses()`, or `surface-flat` on a card drawn by hand. This
+     counts what asks for `card-shadow` outside the surfaces named below,
+     each a screen's hero or a dock that floats over the page:
 
      - a `Card` with no `tone` or the `card` tone;
      - a `cardClasses()` call with no `tone` or the `card` tone;
      - a hand-written class string with `card-shadow` and no variant in
-       front of it. `dark:card-shadow` is the flat look's dark half (a
-       card whose light look is its own), and a `rounded-full` control
-       (a round Back button) is a button, not a card: neither counts.
+       front of it. `dark:card-shadow` is a card whose light look is its
+       own, and a `rounded-full` control (a round Back button) is a
+       button, not a card: neither counts.
 
      A tone held in a variable is not followed: the count trades that for
      reading every file the same way. The website (`src/website`) is
      outside the app and keeps its own design doc
      (`docs/website/design.md`), so it is not scanned.
 
-     At the start of the sweep (28 November 2026) the app had 130 raised
-     cards: 74 `Card` and `cardClasses()` uses and 56 hand-drawn, 120 of
-     them outside the heroes. The first PR flattened Progress, Food, Home,
-     Social and League (65 left); the second took Train, runs, workouts,
-     the finishes, setup and the rest to 0. The floor is 0: a new hero
-     is a screen's one primary card, named below with the screen it
-     leads, and every other card is flat. */
+     At the start of the flat sweep (28 November 2026) the app had 130
+     cards asking for `card-shadow`, 120 of them outside the heroes; the
+     sweep's two PRs moved those onto the secondary token, and the floor
+     is 0. A new hero is a screen's one primary card, named below with
+     the screen it leads. */
   const RAISED_CARDS: Record<string, { uses: number; why: string }> = {
     "src/components/analytics/PerformanceSection.tsx": {
       uses: 2,
@@ -759,23 +763,29 @@ describe("DS ratchets — surface-level drift", () => {
     return n;
   }
 
-  it("raised cards outside the named heroes do not increase (secondary cards are flat)", () => {
+  it("cards outside the named heroes ask for the secondary token, not card-shadow", () => {
     const { total, byFile } = scan((src, rel) =>
       Math.max(0, raisedCardUses(src, rel) - (RAISED_CARDS[rel]?.uses ?? 0))
     );
-    expectRatchet("raised card", total, RAISED_CARD_BASELINE, byFile);
+    expectRatchet(
+      "card-shadow outside the heroes",
+      total,
+      RAISED_CARD_BASELINE,
+      byFile
+    );
   });
 
-  it("each named surface is still raised, once per state named (positive pin)", () => {
-    // A hero that moved or went flat leaves a stale entry that would let
-    // another card in that file rise unseen: the list is kept exact.
+  it("each named hero still asks for card-shadow, once per state named (positive pin)", () => {
+    // A hero that moved or took the secondary token leaves a stale entry
+    // that would let another card in that file ask for card-shadow
+    // unseen: the list is kept exact.
     for (const [rel, { uses }] of Object.entries(RAISED_CARDS)) {
       const src = readFileSync(resolve(repoRoot, rel), "utf8");
       expect(raisedCardUses(src, rel), rel).toBe(uses);
     }
   });
 
-  it("counts the three ways a card asks to be raised (positive pin)", () => {
+  it("counts the three ways a card asks for card-shadow (positive pin)", () => {
     const sample = [
       'import { Card } from "@/components/ui/Card";',
       'const a = <Card className="p-4" />;',
