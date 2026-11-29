@@ -1466,15 +1466,15 @@ describe("DayPeekCard — a long run that finishes at race pace (Run21 (2))", ()
     );
   }
 
-  it("names it and says why it's in the week", () => {
+  it("names a plain long run as itself, with a goal time too (Eng1 call 12)", () => {
+    // Race pace in a long run is the plan's alone: a plain one stays easy.
+    // It was "Long 15K with race pace", finishing at the goal pace.
     renderLong(6330);
-    expect(screen.getByText("Long 15K with race pace")).toBeInTheDocument();
+    expect(screen.getByText("Long 15K")).toBeInTheDocument();
+    expect(screen.queryByText(/with race pace/)).toBeNull();
     const why = screen.getByText("Why this run").closest("details")!;
-    expect(why).toHaveTextContent(
-      /What it is.*finishing at your goal race pace/
-    );
-    expect(why).toHaveTextContent(/How it should feel.*Easy until the final/);
-    expect(why).toHaveTextContent(/Why it’s in your week.*rehearses race day/);
+    expect(why).not.toHaveTextContent(/finishing at your goal race pace/);
+    expect(why).toHaveTextContent(/How it should feel.*Easy, like your easy/);
   });
 
   it("names a tempo at the goal race pace, and why", () => {

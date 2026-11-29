@@ -157,7 +157,7 @@ import {
   getEasedWeekKey,
 } from "@/lib/easeWeekNudgeMarkers";
 import { planEasierWeek } from "@/lib/adjustWeek";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { planNewRunnerUntil } from "@/features/program/newRunner";
 import { track as trackProgram } from "@/lib/programAnalytics";
 import RaceCockpitCard from "./RaceCockpitCard";
 import StarterGoalCard from "./StarterGoalCard";
@@ -733,11 +733,25 @@ export default function ProgrammeRunSection({
   const coachingReady =
     !runsLoading && !runsFailed && runsEvidenceReady !== false;
   // Run20 (5): the day a new runner's first weeks end, for easing a week.
-  const newRunnerUntil = profileNewRunnerUntil(profile);
+  const newRunnerUntil = planNewRunnerUntil(profile, programState?.runPlan);
+  // Eng1 call 16: the highest long run the block has held, for an easier
+  // week's long run, a rung under it.
+  const blockInputs = programState?.runPlan?.blockInputs;
+  const heldLongKm = blockInputs?.heldLongKm;
+  const heldLongMinutes = blockInputs?.heldLongMinutes;
+  const heldLong = useMemo(
+    () => ({ km: heldLongKm, minutes: heldLongMinutes }),
+    [heldLongKm, heldLongMinutes]
+  );
+  // Eng1 call 17: every plan with runs can be eased, not only a race plan.
+  const hasRunPlan =
+    (currentMode === "race_prep" && !!raceGoal && !raceElapsed) ||
+    currentMode === "rolling" ||
+    currentMode === "starter";
   const easeNudge = useMemo(
     () =>
       evaluateEaseWeekNudge({
-        isRacePrep: currentMode === "race_prep" && !!raceGoal && !raceElapsed,
+        hasRunPlan,
         runs: coachingReady ? coachingRuns : [],
         today: todayKeyDerivation,
         // Never tell a tapering / racing / recovering runner to ease more.
@@ -749,16 +763,14 @@ export default function ProgrammeRunSection({
         // Nothing left to ease this week ⇒ already eased (or no quality
         // runs remain) — no persisted flag needed.
         weekAlreadyEased:
-          planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil).length ===
-          0,
+          planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil, heldLong)
+            .length === 0,
         fellBehindPending: contextualPrompt === "fell-behind",
         dismissedWeekKey: getDismissedWeekKey(profile.uid),
         lastShownAt: getLastShownAt(profile.uid),
       }),
     [
-      currentMode,
-      raceGoal,
-      raceElapsed,
+      hasRunPlan,
       coachingRuns,
       coachingReady,
       todayKeyDerivation,
@@ -767,6 +779,7 @@ export default function ProgrammeRunSection({
       raceCockpitVM?.phaseLabel,
       runDays,
       newRunnerUntil,
+      heldLong,
       contextualPrompt,
       profile.uid,
     ]
@@ -2235,19 +2248,26 @@ export default function ProgrammeRunSection({
         </div>
       )}
 
-      {/* Run13 (RUN-02): proactive week-adjustment sheet. */}
-      {raceGoal && (
+      {/* Run13 (RUN-02): proactive week-adjustment sheet. Eng1 call 17:
+          a plan with no race date and the starter goal open it from the
+          ease-week nudge too, for the easier week alone. */}
+      {(raceGoal || hasRunPlan) && (
         <AdjustWeekSheet
           open={adjustOpen}
           unit={unit}
           onClose={() => setAdjustOpen(false)}
           newRunnerUntil={newRunnerUntil}
+          heldLong={heldLong}
           initialIntent={adjustInitialIntent}
           runDays={runDays}
-          raceGoal={{
-            distance: raceGoal.distance as RaceDistance,
-            targetDate: raceGoal.targetDate,
-          }}
+          raceGoal={
+            currentMode === "race_prep" && raceGoal
+              ? {
+                  distance: raceGoal.distance as RaceDistance,
+                  targetDate: raceGoal.targetDate,
+                }
+              : null
+          }
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
           // The snapshot's own week guard is the truth about whether Undo

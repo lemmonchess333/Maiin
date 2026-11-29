@@ -20,7 +20,10 @@
  *
  * Scope + restraint are all handled here as short-circuits (Run14d/f)
  * so the card component stays dumb:
- *   - race-prep only (freeform has no forward plan to ease)
+ *   - every plan with runs: a race plan, a plan with no race date, the
+ *     starter goal (Eng1 call 17, owner, 28 November 2026; it was race-prep
+ *     only, from before plans without a race existed). Freeform has no
+ *     forward plan to ease
  *   - suppressed during taper / race week / recovery
  *   - suppressed when the week was already eased / re-planned
  *   - suppressed while a PR-L fell-behind prompt is pending (the
@@ -93,8 +96,10 @@ export interface EaseWeekNudgeRun {
 }
 
 export interface EaseWeekNudgeInput {
-  /** An active race-prep block is in progress (Run14d scope guard). */
-  isRacePrep: boolean;
+  /** A plan with runs is in progress: a race plan before its race, a plan
+   *  with no race date, or the starter goal (Run14d's scope guard, widened
+   *  by Eng1 call 17). */
+  hasRunPlan: boolean;
   /** The block's runs (rated or not) — we filter to rated-in-window. */
   runs: EaseWeekNudgeRun[];
   /** Local YYYY-MM-DD "today". */
@@ -209,7 +214,7 @@ export function evaluateEaseWeekNudge(
   input: EaseWeekNudgeInput
 ): EaseWeekNudgeResult {
   // ── Scope + restraint short-circuits (Run14d / Run14f) ──
-  if (!input.isRacePrep) return { show: false };
+  if (!input.hasRunPlan) return { show: false };
   if (!isRunDateKey(input.today)) return { show: false };
   if (input.phaseSuppressed) return { show: false };
   if (input.weekAlreadyEased) return { show: false };

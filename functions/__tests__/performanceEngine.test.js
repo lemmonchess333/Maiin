@@ -862,58 +862,54 @@ describe("safeRatio — cold-start neutrality (reconciled with client engine)", 
 describe("shouldRecommendDeload — sustained-overreach threshold reconciled to 85", () => {
   it("does NOT recommend deload for two consecutive weeks in the 75-84 band", () => {
     // Old server threshold (75) fired here; client (and now server) is 85.
-    expect(shouldRecommendDeload(80, 70, 70, 80)).toBe(false);
-    expect(shouldRecommendDeload(84, 70, 70, 84)).toBe(false);
+    expect(shouldRecommendDeload(80, 70, 80)).toBe(false);
+    expect(shouldRecommendDeload(84, 70, 84)).toBe(false);
   });
   it("recommends deload for two consecutive weeks at/above 85", () => {
-    expect(shouldRecommendDeload(85, 70, 70, 85)).toBe(true);
-    expect(shouldRecommendDeload(90, 70, 70, 88)).toBe(true);
+    expect(shouldRecommendDeload(85, 70, 85)).toBe(true);
+    expect(shouldRecommendDeload(90, 70, 88)).toBe(true);
   });
   it("still fires on high PI + low recovery regardless of the previous week", () => {
-    expect(shouldRecommendDeload(80, 40, 70, null)).toBe(true);
+    expect(shouldRecommendDeload(80, 40, null)).toBe(true);
   });
-  it("still fires on high PI + low adherence", () => {
-    expect(shouldRecommendDeload(70, 70, 40, null)).toBe(true);
+  it("no longer fires on high PI + low adherence (Eng1 call 7, LIFT-EV-09)", () => {
+    // The branch was removed on 28 November 2026; the predicate takes no
+    // adherence now.
+    expect(shouldRecommendDeload.length).toBe(4);
+    expect(shouldRecommendDeload(70, 70, null)).toBe(false);
   });
   it("does not fire from a single high week alone (no previous, decent recovery/adherence)", () => {
-    expect(shouldRecommendDeload(88, 70, 70, null)).toBe(false);
+    expect(shouldRecommendDeload(88, 70, null)).toBe(false);
   });
 
-  /* Each of the three triggers is `currentPI >= N && <something bad>`, and
+  /* Each of the two triggers is `currentPI >= N && <something bad>`, and
      every case above drives the <something bad> side while sitting exactly ON
-     the floor (80, 70) or leaving the other conjunct false. So the PI floors
-     were never the reason for any verdict: delete `currentPI >= 80`,
-     `currentPI >= 85` and `currentPI >= 70` and the whole block above still
-     passed.
+     the floor (80, 85) or leaving the other conjunct false. So the PI floors
+     were never the reason for any verdict: delete `currentPI >= 80` and
+     `currentPI >= 85` and the whole block above still passed.
 
      The floors are what stop a deload being recommended to someone who is
      barely training. A light-trainer week — low PI, poor sleep — must NOT be
      told to back off; "recover harder" is the wrong advice for an athlete
      whose load is already low, and CLAUDE.md treats light-trainers as a real
-     segment rather than an edge case. These three hold each floor from below,
+     segment rather than an edge case. These hold each floor from below,
      paired with the positive case one point above it so a floor that moves in
      either direction is caught. */
   it("does NOT recommend deload on poor recovery when the load is LOW", () => {
     // Low PI, bad recovery: nothing to deload FROM.
-    expect(shouldRecommendDeload(40, 30, 70, null)).toBe(false);
-    expect(shouldRecommendDeload(79, 30, 70, null)).toBe(false);
+    expect(shouldRecommendDeload(40, 30, null)).toBe(false);
+    expect(shouldRecommendDeload(79, 30, null)).toBe(false);
     // ...and the floor itself still fires.
-    expect(shouldRecommendDeload(80, 30, 70, null)).toBe(true);
-  });
-
-  it("does NOT recommend deload on poor adherence when the load is LOW", () => {
-    expect(shouldRecommendDeload(40, 70, 30, null)).toBe(false);
-    expect(shouldRecommendDeload(69, 70, 30, null)).toBe(false);
-    expect(shouldRecommendDeload(70, 70, 30, null)).toBe(true);
+    expect(shouldRecommendDeload(80, 30, null)).toBe(true);
   });
 
   it("does NOT treat a high PREVIOUS week as overreach once this week has dropped", () => {
     // Last week 90, the week before 70 — a transition into the band. But this
     // week is 60, so the athlete has already backed off on their own.
-    expect(shouldRecommendDeload(60, 70, 70, 90, 70)).toBe(false);
-    expect(shouldRecommendDeload(84, 70, 70, 90, 70)).toBe(false);
+    expect(shouldRecommendDeload(60, 70, 90, 70)).toBe(false);
+    expect(shouldRecommendDeload(84, 70, 90, 70)).toBe(false);
     // At the floor, with the same history, it does fire.
-    expect(shouldRecommendDeload(85, 70, 70, 90, 70)).toBe(true);
+    expect(shouldRecommendDeload(85, 70, 90, 70)).toBe(true);
   });
 });
 

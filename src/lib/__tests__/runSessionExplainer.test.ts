@@ -367,7 +367,10 @@ describe("shared run purpose presentation", () => {
   });
 });
 
-describe("a long run that finishes at race pace (Run21 (2))", () => {
+/* Eng1 call 12 (owner, 28 November 2026): race pace in a long run is the
+   plan's race-pace blocks alone; a plain long run, which finished at race
+   pace in the build, is the week's anchor run again. */
+describe("a plain long run in the build (Eng1 call 12)", () => {
   // Half plan, 10 weeks: base w0-2, build w3-6.
   const long = {
     type: "long",
@@ -376,15 +379,7 @@ describe("a long run that finishes at race pace (Run21 (2))", () => {
     distance: "half",
   };
 
-  it("is in the build's week to rehearse race day", () => {
-    expect(
-      runSessionExplainer({ ...long, currentWeek: 5, racePace: "finish" })
-    ).toBe(
-      "It rehearses race day on tired legs: your pace, your fuelling and your focus."
-    );
-  });
-
-  it("keeps the anchor run's reason without one", () => {
+  it("keeps the anchor run's reason", () => {
     expect(runSessionExplainer({ ...long, currentWeek: 5 })).toMatch(
       /^The week’s anchor run/
     );
@@ -441,7 +436,7 @@ describe("physiology words stay out of the reasons (Run21 (2))", () => {
   it("gives no reason that names one, in any week", () => {
     for (const t of RUN_TEMPLATES) {
       for (let week = 0; week < 16; week++) {
-        for (const racePace of [null, "finish", "tempo"] as const) {
+        for (const racePace of [null, "blocks", "tempo"] as const) {
           const why = runSessionExplainer({
             type: t.type,
             templateId: t.id,

@@ -84,7 +84,7 @@ import { starterWeekFrom } from "./starterWeek";
 import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { fetchRecentRuns, type RecentRuns } from "./fetchRecentLayoff";
 import type { LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { planNewRunnerUntil } from "./newRunner";
 import { workoutDayPrecondition } from "./programCommandPrecondition";
 import {
   readStoredRunSummary,
@@ -2480,6 +2480,7 @@ export function useProgram() {
           ({ runDays, runPlan } = regenerateRollingPlan({
             runner: rollingRunnerOf(profile),
             goal: rollingGoal,
+            runWalk: base?.runPlan?.runWalk,
             planWeek:
               (base?.runPlan?.currentWeek ?? 0) +
               Math.max(0, wholeWeeksBetween(from, weekStart)),
@@ -2702,7 +2703,7 @@ export function useProgram() {
           runDays = scheduleRecoveryWeekV2({
             weekSchedule,
             weekStart,
-            newRunnerUntil: profileNewRunnerUntil(profile),
+            newRunnerUntil: planNewRunnerUntil(profile, base.runPlan),
             race: base.runPlan?.raceGoal,
           });
           runPlan = withRecoveryWeekKey(base.runPlan!, runDays, weekStart);
@@ -2774,6 +2775,7 @@ export function useProgram() {
           ({ runDays, runPlan } = regenerateRollingPlan({
             runner: rollingRunnerOf(profile, overrides?.tuning),
             goal,
+            runWalk: base.runPlan?.runWalk,
             planWeek:
               (base.runPlan?.currentWeek ?? 0) +
               Math.max(0, wholeWeeksBetween(from, weekStart)),

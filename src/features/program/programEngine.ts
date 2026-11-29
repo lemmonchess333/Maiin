@@ -49,7 +49,7 @@ import {
   standInForMissingKit,
   withoutKitSwapNotes,
 } from "./matchTemplate";
-import { twiceWeeklyAdditions } from "./weeklyFrequency";
+import { frequencyAdditions } from "./weeklyFrequency";
 import { heldForInjury } from "./injurySubstitutions";
 import {
   seedStartingLoads,
@@ -1998,18 +1998,19 @@ function carriedState(prev: ProgramExercise): Partial<ProgramExercise> {
 }
 
 /**
- * Add the lifts that work every muscle on two days a week
- * (`twiceWeeklyAdditions`), each at the end of its day, and say which they
- * are: the time fit lets them go before the builders' own lifts. A
+ * Add the lifts the week's frequency needs (`frequencyAdditions`, Eng1 call
+ * 5: big muscles on two days, calves, side delts, abs and arms a lift of
+ * their own once), each at the end of its day: the time fit lets them go
+ * before the builders' own lifts. A
  * regenerate keeps one the plan already had, with its load and history: the
  * same lift on the day of the same name first, then anywhere in the old
  * week, never one the new week already holds.
  */
-function addTwiceWeeklyLifts(
+function addFrequencyLifts(
   workouts: WorkoutDay[],
   existing?: WorkoutDay[]
 ): WorkoutDay[] {
-  const additions = twiceWeeklyAdditions(workouts);
+  const additions = frequencyAdditions(workouts);
   if (additions.length === 0) return workouts;
   const held = new Set(
     workouts.flatMap((d) => d.exercises.map((e) => e.instanceId))
@@ -2356,14 +2357,9 @@ export function generateProgram(
   // D-LIFT-12: ensure no day picks the same exercise twice (e.g. a main
   // carried on a variation an accessory then matched). Re-picks the duplicate
   // to another variation in the same movement category.
-  // Backlog #10 (M6 adjacency): order the week so back-to-back days aren't the
-  // two that hammer the same lower back. Safe to apply on EVERY generation
-  // now that the carry keys on day NAME rather than position — reordering
-  // used to land a logged pull-up weight on bench press, which is what kept
-  // this unbuilt.
-  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks, {
-    qualityRunDays,
-  });
+  // The week's order (backlog #10's adjacency, Lift13's long run eve) is
+  // chosen at the end, once each day is sized (Eng1 call 9): every pass
+  // below works on the builders' order.
 
   // Everything below still matches the saved plan POSITIONALLY, so realign it
   // to the order the week actually ended up in. Missing this is exactly the
@@ -2397,11 +2393,12 @@ export function generateProgram(
   workouts = capRepeatedLifts(workouts, experience, (ex, to) =>
     swapExerciseIdentity(ex, to, loadCtx)
   );
-  // Lift4 (5): every muscle worked on two days a week. After the identity
-  // passes, so it counts the lifts the person gets, and before the role
-  // table, the seeding and the time fit, which treat what it adds like any
-  // other lift.
-  workouts = addTwiceWeeklyLifts(workouts, existingWorkouts);
+  // Eng1 call 5 (replacing Lift4 (5)'s every muscle twice): big muscles on
+  // two days a week, the small ones a lift of their own once. After the
+  // identity passes, so it counts the lifts the person gets, and before the
+  // role table, the seeding and the time fit, which treat what it adds like
+  // any other lift.
+  workouts = addFrequencyLifts(workouts, existingWorkouts);
   // Lift4 (11): injuries first (safety), then equipment, whose picker is
   // injury-aware; both keep a slot's place, so what the passes above
   // settled, the added lifts included, stays where it is. Both keep the
@@ -2503,6 +2500,19 @@ export function generateProgram(
   // plan's holds climb to a minute (`withHoldRanges`).
   if (limits?.equipment === "no_equipment")
     workouts = withHoldRanges(capSupermanVolume(workouts, { drop: true }));
+
+  // Backlog #10 (M6 adjacency) and Lift13: order the week so back-to-back
+  // days aren't the two that hammer the same lower back, and the heaviest
+  // leg day is off the long run's eve. Eng1 call 9 (28 November 2026,
+  // build-plan defect 7): chosen once each day is sized, so it weighs the
+  // days the person gets rather than the builders' drafts, and among the
+  // rotations of the builders' week only, so the six-day rotation (Pull,
+  // Push, Legs, Push, Pull, Legs) keeps its two halves. Whole days move, each
+  // with its own lifts, so nothing carried by name or position is touched.
+  workouts = orderForAdjacency(workouts, weekSchedule, backToBacks, {
+    qualityRunDays,
+    rotationsOnly: true,
+  });
 
   // Backlog #5: stamp the steady-state volume anchor AFTER balancing and
   // seeding — advanceWeek derives each week's sets from baseSets.

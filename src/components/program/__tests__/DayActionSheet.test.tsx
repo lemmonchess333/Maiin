@@ -332,13 +332,15 @@ describe("DayActionSheet — planned run", () => {
         />
       );
     };
+    // Eng1 call 12 (owner, 28 November 2026): race pace in a long run is
+    // the plan's alone, so a plain long run stays easy, with a goal time
+    // too. It was "Long 15K with race pace", finishing at the goal pace.
     const withTime = renderLong(6330);
-    expect(screen.getByText("Long 15K with race pace")).toBeInTheDocument();
+    expect(screen.getByText("Long 15K")).toBeInTheDocument();
+    expect(screen.queryByText(/with race pace/)).toBeNull();
     const why = screen.getByText("Why this run").closest("details")!;
-    expect(why).toHaveTextContent(
-      /What it is.*finishing at your goal race pace/
-    );
-    expect(why).toHaveTextContent(/Why it’s in your week.*rehearses race day/);
+    expect(why).not.toHaveTextContent(/finishing at your goal race pace/);
+    expect(why).not.toHaveTextContent(/rehearses race day/);
     withTime.unmount();
     renderLong();
     expect(screen.getByText("Long 15K")).toBeInTheDocument();

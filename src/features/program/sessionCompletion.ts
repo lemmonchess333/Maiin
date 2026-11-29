@@ -10,7 +10,6 @@ import {
   afterStretchedLine,
   applySessionSets,
   liftedLoad,
-  PERFORMANCE_HISTORY_CAP,
   withoutAddLoadPrompt,
 } from "./programEngine";
 import { readSessionSets, recordedReps } from "./sessionSets";
@@ -20,7 +19,6 @@ import type { SessionSuperset } from "./superset";
 import { loadsTheLegs } from "./easierToday";
 import { plannedSupersets } from "./planSupersets";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
-import { blockWeekOf, isProgressionHeld } from "./trainingBlock";
 import { parseLocalDate } from "@/lib/dateHelpers";
 
 /** The session owns these facts even if the plan changes while it is open. */
@@ -220,10 +218,6 @@ export function applySessionProgression(
     ex: T
   ): T => (returning ? withoutMisses(ex) : ex);
   const settings = state.settings ?? DEFAULT_PROGRAM_SETTINGS;
-  const held = isProgressionHeld(
-    state.trainingBlock,
-    state.trainingBlock ? blockWeekOf(state.trainingBlock, session.date) : null
-  );
   return {
     ...state,
     workouts: state.workouts.map((day, index) =>
@@ -292,7 +286,7 @@ export function applySessionProgression(
               const reps = recordedReps(read);
 
               let next: ProgramExercise;
-              if (!held && settings.autoProgression) {
+              if (settings.autoProgression) {
                 // A leg miss within a day after a long or hard run counts
                 // half (Lift4 (7)): the run explains some of it.
                 // A late/offline save belongs to the session's original
@@ -307,15 +301,14 @@ export function applySessionProgression(
                   session.prescription.bodyweightOnly === true
                 );
               } else {
-                // A held week keeps the prescription and records the
-                // session. With auto-progression off there is no step and no
-                // success or failure accounting, but the plan still carries
-                // the load lifted (`liftedLoad`): following the person's own
-                // load is not auto-progression. A bodyweight lift's load is
-                // the load added to it, none included (Pgm8 L6).
-                const lifted = held
-                  ? null
-                  : liftedLoad(start.exerciseId, read.weight);
+                // With auto-progression off there is no step and no success
+                // or failure accounting, but the plan still carries the load
+                // lifted (`liftedLoad`): following the person's own load is
+                // not auto-progression. A bodyweight lift's load is the load
+                // added to it, none included (Pgm8 L6). (An "Easing back in"
+                // block's first two weeks held the prescription here too,
+                // until Eng1 call 8 made Welcome back the one way back.)
+                const lifted = liftedLoad(start.exerciseId, read.weight);
                 next = {
                   ...start,
                   ...(lifted === null ? {} : { weight: lifted }),
@@ -326,19 +319,6 @@ export function applySessionProgression(
                     weight: read.weight,
                     completed: reps >= start.reps,
                   },
-                  ...(held
-                    ? {
-                        performanceHistory: [
-                          ...(start.performanceHistory ?? []),
-                          {
-                            date: session.date,
-                            weight: read.weight,
-                            repsCompleted: reps,
-                            repsTarget: start.reps,
-                          },
-                        ].slice(-PERFORMANCE_HISTORY_CAP),
-                      }
-                    : {}),
                 };
               }
               // Load added to a bodyweight lift answers the rep climb's

@@ -145,18 +145,13 @@ export default function RunLaunchCard({
       .replace(/\.0$/, "")} ${distanceUnitLabel(unit)}`;
   const blocks = workout.config.racePaceBlocks;
   const racePaceLine =
-    racePace?.kind === "finish"
-      ? `Last ${compactDistance(racePace.blockKm)} at ${paceMinSec(
+    racePace?.kind === "blocks" && blocks
+      ? /* Run24 (5): the long run's blocks at race pace. */
+        `${blocks.reps} \u00d7 ${compactDistance(blocks.blockKm)} at ${paceMinSec(
           Math.round(racePace.goalPaceS),
           unit
         )} ${paceUnitLabel(unit)}`
-      : racePace?.kind === "blocks" && blocks
-        ? /* Run24 (5): the long run's blocks at race pace. */
-          `${blocks.reps} \u00d7 ${compactDistance(blocks.blockKm)} at ${paceMinSec(
-            Math.round(racePace.goalPaceS),
-            unit
-          )} ${paceUnitLabel(unit)}`
-        : null;
+      : null;
 
   const eyebrow = isExtra
     ? "Extra run"
