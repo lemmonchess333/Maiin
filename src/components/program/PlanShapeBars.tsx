@@ -40,6 +40,8 @@ export default function PlanShapeBars({
   outline,
   shape,
   height,
+  selected = null,
+  showLighter = false,
   className,
 }: {
   outline: PlanShapeOutline;
@@ -47,6 +49,11 @@ export default function PlanShapeBars({
   shape: PlanShape | null;
   /** The bars' area in px; the tallest week fills it, less the dot's room. */
   height: number;
+  /** A week picked to read (Your plan): its column is lit, and a week
+   *  ahead stands at full strength while it is picked. */
+  selected?: number | null;
+  /** A ring under each lighter lifting week (Your plan's legend names it). */
+  showLighter?: boolean;
   className?: string;
 }) {
   const slots = outline.slots;
@@ -74,8 +81,12 @@ export default function PlanShapeBars({
           return (
             <div
               key={slot.weekKey}
-              className="relative flex h-full flex-col justify-end"
+              className={cn(
+                "relative flex h-full flex-col justify-end rounded-md",
+                selected === i && "bg-foreground/8"
+              )}
               data-week={slot.number}
+              data-selected={selected === i || undefined}
             >
               {slot.when === "now" && (
                 <span
@@ -88,7 +99,7 @@ export default function PlanShapeBars({
                 <div
                   className={cn(
                     "ds-plan-bar mx-auto flex w-full max-w-[20px] flex-col gap-px",
-                    slot.when === "ahead" && "opacity-55"
+                    slot.when === "ahead" && selected !== i && "opacity-55"
                   )}
                   style={
                     { "--rise-delay": `${i * stagger}ms` } as CSSProperties
@@ -118,6 +129,20 @@ export default function PlanShapeBars({
           );
         })}
       </div>
+      {showLighter && (
+        <div className={cn("mt-1 grid h-1.5", GAP)} style={columns}>
+          {slots.map((slot, i) => (
+            <span key={slot.weekKey} className="flex justify-center">
+              {weeks?.[i]?.lighter && (
+                <span
+                  data-lighter
+                  className="size-[6px] rounded-full border-[1.5px] border-lifting-strong"
+                />
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       <div
         className={cn(
           "mt-1 grid text-micro leading-tight text-muted-foreground",
