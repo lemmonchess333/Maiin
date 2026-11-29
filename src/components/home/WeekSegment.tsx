@@ -9,18 +9,38 @@ import type { WeekDayState, WeekStripDay } from "@/lib/weekStripDays";
 /* In the light theme the track is the page's own grey at 15%: `track-cut`
    there is the raised tile's near-white, 1.05:1 against the white card, so
    the seven segments all but vanished and an empty week read as no week.
-   The dark theme keeps the cut. */
-const GROOVE = "bg-muted-foreground/15 dark:track-cut";
-const STATE_CLASSES: Record<WeekDayState, string> = {
-  "lift-done": "bg-lifting",
-  "run-done": "bg-running",
-  "both-done": "",
-  planned: `border-2 ${GROOVE}`,
-  missed: `border-2 border-dashed border-foreground/30 ${GROOVE}`,
-  rest: GROOVE,
-  before:
-    "bg-muted-foreground/8 dark:bg-track/60 dark:shadow-[var(--ds-shadow-track)]",
+   The dark theme keeps the cut. On the page (a lift's finish) there is no
+   darker to cut to, so the dark track keeps the raised grey, as every
+   track on the page does (§14o). */
+const GROOVE = {
+  card: "bg-muted-foreground/15 dark:track-cut",
+  page: "bg-muted-foreground/15 dark:bg-muted",
 };
+const BEFORE = {
+  card: "bg-muted-foreground/8 dark:bg-track/60 dark:shadow-[var(--ds-shadow-track)]",
+  page: "bg-muted-foreground/8 dark:bg-muted/50",
+};
+type Surface = keyof typeof GROOVE;
+
+function stateClasses(state: WeekDayState, surface: Surface): string {
+  const groove = GROOVE[surface];
+  switch (state) {
+    case "lift-done":
+      return "bg-lifting";
+    case "run-done":
+      return "bg-running";
+    case "both-done":
+      return "";
+    case "planned":
+      return `border-2 ${groove}`;
+    case "missed":
+      return `border-2 border-dashed border-foreground/30 ${groove}`;
+    case "rest":
+      return groove;
+    case "before":
+      return BEFORE[surface];
+  }
+}
 
 /** A planned day's outline, in the colour of what it plans: at full
  *  strength today, when it is the day's job, and faint on the days still
@@ -68,10 +88,13 @@ export default function WeekSegment({
   day,
   selected = false,
   arriving = false,
+  surface = "card",
 }: {
   day: WeekStripDay;
   selected?: boolean;
   arriving?: boolean;
+  /** What the week stands on: Home's card, or the finish screen's page. */
+  surface?: Surface;
 }) {
   const state = day.state;
   const style = state === "both-done" ? BOTH_DONE : undefined;
@@ -94,14 +117,14 @@ export default function WeekSegment({
           data-arriving
           className={cn(
             "relative h-3.5 w-full overflow-hidden rounded-full",
-            GROOVE,
+            GROOVE[surface],
             ring
           )}
         >
           <div
             className={cn(
               "ds-segment-fill h-full w-full",
-              STATE_CLASSES[state]
+              stateClasses(state, surface)
             )}
             style={style}
           />
@@ -116,7 +139,7 @@ export default function WeekSegment({
       data-today={day.isToday || undefined}
       className={cn(
         "h-3.5 w-full rounded-full transition-colors",
-        STATE_CLASSES[state],
+        stateClasses(state, surface),
         state === "planned" &&
           (day.isToday
             ? PLANNED_EDGE[day.sType]

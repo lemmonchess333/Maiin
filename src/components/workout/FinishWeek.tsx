@@ -73,6 +73,7 @@ export default function FinishWeek({
                     <WeekDayLetter date={date} isToday={day.isToday} />
                     <WeekSegment
                       day={day}
+                      surface="page"
                       arriving={!reduce && day.key === sessionDay}
                     />
                   </span>

@@ -159,9 +159,16 @@ export default function FinishHero({
           data-finish-object
           className={cn(
             "relative mt-2 flex w-full items-center justify-center",
-            fill
-              ? "min-h-[clamp(240px,40svh,340px)] flex-1"
-              : "h-[clamp(240px,40svh,340px)]"
+            /* With the week under the line the object gives up a little
+               of its floor, so on a short phone (320 by 568) the week's
+               caption, what comes next, stays on the first screen. */
+            week
+              ? fill
+                ? "min-h-[clamp(200px,35svh,340px)] flex-1"
+                : "h-[clamp(200px,35svh,340px)]"
+              : fill
+                ? "min-h-[clamp(240px,40svh,340px)] flex-1"
+                : "h-[clamp(240px,40svh,340px)]"
           )}
         >
           <m.div
