@@ -141,6 +141,11 @@ exists — pinned by `claudeMdFreshness.test.ts` in both directions
 | `Support.tsx`                          | `/support`                         | Public support page (App Store Support URL) — reachable signed-out              |
 | `PublicPost.tsx`                       | `/activity/:activityId`            | Signed out, a public post's card, a run's map with its ends cut off (App1 Q51)  |
 
+`ExerciseHistory.tsx` has a second address, `/program/exercise/:name`,
+for an exercise opened from Train: under Train's engine route, so Train's
+tab stays lit and Back finds the plan on screen (owner's recording, 29
+November 2026).
+
 Four Settings routes are redirects, kept for links already saved (Trim1,
 2026-11-11): `/settings/training` and `/settings/workout-prefs` open Lift
 plan, and `/settings/subscription` and `/settings/data` open Account. The
