@@ -175,6 +175,12 @@ export type RaceTimeError = "format" | "implausible";
  *  sit at VDOT 85 to 87), and the server's sanitizer drops a VDOT over 90. */
 const MAX_PLAUSIBLE_VDOT = 90;
 
+/** Slower than this, seconds a km, a typed time is a slow walk, not a run
+ *  to set paces from: about 4 km an hour, a 5K past 1:15:00. A 5K typed as
+ *  3:00:00 read as VDOT 0.7, an easy pace of 36 minutes a km (engine audit,
+ *  30 November 2026). A Tropos heuristic. */
+const SLOWEST_PLAUSIBLE_S_PER_KM = 900;
+
 /** A race or time trial the person typed ("22:30", "1:45:00"), read as a
  *  benchmark. Settings and setup's optional question (adaptive paces §10.2)
  *  both read it here, and store it with `manualRunFitness`. */
@@ -189,6 +195,8 @@ export function benchmarkFromRaceTime(
   const distanceM = RACE_DISTANCES_M[distance];
   const vdot = vdotFromRace(distanceM, timeS);
   if (vdot <= 0 || vdot > MAX_PLAUSIBLE_VDOT) return { error: "implausible" };
+  if (timeS / (distanceM / 1000) > SLOWEST_PLAUSIBLE_S_PER_KM)
+    return { error: "implausible" };
   return {
     benchmark: { distanceM, timeS },
     vdot: Math.round(vdot * 10) / 10,

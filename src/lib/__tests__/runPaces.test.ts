@@ -365,6 +365,25 @@ describe("benchmarkFromRaceTime and manualRunFitness", () => {
     });
   });
 
+  /* Engine audit, 30 November 2026 (item 11): a 5K typed as 3:00:00 read
+     as VDOT 0.7, an easy pace of 36 minutes a km, and every run after it
+     "too fast". Slower than a slow walk is not a run to set paces from. */
+  it("refuses a time slower than a walk, 15:00 a km", () => {
+    expect(benchmarkFromRaceTime("5k", "1:15:00")).not.toHaveProperty("error");
+    expect(benchmarkFromRaceTime("5k", "1:15:01")).toEqual({
+      error: "implausible",
+    });
+    expect(benchmarkFromRaceTime("5k", "3:00:00")).toEqual({
+      error: "implausible",
+    });
+    expect(benchmarkFromRaceTime("marathon", "7:00:00")).not.toHaveProperty(
+      "error"
+    );
+    expect(benchmarkFromRaceTime("marathon", "11:00:00")).toEqual({
+      error: "implausible",
+    });
+  });
+
   it("keeps a slow time: a 45-minute 5K is a benchmark too", () => {
     expect(benchmarkFromRaceTime("5k", "45:00")).toEqual({
       benchmark: { distanceM: 5000, timeS: 2700 },
