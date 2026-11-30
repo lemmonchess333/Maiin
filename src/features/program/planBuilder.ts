@@ -67,7 +67,7 @@ import {
   DEFAULT_PROGRAM_SETTINGS,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
-import { lastLoadFor, type LastSetsMap } from "./carriedLoads";
+import { lastLoadFor, planLoadFor, type LastSetsMap } from "./carriedLoads";
 import {
   addLocalDays,
   localDateString,
@@ -498,18 +498,17 @@ function buildLiftProgram(
     liftingWeightUnit:
       input.existingState?.settings?.loadUnit ?? input.loadUnit,
   });
-  // A lift built with no history of its own starts from the person's last
+  // A lift built with no history of its own starts from the weight the
+  // plan it replaces held it at (`planLoadFor`), then from the person's last
   // session of it (owner, 29 November 2026).
   const lastSets = input.lastSets;
-  const fromSets = lastSets
-    ? (exercise: ProgramExercise, reps: number) =>
-        lastLoadFor(
-          exercise,
-          reps,
-          lastSets,
-          input.existingState?.settings?.loadUnit ?? input.loadUnit
-        )
-    : undefined;
+  const liftUnit = input.existingState?.settings?.loadUnit ?? input.loadUnit;
+  const fromSets =
+    lastSets || existing?.length
+      ? (exercise: ProgramExercise, reps: number) =>
+          planLoadFor(exercise, reps, existing, liftUnit) ??
+          (lastSets ? lastLoadFor(exercise, reps, lastSets, liftUnit) : null)
+      : undefined;
   const sameDayCount =
     !!existing &&
     existing.length > 0 &&
@@ -1086,7 +1085,11 @@ function buildRunPlan(
       return { runDays: [], runPlan: undefined };
     }
     const continued = input.preserveHistory
-      ? continuingRacePlan(input.existingState?.runPlan, input.raceGoal)
+      ? continuingRacePlan(
+          input.existingState?.runPlan,
+          input.raceGoal,
+          input.currentDate
+        )
       : undefined;
     if (continued?.phase === "recovery") {
       return {
@@ -1414,7 +1417,11 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     ...(raceWeek ? { raceWeek } : {}),
     ...(input.preserveHistory &&
     input.raceGoal &&
-    continuingRacePlan(input.existingState?.runPlan, input.raceGoal) &&
+    continuingRacePlan(
+      input.existingState?.runPlan,
+      input.raceGoal,
+      input.currentDate
+    ) &&
     input.existingState?.manualCompletions
       ? { manualCompletions: input.existingState.manualCompletions }
       : {}),

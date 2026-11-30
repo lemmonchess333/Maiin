@@ -457,10 +457,11 @@ export function getRaceGoalPlannerState(
     // Run26 (2): as the plan it previews (`buildPlan`) holds it.
     isUltraDistance(distance)
   );
-  const continued = continuingRacePlan(input.existingState?.runPlan, {
-    distance,
-    targetDate,
-  });
+  const continued = continuingRacePlan(
+    input.existingState?.runPlan,
+    { distance, targetDate },
+    input.currentDate
+  );
   const generateFrom = (
     from: { currentDate: string; weekStart: string },
     runningBaseline: RunningBaseline | null | undefined
