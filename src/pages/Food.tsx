@@ -283,7 +283,12 @@ export default function Food() {
     setNlDraft((draft) => ({ text, revision: draft.revision + 1 }));
   }, []);
   const [nlParsing, setNlParsing] = useState(false);
-  const [suggestionsActive, setSuggestionsActive] = useState(true);
+  /* The list under the box is the focused field's: focusing turns it on
+     (FoodComposerCard's onFocus) and leaving the field turns it off. It
+     starts off, so a meal kept from earlier in the visit (`foodDraft`)
+     does not search the food database as the page opens and lay a list
+     over the page before the person has touched anything. */
+  const [suggestionsActive, setSuggestionsActive] = useState(false);
   // Rotating placeholder index — cycles through example meals every few
   // seconds when the input is empty and not focused. Teaches users what
   // kind of string the NL parser understands without needing a help doc.
