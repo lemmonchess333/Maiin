@@ -27,7 +27,12 @@ import RangeInput from "@/components/ui/RangeInput";
 import PhotoChoiceCards, {
   type PhotoChoice,
 } from "@/components/program/PhotoChoiceCards";
-import { ACTIVITY_PHOTOS, GOAL_PHOTOS } from "@/lib/planPhotos";
+import {
+  ACTIVITY_PHOTO_FOCUS,
+  ACTIVITY_PHOTOS,
+  GOAL_PHOTO_FOCUS,
+  GOAL_PHOTOS,
+} from "@/lib/planPhotos";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
@@ -270,6 +275,7 @@ const GOALS: PhotoChoice<PrimaryGoal>[] = [
     label: goalLabel("running"),
     fact: "Runs first, lifting if you like",
     photo: GOAL_PHOTOS.running,
+    focus: GOAL_PHOTO_FOCUS.running,
     tone: "running",
   },
 ];
@@ -281,6 +287,7 @@ const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
     label: "Lifting",
     fact: "Lifts only",
     photo: ACTIVITY_PHOTOS.lifting,
+    focus: ACTIVITY_PHOTO_FOCUS.lifting,
     tone: "lifting",
   },
   {
@@ -295,6 +302,7 @@ const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
     label: "Both",
     fact: "Lifts and runs",
     photo: ACTIVITY_PHOTOS.both,
+    focus: ACTIVITY_PHOTO_FOCUS.both,
     tone: "neutral",
   },
 ];

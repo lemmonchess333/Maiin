@@ -99,7 +99,7 @@ import SessionLengthLabel from "./SessionLengthLabel";
 import { SESSION_MINUTES_OPTIONS } from "@/features/program/sessionFit";
 import ProgrammeSettingsGroup from "./ProgrammeSettingsGroup";
 import PhotoChoiceCards, { type PhotoChoice } from "./PhotoChoiceCards";
-import { GOAL_PHOTOS } from "@/lib/planPhotos";
+import { GOAL_PHOTO_FOCUS, GOAL_PHOTOS } from "@/lib/planPhotos";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import PendingChangesSummary from "./PendingChangesSummary";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -304,6 +304,7 @@ const FOCUS_OPTIONS: PhotoChoice<PrimaryGoal>[] = [
     label: "Support my running",
     fact: "Lifting that complements your runs",
     photo: GOAL_PHOTOS.running,
+    focus: GOAL_PHOTO_FOCUS.running,
   },
 ];
 

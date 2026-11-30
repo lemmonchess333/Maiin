@@ -40,17 +40,22 @@ describe("PhotoChoiceCards", () => {
     expect(card).toHaveAttribute("aria-checked", "false");
   });
 
-  it("outlines the chosen card in the group's tone", () => {
+  it("rings the chosen card in the group's tone", () => {
     draw("lifting");
     const card = screen.getByRole("radio", { name: "Lifting" });
     expect(card).toHaveAttribute("aria-checked", "true");
-    expect(card.className).toMatch(/outline-lifting/);
+    // A ring, never an outline: a tapped card has focus, and index.css's
+    // :focus:not(:focus-visible) takes any outline off it, so the chosen
+    // card drew no edge on a phone.
+    expect(card.className).toMatch(/(^| )ring-2( |$)/);
+    expect(card.className).toMatch(/(^| )ring-lifting( |$)/);
+    expect(card.className).not.toMatch(/(^| )outline/);
   });
 
   it("lets one card carry its own tone among the group's", () => {
     draw("running");
     expect(screen.getByRole("radio", { name: "Running" }).className).toMatch(
-      /outline-running/
+      /(^| )ring-running( |$)/
     );
   });
 

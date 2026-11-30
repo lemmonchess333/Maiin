@@ -52,6 +52,14 @@ export const GOAL_PHOTOS: Record<PrimaryGoal, string> = {
   running: supportRunning,
 };
 
+/** Where a goal's photograph keeps its subject on a card that cuts it
+ *  further (CSS object-position): Support my running is the odd card out
+ *  of five, a band the whole row wide, so its jumper's head is near the
+ *  top. */
+export const GOAL_PHOTO_FOCUS: Partial<Record<PrimaryGoal, string>> = {
+  running: "50% 8%",
+};
+
 /** Setup's Lifting, Running or Both, each a photograph (owner, 30 November
  *  2026). */
 export const ACTIVITY_PHOTOS: Record<OnboardingActivity, string> = {
@@ -59,3 +67,11 @@ export const ACTIVITY_PHOTOS: Record<OnboardingActivity, string> = {
   running: sportRunning,
   both: sportBoth,
 };
+
+/** As `GOAL_PHOTO_FOCUS`: Lifting keeps the bar overhead on a card wider
+ *  than its photograph, and Both, a band the row wide, keeps the face. */
+export const ACTIVITY_PHOTO_FOCUS: Partial<Record<OnboardingActivity, string>> =
+  {
+    lifting: "50% 0%",
+    both: "50% 25%",
+  };

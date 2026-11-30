@@ -513,7 +513,9 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "No race" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    expect(noRace.className).toContain("outline-running");
+    // A ring: the outline it had was taken off a tapped card by the
+    // global :focus rule, so the chosen card drew no edge.
+    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
     // The fact is the card's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     for (const card of within(group).getAllByRole("radio"))

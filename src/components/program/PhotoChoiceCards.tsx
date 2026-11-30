@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * and distance, as Runna draws them; setup's goal and its Lifting, Running
  * or Both; Lift plan's focus; DESIGN_GUIDE §14m rule 26). Each card is a
  * photograph under a scrim, its name and one fact at its foot in white, and
- * the chosen one has its tone's outline and a tick: the running colour, the
+ * the chosen one has its tone's ring and a tick: the running colour, the
  * lifting colour, or the chrome's where a selection is neutral (DS10 call 1).
  *
  * The same radiogroup as `SegmentedControl` (role, roving tabindex, arrows,
@@ -31,12 +31,12 @@ export interface PhotoChoice<T extends string> {
 
 export type PhotoChoiceTone = "running" | "lifting" | "neutral";
 
-/** The chosen card's outline, and its tick's fill and mark. */
-const TONE: Record<PhotoChoiceTone, { outline: string; tick: string }> = {
-  running: { outline: "outline-running", tick: "bg-running text-white" },
-  lifting: { outline: "outline-lifting", tick: "bg-lifting text-white" },
+/** The chosen card's ring, and its tick's fill and mark. */
+const TONE: Record<PhotoChoiceTone, { ring: string; tick: string }> = {
+  running: { ring: "ring-running", tick: "bg-running text-white" },
+  lifting: { ring: "ring-lifting", tick: "bg-lifting text-white" },
   neutral: {
-    outline: "outline-foreground",
+    ring: "ring-foreground",
     tick: "bg-foreground text-background",
   },
 };
@@ -128,10 +128,13 @@ export default function PhotoChoiceCards<T extends string>({
               options.length % 2 === 1 && index === options.length - 1
                 ? "col-span-full"
                 : undefined,
-              /* An outline, so the photograph keeps its edge. */
+              /* A ring outside the card, so the photograph keeps its
+                 edge. Not an outline: a tapped card has focus, and the
+                 global :focus:not(:focus-visible) rule (index.css) takes
+                 the outline off it, so the chosen card had no edge. */
               selected && [
-                "outline outline-2 outline-offset-2",
-                toneClasses.outline,
+                "ring-2 ring-offset-2 ring-offset-background",
+                toneClasses.ring,
               ]
             )}
           >

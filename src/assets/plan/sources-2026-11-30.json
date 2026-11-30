@@ -1,0 +1,258 @@
+{
+  "updatedOn": "2026-11-30",
+  "notes": "Setup's goal and its Lifting, Running or Both, and Lift plan's Training focus, as photograph cards (owner, 30 November 2026), and Run plan's No race card on an Unsplash+ photograph in place of the free-licence one (free Unsplash photographs carry no model release). Each was chosen by looking at it cut to a card at the card's size, with the scrim and the words on it: one or two people, large in the band, what they lift held high enough to show above the words. Original colour, no retouching. Each is 640 x 356 WebP, as the run cards are.",
+  "images": [
+    {
+      "asset": "lift-build-muscle.webp",
+      "card": "Setup's goal and Lift plan's focus: Build muscle",
+      "sourceUrl": "https://unsplash.com/photos/conception-of-strength-studio-shot-of-young-woman-that-stands-in-front-of-grey-background-with-dumbbells-in-hands-1zUBCghPV48",
+      "unsplashId": "1zUBCghPV48",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman pressing two dumbbells overhead against a plain grey wall, smiling at the camera. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks: plain hex dumbbells, a plain black top and leggings. Checked at native size and at 3x brightness.",
+      "sourceSize": [6720, 4480],
+      "crop": {
+        "rect": [672, 75, 6048, 3061],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 10186
+      },
+      "sourceSha256": "9368b136531f901102d3cb518341c4c241b28d17b70275a2bfb6704d3add66a0",
+      "outputSha256": "9db9d49f5fd0238ad207efd06f78af93e7539f656e0eb4d35505ec5f20ce5f0d",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-get-stronger.webp",
+      "card": "Setup's goal and Lift plan's focus: Get stronger",
+      "sourceUrl": "https://unsplash.com/photos/muscular-man-in-gym-doing-heavy-weight-exercises-young-man-doing-weight-lifting-at-health-club-wJkvAVdAQbg",
+      "unsplashId": "wJkvAVdAQbg",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A man at the bottom of a front squat, the bar and plates at his shoulders, in a dark gym with warm light. Licensed photograph; not Tropos members.",
+      "markCheck": "A tag at the foot of the climbing rope, at the source's far left, carries a word too small to read at native size; the cut starts right of it, so it is not in the file. His trainers show no logo at native size. Plates carry no text.",
+      "sourceSize": [4368, 2912],
+      "crop": {
+        "rect": [262, 49, 4281, 2281],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 14046
+      },
+      "sourceSha256": "b2cd2b8a4f60a1ba862670ee203307baafe14eb8a9da9163975e0597608fb6e1",
+      "outputSha256": "987a66789ded71db6fad031e6fa4b3a65b4d29e9908423fd091676a47aa9b7fe",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-lose-fat.webp",
+      "card": "Setup's goal and Lift plan's focus: Lose fat",
+      "sourceUrl": "https://unsplash.com/photos/happy-caucasian-couple-doing-strength-exercises-with-kettlebell-while-standing-in-gym-in-background-mirror-with-their-reflection-bkgq8PWPBOI",
+      "unsplashId": "bkgq8PWPBOI",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman and a man swinging kettlebells overhead in a bright gym, two more people in the mirror behind them. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on the kettlebells, the clothes or the trainers at native size.",
+      "sourceSize": [7360, 4912],
+      "crop": {
+        "rect": [184, 0, 7176, 3884],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 30330
+      },
+      "sourceSha256": "f0072e4dee1250020577f7165f53aa5773ae673929e4bfb59aa76b856794971b",
+      "outputSha256": "fc3f0b4b5c5c20befe75207018fc35af10b30c71c6309d23506387eac294c5f4",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-general-fitness.webp",
+      "card": "Setup's goal and Lift plan's focus: General fitness",
+      "sourceUrl": "https://unsplash.com/photos/close-up-view-of-girl-that-does-some-exercises-sportive-young-woman-have-fitness-day-in-the-gym-at-morning-time-h0mpOHbGjQU",
+      "unsplashId": "h0mpOHbGjQU",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman in a push-up in a bright, empty room, looking ahead. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on the top or the shorts; one trainer is cut by the frame and shows no logo at native size.",
+      "sourceSize": [6539, 4359],
+      "crop": {
+        "rect": [0, 672, 6212, 4123],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 13278
+      },
+      "sourceSha256": "256b3b4811b4ade4c738303be3f654b1a55c777375a54270cbedfaa203176c23",
+      "outputSha256": "00aeaee9e783046eaf104ad6a1e8471225f957dcebafc3a8e499122c15ab1ed3",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-support-running.webp",
+      "card": "Setup's goal and Lift plan's focus: Support my running",
+      "sourceUrl": "https://unsplash.com/photos/portrait-of-an-athletic-man-doing-box-jump-exercise-gym-sport-and-healthy-lifestyle-concept-PKl-Godn6oQ",
+      "unsplashId": "PKl-Godn6oQ",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A man mid box jump in a gym, arms forward, knees tucked. Licensed photograph; not Tropos members.",
+      "markCheck": "No logo on his white trainers at native size; a bar rack and boxes behind him carry no text.",
+      "sourceSize": [4498, 3000],
+      "crop": {
+        "rect": [0, 0, 4498, 2499],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 14974
+      },
+      "sourceSha256": "d9e56c9d213efd6b801fb579ab68e8963b06d3442aa1b789726d6e3216fa5b66",
+      "outputSha256": "169f90ad02517ad99dd074dc0e9b9bee73cbc393d22b7e90fe38007e39cd6ca3",
+      "retouching": "none"
+    },
+    {
+      "asset": "sport-lifting.webp",
+      "card": "Setup's Lifting, Running or Both: Lifting",
+      "sourceUrl": "https://unsplash.com/photos/focused-young-blonde-woman-in-exercise-clothing-standing-alone-in-a-gym-lifting-weights-over-her-head-m0q0ekWmIeM",
+      "unsplashId": "m0q0ekWmIeM",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman holding a barbell locked out overhead in a large gym. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on the plates, the bar or her top at native size and at 3x brightness.",
+      "sourceSize": [7270, 4827],
+      "crop": {
+        "rect": [0, 0, 7270, 4039],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 18772
+      },
+      "sourceSha256": "cf4cba547bc2637d25eb84acd8b9c53dbb76aa246fc8440be2ef70c425ecd275",
+      "outputSha256": "872d03ecb449caa77eb97856ef6ccd6c9a2485d4474eafc4c84e282c9cc04bc0",
+      "retouching": "none"
+    },
+    {
+      "asset": "sport-running.webp",
+      "card": "Setup's Lifting, Running or Both: Running",
+      "sourceUrl": "https://unsplash.com/photos/a-man-running-down-a-sidewalk-in-a-blue-shirt-q6uWkdJL8LA",
+      "unsplashId": "q6uWkdJL8LA",
+      "photographer": "Leire Cavia",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A man sprinting past a concrete wall, side-on, both feet off the ground. Licensed photograph; not Tropos members.",
+      "markCheck": "His black knit trainers have a recognisable shape but no printed logo or text at native size; on the card they sit under the scrim at about 10 px. No other marks.",
+      "sourceSize": [6000, 4000],
+      "crop": {
+        "rect": [300, 300, 5700, 3300],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 17318
+      },
+      "sourceSha256": "370bce1b643bcaed38d49020c9394449712e1d07001ffb37d317bbdda8fb4f27",
+      "outputSha256": "ab7bf656458e26acdf70a44c837f29068cf3e2cd18060c9fde9408393cad20e0",
+      "retouching": "none"
+    },
+    {
+      "asset": "sport-both.webp",
+      "card": "Setup's Lifting, Running or Both: Both",
+      "sourceUrl": "https://unsplash.com/photos/determined-woman-training-with-a-vertical-pole-in-gym-6yQrKdmYVPc",
+      "unsplashId": "6yQrKdmYVPc",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "both",
+      "content": "A woman pushing a weighted sled in a gym, ski and bike machines behind her and the street through the open door. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on the sled, its plate or her clothes at native size and at 3x brightness; the banner behind the bikes is an abstract print, and the machines show no names.",
+      "sourceSize": [7008, 4672],
+      "crop": {
+        "rect": [701, 117, 7008, 3621],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 28018
+      },
+      "sourceSha256": "daa8b0e82da230bd4e91f2908ef22c5ebea43407831aed5de437a55f8451aefd",
+      "outputSha256": "104d1f3d129e2d4e87e430806e49c89a2098bf6f81865b4c653c1c1c40cf2602",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-no-race.webp",
+      "card": "Run plan's running goal: No race (replaces the free-licence photograph of 2026-11-13)",
+      "sourceUrl": "https://unsplash.com/photos/pair-of-athletes-jump-between-mountain-trails-BGaF_WiyoKI",
+      "unsplashId": "BGaF_WiyoKI",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A man and a woman running up a grassy mountain path, mountains behind them. Licensed photograph; not Tropos members.",
+      "markCheck": "Their trail shoes are patterned with no readable logo at native size; her sunglasses carry none.",
+      "sourceSize": [3500, 2333],
+      "crop": {
+        "rect": [88, 10, 3412, 1857],
+        "rule": "1.8:1 band, the person and the weight in its upper half so the card's words at its foot sit on the body or the floor."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 24098
+      },
+      "sourceSha256": "777199fb3c1ea65b3e43e64d46f749e4fff296e97d48c384749cb34acfa6a134",
+      "outputSha256": "0c364feaf2ff6b6a97fd25ccea20fc3099f22a28b8490d63030077bef7ab88c9",
+      "retouching": "none"
+    }
+  ]
+}
