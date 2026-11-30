@@ -19,7 +19,11 @@
  * lift it has no history for from the person's saved sets before the
  * profile's guess (`seedStartingLoads`' `fromSets`), and both Adds start an
  * exercise from them (`addedLiftWeight`). A plan's first weights had been
- * 41 to 73% of what the person's own sessions showed.
+ * 41 to 73% of what the person's own sessions showed. A week rebuilt from
+ * the plan the person has, as a change of lift days rebuilds it, starts a
+ * lift that plan held at the plan's own weight before the saved sets
+ * (`planLoadFor`, engine audit of 30 November 2026): its last session can
+ * be one the plan made light on purpose.
  */
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
@@ -61,6 +65,51 @@ export function lastLoadFor(
   );
   const weight = scaleLoadForReps(followed, done, reps, unit);
   return weight > 0 ? weight : null;
+}
+
+/**
+ * The weight a lift starts at in a week rebuilt from the plan it replaces:
+ * the old plan's own number for it, moved to `reps` by `scaleLoadForReps`,
+ * the lightest where it held the lift in more than one slot. A change of
+ * lift days builds new slots, which carry nothing from the old ones but by
+ * position; without this the new slot took the last session's weight, and
+ * a session the plan made light on purpose (race week's half weight,
+ * Easier today) became the plan's weight for good, or, with no saved sets
+ * read, the profile's first guess did (engine audit, 30 November 2026). The
+ * plan's own weight is what its sessions earned, and race week's stash
+ * (`preDeloadWeight`) is the weight it goes back to. Null for a lift the old
+ * plan never loaded or never saw done, a bodyweight lift and one timed in
+ * seconds: the person's saved sets come next (`lastLoadFor`).
+ */
+export function planLoadFor(
+  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
+  reps: number,
+  workouts: readonly WorkoutDay[] | undefined,
+  /** The plan's kit (`settings.loadUnit`), for the step a weight rounds to. */
+  unit: LiftUnit = "kg"
+): number | null {
+  if (!workouts?.length || exercise.repUnit === "seconds") return null;
+  if (isBodyweightExerciseId(exercise.exerciseId)) return null;
+  let lightest: number | null = null;
+  for (const day of workouts)
+    for (const held of day.exercises) {
+      if (held.exerciseId !== exercise.exerciseId) continue;
+      if (held.repUnit === "seconds") continue;
+      const done = (held.performanceHistory ?? []).some(
+        (record) => (record.weight ?? 0) > 0
+      );
+      const weight = Math.max(held.weight ?? 0, held.preDeloadWeight ?? 0);
+      if (!done || !(weight > 0)) continue;
+      const atReps = scaleLoadForReps(
+        weight,
+        held.baseReps ?? held.reps,
+        reps,
+        unit
+      );
+      if (atReps > 0 && (lightest === null || atReps < lightest))
+        lightest = atReps;
+    }
+  return lightest;
 }
 
 export function withLastLoads(
