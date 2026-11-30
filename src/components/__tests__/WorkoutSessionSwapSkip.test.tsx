@@ -111,7 +111,9 @@ const lift = (over: Partial<ProgramExercise>) =>
     ...over,
   }) as ProgramExercise;
 
-function openSession() {
+/** The session, its bench planned at `benchKg`: where a plan that follows
+ *  what was lifted stands after last time's sets. */
+function openSession(benchKg = 15) {
   const complete = vi.fn<CompleteDay>(async () => receipt());
   render(
     <WorkoutSession
@@ -124,6 +126,7 @@ function openSession() {
             exerciseId: "bench-press",
             name: "Bench Press",
             instanceId: "bench-1",
+            weight: benchKg,
           }),
           lift({
             exerciseId: "cable-fly",
@@ -351,7 +354,7 @@ describe("Swap for today", () => {
           8
         ),
       });
-      openSession();
+      openSession(own);
       await vi.waitFor(() =>
         expect(screen.getByLabelText("Set 2 weight")).toHaveValue(own - 5)
       );
@@ -382,7 +385,7 @@ describe("Swap for today", () => {
         ],
       },
     });
-    openSession();
+    openSession(40);
     await vi.waitFor(() =>
       expect(screen.getByLabelText("Set 2 weight")).toHaveValue(35)
     );

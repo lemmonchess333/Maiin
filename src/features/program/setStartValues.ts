@@ -17,6 +17,9 @@ import { followedWeight, sameWeight } from "./sessionSets";
  * on the belt (Pgm8 L6), has a weight, none: it starts from the plan as any
  * lowered weight does, or last time's plate would undo the drop.
  */
+/** Weights closer than this are one weight (`sameWeight`'s tolerance). */
+const WEIGHT_EPSILON = 0.01;
+
 export function startingSetRows<
   T extends { type?: string; weight: number; reps: number },
 >(
@@ -48,6 +51,19 @@ export function startingSetRows<
     const prior = own;
     if (!prior) return row;
     if (followed !== null && sameWeight(prior.weight, followed)) return row;
+    // A plan lighter than last time's working weight came down on purpose:
+    // two misses, Ease back in, race week, Easier today. A set heavier than
+    // it starts from the plan too. Kept as lifted, last time's top set or
+    // back-off came back in every lighter session, after a warm-up built
+    // for the lighter weight: after two misses at 65 kg the plan lowered the
+    // press to 57.5 and its second set still started at 60 (engine audit,
+    // 30 November 2026, S1).
+    if (
+      followed !== null &&
+      plan.weight < followed - WEIGHT_EPSILON &&
+      prior.weight > plan.weight + WEIGHT_EPSILON
+    )
+      return row;
     return { ...row, weight: prior.weight, reps: prior.reps };
   });
 }
