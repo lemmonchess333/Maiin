@@ -398,6 +398,37 @@ const BACK_TO_BACK_WEEKS: Record<"50k" | "50mi" | "100k", number> = {
 const BACK_TO_BACK_SHARE = 0.6;
 
 /** The back-to-back run of at most `minutes`, the shortest at the least. */
+/**
+ * Run26 (2)'s back-to-back run beside the long run the week holds. The
+ * ramp sizes it at `BACK_TO_BACK_SHARE` of the long run it plans, and a fit
+ * after it (a starting point's climb, the runs done, a time limit) can hold
+ * the long run shorter and leave the Saturday run at the ramp's size: 90
+ * minutes beside a 90-minute long run, the week up by more than half
+ * (engine audit, 30 November 2026). It comes down with the long run, never
+ * under its hour (`BACK_TO_BACK_MINUTES`), and never grows. A run done,
+ * moved or chosen by the person stays as it is.
+ */
+function backToBackBesideLongRun(
+  week: ScheduledRunDay[],
+  minutesOf: (row: ScheduledRunDay) => number
+): ScheduledRunDay[] {
+  const isBackToBack = (row: ScheduledRunDay) =>
+    isBackToBackRun(row.templateId);
+  const long = week.find((row) => row.type === "long" && !isBackToBack(row));
+  if (!long) return week;
+  const cap = backToBackIdFor(BACK_TO_BACK_SHARE * minutesOf(long));
+  const capMinutes = minutesOf({ ...long, templateId: cap });
+  return week.map((row) =>
+    isBackToBack(row) &&
+    !row.completed &&
+    !row.userOverride &&
+    (!row.status || row.status === "planned") &&
+    capMinutes < minutesOf(row)
+      ? { ...row, templateId: cap }
+      : row
+  );
+}
+
 function backToBackIdFor(minutes: number): string {
   let chosen = BACK_TO_BACK_MINUTES[0];
   for (const m of BACK_TO_BACK_MINUTES) if (m <= minutes) chosen = m;
@@ -3490,12 +3521,21 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             readOn: runsReadOn,
           })
         : capped;
+    // Run26 (2): the back-to-back run is 60% of the long run beside it,
+    // which a fit above may have held shorter than the ramp's.
+    const paired = backToBackBesideLongRun(heldToDone, (row) => {
+      const tier = ladder.tiers.find((t) => t.id === row.templateId);
+      const template = RUN_TEMPLATES.find((t) => t.id === row.templateId);
+      return (
+        tier?.minutes ?? (template ? plannedRunMinutes(template, climbPace) : 0)
+      );
+    });
     if (weekKey) {
       // The week's runs as the plan holds it, which the weeks after it read
       // as run (`runsReadFor`).
       heldRuns.set(
         weekKey,
-        heldToDone.flatMap((row) => {
+        paired.flatMap((row) => {
           const template = RUN_TEMPLATES.find((t) => t.id === row.templateId);
           if (!template || !row.date || row.type === "race") return [];
           const minutes = plannedRunMinutes(template, climbPace);
@@ -3508,7 +3548,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         })
       );
     }
-    return heldToDone.map((row, index) => {
+    return paired.map((row, index) => {
       const rd =
         row === week[index]
           ? row
