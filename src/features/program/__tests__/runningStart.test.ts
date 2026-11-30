@@ -697,7 +697,9 @@ describe("the climb from what was done, at the runner's own pace", () => {
     // at (Run24 (2), `RaceBlockInputs`), where a failed read put the
     // templates' minutes back and 6 km in the third week.
     expect(outline(null)).toEqual(outline([afternoon]));
-  });
+    // A 25-week plan and two outlines of it: 1.6 s on a laptop, and past
+    // the 5 s default on a busy CI runner (Auckland, 30 November 2026).
+  }, 30_000);
 
   it("keeps a benchmark's pace: the recent runs' pace sizes nothing for a benchmarked runner", () => {
     // Runs at 4:00 /km, a benchmark at 8:00: the climb's 6 km is 48
