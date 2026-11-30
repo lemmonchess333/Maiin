@@ -1,0 +1,97 @@
+/** Scratch (research only): every warm-up the ramp names, on every kit, and
+ *  whether it can be made; and the plate line for every plan weight. */
+import { it } from "vitest";
+import { warmupRamp, buildInitialSetLogs, warmupSetCounts } from "@/features/program/warmupRamp";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { platesInKit } from "@/lib/plateMath";
+import { kgToLb } from "@/lib/weightUnits";
+import { getExerciseById } from "@/lib/exercises";
+import { exerciseRole } from "@/features/program/exerciseRole";
+import { build, Tally, type Violation } from "./checks";
+
+const IDS: Record<string, string> = {
+  Barbell: "squat",
+  Dumbbells: "goblet-squat",
+  Machine: "leg-press",
+  "Cable Machine": "lat-pulldown",
+  Kettlebell: "kettlebell-swing",
+};
+const show = (kg: number, unit: "kg" | "lbs") => (unit === "lbs" ? `${Math.round(kgToLb(kg) * 100) / 100} lb` : `${kg} kg`);
+
+it("the ramp on every kit", () => {
+  const tally = new Tally();
+  for (const unit of ["kg", "lbs"] as const)
+    for (const small of [false, true])
+      for (const [equipment, id] of Object.entries(IDS)) {
+        const grid = loadGridFor(id, small, unit);
+        // every weight on the grid from its first step to a ceiling
+        const top = equipment === "Barbell" ? 300 : equipment === "Machine" ? 250 : 60;
+        const weights: number[] = [];
+        for (let w = grid.above(0); w <= top + 1e-9; w = grid.above(w)) weights.push(w);
+        for (const w of weights)
+          for (const reps of [3, 5, 8, 12]) {
+            const ramp = warmupRamp(w, equipment, reps, unit);
+            const v: Violation[] = [];
+            const key = `${unit}${small ? "+small" : ""} ${equipment}`;
+            ramp.forEach((s, i) => {
+              if (Math.abs(grid.nearest(s.weight) - s.weight) > 1e-6)
+                v.push({ key: `${key}: warm-up off the kit`, detail: `work ${show(w, unit)}x${reps}: warm-up ${show(s.weight, unit)} (kit's nearest ${show(grid.nearest(s.weight), unit)})` });
+              if (equipment === "Barbell") {
+                const p = platesInKit(s.weight, unit, { smallPlates: small });
+                if (!p || p.remainder !== 0) v.push({ key: `${key}: warm-up not loadable`, detail: `${show(s.weight, unit)} remainder ${p?.remainder}` });
+              }
+              if (s.weight >= w - 1e-9) v.push({ key: `${key}: warm-up at or over work`, detail: `${show(s.weight, unit)} for ${show(w, unit)}` });
+              if (i > 0 && s.weight <= ramp[i - 1].weight + 1e-9) v.push({ key: `${key}: not ascending`, detail: ramp.map((r) => show(r.weight, unit)).join(",") });
+            });
+            if (equipment === "Barbell") {
+              const p = platesInKit(w, unit, { smallPlates: small });
+              if (!p || p.remainder !== 0) v.push({ key: `${key}: working weight not loadable`, detail: `${show(w, unit)} remainder ${p?.remainder}` });
+            }
+            // the jump from the last warm-up to the first working set
+            const last = ramp.length ? ramp[ramp.length - 1].weight : 0;
+            if (ramp.length && reps <= 6 && last < w * 0.75)
+              v.push({ key: `${key}: heavy set (<=6 reps) after a warm-up under 75%`, detail: `${show(w, unit)}x${reps}: ramp ${ramp.map((r) => show(r.weight, unit) + "x" + r.reps).join(", ")}` });
+            tally.add(`${key} ${show(w, unit)} x${reps}`, v);
+          }
+      }
+  console.log(JSON.stringify(tally.report(), null, 1));
+});
+
+it("plans' sessions: warm-ups on the kit, on which lifts, and the estimate's count", () => {
+  const tally = new Tally();
+  let sessions = 0;
+  for (const weightDisplayUnit of ["kg", "lbs"] as const)
+    for (const equipment of ["full_gym", "home_gym", "minimal"])
+      for (const experience of ["beginner", "intermediate", "advanced"])
+        for (const primaryGoal of ["strength", "hypertrophy", "general"])
+          for (const daysPerWeek of [2, 3, 4, 5])
+            for (const sessionMinutes of [30, 45, 60, 75])
+              for (const gender of ["male", "female"]) {
+                const p = build({ weightDisplayUnit, equipment, experience, primaryGoal, daysPerWeek, sessionMinutes, gender, pullUpBar: true, weightKg: gender === "male" ? 85 : 62 } as never);
+                const st = p.programState;
+                const unit = (st.settings?.loadUnit ?? "kg") as "kg" | "lbs";
+                const small = st.settings?.smallPlates ?? false;
+                for (const day of st.workouts) {
+                  sessions++;
+                  const rows = buildInitialSetLogs(day.exercises, unit);
+                  const counts = warmupSetCounts(day.exercises);
+                  const v: Violation[] = [];
+                  day.exercises.forEach((ex, i) => {
+                    const warm = rows[i].filter((r) => r.type === "warmup");
+                    const eq = getExerciseById(ex.exerciseId)?.equipment ?? "?";
+                    if (warm.length !== counts[i]) v.push({ key: `estimate counts ${counts[i]} warm-ups, the session builds ${warm.length} (${unit})`, detail: `${ex.exerciseId} ${show(ex.weight, unit)}x${ex.reps}` });
+                    if (warm.length) {
+                      const role = exerciseRole(ex);
+                      v.push({ key: `info: warm-ups on a ${role} (${eq})`, detail: `${ex.exerciseId} ${warm.length}` });
+                      const grid = loadGridFor(ex.exerciseId, small, unit);
+                      for (const s of warm)
+                        if (Math.abs(grid.nearest(s.weight) - s.weight) > 1e-6)
+                          v.push({ key: `warm-up off the lift's kit: ${eq} (${unit})`, detail: `${experience} ${equipment} ${ex.exerciseId} work ${show(ex.weight, unit)}: warm-up ${show(s.weight, unit)}` });
+                    }
+                  });
+                  tally.add(`${weightDisplayUnit} ${equipment} ${experience} ${primaryGoal} ${daysPerWeek}d ${sessionMinutes}min ${gender} ${day.dayName}`, v);
+                }
+              }
+  console.log("sessions", sessions);
+  console.log(JSON.stringify(tally.report(), null, 1));
+});

@@ -51,6 +51,91 @@ go with it), keep `src/__scratch__/` out of git (`.git/info/exclude`), and run
 - Item 1 (a change of lift days halving weights): #3681.
 - Item 5 (a moved race date restarting the plan): #3680.
 - Item 2: not a user path (above); nothing to change.
+- Item 9 (a lift-plan save losing a trail race's climb and the leg trim):
+  #3683. Item 11 (no slowest typed race time): #3684. Item 6 (an ultra's
+  Saturday run beside a held long run): #3685. Item 10 (a slow long run
+  doing the next rung): #3686.
+- Second pass: K1 in #3687; S1 and S2 in their own pull request.
+
+## Second pass (same day)
+
+Four more passes on parts the first barely walked, against the same tree:
+the calendar and the weekly rollover ([second-pass/calendar.md](second-pass/calendar.md)),
+how a saved session is credited and counted ([second-pass/crediting.md](second-pass/crediting.md)),
+what happens inside a lifting session ([second-pass/lifting-sessions.md](second-pass/lifting-sessions.md)),
+and how a running plan prescribes and reacts ([second-pass/running-reactions.md](second-pass/running-reactions.md)).
+Their harnesses are in [second-pass/harnesses/](second-pass/harnesses/);
+their printed outputs were not kept, and each harness writes them again.
+Most serious first; ✔ means re-run by the session's lead.
+
+### Errors
+
+1. ✔ **A race plan opened after its week's last run day falls a week
+   behind the race date for good** (calendar K1): back on a Sunday with no
+   Sunday run, the rollover plans next week's runs and keeps this week's
+   count, so race-week lifting, the week after and lighter weeks come a week
+   late, and the lifts sit a week behind all the next week. 42 of 42 plan
+   types. Fixed in #3687.
+2. ✔ **Any run fills most planned runs** (crediting C1, running 1): the 70%
+   rule holds only for runs planned by distance, so a 3-minute run fills a
+   tempo, intervals by time or a 120-minute time-on-feet long run, and the
+   run-walk ladder moves on runs of any length (a starter stopping every
+   session at 6 minutes reaches 30 minutes non-stop in the same 9 weeks).
+   An owner call: PR-J-Q1 P29 was written for an unconfigured slot and now
+   governs 84% of planned runs.
+3. ✔ **A heavier set from last time starts every lighter session** (lifting
+   S1): after Ease back in, two misses, race week or Easier today, last
+   time's top set (or the failed set) starts again at its old weight, after
+   a warm-up built for the lighter one. Fixed with S2 (below).
+4. ✔ **Swap for today keeps the new lift's last weight at the slot's reps**
+   (lifting S2): a deadlift last done 3 x 5 at 105 kg in a Romanian
+   deadlift's 3 x 8 slot starts at 105 x 8. Add exercise and Replace move
+   it. Fixed with S1.
+5. ✔ **The week after a 3 to 4 week break's re-entry jumps 32 to 61%**
+   (running 2): the 15% hold compares with the week before recomputed at
+   full level once the re-entry ends; rolling plans go 6 km to 10 km in one
+   week. Needs the hold to read the week as it was planned.
+6. **An offline lift can land on next week's lift** (crediting C9, rare):
+   replayed after the week rolled, Sunday's session marks the new week's
+   matching lift done.
+7. **A plan save before the week has rolled moves a race plan's count on
+   for good** (calendar K2, narrow): only while a lift left open or a
+   queued completion holds the rollover back; the lead sent from the first
+   pass's probe.
+8. **A race measured at 70 to 95% of its distance is ticked in the app and
+   recorded as not run** (crediting C4): no recovery weeks, and Mark as
+   done is refused on a race.
+
+### Wrong or confusing
+
+9. **The strip and the count disagree, and Mark as done counts a run
+   twice** (crediting C2); **a run started from another day's card fills
+   today's slot or none** (C3); **moving a session by a day breaks the
+   streak** while the week says nothing was missed (C5, two locks collide);
+   **the weekly review loses last week's planned runs** (C6); **the league
+   scores a hybrid against runs nothing asked for after a race plan ends**
+   (C7); **a starter's stage moves on for runs saved anyway** (C8).
+10. **A runner who does 80 to 90% of every session never progresses** while
+    Home ticks every run: the 95% rung rule against Home's 70% (running 3).
+11. **Time limits size interval sessions and time trials at the
+    template's minutes**: 5 x 1 km "about 65 min" under a 45-minute limit
+    for slower runners (running 4).
+12. **A stretch half goal puts goal-pace tempos above threshold**, and the
+    misses fire "Take this week easier?" (running 5); **the plan after the
+    starter skips the 40-minute rule** (6); **the benchmark freezes at the
+    first effort** for a free runner (7); **switching a no-date goal
+    restarts at its opening**, 12 km to 6 km (8).
+13. **"30 min" and "45 min" express sessions are estimated at 37 to 77
+    minutes** (lifting S3); **an added exercise starts 11 to 14% lighter
+    than last time at the same reps** (S4); **three injury swaps write names
+    the catalogue doesn't use, splitting records** (S5); **lb lifters' added
+    exercises round to 2.5 kg, off the lb kit, and a barbell to 44.09 lb**
+    (S6); **light dumbbells and kettlebells get weights the rack doesn't
+    have** after a kit change, a block change or a warm-up (S7); **carried
+    loads can put a barbell under the bar** (S8, a path #3682 doesn't
+    cover); **a weighted pull-up's best is judged on the belt alone** (S9).
+14. Smaller: calendar K3 to K5, crediting C10 to C12, lifting S10 to S13,
+    running 9 to 14, each in its report.
 
 ## The list, most serious first
 

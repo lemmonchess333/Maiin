@@ -1,0 +1,82 @@
+/**
+ * A runner who runs every session exactly as the run screen prescribes it:
+ * what verdict does the summary give? Anything but "on" (or null for a
+ * session the summary does not judge) is the verdict contradicting the plan.
+ */
+import { it } from "vitest";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { computePlanMetadata, finalisePlanMetadata } from "@/lib/runPlanMetadata";
+import { manualRunFitness, paceTableFromFitness, prescriptivePaceTableFromFitness, trainingBands, vdotFromRace, effortVdot } from "@/lib/runPaces";
+import { plannedRunVerdict, workPaceSeconds } from "@/lib/plannedRunVerdict";
+import { isWorkSegment, pinnedWorkPace, type SessionSegment } from "@/lib/runSegments";
+import { benchmarkEffortOf } from "@/lib/benchmarkEfforts";
+
+const mid = (b: [number, number]) => (b[0] + b[1]) / 2;
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+function raceTime(vdot: number, d: number) {
+  let lo = d / 10, hi = d;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (vdotFromRace(d, m) > vdot) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+it("perfect runner verdicts", () => {
+  const rows: string[] = [];
+  const counts: Record<string, number> = {};
+  for (const vdot of [26, 30, 35, 40, 45, 52, 60]) {
+    const t5 = raceTime(vdot, 5000);
+    const fitness = manualRunFitness({ benchmark: { distanceM: 5000, timeS: Math.round(t5) }, vdot: Math.round(vdotFromRace(5000, Math.round(t5)) * 10) / 10 }, new Date("2026-11-30T12:00:00Z"));
+    const table = prescriptivePaceTableFromFitness(fitness)!;
+    const bands = trainingBands(table.vdot);
+    for (const t of RUN_TEMPLATES) {
+      if (t.type === "race" && (t.config.targetDistanceKm ?? 0) > 43) continue;
+      const runDay = { id: `rd-${t.id}`, dayIndex: 1, date: "2026-11-30", templateId: t.id, type: t.type, completed: false, status: "planned" } as never;
+      const { metadata, prefill } = computePlanMetadata({
+        displayUnit: "km", profileRunMode: "freeform_plan" as never, todayDayIndex: 1, todayDate: "2026-11-30",
+        runPlan: { mode: "rolling", currentWeek: 3, totalWeeks: 12 } as never, runDays: [runDay], urlTemplateId: t.id, urlType: null,
+        urlScheduledRunId: "rd-" + t.id, paceTable: table, raceTarget: null,
+      });
+      // Run each segment at its prescription.
+      const segs: SessionSegment[] = prefill.segments ?? [];
+      let sec = 0, m = 0, wSec = 0, wM = 0;
+      const pieces: string[] = [];
+      const runSeg = (s: SessionSegment) => {
+        let pace: number;
+        if (s.paceTarget) pace = s.paceTarget;
+        else if (s.type === "hard") pace = t.config.strides ? mid(bands.repetition) : mid(bands.interval);
+        else if (s.type === "moderate") pace = mid(bands.threshold);
+        else if (s.type === "recovery" && (t.config.strides || t.config.runWalk)) pace = 600; // walk
+        else if (s.type === "warmup" || s.type === "cooldown") pace = t.config.runWalk ? 600 : mid(bands.easy);
+        else pace = mid(bands.easy);
+        let ss: number, mm: number;
+        if (s.target.kind === "duration") { ss = s.target.seconds; mm = (ss / pace) * 1000; } else { mm = s.target.meters; ss = (mm / 1000) * pace; }
+        sec += ss; m += mm;
+        if (isWorkSegment(s)) { wSec += ss; wM += mm; }
+        pieces.push(`${s.type}:${fmt(pace)}`);
+      };
+      if (segs.length) segs.forEach(runSeg);
+      else {
+        // no segments: a distance target at the session's pace, else time
+        const pace = t.type === "tempo" ? mid(bands.threshold) : t.type === "race" ? (prefill.target?.type === "pace" ? prefill.target.value! : mid(bands.easy)) : mid(bands.easy);
+        const target = prefill.target;
+        if (t.type === "race") { const km = t.config.targetDistanceKm!; const tt = raceTime(vdot, km * 1000); sec = tt; m = km * 1000; pieces.push(`race-at-vdot:${fmt(tt / km)}`); }
+        else if (target?.type === "distance") { m = target.value!; sec = (m / 1000) * pace; }
+        else if (target?.type === "time") { sec = target.value!; m = (sec / pace) * 1000; }
+        else { sec = (t.estimatedDuration ?? 30) * 60; m = (sec / pace) * 1000; }
+        pieces.push(`whole:${fmt(pace)}`);
+      }
+      const avg = (sec / m) * 1000;
+      const workPortion = segs.some(isWorkSegment) ? { seconds: wSec, meters: wM } : null;
+      const pm = finalisePlanMetadata(metadata, prefill.activityType ?? t.type);
+      const v = plannedRunVerdict({ planMetadata: pm, avgPaceSeconds: avg, workPaceSeconds: workPaceSeconds(workPortion), pinnedPaceSeconds: pinnedWorkPace(segs), distance: m, runFitness: fitness, unit: "km" });
+      const eff = benchmarkEffortOf({ id: "x", distance: m, duration: sec, avgPace: avg, activityType: prefill.activityType ?? t.type, completedAt: new Date(), workPortion, workPacePinned: pinnedWorkPace(segs) !== null, templateId: t.id, place: "outdoor", elapsedSeconds: sec } as never);
+      const effV = eff ? effortVdot(eff) : null;
+      const tone = v ? v.tone : "—";
+      counts[`${tone}`] = (counts[`${tone}`] ?? 0) + 1;
+      if (v && v.tone !== "on") rows.push(`VDOT ${vdot} ${t.id} (${t.type}): ${v.tone} speaks=${v.speaks} | avg ${fmt(avg)} easy ${fmt(bands.easy[0])}-${fmt(bands.easy[1])} T ${fmt(bands.threshold[0])}-${fmt(bands.threshold[1])} | "${v.line}"`);
+      if (eff && effV !== null && Math.abs(effV - table.vdot) > 1) rows.push(`EFFORT VDOT ${vdot} ${t.id}: read as ${eff.kind} -> VDOT ${effV.toFixed(1)} (true ${table.vdot})`);
+    }
+  }
+  console.log(rows.join("\n"));
+  console.log(JSON.stringify(counts));
+});
