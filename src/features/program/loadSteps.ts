@@ -7,7 +7,6 @@ import {
   type LiftUnit,
 } from "@/lib/liftLoad";
 import { kgToLb, lbToKg } from "@/lib/weightUnits";
-import { barWeight } from "./warmupRamp";
 
 /**
  * How a loaded lift's weight moves (Lift4 (6)): by the equipment it is lifted
@@ -47,6 +46,16 @@ export interface LoadGrid {
   below(weight: number): number;
   /** The weight on the grid nearest this one, the lighter on a tie. */
   nearest(weight: number): number;
+}
+
+/** An empty barbell. Also the floor — there is nothing to ramp up from below it. */
+export const BAR_KG = 20;
+/** An empty barbell where the plates are in lb (Lift18). */
+export const BAR_LB = 45;
+
+/** The bar in the lifter's kit, in kg: 20 kg, or 45 lb. */
+export function barWeight(unit: LiftUnit): number {
+  return unit === "lbs" ? lbToKg(BAR_LB) : BAR_KG;
 }
 
 /** The largest step the plan takes on its own, as a share of the weight. */
