@@ -42,7 +42,7 @@ export default function RevealLifting({
               <span className="text-xs text-muted-foreground break-words">
                 {lift.name}
               </span>
-              <span className="text-lg font-bold tabular-nums">
+              <span className="text-lg font-figure font-bold tabular-nums">
                 {formatLoad(lift.kg, unit)}
               </span>
             </li>
