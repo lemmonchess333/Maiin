@@ -55,7 +55,8 @@ go with it), keep `src/__scratch__/` out of git (`.git/info/exclude`), and run
   #3683. Item 11 (no slowest typed race time): #3684. Item 6 (an ultra's
   Saturday run beside a held long run): #3685. Item 10 (a slow long run
   doing the next rung): #3686.
-- Second pass: K1 in #3687; S1 and S2 in their own pull request.
+- Second pass: K1 in #3687; S2 in #3688. S1 waits: a first fix moved the
+  simulator's traces for a lift held in two slots, which needs a closer look.
 
 ## Second pass (same day)
 
@@ -86,11 +87,12 @@ Most serious first; ✔ means re-run by the session's lead.
 3. ✔ **A heavier set from last time starts every lighter session** (lifting
    S1): after Ease back in, two misses, race week or Easier today, last
    time's top set (or the failed set) starts again at its old weight, after
-   a warm-up built for the lighter one. Fixed with S2 (below).
+   a warm-up built for the lighter one. Not fixed yet: a first fix changed
+   the rows of a lift held in two slots at different reps.
 4. ✔ **Swap for today keeps the new lift's last weight at the slot's reps**
    (lifting S2): a deadlift last done 3 x 5 at 105 kg in a Romanian
    deadlift's 3 x 8 slot starts at 105 x 8. Add exercise and Replace move
-   it. Fixed with S1.
+   it. Fixed in #3688.
 5. ✔ **The week after a 3 to 4 week break's re-entry jumps 32 to 61%**
    (running 2): the 15% hold compares with the week before recomputed at
    full level once the re-entry ends; rolling plans go 6 km to 10 km in one
