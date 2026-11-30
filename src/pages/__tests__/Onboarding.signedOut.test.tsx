@@ -196,9 +196,13 @@ afterEach(() => {
 describe("setup before there is an account", () => {
   it("keeps the answers on the phone, through a reload, and sends nothing", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Build muscle/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
+    fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
     expect(loadSignedOutDraft(ONBOARDING_MAX_STEP)).toMatchObject({
+      trainingActivity: "lifting",
+      activityConfirmed: true,
       primaryGoal: "hypertrophy",
       goalConfirmed: true,
       step: 1,
@@ -207,7 +211,7 @@ describe("setup before there is an account", () => {
     cleanup();
     open();
     expect(
-      screen.getByRole("radiogroup", { name: SETUP.activities })
+      screen.getByRole("radiogroup", { name: SETUP.liftDays })
     ).toBeInTheDocument();
     expect(h.complete).not.toHaveBeenCalled();
     expect(setDocGuarded).not.toHaveBeenCalled();
@@ -473,7 +477,7 @@ describe("once the account exists", () => {
     open("/");
     // Their own setup, from its first question.
     expect(
-      screen.getByRole("button", { name: /Build muscle/ })
+      screen.getByRole("radio", { name: "Strength first" })
     ).toBeInTheDocument();
     expect(h.complete).not.toHaveBeenCalled();
     expect(loadSignedOutDraft(ONBOARDING_MAX_STEP)).toEqual(review);

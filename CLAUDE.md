@@ -702,7 +702,8 @@ Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the acce
   (App1, whole-app grill Q27, ended the comparison group and removed the
   older journey). Setup's About you chapter opens on the agreement to
   store health details (Priv1 call 1), before any body question, so a
-  lifter's setup is goal, week, kit, the agreement, limitations, numbers
+  lifter's setup is the sport (Strength first, Running first or Run +
+  strength, asked first since DS12), goal, week, kit, the agreement, limitations, numbers
   and the review. Since A6 (owner, 22 November 2026) the welcome's Get
   started opens setup before any account, and setup ends on Save your plan
   (Apple, then Google, then email), then the plan, then the trial offer

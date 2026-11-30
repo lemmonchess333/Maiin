@@ -24,7 +24,15 @@ import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
 import RangeInput from "@/components/ui/RangeInput";
-import OptionCard from "@/components/onboarding/OptionCard";
+import PhotoChoiceCards, {
+  type PhotoChoice,
+} from "@/components/program/PhotoChoiceCards";
+import {
+  ACTIVITY_PHOTO_FOCUS,
+  ACTIVITY_PHOTOS,
+  GOAL_PHOTO_FOCUS,
+  GOAL_PHOTOS,
+} from "@/lib/planPhotos";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
@@ -70,6 +78,7 @@ import {
   saveSignedOutDraft,
   clearOnboardingDraft,
   HEALTH_CONSENT_STEP,
+  SPORT_STEP,
   ONBOARDING_MAX_STEP,
   ONBOARDING_STEP_IDS,
   type OnboardingDraft,
@@ -97,6 +106,7 @@ import {
   buildOnboardingPlan,
   onboardingActivity,
   onboardingFlow,
+  resumeStepIn,
   savedPastStep,
 } from "@/lib/onboardingPlan";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -107,7 +117,6 @@ import { finishTimeLabel } from "@/lib/runLabels";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { Check, ChevronRight, ArrowLeft, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import ChoiceArt from "@/components/onboarding/ChoiceArt";
 import LiftWeekQuestion from "@/components/onboarding/LiftWeekQuestion";
 import LiftKitQuestion from "@/components/onboarding/LiftKitQuestion";
 import LiftLimitsQuestion from "@/components/onboarding/LiftLimitsQuestion";
@@ -129,6 +138,7 @@ import {
 } from "@/lib/weightUnits";
 import { newRunnerUntil } from "@/features/program/newRunner";
 import type {
+  PrimaryGoal,
   RaceDistance,
   RoadRaceDistance,
 } from "@/features/program/programTypes";
@@ -213,7 +223,7 @@ const CHAPTERS = ["Your aim", "Your week", "Your setup", "About you", "Start"];
    details (8, Priv1 call 1), then a lifter's limitations (4), then the
    numbers (5): every question about the person's body comes after it, so
    the limitations moved here from Your setup. */
-const CHAPTER_FOR_STEP = [0, 1, 2, 1, 3, 3, 4, 4, 3];
+const CHAPTER_FOR_STEP = [0, 1, 2, 1, 3, 3, 4, 4, 3, 0];
 /* The age the calorie estimate shows before a year of birth is given; the
    plan is never made with it, since the step waits for the year. */
 const AGE_BEFORE_ANSWER = 30;
@@ -222,7 +232,7 @@ const STEP_META = [
     "What would you like to work towards?",
     "Choose the focus for your training plan.",
   ],
-  ["Find your starting rhythm", "Choose the training you want in your week."],
+  ["Find your starting rhythm", "Choose how often you lift, and for how long."],
   [LIFT_KIT_QUESTION.title, LIFT_KIT_QUESTION.hint],
   ["How does running fit in?", "Keep runs flexible, or work towards a race."],
   [LIFT_LIMITS_QUESTION.title, LIFT_LIMITS_QUESTION.hint],
@@ -233,39 +243,79 @@ const STEP_META = [
   ["Review your plan", "Check your answers before creating your plan."],
   ["Your plan", "Your first week, built from your answers."],
   [HEALTH_CONSENT_COPY.title, HEALTH_CONSENT_COPY.stored],
+  // DS12 call 2: the sport, setup's first question.
+  [
+    "How do you want to train?",
+    "Start with one or both. You can add the other any time.",
+  ],
 ];
-const GOALS = [
+/* Each goal is a photograph (owner, 30 November 2026), as Run plan's goal
+   and distance are, where DS3 drew the training it leads to. The fact is
+   the one line under its name; Support my running is a running card. */
+const GOALS: PhotoChoice<PrimaryGoal>[] = [
   {
-    id: "hypertrophy",
+    value: "hypertrophy",
     label: goalLabel("hypertrophy"),
-    desc: "A lifting plan with muscle-building work.",
-    art: { kind: "exercise", id: "db-curl" },
+    fact: "Higher reps, more volume",
+    photo: GOAL_PHOTOS.hypertrophy,
   },
   {
-    id: "strength",
+    value: "strength",
     label: goalLabel("strength"),
-    desc: "A lifting plan focused on building strength.",
-    art: { kind: "exercise", id: "squat" },
+    fact: "Heavier lifts, lower reps",
+    photo: GOAL_PHOTOS.strength,
   },
   {
-    id: "fat_loss",
+    value: "fat_loss",
     label: goalLabel("fat_loss"),
-    desc: "Lifting to support your goal. Set nutrition separately.",
-    art: { kind: "exercise", id: "kettlebell-swing" },
+    fact: "Keeps your muscle as you lose fat",
+    photo: GOAL_PHOTOS.fat_loss,
   },
   {
-    id: "general",
+    value: "general",
     label: goalLabel("general"),
-    desc: "A balanced starting point for regular training.",
-    art: { kind: "exercise", id: "push-ups" },
+    fact: "Balanced training",
+    photo: GOAL_PHOTOS.general,
   },
   {
-    id: "running",
+    value: "running",
     label: goalLabel("running"),
-    desc: "Free running or a race goal, with optional lifting alongside it.",
-    art: { kind: "run", pose: "run-easy" },
+    fact: "Lifting that complements your runs",
+    photo: GOAL_PHOTOS.running,
+    focus: GOAL_PHOTO_FOCUS.running,
+    tone: "running",
   },
-] as const;
+];
+
+/* Setup's first question, each a photograph one to a row (DS12), both
+   sports first as the report's flow leads with it. "First" means the other
+   can be added any time, which each fact says, so Strength first promises
+   no runs it does not plan. */
+const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
+  {
+    value: "both",
+    label: "Run + strength",
+    fact: "Lifts and runs in one week",
+    photo: ACTIVITY_PHOTOS.both,
+    focus: ACTIVITY_PHOTO_FOCUS.both,
+    tone: "neutral",
+  },
+  {
+    value: "running",
+    label: "Running first",
+    fact: "Runs only. Add lifting any time",
+    photo: ACTIVITY_PHOTOS.running,
+    tone: "running",
+  },
+  {
+    value: "lifting",
+    label: "Strength first",
+    fact: "Lifts only. Add runs any time",
+    photo: ACTIVITY_PHOTOS.lifting,
+    focus: ACTIVITY_PHOTO_FOCUS.lifting,
+    tone: "lifting",
+  },
+];
 
 export default function Onboarding() {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -322,7 +372,7 @@ export default function Onboarding() {
       ? 7
       : draft?.step === 2 && draft.runConfirmed === undefined
         ? 3
-        : (draft?.step ?? 0);
+        : (draft?.step ?? SPORT_STEP);
   /* Priv1 call 1: the agreement to store health details, as given on this
      step of this setup (the version of the words agreed to). The account
      carries it once the plan is saved. */
@@ -347,7 +397,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(() => {
     if (askConsentFirst) return HEALTH_CONSENT_STEP;
     if (askBirthYearAgain) return 5;
-    return flow.includes(storedStep) ? storedStep : 1;
+    return resumeStepIn(flow, storedStep);
   });
   /* Which way the last step change went: forward on Continue, back on Back
      and on an edit from the review. A step shown when setup opens (a fresh
@@ -397,11 +447,24 @@ export default function Onboarding() {
     setSeenArrivedName(arrivedName);
     if (arrivedName && !nameTyped) setDisplayName(arrivedName);
   }
-  const [goalConfirmed, setGoalConfirmed] = useState(
-    draft?.goalConfirmed ?? Boolean(draft && draft.step > 0)
+  /* "Got past a step" from a draft that predates its flag. The sport (9)
+     is asked first though its number is the highest, so a draft saved on it
+     is past nothing. */
+  const pastStep = (n: number) =>
+    Boolean(draft && draft.step !== SPORT_STEP && draft.step > n);
+  /* DS12 call 2: the sport is answered by a tap, never by the value it
+     arrives on. A draft from before it was asked first was past it. */
+  const [activityConfirmed, setActivityConfirmed] = useState(
+    draft?.activityConfirmed ?? Boolean(draft && draft.step !== SPORT_STEP)
   );
+  const [goalConfirmed, setGoalConfirmed] = useState(
+    draft?.goalConfirmed ?? pastStep(0)
+  );
+  /* Running first answers the goal (Support my running), since its flow
+     asks no lifting goal; leaving Running first unasks it again. */
+  const goalFromSportRef = useRef(false);
   const [runningConfirmed, setRunConfirmed] = useState(
-    draft?.runConfirmed ?? Boolean(draft && draft.step > 3)
+    draft?.runConfirmed ?? pastStep(3)
   );
   /* The same shape as goalConfirmed above: the VALUE a control sits on and
      the fact that the user chose it are two different things, and only the
@@ -412,10 +475,10 @@ export default function Onboarding() {
      replaced the age range (App1, Q57) starts empty, so it is always the
      person's own answer. */
   const [equipmentConfirmed, setEquipmentConfirmed] = useState(
-    draft?.equipmentConfirmed ?? Boolean(draft && draft.step > 2)
+    draft?.equipmentConfirmed ?? pastStep(2)
   );
   const [experienceConfirmed, setExperienceConfirmed] = useState(
-    draft?.experienceConfirmed ?? Boolean(draft && draft.step > 2)
+    draft?.experienceConfirmed ?? pastStep(2)
   );
   /* Height and weight keep their numbers — a spin dial has to point
      somewhere, and the plan preview on the steps BEFORE this one needs a
@@ -630,6 +693,7 @@ export default function Onboarding() {
       trainingWhy,
       experience,
       goalConfirmed,
+      activityConfirmed,
       runConfirmed,
       equipmentConfirmed,
       experienceConfirmed,
@@ -679,6 +743,7 @@ export default function Onboarding() {
       trainingWhy,
       experience,
       goalConfirmed,
+      activityConfirmed,
       runConfirmed,
       equipmentConfirmed,
       experienceConfirmed,
@@ -1069,6 +1134,7 @@ export default function Onboarding() {
     answersValid && displayNameValidation.valid,
     // The agreement's own button is the answer: I agree always goes on.
     true,
+    activityConfirmed,
   ];
   /* The review's button stays live while only the name stands in the way:
      the name sits under the plan, below the fold on a phone, and a button
@@ -1761,35 +1827,36 @@ export default function Onboarding() {
           className={cn("min-w-0 space-y-5", stepEnters)}
         >
           <legend className="sr-only">{chapters[chapter]}</legend>
-          {step === 0 && (
+          {step === SPORT_STEP && (
             <div className="space-y-3">
-              {GOALS.map((goal) => (
-                <OptionCard
-                  key={goal.id}
-                  tone={goal.id === "running" ? "running" : "lifting"}
-                  selected={goalConfirmed && primaryGoal === goal.id}
-                  onSelect={() => {
-                    setPrimaryGoal(goal.id);
-                    setGoalConfirmed(true);
-                    if (goal.id === "running" && !goalConfirmed) {
-                      setTrainingActivity("running");
-                      if (chosenRunFrequency === "none")
-                        setRunFrequency("occasional");
-                      setRunConfirmed(false);
-                    }
-                  }}
-                  /* DS3: a drawing of the training each goal leads to,
-                     where a generic icon stood. Running has no drawing of
-                     its own, so it shows a route, in the running coral. */
-                  icon={<ChoiceArt art={goal.art} />}
-                  label={goal.label}
-                  desc={
-                    goalConfirmed && primaryGoal === goal.id
-                      ? goal.desc
-                      : undefined
+              <PhotoChoiceCards<OnboardingActivity>
+                ariaLabel="Training activities"
+                large
+                options={ACTIVITIES}
+                value={activityConfirmed ? trainingActivity : null}
+                onChange={(activity) => {
+                  setActivityConfirmed(true);
+                  if (trainingActivity === "lifting" && activity !== "lifting")
+                    setRunConfirmed(false);
+                  setTrainingActivity(activity);
+                  if (activity !== "lifting" && chosenRunFrequency === "none") {
+                    setRunFrequency("occasional");
+                    setRunConfirmed(false);
                   }
-                />
-              ))}
+                  /* Running first asks no lifting goal, so it is Support
+                     my running; leaving it asks the goal again. */
+                  if (activity === "running") {
+                    if (!goalConfirmed) {
+                      setPrimaryGoal("running");
+                      setGoalConfirmed(true);
+                      goalFromSportRef.current = true;
+                    }
+                  } else if (goalFromSportRef.current) {
+                    setGoalConfirmed(false);
+                    goalFromSportRef.current = false;
+                  }
+                }}
+              />
 
               <NewAccountMethodNote
                 method={signInMethodOf(user?.providerData?.[0]?.providerId)}
@@ -1798,26 +1865,24 @@ export default function Onboarding() {
               />
             </div>
           )}
-          {step === 1 && (
-            <div className="space-y-5">
-              <SegmentedControl<OnboardingActivity>
-                ariaLabel="Training activities"
-                value={trainingActivity}
-                options={[
-                  { value: "lifting", label: "Lifting" },
-                  { value: "running", label: "Running" },
-                  { value: "both", label: "Both" },
-                ]}
-                onChange={(activity) => {
-                  if (trainingActivity === "lifting" && activity !== "lifting")
-                    setRunConfirmed(false);
-                  setTrainingActivity(activity);
-                  if (activity !== "lifting" && chosenRunFrequency === "none") {
-                    setRunFrequency("occasional");
-                    setRunConfirmed(false);
-                  }
+          {step === 0 && (
+            <div className="space-y-3">
+              <PhotoChoiceCards<PrimaryGoal>
+                ariaLabel="Training goal"
+                tall
+                tone="lifting"
+                options={GOALS}
+                value={goalConfirmed ? primaryGoal : null}
+                onChange={(goal) => {
+                  setPrimaryGoal(goal);
+                  setGoalConfirmed(true);
+                  goalFromSportRef.current = false;
                 }}
               />
+            </div>
+          )}
+          {step === 1 && (
+            <div className="space-y-5">
               {hasLifting && (
                 <LiftWeekQuestion
                   days={liftDaysPreference}
@@ -2592,6 +2657,13 @@ export default function Onboarding() {
                 <div className="divide-y divide-border">
                   {[
                     {
+                      label: "Training",
+                      value:
+                        ACTIVITIES.find((a) => a.value === trainingActivity)
+                          ?.label ?? "",
+                      target: SPORT_STEP,
+                    },
+                    {
                       label: "Training focus",
                       value: goalConfirmed
                         ? goalLabel(primaryGoal)
@@ -2603,12 +2675,12 @@ export default function Onboarding() {
                       value: hasLifting
                         ? `${daysPerWeek} per week`
                         : "No lifting planned",
-                      target: 1,
+                      target: hasLifting ? 1 : SPORT_STEP,
                     },
                     {
                       label: "Running",
                       value: runSummary,
-                      target: trainingActivity === "lifting" ? 1 : 3,
+                      target: trainingActivity === "lifting" ? SPORT_STEP : 3,
                     },
                     {
                       label: "Setup",
@@ -2632,9 +2704,15 @@ export default function Onboarding() {
                       target: 5,
                     },
                   ]
+                    /* Running first has no lifting goal, kit or limits to
+                       edit (its goal is Support my running, set by the
+                       sport). */
                     .filter(
                       (row) =>
-                        hasLifting || (row.target !== 2 && row.target !== 4)
+                        hasLifting ||
+                        (row.target !== 0 &&
+                          row.target !== 2 &&
+                          row.target !== 4)
                     )
                     .map((row) => (
                       <div
@@ -2777,7 +2855,7 @@ export default function Onboarding() {
               </p>
             )}
             <div className="flex gap-3 @max-[15em]:flex-col-reverse">
-              {step !== 0 && (
+              {step !== flow[0] && (
                 <Button
                   variant="secondary"
                   disabled={saving}

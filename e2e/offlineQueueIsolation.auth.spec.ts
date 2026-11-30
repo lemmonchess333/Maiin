@@ -255,7 +255,7 @@ async function mintOnboardedAccount(
   await newAccountAtSetup(page, email, PASSWORD);
   // Onboarding step 0 confirms the account + profile doc exist.
   await page
-    .getByRole("button", { name: /build muscle/i })
+    .getByRole("radio", { name: /strength first/i })
     .waitFor({ state: "visible", timeout: 30_000 });
 
   const uid = await uidByEmail(email);

@@ -56,7 +56,9 @@ test.describe("lose fat with a goal weight", () => {
       // Setup: Lose fat, a lifting plan with the defaults, 80 kg now.
       const next = () =>
         page.getByRole("button", { name: "Continue", exact: true }).click();
-      await page.getByRole("button", { name: /^Lose fat/ }).click();
+      await page.getByRole("radio", { name: "Strength first" }).click();
+      await next();
+      await page.getByRole("radio", { name: "Lose fat" }).click();
       await next();
       await next();
       await page.getByRole("button", { name: /Full gym/ }).click();

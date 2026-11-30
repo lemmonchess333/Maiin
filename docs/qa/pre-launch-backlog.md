@@ -6106,6 +6106,31 @@ drawn them.
       Passing: the cards grow taller and keep every word; the band grows
       with the race's name.
 
+## Setup's goal and Lifting, Running or Both, and Lift plan's focus, as photograph cards (2026-11-30)
+
+Affects: setup's first question (the five goals) and its Lifting, Running
+or Both, and Settings → Lift plan's Training focus, now `PhotoChoiceCards`
+with the photographs in `src/assets/plan/` (`GOAL_PHOTOS`,
+`ACTIVITY_PHOTOS`). Captured in Chromium at 393 px in both themes; no phone
+has drawn them.
+
+- [ ] **Setup's cards.** Open setup from the welcome. Passing: the five
+      goals are photographs, two to a row with General fitness and
+      Support my running's names readable over the photograph in both
+      themes; tapping Get stronger gives it the lifting colour's edge and
+      a tick, Support my running the running colour's; on the next screen
+      Lifting, Running and Both are photographs, and the week below
+      follows the one chosen.
+- [ ] **Lift plan's focus.** Open Settings → Lift plan. Passing: the five
+      focus cards are photographs; the chosen one has a white (dark
+      theme) or black (light theme) edge and tick, and choosing another
+      opens Save changes as before.
+- [ ] **VoiceOver.** Swipe through setup's goals. Passing: each is read as
+      its name, "selected" or not, then its fact ("Heavier lifts, lower
+      reps").
+- [ ] **Larger Text.** At the largest size, open setup and Lift plan.
+      Passing: the cards go one to a row, grow taller and keep every word.
+
 ## Readiness, and the Health plugin that reads sleep and heart (2026-11-13)
 
 Affects: the Health plugin (`@capgo/capacitor-health` 8.12.3 in place of
@@ -7997,7 +8022,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
