@@ -1085,7 +1085,11 @@ function buildRunPlan(
       return { runDays: [], runPlan: undefined };
     }
     const continued = input.preserveHistory
-      ? continuingRacePlan(input.existingState?.runPlan, input.raceGoal)
+      ? continuingRacePlan(
+          input.existingState?.runPlan,
+          input.raceGoal,
+          input.currentDate
+        )
       : undefined;
     if (continued?.phase === "recovery") {
       return {
@@ -1413,7 +1417,11 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     ...(raceWeek ? { raceWeek } : {}),
     ...(input.preserveHistory &&
     input.raceGoal &&
-    continuingRacePlan(input.existingState?.runPlan, input.raceGoal) &&
+    continuingRacePlan(
+      input.existingState?.runPlan,
+      input.raceGoal,
+      input.currentDate
+    ) &&
     input.existingState?.manualCompletions
       ? { manualCompletions: input.existingState.manualCompletions }
       : {}),

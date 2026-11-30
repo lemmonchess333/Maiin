@@ -10,16 +10,43 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 
-/** Availability and tuning edits do not start a new block for the same race. */
+/**
+ * How far a race's date can move and still be the same race moved, either
+ * way: four weeks, a race put back or an event a few weeks off. Further is
+ * a new race, with a block of its own. A Tropos heuristic.
+ */
+export const RACE_MOVE_MAX_DAYS = 28;
+
+/**
+ * The race plan a save carries on, or undefined for a new one. Availability
+ * and tuning edits do not start a new block for the same race, and nor does
+ * moving its date by up to `RACE_MOVE_MAX_DAYS` (engine audit, 30 November
+ * 2026, item 5): the same distance, moved while both dates are ahead, keeps
+ * its block, whose weeks count back from the new date
+ * (`generateRacePlanV2`), so a week later repeats a week of the build and a
+ * week sooner moves on one. It started again from a lead-in week, a
+ * marathon's long run going from 28 km to 14 with no faster session, under
+ * "Race plan saved". A race already run, or a plan in its recovery, is not
+ * carried into a new date, and without `today` only the same date is.
+ */
 export function continuingRacePlan(
   existing: RunPlan | null | undefined,
-  goal: { distance: string; targetDate: string }
+  goal: { distance: string; targetDate: string },
+  /** Local "YYYY-MM-DD": the day the save or its preview is made. */
+  today?: string
 ): RunPlan | undefined {
-  return existing?.mode === "race_prep" &&
-    existing.raceGoal?.distance === goal.distance &&
-    existing.raceGoal.targetDate === goal.targetDate
-    ? existing
-    : undefined;
+  if (existing?.mode !== "race_prep" || !existing.raceGoal) return undefined;
+  if (existing.raceGoal.distance !== goal.distance) return undefined;
+  const from = existing.raceGoal.targetDate;
+  if (from === goal.targetDate) return existing;
+  if (today === undefined || existing.phase === "recovery") return undefined;
+  if (from < today || goal.targetDate < today) return undefined;
+  const movedDays = Math.abs(
+    (parseLocalDate(goal.targetDate).getTime() -
+      parseLocalDate(from).getTime()) /
+      86_400_000
+  );
+  return Math.round(movedDays) <= RACE_MOVE_MAX_DAYS ? existing : undefined;
 }
 
 export function continuedBlockWeeks(
