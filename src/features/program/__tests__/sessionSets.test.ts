@@ -484,8 +484,10 @@ describe("how far a lift comes down: 10% on its step grid, at least a step", () 
     );
     return out.weight;
   };
+  // A cable stack, which steps 2.5 kg all the way down: a barbell lift
+  // stops at the bar (liftWeightFloors.test.ts).
   const curl = {
-    exerciseId: "barbell-curl",
+    exerciseId: "cable-curl",
     movementCategory: "arms_biceps" as const,
   };
 

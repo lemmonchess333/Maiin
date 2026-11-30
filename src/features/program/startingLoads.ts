@@ -18,7 +18,11 @@ import { catalogueLoadFor } from "./catalogueLoads";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { BAR_KG, barWeight } from "./warmupRamp";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { equipmentGridFor, loadGridFor } from "./loadSteps";
+import {
+  equipmentGridFor,
+  loadGridFor,
+  noLighterThanTheBar,
+} from "./loadSteps";
 import {
   contraindicatedFor,
   heldForInjury,
@@ -411,7 +415,10 @@ export function weightAfterExerciseSwap(
     scaled > 0 && ctx?.unit === "lbs"
       ? loadGridFor(toExerciseId, false, "lbs").nearest(scaled)
       : weight;
-  return { weight: onKit, movementCategory: targetCategory };
+  return {
+    weight: noLighterThanTheBar(toExerciseId, onKit, ctx?.unit ?? "kg"),
+    movementCategory: targetCategory,
+  };
 }
 
 /** Who a plan with no bodyweight is estimated for: the light end of adults,
