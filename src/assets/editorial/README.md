@@ -18,10 +18,10 @@ could be recognised goes, since the free licence does not cover a
 recognisable person. Every cover was looked at whole and its people at
 native size. Two showed faces near the camera, and are replaced:
 
-| Asset                        | Photographer | Was                                               | Now                                               |
-| ---------------------------- | ------------ | ------------------------------------------------- | ------------------------------------------------- |
-| `space-chester-marathon`     | Jonny Gios   | Eastgate Street crowded, faces and shop names     | The Eastgate Clock against a blue sky, no one     |
-| `space-sheffield-half`       | Raygar He    | Two passers-by near the camera, a hotel's sign    | The Town Hall's tower over the Peace Gardens      |
+| Asset                    | Photographer | Was                                            | Now                                           |
+| ------------------------ | ------------ | ---------------------------------------------- | --------------------------------------------- |
+| `space-chester-marathon` | Jonny Gios   | Eastgate Street crowded, faces and shop names  | The Eastgate Clock against a blue sky, no one |
+| `space-sheffield-half`   | Raygar He    | Two passers-by near the camera, a hotel's sign | The Town Hall's tower over the Peace Gardens  |
 
 No Unsplash+ photograph of either city could be found, so both are free
 photographs of the landmark with no one recognisable in them, as the other
