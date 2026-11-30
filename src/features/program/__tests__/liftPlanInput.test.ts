@@ -3,8 +3,8 @@
  * stored: a trail race's climb, its goal time and the leg-trim answer.
  * Without them a lift-plan save in a race block rebuilt a trail race's week
  * as a road week, and gave a build week back the leg sets its trim had
- * taken off (engine audit, 30 November 2026, F1 and F2 in
- * docs/training-engine-2026-11/plan-changes.md).
+ * taken off (engine audit, 30 November 2026, its plan-change findings F1
+ * and F2, in docs/training-engine-2026-11).
  */
 import { describe, it, expect } from "vitest";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
