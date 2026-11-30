@@ -98,7 +98,7 @@ export default function Login() {
             screen and fading from one to the next. */}
         <WelcomePhotos />
         <div className="ds-auth-page welcome-page">
-          <AuthLockup className="text-stage-foreground" />
+          <AuthLockup className="welcome-lockup text-stage-foreground" />
           <div className="welcome-copy">
             <div>
               <h1 className="text-h2 font-extrabold leading-[1.12] tracking-tight text-stage-foreground text-balance">

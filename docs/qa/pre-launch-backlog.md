@@ -6022,6 +6022,27 @@ phone has not drawn it, and nothing here can film a cold start.
       send the result; the next session swaps it into
       `src/assets/welcome/welcome-3-crew.webp` and its manifest.
 
+## The welcome's logo in white, and two photographs replaced (2026-11-30)
+
+Affects: the welcome's lockup (`.welcome-lockup` in `components.css`, the
+top shade in `.welcome-photos::after`), the website header over Home's
+photographs (`website.css`), and `welcome-4-overhead.webp` and
+`welcome-5-underpass.webp` in `src/assets/welcome/` (`welcomePhotos.ts`).
+Captured in Chromium at 393 and 375 px; Chromium has no status bar, so on a
+phone the lockup sits 47 to 59 px lower, further into each photograph.
+
+- [ ] **The logo on every photograph.** On a 6.1 inch iPhone, wait on the
+      welcome through all five. Passing: the white mark and "Tropos" read
+      at a glance on each, the underpass runner's pale sky included, with
+      no dark patch around them; the top shade is gone well above every
+      face.
+- [ ] **The iPhone SE.** The same on an SE. Passing: the barbell's ends
+      and the runner's head are in frame, clear of the logo and the
+      headline.
+- [ ] **troposfit.com on a phone.** Open the website's Home on a phone.
+      Passing: the header's mark is white beside the name over the
+      photographs, and purple on the plain pages.
+
 ## The welcome opens whenever no one is signed in, and sign-in's lifter shows on iPhone (DS9 STATUS, 2026-11-15)
 
 Affects: `Login.tsx` (which screen a signed-out visit opens on, and

@@ -89,6 +89,18 @@
   inset: 0 0 auto 0;
   color: hsl(var(--stage-foreground));
 }
+/* Over the photographs the mark is white with the name, as on the app's
+   welcome (owner, 30 November 2026; components.css, .welcome-lockup). */
+.site-header[data-over-photo="true"] [data-brand-mark] {
+  color: hsl(var(--stage-foreground));
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.35))
+    drop-shadow(0 1px 8px rgb(0 0 0 / 0.55));
+}
+.site-header[data-over-photo="true"] .ds-wordmark {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.35),
+    0 1px 12px rgb(0 0 0 / 0.6);
+}
 .site-header-row {
   display: flex;
   align-items: center;

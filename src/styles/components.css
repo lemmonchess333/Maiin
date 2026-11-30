@@ -480,17 +480,41 @@ select.ds-input:focus {
     transition: none;
   }
 }
-/* The top darkens a little under the status bar and the name, wherever
-   the photograph is bright there (a studio wall, a sky). */
+/* The top darkens under the status bar and the name, wherever the
+   photograph is bright there (a studio wall, a sky). It holds most of its
+   depth to the foot of the lockup and is gone 130px below the safe area,
+   above any face. */
 .welcome-photos::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 0.4) 0,
-    rgb(0 0 0 / 0) calc(var(--safe-top) + 100px)
+    rgb(0 0 0 / 0.5) 0,
+    rgb(0 0 0 / 0.38) calc(var(--safe-top) + 56px),
+    rgb(0 0 0 / 0) calc(var(--safe-top) + 130px)
   );
+}
+
+/* The lockup on the photographs is white, the mark included (owner,
+   30 November 2026). Brand purple is a mid-dark colour: on the pale walls
+   behind three of the photographs it measured 1.0 to 1.4:1, and no shade
+   light enough to keep the faces brings it to 3:1. White, with a shadow
+   that hugs the letters, measures 3.3:1 against the pixels just around
+   them on the palest (the underpass runner's sky) and 5.5:1 or more on the
+   rest, as the app icon's white T stands on its purple field. A soft shade
+   behind the whole lockup was tried and read as a smudge on plain sky.
+   Everywhere else the mark stays purple. The website's header over the
+   same photographs takes the same rule (website.css). */
+.welcome-lockup [data-brand-mark] {
+  color: hsl(var(--stage-foreground));
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.35))
+    drop-shadow(0 1px 8px rgb(0 0 0 / 0.55));
+}
+.welcome-lockup .ds-wordmark {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.35),
+    0 1px 12px rgb(0 0 0 / 0.6);
 }
 
 /* The column: the name at the top, the words at the foot. */
