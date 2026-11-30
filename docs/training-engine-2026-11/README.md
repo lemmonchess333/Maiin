@@ -45,6 +45,13 @@ the `.txt` (a group's helpers, such as `lift/checks.ts` and `change/lib.ts`,
 go with it), keep `src/__scratch__/` out of git (`.git/info/exclude`), and run
 `npx vitest run src/__scratch__/<group>/<file> --reporter=verbose --silent=false`.
 
+## Since this was written
+
+- Items 3 and 4 (a lowered weight under the bar or at 0 kg): #3682.
+- Item 1 (a change of lift days halving weights): #3681.
+- Item 5 (a moved race date restarting the plan): #3680.
+- Item 2: not a user path (above); nothing to change.
+
 ## The list, most serious first
 
 ✔ means the session's lead re-ran it and saw the same; the rest come from
@@ -56,8 +63,13 @@ one pass each, so reproduce before fixing.
    working weight for good.** Squat 85 kg becomes 42.5 kg and is still 42.5
    four weeks later (`startingLoads.ts:457`, `carriedLoads.ts:44`).
    [plan-changes F3](plan-changes.md)
-2. ✔ **A typed weight is believed whatever it is.** 600 kg logged for 60
-   makes the next plan 602.5 kg (`applySessionSets`). [lifting-paths E2](lifting-paths.md)
+2. ~~**A typed weight is believed whatever it is.**~~ Not a user path.
+   The engine follows any weight it is given (600 kg logged for 60 makes
+   the next plan 602.5 kg), but every way into it checks the set first
+   (`validateSet`, Lift16): over 500 kg is refused, and a weight more than
+   twice the plan or 25% past the best asks before it counts, in a session,
+   in an edited set and in Correct workout. The lifting sweep called the
+   engine directly. [lifting-paths E2](lifting-paths.md)
 3. ✔ **A loaded lift is lowered to 0 kg.** Two misses on a 1 kg kickback
    give "0 kg × 10–15", in about 21% of female beginners' home seasons
    (`countMiss`). [lifting-paths E1](lifting-paths.md)

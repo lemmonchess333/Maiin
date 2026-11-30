@@ -44,6 +44,11 @@ once the harness is copied there (see the README);
 
 ### E2. A typed weight is believed whatever it is (A, reproduced)
 
+**Not a user path (checked 30 November 2026):** this calls the engine
+directly. In the app every set passes `validateSet` first (Lift16): over
+500 kg is refused, and more than twice the plan or 25% past the best asks
+before it counts, in a session, an edited set and Correct workout.
+
 - **Repro:** squat planned at 60 kg, sets logged as 600 kg (one extra zero),
   all reps made. Next session's plan: 602.5 kg.
 - **Expected:** a weight many times the plan's is asked about before it is
