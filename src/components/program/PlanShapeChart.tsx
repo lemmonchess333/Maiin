@@ -163,8 +163,10 @@ export default function PlanShapeChart({
         )}
       </ul>
       <div className="border-t border-border pt-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="min-w-0 text-base font-bold">{title}</p>
+        {/* Wraps at large text: the total drops under the week's name
+            rather than squeezing it past its box. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <p className="min-w-0 break-words text-base font-bold">{title}</p>
           {total && (
             <p className="shrink-0 font-mono text-sm tabular-nums text-muted-foreground">
               {total}
