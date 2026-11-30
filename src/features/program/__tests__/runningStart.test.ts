@@ -584,6 +584,24 @@ describe("the climb from what was done, at the runner's own pace", () => {
     expect(climb({ longestMinutes: 40 })).toBe(50);
   });
 
+  /* Engine audit, 30 November 2026 (item 10): a slow long run's minutes
+     did the next distance rung, and after a missed week the long run went
+     24 km to 28. The plan with no starting point reads the distance
+     (`holdLongRunToDone`), and so does the climb now. */
+  it("doesn't count a slow long run as the next distance rung", () => {
+    const climb = (done: { longestMinutes: number; longestKm?: number }) =>
+      runningClimb(OWNER, shift(MONDAY, 10 * 7), {
+        easyPaceSPerKm: 1516 / 2.85,
+        done: { ...done, lastWeekDone: true },
+      }).longestMinutes;
+    // Ten weeks on, the plan's own climb is well past these. 6 km in 75
+    // minutes is past the 8 km rung's 71 minutes and still 6 km, so the
+    // climb is the 8 km rung, a step past it, not the 10 km one.
+    expect(climb({ longestMinutes: 75, longestKm: 6 })).toBeCloseTo(71, 0);
+    // A run with no distance is read by its minutes, as before.
+    expect(climb({ longestMinutes: 75 })).toBeCloseTo(89, 0);
+  });
+
   it("holds the owner's week after one run, and builds it after two", () => {
     // Monday after the lead-in: one run, last week not done.
     const held = weekOf([afternoon], MONDAY);

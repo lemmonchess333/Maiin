@@ -42,15 +42,12 @@ export interface WarmupSet {
   reps: number;
 }
 
-/** An empty barbell. Also the floor — there is nothing to ramp up from below it. */
-export const BAR_KG = 20;
-/** An empty barbell where the plates are in lb (Lift18). */
-export const BAR_LB = 45;
-
-/** The bar in the lifter's kit, in kg: 20 kg, or 45 lb. */
-export function barWeight(unit: LiftUnit): number {
-  return unit === "lbs" ? lbToKg(BAR_LB) : BAR_KG;
-}
+/* The empty bar (BAR_KG, BAR_LB, barWeight) is the kit's, in `loadSteps`,
+   and re-exported here for the readers that import it from this module.
+   Kept there so the load floors (`lowerWithinKit`) don't pull this module,
+   and the volume model under it, into the load grid's chunk. */
+import { BAR_KG, BAR_LB, barWeight } from "./loadSteps";
+export { BAR_KG, BAR_LB, barWeight };
 
 /** Load at or above which the bar itself is worth a dedicated first set. */
 const BAR_SET_MIN_WORKING_KG = 50;
