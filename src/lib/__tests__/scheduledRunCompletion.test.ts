@@ -362,6 +362,53 @@ describe("race day", () => {
     expect(claimOf(map, "race")).toBeUndefined();
   });
 
+  /* C4 (engine audit, 30 November 2026): race day took the general 70%,
+     so a race measured short showed done while the server, at Q1 P4's 95%,
+     recorded it not run and gave no recovery. One answer now. */
+  it("refuses a race run under 95% of the race, as the server does", () => {
+    const map = computeClaims(
+      [raceDay],
+      [run("r1", "2026-05-12", 100, { distance: 39_600, avgPace: 330 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBeUndefined();
+  });
+
+  it("takes one at 95% of it", () => {
+    const map = computeClaims(
+      [raceDay],
+      [run("r1", "2026-05-12", 100, { distance: 40_090, avgPace: 330 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBe("r1");
+  });
+
+  it("takes no run from the day after: the server reads the race date", () => {
+    const map = computeClaims(
+      [raceDay],
+      [run("r1", "2026-05-13", 100, { distance: 42_200, avgPace: 330 })],
+      {},
+      "2026-05-13",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBeUndefined();
+  });
+
+  it("keeps 70% for a planned run that is not the race", () => {
+    const map = computeClaims(
+      [day("long", "2026-05-12", 2, "long_15k")],
+      [run("r1", "2026-05-12", 100, { distance: 10_600 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "long")).toBe("r1");
+  });
+
   it("does not extend the leniency to ordinary quality days", () => {
     // A tempo day is still gated on pace — the short-circuit is race-only.
     const map = computeClaims(
