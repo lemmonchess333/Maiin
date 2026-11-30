@@ -2054,6 +2054,7 @@ export default function WorkoutSession({
       ? planned
       : swappedForToday(planned, replacementId, {
           lastWeight: (last && followedWeight(last)) ?? undefined,
+          ...(last ? { lastSets: last } : {}),
           loadContext: loadContextFrom(profile),
         });
     setPrescription((current) => ({
