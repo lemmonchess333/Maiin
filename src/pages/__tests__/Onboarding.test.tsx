@@ -37,6 +37,7 @@ import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/profanityFilter";
 import { track } from "@/lib/lifecycleAnalytics";
 import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
+import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
@@ -186,6 +187,55 @@ describe("onboarding chapters and commit", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
     expect(complete).not.toHaveBeenCalled();
   });
+  /* Launch list, agent check 9: nobody under 18 gets through setup. The
+     numbers screen is on every sport's path (onboardingFlow), and the
+     review's Start my plan holds the same line, so an answer kept from an
+     earlier visit cannot carry an under-18 year past it. */
+  it.each(["lifting", "running", "both"] as const)(
+    "refuses a year of birth under 18 on the numbers screen and at Start my plan (%s)",
+    async (trainingActivity) => {
+      const tooYoung = String(new Date().getFullYear() - 17);
+      saveOnboardingDraft("setup-test", {
+        ...draft,
+        trainingActivity,
+        activityConfirmed: true,
+        step: 5,
+      });
+      open();
+      expect(
+        screen.getByRole("heading", { name: "Start with your numbers" })
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+        target: { value: "81.5" },
+      });
+      fireEvent.change(screen.getByLabelText("Height (cm)"), {
+        target: { value: "175" },
+      });
+      fireEvent.change(screen.getByLabelText(SETUP.birthYear), {
+        target: { value: tooYoung },
+      });
+      expect(
+        screen.getByText(BIRTH_YEAR_MESSAGES["too-young"])
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+      // The same answers with an adult's year go on: the year is what held it.
+      fireEvent.change(screen.getByLabelText(SETUP.birthYear), {
+        target: { value: "1995" },
+      });
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+      cleanup();
+      saveOnboardingDraft("setup-test", {
+        ...draft,
+        trainingActivity,
+        activityConfirmed: true,
+        step: 7,
+        birthYearText: tooYoung,
+      });
+      open();
+      fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+      expect(complete).not.toHaveBeenCalled();
+    }
+  );
   it("edits from review and commits the exact rendered plan once, including maintenance nutrition", async () => {
     saveOnboardingDraft("setup-test", draft);
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
