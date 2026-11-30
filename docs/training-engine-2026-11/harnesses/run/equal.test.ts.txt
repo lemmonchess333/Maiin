@@ -1,0 +1,37 @@
+import { it } from "vitest";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+
+type Draft = Record<string, unknown>;
+const build = (d: Draft, phase = "maintain") => buildOnboardingPlan(d as never, phase as never, "2026-11-30");
+const strip = (plan: ReturnType<typeof build>) => JSON.stringify({ w: plan.programState.workouts.map((w) => ({ n: w.dayName, e: w.exercises.map((e) => [e.name, e.sets, e.reps, e.weight, (e as Record<string, unknown>).restSeconds ?? (e as Record<string, unknown>).rest]) })), s: plan.weekSchedule, r: (plan.programState.runDays ?? []).map((r) => [r.dayIndex, r.templateId]) });
+const diffKeys = (a: Record<string, unknown>, b: Record<string, unknown>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+
+it("are these answers the same plan?", () => {
+  const base: Draft = { daysPerWeek: 3, equipment: "full_gym", gender: "male", experience: "beginner", runFrequency: "none", runMode: "freeform", weeklyRunDays: 0, raceDistance: "10k", raceTargetDate: "", injuries: ["none"], weightKg: 75, sessionMinutes: 60, weightDisplayUnit: "kg" };
+  const pairs: [string, Draft, Draft][] = [];
+  for (const days of [2, 3, 4, 5, 6]) for (const exp of ["beginner", "intermediate", "advanced"]) for (const mins of [45, 60, 75]) {
+    const b = { ...base, daysPerWeek: days, experience: exp, sessionMinutes: mins };
+    pairs.push([`muscle vs fat loss | ${days}d ${exp} ${mins}m`, { ...b, primaryGoal: "hypertrophy" }, { ...b, primaryGoal: "fat_loss" }]);
+    pairs.push([`stronger vs support running | ${days}d ${exp} ${mins}m`, { ...b, primaryGoal: "strength" }, { ...b, primaryGoal: "running" }]);
+    pairs.push([`muscle vs general | ${days}d ${exp} ${mins}m`, { ...b, primaryGoal: "hypertrophy" }, { ...b, primaryGoal: "general" }]);
+    pairs.push([`home gym vs minimal | ${days}d ${exp} ${mins}m`, { ...b, primaryGoal: "general", equipment: "home_gym" }, { ...b, primaryGoal: "general", equipment: "minimal" }]);
+    pairs.push([`home gym: pull-up bar or not | ${days}d ${exp} ${mins}m`, { ...b, primaryGoal: "general", equipment: "home_gym" }, { ...b, primaryGoal: "general", equipment: "home_gym", pullUpBar: true }]);
+    pairs.push([`advanced vs intermediate (same weights aside) | ${days}d ${mins}m ${exp}`, { ...b, primaryGoal: "hypertrophy", experience: "intermediate" }, { ...b, primaryGoal: "hypertrophy", experience: "advanced" }]);
+  }
+  const tally = new Map<string, [number, number]>();
+  for (const [label, a, b] of pairs) {
+    const kind = label.split(" | ")[0];
+    const pa = build(a), pb = build(b);
+    const same = strip(pa) === strip(pb);
+    const t = tally.get(kind) ?? [0, 0]; t[same ? 0 : 1]++; tally.set(kind, t);
+  }
+  for (const [k, [same, diff]] of tally) console.log(`${k}: identical in ${same} of ${same + diff} set-ups`);
+  const pa = build({ ...base, primaryGoal: "hypertrophy" }), pb = build({ ...base, primaryGoal: "fat_loss" });
+  console.log("profile fields that differ, muscle vs fat loss:", diffKeys(pa.profileUpdates as never, pb.profileUpdates as never), "| programState fields:", diffKeys(pa.programState as never, pb.programState as never));
+  const pc = build({ ...base, primaryGoal: "strength" }), pd = build({ ...base, primaryGoal: "running" });
+  console.log("profile fields that differ, stronger vs support running:", diffKeys(pc.profileUpdates as never, pd.profileUpdates as never), "| programState fields:", diffKeys(pc.programState as never, pd.programState as never));
+  const h = build({ ...base, primaryGoal: "hypertrophy", daysPerWeek: 4, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: "2027-03-21" });
+  const hr = build({ ...base, primaryGoal: "running", daysPerWeek: 4, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: "2027-03-21" });
+  const hs = build({ ...base, primaryGoal: "strength", daysPerWeek: 4, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: "2027-03-21" });
+  console.log("with a half-marathon race: support running vs stronger identical?", strip(hr) === strip(hs), "| differing profile fields:", diffKeys(hr.profileUpdates as never, hs.profileUpdates as never), "| vs muscle:", strip(hr) === strip(h));
+});

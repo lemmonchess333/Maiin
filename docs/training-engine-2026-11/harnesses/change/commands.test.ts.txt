@@ -1,0 +1,72 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { INTERMEDIATE_MAN } from "@/test/sim/liftPersonas";
+import { HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { HALF_ON_3_DAYS, SUB_330, BUILD_10K_NO_DATE, TRAIL_50K, COUCH_TO_5K } from "@/test/sim/runPersonas";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { send, check, openOn, day, atNoon } from "./lib";
+import { generateInstanceId } from "@/features/program/programTypes";
+import { capture, personFrom, pick } from "./snapshots";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const hard = (id?: string) => {
+  const t = RUN_TEMPLATES.find((x) => x.id === id) as { type?: string } | undefined;
+  return !!t && !["easy", "recovery", "run_walk", "walk"].includes(String(t.type));
+};
+it("commands from snapshots", () => {
+  const personas = [[HYBRID_3_4_TRIM, 20], [INTERMEDIATE_MAN, 8], [HALF_ON_3_DAYS, 14], [SUB_330, 18], [BUILD_10K_NO_DATE, 10], [TRAIL_50K, 16], [COUCH_TO_5K, 10]] as [never, number][];
+  let moves = 0, applied = 0, refused = 0, b2b = 0, bad = 0, skips = 0, deloads = 0, deloadRefused = 0;
+  const reasons = new Map<string, number>();
+  const ex: string[] = [];
+  for (const [persona, weeks] of personas) {
+    let snaps;
+    try { snaps = capture(persona, weeks, "2026-03-09"); } catch (e) { P(`capture failed ${(persona as { name?: string }).name}: ${(e as Error).message}`); continue; }
+    for (const s of pick(snaps, "2026-03-09")) {
+      const base = personFrom(s, "cmd");
+      const runs = (base.state.runDays ?? []).filter((r) => r.date && r.date >= s.date && r.status !== "completed");
+      for (const rd of runs) for (let t = 0; t < 7; t++) {
+        if (t === rd.dayIndex) continue;
+        const p = personFrom(s, "mv"); atNoon(s.date);
+        moves++;
+        const before = p.issues.length;
+        const ok = send(p, { kind: "moveRunDay", commandId: generateInstanceId(), runDayId: rd.id, targetDayIndex: t } as never, "move");
+        if (!ok) { refused++; const r = p.issues.slice(before).join(";").replace(/.*refused: /, "").slice(0, 60); reasons.set(r, (reasons.get(r) ?? 0) + 1); continue; }
+        applied++;
+        const iss = check(p, "after move");
+        if (iss.length) { bad++; if (ex.length < 8) ex.push(`  ${p.name} ${s.date} move ${rd.templateId} d${rd.dayIndex}->d${t}: ${iss.slice(0, 2).join(" | ")}`); }
+        const rds = (p.state.runDays ?? []).slice().sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+        for (let i = 1; i < rds.length; i++) {
+          const a = rds[i - 1], b = rds[i];
+          if (hard(a.userOverride || a.templateId) && hard(b.userOverride || b.templateId) && a.date && b.date && (new Date(b.date).getTime() - new Date(a.date).getTime()) === 86400000) {
+            b2b++; if (ex.length < 14) ex.push(`  B2B ${p.name} ${s.date}: move ${rd.templateId} d${rd.dayIndex}->d${t} gives ${a.templateId} ${a.date} then ${b.templateId} ${b.date}`);
+          }
+        }
+        // past target?
+        const moved = (p.state.runDays ?? []).find((r) => r.id === rd.id);
+        if (moved?.date && moved.date < s.date && ex.length < 18) ex.push(`  PAST ${p.name} ${s.date}: ${rd.templateId} moved to ${moved.date}`);
+        // next week's open is clean
+        try { openOn(p, day(s.date, 7)); const i2 = check(p, "week after move"); if (i2.length && ex.length < 22) ex.push(`  NEXTWEEK ${p.name} ${s.date}: ${i2[0]}`); } catch (e) { ex.push(`  THROW next week ${(e as Error).message}`); }
+      }
+      // skip each lift day
+      (base.state.workouts ?? []).forEach((w, i) => {
+        if ((w as { completed?: boolean }).completed) return;
+        const p = personFrom(s, "skip"); atNoon(s.date); skips++;
+        send(p, { kind: "skipWorkoutDay", commandId: generateInstanceId(), dayIndex: i, expectedWeekNumber: p.state.weekNumber } as never, "skip");
+        const iss = check(p, "after skip"); if (iss.length && ex.length < 26) ex.push(`  SKIP ${p.name} ${s.date}: ${iss[0]}`);
+      });
+      const p = personFrom(s, "deload"); atNoon(s.date); deloads++;
+      const b = p.issues.length;
+      if (!send(p, { kind: "applyDeloadWeek", commandId: generateInstanceId(), expectedWeekNumber: p.state.weekNumber } as never, "deload")) { deloadRefused++; const r = p.issues.slice(b).join(";").replace(/.*refused: /, "").slice(0, 60); reasons.set("deload: " + r, (reasons.get("deload: " + r) ?? 0) + 1); }
+      else {
+        const iss = check(p, "after deload"); if (iss.length && ex.length < 30) ex.push(`  DELOAD ${p.name} ${s.date}: ${iss[0]}`);
+        send(p, { kind: "revertDeloadWeek", commandId: generateInstanceId(), expectedWeekNumber: p.state.weekNumber } as never, "revert");
+        const same = JSON.stringify(p.state.workouts.map((w) => w.exercises.map((e) => [e.exerciseId, e.sets, e.weight]))) === JSON.stringify(s.state.workouts.map((w) => w.exercises.map((e) => [e.exerciseId, e.sets, e.weight])));
+        if (!same && ex.length < 34) ex.push(`  DELOAD-REVERT ${p.name} ${s.date}: not as it was`);
+      }
+    }
+  }
+  P(`moves tried ${moves}, applied ${applied}, refused ${refused}, invariant breaks ${bad}, back-to-back hard after a move ${b2b}; skips ${skips}; deloads ${deloads} (refused ${deloadRefused})`);
+  for (const [r, n] of reasons) P(`  refused x${n}: ${r}`);
+  ex.forEach(P);
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/commands.out", out.join("\n"));
+}, 600000);

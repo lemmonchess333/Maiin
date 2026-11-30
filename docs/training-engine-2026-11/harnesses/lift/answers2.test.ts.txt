@@ -1,0 +1,13 @@
+import { it } from "vitest";
+import { build, type Draft } from "./checks";
+const sig = (d: Draft) => JSON.stringify(build(d).programState.workouts.map((day) => [day.dayName, day.exercises.map((e) => [e.exerciseId, e.sets, e.reps, e.repRangeMax ?? 0, e.weight, e.progressionType])]));
+it("goal with running beside", () => {
+  let same = 0, n = 0, order = 0;
+  for (const daysPerWeek of [2, 3, 4, 5]) for (const experience of ["beginner", "intermediate"]) for (const raceLegTrim of [true, false]) for (const weeklyRunDays of [3, 4]) {
+    const run = { runFrequency: "regular", runMode: "race_prep", raceDistance: "half", raceTargetDate: "2027-03-21", weeklyRunDays, raceLegTrim, daysPerWeek, experience };
+    n++;
+    if (sig({ ...run, primaryGoal: "strength" } as Draft) === sig({ ...run, primaryGoal: "running" } as Draft)) same++;
+    if (sig({ ...run, primaryGoal: "strength", raceLegTrim: true } as Draft) === sig({ ...run, primaryGoal: "strength", raceLegTrim: false } as Draft)) order++;
+  }
+  console.log(`strength vs running beside a half plan: identical ${same}/${n}; leg trim yes vs no identical in week 1: ${order}/${n}`);
+}, 120000);
