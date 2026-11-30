@@ -244,6 +244,9 @@ export function regenerateRacePlan({
   /** Re-keyed map — present only when `prior` was supplied; callers that pass
    *  `prior` must persist this in place of the stale programState map. */
   manualCompletions?: Record<string, ManualCompletion>;
+  /** The week the runs are planned in: `weekStart`, or the week after it
+   *  when none of its run days is left (`raceWeekFromToday`). */
+  runWeekStart: string;
 } {
   const generate = (from: RaceWeekStart) =>
     generateRacePlanV2({
@@ -276,10 +279,17 @@ export function regenerateRacePlan({
   let v2: ReturnType<typeof generate>;
   let runDays: ScheduledRunDay[];
   let carriedManualCompletions: Record<string, ManualCompletion> | undefined;
+  /** The week the runs are planned in: next week's when none of this
+   *  week's run days is left (`raceWeekFromToday`). */
+  let runWeekStart = weekStart;
   if (plannedFrom) {
     // Run19: the week from today, over its own days, or next week's runs
     // when none of its run days is left (`raceWeekFromToday`).
-    ({ plan: v2, runDays } = raceWeekFromToday(
+    ({
+      plan: v2,
+      runDays,
+      weekStart: runWeekStart,
+    } = raceWeekFromToday(
       generate,
       { currentDate, weekStart },
       plannedFrom,
@@ -306,8 +316,21 @@ export function regenerateRacePlan({
       carriedManualCompletions = carried.manualCompletions;
     }
   }
-  const runPlan = makeRunPlanRecord(v2, raceGoal, carry);
-  if (runDays.length === 0) runPlan.emptyRunWeekKey = weekStart;
+  // Runs planned in next week put the plan's count in next week too, as a
+  // save made that day counts it (`buildPlan`). Kept at this week's, the
+  // count fell a week behind the race date for good, and every lifting week
+  // read from the block (lighter weeks, the leg trim, taper, race week, the
+  // week after) came a week late (calendar audit, 30 November 2026, K1). A
+  // plan with no count carried is a fresh one, whose first week this is.
+  const movedOn = runWeekStart !== weekStart;
+  const runPlan = makeRunPlanRecord(
+    v2,
+    raceGoal,
+    movedOn && typeof carry?.currentWeek === "number"
+      ? { ...carry, currentWeek: carry.currentWeek + 1 }
+      : carry
+  );
+  if (runDays.length === 0) runPlan.emptyRunWeekKey = runWeekStart;
   if (carry?.completedRaces) {
     runPlan.completedRaces = carry.completedRaces;
   }
@@ -332,7 +355,12 @@ export function regenerateRacePlan({
       runPlan.totalWeeks
     );
   }
-  return { runDays, runPlan, manualCompletions: carriedManualCompletions };
+  return {
+    runDays,
+    runPlan,
+    manualCompletions: carriedManualCompletions,
+    runWeekStart,
+  };
 }
 
 /** The run side of the week moved into (`nextRunWeek`). */
@@ -538,7 +566,17 @@ export function nextRunWeek(
     return {
       runDays: regenerated.runDays,
       runPlan: regenerated.runPlan,
-      raceBlock: raceBlockWeek(regenerated.runPlan),
+      // The lift side rolls into this week, which is a week before the
+      // count when the runs were planned in next week.
+      raceBlock: raceBlockWeek(
+        regenerated.runWeekStart !== next.weekStart &&
+          typeof regenerated.runPlan.currentWeek === "number"
+          ? {
+              ...regenerated.runPlan,
+              currentWeek: regenerated.runPlan.currentWeek - 1,
+            }
+          : regenerated.runPlan
+      ),
     };
   }
   if (raceAwaitsItsEnding(runPlan, profile, next.date)) {
@@ -733,6 +771,26 @@ export function rollRunWeeks(
     );
     starterFinishedOn ??= moved.starterFinishedOn;
     rolling = moved.state;
+    weeks++;
+  }
+  // A week caught up after its last run day plans next week's runs
+  // (`raceWeekFromToday`), and Run19's STATUS moves the lifts "with the
+  // runs, from the Monday after". On that Monday the runs are already in
+  // the week, so the loop above has nothing to roll, and the lifts stayed
+  // a week behind all week (calendar audit, 30 November 2026, K1). They
+  // move into the runs' week here, with what the week holds.
+  const runWeek = runWeekKeyOf(rolling);
+  if (
+    rolling.liftWeekKey &&
+    rolling.liftWeekKey < todayWeekKey &&
+    runWeek &&
+    runWeek >= todayWeekKey
+  ) {
+    rolling = advanceLiftWeek(rolling, profile, todayWeekKey, {
+      runDays: rolling.runDays ?? [],
+      runPlan: rolling.runPlan,
+      raceBlock: raceBlockWeek(rolling.runPlan),
+    });
     weeks++;
   }
   return {
