@@ -114,7 +114,7 @@ test.describe("new person's feed screenshots", () => {
     await page.waitForLoadState("networkidle");
     await newAccountAtSetup(page, email, "test-password-123");
     await page
-      .getByRole("button", { name: /build muscle/i })
+      .getByRole("radio", { name: /build muscle/i })
       .waitFor({ state: "visible", timeout: 30_000 });
     await completeOnboardingDirect(await uidByEmail(email));
 

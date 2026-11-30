@@ -493,7 +493,7 @@ test.describe("large text", () => {
       await openSetup(page);
       const email = `e2e-large-text-${width}-${Date.now()}@tropos.test`;
       await measure(page, "setup-goal", width, found);
-      await page.getByRole("button", { name: /build muscle/i }).click();
+      await page.getByRole("radio", { name: /build muscle/i }).click();
       await next();
       await page.getByRole("radio", { name: "Both", exact: true }).click();
       await measure(page, "setup-days", width, found);

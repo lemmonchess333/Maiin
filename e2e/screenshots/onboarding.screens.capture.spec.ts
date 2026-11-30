@@ -105,10 +105,10 @@ test.describe("onboarding screenshots", () => {
 
     // Step 0 (goal), signed out at /setup.
     await page
-      .getByRole("button", { name: /build muscle/i })
+      .getByRole("radio", { name: /build muscle/i })
       .waitFor({ state: "visible", timeout: 30_000 });
     await shootBoth(page, "onboarding-0-goal");
-    await tap(page, /build muscle/i);
+    await page.getByRole("radio", { name: /build muscle/i }).click();
     await next(page);
 
     // Select both activities for the race + lifting walkthrough.
