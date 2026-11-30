@@ -171,7 +171,7 @@ w11 2026-05-18  plan week 11 deload (race: taper)  1/2 sessions  44–44 min
   sets/days: Chest 2/1 · FrontDelts 2/1 · RearDelts 2/1 · Triceps 2/1 · Lats 2/1 · UpperBack 4/1 · LowerBack 2/1 · Biceps 3/1 · Quads 1/1 · Hamstrings 3/1 · Glutes 3/1 · Calves 1/1
 
 w12 2026-05-25  plan week 12 deload (race: race)  1/1 sessions  43–43 min
-  squat           plan 55 × 12 × 1  1RM 73.1 logged 53.8  30×[8] 42.5×[8] own
+  squat           plan 55 × 12 × 1  1RM 73.1 logged 38.0  30×[8,8] hold
   bench-press     plan 45 × 8 × 2  1RM 55.8 logged 57.0  45×[8,8] hold
   deadlift        plan 80 × 8 × 2  1RM 98.3 logged 50.7  40×[8] hold
   overhead-press  plan 32.5 × 8 × 2  1RM 36.0 logged -
@@ -179,14 +179,14 @@ w12 2026-05-25  plan week 12 deload (race: race)  1/1 sessions  43–43 min
   · 2026-05-31: server entered recovery until 2026-06-14
 
 w13 2026-06-01  plan week 16 deload (race: after)  1/2 sessions  45–45 min
-  squat           plan 62.5 × 8 × 2  1RM 73.7 logged 79.2  30×[8] 62.5×[8] hold
+  squat           plan 62.5 × 8 × 2  1RM 73.8 logged 79.2  62.5×[8,6] hold
   bench-press     plan 45 × 8 × 2  1RM 56.2 logged 57.0  45×[8,8] hold
   deadlift        plan 82.5 × 8 × 1  1RM 98.9 logged 104.5  82.5×[8] hold
   overhead-press  plan 32.5 × 8 × 2  1RM 35.9 logged -
   sets/days: Chest 2/1 · FrontDelts 2/1 · RearDelts 2/1 · Triceps 2/1 · Lats 2/1 · UpperBack 1/1 · LowerBack 1/1 · Biceps 2/1 · Quads 2/1 · Hamstrings 3/1 · Glutes 3/1 · Calves 1/1 · Abs 1/1
 
 w14 2026-06-08  plan week 17 progression  1/2 sessions  60–60 min
-  squat           plan 62.5 × 8 × 3  1RM 74.3 logged 77.0  55×[12,12] step
+  squat           plan 62.5 × 8 × 3  1RM 74.4 logged 77.0  55×[12,12] step
   bench-press     plan 45 × 8 × 3  1RM 56.1 logged -
   deadlift        plan 82.5 × 8 × 3  1RM 99.8 logged 101.3  80×[8,8,8] step
   overhead-press  plan 32.5 × 8 × 3  1RM 36.3 logged 37.9  32.5×[5,2] 25×[8] miss
@@ -194,7 +194,7 @@ w14 2026-06-08  plan week 17 progression  1/2 sessions  60–60 min
   · 2026-06-08: took overhead-press down to 25 kg (plan 32.5 × 8)
 
 w15 2026-06-15  plan week 18 progression  2/2 sessions  60–61 min
-  squat           plan 65 × 8 × 3  1RM 75.2 logged 79.2  30×[8] 62.5×[8,8] step | 57.5×[8,8] reps
+  squat           plan 65 × 8 × 3  1RM 75.4 logged 79.2  62.5×[8,8,8] step | 57.5×[8,8] reps
   bench-press     plan 47.5 × 8 × 3  1RM 56.6 logged 57.0  45×[8,8,8] step
   deadlift        plan 85 × 8 × 2  1RM 101.2 logged 104.5  82.5×[8,8] step | 82.5×[7,6,3] miss
   overhead-press  plan 30 × 8 × 3  1RM 36.7 logged 36.8  32.5×[4,1] 25×[8] LOWERED
@@ -202,14 +202,14 @@ w15 2026-06-15  plan week 18 progression  2/2 sessions  60–61 min
   · 2026-06-21: server ended recovery
 
 w16 2026-06-22  plan week 19 progression  2/2 sessions  60–61 min
-  squat           plan 65 × 8 × 3  1RM 76.1 logged 80.2  30×[8] 65×[7,5] miss | 57.5×[9,9] reps
+  squat           plan 65 × 8 × 3  1RM 76.3 logged 80.2  65×[7,5,2] miss | 57.5×[9,9] reps
   bench-press     plan 47.5 × 8 × 3  1RM 57.2 logged 57.0  47.5×[6,5,4] miss
-  deadlift        plan 85 × 8 × 2  1RM 102.5 logged 107.7  85×[8,6] miss | 82.5×[8,8,8] step
+  deadlift        plan 85 × 8 × 2  1RM 102.5 logged 104.8  85×[7,6] miss | 82.5×[8,8,8] step
   overhead-press  plan 32.5 × 8 × 3  1RM 37.0 logged 38.0  30×[8,8] 25×[8] step
   sets/days: Chest 6/2 · FrontDelts 6/2 · RearDelts 6/2 · Triceps 6/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 8/2 · Quads 5/2 · Hamstrings 10/2 · Glutes 10/2 · Calves 4/2 · Abs 2/1
 
 w17 2026-06-29  plan week 20 progression  2/2 sessions  60–61 min
-  squat           plan 67.5 × 8 × 3  1RM 76.9 logged 82.3  30×[8] 65×[8,8] step | 57.5×[10,10] reps
+  squat           plan 67.5 × 8 × 3  1RM 77.1 logged 82.3  65×[8,8,8] step | 57.5×[10,10] reps
   bench-press     plan 50 × 8 × 3  1RM 57.7 logged 60.2  47.5×[8,8,8] step
   deadlift        plan 87.5 × 8 × 2  1RM 103.6 logged 107.7  85×[8,8] step | 85×[8,8,8] step
   overhead-press  plan 32.5 × 8 × 3  1RM 37.3 logged 40.1  32.5×[7,6] 25×[8] miss
@@ -217,7 +217,7 @@ w17 2026-06-29  plan week 20 progression  2/2 sessions  60–61 min
 
 summary
   sessions 27/33 · lighter weeks 4 · rule failures none
-  squat           1RM 60.0 → 76.9 (28.2%) · plan 55 → 67.5 kg · 27 sessions: 8 steps, 7 rep climbs, 4 holds, 6 misses, 1 lowered, 1 own weight
+  squat           1RM 60.0 → 77.1 (28.6%) · plan 55 → 67.5 kg · 27 sessions: 8 steps, 7 rep climbs, 5 holds, 6 misses, 1 lowered, 0 own weight
   bench-press     1RM 50.0 → 57.7 (15.3%) · plan 37.5 → 50 kg · 14 sessions: 8 steps, 0 rep climbs, 3 holds, 2 misses, 1 lowered, 0 own weight
   deadlift        1RM 80.0 → 103.6 (29.6%) · plan 70 → 87.5 kg · 27 sessions: 16 steps, 0 rep climbs, 5 holds, 6 misses, 0 lowered, 0 own weight
   overhead-press  1RM 32.5 → 37.3 (14.7%) · plan 25 → 32.5 kg · 13 sessions: 5 steps, 0 rep climbs, 2 holds, 4 misses, 2 lowered, 0 own weight
