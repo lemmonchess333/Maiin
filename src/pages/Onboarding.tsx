@@ -5,7 +5,7 @@ import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";
 import { setStarterGoalPatch } from "@/features/program/runModeResolution";
 import { Toggle } from "@/components/ui/Toggle";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/lib/auth";
+import { useAuth, type UserProfile } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
 import { doc, getDocFromServer, serverTimestamp } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
@@ -112,7 +112,25 @@ import {
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
-import { benchmarkFromRaceTime, manualRunFitness } from "@/lib/runPaces";
+import {
+  benchmarkFromRaceTime,
+  manualRunFitness,
+  predictedRaceTimesFromFitness,
+} from "@/lib/runPaces";
+import {
+  legTrimLine,
+  predictionLine,
+  revealHero,
+  startingLifts,
+  type RevealRace,
+} from "@/lib/planReveal";
+import {
+  climbSummary,
+  liftRulesContext,
+  lighterWeeksLine,
+} from "@/lib/liftRules";
+import { lighterWeeksScheduled } from "@/features/program/weekPrescription";
+import RevealLifting from "@/components/onboarding/RevealLifting";
 import { finishTimeLabel } from "@/lib/runLabels";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { Check, ChevronRight, ArrowLeft, UserRound, X } from "lucide-react";
@@ -216,6 +234,11 @@ const SetupRacePicker = lazyRetry(loadSetupRacePicker);
    signed-in setup. */
 const loadSaveYourPlan = () => import("@/components/onboarding/SaveYourPlan");
 const SaveYourPlan = lazyRetry(loadSaveYourPlan);
+/* DS12 call 3: a race plan's season on the plan reveal, loaded on its own
+   since only a race plan draws it. */
+const RevealSeason = lazyRetry(
+  () => import("@/components/onboarding/RevealSeason")
+);
 
 const STEP_IDS = ONBOARDING_STEP_IDS;
 const CHAPTERS = ["Your aim", "Your week", "Your setup", "About you", "Start"];
@@ -1030,6 +1053,13 @@ export default function Onboarding() {
     () => raceLegTrimCut(plan.programState.workouts),
     [plan.programState.workouts]
   );
+  /* DS12 call 3: the plan reveal's season reads the profile this plan
+     saves with. One object per plan, since the season's weeks are kept
+     against it (`usePlanShape`). */
+  const revealProfile = useMemo(
+    () => plan.profileUpdates as unknown as UserProfile,
+    [plan]
+  );
   const limitationChanges = useMemo(
     () => injuryChanges(plan.programState.workouts, injuries),
     [plan.programState.workouts, injuries]
@@ -1667,6 +1697,49 @@ export default function Onboarding() {
         (recentRaceBenchmark
           ? ` · recent ${recentRaceDistance === "5k" ? "5K" : "10K"} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
           : "");
+  /* DS12 call 3: the plan revealed at setup's end. A race plan counts down
+     to its race over its season; every other plan opens on its week. */
+  const revealRace: RevealRace | null =
+    effectiveRunMode === "race_prep" &&
+    raceTargetDate &&
+    racePreview.weeksOut > 0
+      ? {
+          weeksOut: racePreview.weeksOut,
+          distance: raceDistance,
+          name: raceEventName.trim() || undefined,
+          date: raceTargetDate,
+        }
+      : null;
+  const reveal = revealHero({
+    race: revealRace,
+    lifts: hasLifting
+      ? plan.weekSchedule.filter((d) => d.type === "lift" || d.type === "both")
+          .length
+      : 0,
+    runs:
+      freeRunning || runFrequency === "none"
+        ? 0
+        : plan.weekSchedule.filter((d) => d.type === "run" || d.type === "both")
+            .length,
+    freeRunning,
+  });
+  const revealPredicted =
+    revealRace && recentRaceBenchmark
+      ? ((
+          predictedRaceTimesFromFitness(
+            manualRunFitness(recentRaceBenchmark, new Date())
+          ) as Record<string, number> | null
+        )?.[raceDistance] ?? null)
+      : null;
+  const revealPrediction = revealRace
+    ? predictionLine({
+        recentDistance: recentRaceDistance,
+        raceDistance,
+        predictedS: revealPredicted,
+        label: finishTimeLabel,
+      })
+    : null;
+  const revealLifts = startingLifts(plan.programState.workouts);
   /* R5: the running a plan starts from, asked with a race and with a plan
      with no race date (Run24 (3)). */
   const runningNowFields =
@@ -1791,7 +1864,9 @@ export default function Onboarding() {
               ? SAVE_PLAN_COPY.title
               : declinedHere
                 ? HEALTH_CONSENT_DECLINED_COPY.title
-                : STEP_META[step][0]}
+                : step === 7
+                  ? reveal.title
+                  : STEP_META[step][0]}
           </h1>
           <p className="text-base text-muted-foreground">
             {saveView
@@ -1802,7 +1877,9 @@ export default function Onboarding() {
                   : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
                 : step === 5 && !hasLifting
                   ? "Check these starting values. They help estimate your nutrition targets."
-                  : STEP_META[step][1]}
+                  : step === 7
+                    ? reveal.detail
+                    : STEP_META[step][1]}
           </p>
         </div>
         {saveView && (
@@ -2592,6 +2669,32 @@ export default function Onboarding() {
           )}
           {step === 7 && (
             <div className="space-y-5">
+              {reveal.kind === "race" && (
+                <Suspense
+                  fallback={
+                    <div
+                      aria-hidden="true"
+                      className="min-h-[11rem] rounded-2xl bg-card surface-flat"
+                    />
+                  }
+                >
+                  <RevealSeason
+                    profile={revealProfile}
+                    programState={plan.programState}
+                    today={currentDate}
+                    unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                    prediction={revealPrediction}
+                  />
+                </Suspense>
+              )}
+              <WeekPreview
+                schedule={plan.weekSchedule}
+                workouts={plan.programState.workouts}
+                runDays={plan.programState.runDays}
+                freeRunning={freeRunning}
+                easyPaceSPerKm={easyPaceSPerKm}
+                intervalPaceSPerKm={intervalPaceSPerKm}
+              />
               {runningFirst ? (
                 <section
                   className="rounded-2xl bg-card surface-flat p-4 space-y-3"
@@ -2633,14 +2736,34 @@ export default function Onboarding() {
                   meta={goalLabel(primaryGoal)}
                 />
               )}
-              <WeekPreview
-                schedule={plan.weekSchedule}
-                workouts={plan.programState.workouts}
-                runDays={plan.programState.runDays}
-                freeRunning={freeRunning}
-                easyPaceSPerKm={easyPaceSPerKm}
-                intervalPaceSPerKm={intervalPaceSPerKm}
-              />
+              {hasLifting && (
+                <RevealLifting
+                  lifts={revealLifts}
+                  unit={liftUnit}
+                  climb={climbSummary(revealLifts.length > 0)}
+                  legTrim={
+                    /* What the plan saves: the switch starts at yes
+                       for a race, before it is touched. */
+                    effectiveRunMode === "race_prep" &&
+                    plan.profileUpdates.raceLegTrim === true
+                      ? legTrimLine(legTrimCut)
+                      : null
+                  }
+                  /* Only a plan that has lighter weeks says them: the
+                     rules sheet's "schedules none" reads under its own
+                     heading, which this card does not have. */
+                  lighterWeeks={
+                    lighterWeeksScheduled(
+                      experience,
+                      plan.programState.workouts.length
+                    )
+                      ? lighterWeeksLine(
+                          liftRulesContext(plan.programState, experience)
+                        )
+                      : null
+                  }
+                />
+              )}
               {effectiveRunMode === "race_prep" &&
                 (profile?.runTimeLimits?.sessionMinutes ||
                   profile?.runTimeLimits?.longRunMinutes) && (
