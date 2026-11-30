@@ -42,7 +42,6 @@ import { Dialog } from "@/components/ui/Dialog";
 import {
   Target,
   Dumbbell,
-  Footprints,
   Warehouse,
   User,
   PersonStanding,
@@ -50,9 +49,6 @@ import {
   Sparkles,
   Check,
   AlertTriangle,
-  BicepsFlexed,
-  Flame,
-  Heart,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -82,6 +78,7 @@ import {
 } from "@/features/program/levelSets";
 import {
   buildsNoPullDay,
+  goalLabel,
   pullUpBarWhenChosen,
   takesBarbellAtHome,
   takesPullUpBar,
@@ -101,6 +98,8 @@ import {
 import SessionLengthLabel from "./SessionLengthLabel";
 import { SESSION_MINUTES_OPTIONS } from "@/features/program/sessionFit";
 import ProgrammeSettingsGroup from "./ProgrammeSettingsGroup";
+import PhotoChoiceCards, { type PhotoChoice } from "./PhotoChoiceCards";
+import { GOAL_PHOTOS } from "@/lib/planPhotos";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import PendingChangesSummary from "./PendingChangesSummary";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -268,47 +267,43 @@ function SettingsOptionCard({
   );
 }
 
-// Each focus card gets a distinct GLYPH for scannability. The glyph and the
-// selection are the chrome's colour (DS10 call 1): a selected card is
-// neutral on every screen, and the page is the lift plan already.
-const FOCUS_OPTIONS: {
-  id: PrimaryGoal;
-  label: string;
-  desc: string;
-  icon: React.ReactNode;
-}[] = [
+// Each focus is a photograph, as setup's goal and Run plan's running goal
+// are (owner, 30 November 2026), where a glyph stood. The selection is the
+// chrome's colour (DS10 call 1): a selected card is neutral on every
+// screen, and the page is the lift plan already.
+const FOCUS_OPTIONS: PhotoChoice<PrimaryGoal>[] = [
   {
-    id: "hypertrophy",
+    value: "hypertrophy",
     label: "Build muscle",
-    desc: "Higher reps, more volume",
-    icon: <BicepsFlexed size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Higher reps, more volume",
+    photo: GOAL_PHOTOS.hypertrophy,
   },
   {
-    id: "strength",
+    value: "strength",
     label: "Get stronger",
-    desc: "Lower reps, heavier compounds",
-    icon: <Dumbbell size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Lower reps, heavier compounds",
+    photo: GOAL_PHOTOS.strength,
   },
   {
-    id: "fat_loss",
+    value: "fat_loss",
     label: "Lose fat",
     // The engine builds this focus as Build muscle (`roleTable.ts`), not
     // high-rep "conditioning" work: the lifting keeps strength and muscle
     // while the calorie deficit does the fat loss (Lift4 (4)).
-    desc: "Keeps your strength and muscle as you lose fat",
-    icon: <Flame size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Keeps your strength and muscle as you lose fat",
+    photo: GOAL_PHOTOS.fat_loss,
   },
   {
-    id: "general",
+    value: "general",
     label: "General fitness",
-    desc: "Balanced general training",
-    icon: <Heart size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Balanced general training",
+    photo: GOAL_PHOTOS.general,
   },
   {
-    id: "running",
+    value: "running",
     label: "Support my running",
-    desc: "Lifting that complements your runs",
-    icon: <Footprints size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Lifting that complements your runs",
+    photo: GOAL_PHOTOS.running,
   },
 ];
 
@@ -584,14 +579,6 @@ export default function ProgrammeSettings({
       : saved.weeklyRunDays;
 
   // ── Derived display values (P1/P2/P3 — presentational only) ───────
-  // "Current setup" reflects the SAVED snapshot (not the draft), so it reads
-  // as "what your programme is currently built around" and never duplicates a
-  // draft option label into the DOM.
-  const labelFor = (
-    opts: readonly { id: string; label: string }[],
-    id: string
-  ): string => opts.find((o) => o.id === id)?.label ?? id;
-
   // P3: the engine derives the split from weekly lift days (chooseSplit); it
   // does NOT honour an explicit preference in this rebuild path. Surface the
   // split it WILL generate for the current draft so the picker reads honestly
@@ -856,7 +843,7 @@ export default function ProgrammeSettings({
               {confirmReset
                 ? "This rebuilds your programme from scratch with your current settings. You start again at Week 1 and past week summaries clear. Your logged workouts and runs stay in Progress."
                 : focusChangedSameFrequency
-                  ? `New focus: ${labelFor(FOCUS_OPTIONS, primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps. Weights come down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : levelSets ? "your exercises, history and week number stay" : "your exercises, sets, history and week number stay"}.${levelSets ? levelSetsWithFocusNote(levelSets) : ""} Or keep your current sessions and change the focus only.`
+                  ? `New focus: ${goalLabel(primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps. Weights come down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : levelSets ? "your exercises, history and week number stay" : "your exercises, sets, history and week number stay"}.${levelSets ? levelSetsWithFocusNote(levelSets) : ""} Or keep your current sessions and change the focus only.`
                   : levelSets
                     ? levelSetsOfferNote({
                         ...levelSets,
@@ -999,19 +986,14 @@ export default function ProgrammeSettings({
               </span>
             </div>
           ) : (
-            <div className="space-y-2">
-              {FOCUS_OPTIONS.map((opt, i) => (
-                <SettingsOptionCard
-                  key={opt.id}
-                  selected={primaryGoal === opt.id}
-                  onSelect={() => setPrimaryGoal(opt.id)}
-                  index={i}
-                  icon={opt.icon}
-                  label={opt.label}
-                  desc={opt.desc}
-                />
-              ))}
-            </div>
+            <PhotoChoiceCards<PrimaryGoal>
+              ariaLabel="Training focus"
+              tall
+              tone="neutral"
+              options={FOCUS_OPTIONS}
+              value={primaryGoal}
+              onChange={setPrimaryGoal}
+            />
           )}
         </div>
 

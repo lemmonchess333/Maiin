@@ -68,7 +68,7 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
     page.getByRole("button", { name: "Continue", exact: true })
   ).toBeDisabled();
   await capture(page, "aim");
-  await page.getByRole("button", { name: /Build muscle/ }).click();
+  await page.getByRole("radio", { name: "Build muscle" }).click();
   await next();
   await page.getByRole("radio", { name: "Both", exact: true }).click();
   await page.getByRole("radio", { name: "5", exact: true }).click();

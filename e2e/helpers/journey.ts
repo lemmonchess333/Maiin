@@ -350,7 +350,10 @@ export async function setUpPlan(
   page: Page,
   answers: SetupAnswers
 ): Promise<void> {
-  await button(page, new RegExp(`^${answers.aim}`)).click();
+  await page
+    .getByRole("radiogroup", { name: SETUP.goals })
+    .getByRole("radio", { name: answers.aim, exact: true })
+    .click();
   await next(page);
 
   await page

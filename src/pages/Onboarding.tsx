@@ -24,7 +24,10 @@ import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
 import RangeInput from "@/components/ui/RangeInput";
-import OptionCard from "@/components/onboarding/OptionCard";
+import PhotoChoiceCards, {
+  type PhotoChoice,
+} from "@/components/program/PhotoChoiceCards";
+import { ACTIVITY_PHOTOS, GOAL_PHOTOS } from "@/lib/planPhotos";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
@@ -107,7 +110,6 @@ import { finishTimeLabel } from "@/lib/runLabels";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { Check, ChevronRight, ArrowLeft, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import ChoiceArt from "@/components/onboarding/ChoiceArt";
 import LiftWeekQuestion from "@/components/onboarding/LiftWeekQuestion";
 import LiftKitQuestion from "@/components/onboarding/LiftKitQuestion";
 import LiftLimitsQuestion from "@/components/onboarding/LiftLimitsQuestion";
@@ -129,6 +131,7 @@ import {
 } from "@/lib/weightUnits";
 import { newRunnerUntil } from "@/features/program/newRunner";
 import type {
+  PrimaryGoal,
   RaceDistance,
   RoadRaceDistance,
 } from "@/features/program/programTypes";
@@ -234,38 +237,67 @@ const STEP_META = [
   ["Your plan", "Your first week, built from your answers."],
   [HEALTH_CONSENT_COPY.title, HEALTH_CONSENT_COPY.stored],
 ];
-const GOALS = [
+/* Each goal is a photograph (owner, 30 November 2026), as Run plan's goal
+   and distance are, where DS3 drew the training it leads to. The fact is
+   the one line under its name; Support my running is a running card. */
+const GOALS: PhotoChoice<PrimaryGoal>[] = [
   {
-    id: "hypertrophy",
+    value: "hypertrophy",
     label: goalLabel("hypertrophy"),
-    desc: "A lifting plan with muscle-building work.",
-    art: { kind: "exercise", id: "db-curl" },
+    fact: "Higher reps, more volume",
+    photo: GOAL_PHOTOS.hypertrophy,
   },
   {
-    id: "strength",
+    value: "strength",
     label: goalLabel("strength"),
-    desc: "A lifting plan focused on building strength.",
-    art: { kind: "exercise", id: "squat" },
+    fact: "Heavier lifts, lower reps",
+    photo: GOAL_PHOTOS.strength,
   },
   {
-    id: "fat_loss",
+    value: "fat_loss",
     label: goalLabel("fat_loss"),
-    desc: "Lifting to support your goal. Set nutrition separately.",
-    art: { kind: "exercise", id: "kettlebell-swing" },
+    fact: "Keeps your muscle as you lose fat",
+    photo: GOAL_PHOTOS.fat_loss,
   },
   {
-    id: "general",
+    value: "general",
     label: goalLabel("general"),
-    desc: "A balanced starting point for regular training.",
-    art: { kind: "exercise", id: "push-ups" },
+    fact: "Balanced training",
+    photo: GOAL_PHOTOS.general,
   },
   {
-    id: "running",
+    value: "running",
     label: goalLabel("running"),
-    desc: "Free running or a race goal, with optional lifting alongside it.",
-    art: { kind: "run", pose: "run-easy" },
+    fact: "Runs first, lifting if you like",
+    photo: GOAL_PHOTOS.running,
+    tone: "running",
   },
-] as const;
+];
+
+/* Lifting, Running or Both, each a photograph (owner, 30 November 2026). */
+const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
+  {
+    value: "lifting",
+    label: "Lifting",
+    fact: "Lifts only",
+    photo: ACTIVITY_PHOTOS.lifting,
+    tone: "lifting",
+  },
+  {
+    value: "running",
+    label: "Running",
+    fact: "Runs only",
+    photo: ACTIVITY_PHOTOS.running,
+    tone: "running",
+  },
+  {
+    value: "both",
+    label: "Both",
+    fact: "Lifts and runs",
+    photo: ACTIVITY_PHOTOS.both,
+    tone: "neutral",
+  },
+];
 
 export default function Onboarding() {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -1763,33 +1795,23 @@ export default function Onboarding() {
           <legend className="sr-only">{chapters[chapter]}</legend>
           {step === 0 && (
             <div className="space-y-3">
-              {GOALS.map((goal) => (
-                <OptionCard
-                  key={goal.id}
-                  tone={goal.id === "running" ? "running" : "lifting"}
-                  selected={goalConfirmed && primaryGoal === goal.id}
-                  onSelect={() => {
-                    setPrimaryGoal(goal.id);
-                    setGoalConfirmed(true);
-                    if (goal.id === "running" && !goalConfirmed) {
-                      setTrainingActivity("running");
-                      if (chosenRunFrequency === "none")
-                        setRunFrequency("occasional");
-                      setRunConfirmed(false);
-                    }
-                  }}
-                  /* DS3: a drawing of the training each goal leads to,
-                     where a generic icon stood. Running has no drawing of
-                     its own, so it shows a route, in the running coral. */
-                  icon={<ChoiceArt art={goal.art} />}
-                  label={goal.label}
-                  desc={
-                    goalConfirmed && primaryGoal === goal.id
-                      ? goal.desc
-                      : undefined
+              <PhotoChoiceCards<PrimaryGoal>
+                ariaLabel="Training goal"
+                tall
+                tone="lifting"
+                options={GOALS}
+                value={goalConfirmed ? primaryGoal : null}
+                onChange={(goal) => {
+                  setPrimaryGoal(goal);
+                  setGoalConfirmed(true);
+                  if (goal === "running" && !goalConfirmed) {
+                    setTrainingActivity("running");
+                    if (chosenRunFrequency === "none")
+                      setRunFrequency("occasional");
+                    setRunConfirmed(false);
                   }
-                />
-              ))}
+                }}
+              />
 
               <NewAccountMethodNote
                 method={signInMethodOf(user?.providerData?.[0]?.providerId)}
@@ -1800,14 +1822,10 @@ export default function Onboarding() {
           )}
           {step === 1 && (
             <div className="space-y-5">
-              <SegmentedControl<OnboardingActivity>
+              <PhotoChoiceCards<OnboardingActivity>
                 ariaLabel="Training activities"
+                options={ACTIVITIES}
                 value={trainingActivity}
-                options={[
-                  { value: "lifting", label: "Lifting" },
-                  { value: "running", label: "Running" },
-                  { value: "both", label: "Both" },
-                ]}
                 onChange={(activity) => {
                   if (trainingActivity === "lifting" && activity !== "lifting")
                     setRunConfirmed(false);

@@ -4,9 +4,11 @@ import { cn } from "@/lib/utils";
 
 /**
  * A choice drawn as photograph cards, two to a row (Run plan's running goal
- * and distance, as Runna draws them; DESIGN_GUIDE §14m rule 26). Each card is a
+ * and distance, as Runna draws them; setup's goal and its Lifting, Running
+ * or Both; Lift plan's focus; DESIGN_GUIDE §14m rule 26). Each card is a
  * photograph under a scrim, its name and one fact at its foot in white, and
- * the chosen one has the running colour's outline and a tick.
+ * the chosen one has its tone's outline and a tick: the running colour, the
+ * lifting colour, or the chrome's where a selection is neutral (DS10 call 1).
  *
  * The same radiogroup as `SegmentedControl` (role, roving tabindex, arrows,
  * Home and End): a card's name is its label alone, and its fact is its
@@ -22,7 +24,22 @@ export interface PhotoChoice<T extends string> {
   photo: string;
   /** Where the photograph's subject sits, as CSS object-position. */
   focus?: string;
+  /** This card's tone where it differs from the group's (setup's goals:
+   *  Support my running is a running card among lifting ones). */
+  tone?: PhotoChoiceTone;
 }
+
+export type PhotoChoiceTone = "running" | "lifting" | "neutral";
+
+/** The chosen card's outline, and its tick's fill and mark. */
+const TONE: Record<PhotoChoiceTone, { outline: string; tick: string }> = {
+  running: { outline: "outline-running", tick: "bg-running text-white" },
+  lifting: { outline: "outline-lifting", tick: "bg-lifting text-white" },
+  neutral: {
+    outline: "outline-foreground",
+    tick: "bg-foreground text-background",
+  },
+};
 
 export default function PhotoChoiceCards<T extends string>({
   ariaLabel,
@@ -30,6 +47,7 @@ export default function PhotoChoiceCards<T extends string>({
   value,
   onChange,
   tall = false,
+  tone = "running",
 }: {
   ariaLabel: string;
   options: PhotoChoice<T>[];
@@ -37,6 +55,8 @@ export default function PhotoChoiceCards<T extends string>({
   onChange: (next: T) => void;
   /** The taller card (the running goal), for a two-line name. */
   tall?: boolean;
+  /** The chosen card's colour: the running colour unless said. */
+  tone?: PhotoChoiceTone;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = options.findIndex((o) => o.value === value);
@@ -83,6 +103,7 @@ export default function PhotoChoiceCards<T extends string>({
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
+        const toneClasses = TONE[option.tone ?? tone];
         const id = `${ariaLabel}-${option.value}`.replace(/\s+/g, "-");
         return (
           <button
@@ -108,7 +129,10 @@ export default function PhotoChoiceCards<T extends string>({
                 ? "col-span-full"
                 : undefined,
               /* An outline, so the photograph keeps its edge. */
-              selected && "outline outline-2 outline-offset-2 outline-running"
+              selected && [
+                "outline outline-2 outline-offset-2",
+                toneClasses.outline,
+              ]
             )}
           >
             <img
@@ -138,7 +162,10 @@ export default function PhotoChoiceCards<T extends string>({
             {selected && (
               <span
                 aria-hidden="true"
-                className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-running text-white"
+                className={cn(
+                  "absolute right-2 top-2 flex size-5 items-center justify-center rounded-full",
+                  toneClasses.tick
+                )}
               >
                 <Check className="size-3.5" strokeWidth={3} />
               </span>
