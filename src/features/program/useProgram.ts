@@ -1234,7 +1234,12 @@ export function useProgram() {
     const runDayWeekKey = rollover.weekKey;
 
     const todayKeyG = localWeekKey();
-    if (runDayWeekKey >= todayKeyG) return;
+    // Runs in this week already, the lifts can still be a week behind: a
+    // week caught up after its last run day planned next week's runs, and
+    // the lifts move into it on the Monday after (`rollRunWeeks`).
+    const liftsBehind =
+      !!programState.liftWeekKey && programState.liftWeekKey < todayKeyG;
+    if (runDayWeekKey >= todayKeyG && !liftsBehind) return;
 
     // Moves up to MAX_ROLLOVER_WEEKS weeks without writing; the one
     // saveProgram below writes them all, and a plan further behind moves
