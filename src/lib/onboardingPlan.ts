@@ -7,6 +7,7 @@ import { rollingGoalForRace } from "@/features/program/rollingPlan";
 import type { Goal } from "@/features/program/programTypes";
 import {
   HEALTH_CONSENT_STEP,
+  SPORT_STEP,
   type OnboardingDraft,
   type OnboardingActivity,
 } from "./onboardingDraft";
@@ -153,9 +154,9 @@ export function onboardingActivity(
 
 /** Every stored step in the order setup reaches them, the longest flow's
  *  order with the retired preview (6) before the review. Step numbers are
- *  ids, not places: the agreement to store health details (8) comes before
- *  the limitations (4) and About you (5). */
-const SETUP_ORDER = [0, 1, 3, 2, HEALTH_CONSENT_STEP, 4, 5, 6, 7];
+ *  ids, not places: the sport (9) comes first, and the agreement to store
+ *  health details (8) before the limitations (4) and About you (5). */
+const SETUP_ORDER = [SPORT_STEP, 0, 1, 3, 2, HEALTH_CONSENT_STEP, 4, 5, 6, 7];
 
 /** Whether a draft saved on `saved` had got past `step`, where both are
  *  steps about the body or after them (5 onwards): the agreement is not
@@ -165,13 +166,14 @@ export function savedPastStep(saved: number, step: number): boolean {
 }
 
 /** Stored IDs stay stable even when irrelevant lifting/running chapters are
- *  omitted. The agreement to store health details (8, Priv1 call 1) comes
- *  before the first body question: a lifter's limitations (4), or About
- *  you's numbers (5). */
+ *  omitted. The sport is asked first (9, DS12 call 2), and Running first
+ *  skips the lifting goal (0) and the lifting week (1). The agreement to
+ *  store health details (8, Priv1 call 1) comes before the first body
+ *  question: a lifter's limitations (4), or About you's numbers (5). */
 export function onboardingFlow(activity: OnboardingActivity): number[] {
   return [
-    0,
-    1,
+    SPORT_STEP,
+    ...(activity !== "running" ? [0, 1] : []),
     ...(activity !== "lifting" ? [3] : []),
     ...(activity !== "running" ? [2] : []),
     HEALTH_CONSENT_STEP,
@@ -179,4 +181,16 @@ export function onboardingFlow(activity: OnboardingActivity): number[] {
     5,
     7,
   ];
+}
+
+/** Where a draft saved on `saved` opens in `flow`: that step, or the last
+ *  step of this flow before it when it is not in this flow (a lifting step
+ *  saved before the sport became Running first), or the flow's first. */
+export function resumeStepIn(flow: number[], saved: number): number {
+  if (flow.includes(saved)) return saved;
+  const at = SETUP_ORDER.indexOf(saved);
+  const before = SETUP_ORDER.slice(0, Math.max(0, at)).filter((id) =>
+    flow.includes(id)
+  );
+  return before.length ? before[before.length - 1] : flow[0];
 }

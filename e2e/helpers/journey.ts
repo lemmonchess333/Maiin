@@ -350,17 +350,19 @@ export async function setUpPlan(
   page: Page,
   answers: SetupAnswers
 ): Promise<void> {
-  await page
-    .getByRole("radiogroup", { name: SETUP.goals })
-    .getByRole("radio", { name: answers.aim, exact: true })
-    .click();
-  await next(page);
-
+  // DS12 call 2: the sport first, then a lifter's aim. Running first asks
+  // no lifting aim or lifting week.
   await page
     .getByRole("radiogroup", { name: SETUP.activities })
     .getByRole("radio", { name: answers.activity, exact: true })
     .click();
-  if (answers.activity !== "Running") {
+  await next(page);
+  if (answers.activity !== "Running first") {
+    await page
+      .getByRole("radiogroup", { name: SETUP.goals })
+      .getByRole("radio", { name: answers.aim, exact: true })
+      .click();
+    await next(page);
     await page
       .getByRole("radiogroup", { name: SETUP.liftDays })
       .getByRole("radio", { name: answers.liftDays ?? "4", exact: true })
@@ -373,9 +375,9 @@ export async function setUpPlan(
       })
       .click();
   }
-  if (answers.activity !== "Lifting") {
-    // The run's questions are on the chapter's second screen.
-    await next(page);
+  if (answers.activity !== "Strength first") {
+    // The run's questions follow the lifting week, or the sport itself.
+    if (answers.activity === "Run + strength") await next(page);
     await button(
       page,
       new RegExp(`^${answers.runner ?? "Regular runner"}`)
@@ -416,7 +418,7 @@ export async function setUpPlan(
           .getByRole("textbox", { name: SETUP.longestRun })
           .fill(String(running.longestRun));
       }
-      if (answers.activity === "Both") {
+      if (answers.activity === "Run + strength") {
         const trim = page.getByRole("switch", {
           name: SETUP.legTrim,
         });
@@ -430,7 +432,7 @@ export async function setUpPlan(
   }
   await next(page);
 
-  if (answers.activity !== "Running") {
+  if (answers.activity !== "Running first") {
     await button(
       page,
       new RegExp(`^${answers.equipment ?? "Full gym"}`)
@@ -456,7 +458,7 @@ export async function setUpPlan(
   ).toBeVisible();
   await button(page, SETUP.agreeHealth).click();
 
-  if (answers.activity !== "Running") {
+  if (answers.activity !== "Running first") {
     await button(page, SETUP.noInjuries).click();
     await next(page);
   }

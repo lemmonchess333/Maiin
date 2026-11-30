@@ -240,7 +240,7 @@ test.describe("feed activity card screenshots", () => {
     await page.waitForLoadState("networkidle");
     await newAccountAtSetup(page, email, "test-password-123");
     await page
-      .getByRole("radio", { name: /build muscle/i })
+      .getByRole("radio", { name: /strength first/i })
       .waitFor({ state: "visible", timeout: 30_000 });
 
     const uid = await uidByEmail(email);

@@ -47,6 +47,7 @@ export default function PhotoChoiceCards<T extends string>({
   value,
   onChange,
   tall = false,
+  large = false,
   tone = "running",
 }: {
   ariaLabel: string;
@@ -55,6 +56,9 @@ export default function PhotoChoiceCards<T extends string>({
   onChange: (next: T) => void;
   /** The taller card (the running goal), for a two-line name. */
   tall?: boolean;
+  /** One to a row and taller, for a screen that asks this alone (setup's
+   *  first question, DS12): the photograph shows the person whole. */
+  large?: boolean;
   /** The chosen card's colour: the running colour unless said. */
   tone?: PhotoChoiceTone;
 }) {
@@ -99,7 +103,12 @@ export default function PhotoChoiceCards<T extends string>({
       /* Two to a row, or one once larger text makes a card narrower than
          8.5rem (the minimum is in rem, so it grows with the text): a
          name like "Marathon" then has the row to itself. */
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2"
+      className={cn(
+        "grid gap-2",
+        large
+          ? "grid-cols-1 gap-3"
+          : "grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]"
+      )}
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
@@ -123,9 +132,9 @@ export default function PhotoChoiceCards<T extends string>({
               "photo-choice relative isolate flex overflow-hidden rounded-xl text-left",
               "motion-safe:transition-transform active:scale-[0.98]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              tall ? "min-h-[104px]" : "min-h-[88px]",
+              large ? "min-h-[136px]" : tall ? "min-h-[104px]" : "min-h-[88px]",
               // An odd last card takes the whole row.
-              options.length % 2 === 1 && index === options.length - 1
+              !large && options.length % 2 === 1 && index === options.length - 1
                 ? "col-span-full"
                 : undefined,
               /* A ring outside the card, so the photograph keeps its
@@ -151,13 +160,19 @@ export default function PhotoChoiceCards<T extends string>({
             <span className="mt-auto flex flex-col gap-0.5 p-3 text-stage-foreground">
               <span
                 id={`${id}-label`}
-                className="text-lg font-bold leading-tight tracking-tight"
+                className={cn(
+                  "font-bold leading-tight tracking-tight",
+                  large ? "text-xl" : "text-lg"
+                )}
               >
                 {option.label}
               </span>
               <span
                 id={`${id}-fact`}
-                className="text-xs font-medium text-stage-foreground/85"
+                className={cn(
+                  "font-medium text-stage-foreground/85",
+                  large ? "text-sm" : "text-xs"
+                )}
               >
                 {option.fact}
               </span>

@@ -55,7 +55,7 @@ test("Get stronger: sixteen weeks of a three-day plan", async ({ page }) => {
     account = await signUp(page, "stronger");
     await setUpPlan(page, {
       aim: "Get stronger",
-      activity: "Lifting",
+      activity: "Strength first",
       liftDays: "3",
       liftMinutes: "60 min",
       equipment: "Full gym",

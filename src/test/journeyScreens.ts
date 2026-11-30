@@ -100,7 +100,8 @@ export const SETUP_OPTIONS = {
     "General fitness",
     "Support my running",
   ],
-  activities: ["Lifting", "Running", "Both"],
+  /** Setup's first question since DS12 call 2. */
+  activities: ["Strength first", "Running first", "Run + strength"],
   liftDays: ["2", "3", "4", "5", "6"],
   liftMinutes: ["30 min", "45 min", "60 min", "75+ min"],
   runners: ["New to running", "Occasional runner", "Regular runner"],

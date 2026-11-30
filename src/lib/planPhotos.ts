@@ -68,10 +68,11 @@ export const ACTIVITY_PHOTOS: Record<OnboardingActivity, string> = {
   both: sportBoth,
 };
 
-/** As `GOAL_PHOTO_FOCUS`: Lifting keeps the bar overhead on a card wider
- *  than its photograph, and Both, a band the row wide, keeps the face. */
+/** As `GOAL_PHOTO_FOCUS`, for setup's first question's wide cards (DS12):
+ *  Strength first keeps the bar overhead and the lifter's face, and Run +
+ *  strength keeps the face. */
 export const ACTIVITY_PHOTO_FOCUS: Partial<Record<OnboardingActivity, string>> =
   {
-    lifting: "50% 0%",
+    lifting: "50% 22%",
     both: "50% 25%",
   };

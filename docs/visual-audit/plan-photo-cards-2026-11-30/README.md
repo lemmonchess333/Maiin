@@ -4,13 +4,14 @@ Captured in Chromium at 393 × 852, 2×, against the emulators: setup
 signed out (always dark), Lift plan signed in as the seeded account in
 both themes. Before is `origin/main` at 267422c.
 
-| File                           | What it shows                                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| `setup-goal-before-after.webp` | Setup's first question: drawn figures, then photographs with Get stronger chosen   |
-| `setup-week-before-after.webp` | Setup's second: the Lifting, Running or Both control, then three photographs       |
-| `lift-plan-before-after.webp`  | Lift plan's Training focus, dark and light: glyph cards, then photographs          |
-| `candidates-round-1.webp`      | Why held-low weights were turned down: on a card the lower half is under the words |
-| `grade-option.webp`            | All sixteen plan cards as delivered, and with one shared grade (not applied)       |
+| File                           | What it shows                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `setup-goal-before-after.webp` | Setup's first question: drawn figures, then photographs with Get stronger chosen             |
+| `setup-week-before-after.webp` | Setup's second: the Lifting, Running or Both control, then three photographs                 |
+| `lift-plan-before-after.webp`  | Lift plan's Training focus, dark and light: glyph cards, then photographs                    |
+| `candidates-round-1.webp`      | Why held-low weights were turned down: on a card the lower half is under the words           |
+| `grade-option.webp`            | All sixteen plan cards as delivered, and with one shared grade (not applied)                 |
+| `setup-sport-first.webp`       | DS12 call 2: the sport is setup's first question, three wide photograph cards, then the goal |
 
 ## What the pictures found
 
