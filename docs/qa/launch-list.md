@@ -301,6 +301,55 @@ release (5f634f30), so the deployed backend is the code tested here. The
 live site (troposfit.com) and Google's APIs could not be reached from the
 agent's container, so nothing here was read from them.
 
+**Re-proven on 30 November 2026** against `origin/main` at 19e0a15, after
+63 commits since 5ad8f703 (setup asking the sport first and revealing the
+plan, about twenty plan-engine files, the welcome's photographs, two server
+files). Every check still holds; what changed in each is below its
+evidence, and the rest rerun as they were:
+
+- **1 and 2.** The last server change shipped in Deploy production run
+  46275255453 (29 Nov, 22bfff8): both rule sets read back, "all configured
+  indexes READY and retention TTL policies ACTIVE", the deployed function
+  source verified, and `functions/.env` written with all six settings (two
+  sandbox uids and one hidden uid). Nothing under `functions/`,
+  either rules file, the indexes or `firebase.json` has changed since.
+- **3.** Deploy iOS run 46312636700 (29 Nov, 267422c, TestFlight standard):
+  `CONNECTED_TRAINING_PILOT: false`, "Verified a standard build: no Watch
+  app, the gate off and the short Health text" (the Watch target compiles
+  but is not archived), production APNs entitlements verified, the
+  RevenueCat key set, `MARKETING_VERSION = 1.2.0`, and no Facebook package
+  among the resolved ones (the four "Facebook" lines are Firebase
+  Authentication's own provider sources, as on 23 Nov). iOS native compile
+  run 46468744358 (30 Nov, ab7de73) launched the standard build on two
+  simulators, and nothing under `ios/` or the iOS workflow has changed since
+  267422c. Today's setup and welcome changes are in no TestFlight build yet:
+  the phone checks need a build made from 19e0a15 or later.
+- **4.** Firebase Emulator Tests run 46464600794 on main (ab7de73) passed
+  "Run firestore.rules tests" and "Run storage.rules tests"; neither rules
+  file has changed since 5ad8f703.
+- **5 to 8, 13 and 14.** The twelve server suites cited, with the two changed
+  server files' own (`weeklyReviewEmail`, `performanceEngine`), pass: 291
+  tests. `STORAGE_PREFIX_TEMPLATES` still lists `route-maps/`,
+  `post-photos/` and `space-photos/`.
+- **9.** Setup now asks the sport first, and the year of birth stays on every
+  sport's path (`onboardingFlow`). A new test in `Onboarding.test.tsx`
+  ("refuses a year of birth under 18 on the numbers screen and at Start my
+  plan", for lifting, running and both) types the numbers with a year 17
+  years back, sees the message and Continue held, sees an adult's year let
+  it on, and sees Start my plan send nothing; with the year's check removed
+  from setup it fails for all three. `age.test.ts` passes, `AGE_YEARS` is
+  still 18 on both sides and the Terms still say 18.
+- **10.** The sport question now comes before the agreement. Setup's step
+  events go through `logAnalyticsEvent`, which drops anything sent before
+  the line (it delivers nothing until the line sets `deliver`; nothing is
+  queued), so a step viewed before the agreement is never sent. The three
+  cited suites pass and `Info.plist` still sets
+  `FIREBASE_ANALYTICS_COLLECTION_ENABLED` to false.
+- **11.** The ten cited suites, `raceLongRunCheck.sim.test.ts` now under
+  `src/features/program/__tests__/sim/`, and `raceLongRunCheck.test.ts`
+  pass: 243 tests.
+- **12 and 15.** Their suites pass; no file they rest on changed.
+
 - [x] **1. The server is what main says.** Passing: the last release that
       ran the backend chain is green, with both rule sets deployed and read
       back, every index READY and every TTL policy ACTIVE, and the
