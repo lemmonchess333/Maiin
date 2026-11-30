@@ -7,6 +7,7 @@ import {
   type LiftUnit,
 } from "@/lib/liftLoad";
 import { kgToLb, lbToKg } from "@/lib/weightUnits";
+import { barWeight } from "./warmupRamp";
 
 /**
  * How a loaded lift's weight moves (Lift4 (6)): by the equipment it is lifted
@@ -338,4 +339,45 @@ export function lighterBy(
 /** 10% lighter on the grid, by at least one step. */
 export function loweredLoad(grid: LoadGrid, weight: number): number {
   return lighterBy(grid, weight, LOWERED_SHARE);
+}
+
+const isBarbell = (exerciseId: string | undefined) =>
+  !!exerciseId && getExerciseById(exerciseId)?.equipment === "Barbell";
+
+/**
+ * Where a lowering may take a lift: two misses, Ease back in, or race
+ * week's lighter legs. A barbell lift goes no lower than the empty bar
+ * (Pgm8 L15, as Easier today holds it), unless its weight is already under
+ * it, and any other loaded lift no lower than the lightest weight its kit
+ * has, never to nothing. A bodyweight lift's added load can come down to
+ * none, the body alone (Pgm8 L6). The lighter weight, at the floor where
+ * the lowering would pass it; null when there is nowhere lighter to go, and
+ * the lift keeps its weight.
+ */
+export function lowerWithinKit(
+  exerciseId: string | undefined,
+  from: number,
+  to: number,
+  unit: LiftUnit = "kg"
+): number | null {
+  if (isBodyweightExerciseId(exerciseId))
+    return to < from - EPSILON ? Math.max(0, to) : null;
+  const floor = isBarbell(exerciseId) ? Math.min(from, barWeight(unit)) : 0;
+  const lowered = Math.max(to, floor);
+  return lowered > EPSILON && lowered < from - EPSILON ? lowered : null;
+}
+
+/**
+ * A weight set fresh on a barbell lift, by a swap's ratio or an injury's
+ * lighter start: never under the empty bar (Pgm8 L15), as a seed never is.
+ * 0, a lift not yet weighed, stays 0.
+ */
+export function noLighterThanTheBar(
+  exerciseId: string | undefined,
+  weight: number,
+  unit: LiftUnit = "kg"
+): number {
+  return weight > 0 && isBarbell(exerciseId)
+    ? Math.max(weight, barWeight(unit))
+    : weight;
 }

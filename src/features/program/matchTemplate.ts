@@ -7,7 +7,7 @@ import {
   INJURY_SWAP_LOAD_SHARE,
 } from "./injurySubstitutions";
 import { repUnitForExerciseId } from "./repUnits";
-import { loadGridFor } from "./loadSteps";
+import { loadGridFor, noLighterThanTheBar } from "./loadSteps";
 import { offerableTo, toExperience, type Experience } from "./experienceModel";
 import {
   exerciseBank,
@@ -101,10 +101,15 @@ function replaceExercise(
 ): ProgramExercise {
   if (exerciseId === ex.exerciseId) return { ...ex, notes };
   const calibrated = weightAfterExerciseSwap(ex, exerciseId, loadCtx);
+  const unit = loadCtx?.unit ?? "kg";
   const weight =
     loadShare < 1 && calibrated.weight > 0
-      ? loadGridFor(exerciseId, false, loadCtx?.unit ?? "kg").nearest(
-          calibrated.weight * loadShare
+      ? noLighterThanTheBar(
+          exerciseId,
+          loadGridFor(exerciseId, false, unit).nearest(
+            calibrated.weight * loadShare
+          ),
+          unit
         )
       : calibrated.weight;
   // A hold and a lift counted in reps don't share numbers: a crunch's 12

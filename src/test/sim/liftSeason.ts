@@ -73,6 +73,7 @@ import {
   automaticStepUp,
   loadGridFor,
   loweredLoad,
+  lowerWithinKit,
   MISSES_BEFORE_LOWERING,
   type LoadGrid,
 } from "@/features/program/loadSteps";
@@ -799,7 +800,8 @@ function outcomeOf(
  *   person lifted more (the plan follows, and can step from there), or on
  *   a lowered lift's way back, a step a session that is not a miss;
  * - it comes down only when the person lifted less, or on the second miss
- *   in a row at the plan's weight, to 10% lighter by at least one step;
+ *   in a row at the plan's weight, to 10% lighter by at least one step,
+ *   and never under the empty bar or to nothing (`lowerWithinKit`);
  * - in a lighter week, or a session taken easier today, it never comes
  *   down;
  * - the reps climb only when every set hit its target.
@@ -850,7 +852,10 @@ export function unexplainedChange(
     const second =
       missed &&
       (before.consecutiveFailures ?? 0) + 1 >= MISSES_BEFORE_LOWERING &&
-      Math.abs(w1 - loweredLoad(grid, w0)) < e;
+      Math.abs(
+        w1 -
+          (lowerWithinKit(before.exerciseId, w0, loweredLoad(grid, w0)) ?? w0)
+      ) < e;
     if (!second) return `came down without a second miss in a row: ${what}`;
     return null;
   }
