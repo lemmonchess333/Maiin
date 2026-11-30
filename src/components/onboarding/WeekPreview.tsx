@@ -97,11 +97,19 @@ export default function WeekPreview({
             "Free running"
           ) : (
             <>
-              <span className="font-mono tabular-nums">{lifts}</span> lifts
+              {/* A week of runs alone says its runs, not "0 lifts" (the
+                  plan reveal shows this card to a runner, DS12). */}
+              {(lifts > 0 || runs === 0) && (
+                <>
+                  <span className="font-mono tabular-nums">{lifts}</span>{" "}
+                  {lifts === 1 ? "lift" : "lifts"}
+                </>
+              )}
               {runs > 0 && (
                 <>
-                  {" "}
-                  · <span className="font-mono tabular-nums">{runs}</span> runs
+                  {lifts > 0 && " · "}
+                  <span className="font-mono tabular-nums">{runs}</span>{" "}
+                  {runs === 1 ? "run" : "runs"}
                 </>
               )}
               {freeRunning && " · free running"}

@@ -1245,8 +1245,14 @@ describe("a race chosen from the list", () => {
       runningLongestMinutes: "60",
     });
     open();
-    // The review names the race.
-    expect(screen.getByText(/^London Marathon · /)).toBeInTheDocument();
+    // The review names the race: its hero counts down to it (DS12 call 3),
+    // and the line under the hero names it.
+    expect(
+      screen.getByRole("heading", { name: /^\d+ weeks to your marathon$/ })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/^London Marathon · /).length).toBeGreaterThan(
+      0
+    );
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
     const { profileData, programState } = complete.mock.calls[0][0];
@@ -1294,11 +1300,16 @@ describe("the goal is named the same way throughout", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("titles the last step Your plan", () => {
+  /* DS12 call 3: the last step's heading is the plan's hero. Without a race
+     it opens on the first week, its counts in the line under it. */
+  it("titles the last step by the plan: the first week without a race", () => {
     saveOnboardingDraft("setup-test", { ...draft, step: 7 });
     open();
     expect(
-      screen.getByRole("heading", { name: "Your plan" })
+      screen.getByRole("heading", { name: "Your first week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("3 lifts, and your runs whenever you like.")
     ).toBeInTheDocument();
   });
 });
@@ -2724,5 +2735,87 @@ describe("the exercise warning", () => {
     open();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText(EXERCISE_WARNING)).not.toBeInTheDocument();
+  });
+});
+
+/* DS12 call 3: setup's end reveals the plan. A race plan counts down to its
+   race over its season; every other plan opens on its week. Under it, the
+   lifting: where the main lifts start and how they climb, in the rules
+   sheet's words, never a weight promised for a later week. */
+describe("the plan revealed at setup's end", () => {
+  it("counts a race plan down over its season, with today's fitness and the leg trim", async () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      primaryGoal: "hypertrophy",
+      daysPerWeek: 4,
+      experience: "intermediate",
+      runMode: "race_prep",
+      raceDistance: "half",
+      raceTargetDate: localDateString(addLocalDays(new Date(), 16 * 7)),
+      recentRaceDistance: "10k",
+      recentRaceMinutes: "50",
+      recentRaceSeconds: "00",
+      runningWeekMinutes: "120",
+      runningLongestMinutes: "50",
+      trainingActivity: "both",
+    });
+    open();
+    expect(
+      screen.getByRole("heading", { name: /^\d+ weeks to your half$/ })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("region", { name: "Your season" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Your recent 10K puts your half at about .+ today\.$/)
+    ).toBeInTheDocument();
+    const lifting = screen.getByRole("region", { name: "Your lifting" });
+    expect(
+      within(lifting).getByText(
+        /fewer leg sets a week while your runs build\.$/
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(lifting).getByText(/^When every set hits its target/)
+    ).toBeInTheDocument();
+    expect(within(lifting).getAllByRole("listitem").length).toBeGreaterThan(0);
+    // No week is promised a weight.
+    expect(screen.queryByText(/by week \d+/i)).toBeNull();
+  });
+
+  it("opens a lifter's plan with no race on the week, and draws no season", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      experience: "beginner",
+      runFrequency: "none",
+      trainingActivity: "lifting",
+    });
+    open();
+    expect(
+      screen.getByRole("heading", { name: "Your first week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("3 lifts, built from your answers.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Your season" })).toBeNull();
+    // A beginner's plan has no lighter weeks, and the card says nothing of
+    // them: "schedules none" needs the rules sheet's heading to read.
+    expect(
+      within(screen.getByRole("region", { name: "Your lifting" })).queryByText(
+        /schedules none/
+      )
+    ).toBeNull();
+  });
+
+  it("says nothing of lifting or a prediction for a runner with no race time", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      daysPerWeek: 0,
+      trainingActivity: "running",
+      primaryGoal: "running",
+    });
+    open();
+    expect(screen.queryByRole("region", { name: "Your lifting" })).toBeNull();
+    expect(screen.queryByText(/^Your recent /)).toBeNull();
   });
 });

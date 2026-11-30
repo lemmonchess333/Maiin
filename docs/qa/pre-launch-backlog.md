@@ -6106,6 +6106,28 @@ drawn them.
       Passing: the cards grow taller and keep every word; the band grows
       with the race's name.
 
+## The plan revealed at setup's end (2026-11-30)
+
+Affects: setup's review (`Onboarding.tsx` step 7), `RevealSeason` (Your
+plan's chart on the plan setup has built, loaded on its own),
+`RevealLifting`, `planReveal.ts`. Captured in Chromium at 393 px; no phone
+has drawn it.
+
+- [ ] **A race plan.** Set up Run + strength with a race about 16 weeks
+      out. Passing: the heading is "16 weeks to your half" (the race's
+      distance), the line under it names the race and its date, the season
+      chart draws within a second with Base and Build and the lighter
+      weeks, and Your lifting says how many leg sets the build takes off.
+- [ ] **A beginner lifter.** Passing: the heading is "Your first week",
+      the week is the first card, and Your lifting shows the main lifts'
+      starting weights in your unit (kg or lb) and says nothing of lighter
+      weeks.
+- [ ] **A recent race time.** A runner who gives a recent 10K. Passing: a
+      line under the season says what it puts your race at "today"; a
+      runner who gives none sees no such line.
+- [ ] **Larger Text.** At the largest size the heading wraps and the
+      starting weights go one to a row; nothing is cut.
+
 ## Setup's goal and Lifting, Running or Both, and Lift plan's focus, as photograph cards (2026-11-30)
 
 Affects: setup's first question (the five goals) and its Lifting, Running
