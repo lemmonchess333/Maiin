@@ -663,6 +663,8 @@ export function nextRunWeek(
       },
     });
     return {
+      // Runs planned in the week after (K1) are held to the last week
+      // stored as well: a week with none between them gives no more room.
       runDays: heldToLastWeek(
         regenerated.runDays,
         current,
