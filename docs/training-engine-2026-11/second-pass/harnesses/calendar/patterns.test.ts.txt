@@ -1,0 +1,152 @@
+/** Calendar audit: the app opened irregularly, through the season simulator. */
+import { writeFileSync } from "node:fs";
+import { it, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
+import { simulateLiftSeason, type LiftPersona } from "./season";
+import {
+  HYBRID_3_4_TRIM,
+  HYBRID_2_3_TRIM,
+  SUB_330,
+  HALF_ON_3_DAYS,
+  COUCH_TO_5K,
+  BUILD_10K_NO_DATE,
+  TRAIL_50K,
+} from "@/test/sim/runPersonas";
+import { INTERMEDIATE_MAN, NOVICE_MAN } from "@/test/sim/liftPersonas";
+import { DEFAULT_START } from "@/test/sim/liftSeason";
+import { parseLocalDate, wholeWeeksBetween } from "@/lib/dateHelpers";
+import { checkMorning, describe, line, plus, wk, type Morning } from "./inv";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit-2/";
+const TAG = process.env.TAG ?? (process.env.TZ ?? "local").replace(/\W/g, "_");
+
+/** The persona moved to start `shift` days later (race date moved with it). */
+function moved(p: LiftPersona, shift: number, start?: string): LiftPersona {
+  const base = p.start ?? DEFAULT_START;
+  const s = start ?? plus(base, shift);
+  const delta = Math.round((parseLocalDate(s).getTime() - parseLocalDate(base).getTime()) / 86400000);
+  const race = p.answers.raceTargetDate;
+  return {
+    ...p,
+    name: `${p.name}@${s}`,
+    start: s,
+    answers: { ...p.answers, ...(race ? { raceTargetDate: plus(race, delta) } : {}) },
+  };
+}
+
+const STARTER: LiftPersona = {
+  ...COUCH_TO_5K,
+  name: "starter",
+  answers: { ...COUCH_TO_5K.answers, runMode: "starter", raceTargetDate: "", weeklyRunDays: 3 },
+};
+
+type Pattern = { name: string; opens: (date: string, d: number) => boolean };
+const dow = (date: string) => parseLocalDate(date).getDay();
+const PATTERNS: Pattern[] = [
+  { name: "daily", opens: () => true },
+  { name: "mondays", opens: (date, d) => d === 0 || dow(date) === 1 },
+  { name: "sundays", opens: (date, d) => d === 0 || dow(date) === 0 },
+  { name: "weekends", opens: (date, d) => d === 0 || dow(date) === 0 || dow(date) === 6 },
+  { name: "every3", opens: (_date, d) => d % 3 === 0 },
+  { name: "every10", opens: (_date, d) => d % 10 === 0 },
+  { name: "altweeks", opens: (_date, d) => Math.floor(d / 7) % 2 === 0 },
+  ...[3, 6, 10].map((at) => ({ name: `awayMonSat-back-Sun@wk${at}`, opens: (_date: string, d: number) => !(d >= at * 7 && d < at * 7 + 6) })),
+  ...[3, 6, 10].map((at) => ({ name: `away8d-back-Sun@wk${at}`, opens: (_date: string, d: number) => !(d >= at * 7 - 2 && d < at * 7 + 6) })),
+  ...[1, 2, 3, 4, 5, 6, 8].flatMap((g) =>
+    [2, 5, 9].map((at) => ({
+      name: `away${g}w@wk${at}+${at % 3}d`,
+      opens: (_date: string, d: number) => !(d >= at * 7 + (at % 3) && d < at * 7 + (at % 3) + g * 7),
+    }))
+  ),
+];
+
+const HYBRID_3_3: LiftPersona = { ...HYBRID_3_4_TRIM, name: "hybrid-3-3", answers: { ...HYBRID_3_4_TRIM.answers, weeklyRunDays: 3 } };
+const HYBRID_2_4: LiftPersona = { ...HYBRID_2_3_TRIM, name: "hybrid-2-4", answers: { ...HYBRID_2_3_TRIM.answers, weeklyRunDays: 4 } };
+const HYBRID_4_3: LiftPersona = { ...HYBRID_3_4_TRIM, name: "hybrid-4-3", answers: { ...HYBRID_3_4_TRIM.answers, daysPerWeek: 4, weeklyRunDays: 3 } };
+const PERSONAS: { p: LiftPersona; weeks: number }[] = [
+  { p: HYBRID_3_3, weeks: 19 },
+  { p: HYBRID_2_4, weeks: 15 },
+  { p: HYBRID_4_3, weeks: 19 },
+  { p: HYBRID_3_4_TRIM, weeks: 19 },
+  { p: HYBRID_2_3_TRIM, weeks: 15 },
+  { p: SUB_330, weeks: 19 },
+  { p: HALF_ON_3_DAYS, weeks: 16 },
+  { p: COUCH_TO_5K, weeks: 14 },
+  { p: STARTER, weeks: 14 },
+  { p: BUILD_10K_NO_DATE, weeks: 14 },
+  { p: TRAIL_50K, weeks: 22 },
+  { p: INTERMEDIATE_MAN, weeks: 16 },
+  { p: NOVICE_MAN, weeks: 12 },
+];
+
+const SHIFTS = (process.env.SHIFTS ?? "0,1,2,3,4,5,6").split(",").map(Number);
+const ONLY = process.env.ONLY;
+const PAT = process.env.PAT;
+
+it("patterns", () => {
+  const out: string[] = [];
+  const counts = new Map<string, { n: number; ex: string }>();
+  let seasons = 0;
+  for (const { p, weeks } of PERSONAS) {
+    if (ONLY && !p.name.includes(ONLY)) continue;
+    for (const base of (process.env.STARTS ?? "").split(",")) for (const shift of SHIFTS) {
+      const persona = base ? moved(p, 0, plus(base, shift)) : moved(p, shift);
+      const raceDate = persona.answers.runMode === "race_prep" ? persona.answers.raceTargetDate : undefined;
+      for (const pat of PATTERNS) {
+        if (PAT && !pat.name.startsWith(PAT)) continue;
+        seasons++;
+        let prev: Morning | null = null;
+        const log: string[] = [];
+        const issues: string[] = [];
+        try {
+          const season = simulateLiftSeason(persona, {
+            weeks,
+            seed: 1,
+            opens: pat.opens,
+            observeDay: (o) => {
+              if (o.moment !== "morning") return;
+              const m = describe(o.state, o.profile, o.date);
+              const errs = checkMorning(o.state, o.profile, o.date, prev, {
+                setupDate: persona.start!,
+                raceDate: raceDate || undefined,
+              });
+              log.push(line(m) + (errs.length ? `  <<< ${errs.join("; ")}` : ""));
+              for (const e of errs) {
+                const key = `${p.name} | ${e.split(" ")[0]}`;
+                const c = counts.get(key) ?? { n: 0, ex: `${persona.name} ${pat.name} ${o.date}: ${e}` };
+                c.n++;
+                counts.set(key, c);
+                issues.push(`${o.date}: ${e}`);
+              }
+              prev = m;
+            },
+          });
+          if (process.env.SIMFAIL) for (const f of season.failures) {
+            if (["off-grid", "below-bar", "no-load", "over-time", "unexplained", "week-sets", "stash", "verdict-slow", "not-counted"].includes(f.rule)) continue;
+            const key = `${p.name} | sim:${f.rule}`;
+            const c = counts.get(key) ?? { n: 0, ex: `${persona.name} ${pat.name} ${f.at}: ${f.detail}` };
+            c.n++;
+            counts.set(key, c);
+            issues.push(`${f.at}: sim:${f.rule} ${f.detail}`);
+          }
+        } catch (e) {
+          issues.push(`THROW ${(e as Error).message}`);
+          const key = `${p.name} | THROW`;
+          const c = counts.get(key) ?? { n: 0, ex: `${persona.name} ${pat.name}: ${(e as Error).message}` };
+          c.n++;
+          counts.set(key, c);
+        }
+        if (issues.length || process.env.DUMP) {
+          out.push(`\n## ${persona.name} ${pat.name} (race ${raceDate ?? "-"})`);
+          out.push(...log);
+        }
+      }
+    }
+  }
+  const summary = [...counts.entries()].sort().map(([k, v]) => `${v.n}\t${k}\n\t\te.g. ${v.ex}`);
+  writeFileSync(`${OUT}patterns-${TAG}${ONLY ? "-" + ONLY : ""}${PAT ? "-" + PAT : ""}.out`, `seasons ${seasons}\n` + summary.join("\n") + "\n\n" + out.join("\n"));
+  console.log(`seasons ${seasons}\n` + summary.join("\n"));
+}, 3_600_000);

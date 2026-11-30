@@ -1,0 +1,87 @@
+/**
+ * Small cases on a fixed week, the week of Monday 16 November 2026, read on
+ * Saturday 21st.
+ *
+ *  (1) a 15 km long run saved as two (9 km, then 6 km after the app was
+ *      closed and a new run started): neither is 70% of 15 km.
+ *  (2) one run saved twice: recorded on the phone and imported from the
+ *      watch's GPX (no check for a run already saved at that time).
+ *  (3) a tempo slot run at easy pace as a free run, then "Mark as done":
+ *      the strip and the count.
+ */
+import { createRequire } from "node:module";
+import { describe, it } from "vitest";
+import type { UserProfile } from "@/lib/auth";
+import type { ProgramState, ScheduledRunDay } from "@/features/program/programTypes";
+import { claimableRuns, claimMapFor } from "@/lib/runClaims";
+import { layOutWeek } from "@/lib/layOutWeek";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { day, savedRun } from "./capture";
+
+const req = createRequire(import.meta.url);
+const tally = req("../../../functions/lib/weekTally") as {
+  tallyWeek: (w: unknown[], r: unknown[]) => { sessions: number; runs: number; distanceM: number };
+};
+
+const MON = "2026-11-16";
+const SAT = day(MON, 5);
+const schedule = ["run", "rest", "run", "rest", "run", "rest", "rest"].map((type, d) => ({ day: d, type }));
+const profile = {
+  weekSchedule: schedule,
+  createdAt: { toMillis: () => new Date("2026-10-01T12:00").getTime() },
+  runMode: "structured",
+} as unknown as UserProfile;
+const rd = (date: string, templateId: string, type: string): ScheduledRunDay =>
+  ({
+    id: `rd-${date}`,
+    date,
+    weekKey: MON,
+    dayIndex: new Date(date + "T12:00").getDay(),
+    templateId,
+    type,
+    status: "planned",
+    completed: false,
+  }) as unknown as ScheduledRunDay;
+
+function read(runDays: ScheduledRunDay[], runs: ReturnType<typeof savedRun>[], manual = {}) {
+  const state = { workouts: [], runDays, manualCompletions: manual, weekNumber: 3 } as unknown as ProgramState;
+  const map = claimMapFor(runDays, claimableRuns(runs), manual, SAT);
+  const layout = layOutWeek({ weekKey: MON, today: SAT, profile, programState: state, workouts: [], runs, claimMap: map });
+  const strip = layout.days
+    .map((d) => `${d.date.slice(8)}:${d.sessions.filter((s) => s.sport === "run").map((s) => (s.plan ? "plan-" : "extra-") + s.state).join("+") || "-"}`)
+    .join(" ");
+  const count = trainingWeek({ weekKey: MON, profile, programState: state, workouts: [], runs, now: new Date(SAT + "T20:00") }).runs;
+  const league = tally.tallyWeek([], runs.map((r) => ({ ...r, date: r.day })));
+  return `strip ${strip}\n     Home: runs ${count.done} of ${count.planned}, ${count.km} km; league ${league.runs} runs, ${(league.distanceM / 1000).toFixed(1)} km`;
+}
+
+describe("edges", () => {
+  it("(1) a long run saved in two parts", () => {
+    const days = [rd(day(MON, 1), "easy_30", "easy"), rd(day(MON, 3), "easy_30", "easy"), rd(day(MON, 4), "long_15k", "long")];
+    const runs = [
+      savedRun("t", day(MON, 1), 5, 30),
+      savedRun("th", day(MON, 3), 5, 30),
+      savedRun("f1", day(MON, 4), 9, 54),
+      savedRun("f2", day(MON, 4), 6, 36, { savedAtSeconds: Math.floor(new Date(day(MON, 4) + "T19:00").getTime() / 1000) }),
+    ];
+    console.log("(1)", read(days, runs));
+  });
+
+  it("(2) one run saved twice (phone and the watch's GPX)", () => {
+    const days = [rd(day(MON, 1), "easy_30", "easy"), rd(day(MON, 3), "easy_30", "easy"), rd(day(MON, 4), "long_10k", "long")];
+    const runs = [
+      savedRun("t", day(MON, 1), 5, 30),
+      savedRun("th", day(MON, 3), 5, 30),
+      savedRun("f", day(MON, 4), 10.1, 62),
+      savedRun("gpx-f", day(MON, 4), 10.2, 62),
+    ];
+    console.log("(2)", read(days, runs));
+  });
+
+  it("(3) a tempo run at easy pace, then Mark as done", () => {
+    const days = [rd(day(MON, 1), "easy_30", "easy"), rd(day(MON, 3), "tempo_30", "tempo"), rd(day(MON, 4), "easy_40", "easy")];
+    const runs = [savedRun("t", day(MON, 1), 5, 30), savedRun("th", day(MON, 3), 7, 45), savedRun("f", day(MON, 4), 6, 40)];
+    console.log("(3) before:", read(days, runs));
+    console.log("(3) marked:", read(days, runs, { [`rd-${day(MON, 3)}`]: { completedAt: new Date() } }));
+  });
+});

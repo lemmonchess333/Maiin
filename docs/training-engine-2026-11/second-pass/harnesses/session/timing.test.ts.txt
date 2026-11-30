@@ -1,0 +1,42 @@
+/** Scratch (research only): the express choices' labels against the
+ *  session's own estimate of them, and easier today's sets. */
+import { it } from "vitest";
+import { build, Tally, type Violation } from "./checks";
+import { buildExpressSession, expressChoices, estimateSessionMinutes } from "@/features/program/expressSession";
+import { buildEasierSession } from "@/features/program/easierToday";
+
+it("express labels against the estimate", () => {
+  const tally = new Tally();
+  const byLen = new Map<string, number[]>();
+  for (const equipment of ["full_gym", "home_gym", "minimal"])
+    for (const experience of ["beginner", "intermediate", "advanced"])
+      for (const primaryGoal of ["strength", "hypertrophy", "general"])
+        for (const daysPerWeek of [2, 3, 4, 5])
+          for (const sessionMinutes of [30, 45, 60, 75]) {
+            const p = build({ equipment, experience, primaryGoal, daysPerWeek, sessionMinutes, pullUpBar: true } as never);
+            const rest = { sessionMinutes: p.programState.sessionMinutes };
+            for (const day of p.programState.workouts) {
+              const v: Violation[] = [];
+              const full = estimateSessionMinutes(day.exercises, rest);
+              for (const variant of expressChoices(day)) {
+                if (variant === "full") continue;
+                const plan = buildExpressSession(day, variant, rest);
+                const label = variant === "express45" ? 45 : 30;
+                const k = `${variant} @${sessionMinutes}`;
+                byLen.set(k, [...(byLen.get(k) ?? []), plan.estimatedMinutes]);
+                if (plan.estimatedMinutes > label * 1.2)
+                  v.push({ key: `${variant} label "${label} min" but estimate over ${Math.round(label * 1.2)}`, detail: `${equipment} ${experience} ${primaryGoal} ${daysPerWeek}d ${sessionMinutes}min ${day.dayName}: full ~${full}, ${variant} ~${plan.estimatedMinutes} min, trim ${JSON.stringify(plan.trim)}` });
+                if (plan.estimatedMinutes >= full - 2)
+                  v.push({ key: `${variant} saves 2 minutes or less`, detail: `full ~${full}, ${variant} ~${plan.estimatedMinutes}` });
+              }
+              const easier = buildEasierSession(day, rest, { smallPlates: false, loadUnit: "kg" });
+              if (easier.estimatedMinutes > full) v.push({ key: "easier today longer than full", detail: `${full} vs ${easier.estimatedMinutes}` });
+              tally.add(`${equipment} ${experience} ${primaryGoal} ${daysPerWeek}d ${sessionMinutes}`, v);
+            }
+          }
+  console.log(JSON.stringify(tally.report(), null, 1));
+  for (const [k, xs] of [...byLen].sort()) {
+    xs.sort((a, b) => a - b);
+    console.log(`${k}: n=${xs.length} estimate min ${xs[0]} median ${xs[Math.floor(xs.length / 2)]} max ${xs[xs.length - 1]}`);
+  }
+});

@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+/**
+ * A lift saved offline on a Sunday, its replay landing after the week has
+ * rolled (the save failed and waits on Retry, which does not hold the
+ * rollover, or the week rolled on another device). It was the week's only
+ * lift, so the rolled week was untrained and held its number (Lift4 (9)).
+ *
+ * Does the replay mark the NEW week's lift done with last week's session?
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Timestamp, type Firestore } from "firebase/firestore";
+import { flushQueue, queueWorkoutCompletion } from "@/lib/offlineQueue";
+import { workoutCompletionDayIdentity } from "@/lib/workoutCompletion";
+import { resetFirestore, seedFirestore, readDoc } from "@/test/firestoreHarness";
+import { LIGHT_TRAINER } from "@/test/sim/liftPersonas";
+import { rollLiftWeeks } from "@/features/program/weekRollover";
+import { capture, day, mondayOf } from "./capture";
+
+vi.mock("firebase/firestore");
+const { auth } = vi.hoisted(() => ({
+  auth: { currentUser: { uid: "u" } as { uid: string } | null },
+}));
+vi.mock("@/lib/firebase", () => ({ auth, db: {} }));
+vi.mock("@/lib/errorReporting", () => ({ captureError: vi.fn() }));
+const db = {} as Firestore;
+let online: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  resetFirestore();
+  localStorage.clear();
+  auth.currentUser = { uid: "u" };
+  online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+});
+afterEach(() => online.mockRestore());
+
+describe("offline lift replayed after the rollover", () => {
+  it("lands on the new week when the old week held its number", async () => {
+    const snaps = capture(LIGHT_TRAINER, 6);
+    console.log("snaps", snaps.length);
+    // A Sunday morning in the plan's own week. The week's lifts are taken
+    // as not done: the person's one lift of it is the Sunday one, offline.
+    const sun = snaps.find(
+      (s) =>
+        s.moment === "morning" &&
+        new Date(s.date + "T12:00").getDay() === 0 &&
+        s.state.workouts.length > 0 &&
+        s.state.liftWeekKey === mondayOf(s.date) &&
+        s.date > "2026-01-01"
+    );
+    expect(sun, "a Sunday").toBeTruthy();
+    const before = {
+      ...sun!.state,
+      workouts: sun!.state.workouts.map((w) => {
+        const { completedWorkoutId: _c, ...rest } = w;
+        return { ...rest, completed: false, skipped: false };
+      }),
+    };
+    const dayIndex = before.workouts.findIndex((w) => !w.skipped);
+    const context = {
+      weekNumber: before.weekNumber,
+      dayIndex,
+      dayIdentity: workoutCompletionDayIdentity(before.workouts[dayIndex])!,
+      trainingBlockId: before.trainingBlock?.id,
+    };
+    // Sunday: the lift is saved offline (queued with its context).
+    const receipt = queueWorkoutCompletion(db, "u", "programme-sun", {
+      completionId: "sun",
+      date: sun!.date,
+      createdAt: Timestamp.fromMillis(new Date(sun!.date + "T19:00").getTime()),
+      exercises: [],
+      source: "programme",
+    }, context);
+    // Monday: the week rolls without it (server copy: nothing done).
+    const monday = day(sun!.date, 1);
+    const rolled = rollLiftWeeks(before, sun!.profile, monday).state;
+    console.log(
+      `week ${before.liftWeekKey} #${before.weekNumber} -> ${rolled.liftWeekKey} #${rolled.weekNumber}; ` +
+        `same day identity: ${workoutCompletionDayIdentity(rolled.workouts[dayIndex]) === context.dayIdentity}`
+    );
+    seedFirestore({ "users/u/programState/current": JSON.parse(JSON.stringify(rolled)) });
+    online.mockReturnValue(true);
+    await flushQueue(db, "u");
+    await receipt;
+    const after = readDoc("users/u/programState/current") as typeof rolled;
+    const marked = after.workouts[dayIndex];
+    console.log(
+      `after the replay, the new week's ${marked.dayName}: completed ${marked.completed}, by ${marked.completedWorkoutId}; ` +
+        `workout saved for ${(readDoc("users/u/workouts/programme-sun") as { date: string })?.date}`
+    );
+  }, 300_000);
+});

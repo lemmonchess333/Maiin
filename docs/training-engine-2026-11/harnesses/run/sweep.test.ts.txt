@@ -1,0 +1,146 @@
+/**
+ * Research sweep (not a product test): generated runners through whole
+ * seasons on the real plan code (the simulator), over setup's running
+ * answers. Writes every rule failure, coaching finding and structural
+ * oddity to a JSON file for reading.
+ */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona, type Season } from "@/test/sim/liftSeason";
+import { runCoachingFindings } from "@/test/sim/runCoaching";
+import { runTypeOf, runKmOf } from "@/test/sim/runSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const OUT = process.env.SWEEP_OUT ?? "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/run-sweep.json";
+const PART = process.env.SWEEP_PART ?? "race";
+
+const at = (weeks: number, days = 0, from = DEFAULT_START) =>
+  localDateString(addLocalDays(parseLocalDate(from), weeks * 7 + days));
+
+const NO_LIFTING = {
+  lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup,
+  sessionShare: 0,
+  calibrates: false,
+  tracked: [] as string[],
+};
+const RUNNING_ONLY = { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0 } as const;
+
+type Runner = { key: string; freq: "new" | "occasional" | "regular"; vdot: number; weeklyMinutes: number; runningWeeks: number };
+const RUNNERS: Runner[] = [
+  { key: "new", freq: "new", vdot: 26, weeklyMinutes: 0, runningWeeks: 0 },
+  { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+  { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+];
+
+interface Case { persona: LiftPersona; weeks: number; meta: Record<string, unknown> }
+const cases: Case[] = [];
+
+if (PART === "race") {
+  const DIST = ["5k", "10k", "half", "marathon", "50k", "50mi", "100k"] as const;
+  const WEEKS_OUT = [0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 40, 56];
+  for (const dist of DIST)
+    for (const weeksOut of WEEKS_OUT)
+      for (const runner of RUNNERS)
+        for (const days of [2, 3, 4, 5, 6, 7]) {
+          // Thin the grid: every run-day count for 3 horizons, else 3 and 5.
+          if (![4, 12, 20].includes(weeksOut) && ![3, 5].includes(days)) continue;
+          for (const startDay of [0, 3, 6]) {
+            if (startDay !== 0 && !(days === 3 && [1, 4, 12, 16].includes(weeksOut))) continue;
+            for (const share of [1, 0.7]) {
+              if (share !== 1 && !(days === 3 || days === 5)) continue;
+              if (share !== 1 && ![8, 16, 24].includes(weeksOut)) continue;
+              const start = at(0, startDay);
+              // Race on the Sunday of the week `weeksOut` weeks on (or the start day when 0).
+              const raceDate = weeksOut === 0 ? at(0, Math.min(6, startDay + 2)) : at(weeksOut, 6);
+              const name = `race-${dist}-${weeksOut}w-${runner.key}-${days}d-s${startDay}-p${share * 100}`;
+              cases.push({
+                weeks: weeksOut + 5,
+                meta: { part: "race", dist, weeksOut, runner: runner.key, days, startDay, share },
+                persona: {
+                  name, start,
+                  answers: { ...RUNNING_ONLY, runFrequency: runner.freq, runMode: "race_prep", weeklyRunDays: days, raceDistance: dist, raceTargetDate: raceDate, experience: "beginner" },
+                  nutrition: "maintain",
+                  ...NO_LIFTING,
+                  running: { runner: { vdot: runner.vdot, weeklyMinutes: runner.weeklyMinutes, runningWeeks: runner.runningWeeks }, runShare: share },
+                } as LiftPersona,
+              });
+            }
+          }
+        }
+} else if (PART === "nodate") {
+  const GOALS = ["keep_fit", "build_5k", "build_10k", "faster_5k"] as const;
+  for (const runner of RUNNERS) {
+    for (const days of [2, 3]) for (const startDay of [0, 3, 6]) for (const share of [1, 0.6]) {
+      cases.push({
+        weeks: 16,
+        meta: { part: "starter", runner: runner.key, days, startDay, share },
+        persona: {
+          name: `starter-${runner.key}-${days}d-s${startDay}-p${share * 100}`, start: at(0, startDay),
+          answers: { ...RUNNING_ONLY, runFrequency: runner.freq, runMode: "starter", weeklyRunDays: days, experience: "beginner" },
+          nutrition: "maintain", ...NO_LIFTING,
+          running: { runner: { vdot: runner.vdot, weeklyMinutes: runner.weeklyMinutes, runningWeeks: runner.runningWeeks }, runShare: share },
+        } as LiftPersona,
+      });
+    }
+    for (const goal of GOALS) for (const days of [2, 3, 4, 5, 7]) for (const startDay of [0, 4]) for (const share of [1, 0.6]) {
+      if (startDay !== 0 && days !== 3) continue;
+      cases.push({
+        weeks: 30,
+        meta: { part: "rolling", goal, runner: runner.key, days, startDay, share },
+        persona: {
+          name: `rolling-${goal}-${runner.key}-${days}d-s${startDay}-p${share * 100}`, start: at(0, startDay),
+          answers: { ...RUNNING_ONLY, runFrequency: runner.freq, runMode: "freeform", rollingGoal: goal, weeklyRunDays: days, experience: "beginner" },
+          nutrition: "maintain", ...NO_LIFTING,
+          running: { runner: { vdot: runner.vdot, weeklyMinutes: runner.weeklyMinutes, runningWeeks: runner.runningWeeks }, runShare: share },
+        } as LiftPersona,
+      });
+    }
+    // A race picked with no date (Eng1 call 18).
+    for (const dist of ["5k", "10k", "half", "marathon", "50k"] as const) {
+      cases.push({
+        weeks: 20,
+        meta: { part: "race-no-date", dist, runner: runner.key },
+        persona: {
+          name: `nodate-${dist}-${runner.key}`, start: at(0, 0),
+          answers: { ...RUNNING_ONLY, runFrequency: runner.freq, runMode: "race_prep", raceDistance: dist, raceTargetDate: "", weeklyRunDays: 4, experience: "beginner" },
+          nutrition: "maintain", ...NO_LIFTING,
+          running: { runner: { vdot: runner.vdot, weeklyMinutes: runner.weeklyMinutes, runningWeeks: runner.runningWeeks }, runShare: 1 },
+        } as LiftPersona,
+      });
+    }
+  }
+}
+
+function digest(season: Season, c: Case) {
+  const weeks = season.runWeeks.map((w) => ({
+    w: w.week, ws: w.weekStart, pw: w.planWeek, tw: w.totalWeeks, ph: w.phase, lead: w.leadIn,
+    planned: w.planned, dates: w.plannedDates, min: Math.round(w.plannedMinutes), planMin: Math.round(w.planMinutes),
+    longKm: w.longKm, q: w.quality, off: w.offered, cnt: w.counted,
+  }));
+  return {
+    name: c.persona.name, meta: c.meta,
+    failures: season.failures.map((f) => `${f.rule} @${f.at}: ${f.detail}`),
+    coaching: runCoachingFindings(season, c.persona),
+    events: season.events.slice(0, 60),
+    weeks,
+    races: season.runs.filter((r) => r.type === "race").map((r) => ({ date: r.date, t: r.raceTimeS, rec: r.recovery })),
+  };
+}
+
+it("sweeps", () => {
+  const out: unknown[] = [];
+  let thrown = 0;
+  for (const c of cases) {
+    try {
+      const season = simulateLiftSeason(c.persona, { weeks: c.weeks, seed: 7 });
+      out.push(digest(season, c));
+    } catch (err) {
+      thrown++;
+      out.push({ name: c.persona.name, meta: c.meta, threw: String((err as Error)?.stack ?? err).slice(0, 900) });
+    }
+  }
+  writeFileSync(OUT.replace(".json", `-${PART}.json`), JSON.stringify(out));
+  console.log(PART, "cases", cases.length, "threw", thrown);
+  void runTypeOf; void runKmOf;
+}, 3_600_000);

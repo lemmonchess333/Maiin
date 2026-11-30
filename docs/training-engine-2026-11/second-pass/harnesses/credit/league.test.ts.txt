@@ -1,0 +1,131 @@
+/**
+ * Home's week against the league's, over simulated seasons.
+ *
+ *  (h) planned, the same evening: trainingWeek against leaguePlanned
+ *      (server) on the same state, read that day.
+ *  (i) the league's stored planned: a standing is recomputed only when a
+ *      session is saved, and once the week is over the stored figure
+ *      stands (leagues.js standingFigures). Its planned at the week's last
+ *      session, against Home's on Sunday evening.
+ *  (j) the plan's lift count against the schedule's lift days.
+ */
+import { createRequire } from "node:module";
+import { describe, it } from "vitest";
+import { RUN_PERSONAS, ULTRA_PERSONAS } from "@/test/sim/runPersonas";
+import { LIFT_PERSONAS } from "@/test/sim/liftPersonas";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { weekScheduleFor } from "@/lib/trainingResolver";
+import { capture, mondayOf, type Snap } from "./capture";
+
+const req = createRequire(import.meta.url);
+const server = req("../../../functions/lib/leaguePlanned") as {
+  leaguePlanned: (
+    profile: unknown,
+    state: unknown,
+    weekKey: string,
+    planWeekKey?: string,
+    todayKey?: string | null
+  ) => { lifts: number; runs: number; planned: number; runsFromPlan: boolean };
+};
+const tally = req("../../../functions/lib/weekTally") as {
+  tallyWeek: (w: unknown[], r: unknown[]) => { sessions: number };
+};
+
+let SNAPS: Snap[] | null = null;
+function snaps(): Snap[] {
+  if (SNAPS) return SNAPS;
+  SNAPS = [];
+  const lifters = (LIFT_PERSONAS as unknown as { persona?: unknown; name?: string }[]).map((p) =>
+    "persona" in p && p.persona ? (p as { persona: never; weeks: number }) : { persona: p as never, weeks: 16 }
+  );
+  for (const { persona, weeks } of [...RUN_PERSONAS, ...ULTRA_PERSONAS, ...lifters])
+    SNAPS.push(...capture(persona, Math.min(weeks, 26)));
+  return SNAPS;
+}
+
+const homePlanned = (w: ReturnType<typeof trainingWeek>) =>
+  (w.lifts.planned ?? 0) + (w.runs.planned ?? 0);
+
+describe("league", () => {
+  it("(h)(i)(j)", () => {
+    let evenings = 0;
+    let sameDayDiffers = 0;
+    const sameDayEx: string[] = [];
+    let weeks = 0;
+    let frozenDiffers = 0;
+    const frozenEx: string[] = [];
+    let liftCountDiffers = 0;
+    const liftEx: string[] = [];
+    const all = snaps();
+    const byPersonaWeek = new Map<string, Snap[]>();
+    for (const s of all) {
+      if (s.moment !== "evening") continue;
+      const key = `${s.persona}|${mondayOf(s.date)}`;
+      (byPersonaWeek.get(key) ?? byPersonaWeek.set(key, []).get(key)!).push(s);
+      evenings++;
+      const wk = mondayOf(s.date);
+      const home = trainingWeek({
+        weekKey: wk,
+        profile: s.profile,
+        programState: s.state,
+        workouts: s.workouts,
+        runs: s.runs,
+        now: new Date(s.date + "T21:00"),
+      });
+      const lp = server.leaguePlanned(s.profile, s.state, wk, wk, s.date);
+      const homeTotal = homePlanned(home);
+      if (homeTotal > 0 && lp.planned !== homeTotal) {
+        sameDayDiffers++;
+        if (sameDayEx.length < 400)
+          sameDayEx.push(`${s.persona} ${s.date}: Home ${home.lifts.planned}+${home.runs.planned}, league ${lp.lifts}+${lp.runs}`);
+      }
+      const liftDays = weekScheduleFor(s.profile).filter((d) => d.type === "lift" || d.type === "both").length;
+      const planLifts = s.state.workouts?.length ?? 0;
+      if (planLifts > 0 && liftDays !== planLifts) {
+        liftCountDiffers++;
+        if (liftEx.length < 4)
+          liftEx.push(`${s.persona} ${s.date}: schedule ${liftDays} lift days, plan ${planLifts} lifts`);
+      }
+    }
+    for (const [key, list] of byPersonaWeek) {
+      list.sort((a, b) => a.date.localeCompare(b.date));
+      const sunday = list.find((s) => new Date(s.date + "T12:00").getDay() === 0);
+      if (!sunday) continue;
+      const wk = mondayOf(sunday.date);
+      // The week's sessions by day, from Sunday evening's saved lists.
+      const sessionDays = new Set([
+        ...sunday.workouts.filter((w) => mondayOf(w.date) === wk).map((w) => w.date),
+        ...sunday.runs.filter((r) => mondayOf(r.day) === wk).map((r) => r.day),
+      ]);
+      const last = [...list].reverse().find((s) => sessionDays.has(s.date));
+      if (!last) continue;
+      weeks++;
+      const stored = server.leaguePlanned(last.profile, last.state, wk, wk, last.date).planned;
+      const home = trainingWeek({
+        weekKey: wk,
+        profile: sunday.profile,
+        programState: sunday.state,
+        workouts: sunday.workouts,
+        runs: sunday.runs,
+        now: new Date(sunday.date + "T21:00"),
+      });
+      const done = tally.tallyWeek(
+        sunday.workouts.filter((w) => mondayOf(w.date) === wk),
+        sunday.runs.filter((r) => mondayOf(r.day) === wk).map((r) => ({ ...r, date: r.day }))
+      ).sessions;
+      if (homePlanned(home) > 0 && stored !== homePlanned(home)) {
+        frozenDiffers++;
+        if (frozenEx.length < 400)
+          frozenEx.push(
+            `${key}: last session ${last.date}; league scores ${done} of ${stored}; Home on Sunday ${home.lifts.done + home.runs.done} of ${homePlanned(home)}`
+          );
+      }
+    }
+    console.log("(h)", { evenings, sameDayDiffers });
+    console.log(sameDayEx.join("\n"));
+    console.log("(i)", { weeks, frozenDiffers });
+    console.log(frozenEx.join("\n"));
+    console.log("(j)", { liftCountDiffers });
+    console.log(liftEx.join("\n"));
+  }, 1_800_000);
+});

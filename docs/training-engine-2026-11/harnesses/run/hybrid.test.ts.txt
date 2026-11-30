@@ -1,0 +1,41 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import { runCoachingFindings } from "@/test/sim/runCoaching";
+import { coachingFindings } from "@/test/sim/liftCoaching";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NOVICE: LifterSetup = { trainingAge: "novice", start1RM: { "bench-press": 50, squat: 60, deadlift: 80, "overhead-press": 32.5 }, seedRir: 3 };
+const INTER: LifterSetup = { trainingAge: "intermediate", start1RM: { "bench-press": 80, squat: 100, deadlift: 130, "overhead-press": 50 }, seedRir: 2 };
+
+it("hybrids", () => {
+  const out: unknown[] = [];
+  let n = 0;
+  for (const liftDays of [2, 3, 4, 5, 6])
+    for (const runDays of [2, 3, 4, 5])
+      for (const [mode, extra, weeks] of [
+        ["half16", { runMode: "race_prep", raceDistance: "half", raceTargetDate: at(15, 6) }, 19],
+        ["mar20", { runMode: "race_prep", raceDistance: "marathon", raceTargetDate: at(19, 6) }, 23],
+        ["keepfit", { runMode: "freeform", rollingGoal: "keep_fit" }, 16],
+      ] as const)
+        for (const [lk, lifter, exp, goal] of [["nov", NOVICE, "beginner", "general"], ["int", INTER, "intermediate", "hypertrophy"]] as const) {
+          if (lk === "int" && mode === "keepfit") continue;
+          const persona = {
+            name: `hy-${liftDays}L-${runDays}R-${mode}-${lk}`, start: at(0, 0),
+            answers: { trainingActivity: "both", primaryGoal: goal, daysPerWeek: liftDays, experience: exp, runFrequency: "regular", weeklyRunDays: runDays, ...extra } as never,
+            nutrition: "maintain", lifter, sessionShare: 0.9, calibrates: true, tracked: ["squat", "bench-press", "deadlift", "overhead-press"],
+            running: { runner: { vdot: 40, weeklyMinutes: 120, runningWeeks: 100, lifts: true }, runShare: 0.9 },
+          } as unknown as LiftPersona;
+          try {
+            const season = simulateLiftSeason(persona, { weeks, seed: 7 });
+            const fails: Record<string, { n: number; eg: string }> = {};
+            for (const f of season.failures) { (fails[f.rule] ??= { n: 0, eg: `${f.at}: ${f.detail}`.slice(0, 220) }).n++; }
+            out.push({ name: persona.name, liftDays, runDays, mode, lk, fails, run: runCoachingFindings(season, persona), lift: coachingFindings(season, persona), sessions: season.sessions.length, runs: season.runs.length });
+          } catch (e) { out.push({ name: persona.name, threw: String((e as Error).stack ?? e).slice(0, 700) }); }
+          n++;
+        }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/hybrid-sweep.json", JSON.stringify(out));
+  console.log("hybrid seasons", n);
+}, 3_600_000);

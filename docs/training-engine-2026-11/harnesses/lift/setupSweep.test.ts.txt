@@ -1,0 +1,29 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { build, checkPlan, Tally, type Draft } from "./checks";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+const GOALS = ["hypertrophy", "strength", "fat_loss", "general", "running"];
+const DAYS = [2, 3, 4, 5, 6];
+const EXP = ["beginner", "intermediate", "advanced"];
+const KITS: Draft[] = [
+  { equipment: "full_gym" },
+  ...["home_gym", "minimal", "no_equipment"].flatMap((equipment) =>
+    [false, true].flatMap((barbellAtHome) => [false, true].map((pullUpBar) => ({ equipment, barbellAtHome, pullUpBar })))
+  ),
+];
+const INJ = [["none"], ["lower_back"], ["knee"], ["shoulder"], ["elbow"], ["wrist"], ["lower_back", "knee"], ["shoulder", "elbow"], ["shoulder", "wrist"], ["knee", "shoulder"], ["lower_back", "knee", "shoulder", "elbow", "wrist"]];
+const MIN = [undefined, 30, 45, 60, 75];
+
+it("structural cross", () => {
+  const t = new Tally();
+  const lines: string[] = [];
+  let threw = 0; const throws: string[] = [];
+  for (const primaryGoal of GOALS) for (const daysPerWeek of DAYS) for (const kit of KITS) for (const experience of EXP) for (const injuries of INJ) for (const sessionMinutes of MIN) {
+    const d: Draft = { primaryGoal, daysPerWeek, experience, injuries, sessionMinutes, ...kit } as Draft;
+    const label = `${primaryGoal}/${daysPerWeek}d/${String(kit.equipment)}${kit.barbellAtHome ? "+bb" : ""}${kit.pullUpBar ? "+bar" : ""}/${experience}/${injuries.join("+")}/${String(sessionMinutes)}m`;
+    try { const vs = checkPlan(d, build(d)); t.add(label, vs); lines.push(label + "\t" + [...new Set(vs.map((x) => x.key))].join(",")); } catch (e) { threw++; if (throws.length < 10) throws.push(label + " :: " + String(e)); }
+  }
+  writeFileSync(OUT + "sweep-structural.tsv", lines.join("\n"));
+  writeFileSync(OUT + "sweep-structural.json", JSON.stringify({ threw, throws, ...t.report() }, null, 1));
+}, 3_600_000);
