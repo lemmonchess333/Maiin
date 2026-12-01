@@ -48,6 +48,7 @@ import {
   RUN_TEMPLATES,
   isRunWalkTemplateId,
   isScheduledRaceRunDay,
+  isTimeTrialTemplateId,
 } from "@/lib/workoutTemplates";
 import {
   isRecoveryRunDay,
@@ -259,10 +260,15 @@ export default function DayActionContent({
   // Adaptive Paces: the user's personalised pace for this session, appended to
   // the meta pill (e.g. "10km · 5:25–5:45 /km"). Band-first via the shared
   // sessionPaceDisplay rule (the range is the honest coaching target; singles
-  // only for race pace). Null when there's no benchmark, and for run-walk,
-  // which is run by feel (Run20 (5)).
+  // only for race pace). Null when there's no benchmark, for run-walk,
+  // which is run by feel (Run20 (5)), and for a time trial, whose run is how
+  // its pace is found (Run24 (4)).
   const selectedRunPace: string | null = (() => {
-    if (!selectedRunTemplate || isRunWalkTemplateId(selectedRunTemplate.id))
+    if (
+      !selectedRunTemplate ||
+      isRunWalkTemplateId(selectedRunTemplate.id) ||
+      isTimeTrialTemplateId(selectedRunTemplate.id)
+    )
       return null;
     // A2: a tempo at the goal pace shows that pace, the one the run will
     // set, with or without a benchmark.

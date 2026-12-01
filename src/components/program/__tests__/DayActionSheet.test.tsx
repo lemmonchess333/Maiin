@@ -288,6 +288,49 @@ describe("DayActionSheet — planned run", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  // Run24 (4): no pace on a time trial; the run is how it is found.
+  it.each(["time_trial_3k", "time_trial_5k"])(
+    "Run24 (4): %s shows its time and no pace",
+    (templateId) => {
+      const { profile, callbacks } = setup();
+      const runDay = makeRunDay({
+        id: `runday_${templateId}`,
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey: todayWeekKey(),
+        templateId,
+        status: "planned",
+      });
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{
+            ...profile,
+            runFitness: {
+              benchmark: { distanceM: 5000, timeS: 25 * 60 },
+              vdot: 38.3,
+              source: "manual",
+              updatedAt: "2026-09-01T00:00:00.000Z",
+              pendingConfirmation: false,
+            },
+          }}
+          programState={makeProgramState([runDay])}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      const metaLine = Array.from(document.querySelectorAll("p"))
+        .map((el) => el.textContent ?? "")
+        .find((text) => /^about \d+ min\b/.test(text));
+      // On main: "about 40 min · 4:45–4:53 /km", the interval band.
+      expect(metaLine).toBeDefined();
+      expect(metaLine).not.toMatch(/\/km/);
+    }
+  );
+
   it("Run21 (2): names a long run that finishes at race pace, and says why", () => {
     // Half, 10 weeks: week 6 is the build, where a goal time gives a long
     // run of 12 km or more a race-pace finish (the launch's gate).

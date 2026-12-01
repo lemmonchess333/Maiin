@@ -32,6 +32,7 @@ import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
 import {
   segmentsFromRunWalk,
   segmentsFromIntervals,
+  segmentsFromTimeTrial,
   type SessionSegment,
 } from "@/lib/runSegments";
 import { sessionPlayerSignature } from "@/lib/sessionPlayerCheckpoint";
@@ -65,6 +66,8 @@ const h = vi.hoisted(() => ({
   timeCue: vi.fn(),
   speak: vi.fn(),
   hr: { bpm: null as number | null, maxHr: 0 },
+  /** The runner's benchmark, which gives a session its pace band. */
+  runFitness: undefined as import("@/lib/runPaces").RunFitnessInput | undefined,
   easyHeartRate: vi.fn(),
   easyCeiling: vi.fn(),
 }));
@@ -98,7 +101,13 @@ const gpsControls = {
 };
 
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ profile: { uid: "recording-test", runMode: "freeform" } }),
+  useAuth: () => ({
+    profile: {
+      uid: "recording-test",
+      runMode: "freeform",
+      ...(h.runFitness ? { runFitness: h.runFitness } : {}),
+    },
+  }),
   // The first-run hint's seen flags, and its run count (read only while
   // the hint is owed, which it never is here: no walk has been seen).
   useUidForStorageKey: () => "recording-test",
@@ -382,6 +391,7 @@ beforeEach(() => {
   h.timeCue.mockReset();
   h.speak.mockReset();
   h.hr = { bpm: null, maxHr: 0 };
+  h.runFitness = undefined;
   h.easyHeartRate.mockReset();
   h.easyCeiling.mockReset();
 });
@@ -734,6 +744,44 @@ describe("a structured run's real player", () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+/* Run24 (4): no pace on a time trial. The Run screen handed every
+   interval-type run its interval band, so a VDOT 40 runner read "5 km time
+   trial at 4:36–4:43 /km" (audit H7). A trial's step now says it carries no
+   pace; this is one started before it did, resumed. */
+describe("a time trial on the run screen", () => {
+  it("shows no pace on a trial whose steps were saved before they said so", async () => {
+    h.runFitness = {
+      benchmark: { distanceM: 5000, timeS: 24 * 60 + 5 },
+      vdot: 40,
+    };
+    const saved = segmentsFromTimeTrial({
+      distanceKm: 5,
+      warmupSec: 900,
+      cooldownSec: 600,
+    }).map(({ noPace: _noPace, ...segment }) =>
+      segment.label === "5 km time trial"
+        ? { ...segment, effort: "5 km time trial" }
+        : segment
+    );
+    await resumeFromSnapshot("active", {
+      activityType: "intervals",
+      segments: saved,
+      planMetadata: {
+        ...freeformPlanMetadata("race_prep"),
+        planSource: "today_plan",
+        plannedTemplateId: "time_trial_5k",
+        plannedTemplateType: "intervals",
+        actualTemplateId: "time_trial_5k",
+      },
+    });
+    expect(
+      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("5 km time trial")).toBeInTheDocument();
+    expect(screen.queryByText(/time trial at/)).toBeNull();
   });
 });
 
