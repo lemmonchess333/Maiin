@@ -55,8 +55,32 @@ go with it), keep `src/__scratch__/` out of git (`.git/info/exclude`), and run
   #3683. Item 11 (no slowest typed race time): #3684. Item 6 (an ultra's
   Saturday run beside a held long run): #3685. Item 10 (a slow long run
   doing the next rung): #3686.
-- Second pass: K1 in #3687; S2 in #3688. S1 waits: a first fix moved the
-  simulator's traces for a lift held in two slots, which needs a closer look.
+- Item 12: a change of days mid-week keeping the week's done marks, #3691;
+  its second half (weights dropped when the last sets can't be read) was
+  already fixed by #3681.
+- Second pass, merged: K1 #3687, S2 #3688, S1 #3689 (the rule changed 53
+  rows in the simulator's seasons, each a plan lowered on purpose), running
+  2 (the re-entry jump) #3690, C4 #3692 (race day at the server's 95%), C2
+  #3693 (the double count only; see below).
+- Second pass, open on 1 December 2026: C8 #3694, K3 #3695, S5 #3696 (seven
+  drifted names, not three), C10 #3697, C9 #3698, S6 + S7 + S8 #3700,
+  running 6 #3701, K2 #3702, running 4 #3703, S4 #3704, S7's warm-ups +
+  S11 #3705, S10 #3706.
+- Left for the owner, with what each turns on:
+  - C2's strip still calls a planned run missed when it was done the day
+    before; changing that is a call on PR-J-Q1 P1 (no day-early credit).
+  - Running 8 (a new goal with no date restarts at its opening) needs a
+    starting point for a plan with no race date, which Run plan shows only
+    for a race: shown for every plan, or filled from the runs unseen.
+  - C1, running 3, C5 and C7 are the locks listed under "Locked decisions
+    worth reopening" in `second-pass/crediting.md` and running 3 in
+    `second-pass/running-reactions.md`.
+- Gaps the fixes leave, each in its PR: the re-entry hold misses a runner
+  on five days a week (the 20-run read); race week first opened on race day
+  gets no race-week lifting (K1); a short-measured race has no line telling
+  the runner to log it by hand (C4); running 4's weekly 15% cap still counts
+  interval sessions at the template's minutes; the plan fitter prices lb
+  warm-ups in kg (S11).
 
 ## Second pass (same day)
 
