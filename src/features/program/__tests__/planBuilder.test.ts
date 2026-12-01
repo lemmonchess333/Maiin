@@ -1592,6 +1592,68 @@ describe("buildPlan · a rebuild inside a lighter week", () => {
     expect(saved.workouts).toEqual(lighter.workouts);
   });
 
+  /* F7 (engine audit, 30 November 2026): the race taken away in its own
+     week left the lifts in race week, two rested and one at half weight,
+     the week after at two sets and normal a fortnight on. */
+  it("gives the week back when a save takes the race away in race week", () => {
+    const fullBody = { liftDays: 3, preferredSplit: "full_body" as const };
+    const fresh = buildPlan(
+      makeInput({
+        ...fullBody,
+        bodyweightKg: 80,
+        runMode: "race_prep",
+        weeklyRunDays: 3,
+        raceGoal: { distance: "half", targetDate: "2026-08-30" },
+      })
+    ).programState;
+    expect(fresh.runPlan?.mode).toBe("race_prep");
+    const trained = {
+      ...fresh,
+      workouts: fresh.workouts.map((d) => ({
+        ...d,
+        completed: true,
+        exercises: d.exercises.map((e) => ({
+          ...e,
+          performanceHistory: [
+            {
+              date: "2026-05-10",
+              weight: e.weight,
+              repsCompleted: e.reps,
+              repsTarget: e.reps,
+            },
+          ],
+        })),
+      })),
+    };
+    const raceWeek = advanceWeek(trained, "intermediate", undefined, {
+      weekIndex: 15,
+      totalWeeks: 16,
+      distance: "half",
+    });
+    expect(raceWeek.raceWeek).toBe("race");
+    expect(raceWeek.workouts.some((d) => d.skipped)).toBe(true);
+    const saved = buildPlan(
+      makeInput({
+        ...fullBody,
+        bodyweightKg: 80,
+        runMode: "freeform",
+        existingState: raceWeek,
+        preserveHistory: true,
+      })
+    ).programState;
+    expect(saved.raceWeek).toBeUndefined();
+    expect(saved.currentPhase).toBe("progression");
+    expect(saved.workouts.some((d) => d.skipped)).toBe(false);
+    // Each lift back at the weight and sets of the week before race week.
+    const weights = (state: ProgramState) =>
+      state.workouts.flatMap((d) =>
+        d.exercises.map((e) => [e.exerciseId, e.weight, e.sets])
+      );
+    expect(weights(saved)).toEqual(
+      weights(advanceWeek(trained, "intermediate"))
+    );
+  });
+
   it("keeps race week one short session, its legs halved once", () => {
     const fullBody = { liftDays: 3, preferredSplit: "full_body" as const };
     const fresh = buildPlan(

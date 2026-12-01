@@ -921,6 +921,23 @@ export function freshLiftWeek(answers: FreshLiftAnswers): WorkoutDay[] {
   }).workouts;
 }
 
+/** Whether a save takes away the race whose final weeks the plan is in:
+ *  a race plan in its taper or race week kept, and no race plan saved. */
+function leftRaceFinalWeeks(input: PlanBuilderInput): boolean {
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  if (kept?.raceWeek !== "taper" && kept?.raceWeek !== "race") return false;
+  if (kept.runPlan?.mode !== "race_prep") return false;
+  return !(input.runMode === "race_prep" && input.raceGoal);
+}
+
+/** A race's final week given back: each lift at its own sets and weight,
+ *  and the days race week rested (`raceWeekSession`) to do again. */
+function backFromRaceWeek(workouts: WorkoutDay[]): WorkoutDay[] {
+  return resetToBaseSets(workouts).map((day) =>
+    day.skipped === true && !day.completed ? { ...day, skipped: false } : day
+  );
+}
+
 /**
  * A rebuild inside a lighter week keeps the week lighter (the precedence
  * table in the lifting handoff): half the sets in a lighter week, with race
@@ -1381,8 +1398,17 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     { runPlan, runDays },
     settings
   );
-  const weekWorkouts = raceFinal.workouts;
-  const raceWeek = raceFinal.raceWeek ?? trimWeek;
+  // A race's final weeks with no race left: the save took the race away
+  // (F7). The week goes back to the plan's own sessions, as the week after
+  // a lighter one does (`resetToBaseSets`), with the days race week rested
+  // to do again; it stayed in race week, two lifts rested and one at half
+  // weight, the week after at two sets and normal only a fortnight on
+  // (engine audit, 30 November 2026).
+  const raceGone = leftRaceFinalWeeks(input);
+  const weekWorkouts = raceGone
+    ? backFromRaceWeek(raceFinal.workouts)
+    : raceFinal.workouts;
+  const raceWeek = raceGone ? undefined : (raceFinal.raceWeek ?? trimWeek);
   const profileUpdates = buildProfileUpdates(input, weekSchedule);
 
   // Blk2. This literal spreads nothing from `existingState`, so every
@@ -1409,9 +1435,11 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
        only. */
     currentPhase: raceFinal.raceWeek
       ? "deload"
-      : input.preserveHistory && input.existingState
-        ? input.existingState.currentPhase
-        : "progression",
+      : raceGone
+        ? "progression"
+        : input.preserveHistory && input.existingState
+          ? input.existingState.currentPhase
+          : "progression",
     weekNumber:
       input.preserveHistory && input.existingState
         ? input.existingState.weekNumber
