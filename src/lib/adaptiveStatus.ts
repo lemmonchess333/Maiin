@@ -13,7 +13,7 @@
  * cleared the gate leaves a real `lastAppliedAt` behind, and without this a
  * Free account read "Updated 40d ago … today's target is X" under the
  * formula figure Home and Food show it, and lost the target-drift notice,
- * which this status suppresses while "adapting". Nutr2's 2026-08-05 STATUS
+ * which this status suppresses while "adapting". Nutr2's STATUS on held values
  * says such an account never sees the held value. `isPro` is required so a
  * new caller has to say.
  */
