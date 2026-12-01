@@ -2573,7 +2573,15 @@ function applyProgramCommand({ state, profile, command, now }) {
   return { state: { ...next, updatedAt: now }, effects: {} };
 }
 
+/**
+ * The profile fields a command may write beside the plan, in the same
+ * transaction (`programCommandTransaction.js`). It lives here, in the pure
+ * module, so the client's cross tests can read it without the Functions SDK.
+ */
+const PROFILE_EFFECT_KEYS = ["runMode", "raceGoal", "primaryGoal"];
+
 module.exports = {
+  PROFILE_EFFECT_KEYS,
   legacyInstanceId,
   normalizeForReducer,
   RESTORE_WINDOW_MS,

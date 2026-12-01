@@ -32,8 +32,8 @@ const server = require("../../../../functions/lib/programCommands") as {
     state: ProgramState;
     effects: { profile?: Partial<UserProfile> };
   };
+  PROFILE_EFFECT_KEYS: string[];
 };
-const transaction = require("../../../../functions/lib/programCommandTransaction.js");
 
 const day = "2026-04-15"; // a Wednesday
 
@@ -115,7 +115,7 @@ describe("keeping a block's focus, then a Lift plan save (H22)", () => {
     // the command's profile half.
     const allowed = Object.fromEntries(
       Object.entries(effects.profile ?? {}).filter(([key]) =>
-        transaction.PROFILE_EFFECT_KEYS.includes(key)
+        server.PROFILE_EFFECT_KEYS.includes(key)
       )
     );
     const after = { ...profile, ...allowed } as UserProfile;

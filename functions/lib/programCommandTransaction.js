@@ -38,7 +38,7 @@ const {
  * Lift plan save builds from. Anything outside this list is dropped and
  * logged rather than written.
  */
-const PROFILE_EFFECT_KEYS = ["runMode", "raceGoal", "primaryGoal"];
+const { PROFILE_EFFECT_KEYS } = programCommands;
 
 /**
  * @param {object} args
