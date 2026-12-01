@@ -216,6 +216,49 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
         false
       );
   });
+
+  /* Engine audit, 1 December 2026, M17c: on the way back from a gap the
+     long run is held to a rung over the longest run of the last 30 days
+     (`longRunCapFor`), and in a week that holds blocks it took them at the
+     rung it was cut to: a 28 km long run with blocks became 22 km with
+     blocks, a week after ten days off. */
+  it("stays plain where a return from a gap caps the long run", () => {
+    const day = (offset: number) =>
+      localDateString(addLocalDays(parseLocalDate(START), offset));
+    for (const w of [12, 14]) {
+      const today = day(w * 7);
+      // Every other day until ten days ago, a 20 km long run among them.
+      const runs = Array.from({ length: 25 }, (_, i) => 10 + 2 * i).map(
+        (ago) => ({
+          date: day(w * 7 - ago),
+          distance: ago === 14 ? 20_000 : 8_000,
+          duration: ago === 14 ? 7_200 : 2_880,
+        })
+      );
+      const at = (recentLayoff: RacePlanV2Input["recentLayoff"]) =>
+        plan("marathon", 20, 4, {
+          recentLayoff,
+          currentDate: today,
+          weekStart: today,
+          planTotalWeeks: 20,
+          recentRuns: runs,
+          recentRunsAsOf: today,
+          runningBaseline: {
+            version: 1,
+            experience: "regular",
+            weeklyMinutes: 300,
+            longestRunMinutes: 180,
+            confirmedAt: "2026-03-01",
+            source: "self_reported",
+          },
+        }).weeks[0];
+      // Running all along, the week holds its blocks.
+      expect(isTwin(longOf(at("none"))), `week ${String(w)}`).toBe(true);
+      // Back from ten days off, the long run is a rung over the 20 km.
+      const back = at("gap");
+      expect(longOf(back), `week ${String(w)}`).toBe("long_22k");
+    }
+  });
 });
 
 describe("a fit or a lighter week and the race-pace long run (Run24 (5))", () => {
