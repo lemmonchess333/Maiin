@@ -3429,8 +3429,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
               row.templateId,
               row.weekKey ?? "",
               newRunnerUntil,
-              // Eng1 call 10: at the pace the block's runs are sized at.
-              minutesPace
+              input.easyPaceSPerKm
             );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
@@ -4608,8 +4607,7 @@ export function generateRollingPlan(
         row.templateId,
         row.weekKey ?? "",
         input.newRunnerUntil,
-        // Eng1 call 10: at the pace the plan's runs are sized at.
-        climbPace
+        input.easyPaceSPerKm
       );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });

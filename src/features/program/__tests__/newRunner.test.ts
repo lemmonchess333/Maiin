@@ -290,19 +290,9 @@ describe("a new runner's runs after the run-walk weeks", () => {
   it("take the longest run of their own kind that fits, or an easy run", () => {
     // A 10K fourteen weeks out, week 9: three weeks after run-walk, so 35
     // minutes. Week 7 is 20 minutes three times: nothing between 20 and 25
-    // minutes is a run of its kind. Eng1 call 10: the minutes are at the
-    // runner's own pace, here 5:30 /km, at which 6 km is 33 minutes; at
-    // `ranForty`'s 6:00 /km it is 36, past the 35, and the long run's day
-    // holds the longest easy run that fits.
-    const ranFortyQuicker = {
-      ...ranForty,
-      recentRuns: [{ date: "2026-09-05", duration: 45 * 60, distance: 8200 }],
-    };
-    const regular = plan("10k", 14, null, ranFortyQuicker);
-    const fresh = plan("10k", 14, until, ranFortyQuicker);
-    expect(
-      plan("10k", 14, until, ranForty).weeks[8].map((r) => r.templateId)
-    ).toEqual(["easy_30", "easy_30", "tempo_20"]);
+    // minutes is a run of its kind.
+    const regular = plan("10k", 14, null, ranForty);
+    const fresh = plan("10k", 14, until, ranForty);
     // Run24 (6): the regular week's easy run gives way to hold the week to
     // 15% over the last full week; Run24 (4): a time trial in week 7 took a
     // tempo, so this one is the ladder's next.

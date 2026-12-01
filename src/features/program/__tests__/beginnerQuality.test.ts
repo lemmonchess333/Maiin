@@ -15,8 +15,6 @@ import { rollingRunnerOf, rollingRunPlan } from "../rollingWeek";
 import { nextRunWeek } from "../weekRollover";
 import type { DatedRun } from "../layoffDetection";
 import { RECENT_RUN_SCAN_LIMIT } from "../fetchRecentLayoff";
-import { newRunnerBuildMinutes } from "../newRunner";
-import { plannedRunMinutes } from "../runTimeLimits";
 import type { UserProfile } from "@/lib/auth";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
@@ -243,9 +241,7 @@ describe("after the starter goal", () => {
    none of it, so at five runs a week, with a 40-minute run every week, the
    week moved on with the window: every 1 km session stayed "4 x 1 km" and
    every tempo "Tempo 20" for good, and a week whose runs couldn't be read
-   held no quality at all. And its first weeks' runs were held to the
-   build's minutes at the template's pace, not the runner's: "Long run
-   6 km" passed 35 minutes as 35, and took a runner of 8:00 /km 48. */
+   held no quality at all. */
 describe("a graduate's plan with no race date", () => {
   const finished = day(-1);
   const graduate = {
@@ -335,54 +331,5 @@ describe("a graduate's plan with no race date", () => {
     // Week 12 holds a session, as it does with the runs read.
     expect(weeks[11].runDays.some(isSession)).toBe(true);
     expect(weeks[11].state.runPlan?.qualityFrom).toBe(day(1));
-  });
-
-  it("holds its first weeks' runs to the build's minutes at the runner's pace", () => {
-    // Three 30-minute runs at 8:00 /km in the week after the starter, and
-    // no confirmed pace: the plan's runs are sized at 8:00 /km.
-    const pace = 8 * 60;
-    const ran: DatedRun[] = [
-      ...starterRuns,
-      ...[0, 2, 4].map((d) => ({
-        date: day(0, d),
-        duration: 30 * 60,
-        distance: ((30 * 60) / pace) * 1000,
-      })),
-    ];
-    const read = day(1);
-    const until = profileNewRunnerUntil(graduate);
-    const most = newRunnerBuildMinutes(read, until)!;
-    const common = {
-      recentLayoff: "none" as const,
-      weekSchedule: generateSchedule(0, 3),
-      weeklyRunDays: 3,
-      currentDate: read,
-      weekStart: read,
-      newRunnerUntil: until,
-      cameThroughStarter: true,
-      recentRuns: ran,
-      recentRunsAsOf: read,
-    };
-    const minutesAtPace = (run: ScheduledRunDay) =>
-      plannedRunMinutes(
-        RUN_TEMPLATES.find((t) => t.id === run.templateId)!,
-        pace
-      );
-    const [rolling] = generateRollingPlan({
-      ...common,
-      goal: "build_10k",
-      planWeek: 0,
-    });
-    const race = generateRacePlanV2({
-      ...common,
-      raceGoal: { distance: "10k", targetDate: day(16, -1) },
-    });
-    for (const week of [rolling, race.weeks[0]]) {
-      expect(week.length).toBe(3);
-      // The long run's day too: "Long run 6 km" is 48 minutes at 8:00 /km,
-      // and no long run is shorter, so it is the longest easy run that fits.
-      for (const run of week)
-        expect(minutesAtPace(run), run.templateId).toBeLessThanOrEqual(most);
-    }
   });
 });
