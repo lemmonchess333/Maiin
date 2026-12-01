@@ -617,12 +617,17 @@ export function nextRunWeek(
     // makeRunPlanRecord). Mirrors refreshRunSchedule's recovery branch;
     // recovery exit is a deliberate decision (resolveRecoveryExit), not a
     // rollover side effect.
+    // Reached partway through, the week plans no run before today, as a
+    // race or rolling week does (Run19): runs on the days gone read as
+    // missed (engine audit, 30 November 2026, K3).
     const recoveryDays = scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart: next.weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, runPlan),
       race: runPlan.raceGoal,
-    });
+    }).filter(
+      (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom
+    );
     return {
       runDays: recoveryDays,
       runPlan: withRecoveryWeekKey(runPlan, recoveryDays, next.weekStart),
