@@ -661,7 +661,7 @@ export function repeatPaceFromIntervalPace(
 
 /** The seconds a race of `distanceM` takes at `vdot`: `vdotFromRace`
  *  solved for time. */
-function raceTimeAtVdot(vdot: number, distanceM: number): number {
+export function raceTimeAtVdot(vdot: number, distanceM: number): number {
   let fast = distanceM / 10; // 10 m/s
   let slow = distanceM; // 1 m/s
   for (let i = 0; i < 50; i++) {
@@ -780,4 +780,32 @@ export function derivedFitness(best: {
       ? { sourceRunAt: effort.completedAt.toISOString() }
       : {}),
   };
+}
+
+/**
+ * The interval pace, s/km, at the VDOT whose easy band's middle is
+ * `easyPaceSPerKm` (`planningEasyPaceSPerKm` solved for VDOT): the pace a
+ * plan sized at an easy pace times its repeats at. Null without a pace.
+ * The easy pace is rounded to the second, so this lands within a second of
+ * the interval pace the same benchmark gives (`plannedIntervalPaceSPerKm`).
+ */
+export function intervalPaceFromEasyPace(
+  easyPaceSPerKm: number | null | undefined
+): number | null {
+  if (!easyPaceSPerKm || !Number.isFinite(easyPaceSPerKm)) return null;
+  if (!(easyPaceSPerKm > 0)) return null;
+  const easyAt = (vdot: number) => {
+    const [fast, slow] = trainingBands(vdot).easy;
+    return (fast + slow) / 2;
+  };
+  let low = 10;
+  let high = 90;
+  for (let i = 0; i < 50; i++) {
+    const vdot = (low + high) / 2;
+    // A higher VDOT runs its easy pace quicker.
+    if (easyAt(vdot) > easyPaceSPerKm) low = vdot;
+    else high = vdot;
+  }
+  const [fast, slow] = trainingBands((low + high) / 2).interval;
+  return Math.round((fast + slow) / 2);
 }
