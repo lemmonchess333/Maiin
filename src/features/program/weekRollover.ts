@@ -621,6 +621,7 @@ export function nextRunWeek(
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
       runWalk: runPlan?.runWalk,
+      qualityFrom: runPlan?.qualityFrom,
       planWeek: waitsOnRecovery(runPlan) ? 0 : (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),

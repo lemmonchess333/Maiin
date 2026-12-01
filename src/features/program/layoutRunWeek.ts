@@ -139,6 +139,7 @@ export function layoutRunWeek(input: {
       runner: rollingRunnerOf(profile, input.tuning),
       goal: rollingGoal,
       runWalk: plan?.runWalk,
+      qualityFrom: plan?.qualityFrom,
       // One that waited on a recovery starts at its opening.
       planWeek: waitsOnRecovery(plan)
         ? 0
