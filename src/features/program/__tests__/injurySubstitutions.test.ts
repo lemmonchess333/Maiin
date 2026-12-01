@@ -262,6 +262,7 @@ describe("a plan built around an injury", () => {
             nutritionPhase: "recomp",
             experience: "beginner",
             liftDays,
+            preferredSplit: "auto",
             runMode: "freeform",
             weeklyRunDays: 0,
             equipment,
