@@ -782,34 +782,50 @@ function buildLiftProgram(
           input.experience
         )
       : null;
+  // Days built again keep what this week already holds (slice 4), and so
+  // does a new number of days: the sessions done this week stay done, as
+  // the week's count already says (engine audit, 30 November 2026, F5).
+  // Carried before the week is made lighter again, so race week lays its
+  // one session on a day still to do. Race week's other days were skipped
+  // by the plan, not the person: it keeps as many days to do as it had,
+  // and skips the rest again.
+  const weekHeld =
+    !preserve && existing
+      ? input.existingState?.raceWeek === "race"
+        ? asManyToDo(
+            existing,
+            keepWeekProgress(existing, workouts, { skips: false })
+          )
+        : keepWeekProgress(existing, workouts)
+      : workouts;
   const weekBuilt =
     !preserve || refit
-      ? keepWeekLighter(input, workouts)
+      ? keepWeekLighter(input, weekHeld)
       : (levelSets?.workouts ?? keptLength);
   return {
     splitType: base.splitType,
     // New days or a new session length build the week's sets afresh, so a
-    // week made lighter goes lighter again (`keepWeekLighter`). Days built
-    // again in place keep what this week already holds (slice 4).
-    workouts:
-      input.rebuildLiftDays === true && sameDayCount && existing
-        ? keepWeekProgress(existing, weekBuilt)
-        : weekBuilt,
+    // week made lighter goes lighter again (`keepWeekLighter`).
+    workouts: weekBuilt,
     ...(sessionMinutes !== undefined ? { sessionMinutes } : {}),
   };
 }
 
 /**
- * A week's lift days built again in place keep what the week holds: a day
- * done or skipped stays done or skipped, with the session it was saved as,
- * so Train's next day and the week's count stand after a rebuild (slice
- * 4). Each old day's state goes to the new day of its name, else to the
- * day in its place, else to the first day left, so none is lost when a
- * day was renamed or moved.
+ * A week's lift days built again, in place or to a new number of days,
+ * keep what the week holds: a day done or skipped stays done or skipped,
+ * with the session it was saved as, so Train's next day and the week's
+ * count stand after a rebuild (slice 4, F5). Each old day's state goes to
+ * the new day of its name, else to the day in its place, else to the
+ * first day left, so none is lost when a day was renamed or moved; a
+ * shorter week holds as many as it has days.
  */
 export function keepWeekProgress(
   before: readonly WorkoutDay[],
-  after: readonly WorkoutDay[]
+  after: readonly WorkoutDay[],
+  /** `skips: false` carries the days done only: race week's skipped days
+   *  are the plan's, which `raceWeekSession` lays again. */
+  { skips = true }: { skips?: boolean } = {}
 ): WorkoutDay[] {
   const days = after.map((day) => ({
     ...day,
@@ -820,7 +836,7 @@ export function keepWeekProgress(
   const taken = new Set<number>();
   const marked = before
     .map((day, index) => ({ day, index }))
-    .filter(({ day }) => day.completed || day.skipped === true);
+    .filter(({ day }) => day.completed || (skips && day.skipped === true));
   const claim = (i: number) => {
     taken.add(i);
     return i;
@@ -854,6 +870,19 @@ export function keepWeekProgress(
     ...(skipped !== undefined ? { skipped } : {}),
     ...(completedWorkoutId !== undefined ? { completedWorkoutId } : {}),
   }));
+}
+
+/** A week built again with as many days still to do as `before` had at
+ *  most, the first of them; the rest are skipped. */
+function asManyToDo(
+  before: readonly WorkoutDay[],
+  after: WorkoutDay[]
+): WorkoutDay[] {
+  const toDo = (day: WorkoutDay) => !day.completed && day.skipped !== true;
+  let left = before.filter(toDo).length;
+  return after.map((day) =>
+    !toDo(day) ? day : left-- > 0 ? day : { ...day, skipped: true }
+  );
 }
 
 /** The answers a first plan's lift week is built from (`freshLiftWeek`). */

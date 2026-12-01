@@ -1657,6 +1657,27 @@ describe("buildPlan · a rebuild inside a lighter week", () => {
     // Halved once, from the plan's own weights, which the week after gives
     // back.
     expect(legsOf(rebuilt)).toEqual(before);
+    // Its one session done, new lift days keep it done and lay no second
+    // one: the other days are the plan's, skipped again (F5).
+    const done = buildPlan(
+      makeInput({
+        liftDays: 2,
+        preferredSplit: "full_body",
+        bodyweightKg: 80,
+        existingState: {
+          ...raceWeek,
+          workouts: raceWeek.workouts.map((d, i) =>
+            i === 0 ? { ...d, completed: true, completedWorkoutId: "w1" } : d
+          ),
+        },
+        preserveHistory: true,
+      })
+    ).programState;
+    expect(done.workouts.map((d) => [!!d.completed, !!d.skipped])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect(done.workouts[0].completedWorkoutId).toBe("w1");
   });
 });
 
