@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
 import { logger } from "@/lib/logger";
@@ -13,16 +13,20 @@ import { logger } from "@/lib/logger";
 export function useWidgetLinkNavigation(ready: boolean): void {
   const navigate = useNavigate();
   const pending = useRef<string | null>(null);
-  const consume = useCallback(() => {
+  const consume = useEffectEvent(() => {
     if (!ready || pending.current === null) return;
     const route = pending.current;
     pending.current = null;
     void navigate(route);
-  }, [ready, navigate]);
+  });
+  const receive = useEffectEvent((route: string) => {
+    pending.current = route;
+    consume();
+  });
 
   useEffect(() => {
     consume();
-  }, [consume]);
+  }, [ready]);
   useEffect(() => {
     if (!isNativePlatform()) return;
     let cancelled = false;
@@ -30,9 +34,7 @@ export function useWidgetLinkNavigation(ready: boolean): void {
     void import("@/lib/widgetLinks")
       .then(({ listenForWidgetLinks }) =>
         listenForWidgetLinks((route) => {
-          if (cancelled) return;
-          pending.current = route;
-          consume();
+          if (!cancelled) receive(route);
         })
       )
       .then((unsubscribe) => {
@@ -46,5 +48,5 @@ export function useWidgetLinkNavigation(ready: boolean): void {
       cancelled = true;
       stop();
     };
-  }, [consume]);
+  }, []);
 }

@@ -663,6 +663,31 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
     expect(updateProfile).toHaveBeenCalledWith({ heightCm: 180 });
   });
 
+  it("recomputes stored calorie and protein targets when height changes on a profile with a goal weight", async () => {
+    const initial = makeProfile({
+      sex: "male",
+      birthYear: 1995,
+      activityLevel: "moderate",
+      weightKg: 80,
+      heightCm: 175,
+      goalWeightKg: 75,
+      weeklyRateKg: -0.5,
+    });
+    const { updateProfile } = renderSection(initial);
+    type("Height (cm)", "185");
+    await Promise.resolve();
+    const expected = buildGoalWeightPersistPayload({
+      profile: { ...initial, heightCm: 185 },
+      currentKg: 80,
+      targetKg: 75,
+      rateKgPerWeek: 0.5,
+    }).payload;
+    expect(updateProfile).toHaveBeenCalledWith({
+      ...expected,
+      heightCm: 185,
+    });
+  });
+
   it("keeps a newer centimetre draft when an earlier height save fails", async () => {
     const { updateProfile } = renderSection(makeProfile());
     const pending = pendingProfileSave();

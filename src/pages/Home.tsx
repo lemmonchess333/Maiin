@@ -1597,9 +1597,29 @@ export default function Home() {
             in / after a gap). Per-seam tipKey so each seam can re-surface even
             after an earlier one was dismissed; gentle + dismiss-once. */}
         {(() => {
+          const liftsSettled = !planKind.lifts || !workoutsLoading;
+          const runsSettled =
+            !planKind.runs ||
+            (!savedRunsLoading &&
+              recentRuns != null &&
+              (recentRuns.length === 0 || runReturn.daysAway !== null));
+          const returnGaps =
+            liftsSettled && runsSettled
+              ? [
+                  planKind.lifts ? liftReturn.daysAway : null,
+                  planKind.runs ? runReturn.daysAway : null,
+                ].filter((d): d is number => typeof d === "number")
+              : [];
+          const daysSinceLastTraining =
+            returnGaps.length > 0 ? Math.min(...returnGaps) : null;
           const recal = recalibrationCheckIn({
             weekNumber: programState?.weekNumber,
+            daysSinceLastTraining,
           });
+          const recalHref =
+            !planKind.lifts && planKind.runs
+              ? "/settings/run-plan"
+              : "/settings/lift-plan";
           return recal ? (
             <ContextualTipBanner
               tipKey={recal.tipKey}
@@ -1607,7 +1627,7 @@ export default function Home() {
               title={recal.title}
               description={recal.description}
               ctaLabel="Edit plan"
-              ctaHref="/settings/lift-plan"
+              ctaHref={recalHref}
               visible={true}
             />
           ) : null;

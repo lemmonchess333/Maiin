@@ -88,12 +88,17 @@ export default function ShareDefaultsRow({
     haptic("light");
     // "ask" is the absence of an answer, so it saves null rather than a
     // fourth value — the finish screen asks whenever there is none.
-    void updateShareDefaults({ [type]: next === "ask" ? null : next });
-    trackSettingsEvent("settings_toggle_changed", {
-      toggle: next === "ask" ? "share_default_cleared" : "share_default_set",
-      value: next === "ask" ? type : `${type}:${next}`,
-    });
-    toast.success(confirmCopy(noun, next));
+    void updateShareDefaults({ [type]: next === "ask" ? null : next }).then(
+      (res) => {
+        if (!res.ok) return;
+        trackSettingsEvent("settings_toggle_changed", {
+          toggle:
+            next === "ask" ? "share_default_cleared" : "share_default_set",
+          value: next === "ask" ? type : `${type}:${next}`,
+        });
+        toast.success(confirmCopy(noun, next));
+      }
+    );
   };
 
   const choices = TYPES.map(({ type }) => ({
