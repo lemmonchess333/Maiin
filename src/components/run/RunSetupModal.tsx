@@ -88,8 +88,8 @@ function presetChipClass(selected: boolean): string {
 import {
   DEFAULT_CONFIG,
   ACTIVITY_TYPES,
-  pacePatchForType as pacePatchForTypePure,
   chooserPaceFor as chooserPaceForPure,
+  configForChosenType,
   heatLongSwapConfig,
   heatSwapConfig,
   type RunConfig,
@@ -313,11 +313,9 @@ export default function RunSetupModal({
 
   /* Adaptive Paces — thin wrappers over the pure helpers in
      ./runConfigDefaults so the modal, launch card, and tile picker all derive
-     config-from-type identically. `pacePatchForType` seeds intervals from the
-     current config (falling back to the default) exactly as before. */
-  const pacePatchForType = (type: ActivityType): Partial<RunConfig> =>
-    pacePatchForTypePure(type, paceTable, config.intervals ?? intervalConfig);
-
+     config-from-type identically. A type picked in the chooser is set up by
+     `configForChosenType`, which seeds intervals from the current config
+     (falling back to the default) exactly as before. */
   const chooserPaceFor = (type: ActivityType): string | null =>
     chooserPaceForPure(type, paceTable, unit);
 
@@ -1452,7 +1450,17 @@ export default function RunSetupModal({
                       type="button"
                       key={at.type}
                       onClick={() => {
-                        updateConfig(pacePatchForType(at.type));
+                        // H12: another type leaves the plan's steps behind.
+                        setConfig((prev) =>
+                          configForChosenType(
+                            prev,
+                            at.type,
+                            paceTable,
+                            heatAccepted && heat?.prefill
+                              ? heat.prefill
+                              : savedPreferences
+                          )
+                        );
                         setShowChooser(false);
                       }}
                       // Run7 Q4 — coral discipline. Selected card uses

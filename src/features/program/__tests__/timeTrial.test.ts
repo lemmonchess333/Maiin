@@ -217,4 +217,29 @@ describe("a time trial read as a benchmark", () => {
   it("is nothing when it was stopped short of 2 km", () => {
     expect(benchmarkEffortOf(run({ seconds: 400, meters: 1500 }))).toBeNull();
   });
+
+  /* Engine audit, 1 December 2026, H12: the run's type decides what it
+     was, as the module's header says, but the trial's template was asked
+     first. A trial day switched to Easy at the start keeps the plan's
+     template id, and its 5 km run easy (here 33:40, 6:44 /km, the slow
+     end of the easy band of a runner of VDOT 40) was read as an all-out
+     5K: VDOT 26.8. */
+  it("is no effort when the day was run as another type", () => {
+    const easy = { seconds: 2020, meters: 5000 };
+    for (const activityType of ["easy", "long", "freerun"])
+      expect(
+        benchmarkEffortOf({ ...run(easy), activityType }),
+        activityType
+      ).toBeNull();
+    // Run as a race, it is read whole as any race effort is.
+    expect(
+      benchmarkEffortOf({
+        ...run(easy),
+        activityType: "race",
+        distance: 5000,
+        duration: 1350,
+        workPortion: null,
+      })
+    ).toEqual({ kind: "race", distanceM: 5000, timeS: 1350 });
+  });
 });
