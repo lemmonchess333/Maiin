@@ -29,6 +29,11 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import {
+  recoveryHoldsWeek,
+  recoveryRaceOf,
+  waitsOnRecovery,
+} from "./rollingAfterRecovery";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
@@ -582,15 +587,38 @@ export function nextRunWeek(
       recentRuns ? runDaysOf(recentRuns) : null
     );
   }
+  // Eng3 call 3 (L1): a goal with no race date chosen during a race's
+  // recovery waits for it. Its weeks until the Monday after the recovery
+  // ends are the recovery's, graded from the race, as a race plan's are
+  // below; the plan keeps its goal and moves its week on with them.
+  if (runPlan && recoveryHoldsWeek(runPlan, next.weekStart)) {
+    const recoveryDays = scheduleRecoveryWeekV2({
+      weekSchedule,
+      weekStart: next.weekStart,
+      newRunnerUntil: planNewRunnerUntil(profile, runPlan),
+      race: recoveryRaceOf(runPlan),
+    }).filter(
+      (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom
+    );
+    return {
+      runDays: recoveryDays,
+      runPlan: {
+        ...withRecoveryWeekKey(runPlan, recoveryDays, next.weekStart),
+        rollingWeekKey: next.weekStart,
+      },
+      raceBlock: raceBlockWeek(runPlan),
+    };
+  }
   // Run24 (3): a plan with no race date moves on a week, every week, and
-  // keeps going: it has no last week.
+  // keeps going: it has no last week. One that waited on a recovery starts
+  // at its opening.
   const rollingGoal = rollingGoalOf(current, profile);
   if (rollingGoal) {
     const week = regenerateRollingPlan({
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
       runWalk: runPlan?.runWalk,
-      planWeek: (runPlan?.currentWeek ?? 0) + 1,
+      planWeek: waitsOnRecovery(runPlan) ? 0 : (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),
       currentDate: next.date,

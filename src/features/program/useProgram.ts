@@ -214,6 +214,11 @@ import {
 } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import {
+  recoveryHoldsWeek,
+  recoveryRaceOf,
+  waitsOnRecovery,
+} from "./rollingAfterRecovery";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "./programTypes";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
@@ -2733,14 +2738,18 @@ export function useProgram() {
         // does the differentiation. PR-D writes the phase on race
         // completion; this generator consumes it on subsequent
         // refreshes (e.g. mid-week schedule edits while recovering).
-        const inRecovery = isInRecoveryOn(base.runPlan, localDateString());
+        // Eng3 call 3 (L1): so is a week a goal with no race date waits
+        // on its recovery for, the days after it ends included.
+        const inRecovery =
+          isInRecoveryOn(base.runPlan, localDateString()) ||
+          recoveryHoldsWeek(base.runPlan, weekStart);
 
         if (inRecovery) {
           runDays = scheduleRecoveryWeekV2({
             weekSchedule,
             weekStart,
             newRunnerUntil: planNewRunnerUntil(profile, base.runPlan),
-            race: base.runPlan?.raceGoal,
+            race: recoveryRaceOf(base.runPlan),
           });
           runPlan = withRecoveryWeekKey(base.runPlan!, runDays, weekStart);
         } else if (
@@ -2812,9 +2821,11 @@ export function useProgram() {
             runner: rollingRunnerOf(profile, overrides?.tuning),
             goal,
             runWalk: base.runPlan?.runWalk,
-            planWeek:
-              (base.runPlan?.currentWeek ?? 0) +
-              Math.max(0, wholeWeeksBetween(from, weekStart)),
+            // One that waited on a recovery starts at its opening.
+            planWeek: waitsOnRecovery(base.runPlan)
+              ? 0
+              : (base.runPlan?.currentWeek ?? 0) +
+                Math.max(0, wholeWeeksBetween(from, weekStart)),
             weekSchedule,
             weeklyRunDays: runTarget,
             currentDate: localDateString(),
@@ -2906,6 +2917,15 @@ export function useProgram() {
     const outcome = await runProgramCommand(
       { kind: "skipRecoveryEarly", commandId: generateInstanceId() },
       (state) => {
+        // Eng3 call 3 (L1): a goal with no race date waiting on the
+        // recovery keeps its plan, and starts at its opening the Monday
+        // after, as the server's reducer does.
+        if (state.runPlan?.mode === "rolling") {
+          const nextRunPlan = { ...state.runPlan };
+          delete nextRunPlan.phase;
+          delete nextRunPlan.recoveryEndDate;
+          return { ...state, runPlan: nextRunPlan };
+        }
         if (exit.runMode === "freeform") {
           const next = { ...state, runDays: [] };
           delete next.runPlan;

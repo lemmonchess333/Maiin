@@ -39,6 +39,7 @@ import {
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
+import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 /**
  * RunPlanSettings — the focused, run-ONLY plan editor (Run-Split, 2026-07).
  *
@@ -557,6 +558,13 @@ export default function RunPlanSettings({
     [programState, lifts, profile]
   );
   const today = useLocalDateKey();
+  // Eng3 call 3 (L1): a goal with no race date chosen during a race's
+  // recovery starts the Monday after it, said under the goal.
+  const rollingStart = rollingStartLine(
+    rollingGoal,
+    programState?.runPlan,
+    today
+  );
 
   /* R5: a race plan set up or changed with no starting point starts from
      the person's own running: the runs recorded here in the last four
@@ -1342,6 +1350,11 @@ export default function RunPlanSettings({
                   setRollingGoal(next);
                 }}
               />
+              {/* Eng3 call 3 (L1): chosen during a race's recovery, the
+                  goal waits for it. */}
+              {rollingStart && (
+                <p className="text-sm text-muted-foreground">{rollingStart}</p>
+              )}
             </div>
           )}
 

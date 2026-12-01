@@ -767,6 +767,12 @@ export interface RunPlan {
    *  by the card to display "N days left" and by the load effect
    *  to detect phase-end. */
   recoveryEndDate?: string;
+  /** Eng3 call 3 (L1): on a plan with no race date chosen during a race's
+   *  recovery, the race that recovery follows, which grades its weeks
+   *  (`scheduleRecoveryWeekV2`). Kept apart from `raceGoal`, which every
+   *  reader takes for the plan's own race goal. Present until the goal's
+   *  first week is built, at its opening (`rollingAfterRecovery.ts`). */
+  recoveryRace?: { distance: string; targetDate: string };
   /** PR-J Q2 P28: race-day runDay IDs that have already triggered
    *  the recovery-entry effect. Prevents the effect from re-firing
    *  on the same race after exit (P14 → P28 refinement). Supports
