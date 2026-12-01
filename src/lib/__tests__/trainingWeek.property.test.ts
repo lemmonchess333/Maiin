@@ -216,8 +216,18 @@ describe("trainingWeek", () => {
         const counted = input.runs.filter(
           (r) => inWeek(input, r.day) && isVolumeEligible(r)
         ).length;
+        // A run the day before a marked day, on a day the plan held no
+        // run, stands for the mark: ran a day early, counted once (#3693).
+        const plannedOn = new Set(planned.map((r) => r.date));
+        const ranADayEarly = (date: string) => {
+          const before = shift(date, -1);
+          return ranOn.has(before) && !plannedOn.has(before);
+        };
         const byHand = planned.filter(
-          (r) => (r.manual || r.legacyDone) && !ranOn.has(r.date)
+          (r) =>
+            (r.manual || r.legacyDone) &&
+            !ranOn.has(r.date) &&
+            !ranADayEarly(r.date)
         ).length;
         expect(week.runs.planned).toBe(planned.length || null);
         expect(week.runs.done).toBe(counted + byHand);
