@@ -144,7 +144,7 @@ export default function NutritionSection({
      it is Pro-gated, so for a free user nothing closes the gap and nothing
      mentions it. Surfaced, never silently applied: the recalculation is the
      user's tap. */
-  const adaptiveStatus = adaptiveCalorieStatus(profile);
+  const adaptiveStatus = adaptiveCalorieStatus(profile, isPro);
 
   /* The grams shown are the ones Home shows (Nutr5): the display split at
      this plan's calories, on a rest day. The stored baseline

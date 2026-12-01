@@ -15,6 +15,7 @@ describe("adaptiveCalorieStatus", () => {
           customCalorieTarget: 2400,
           adaptiveCapState: { lastAppliedAt: "2026-06-10T00:00:00.000Z" },
         },
+        true,
         NOW
       )
     ).toEqual({ kind: "manual" });
@@ -24,6 +25,7 @@ describe("adaptiveCalorieStatus", () => {
     expect(
       adaptiveCalorieStatus(
         { adaptiveCapState: { lastAppliedAt: "2026-06-08T12:00:00.000Z" } },
+        true,
         NOW
       )
     ).toEqual({ kind: "adapting", retunedDaysAgo: 3 });
@@ -31,26 +33,51 @@ describe("adaptiveCalorieStatus", () => {
     expect(
       adaptiveCalorieStatus(
         { adaptiveCapState: { lastAppliedAt: "2026-06-11T06:00:00.000Z" } },
+        true,
         NOW
       )
     ).toEqual({ kind: "adapting", retunedDaysAgo: 0 });
   });
 
   it("formula for no capState / epoch default / invalid date / null profile", () => {
-    expect(adaptiveCalorieStatus(null, NOW)).toEqual({ kind: "formula" });
-    expect(adaptiveCalorieStatus({}, NOW)).toEqual({ kind: "formula" });
+    expect(adaptiveCalorieStatus(null, true, NOW)).toEqual({ kind: "formula" });
+    expect(adaptiveCalorieStatus({}, true, NOW)).toEqual({ kind: "formula" });
     expect(
       adaptiveCalorieStatus(
         { adaptiveCapState: { lastAppliedAt: "1970-01-01T00:00:00.000Z" } },
+        true,
         NOW
       )
     ).toEqual({ kind: "formula" });
     expect(
       adaptiveCalorieStatus(
         { adaptiveCapState: { lastAppliedAt: "garbage" } },
+        true,
         NOW
       )
     ).toEqual({ kind: "formula" });
+  });
+
+  it("a Free account reads as formula, leftover cap state or not (Nutr2 2026-08-05)", () => {
+    /* A trial that cleared the gate leaves a real lastAppliedAt behind, and
+       a Free account is never shown the held value: Home and Food show it
+       the formula, so Settings must not say it is adapting. */
+    const leftover = {
+      adaptiveCapState: { lastAppliedAt: "2026-05-02T12:00:00.000Z" },
+    };
+    expect(adaptiveCalorieStatus(leftover, false, NOW)).toEqual({
+      kind: "formula",
+    });
+    expect(adaptiveCalorieStatus(leftover, true, NOW)).toEqual({
+      kind: "adapting",
+      retunedDaysAgo: 40,
+    });
+  });
+
+  it("a manual target is manual on Free too", () => {
+    expect(
+      adaptiveCalorieStatus({ customCalorieTarget: 1900 }, false, NOW)
+    ).toEqual({ kind: "manual" });
   });
 
   it("labels read sensibly", () => {
