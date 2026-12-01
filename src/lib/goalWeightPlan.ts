@@ -6,9 +6,14 @@ import {
   type FitnessGoal,
   type TDEEResult,
 } from "./tdee";
-import { offsetFromWeeklyRate } from "./macroConstants";
+import {
+  GOAL_CALORIE_OFFSET,
+  floorTargetCalories,
+  offsetFromWeeklyRate,
+} from "./macroConstants";
 import { profileAge } from "./age";
 import { getNutritionPhase } from "./nutritionPhase";
+import { hasAppliedLearnedTarget, type CapState } from "./adaptiveTarget";
 
 /**
  * Goal-weight + rate → nutrition direction (Tier 2).
@@ -109,6 +114,9 @@ export interface GoalWeightProfileInputs {
   weeklyRateKg?: number | null;
   customCalorieTarget?: number | null;
   program?: { goal?: string; currentPhase?: string };
+  /** The learned target, which follows a change of the goal's offset
+   *  (`learnedTargetForGoal`). */
+  adaptiveCapState?: unknown;
 }
 
 /** What a goal change stores. The day's carbs and fat are not stored: they
@@ -121,6 +129,88 @@ export interface GoalWeightPersistPayload {
   program: { goal: FitnessGoal; currentPhase: string };
   targetCalories: number;
   targetProtein: number;
+  /** Written only when a learned target has been applied and the save
+   *  changes the goal's offset (`learnedTargetForGoal`). */
+  adaptiveCapState?: CapState;
+}
+
+/**
+ * The goal calorie offset baked into the stored formula target (mirrors
+ * `tdee.ts`): rate-derived when an explicit weekly rate is set, else the goal
+ * band (cut -500 / lean bulk +300 / recomp 0). `useAdaptiveTdee` re-applies
+ * it to the learned MAINTENANCE estimate so the adaptive target keeps the
+ * user's deficit/surplus (C-NUTRITION) instead of drifting to bare
+ * maintenance, and `learnedTargetForGoal` moves the applied target by the
+ * difference when a save changes it. One reading for both, so the two
+ * cannot disagree about what the offset was.
+ */
+export function goalCalorieOffset(
+  profile:
+    | {
+        weeklyRateKg?: number | null;
+        program?: { goal?: string } | null;
+      }
+    | null
+    | undefined
+): number {
+  // Through `attestedWeeklyRateKg`, not the raw field. Pre-NUTR-M2 profiles
+  // stored the rate UNSIGNED, so a legacy cutter reads +0.5 and this returned
+  // a +550 SURPLUS where -550 was intended — then `applyWeeklyCap` walked the
+  // target up 150/week, slow enough to look like the engine working. The
+  // sibling consumer `goalReachedOffer` has defended against exactly this
+  // since NUTR-M2; the rule is shared rather than restated.
+  //
+  // An unattested rate falls through to the goal BAND, which is
+  // phase-correct by construction (cut -500) rather than merely
+  // sign-corrected — and the next Settings save re-signs the field anyway.
+  const rate = attestedWeeklyRateKg(profile);
+  if (rate !== null) return offsetFromWeeklyRate(rate);
+  const goal = getNutritionPhase(profile);
+  return GOAL_CALORIE_OFFSET[goal] ?? 0;
+}
+
+/**
+ * The learned target a goal change saves, or null when it saves none.
+ *
+ * The learned target is learned maintenance plus the goal's offset, and the
+ * engine steps from the last value applied (`applyWeeklyCap`). A save that
+ * changed the offset and left that value alone left the old goal's target in
+ * force: a cutter with maintenance 2500 and 1950 applied who switched to
+ * maintenance climbed back 150 a week and reached 2500 four weeks later
+ * (eight for a +550 bulk), while Settings showed the new goal's figure. With
+ * the weigh-ins lapsed (stale-hold) or the taper on (freeze) it never moved,
+ * and the maintenance the engine reads from it (`lastApplied - goalOffset`)
+ * came out 550 low, a surplus that was not there on the balance chart.
+ *
+ * So the save moves the applied value by the change in the offset, floored
+ * as the engine floors a learned target, and keeps when it was applied, so
+ * the cap's week runs on: this is the same learned maintenance under a new
+ * goal, not a new estimate. Kept for any account with one applied, a Free
+ * one or one under a manual target included, since the state is kept for
+ * when it applies again (Nutr2, 2026-08-05) and has to serve the goal it
+ * will apply to.
+ */
+export function learnedTargetForGoal(
+  before: {
+    adaptiveCapState?: unknown;
+    weeklyRateKg?: number | null;
+    program?: { goal?: string } | null;
+  },
+  after: { weeklyRateKg: number; program: { goal: string } }
+): CapState | null {
+  const capState = before.adaptiveCapState;
+  if (!hasAppliedLearnedTarget(capState)) return null;
+  const { lastApplied, lastAppliedAt } = capState as CapState;
+  const fromOffset = goalCalorieOffset(before);
+  const toOffset = goalCalorieOffset(after);
+  if (fromOffset === toOffset) return null;
+  const maintenance = lastApplied - fromOffset;
+  return {
+    lastApplied: Math.round(
+      floorTargetCalories(maintenance + toOffset, maintenance)
+    ),
+    lastAppliedAt,
+  };
 }
 
 /**
@@ -139,7 +229,9 @@ export interface GoalWeightPersistPayload {
  *   downstream readers (adaptive-TDEE offset, onboarding parity) see the
  *   true direction;
  * - `customCalorieTarget` survives as targetCalories (manual override wins);
- * - program.currentPhase carries forward, seeding "base" only when absent.
+ * - program.currentPhase carries forward, seeding "base" only when absent;
+ * - a learned target already applied moves with the goal's offset
+ *   (`learnedTargetForGoal`), in the same write.
  */
 export function buildGoalWeightPersistPayload(args: {
   profile: GoalWeightProfileInputs;
@@ -211,6 +303,18 @@ export function buildGoalWeightPersistPayload(args: {
           ),
         };
 
+  const program = {
+    goal: plan.fitnessGoal,
+    currentPhase: profile.program?.currentPhase ?? "base",
+  };
+  // The learned target moves with the goal in the same write, or Home, Food
+  // and the server's adherence score keep the old goal's (Nutr2 left goal
+  // changes unaddressed).
+  const learned = learnedTargetForGoal(profile, {
+    weeklyRateKg: plan.effectiveRateKgPerWeek,
+    program,
+  });
+
   return {
     plan,
     tdee: effectiveTdee,
@@ -218,12 +322,10 @@ export function buildGoalWeightPersistPayload(args: {
     payload: {
       goalWeightKg: targetKg,
       weeklyRateKg: plan.effectiveRateKgPerWeek,
-      program: {
-        goal: plan.fitnessGoal,
-        currentPhase: profile.program?.currentPhase ?? "base",
-      },
+      program,
       targetCalories: effectiveTdee.targetCalories,
       targetProtein: effectiveTdee.protein,
+      ...(learned && { adaptiveCapState: learned }),
     },
   };
 }

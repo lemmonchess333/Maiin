@@ -4,44 +4,14 @@ import { useSubscription } from "@/lib/subscription";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { useLocalDateKey } from "./useLocalDateKey";
 import { useAdaptiveEvidence } from "./useAdaptiveEvidence";
-import { getNutritionPhase } from "@/lib/nutritionPhase";
 import {
   resolveAdaptiveTarget,
   isPersonalTargetWorkedOut,
   type AdaptiveTdeeView,
 } from "@/lib/adaptiveTarget";
-import {
-  GOAL_CALORIE_OFFSET,
-  offsetFromWeeklyRate,
-} from "@/lib/macroConstants";
 import { isAdaptiveExcludedDate, isAdaptiveFrozen } from "@/lib/taperNutrition";
-import type { UserProfile } from "@/lib/auth";
-import { attestedWeeklyRateKg } from "@/lib/goalWeightPlan";
+import { goalCalorieOffset } from "@/lib/goalWeightPlan";
 import { appendProChange } from "@/lib/proReport";
-
-/**
- * The goal calorie offset baked into the stored formula target (mirrors
- * `tdee.ts`): rate-derived when an explicit weekly rate is set, else the goal
- * band (cut -500 / lean bulk +300 / recomp 0). Re-applied to the learned
- * MAINTENANCE estimate so the adaptive target keeps the user's deficit/surplus
- * (C-NUTRITION) instead of drifting to bare maintenance.
- */
-function goalCalorieOffset(profile: UserProfile | null): number {
-  // Through `attestedWeeklyRateKg`, not the raw field. Pre-NUTR-M2 profiles
-  // stored the rate UNSIGNED, so a legacy cutter reads +0.5 and this returned
-  // a +550 SURPLUS where -550 was intended — then `applyWeeklyCap` walked the
-  // target up 150/week, slow enough to look like the engine working. The
-  // sibling consumer `goalReachedOffer` has defended against exactly this
-  // since NUTR-M2; the rule is shared rather than restated.
-  //
-  // An unattested rate falls through to the goal BAND, which is
-  // phase-correct by construction (cut -500) rather than merely
-  // sign-corrected — and the next Settings save re-signs the field anyway.
-  const rate = attestedWeeklyRateKg(profile);
-  if (rate !== null) return offsetFromWeeklyRate(rate);
-  const goal = getNutritionPhase(profile);
-  return GOAL_CALORIE_OFFSET[goal] ?? 0;
-}
 
 /**
  * Nutr2 / #981 + #982 — the client-side adaptive-TDEE plumbing.

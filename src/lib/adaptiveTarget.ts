@@ -492,10 +492,13 @@ export function resolveAdaptiveTarget(
  * Client copy of the marker check in
  * functions/lib/calorieTargetResolution.js (`hasAppliedLearnedTarget`) —
  * pinned to it by adaptiveTargetMirror.cross.test.ts. `adaptiveCapState`
- * is persisted only by `applyWeeklyCap`, which runs after the warmup gate
+ * is first persisted by `applyWeeklyCap`, which runs after the warmup gate
  * clears, so a real (non-epoch) `lastAppliedAt` is the record that the
- * handoff happened. The epoch timestamp is the seed anchor used on first
- * engage and means "never applied".
+ * handoff happened. The one other writer, a goal change
+ * (`learnedTargetForGoal`), moves `lastApplied` only once one has been
+ * applied and keeps its `lastAppliedAt`, so the record still holds. The
+ * epoch timestamp is the seed anchor used on first engage and means "never
+ * applied".
  */
 export const CAP_STATE_EPOCH = "1970-01-01T00:00:00.000Z";
 
