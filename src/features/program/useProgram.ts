@@ -19,6 +19,7 @@ import {
   raceWeekNeedsBuilding,
   rollingGoalOf,
   runModeWithPlan,
+  runWeekKeyOf,
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
@@ -114,7 +115,7 @@ import {
   easeBackIn,
   shouldAdvanceWeek,
 } from "./programEngine";
-import { generateWeekPrescription } from "./weekPrescription";
+import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
 import {
   nextRunWeek,
   regenerateRacePlan,
@@ -1167,9 +1168,10 @@ export function useProgram() {
   // PR-G: auto week-rollover effect. When the user opens the app
   // and the calendar week has advanced past the week their
   // runDays were generated for, automatically rotate forward to
-  // catch up. Mirrors what the user-tapped "Start next week"
-  // button does on the Lift tab, but driven by calendar instead
-  // of lift completion.
+  // catch up. The only writer of a week's runs moving on: the
+  // user-tapped "Start next week" on the Lift tab moves the lifts
+  // alone, and this holds them still when they are already in the
+  // week it moves into (H21, `rollRunWeek`).
   //
   // Ordering: this effect is declared AFTER PR-D's auto-transition
   // and PR-E's recovery-exit so they run first. Without that
@@ -1729,7 +1731,19 @@ export function useProgram() {
     // early again they simply advance again — which is the whole point of
     // the button.
     //
-    // Next week's runs are planned from today's layoff, waited for.
+    // H21: the lifts only. Runs are pinned to dates and lifts to the
+    // split's order (ADR-0002), so this week's runs still to come stay on
+    // their days, and the run plan moves on Monday, when the run rollover
+    // holds the lifts still because they are already in that week
+    // (`rollRunWeek`'s `liftsAhead`). Writing next week's runs here
+    // deleted this week's from Thursday on, moved the run plan a week
+    // further on each tap in the same week (a race's taper a week early, a
+    // plan with no race date a week of its climb gone), and dropped a
+    // starter's finish, whose profile half only the rollover writes.
+    //
+    // Next week's runs are still worked out, from today's layoff, waited
+    // for: the lifts read from them where a race plan's block lands and
+    // which days hold quality runs. Nothing of them is written.
     const runsPlanned = runModeWithPlan(profile, programState) !== "freeform";
     const read = runsPlanned ? await resolveLayoff() : NOTHING_READ;
     // Built against the live document, with the gate re-checked there: an
@@ -1737,30 +1751,35 @@ export function useProgram() {
     // advanced the week — declines rather than advancing a second time.
     const saved = await saveProgram((base) => {
       if (!shouldAdvanceWeek(base.workouts)) return null;
-      // Refresh run days for new week. PR-0b-ii: V2 writers + next-
-      // week date vantage so the saved runDays carry next-week
-      // dates / weekKey. `currentWeek` increments to track week-
-      // since-plan-start; `totalWeeks` preserved from prev so the
-      // race-strip "Week N of M" display stays consistent. First, so the
-      // lift side knows whether next week is the run plan's step-back week.
+      // The run side of the week the lifts move into, read and never
+      // written: from the plan as stored, which stays in its own week, so
+      // a second tap in the same week reads the same week ahead. Runs
+      // already in that week (a week whose run days were all gone planned
+      // next week's, Run19) are it, as the rollover's lifts find them on
+      // the Monday (`rollRunWeeks`); otherwise it is the week the Monday
+      // rollover will move into (`nextRunWeek`).
       const nextRunDate = addLocalDays(new Date(), 7);
+      const nextWeekKey = localWeekKey(nextRunDate);
+      const runWeek = runWeekKeyOf(base);
       const runs =
-        runsPlanned && profile
-          ? nextRunWeek(
-              base,
-              {
-                weekStart: localWeekKey(nextRunDate),
-                date: localDateString(nextRunDate),
-              },
-              profile,
-              read.layoff,
-              read.runs
-            )
-          : null;
-      const advanced = advanceWeek(
+        !runsPlanned || !profile
+          ? null
+          : runWeek && runWeek >= nextWeekKey
+            ? {
+                runDays: base.runDays ?? [],
+                raceBlock: raceBlockWeek(base.runPlan),
+              }
+            : nextRunWeek(
+                base,
+                { weekStart: nextWeekKey, date: localDateString(nextRunDate) },
+                profile,
+                read.layoff,
+                read.runs
+              );
+      return advanceWeek(
         base,
         profile?.experience,
-        localWeekKey(addLocalDays(new Date(), 7)),
+        nextWeekKey,
         runs?.raceBlock ?? null,
         {
           raceLegTrim: profile?.raceLegTrim === true,
@@ -1773,11 +1792,6 @@ export function useProgram() {
           qualityRunDays: plannedQualityRunDays(runs?.runDays),
         }
       );
-      if (runs) {
-        advanced.runDays = runs.runDays;
-        advanced.runPlan = runs.runPlan;
-      }
-      return advanced;
     });
     if (!saved) return;
 

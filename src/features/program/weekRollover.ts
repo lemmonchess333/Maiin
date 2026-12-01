@@ -547,11 +547,12 @@ export function withRecoveryWeekKey(
 }
 
 /**
- * The run side of moving the programme into the next week, shared by the
- * Monday rollover and "Start next week". `current` is the programme in the
- * week being left, of which only the run plan and its days are read; `next`
- * is the week moved into. Worked out before the lift side moves on, which
- * reads the result to place a race plan's lighter weeks.
+ * The run side of moving the programme into the next week: what the Monday
+ * rollover writes, and what "Start next week" reads for the lifts alone
+ * (H21: it writes none of it, so the runs move on Monday). `current` is the
+ * programme in the week being left, of which only the run plan and its days
+ * are read; `next` is the week moved into. Worked out before the lift side
+ * moves on, which reads the result to place a race plan's lighter weeks.
  *
  * `next.plannedFrom` is today when the week moved into is the one the
  * person is standing in, part gone: its race runs are planned from today,
