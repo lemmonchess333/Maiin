@@ -1649,6 +1649,7 @@ export function simulateLiftSeason(
         dayIndex,
         dayIdentity: workoutCompletionDayIdentity(stored) ?? "",
         trainingBlockId: before.trainingBlock?.id,
+        ...(before.liftWeekKey ? { liftWeekKey: before.liftWeekKey } : {}),
       };
       // Over its length by more than the fit allows (`FIT_TOLERANCE`).
       const minutes = estimateSessionMinutes(prescription.exercises, rest);
