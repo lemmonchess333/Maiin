@@ -193,6 +193,7 @@ import SessionCommandCard from "./SessionCommandCard";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
 import { freeRunOffer } from "@/features/program/freeRunOffer";
+import { easeIsThisWeeks } from "@/features/program/reductionWeek";
 import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 import { RACE_PLAN_UPGRADE_PATH } from "@/lib/racePlanAccess";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -2300,10 +2301,10 @@ export default function ProgrammeRunSection({
           // will work, so the affordance is gated on the same comparison the
           // server makes rather than on mere presence — a snapshot stranded
           // by a rollover would otherwise offer an Undo that always refuses.
-          easedThisWeek={
-            programState?.easeSnapshot != null &&
-            programState.easeSnapshot.weekNumber === programState.weekNumber
-          }
+          // The run week it was taken in, not the lift week's number: a
+          // quiet week held the number and kept the old Undo, and "Start
+          // next week" moved it and lost this week's (`reductionWeek.ts`).
+          easedThisWeek={!!programState && easeIsThisWeeks(programState)}
           realignRacePlan={realignRacePlan}
           // A6's eased-week marker is the sheet's own job, keyed by uid.
           uid={profile.uid}

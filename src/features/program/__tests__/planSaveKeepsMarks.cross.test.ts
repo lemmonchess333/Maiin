@@ -259,4 +259,33 @@ describe("a plan save keeps this week's easier or lighter week (M27)", () => {
     expect(saved.easeSnapshot).toBeUndefined();
     expect(saved.deloadSnapshot).toBeUndefined();
   });
+  it("leaves last calendar week's snapshot behind when the number held (H19)", () => {
+    // A week with no lift trained holds the week number, so a snapshot
+    // from last week has this week's number. Held to the number, the save
+    // carried it: last week's Undo was offered over this week's runs, and
+    // this week could not be made easier.
+    const { existing } = markedOnMonday(rolling);
+    const lastWeek = shift(MONDAY, -7);
+    const stale = {
+      ...existing,
+      easeSnapshot: {
+        weekNumber: existing.weekNumber,
+        weekKey: lastWeek,
+        runDays: [],
+        appliedAt: 1,
+      },
+      deloadSnapshot: {
+        weekNumber: existing.weekNumber,
+        weekKey: lastWeek,
+        workouts: [],
+        runDays: [],
+        currentPhase: "progression",
+        appliedAt: 1,
+      },
+    } as ProgramState;
+    for (const [save, saved] of Object.entries(saves(rolling, stale))) {
+      expect(saved.programState.easeSnapshot, save).toBeUndefined();
+      expect(saved.programState.deloadSnapshot, save).toBeUndefined();
+    }
+  });
 });

@@ -96,6 +96,11 @@ import {
   raceLiftWeek,
 } from "./weekPrescription";
 import { mainRepAnchor } from "./roleTable";
+import {
+  deloadWeekKey,
+  easeWeekKey,
+  isSnapshotOfWeek,
+} from "./reductionWeek";
 import { starterWeekFrom } from "./starterWeek";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
 import {
@@ -1454,17 +1459,20 @@ function keptManualCompletions(
 
 /**
  * A lighter week's or an easier week's snapshot (`deloadSnapshot`,
- * `easeSnapshot`) while it is this week's: the week number the server's
- * Undo checks (`revertDeloadWeek`, `revertEaseWeek`), as does its refusal
- * of a second easier week (`applyEaseWeek`), and the rollover's count of
- * a lighter week taken (`advanceWeek`). One from an earlier week is inert
- * there, and is left behind.
+ * `easeSnapshot`) while it is the rebuilt plan's week's: the calendar week
+ * the server's Undo checks (`revertDeloadWeek`, `revertEaseWeek`), as does
+ * its refusal of a second easier week (`applyEaseWeek`), and the
+ * rollover's count of a lighter week taken (`advanceWeek`); the week
+ * number for one stored before snapshots carried their week
+ * (`reductionWeek.ts`). One from an earlier week is inert there, and is
+ * left behind, as is an easier week whose runs the rebuild moved to
+ * another week.
  */
-function thisWeeks<T extends { weekNumber?: unknown }>(
+function thisWeeks<T extends { weekKey?: string; weekNumber?: number }>(
   snapshot: T | undefined,
-  weekNumber: number
+  week: { key: string | undefined; number: number }
 ): T | undefined {
-  return snapshot && snapshot.weekNumber === weekNumber ? snapshot : undefined;
+  return isSnapshotOfWeek(snapshot, week) ? snapshot : undefined;
 }
 
 export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
@@ -1533,8 +1541,15 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const manualCompletions = carried
     ? keptManualCompletions(carried, runDays)
     : undefined;
-  const deloadSnapshot = thisWeeks(carried?.deloadSnapshot, weekNumber);
-  const easeSnapshot = thisWeeks(carried?.easeSnapshot, weekNumber);
+  const liftWeekKey = firstLiftWeekKey(input);
+  const deloadSnapshot = thisWeeks(carried?.deloadSnapshot, {
+    key: deloadWeekKey({ liftWeekKey, runDays, runPlan }),
+    number: weekNumber,
+  });
+  const easeSnapshot = thisWeeks(carried?.easeSnapshot, {
+    key: easeWeekKey({ runDays, runPlan }),
+    number: weekNumber,
+  });
 
   const programState: ProgramState = {
     goal: input.nutritionPhase,
@@ -1579,7 +1594,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // built for. Derived from `input.currentDate` rather than the clock so
     // `buildPlan` stays a pure function of its input.
     // A start late in the week is anchored on next week (firstLiftWeekKey).
-    liftWeekKey: firstLiftWeekKey(input),
+    liftWeekKey,
     ...(carriedBlock ? { trainingBlock: carriedBlock } : {}),
     // Lift4 (11): a rebuild in the weeks back after a break keeps them, or
     // a calendar lighter week could follow the break straight away.
