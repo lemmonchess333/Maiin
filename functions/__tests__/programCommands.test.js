@@ -1887,6 +1887,43 @@ describe("restoreWorkoutDay + dismissFellBehindPrompt (P6)", () => {
     expect(state.workouts[0].exercises[0].reps).toBe(8);
   });
 
+  it("endTrainingBlockKeepingFocus makes the block's focus the person's own (H22)", () => {
+    // The standing focus lives on the profile, and a Lift plan save builds
+    // from it (`savedLiftPlan`). Left at the focus from before the block,
+    // the next save, even one that only changed the kit, wrote that focus
+    // back over the one the person chose to keep.
+    const s = baseState();
+    s.trainingBlock = {
+      id: "blk1",
+      owned: true,
+      focus: "strength",
+      pace: "standard",
+      durationWeeks: 8,
+      startDate: "2026-03-02",
+      goalBefore: "hypertrophy",
+    };
+    s.primaryGoal = "strength";
+    const { state, effects } = apply(
+      { kind: "endTrainingBlockKeepingFocus", commandId: CMD },
+      s,
+      { primaryGoal: "hypertrophy" }
+    );
+    expect(effects).toEqual({ profile: { primaryGoal: "strength" } });
+    expect(state.primaryGoal).toBe("strength");
+  });
+
+  it("endTrainingBlockKeepingFocus writes no focus it cannot read", () => {
+    // The block is stored state; a focus that is not one of the plan's
+    // goals is not copied onto the profile.
+    const s = baseState();
+    s.trainingBlock = { id: "blk1", owned: true, focus: "zumba" };
+    const { effects } = apply(
+      { kind: "endTrainingBlockKeepingFocus", commandId: CMD },
+      s
+    );
+    expect(effects).toEqual({});
+  });
+
   it("endTrainingBlockKeepingFocus rejects when there is no block", () => {
     expectHttps(
       () =>
