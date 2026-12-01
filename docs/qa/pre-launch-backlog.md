@@ -13,6 +13,30 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
+
+Auto-pause stops the run's clock on a GPS point, which the background
+watcher delivers with the screen locked while the page's one-second
+interval is held back. The pause banked the right time but drew the last
+second ticked, and on the way back the redraw did nothing while paused, so
+the finish saved that second, and a stale figure under 30 s made the End
+dialog's Discard lose the run on one tap. The pause now draws what it
+banked, the redraw works paused, and the finish, laps, cues, steps, the
+Watch's end and the too-short check read the clock (`useRunTimer`,
+`Run.tsx` `clockSeconds`). Hook and page tests pin it; only a phone shows
+a locked screen. Check 2 of `docs/run-live-activity.md`'s device list
+("Stats keep updating with screen locked") is the same run: tick both.
+
+- [ ] **A run that ends auto-paused with the screen locked saves the right
+      time.** On the TestFlight build, auto-pause on, start an outdoor run
+      and lock the phone. Run at least ten minutes, then stand still until
+      auto-pause would have stopped the clock, with the phone still
+      locked. Unlock and, without moving, tap End. Passing: the clock on
+      screen shows the ten minutes and more, not the time when the phone
+      was locked; the End dialog offers Save (Discard asks "Discard this
+      run?" first); the finish screen and the saved run show the same
+      time.
+
 ## One last time for a lift, and no best from a GPS catch-up (2026-11-23)
 
 Home's hero and Train's session card set today's lift against the saved
