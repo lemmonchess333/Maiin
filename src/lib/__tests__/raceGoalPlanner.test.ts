@@ -792,4 +792,31 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
     // A road race's notes are unchanged.
     expect(raceRunDaysNote("marathon", 3)).toBeNull();
   });
+
+  it("notes marathon durability range when recent weekly volume trails short-distance VDOT", () => {
+    const fitness = {
+      benchmark: { distanceM: 5000, timeS: 1200 }, // 20:00 5K (~49.8 VDOT)
+      vdot: null,
+      source: "manual" as const,
+    };
+    const lowVolume = raceTargetVerdict({
+      distance: "marathon",
+      targetTimeS: 3 * 3600 + 12 * 60, // ~3:12 marathon, VDOT-equivalent on paper
+      runFitness: fitness,
+      unit: "km",
+      avgWeeklyKm: 22,
+    });
+    expect(lowVolume?.line).toMatch(
+      /At 22 km\/wk of recent volume, marathon durability typically points closer to /
+    );
+
+    const highVolume = raceTargetVerdict({
+      distance: "marathon",
+      targetTimeS: 3 * 3600 + 12 * 60,
+      runFitness: fitness,
+      unit: "km",
+      avgWeeklyKm: 95,
+    });
+    expect(highVolume?.line).not.toMatch(/marathon durability/);
+  });
 });

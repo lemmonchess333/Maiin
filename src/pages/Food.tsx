@@ -103,6 +103,8 @@ import FoodTimeline from "@/components/food/FoodTimeline";
 import FoodDateBar from "@/components/food/FoodDateBar";
 import FoodTargetsLink from "@/components/food/FoodTargetsLink";
 import FoodWeekStrip from "@/components/food/FoodWeekStrip";
+import { useIncompleteFoodDays } from "@/hooks/useIncompleteFoodDays";
+import { setFoodDayIncomplete } from "@/lib/incompleteFoodDays";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { foodWeek, foodWeekStart } from "@/lib/foodWeek";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -700,6 +702,8 @@ export default function Food() {
   /* The day the account began, as Home's strip and Analytics read it, so
      the week strip draws no ring before it (Food10 (3)). */
   const { profile: accountProfile } = useAuth();
+  const incompleteFoodDays = useIncompleteFoodDays(uid);
+  const dayMarkedIncomplete = incompleteFoodDays.has(selectedDate);
   const accountStartKey = useMemo(
     () => startDayKey(accountProfile?.createdAt),
     [accountProfile?.createdAt]
@@ -2520,6 +2524,41 @@ export default function Food() {
           onEdit={setEditingGroup}
           isToday={isToday}
         />
+
+        {visibleTodaysMeals.length > 0 &&
+          uid &&
+          !accountProfile?.customCalorieTarget && (
+            <Button
+              variant="secondary"
+              fullWidth
+              aria-pressed={dayMarkedIncomplete}
+              onClick={() => {
+                haptic("light");
+                const nextIncomplete = !dayMarkedIncomplete;
+                void setFoodDayIncomplete(
+                  uid,
+                  selectedDate,
+                  nextIncomplete,
+                  todayStr
+                ).then(
+                  () => {
+                    toast.success(
+                      nextIncomplete
+                        ? "Day marked partial and left out of calorie learning"
+                        : "Day counted in calorie learning again"
+                    );
+                  },
+                  () => {
+                    toast.error("Couldn’t save day status. Try again.");
+                  }
+                );
+              }}
+            >
+              {dayMarkedIncomplete
+                ? "Partial day · tap to count in calorie learning"
+                : "Mark as partial day"}
+            </Button>
+          )}
 
         {visibleTodaysMeals.length === 0 &&
           !mealsLoading &&

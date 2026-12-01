@@ -1337,7 +1337,43 @@ export default function Home() {
           it costs after, with the store's own page to manage it. It sells
           nothing, so it is not the page's Pro offer (`HomeProOffer`, at
           the foot): it stays here, seen before the charge. */}
-      <TrialEndingStrip trial={profile.subscriptionTrial} />
+      {(() => {
+        const trialStart = profile.subscriptionTrial?.startedAt;
+        const trialStartKey = trialStart
+          ? localDateString(new Date(trialStart))
+          : null;
+        let activityNote: string | null = null;
+        if (trialStartKey) {
+          const trialLifts = workouts.filter(
+            (w) =>
+              w.date &&
+              w.date >= trialStartKey &&
+              (w.exercises?.length ?? 0) > 0
+          ).length;
+          const trialRuns = (recentRuns ?? []).filter((r) =>
+            Boolean(r.date && r.date >= trialStartKey)
+          ).length;
+          const trialSessions = trialLifts + trialRuns;
+          const trialMeals = meals.filter(
+            (m) => m.date >= trialStartKey
+          ).length;
+          const parts: string[] = [];
+          if (trialSessions > 0)
+            parts.push(
+              `${trialSessions} ${trialSessions === 1 ? "session" : "sessions"}`
+            );
+          if (trialMeals > 0)
+            parts.push(`${trialMeals} ${trialMeals === 1 ? "meal" : "meals"}`);
+          if (parts.length > 0)
+            activityNote = `${parts.join(" and ")} logged so far.`;
+        }
+        return (
+          <TrialEndingStrip
+            trial={profile.subscriptionTrial}
+            activityNote={activityNote}
+          />
+        );
+      })()}
       {/* Streak count stays in the header. Recovery remains available through
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
