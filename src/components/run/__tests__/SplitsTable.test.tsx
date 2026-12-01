@@ -8,6 +8,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import SplitsTable from "../SplitsTable";
 import type { Split } from "@/lib/gps";
+import { THEME } from "@/lib/theme";
 
 afterEach(() => cleanup());
 
@@ -211,5 +212,45 @@ describe("SplitsTable — few laps", () => {
       <SplitsTable splits={[]} lapUnit="km" unit="km" />
     );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("SplitsTable — bars shaded as the route is", () => {
+  /** jsdom normalises inline colours to "rgb(r, g, b)". */
+  const rgb = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  };
+  const bars = () =>
+    bodyRows().map((row) => within(row).getByTestId("split-bar"));
+
+  it("shades each bar by its lap's pace against the run's average, in the route's coral", () => {
+    // A 5:00 /km average: a warm-up lap at 5:40, two at 5:00, one at 4:20.
+    render(
+      <SplitsTable
+        splits={[split(1, 340), split(2, 300), split(3, 300), split(4, 260)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={300}
+      />
+    );
+    expect(bars().map((bar) => bar.style.background)).toEqual([
+      rgb(THEME.routePace.slow),
+      rgb(THEME.running),
+      rgb(THEME.running),
+      rgb(THEME.routePace.fast),
+    ]);
+    // The shade is the only fill: the plain coral class is gone.
+    for (const bar of bars()) expect(bar).not.toHaveClass("bg-running");
+    // The length still says the lap's speed against the fastest.
+    expect(parseFloat(bars()[3].style.width)).toBe(100);
+  });
+
+  it("keeps the plain coral where the run's average is not given", () => {
+    render(<SplitsTable splits={FLAT} lapUnit="km" unit="km" />);
+    for (const bar of bars()) {
+      expect(bar).toHaveClass("bg-running");
+      expect(bar.style.background).toBe("");
+    }
   });
 });

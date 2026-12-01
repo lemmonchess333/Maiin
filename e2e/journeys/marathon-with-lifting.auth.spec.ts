@@ -197,7 +197,7 @@ test("a marathon a year out, with lifting", async ({ page }) => {
     account = await signUp(page, "marathon");
     await setUpPlan(page, {
       aim: "Support my running",
-      activity: "Both",
+      activity: "Run + strength",
       liftDays: "3",
       liftMinutes: "45 min",
       runner: "Regular runner",

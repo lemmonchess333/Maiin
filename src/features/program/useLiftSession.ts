@@ -12,7 +12,8 @@ import {
 } from "@/lib/sessionsInFlight";
 import type { EasierTodayRecommendation } from "./easierToday";
 import type { SessionVariant } from "./expressSession";
-import { nextUpIndex } from "./nextUpCursor";
+import { nextPlanLiftIndex } from "@/lib/layOutWeek";
+import { localDateString } from "@/lib/dateHelpers";
 import { openLiftSession } from "./openLiftSession";
 import type { ProgramExercise, ProgramState } from "./programTypes";
 import {
@@ -85,8 +86,12 @@ export function useLiftSession({
   inFlight,
   linkedDay,
   viewingHistory,
+  savedWorkouts = [],
 }: {
   programState: ProgramState | null;
+  /** The saved lift sessions read for the screen (`useWorkouts`): a day a
+   *  plan lift was done on is taken, as the week's layout takes it. */
+  savedWorkouts?: ReadonlyArray<{ id: string; date: string }>;
   /** The sessions under way on this phone (`useSessionsInFlight`), read
    *  again as a workout closes. */
   inFlight: SessionsInFlight & { refresh: () => void };
@@ -99,11 +104,18 @@ export function useLiftSession({
   const { profile } = useAuth();
   const [searchParams, setSearchParams] = usePageSearchParams();
 
-  // Today index: the next-up cursor, the session Home offers too.
+  // Today index: the session the week lays next, the one Home offers too
+  // (`nextPlanLiftIndex`: the next-up cursor's, unless a slid leg day would
+  // land on the long run's eve, Eng1 call 3).
   const todayIndex = useMemo(() => {
     if (!programState || viewingHistory) return -1;
-    return nextUpIndex(programState);
-  }, [programState, viewingHistory]);
+    return nextPlanLiftIndex(
+      programState,
+      profile ?? null,
+      localDateString(new Date()),
+      savedWorkouts
+    );
+  }, [programState, viewingHistory, profile, savedWorkouts]);
 
   const [sessionDayIndex, setSessionDayIndex] = useState<number | null>(null);
   // The week rollover waits while a session is open, so its finish lands on

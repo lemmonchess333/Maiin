@@ -4,9 +4,11 @@ import { cn } from "@/lib/utils";
 
 /**
  * A choice drawn as photograph cards, two to a row (Run plan's running goal
- * and distance, as Runna draws them; DESIGN_GUIDE §14m rule 26). Each card is a
+ * and distance, as Runna draws them; setup's goal and its Lifting, Running
+ * or Both; Lift plan's focus; DESIGN_GUIDE §14m rule 26). Each card is a
  * photograph under a scrim, its name and one fact at its foot in white, and
- * the chosen one has the running colour's outline and a tick.
+ * the chosen one has its tone's ring and a tick: the running colour, the
+ * lifting colour, or the chrome's where a selection is neutral (DS10 call 1).
  *
  * The same radiogroup as `SegmentedControl` (role, roving tabindex, arrows,
  * Home and End): a card's name is its label alone, and its fact is its
@@ -22,7 +24,22 @@ export interface PhotoChoice<T extends string> {
   photo: string;
   /** Where the photograph's subject sits, as CSS object-position. */
   focus?: string;
+  /** This card's tone where it differs from the group's (setup's goals:
+   *  Support my running is a running card among lifting ones). */
+  tone?: PhotoChoiceTone;
 }
+
+export type PhotoChoiceTone = "running" | "lifting" | "neutral";
+
+/** The chosen card's ring, and its tick's fill and mark. */
+const TONE: Record<PhotoChoiceTone, { ring: string; tick: string }> = {
+  running: { ring: "ring-running", tick: "bg-running text-white" },
+  lifting: { ring: "ring-lifting", tick: "bg-lifting text-white" },
+  neutral: {
+    ring: "ring-foreground",
+    tick: "bg-foreground text-background",
+  },
+};
 
 export default function PhotoChoiceCards<T extends string>({
   ariaLabel,
@@ -30,6 +47,8 @@ export default function PhotoChoiceCards<T extends string>({
   value,
   onChange,
   tall = false,
+  large = false,
+  tone = "running",
 }: {
   ariaLabel: string;
   options: PhotoChoice<T>[];
@@ -37,6 +56,11 @@ export default function PhotoChoiceCards<T extends string>({
   onChange: (next: T) => void;
   /** The taller card (the running goal), for a two-line name. */
   tall?: boolean;
+  /** One to a row and taller, for a screen that asks this alone (setup's
+   *  first question, DS12): the photograph shows the person whole. */
+  large?: boolean;
+  /** The chosen card's colour: the running colour unless said. */
+  tone?: PhotoChoiceTone;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = options.findIndex((o) => o.value === value);
@@ -79,10 +103,16 @@ export default function PhotoChoiceCards<T extends string>({
       /* Two to a row, or one once larger text makes a card narrower than
          8.5rem (the minimum is in rem, so it grows with the text): a
          name like "Marathon" then has the row to itself. */
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2"
+      className={cn(
+        "grid gap-2",
+        large
+          ? "grid-cols-1 gap-3"
+          : "grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]"
+      )}
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
+        const toneClasses = TONE[option.tone ?? tone];
         const id = `${ariaLabel}-${option.value}`.replace(/\s+/g, "-");
         return (
           <button
@@ -102,13 +132,19 @@ export default function PhotoChoiceCards<T extends string>({
               "photo-choice relative isolate flex overflow-hidden rounded-xl text-left",
               "motion-safe:transition-transform active:scale-[0.98]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              tall ? "min-h-[104px]" : "min-h-[88px]",
+              large ? "min-h-[136px]" : tall ? "min-h-[104px]" : "min-h-[88px]",
               // An odd last card takes the whole row.
-              options.length % 2 === 1 && index === options.length - 1
+              !large && options.length % 2 === 1 && index === options.length - 1
                 ? "col-span-full"
                 : undefined,
-              /* An outline, so the photograph keeps its edge. */
-              selected && "outline outline-2 outline-offset-2 outline-running"
+              /* A ring outside the card, so the photograph keeps its
+                 edge. Not an outline: a tapped card has focus, and the
+                 global :focus:not(:focus-visible) rule (index.css) takes
+                 the outline off it, so the chosen card had no edge. */
+              selected && [
+                "ring-2 ring-offset-2 ring-offset-background",
+                toneClasses.ring,
+              ]
             )}
           >
             <img
@@ -124,13 +160,19 @@ export default function PhotoChoiceCards<T extends string>({
             <span className="mt-auto flex flex-col gap-0.5 p-3 text-stage-foreground">
               <span
                 id={`${id}-label`}
-                className="text-lg font-bold leading-tight tracking-tight"
+                className={cn(
+                  "font-bold leading-tight tracking-tight",
+                  large ? "text-xl" : "text-lg"
+                )}
               >
                 {option.label}
               </span>
               <span
                 id={`${id}-fact`}
-                className="text-xs font-medium text-stage-foreground/85"
+                className={cn(
+                  "font-medium text-stage-foreground/85",
+                  large ? "text-sm" : "text-xs"
+                )}
               >
                 {option.fact}
               </span>
@@ -138,7 +180,10 @@ export default function PhotoChoiceCards<T extends string>({
             {selected && (
               <span
                 aria-hidden="true"
-                className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-running text-white"
+                className={cn(
+                  "absolute right-2 top-2 flex size-5 items-center justify-center rounded-full",
+                  toneClasses.tick
+                )}
               >
                 <Check className="size-3.5" strokeWidth={3} />
               </span>

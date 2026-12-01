@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { exerciseAddedToday } from "../sessionAdd";
 import { roleRepsFor } from "../roleTable";
 import { addedExerciseWeight } from "../startingLoads";
+import { ADDED_LIFT_REPS, addedLiftWeight } from "../carriedLoads";
+import { scaleLoadForReps } from "../represcribe";
 import { applySessionProgression } from "../sessionCompletion";
 import {
   normalizeExercise,
@@ -51,14 +53,29 @@ describe("exerciseAddedToday", () => {
     expect(squat.reps).toBe(role.bottom);
   });
 
-  it("starts from the weight it was last lifted at", () => {
+  it("starts from its last session, as Train's Add does (owner, 29 Nov 2026)", () => {
+    const lastSets = new Map([
+      [
+        "db-curl",
+        [
+          { weightKg: 14, reps: 10 },
+          { weightKg: 14, reps: 10 },
+        ],
+      ],
+    ]);
     const curl = exerciseAddedToday("db-curl", {
       instanceId: "today-3",
       goal: "hypertrophy",
       experience: "beginner",
-      lastWeight: 14,
+      lastSets,
     });
-    expect(curl.weight).toBe(14);
+    // The rule both Adds share, then the role's numbers.
+    expect(addedLiftWeight("db-curl", { lastSets })).toBe(14);
+    expect(curl.weight).toBe(
+      scaleLoadForReps(14, ADDED_LIFT_REPS, curl.baseReps ?? curl.reps)
+    );
+    expect(curl.weight).toBeGreaterThan(0);
+    expect(curl.weight).toBeLessThanOrEqual(14);
   });
 
   it("with no history, starts from Train's first guess for an added lift", () => {

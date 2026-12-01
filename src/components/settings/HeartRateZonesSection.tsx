@@ -47,7 +47,7 @@ export default function HeartRateZonesSection({
       setEditing(false);
       setValue("");
     } catch {
-      setError("Couldn’t save — check your connection and try again.");
+      setError("Couldn’t save. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -105,7 +105,7 @@ export default function HeartRateZonesSection({
                 at the right, when the two no longer fit on one line (double
                 text on a 320px phone), rather than stacking "93–", "112"
                 and "bpm" a piece a line. */}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {zones.map((z) => (
                 <div
                   key={z.zone}
@@ -153,7 +153,12 @@ export default function HeartRateZonesSection({
               id="max-hr"
               type="text"
               inputMode="numeric"
-              placeholder="188"
+              /* The estimate the header shows, never a number of its own:
+                 a fixed "188" here sat under "Max heart rate 207 bpm"
+                 (owner's recording, 23 November 2026). */
+              placeholder={
+                maxHrSource === "estimate" ? String(maxHr) : undefined
+              }
               value={value}
               onChange={(e) => setValue(e.target.value)}
               className="ds-input text-sm font-mono tabular-nums"

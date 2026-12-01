@@ -37,12 +37,11 @@
 import { appErrorMessage } from "@/lib/callableErrors";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
 import { useId, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Dialog } from "@/components/ui/Dialog";
 import {
   Target,
   Dumbbell,
-  Footprints,
   Warehouse,
   User,
   PersonStanding,
@@ -50,9 +49,6 @@ import {
   Sparkles,
   Check,
   AlertTriangle,
-  BicepsFlexed,
-  Flame,
-  Heart,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -65,6 +61,7 @@ import BaseSectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { logger } from "@/lib/logger";
 import { buildPlan } from "@/features/program/planBuilder";
+import { fetchLastSets } from "@/features/program/savedLastSets";
 import {
   configureLiftPlan,
   liftPlanInput,
@@ -76,7 +73,12 @@ import {
   represcribeWorkouts,
 } from "@/features/program/represcribe";
 import {
+  levelSetsUpdate,
+  raisedSupportingSets,
+} from "@/features/program/levelSets";
+import {
   buildsNoPullDay,
+  goalLabel,
   pullUpBarWhenChosen,
   takesBarbellAtHome,
   takesPullUpBar,
@@ -89,11 +91,16 @@ import {
 } from "@/features/program/programEngine";
 import {
   computeProgrammeChanges,
+  levelSetsOfferNote,
+  levelSetsWithFocusNote,
   programmePreservationNote,
 } from "@/lib/programmeChanges";
 import SessionLengthLabel from "./SessionLengthLabel";
 import { SESSION_MINUTES_OPTIONS } from "@/features/program/sessionFit";
 import ProgrammeSettingsGroup from "./ProgrammeSettingsGroup";
+import PhotoChoiceCards, { type PhotoChoice } from "./PhotoChoiceCards";
+import { GOAL_PHOTO_FOCUS, GOAL_PHOTOS } from "@/lib/planPhotos";
+import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import PendingChangesSummary from "./PendingChangesSummary";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import type {
@@ -168,15 +175,11 @@ interface ProgrammeSettingsProps {
   activeBlockFocus?: PrimaryGoal;
 }
 
-/* Programme-settings convenience wrapper — each field group opens with a
-   compact section heading and a consistent mb-2. Delegates to the shared
-   SectionHeading primitive so the treatment can't drift. */
+/* Programme-settings convenience wrapper — delegates to the shared
+   SectionHeading primitive so the treatment can't drift; each field
+   group wrapper owns the vertical stack spacing (`space-y-2`). */
 function GroupHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <SectionHeading size="compact" className="mb-2">
-      {children}
-    </SectionHeading>
-  );
+  return <SectionHeading size="compact">{children}</SectionHeading>;
 }
 
 interface SettingsOptionCardProps {
@@ -204,7 +207,7 @@ function SettingsOptionCard({
   // a browser without container queries keeps the designed card.
   return (
     <div className="@container">
-      <motion.button
+      <m.button
         data-motion-driven
         type="button"
         onClick={onSelect}
@@ -259,52 +262,49 @@ function SettingsOptionCard({
             style={{ color: THEME.chrome.text }}
           />
         ) : null}
-      </motion.button>
+      </m.button>
     </div>
   );
 }
 
-// Each focus card gets a distinct GLYPH for scannability. The glyph and the
-// selection are the chrome's colour (DS10 call 1): a selected card is
-// neutral on every screen, and the page is the lift plan already.
-const FOCUS_OPTIONS: {
-  id: PrimaryGoal;
-  label: string;
-  desc: string;
-  icon: React.ReactNode;
-}[] = [
+// Each focus is a photograph, as setup's goal and Run plan's running goal
+// are (owner, 30 November 2026), where a glyph stood. The selection is the
+// chrome's colour (DS10 call 1): a selected card is neutral on every
+// screen, and the page is the lift plan already.
+const FOCUS_OPTIONS: PhotoChoice<PrimaryGoal>[] = [
   {
-    id: "hypertrophy",
+    value: "hypertrophy",
     label: "Build muscle",
-    desc: "Higher reps, more volume",
-    icon: <BicepsFlexed size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Higher reps, more volume",
+    photo: GOAL_PHOTOS.hypertrophy,
   },
   {
-    id: "strength",
+    value: "strength",
     label: "Get stronger",
-    desc: "Lower reps, heavier compounds",
-    icon: <Dumbbell size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Lower reps, heavier compounds",
+    photo: GOAL_PHOTOS.strength,
   },
   {
-    id: "fat_loss",
+    value: "fat_loss",
     label: "Lose fat",
     // The engine builds this focus as Build muscle (`roleTable.ts`), not
     // high-rep "conditioning" work: the lifting keeps strength and muscle
     // while the calorie deficit does the fat loss (Lift4 (4)).
-    desc: "Keeps your strength and muscle as you lose fat",
-    icon: <Flame size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Keeps your strength and muscle as you lose fat",
+    photo: GOAL_PHOTOS.fat_loss,
   },
   {
-    id: "general",
+    value: "general",
     label: "General fitness",
-    desc: "Balanced general training",
-    icon: <Heart size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Balanced general training",
+    photo: GOAL_PHOTOS.general,
   },
   {
-    id: "running",
+    value: "running",
     label: "Support my running",
-    desc: "Lifting that complements your runs",
-    icon: <Footprints size={18} style={{ color: THEME.chrome.text }} />,
+    fact: "Lifting that complements your runs",
+    photo: GOAL_PHOTOS.running,
+    focus: GOAL_PHOTO_FOCUS.running,
   },
 ];
 
@@ -518,6 +518,60 @@ export default function ProgrammeSettings({
     !liftDaysChanged &&
     !activeBlockFocus &&
     (programState?.workouts?.length ?? 0) > 0;
+  // Eng1 call 6: a save that moves the level up offers, once, the
+  // supporting lifts' sets for the new level (sets only, never a rebuild).
+  // Not with new lift days (a rebuild) or a new length (the re-fit takes the
+  // new level's sets already). The numbers the dialog says are the save's
+  // own: the plan built with the update against the plan built without it,
+  // once the dialog opens.
+  const levelSetsCandidate =
+    experience !== saved.experience &&
+    !liftDaysChanged &&
+    !sessionMinutesChanged &&
+    levelSetsUpdate(programState, saved.experience, experience) !== null;
+  const levelSets = useMemo(() => {
+    if (!confirmRebuild || !levelSetsCandidate || !programState) return null;
+    const minutes = programState.sessionMinutes;
+    if (typeof minutes !== "number") return null;
+    const input = liftPlanInput({
+      profile,
+      programState,
+      saved,
+      draft: {
+        primaryGoal,
+        experience,
+        liftDays,
+        sessionMinutes,
+        equipment,
+        barbellAtHome,
+        pullUpBar,
+        injuries,
+      },
+      recentLayoff,
+      recentRuns,
+    });
+    return raisedSupportingSets(
+      buildPlan(input).programState.workouts,
+      buildPlan({ ...input, updateSupportingSets: true }).programState.workouts,
+      minutes
+    );
+  }, [
+    confirmRebuild,
+    levelSetsCandidate,
+    programState,
+    profile,
+    saved,
+    primaryGoal,
+    experience,
+    liftDays,
+    sessionMinutes,
+    equipment,
+    barbellAtHome,
+    pullUpBar,
+    injuries,
+    recentLayoff,
+    recentRuns,
+  ]);
 
   // A plan with no race date keeps its run days (Run24 (3)).
   const effectiveRunDays =
@@ -526,14 +580,6 @@ export default function ProgrammeSettings({
       : saved.weeklyRunDays;
 
   // ── Derived display values (P1/P2/P3 — presentational only) ───────
-  // "Current setup" reflects the SAVED snapshot (not the draft), so it reads
-  // as "what your programme is currently built around" and never duplicates a
-  // draft option label into the DOM.
-  const labelFor = (
-    opts: readonly { id: string; label: string }[],
-    id: string
-  ): string => opts.find((o) => o.id === id)?.label ?? id;
-
   // P3: the engine derives the split from weekly lift days (chooseSplit); it
   // does NOT honour an explicit preference in this rebuild path. Surface the
   // split it WILL generate for the current draft so the picker reads honestly
@@ -579,15 +625,18 @@ export default function ProgrammeSettings({
    * transform is invertible by re-application — changing the focus back
    * re-offers the choice in the opposite direction, so no snapshot is kept.
    */
-  async function applyRebuild(represcribe = false) {
+  async function applyRebuild(represcribe = false, updateSets = false) {
     // Not before the programme has loaded (`readiness`); the buttons wait
     // too, and this holds for any other way in.
     if (saving || readiness !== "ready") return;
     setConfirmRebuild(false);
     setSaving(true);
     try {
-      const plan = buildPlan(
-        liftPlanInput({
+      // A lift the save builds with no history starts from the person's
+      // last session of it (owner, 29 November 2026).
+      const lastSets = await fetchLastSets(profile.uid);
+      const plan = buildPlan({
+        ...liftPlanInput({
           profile,
           programState,
           saved,
@@ -603,8 +652,11 @@ export default function ProgrammeSettings({
           },
           recentLayoff,
           recentRuns,
-        })
-      );
+          ...(lastSets ? { lastSets } : {}),
+        }),
+        // Eng1 call 6: the person's answer to the supporting-sets offer.
+        ...(updateSets && levelSets ? { updateSupportingSets: true } : {}),
+      });
 
       // LIFT-EV-06: the user chose "update my sessions" — apply the block
       // transform to the preserved workouts before they travel. buildPlan's
@@ -792,15 +844,20 @@ export default function ProgrammeSettings({
               {confirmReset
                 ? "This rebuilds your programme from scratch with your current settings. You start again at Week 1 and past week summaries clear. Your logged workouts and runs stay in Progress."
                 : focusChangedSameFrequency
-                  ? `New focus: ${labelFor(FOCUS_OPTIONS, primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps — weights adjust down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : "your exercises, sets, history and week number stay"}. Or keep your current sessions and change the focus only.`
-                  : programmePreservationNote({
-                      liftDaysChanged,
-                      weekNumber: programState?.weekNumber,
-                      levelChanged: experience !== saved.experience,
-                      ...(sessionMinutesChanged
-                        ? { sessionMinutesTo: sessionMinutes }
-                        : {}),
-                    })}
+                  ? `New focus: ${goalLabel(primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps. Weights come down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : levelSets ? "your exercises, history and week number stay" : "your exercises, sets, history and week number stay"}.${levelSets ? levelSetsWithFocusNote(levelSets) : ""} Or keep your current sessions and change the focus only.`
+                  : levelSets
+                    ? levelSetsOfferNote({
+                        ...levelSets,
+                        weekNumber: programState?.weekNumber,
+                      })
+                    : programmePreservationNote({
+                        liftDaysChanged,
+                        weekNumber: programState?.weekNumber,
+                        levelChanged: experience !== saved.experience,
+                        ...(sessionMinutesChanged
+                          ? { sessionMinutesTo: sessionMinutes }
+                          : {}),
+                      })}
             </p>
           </div>
         </div>
@@ -839,7 +896,7 @@ export default function ProgrammeSettings({
               variant="neutral"
               fullWidth
               {...commitWaits("Save and update sessions")}
-              onClick={() => void applyRebuild(true)}
+              onClick={() => void applyRebuild(true, true)}
             >
               Save and update sessions
             </Button>
@@ -850,6 +907,30 @@ export default function ProgrammeSettings({
               onClick={() => void applyRebuild(false)}
             >
               Save, keep current sessions
+            </Button>
+            <Button variant="ghost" fullWidth onClick={closeConfirm}>
+              Cancel
+            </Button>
+          </div>
+        ) : !confirmReset && levelSets ? (
+          /* Eng1 call 6: moving up a level, the supporting lifts' sets,
+               asked once in this save. Two explicit saves. */
+          <div className="space-y-2 pt-1">
+            <Button
+              variant="neutral"
+              fullWidth
+              {...commitWaits("Save and update sets")}
+              onClick={() => void applyRebuild(false, true)}
+            >
+              Save and update sets
+            </Button>
+            <Button
+              variant="secondary"
+              fullWidth
+              {...commitWaits("Save, keep sets")}
+              onClick={() => void applyRebuild(false, false)}
+            >
+              Save, keep sets
             </Button>
             <Button variant="ghost" fullWidth onClick={closeConfirm}>
               Cancel
@@ -886,7 +967,7 @@ export default function ProgrammeSettings({
           three groups take no title above them (`ProgrammeSettingsGroup`).
           Group 1: the goal. */}
       <ProgrammeSettingsGroup>
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Training focus</GroupHeading>
           {activeBlockFocus ? (
             /* Blk2: a block OWNS the focus while it runs, so this becomes a
@@ -901,28 +982,23 @@ export default function ProgrammeSettings({
                   {focusLabel(activeBlockFocus)}
                 </span>
                 <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                  Set by your training block — change it there.
+                  Set by your training block.
                 </span>
               </span>
             </div>
           ) : (
-            <div className="space-y-2">
-              {FOCUS_OPTIONS.map((opt, i) => (
-                <SettingsOptionCard
-                  key={opt.id}
-                  selected={primaryGoal === opt.id}
-                  onSelect={() => setPrimaryGoal(opt.id)}
-                  index={i}
-                  icon={opt.icon}
-                  label={opt.label}
-                  desc={opt.desc}
-                />
-              ))}
-            </div>
+            <PhotoChoiceCards<PrimaryGoal>
+              ariaLabel="Training focus"
+              tall
+              tone="neutral"
+              options={FOCUS_OPTIONS}
+              value={primaryGoal}
+              onChange={setPrimaryGoal}
+            />
           )}
         </div>
 
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Experience</GroupHeading>
           <div className="space-y-2">
             {EXPERIENCE_OPTIONS.map((opt, i) => (
@@ -942,7 +1018,7 @@ export default function ProgrammeSettings({
 
       {/* Group 2: the week. */}
       <ProgrammeSettingsGroup>
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Lift days per week</GroupHeading>
           <SegmentedControl
             ariaLabel="Lift days per week"
@@ -956,7 +1032,7 @@ export default function ProgrammeSettings({
           />
         </div>
 
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Session length</GroupHeading>
           <SegmentedControl
             ariaLabel="Minutes per lift session"
@@ -968,15 +1044,15 @@ export default function ProgrammeSettings({
             onChange={setSessionMinutes}
             className="@container"
           />
-          <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-            Your sessions are built to fit this, warm-ups and rests included.
+          <p className="text-xs leading-snug text-muted-foreground">
+            Warm-ups and rests included.
           </p>
         </div>
 
         {/* Pgm5 (Q1): split is a derived DISPLAY — the coach sets it from your
             weekly training days; the user expresses preference via lift-days +
             the exercise editor, not a split toggle. */}
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Split</GroupHeading>
           <div className="rounded-xl bg-muted px-3 py-2.5 chip-edge">
             <p className="text-sm font-medium text-foreground">
@@ -1059,7 +1135,7 @@ export default function ProgrammeSettings({
 
       {/* Group 3: what the plan works around. */}
       <ProgrammeSettingsGroup>
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Equipment access</GroupHeading>
           <div className="space-y-2">
             {EQUIPMENT_OPTIONS.map((opt, i) => (
@@ -1123,7 +1199,7 @@ export default function ProgrammeSettings({
           )}
         </div>
 
-        <div>
+        <div className="space-y-2">
           <GroupHeading>Injuries</GroupHeading>
           <div className="space-y-2">
             {INJURY_OPTIONS.map((opt, i) => (
@@ -1138,6 +1214,7 @@ export default function ProgrammeSettings({
               />
             ))}
           </div>
+          <ExerciseWarning className="mt-3" />
         </div>
       </ProgrammeSettingsGroup>
 
@@ -1151,8 +1228,7 @@ export default function ProgrammeSettings({
             <div>
               <p className="text-sm text-foreground">Auto progression</p>
               <p className="text-xs text-muted-foreground">
-                Raises the weight or reps when you hit the target reps. Off,
-                your next session keeps the weight you lifted.
+                Raises the weight or reps when you hit the target reps.
               </p>
             </div>
             <Toggle

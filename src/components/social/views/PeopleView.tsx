@@ -348,7 +348,7 @@ export default function PeopleView({
             )}
           </div>
           {suggestionsPending && suggestedPeople.length === 0 ? (
-            <div className="p-4 rounded-xl bg-card border border-border/50 flex items-center justify-center dark:card-shadow dark:border-transparent">
+            <div className="p-4 rounded-2xl bg-card border border-border/50 flex items-center justify-center dark:card-shadow dark:border-transparent">
               <Spinner
                 size="sm"
                 variant="muted"
@@ -369,7 +369,7 @@ export default function PeopleView({
                   /* Someone already in a space has done what the first
                      line asks; tell them where suggestions come from. */
                   joinedSpaceIds.length > 0
-                    ? "Suggestions come from your spaces and the people you follow. Joining another space brings more."
+                    ? "Suggestions come from your spaces and the people you follow."
                     : "Follow people or join a space to start seeing suggestions."
                 }
                 action={{

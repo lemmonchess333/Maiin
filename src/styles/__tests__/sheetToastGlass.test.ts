@@ -66,7 +66,7 @@ function toastAlpha(selector: string): number {
   const escaped = selector.replace(/[.[\]]/g, "\\$&");
   const m = TOASTS.match(
     new RegExp(
-      `\\n\\s*${escaped} \\{\\s*background: hsl\\(var\\(--card\\) / ([\\d.]+)\\) !important;`
+      `\\n\\s*${escaped} \\{\\s*background: hsl\\(var\\(--frost\\) / ([\\d.]+)\\) !important;`
     )
   );
   if (!m) throw new Error(`no translucent card fill on ${selector}`);
@@ -87,8 +87,8 @@ describe("a toast is glass that reads with no blur at all", () => {
     // the page loaded, which a toast always is: the fill alone must read.
     const light = toastAlpha("[data-sonner-toast]");
     const dark = toastAlpha(".dark [data-sonner-toast]");
-    const lightOnBlack = over(hslToken("light", "card"), light, BLACK);
-    const darkOnWhite = over(hslToken("dark", "card"), dark, WHITE);
+    const lightOnBlack = over(hslToken("light", "frost"), light, BLACK);
+    const darkOnWhite = over(hslToken("dark", "frost"), dark, WHITE);
     expect(
       contrast(hslToken("light", "muted-foreground"), lightOnBlack)
     ).toBeGreaterThanOrEqual(4.5);
@@ -97,17 +97,21 @@ describe("a toast is glass that reads with no blur at all", () => {
     ).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("records why the fills are not lower: 90% and 85% miss AA", () => {
+  it("records why the fills are not lower: 90% on light and 75% on dark miss AA", () => {
     expect(
       contrast(
         hslToken("light", "muted-foreground"),
-        over(hslToken("light", "card"), 0.9, BLACK)
+        over(hslToken("light", "frost"), 0.9, BLACK)
       )
     ).toBeLessThan(4.5);
+    /* Dark was 85% (4.42:1) until the dark grey rose to 73% on 28
+       November 2026; the grey now holds AA down to 80%. The dark fill
+       stays at 90%, the workout's docked cards' fill, where the rest ring
+       sits on its 3:1 floor at 88% (components.css). */
     expect(
       contrast(
         hslToken("dark", "muted-foreground"),
-        over(hslToken("dark", "card"), 0.85, WHITE)
+        over(hslToken("dark", "frost"), 0.75, WHITE)
       )
     ).toBeLessThan(4.5);
   });
@@ -120,7 +124,7 @@ describe("a toast is glass that reads with no blur at all", () => {
 
   it("goes solid where the blur cannot be drawn and under Reduce Transparency", () => {
     const solid =
-      /\[data-sonner-toast\],\s*\.dark \[data-sonner-toast\] \{\s*background: hsl\(var\(--card\)\) !important;/;
+      /\[data-sonner-toast\],\s*\.dark \[data-sonner-toast\] \{\s*background: hsl\(var\(--frost\)\) !important;/;
     expect(TOASTS).toMatch(
       new RegExp(
         String.raw`@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{\s*` +
@@ -136,7 +140,7 @@ describe("a toast is glass that reads with no blur at all", () => {
     // WebKit has no prefers-reduced-transparency (WebKit bug 175497); on
     // iPhone the app sets this attribute from the phone's own setting.
     expect(TOASTS).toMatch(
-      /:root\[data-reduced-transparency\] \[data-sonner-toast\] \{\s*background: hsl\(var\(--card\)\) !important;\s*-webkit-backdrop-filter: none !important;\s*backdrop-filter: none !important;/
+      /:root\[data-reduced-transparency\] \[data-sonner-toast\] \{\s*background: hsl\(var\(--frost\)\) !important;\s*-webkit-backdrop-filter: none !important;\s*backdrop-filter: none !important;/
     );
   });
 });
@@ -197,7 +201,14 @@ describe("a sheet's grab handle can be seen", () => {
         handleAlpha(),
         sheet
       );
-      const old = contrast(hslToken(theme, "border"), sheet);
+      // The border grey the handle was drawn in until 18 November 2026:
+      // on dark the DS3 #29292E, before cards were raised again and the
+      // border rose with them (29 November 2026).
+      const oldBorder: Rgb =
+        theme === "light"
+          ? hslToken(theme, "border")
+          : ([41, 41, 46].map((c) => c / 255) as Rgb);
+      const old = contrast(oldBorder, sheet);
       expect(old).toBeLessThan(1.4);
       expect(contrast(handle, sheet)).toBeGreaterThanOrEqual(1.8);
     }

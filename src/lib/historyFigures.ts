@@ -525,15 +525,13 @@ function recordRows<R extends RecordRun>(
       ? rankedEfforts(topThreeFrom, effort.meters)
           .filter((ranked) => ranked.run !== effort.run)
           .slice(0, 2)
-          .map(
-            (ranked, index): RunnerUpRow => ({
-              place: index === 0 ? 2 : 3,
-              label: EFFORT_NAMES[effort.meters] ?? "",
-              value: finishTimeLabel(ranked.seconds),
-              date: day(ranked.run),
-              runId: ranked.run.id,
-            })
-          )
+          .map((ranked, index): RunnerUpRow => ({
+            place: index === 0 ? 2 : 3,
+            label: EFFORT_NAMES[effort.meters] ?? "",
+            value: finishTimeLabel(ranked.seconds),
+            date: day(ranked.run),
+            runId: ranked.run.id,
+          }))
       : [];
     if (runnersUp.length > 0) rows[rows.length - 1].runnersUp = runnersUp;
   }

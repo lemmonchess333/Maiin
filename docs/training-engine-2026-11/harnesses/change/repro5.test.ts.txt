@@ -1,0 +1,33 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { HALF_ON_3_DAYS, SUB_330, HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { day, runsLine, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+import { runSave } from "./runSave";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const at = (snaps: Snap[], date: string) => snaps.find((s) => s.date === date)!;
+it("a new goal the day after a race", () => {
+  for (const [persona, weeks, label] of [[HALF_ON_3_DAYS, 20, "half"], [SUB_330, 23, "marathon"], [HYBRID_3_4_TRIM, 22, "hybrid half"]] as const) {
+    const snaps = capture(persona, weeks, "2026-03-09");
+    const race = snaps[0].profile.raceGoal!.targetDate;
+    for (const off of [1, 3]) {
+      const s = at(snaps, day(race, off));
+      const recent = datedRuns((s.runs as never[]).slice(0, 20) as never);
+      const last = (s.runs as unknown as { date: string; distanceMeters?: number; distanceKm?: number }[])[0];
+      P(`\n${label}: race ${race}; today ${s.date} (race +${off}). last saved run ${JSON.stringify({ date: last?.date, km: (last as { distanceKm?: number })?.distanceKm ?? ((last as { distanceMeters?: number })?.distanceMeters ?? 0) / 1000 })}\n   plan phase=${s.state.runPlan?.phase} recovery runs: ${runsLine(s.state)}`);
+      for (const [what, d] of [
+        ["a 10K in 8 weeks", { runMode: "race_prep", raceDistance: "10k", raceTargetDate: day(s.date, 56) }],
+        ["a marathon in 20 weeks", { runMode: "race_prep", raceDistance: "marathon", raceTargetDate: day(s.date, 140) }],
+        ["Keep fit (no race date)", { runMode: "rolling", rollingGoal: "keep_fit" }],
+        ["Build to 10K (no race date)", { runMode: "rolling", rollingGoal: "build_10k" }],
+      ] as const) {
+        const p: Person = personFrom(s, what);
+        runSave(p, { ...(d as object), recentRuns: recent } as never, what);
+        P(`   -> Run plan saved with ${what}: plan phase=${p.state.runPlan?.phase ?? "none"}; this week: ${runsLine(p.state)}`);
+      }
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro5.out", out.join("\n"));
+}, 600000);

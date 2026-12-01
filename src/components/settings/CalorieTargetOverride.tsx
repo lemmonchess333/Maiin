@@ -55,7 +55,7 @@ export default function CalorieTargetOverride({
         <span className="font-mono tabular-nums">
           {formatCalories(calculatedTarget)}
         </span>{" "}
-        {CALORIE_UNIT}. Changes save when you leave this field.
+        {CALORIE_UNIT}.
       </p>
       <input
         id="tdee-custom-target"
@@ -88,16 +88,16 @@ export default function CalorieTargetOverride({
         value > 0 &&
         value < MIN_TARGET_CALORIES && (
           <p
-            className="text-caption leading-snug mt-2"
+            className="text-micro leading-snug mt-2"
             style={{ color: "hsl(var(--warning-strong))" }}
           >
             Below the{" "}
             <span className="font-mono tabular-nums">
               {formatCalories(MIN_TARGET_CALORIES)}
             </span>{" "}
-            {CALORIE_UNIT} floor Tropos uses everywhere else. Your plan will
-            keep this figure — very low targets make protein and essential fat
-            hard to fit.
+            {CALORIE_UNIT} floor Tropos uses everywhere else. Your plan keeps
+            this figure. Very low targets make protein and essential fat hard to
+            fit.
           </p>
         )}
     </div>

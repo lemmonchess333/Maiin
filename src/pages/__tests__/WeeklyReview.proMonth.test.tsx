@@ -61,6 +61,8 @@ const WEEK = {
     runs: null,
     prsHit: null,
     best: null,
+    days: [],
+    moreThanWeekBefore: null,
   },
   nutrition: null,
   body: null,

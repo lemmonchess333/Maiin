@@ -57,7 +57,7 @@ function rule(selector: string): string {
 
 function fillAlpha(selector: string): number {
   const m = rule(selector).match(
-    /background-color:\s*hsl\(var\(--card\) \/ ([\d.]+)\);/
+    /background-color:\s*hsl\(var\(--frost\) \/ ([\d.]+)\);/
   );
   if (!m) throw new Error(`no translucent card fill on ${selector}`);
   return Number(m[1]);
@@ -82,12 +82,12 @@ describe("the docked cards' glass", () => {
     // the page loaded, which both cards always are. The worst backdrop is
     // the opposite theme's extreme.
     const light = over(
-      hslToken("light", "card"),
+      hslToken("light", "frost"),
       fillAlpha(".dock-glass"),
       BLACK
     );
     const dark = over(
-      hslToken("dark", "card"),
+      hslToken("dark", "frost"),
       fillAlpha(".dark .dock-glass"),
       WHITE
     );
@@ -118,7 +118,7 @@ describe("the docked cards' glass", () => {
   });
 
   it("leaves a margin over the floors: the lighter fills put the pill and the ring on them", () => {
-    const thin = over(hslToken("light", "card"), 0.92, BLACK);
+    const thin = over(hslToken("light", "frost"), 0.92, BLACK);
     const pill = over(hslToken("light", "achievement"), 0.15, thin);
     expect(
       contrast(hslToken("light", "achievement-strong"), pill)
@@ -129,15 +129,15 @@ describe("the docked cards' glass", () => {
 
   it("goes solid where the blur cannot be drawn and under Reduce Transparency", () => {
     expect(COMPONENTS).toMatch(
-      /@supports not \(\s*\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\s*\) \{\s*\.dock-glass,\s*\.dark \.dock-glass \{\s*background-color: hsl\(var\(--card\)\);/
+      /@supports not \(\s*\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\s*\) \{\s*\.dock-glass,\s*\.dark \.dock-glass \{\s*background-color: hsl\(var\(--frost\)\);/
     );
     expect(COMPONENTS).toMatch(
-      /@media \(prefers-reduced-transparency: reduce\) \{\s*\.dock-glass,\s*\.dark \.dock-glass \{\s*background-color: hsl\(var\(--card\)\);\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/
+      /@media \(prefers-reduced-transparency: reduce\) \{\s*\.dock-glass,\s*\.dark \.dock-glass \{\s*background-color: hsl\(var\(--frost\)\);\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/
     );
     // WebKit has no prefers-reduced-transparency (WebKit bug 175497); on
     // iPhone the app sets this attribute from the phone's own setting.
     const marked = rule(":root[data-reduced-transparency] .dock-glass");
-    expect(marked).toMatch(/background-color:\s*hsl\(var\(--card\)\);/);
+    expect(marked).toMatch(/background-color:\s*hsl\(var\(--frost\)\);/);
     expect(marked).toMatch(/-webkit-backdrop-filter:\s*none;/);
   });
 });

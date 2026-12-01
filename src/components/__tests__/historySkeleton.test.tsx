@@ -35,10 +35,10 @@ const PAGE_BLOCKS: Record<string, string> = {
   title: 'title="Progress"',
   tabs: "<FilterPills",
   performance: "<PerformanceSection",
-  /* The overview's range, under Performance. A page draws its own, beside
-     the way back, higher in the file and indented deeper, which is what
-     tells the two apart: both now name the Pro ranges (Q84). */
-  range: "<TimeRangePills\n                selected={timeRange}",
+  /* The overview's range heads its "This period" section, under
+     Performance (owner, 28 November 2026). A page draws its own pill,
+     beside the way back, higher in the file. */
+  range: '<section aria-label="This period"',
   "period-summary": "<PeriodSummaryCard",
 };
 
@@ -65,6 +65,17 @@ describe("HistorySkeleton", () => {
     expect(skeletonOrder).toEqual(pageOrder);
   });
 
+  it("draws This period's heading, range and card together, as the page does", () => {
+    const { container } = render(<HistorySkeleton />);
+    const period = container.querySelector('[data-skeleton-for="range"]')!;
+    // The heading's line, the range's track and the card, in that order.
+    expect(period.children).toHaveLength(3);
+    expect(
+      period.querySelector('[data-skeleton-for="period-summary"]')
+    ).not.toBeNull();
+    expect(period.className).toContain("space-y-3");
+  });
+
   it("uses the cards' own placeholders, so the page and its loading states share them", () => {
     const { container } = render(<HistorySkeleton />);
     expect(
@@ -80,11 +91,18 @@ describe("HistorySkeleton", () => {
   });
 
   it("holds the range card's place with its placeholder while the range loads", () => {
-    const loading = history.indexOf('view === "overview" && dataLoading && (');
+    /* Inside "This period", whose own condition is the overview's. */
+    const period = history.indexOf('<section aria-label="This period"');
+    expect(period, "History's This period section moved").toBeGreaterThan(-1);
+    const loading = history.indexOf(
+      'filter === "analytics" && dataLoading && (',
+      period
+    );
     expect(loading, "History's overview loading branch moved").toBeGreaterThan(
       -1
     );
     const branch = history.slice(loading, history.indexOf(")}", loading));
     expect(branch).toContain("<PeriodSummarySkeleton />");
+    expect(loading).toBeLessThan(history.indexOf("</section>", period));
   });
 });

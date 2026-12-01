@@ -43,6 +43,150 @@
   }
 }
 
+/* ─── A WEEK'S SEGMENT FILLS IN (a lift's finish, `WeekSegment`) ──
+   The session just saved fills its day's track from the left, once.
+   Transform only (§14h), and no glow (DS11 call 3). Only when motion is
+   welcome: under Reduce Motion the segment is drawn filled (the reset
+   below shortens a duration but keeps a delay, so the fill would sit
+   empty for its delay first). */
+@keyframes ds-segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-segment-fill {
+    transform-origin: left;
+    animation: ds-segment-fill 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+  }
+}
+
+/* ─── DAY ONE ON PROGRESS (ProgressDayOne) ────────────────────
+   Progress before the first session draws three of its own cards,
+   empty and tilted back, on the flat page with no light behind them
+   (owner, 29 November 2026, the "Progress on day one" mock; DS11 call 3
+   keeps the mock's purple light out). Each card lands
+   380 ms after the last and what it holds moves once it has landed: the
+   bars fill from their start, the weeks rise from their baseline, the
+   line draws from its left. Transform, opacity and a stroke's dash
+   offset only (§14h), and only when motion is welcome: under Reduce
+   Motion the picture stands as drawn, its delays included, which the
+   reset below would leave holding the first frame. */
+.dayone-tilt {
+  transform: perspective(900px) rotateX(14deg) rotateY(14deg) rotateZ(-6deg);
+}
+.dayone-rise {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.dayone-grow {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+}
+.dayone-draw {
+  stroke-dasharray: 1;
+}
+@keyframes dayone-land {
+  from {
+    opacity: 0;
+    transform: translate(26px, 34px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dayone-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes dayone-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes dayone-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dayone-land {
+    animation: dayone-land 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dayone-rise {
+    animation: dayone-rise 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dayone-grow {
+    animation: dayone-grow 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dayone-draw {
+    animation: dayone-draw 700ms ease-out both;
+  }
+}
+
+/* ─── A FINISHED RUN'S ROUTE DRAWS IN (RunMap `drawIn`) ────────
+   One dash uncovers the route from start to end over a second, at an
+   even speed along it, as the run went (linear: a progress, not an
+   entrance); its start is the path's own dash offset, set inline to the
+   route's length. Each lap's marker then pops in as the line reaches it,
+   its delay set inline: transform and opacity, from 0.9 not 0 (§14h).
+   Only when motion is welcome; RunMap draws no SVG at all under Reduce
+   Motion, and the route and its markers are simply there. */
+@keyframes ds-route-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ds-route-marker {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-route-draw {
+    animation: ds-route-draw 1s linear both;
+  }
+  .ds-route-marker {
+    animation: ds-route-marker 0.2s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
+/* ─── A FINISHED PLAN'S WEEKS FILL IN (PlanWeeksBar) ───────────
+   Each week's segment fills from the left as the plan's reward opens,
+   one after another, the delay set inline: transform only (§14h), from
+   nothing, as a progress bar fills. Only when motion is welcome; under
+   Reduce Motion every week is simply filled. */
+@keyframes ds-plan-week-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-plan-week-fill {
+    animation: ds-plan-week-fill 0.26s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
 /* ─── SKELETON (LoadingSkeleton's `Skeleton`) ─────────────────
    A breathing opacity and a sweep across the theme-flipped
    `--skeleton-shimmer` gradient the component sets inline. Only when
@@ -66,6 +210,55 @@
     animation:
       ds-skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite,
       shimmer 1.5s linear infinite;
+  }
+}
+
+/* ─── THE RECAP'S BARS RISE (the weekly recap's week, `RecapWeek`) ──
+   Each day's bars grow up from the card's floor once as the slide opens,
+   a day after the one before (the delay is set on the bar). Transform
+   only (§14h), and only when motion is welcome: under Reduce Motion the
+   reset below would keep each bar's delay, so they would sit at nothing
+   for it first. */
+@keyframes ds-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-bar-rise {
+    transform-origin: bottom;
+    animation: ds-bar-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+/* ─── PLAN SHAPE (PlanShapeBars: Train's strip, Your plan's chart) ──
+   The plan's weeks rise once as they arrive, left to right, with the
+   recap's rise (`ds-bar-rise`, above): each week's bar grows from its
+   foot, transform only (§14h), its delay in `--rise-delay`; then this
+   week's dot and race week's flag fade in. The owner asked for the rise
+   (29 November 2026), so it runs on arrival, where content arriving by
+   mount otherwise just shows (§8). Only when motion is wanted: under
+   Reduce Motion the bars are simply there. */
+@keyframes ds-plan-mark-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-plan-bar {
+    transform-origin: bottom;
+    animation: ds-bar-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: var(--rise-delay, 0ms);
+  }
+  .ds-plan-mark {
+    animation: ds-plan-mark-in 320ms ease-out both;
+    animation-delay: var(--rise-delay, 0ms);
   }
 }
 

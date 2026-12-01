@@ -19,7 +19,7 @@ import {
 } from "@/lib/runSessionExplainer";
 import { Suspense, useState } from "react";
 import { THEME } from "@/lib/theme";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import {
   Dumbbell,
@@ -318,6 +318,11 @@ export default function DayPeekCard({
     movedFrom: planLift?.movedFrom ?? null,
   };
   const slidOut = day && !planLift ? day.slidOut : [];
+  /* A day before today says what happened, not how to do it (owner's
+     recording, 29 November 2026): its run's dose, feel and "Why this run"
+     and its lift's reason are for a session ahead, and a session it held
+     that was not done says "Not done", as Your plan does. */
+  const pastDay = dateKey < todayKey;
   const skippedHere = day?.skippedHere ?? [];
   const restsForRace = !!day && day.rest === "race";
   const dayLabel = formatShortWeekdayDayMonth(parseLocalDate(dateKey));
@@ -466,7 +471,7 @@ export default function DayPeekCard({
   const overflowCount = Math.max(0, extras.length - EXTRAS_VISIBLE_CAP);
   const hasExtras = extras.length > 0;
   return (
-    <motion.div
+    <m.div
       initial={motionSafe({ opacity: 0, height: 0 })}
       animate={{ opacity: 1, height: "auto" }}
       exit={motionSafe({ opacity: 0, height: 0 })}
@@ -494,7 +499,7 @@ export default function DayPeekCard({
           aria-hidden="true"
           className="mx-auto size-2.5 rotate-45 rounded-[2px] bg-card -mb-1.5"
         />
-        <div className="relative rounded-xl bg-card px-3 py-3 space-y-2 card-shadow">
+        <div className="relative rounded-xl bg-card px-3 py-3 space-y-2 surface-flat">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-foreground">
@@ -615,7 +620,7 @@ export default function DayPeekCard({
                 <LiftNoteRow
                   key={`gone-${gone.lift.index ?? gone.to}`}
                   name={liftName(programState, gone.lift)}
-                  note={whereItWent(gone, todayKey)}
+                  note={whereItWent(gone, todayKey, pastDay)}
                 />
               ))}
               {/* A lift skipped from this day, today or later: it stays
@@ -631,7 +636,7 @@ export default function DayPeekCard({
               {/* The planned lift's reason, as the run row below carries
                   "Why this run". Outside the row: it can be a button, and
                   a disclosure cannot sit inside one. */}
-              {plannedLiftName && !multiSession && (
+              {plannedLiftName && !multiSession && !pastDay && (
                 <LiftPurpose
                   programme={programState}
                   day={dayLift.workout}
@@ -707,11 +712,13 @@ export default function DayPeekCard({
                         {" "}
                         · race day passed
                       </span>
+                    ) : pastDay ? (
+                      <span className="text-muted-foreground"> · Not done</span>
                     ) : null}
                   </span>
                 </div>
               )}
-              {runTemplate && (
+              {runTemplate && !pastDay && (
                 <div className="pl-5 space-y-1">
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     <span className="font-mono tabular-nums">
@@ -760,7 +767,7 @@ export default function DayPeekCard({
                 <button
                   type="button"
                   onClick={() => setExtrasSheetOpen(true)}
-                  aria-label={`${overflowCount} more extra ${overflowCount === 1 ? "run" : "runs"} logged for this date — open all`}
+                  aria-label={`${overflowCount} more extra ${overflowCount === 1 ? "run" : "runs"} logged for this date, open all`}
                   className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97]"
                 >
                   <Footprints className="size-3.5 shrink-0 opacity-50 text-running" />
@@ -815,7 +822,7 @@ export default function DayPeekCard({
           extras={extras}
         />
       </Suspense>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -831,12 +838,19 @@ function liftName(programState: ProgramState | null, lift: LayoutLift): string {
 }
 
 /** Where a passed lift day's lift went: to a later day, still to do this
- *  week, or skipped. */
-function whereItWent(gone: SlidOut, todayKey: string): string {
+ *  week, or skipped. On a day before today a lift still to do was not
+ *  done there, and says so as Your plan does: "Not done". */
+function whereItWent(
+  gone: SlidOut,
+  todayKey: string,
+  pastDay: boolean
+): string {
   return gone.to === "skipped"
     ? "skipped"
     : gone.to === "still-to-do"
-      ? "still to do"
+      ? pastDay
+        ? "Not done"
+        : "still to do"
       : gone.to === todayKey
         ? "moved to today"
         : `moved to ${formatWeekday(parseLocalDate(gone.to))}`;

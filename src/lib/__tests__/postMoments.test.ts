@@ -444,6 +444,48 @@ describe("liftPostMoments and runPostMoments", () => {
     ).toEqual([{ kind: "streak", days: 30 }]);
     expect(runPostMoments({ distance: 21300 }, undefined)).toEqual([]);
   });
+
+  it("a run that finished its race plan's week says so, ranked as a lift's week is, last", () => {
+    const plan = { week: 3, weeks: 10, ends: false, weekDone: true };
+    expect(
+      runPostMoments({ distance: 5000 }, { history: history({}), plan })
+    ).toEqual([{ kind: "planWeek", week: 3, weeks: 10 }]);
+    // Under a best, the quietest.
+    expect(
+      runPostMoments(
+        { distance: 5000, bestEfforts: [{ distance: 5000, time: 1490 }] },
+        {
+          history: history({ fastestSeconds: { 5000: 1500 } }),
+          plan,
+        }
+      )
+    ).toEqual([
+      { kind: "fastestEffort", meters: 5000, seconds: 1490 },
+      { kind: "planWeek", week: 3, weeks: 10 },
+    ]);
+    // A run that finished the plan says the plan complete, in its last
+    // week's place, ahead of everything else.
+    expect(
+      runPostMoments(
+        { distance: 5000, bestEfforts: [{ distance: 5000, time: 1490 }] },
+        {
+          history: history({ fastestSeconds: { 5000: 1500 } }),
+          plan: { ...plan, week: 10 },
+          planFinished: true,
+        }
+      )
+    ).toEqual([
+      { kind: "planComplete" },
+      { kind: "fastestEffort", meters: 5000, seconds: 1490 },
+    ]);
+    // A run that left the week's plan unfinished says nothing of it.
+    expect(
+      runPostMoments(
+        { distance: 5000 },
+        { history: history({}), plan: { ...plan, weekDone: false } }
+      )
+    ).toEqual([]);
+  });
 });
 
 describe("postMomentsOf", () => {

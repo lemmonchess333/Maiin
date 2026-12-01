@@ -85,7 +85,7 @@ export default function WeekPreview({
       : null;
   return (
     <section
-      className="rounded-2xl bg-card card-shadow p-4 space-y-3"
+      className="rounded-2xl bg-card surface-flat p-4 space-y-3"
       aria-label={draft ? "Draft week" : "Your week shape"}
     >
       <div>
@@ -97,11 +97,19 @@ export default function WeekPreview({
             "Free running"
           ) : (
             <>
-              <span className="font-mono tabular-nums">{lifts}</span> lifts
+              {/* A week of runs alone says its runs, not "0 lifts" (the
+                  plan reveal shows this card to a runner, DS12). */}
+              {(lifts > 0 || runs === 0) && (
+                <>
+                  <span className="font-mono tabular-nums">{lifts}</span>{" "}
+                  {lifts === 1 ? "lift" : "lifts"}
+                </>
+              )}
               {runs > 0 && (
                 <>
-                  {" "}
-                  · <span className="font-mono tabular-nums">{runs}</span> runs
+                  {lifts > 0 && " · "}
+                  <span className="font-mono tabular-nums">{runs}</span>{" "}
+                  {runs === 1 ? "run" : "runs"}
                 </>
               )}
               {freeRunning && " · free running"}
@@ -126,7 +134,7 @@ export default function WeekPreview({
             aria-label={`${DAY_LABELS[day]}: ${openWeek ? "open day" : type === "both" ? "lift and run" : type}`}
             onClick={() => setSelected(selected === day ? null : day)}
             className={cn(
-              "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-caption",
+              "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-micro",
               selected === day && "bg-muted ring-1 ring-primary"
             )}
           >

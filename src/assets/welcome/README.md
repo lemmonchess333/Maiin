@@ -26,6 +26,19 @@ DS9 in the plan file.
   screen sits under the headline and buttons, so the weight has to be up
   high: overhead, a pull-up bar, a curl. A deadlift or a kettlebell at the
   feet reads as a portrait.
+- **The five are one set (owner, 2026-11-30).** They fade into each other,
+  so they share one grade: muted, warm-grey to gym-dark, saturation within
+  about 0.20 to 0.40 (mean HSV saturation of the frame) and almost none of
+  the frame vivid. Colour comes from the clothes, never from a vivid
+  background. The welcomes of WHOOP, Tonal, Future, Equinox+, On, Tempo and
+  Nike on Mobbin all hold one muted look this way, and all carry a white
+  logo on the photograph. A runner against a saturated blue sky (0.65, 77 %
+  vivid) read as another campaign beside the other four and was replaced.
+  Vary the sport, the person, the pose and the light, not the palette.
+- **The top holds the lockup.** The white lockup sits at the top left, so
+  that corner is better mid-toned or dark than a plain pale wall or sky;
+  measure it (white against the pixels just around the letters, at least
+  3:1) before choosing a photograph with a pale top.
 - **No marks.** Check every file at 3× brightness and at native size on the
   shoes, plates, straps and background. A weight printed on a plate is a
   number, not a mark. Record what was found in the manifest, even when
@@ -39,12 +52,19 @@ DS9 in the plan file.
 
 ## Files
 
-[`sources-2026-11-12.json`](./sources-2026-11-12.json) records all five.
+[`sources-2026-11-12.json`](./sources-2026-11-12.json) records the first
+five and [`sources-2026-11-30.json`](./sources-2026-11-30.json) the two that
+replaced the pull-up and the runner against the sky (owner, 2026-11-30).
 
-| Asset                    | Photographer    | Subject                                   |
-| ------------------------ | --------------- | ----------------------------------------- |
-| `welcome-1-sprint.webp`  | ohlamour studio | A woman sprinting in a grey studio        |
-| `welcome-2-squat.webp`   | Getty Images    | A man at the bottom of an overhead squat  |
-| `welcome-3-crew.webp`    | A. C.           | Three women running together, laughing    |
-| `welcome-4-pull-up.webp` | Getty Images    | A woman holding the top of a pull-up      |
-| `welcome-5-runner.webp`  | Natalia Blauth  | A runner in an orange tee against the sky |
+| Asset                      | Photographer    | Subject                                     |
+| -------------------------- | --------------- | ------------------------------------------- |
+| `welcome-1-sprint.webp`    | ohlamour studio | A woman sprinting in a grey studio          |
+| `welcome-2-squat.webp`     | Getty Images    | A man at the bottom of an overhead squat    |
+| `welcome-3-crew.webp`      | A. C.           | Three women running together, laughing      |
+| `welcome-4-overhead.webp`  | Getty Images    | A woman holding a barbell overhead, smiling |
+| `welcome-5-underpass.webp` | Getty Images    | A man running under concrete beams          |
+
+`welcome-4-pull-up.webp` is no longer on the welcome; the website's About
+page still shows it, and `welcome-3-crew.webp` is also the website's Social
+page and its link previews (`scripts/website/renderOgImages.ts`). The runner
+against the sky (`welcome-5-runner.webp`) was removed.

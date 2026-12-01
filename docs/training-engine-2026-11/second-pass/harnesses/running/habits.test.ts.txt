@@ -1,0 +1,62 @@
+/**
+ * Runners who never run what the plan says: always longer, always shorter,
+ * always faster (easy runs at marathon effort). How does the plan respond?
+ * The runner model is patched in this file only, by wrapping its `run`.
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { VirtualRunner, type RunSegment } from "@/test/sim/runner";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+type Habit = "asked" | "longer" | "shorter" | "faster" | "shortLong";
+let habit: Habit = "asked";
+const original = VirtualRunner.prototype.run;
+VirtualRunner.prototype.run = function (segments: readonly RunSegment[], options?: { afterHeavyLegs?: boolean }) {
+  let segs = segments;
+  const scale = (f: number) => segs.map((s) => ({ ...s, ...(s.minutes ? { minutes: s.minutes * f } : {}), ...(s.km ? { km: s.km * f } : {}) }));
+  if (habit === "longer") segs = scale(1.3);
+  if (habit === "shorter") segs = scale(0.75);
+  if (habit === "shortLong") {
+    const total = segs.reduce((n, s) => n + (s.km ?? 0), 0);
+    if (total >= 6) segs = scale(0.8);
+  }
+  if (habit === "faster") segs = segs.map((s) => (s.intensity === "easy" ? { ...s, intensity: "marathon" as const, pace: undefined } : s));
+  return original.call(this, segs, options);
+};
+
+it("habits", () => {
+  const out: string[] = [];
+  const RUNNERS = [
+    { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+    { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+  ] as const;
+  for (const r of RUNNERS)
+    for (const goal of ["race-half", "race-marathon", "build_10k"] as const)
+      for (const h of ["asked", "longer", "shorter", "shortLong", "faster"] as const) {
+        habit = h;
+        const answers = goal.startsWith("race-") ? { runMode: "race_prep", raceDistance: goal.slice(5), raceTargetDate: at(18, 6) } : { runMode: "freeform", rollingGoal: goal };
+        const persona = {
+          name: `hab-${r.key}-${goal}-${h}`, start: at(0, 0),
+          answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, weeklyRunDays: 4, experience: "beginner", ...answers } as never,
+          nutrition: "maintain", ...NO_LIFTING,
+          running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1, benchmark: undefined },
+        } as unknown as LiftPersona;
+        const season = simulateLiftSeason(persona, { weeks: 19, seed: 7 });
+        const weeks = season.runWeeks.map((w) => `${w.longKm}`).join(",");
+        const counted = season.runWeeks.reduce((n, w) => n + w.counted, 0);
+        const offered = season.runWeeks.reduce((n, w) => n + w.offered, 0);
+        const tones: Record<string, number> = {};
+        for (const run of season.runs) if (run.verdict) tones[run.verdict] = (tones[run.verdict] ?? 0) + 1;
+        const injuries = season.runs.filter((x) => x.done.injury).length;
+        const spikes = season.runs.filter((x) => x.longestBefore > 0 && x.done.km / x.longestBefore > 1.1).length;
+        const flags = season.events.filter((e) => /fallen behind|fell/.test(e)).length;
+        const race = season.runs.find((x) => x.type === "race");
+        out.push(`${r.key} ${goal} ${h}: long km by week ${weeks} | counted ${counted}/${offered} | verdicts ${JSON.stringify(tones)} | runs>1.1x longest ${spikes} | injuries ${injuries} | fell-behind flags ${flags} | race ${race ? Math.round(race.done.minutes) + "min" : "-"}`);
+      }
+  habit = "asked";
+  console.log(out.join("\n"));
+}, 1_800_000);

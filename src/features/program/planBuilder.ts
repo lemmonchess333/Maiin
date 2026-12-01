@@ -1,4 +1,5 @@
 import type { RunningBaseline } from "@/features/program/runningBaseline";
+import { isOrdinaryWeek, levelSetsUpdate } from "./levelSets";
 import type { LiftUnit } from "@/lib/liftLoad";
 import type { RunTimeLimits } from "./runTimeLimits";
 import {
@@ -66,6 +67,7 @@ import {
   DEFAULT_PROGRAM_SETTINGS,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
+import { lastLoadFor, planLoadFor, type LastSetsMap } from "./carriedLoads";
 import {
   addLocalDays,
   localDateString,
@@ -74,6 +76,7 @@ import {
   wholeWeeksBetween,
 } from "@/lib/dateHelpers";
 import { firstFullWeekKey, weekendHoldsBackToBacks } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import {
   applyDeload,
@@ -149,6 +152,14 @@ export interface PlanBuilderInput {
    * second source of truth for something the profile already owns.
    */
   previousExperience?: string;
+
+  /**
+   * The person's answer to the lift plan editor's offer when the level goes
+   * up (Eng1 call 6, `levelSetsUpdate`): true gives the supporting lifts the
+   * new level's sets, sets only. Absent or false keeps them. Read only on a
+   * save that keeps the week and moves the level up.
+   */
+  updateSupportingSets?: boolean;
 
   /**
    * How long a session the person has, in minutes
@@ -251,6 +262,15 @@ export interface PlanBuilderInput {
   /** Lift18: the lifter's kit is in lb, for a new plan's settings and its
    *  starting loads; a plan the person has keeps the setting it has. */
   loadUnit?: LiftUnit;
+
+  /**
+   * Each exercise's sets in the person's last session of it
+   * (`lastSetsByExercise` over their saved workouts). A lift the plan
+   * builds with no history of its own starts from them before the
+   * profile's guess (owner, 29 November 2026, `lastLoadFor`). Absent for a
+   * caller that has not read the workouts, and empty for a new account.
+   */
+  lastSets?: LastSetsMap;
 
   injuries: string[];
 
@@ -437,6 +457,7 @@ type LiftProgramInput = Pick<
   | "primaryGoal"
   | "experience"
   | "previousExperience"
+  | "updateSupportingSets"
   | "sessionMinutes"
   | "previousSessionMinutes"
   | "bodyweightKg"
@@ -454,9 +475,15 @@ type LiftProgramInput = Pick<
   | "preserveHistory"
   | "rebuildLiftDays"
   | "loadUnit"
+  | "lastSets"
 >;
 
-function buildLiftProgram(input: LiftProgramInput): {
+function buildLiftProgram(
+  input: LiftProgramInput,
+  /** The weekdays of the run plan's real quality runs in the week the
+   *  lifts start (`plannedQualityRunDays`); absent for a week with none. */
+  qualityRunDays?: readonly number[]
+): {
   splitType: SplitType;
   workouts: WorkoutDay[];
   /** The session length the workouts are fitted to; absent for a plan
@@ -471,6 +498,17 @@ function buildLiftProgram(input: LiftProgramInput): {
     liftingWeightUnit:
       input.existingState?.settings?.loadUnit ?? input.loadUnit,
   });
+  // A lift built with no history of its own starts from the weight the
+  // plan it replaces held it at (`planLoadFor`), then from the person's last
+  // session of it (owner, 29 November 2026).
+  const lastSets = input.lastSets;
+  const liftUnit = input.existingState?.settings?.loadUnit ?? input.loadUnit;
+  const fromSets =
+    lastSets || existing?.length
+      ? (exercise: ProgramExercise, reps: number) =>
+          planLoadFor(exercise, reps, existing, liftUnit) ??
+          (lastSets ? lastLoadFor(exercise, reps, lastSets, liftUnit) : null)
+      : undefined;
   const sameDayCount =
     !!existing &&
     existing.length > 0 &&
@@ -510,7 +548,11 @@ function buildLiftProgram(input: LiftProgramInput): {
           },
           // Run27 (19): the day before an ultra's back-to-back run is
           // kept as the day before the long run is.
-          weekendHoldsBackToBacks(input.runMode, input.raceGoal)
+          weekendHoldsBackToBacks(input.runMode, input.raceGoal),
+          // The run plan's own quality days, so the day before one is
+          // weighed as the long run's eve is, at half (Pgm9 STATUS).
+          qualityRunDays,
+          fromSets
         );
 
   // Experience gate (2026-07-28). `generateProgram` gates internally, but that
@@ -671,10 +713,11 @@ function buildLiftProgram(input: LiftProgramInput): {
         input.existingState?.settings?.loadUnit ?? input.loadUnit
       )
     : fitted;
-  // Template-seeded onboarding takes the preserve branch above. Those rows
-  // historically arrived at 0 kg and therefore never passed through
-  // generateProgram's cold-start seeding. Run the idempotent seeder across
-  // the final shape so both generated and preserved plans are calibrated.
+  // The preserve branch above never reaches generateProgram's cold-start
+  // seeding (templates once started plans that way and arrived at 0 kg;
+  // they no longer start plans, `onboardingPlan.ts`). Run the idempotent
+  // seeder across the final shape so both generated and preserved plans
+  // are calibrated.
   // With no bodyweight, a lift with no load starts from the bar (Lift4 (5));
   // the loads a plan already shows stay.
   const workouts = seedStartingLoads(
@@ -691,6 +734,7 @@ function buildLiftProgram(input: LiftProgramInput): {
     {
       unloadedOnly: !loadCtx,
       injuries: input.injuries,
+      ...(fromSets ? { fromSets } : {}),
       // Pgm8 L15, as generateProgram built the week, or this pass would put
       // a lift it started at the bar back under it. The week is fitted, so
       // nothing new is built here. A save that keeps the week builds
@@ -713,11 +757,7 @@ function buildLiftProgram(input: LiftProgramInput): {
   // only, as Lift7's rollover re-fit: a lighter week, a race week or a
   // return's first week holds fewer sets than the plan's own already.
   const kept = input.existingState;
-  const ordinaryWeek =
-    kept !== undefined &&
-    kept.currentPhase !== "deload" &&
-    kept.raceWeek === undefined &&
-    (kept.easingBack?.weeksLeft ?? 0) <= 0;
+  const ordinaryWeek = kept !== undefined && isOrdinaryWeek(kept);
   const keptLength =
     relevel &&
     !refit &&
@@ -731,32 +771,61 @@ function buildLiftProgram(input: LiftProgramInput): {
           sessionMinutesFor(sessionMinutes)
         )
       : workouts;
+  // Eng1 call 6: moving up a level, the person said yes to the supporting
+  // lifts' sets for the new level. Sets only, on the week as the save left
+  // it, and only where the offer was made (`levelSetsUpdate`).
+  const levelSets =
+    relevel && !refit && input.updateSupportingSets === true && kept
+      ? levelSetsUpdate(
+          { ...kept, workouts: keptLength, sessionMinutes },
+          input.previousExperience,
+          input.experience
+        )
+      : null;
+  // Days built again keep what this week already holds (slice 4), and so
+  // does a new number of days: the sessions done this week stay done, as
+  // the week's count already says (engine audit, 30 November 2026, F5).
+  // Carried before the week is made lighter again, so race week lays its
+  // one session on a day still to do. Race week's other days were skipped
+  // by the plan, not the person: it keeps as many days to do as it had,
+  // and skips the rest again.
+  const weekHeld =
+    !preserve && existing
+      ? input.existingState?.raceWeek === "race"
+        ? asManyToDo(
+            existing,
+            keepWeekProgress(existing, workouts, { skips: false })
+          )
+        : keepWeekProgress(existing, workouts)
+      : workouts;
   const weekBuilt =
-    !preserve || refit ? keepWeekLighter(input, workouts) : keptLength;
+    !preserve || refit
+      ? keepWeekLighter(input, weekHeld)
+      : (levelSets?.workouts ?? keptLength);
   return {
     splitType: base.splitType,
     // New days or a new session length build the week's sets afresh, so a
-    // week made lighter goes lighter again (`keepWeekLighter`). Days built
-    // again in place keep what this week already holds (slice 4).
-    workouts:
-      input.rebuildLiftDays === true && sameDayCount && existing
-        ? keepWeekProgress(existing, weekBuilt)
-        : weekBuilt,
+    // week made lighter goes lighter again (`keepWeekLighter`).
+    workouts: weekBuilt,
     ...(sessionMinutes !== undefined ? { sessionMinutes } : {}),
   };
 }
 
 /**
- * A week's lift days built again in place keep what the week holds: a day
- * done or skipped stays done or skipped, with the session it was saved as,
- * so Train's next day and the week's count stand after a rebuild (slice
- * 4). Each old day's state goes to the new day of its name, else to the
- * day in its place, else to the first day left, so none is lost when a
- * day was renamed or moved.
+ * A week's lift days built again, in place or to a new number of days,
+ * keep what the week holds: a day done or skipped stays done or skipped,
+ * with the session it was saved as, so Train's next day and the week's
+ * count stand after a rebuild (slice 4, F5). Each old day's state goes to
+ * the new day of its name, else to the day in its place, else to the
+ * first day left, so none is lost when a day was renamed or moved; a
+ * shorter week holds as many as it has days.
  */
 export function keepWeekProgress(
   before: readonly WorkoutDay[],
-  after: readonly WorkoutDay[]
+  after: readonly WorkoutDay[],
+  /** `skips: false` carries the days done only: race week's skipped days
+   *  are the plan's, which `raceWeekSession` lays again. */
+  { skips = true }: { skips?: boolean } = {}
 ): WorkoutDay[] {
   const days = after.map((day) => ({
     ...day,
@@ -767,7 +836,7 @@ export function keepWeekProgress(
   const taken = new Set<number>();
   const marked = before
     .map((day, index) => ({ day, index }))
-    .filter(({ day }) => day.completed || day.skipped === true);
+    .filter(({ day }) => day.completed || (skips && day.skipped === true));
   const claim = (i: number) => {
     taken.add(i);
     return i;
@@ -801,6 +870,19 @@ export function keepWeekProgress(
     ...(skipped !== undefined ? { skipped } : {}),
     ...(completedWorkoutId !== undefined ? { completedWorkoutId } : {}),
   }));
+}
+
+/** A week built again with as many days still to do as `before` had at
+ *  most, the first of them; the rest are skipped. */
+function asManyToDo(
+  before: readonly WorkoutDay[],
+  after: WorkoutDay[]
+): WorkoutDay[] {
+  const toDo = (day: WorkoutDay) => !day.completed && day.skipped !== true;
+  let left = before.filter(toDo).length;
+  return after.map((day) =>
+    !toDo(day) ? day : left-- > 0 ? day : { ...day, skipped: true }
+  );
 }
 
 /** The answers a first plan's lift week is built from (`freshLiftWeek`). */
@@ -947,7 +1029,14 @@ function raceFinalWeekNow(
 function buildRunPlan(
   input: PlanBuilderInput,
   weekSchedule: ScheduleDay[]
-): { runDays: ScheduledRunDay[]; runPlan: RunPlan | undefined } {
+): {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan | undefined;
+  /** A race plan's first full week as its generator laid it out: the one
+   *  after a lead-in, and every day of it, the days before today included.
+   *  Absent where the run days are that week already. */
+  firstFullWeek?: readonly ScheduledRunDay[];
+} {
   // The week containing `currentDate` is the plan's week 0. Use
   // localWeekKey to find its first day (Monday — see WEEK_STARTS_ON).
   const weekStart = localWeekKey(parseLocalDate(input.currentDate));
@@ -976,6 +1065,7 @@ function buildRunPlan(
         newRunnerUntil: input.newRunnerUntil ?? null,
       },
       goal,
+      runWalk: continuing ? existing.runWalk : undefined,
       planWeek:
         (continuing ? (existing.currentWeek ?? 0) : 0) +
         Math.max(0, wholeWeeksBetween(weekKey, weekStart)),
@@ -1024,7 +1114,11 @@ function buildRunPlan(
       return { runDays: [], runPlan: undefined };
     }
     const continued = input.preserveHistory
-      ? continuingRacePlan(input.existingState?.runPlan, input.raceGoal)
+      ? continuingRacePlan(
+          input.existingState?.runPlan,
+          input.raceGoal,
+          input.currentDate
+        )
       : undefined;
     if (continued?.phase === "recovery") {
       return {
@@ -1077,6 +1171,10 @@ function buildRunPlan(
     } = continued ?? {};
     return {
       runDays,
+      firstFullWeek:
+        racePlan.weeks.find(
+          (week) => week.length > 0 && week[0].weekKey !== racePlan.leadInWeek
+        ) ?? runDays,
       runPlan: {
         ...kept,
         mode: "race_prep",
@@ -1249,8 +1347,13 @@ export function validatePlanOutput(output: PlanBuilderOutput): void {
 
 export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const weekSchedule = buildWeekSchedule(input);
-  const { splitType, workouts, sessionMinutes } = buildLiftProgram(input);
-  const { runDays, runPlan } = buildRunPlan(input, weekSchedule);
+  // The runs first: the lift order reads where their quality sessions fall
+  // in the plan's first full week (the runs never read the lifts).
+  const { runDays, runPlan, firstFullWeek } = buildRunPlan(input, weekSchedule);
+  const { splitType, workouts, sessionMinutes } = buildLiftProgram(
+    input,
+    plannedQualityRunDays(firstFullWeek ?? runDays)
+  );
   const { workouts: trimmedWorkouts, raceWeek: trimWeek } = raceLegTrimNow(
     input,
     workouts,
@@ -1343,7 +1446,11 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     ...(raceWeek ? { raceWeek } : {}),
     ...(input.preserveHistory &&
     input.raceGoal &&
-    continuingRacePlan(input.existingState?.runPlan, input.raceGoal) &&
+    continuingRacePlan(
+      input.existingState?.runPlan,
+      input.raceGoal,
+      input.currentDate
+    ) &&
     input.existingState?.manualCompletions
       ? { manualCompletions: input.existingState.manualCompletions }
       : {}),

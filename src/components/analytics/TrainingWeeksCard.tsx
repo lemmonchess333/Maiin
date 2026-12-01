@@ -20,6 +20,7 @@ import { binAxis } from "@/components/analytics/binAxis";
 import ChartReading, {
   type ChartReadingLine,
 } from "@/components/analytics/ChartReading";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 /** Drawing units; the SVG scales to the card's width. */
 const CHART_W = 300;
@@ -124,6 +125,10 @@ export default function TrainingWeeksCard({
   const hasChart = sessions >= T5_BARS_MIN_COUNT;
   const selected =
     bins.find((b) => b.key === picked) ?? bins[bins.length - 1] ?? null;
+  /* The bars rise once a visit, then the average lands across them. */
+  const entrance = useChartEntrance<SVGSVGElement>(`training-weeks-${sport}`, {
+    ready: hasChart && selected !== null,
+  });
 
   const showAverage = granularity !== "daily" && average !== null;
   /* Headroom over the tallest bar, so a steady run of weeks does not sit
@@ -221,7 +226,7 @@ export default function TrainingWeeksCard({
   };
 
   return (
-    <Card as="section" aria-label={title} className="space-y-4">
+    <Card as="section" tone="flat" aria-label={title} className="space-y-4">
       <div>
         <h2 className="text-base font-bold text-foreground">{title}</h2>
         <p className="text-sm text-muted-foreground">{subtitle}</p>
@@ -256,6 +261,7 @@ export default function TrainingWeeksCard({
         <div className="@container">
           <div className="relative">
             <svg
+              ref={entrance}
               viewBox={`0 0 ${CHART_W} ${CHART_H}`}
               width="100%"
               aria-hidden="true"
@@ -270,6 +276,8 @@ export default function TrainingWeeksCard({
                   <rect
                     key={b.key}
                     data-bin={b.key}
+                    data-chart-bar=""
+                    data-chart-i={i}
                     x={x}
                     y={CHART_H - h}
                     width={barW}
@@ -282,6 +290,8 @@ export default function TrainingWeeksCard({
                   <rect
                     key={b.key}
                     data-bin={b.key}
+                    data-chart-bar=""
+                    data-chart-i={i}
                     x={x}
                     y={CHART_H - 3}
                     width={barW}
@@ -294,6 +304,7 @@ export default function TrainingWeeksCard({
               {showAverage && (
                 <line
                   data-testid="weekly-average"
+                  data-chart-fade=""
                   x1={0}
                   x2={CHART_W}
                   y1={averageY}

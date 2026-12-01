@@ -22,7 +22,7 @@
  * highlight always corresponds to a phase the scheduler can emit.
  */
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   ChevronRight,
   Flag,
@@ -114,12 +114,26 @@ export default function RaceCockpitCard({
   const dateLabel = Number.isNaN(target.getTime())
     ? targetDate
     : formatDayMonthYear(target);
+  /* The date line's facts. When the event name takes the heading, the
+     distance demotes into this line. */
+  const dateFacts: ReactNode[] = [
+    ...(eventName ? [distanceLabel] : []),
+    dateLabel,
+    <span key="out" className="font-medium text-foreground">
+      {daysToRace} {daysToRace === 1 ? "day" : "days"} out
+    </span>,
+    ...(hasProgress
+      ? [
+          <InlineNumerals key="week">{`week ${currentWeek! + 1} of ${totalWeeks!}`}</InlineNumerals>,
+        ]
+      : []),
+  ];
 
   return (
     <section
       aria-label="Race plan"
       className={cn(
-        "rounded-xl bg-card border border-border dark:border-0 p-4 space-y-4 card-shadow",
+        "rounded-2xl bg-card p-4 space-y-4 surface-flat",
         placePhoto && "overflow-hidden"
       )}
     >
@@ -172,29 +186,30 @@ export default function RaceCockpitCard({
               phase, and the page header names the week too, so tiles for
               Week and Phase said both a third time. */}
           {/* Each fact keeps to one line, so a narrow card breaks the line
-              at a middot, never inside "week 1 of 10". */}
-          <p className="text-sm text-muted-foreground">
-            {/* When the event name takes the heading, the distance demotes
-                into this meta row. */}
-            {eventName && (
-              <>
-                <span className="whitespace-nowrap">{distanceLabel}</span>
-                {" · "}
-              </>
-            )}
-            <span className="whitespace-nowrap">{dateLabel}</span>
-            {" · "}
-            <span className="whitespace-nowrap font-medium text-foreground">
-              {daysToRace} {daysToRace === 1 ? "day" : "days"} out
+              between facts, never inside "week 1 of 10". A separator
+              never starts or ends a line, as on MetaLine: each sits in a
+              0.6em box held to the fact after it, and the line is drawn
+              0.6em to the left in a clipped box, so the box that opens a
+              line falls in the clipped strip (owner's recording, 29
+              November 2026: a wrapped line began "· 315 days out"). */}
+          <p className="overflow-hidden text-sm text-muted-foreground">
+            <span className="-ml-[0.6em] block">
+              {dateFacts.map((fact, i) => (
+                <Fragment key={i}>
+                  {i > 0 && " "}
+                  <span className="whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      data-meta-separator=""
+                      className="inline-block w-[0.6em] whitespace-pre text-center"
+                    >
+                      {i > 0 ? "· " : ""}
+                    </span>
+                    {fact}
+                  </span>
+                </Fragment>
+              ))}
             </span>
-            {hasProgress && (
-              <>
-                {" · "}
-                <span className="whitespace-nowrap">
-                  <InlineNumerals>{`week ${currentWeek! + 1} of ${totalWeeks!}`}</InlineNumerals>
-                </span>
-              </>
-            )}
           </p>
         </div>
         <button
@@ -277,9 +292,9 @@ export default function RaceCockpitCard({
           transient message and the persistent one agree. */}
       {belowFloor ? (
         <p className="text-xs text-muted-foreground">
-          Mostly-easy plan — there aren’t enough weeks for a full build at this
-          distance, so every session is easy running, with no quality sessions.
-          Aim to finish strong, not to PR.
+          Mostly-easy plan: too few weeks for a full build at this distance, so
+          every run is easy, with no quality sessions. Aim to finish strong, not
+          to PR.
         </p>
       ) : (
         compressed && (
@@ -309,8 +324,8 @@ export default function RaceCockpitCard({
              realignCopy's "compressible" case ("a tighter build"). */
           <p className="text-xs text-muted-foreground">
             {noBuild
-              ? "Compressed plan — your target date leaves no weeks for a build at this distance, so the plan tapers to race day, with no tempo or intervals."
-              : "Compressed plan — your target date is sooner than the ideal build for this distance, so interval work is trimmed and the long-run build is packed into fewer weeks. Expect bigger jumps between long runs than a full-length plan would use."}
+              ? "Compressed plan: no weeks for a build at this distance, so the plan tapers to race day with no tempo or intervals."
+              : "Compressed plan: interval work is trimmed and the long-run build is packed into fewer weeks, with bigger jumps between long runs."}
           </p>
         )
       )}

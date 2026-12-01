@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import BottomNavigation from "@/components/BottomNavigation";
+import { cn } from "@/lib/utils";
 import { WifiOff, Check, CloudUpload } from "lucide-react";
 import {
   FoodTabIcon,
@@ -11,6 +12,7 @@ import {
 } from "@/components/icons/TabIcons";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useOnScreenKeyboard } from "@/hooks/useOnScreenKeyboard";
 import {
   getQueueLength,
   getFailedWorkoutCompletionCount,
@@ -30,9 +32,10 @@ import { haptic } from "@/lib/haptic";
 import { outboxLength } from "@/features/program/commandOutbox";
 import { layoutKey } from "@/lib/sessionPages";
 import { useUid } from "@/lib/auth";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
 import {
   Suspense,
   useEffect,
@@ -76,6 +79,37 @@ function useQueuedChanges(uid: string | null) {
   return { count, failedWorkouts, failedRuns, failedMeals, refused };
 }
 
+/** How long an online change waits on this phone before the banner says
+ *  so. A meal deleted online goes through the durable queue and syncs in
+ *  well under a second, and saying so flashed the banner for half a
+ *  second each time (owner's recording, 29 November 2026). Two seconds
+ *  is a Tropos heuristic: past the one second people notice as a wait,
+ *  so a change that has not synced by then is worth naming. */
+const SYNC_LINE_HOLD_MS = 2000;
+
+/**
+ * Whether the "waiting to sync" banner is due while changes are queued.
+ * It is due at once when there is something to act on or the phone is
+ * offline (`showNow`), and otherwise once the changes have waited
+ * `SYNC_LINE_HOLD_MS`. Once shown it stays until the queue empties, so
+ * coming back online never hides it for the length of the hold.
+ *
+ * React's adjust-state-while-rendering pattern for the latch and the
+ * reset, as in `useArrivedAfterLoading`; only the hold's timer sets state
+ * from an effect.
+ */
+function useSyncLineDue(pending: boolean, showNow: boolean): boolean {
+  const [due, setDue] = useState(false);
+  if (!pending && due) setDue(false);
+  if (pending && showNow && !due) setDue(true);
+  useEffect(() => {
+    if (!pending || due) return;
+    const id = window.setTimeout(() => setDue(true), SYNC_LINE_HOLD_MS);
+    return () => window.clearTimeout(id);
+  }, [pending, due]);
+  return pending && (due || showNow);
+}
+
 const tabs: { to: string; icon: TabIcon; label: string }[] = [
   { to: "/", icon: HomeTabIcon, label: "Home" },
   { to: "/program", icon: TrainTabIcon, label: "Train" },
@@ -93,6 +127,20 @@ export default function Layout() {
   // the legal links on a short phone. Its bottom padding goes with it.
   const hideNav =
     location.pathname === "/run" || location.pathname === "/upgrade";
+  /* No tab bar while the phone's keyboard is up either: it rode on the
+     keyboard over the field being typed in (owner's recording, 23
+     November 2026). The page keeps its padding, so nothing jumps, and
+     the bars docked above the tab bar drop onto the keyboard
+     (`--tab-bar-height`, index.css). */
+  const keyboardUp = useOnScreenKeyboard();
+  useEffect(() => {
+    const root = document.documentElement;
+    if (keyboardUp) root.dataset.keyboardUp = "";
+    else delete root.dataset.keyboardUp;
+    return () => {
+      delete root.dataset.keyboardUp;
+    };
+  }, [keyboardUp]);
   const { isOnline, wasOffline } = useOnlineStatus();
   /* The Social tab's dot is the notification tray's unread (App1 Q34):
      someone did something for you. It is the same count Social's bell
@@ -119,6 +167,10 @@ export default function Layout() {
         ? "session"
         : "run"
       : "workout";
+  const syncLineDue = useSyncLineDue(
+    queueCount > 0,
+    !isOnline || failedCount > 0 || refused > 0
+  );
   const waitingCount = Math.max(0, queueCount - failedCount);
   const pendingText =
     failedCount > 0
@@ -160,6 +212,7 @@ export default function Layout() {
   const tabRoutes = tabs.map((t) => t.to);
   const { onTouchStart: onSwipeStart, onTouchEnd: onSwipeEnd } =
     useSwipeNavigation(tabRoutes, location.pathname);
+  useDesktopNavShortcuts(tabRoutes, location.pathname, !hideNav);
 
   // PWA Safeguard 2: Fix iOS 17+ position:fixed drift after backgrounding
   useEffect(() => {
@@ -182,7 +235,7 @@ export default function Layout() {
 
   return (
     <div
-      className="min-h-screen transition-colors"
+      className={cn("min-h-screen transition-colors", !hideNav && "lg:pl-56")}
       style={{
         paddingTop: "var(--safe-top)",
         paddingBottom: hideNav
@@ -222,8 +275,8 @@ export default function Layout() {
           whether the transition plays. */}
       <div aria-live="polite">
         <AnimatePresence>
-          {(!isOnline || queueCount > 0) && (
-            <motion.div
+          {(!isOnline || syncLineDue) && (
+            <m.div
               key="pending-sync"
               initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
@@ -275,10 +328,10 @@ export default function Layout() {
                   </Button>
                 )}
               </div>
-            </motion.div>
+            </m.div>
           )}
           {isOnline && wasOffline && queueCount === 0 && (
-            <motion.div
+            <m.div
               key="back-online"
               initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
@@ -296,7 +349,7 @@ export default function Layout() {
                 <Check className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>Back online</span>
               </div>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>
@@ -321,7 +374,7 @@ export default function Layout() {
           took the room words needed. */}
       <main
         id="main-content"
-        className="max-w-md mx-auto px-[16px] py-6 sm:py-7"
+        className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10"
         onTouchStart={onSwipeStart}
         onTouchEnd={onSwipeEnd}
       >
@@ -340,7 +393,7 @@ export default function Layout() {
       </main>
 
       {/* Bottom tab bar */}
-      {!hideNav && (
+      {!hideNav && !keyboardUp && (
         <BottomNavigation
           tabs={tabs}
           pathname={location.pathname}

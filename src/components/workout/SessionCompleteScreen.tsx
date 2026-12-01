@@ -1,9 +1,9 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
 import { startLabel } from "@/features/program/sessionStart";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
-import WeekPulseCard from "@/components/WeekPulseCard";
+import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import CompletionExtras from "@/components/workout/CompletionExtras";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
@@ -23,13 +23,16 @@ import { liftSessionDay } from "@/lib/liftCompletion";
 import { sessionWork, setsFigure, workFigure } from "@/lib/liftFigures";
 import { ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
+import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
+import FinishWeek from "@/components/workout/FinishWeek";
+import { useSessionWeek } from "@/hooks/useSessionWeek";
 import {
   finishKicker,
   finishRegister,
@@ -121,6 +124,8 @@ interface SessionCompleteScreenProps {
   /** The saved workout's id, once saved: a shared card's page goes with
    *  it (Soc17 call 1). */
   savedWorkoutId?: string;
+  /** Optional host-specific post-save slot (e.g. routine template sync). */
+  completionExtras?: ReactNode;
 }
 
 export default function SessionCompleteScreen({
@@ -148,6 +153,7 @@ export default function SessionCompleteScreen({
   moments = null,
   firstOfSport = false,
   savedWorkoutId,
+  completionExtras,
 }: SessionCompleteScreenProps) {
   const today = useLocalDateKey();
   /* The detail being changed: when it started, or its name. */
@@ -349,20 +355,29 @@ export default function SessionCompleteScreen({
         rewardLine(reward.moment, { ...lineContext, voice: "card" })
       )
     : undefined;
+  /* The week the lift counts for, on the first screen under its line
+     (owner, 29 November 2026): the day it started, which a session begun
+     on Sunday night keeps past midnight. Read once the session is saved,
+     so it is in the week. What comes next is the week's caption; if the
+     week cannot be read, the line says it, as before. */
+  const sessionDay = liftSessionDay(startedAt);
+  const weekRead = useSessionWeek(saved ? sessionDay : null);
+  const weekShown = saved && weekRead.status !== "failed";
   /* The routine session's one line: a plan's week done, else what comes
-     next. Either way it is said once on the screen. */
+     next when the week is not there to say it. Either way it is said once
+     on the screen. */
   const quietLine = saved
-    ? (summaryLine(moments) ?? planContext?.next ?? null)
+    ? (summaryLine(moments) ?? (weekShown ? null : (planContext?.next ?? null)))
     : null;
   /* The first screen's line: a reward's, else the routine one. What comes
-     next is said below whenever this line did not say it, so a new best
-     or a first never takes it off the screen. */
+     next is said under the week, or below whenever neither said it, so a
+     new best or a first never takes it off the screen. */
   const heroLine = line ?? quietLine;
   const variantNote =
     sessionVariant === "easier_today"
       ? "Easier session. Your regular plan stays in place."
       : sessionVariant === "time_budget"
-        ? "Session prepared for your usual time. Your full programme stays in place."
+        ? "Session prepared for your usual time."
         : sessionVariant
           ? `Express ${sessionVariant === "express45" ? "45" : "30"}: the essentials, done.`
           : null;
@@ -380,14 +395,10 @@ export default function SessionCompleteScreen({
         }
       : leadArt;
   const picture = object ? (
-    <img
+    <FinishFigure
       src={formArtCutoutUrl(object.cutout)}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      decoding="async"
-      data-lead-drawing={object.exerciseName}
-      className="exercise-drawing h-full max-h-80 w-[min(70%,17rem)] object-contain"
+      leadDrawing={object.exerciseName}
+      className="exercise-drawing"
     />
   ) : hasMuscleFigure(muscleCategories) ? (
     <MiniMuscleFigure
@@ -407,7 +418,7 @@ export default function SessionCompleteScreen({
     : `${dayLabel} · ${finishKicker(startedAt, endedAt)}`;
 
   return (
-    <motion.div
+    <m.div
       /* No fade under Reduce Motion: the screen is there at once, as every
          entrance inside it already is. */
       initial={reduce ? false : { opacity: 0 }}
@@ -421,14 +432,16 @@ export default function SessionCompleteScreen({
           on a long one. The footer owns the safe area once it shows. */}
       <div
         className={cn(
-          "max-w-md mx-auto px-5 min-h-full flex flex-col",
+          "max-w-md md:max-w-lg mx-auto px-5 min-h-full flex flex-col",
           !saved && "pb-[calc(2rem+var(--safe-bottom))]"
         )}
       >
         {/* The first screen (DS4, §14m rule 30): the kicker, the object,
-            the session done, one figure and one line, then Share and Done
-            pinned under them. Saved, it fills the screen above the footer
-            (5.75rem) less 4.5rem, so the next section's heading and the top
+            the session done with its figure, one line, the week with what
+            comes next (once saved), then Share and Done pinned under them:
+            six blocks at most, since what comes next is the week's caption
+            and no longer a line of its own. Saved, it fills the screen
+            above the footer (5.75rem) less 4.5rem, so the next section's heading and the top
             of its card peek above Share and Done as the cue that there is
             more (owner, 7 November 2026: no empty band, no seventh block).
             The object's area takes the height the rest leaves. */}
@@ -456,6 +469,15 @@ export default function SessionCompleteScreen({
                   ? "flame"
                   : null
             }
+            week={
+              weekShown ? (
+                <FinishWeek
+                  read={weekRead}
+                  sessionDay={sessionDay}
+                  next={planContext?.next ?? null}
+                />
+              ) : null
+            }
           />
         </div>
 
@@ -465,7 +487,7 @@ export default function SessionCompleteScreen({
               still be changed: when it started, and an empty workout's
               name. */}
           {!saved && (onChangeStart || onRename) && (
-            <Card padded={false} className="divide-y divide-border">
+            <Card padded={false} tone="flat" className="divide-y divide-border">
               {onRename && (
                 <DetailRow
                   label="Name"
@@ -563,12 +585,13 @@ export default function SessionCompleteScreen({
           )}
 
           {/* Below the first screen: the session's new bests in full, the
-              badge it earned, what comes next, the week, sharing, and the
-              muscles it worked. The bests land a beat after the screen, a
+              badge it earned, sharing, and the muscles it worked. The week
+              is on the first screen, so "Your week so far" no longer
+              repeats it here. The bests land a beat after the screen, a
               little large and settling, and their trophy after them
               (Pol1). */}
           {listedBests.length > 0 && (
-            <motion.section
+            <m.section
               aria-labelledby="session-new-bests"
               className="space-y-2 origin-top"
               initial={reduce ? false : { opacity: 0, scale: 0.94 }}
@@ -589,7 +612,11 @@ export default function SessionCompleteScreen({
                   {listedBests.length}
                 </span>
               </SectionHeading>
-              <Card padded={false} className="divide-y divide-border">
+              <Card
+                padded={false}
+                tone="flat"
+                className="divide-y divide-border"
+              >
                 {listedBests.map(({ key, name, exerciseId, result }) => (
                   <div key={key} className="flex items-center gap-3 p-3">
                     <ExerciseThumb exerciseId={exerciseId ?? ""} />
@@ -615,7 +642,7 @@ export default function SessionCompleteScreen({
                         </p>
                       )}
                     </div>
-                    <motion.span
+                    <m.span
                       className="shrink-0"
                       initial={
                         reduce ? false : { opacity: 0, scale: 0.4, rotate: -18 }
@@ -631,11 +658,11 @@ export default function SessionCompleteScreen({
                         className="size-5 text-achievement"
                         aria-hidden="true"
                       />
-                    </motion.span>
+                    </m.span>
                   </div>
                 ))}
               </Card>
-            </motion.section>
+            </m.section>
           )}
 
           {/* The badge this session earned sits with its new bests, the
@@ -656,19 +683,34 @@ export default function SessionCompleteScreen({
             </Card>
           )}
 
-          {/* What comes next, when the first screen's line said something
-              else; and a shorter session's note, said once. */}
-          {saved && planContext && heroLine !== planContext.next && (
-            <p className="text-sm text-muted-foreground">
-              <InlineNumerals>{planContext.next}</InlineNumerals>
-            </p>
-          )}
+          {/* What comes next, when neither the week nor the first
+              screen's line said it; and a shorter session's note, said
+              once. */}
+          {saved &&
+            planContext &&
+            !weekShown &&
+            heroLine !== planContext.next && (
+              <p className="text-sm text-muted-foreground">
+                <InlineNumerals>{planContext.next}</InlineNumerals>
+              </p>
+            )}
           {saved && variantNote && (
             <p className="text-sm text-muted-foreground">{variantNote}</p>
           )}
-          {/* The week the lift counts for: the day it started, which a
-              session begun on Sunday night keeps past midnight. */}
-          {saved && <WeekPulseCard sessionDay={liftSessionDay(startedAt)} />}
+          {/* The league line (Run30 call 2): mounted from the review, so it
+              reads the group before the save, and drawn only when the
+              saved session raised your place. */}
+          <LeagueRiseLine
+            stage={
+              saved
+                ? saveStatus === "synced"
+                  ? "onServer"
+                  : "saving"
+                : completing || saveStatus !== undefined
+                  ? "saving"
+                  : "before"
+            }
+          />
           {saved && (
             <CompletionExtras share={share} badge={false} kind="lift" />
           )}
@@ -687,7 +729,7 @@ export default function SessionCompleteScreen({
           )}
 
           {hasMuscleFigure(muscleCategories) && (
-            <Card className="@container">
+            <Card tone="flat" className="@container">
               {/* The session's drawing is the first screen's, so the
                   muscles figure stands here, unless it already stands up
                   there. At larger text sizes it goes above the list, so it
@@ -774,6 +816,9 @@ export default function SessionCompleteScreen({
               </div>
             </div>
           </details>
+          {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
+          {saved && completionExtras}
+
           {/* The saved workout, where it can be changed or deleted, and the
               food log for a recovery meal, as after a run (App1 Q30). */}
           {saved && (onViewWorkout || onLogFood) && (
@@ -880,7 +925,7 @@ export default function SessionCompleteScreen({
           />
         </Suspense>
       )}
-    </motion.div>
+    </m.div>
   );
 }
 

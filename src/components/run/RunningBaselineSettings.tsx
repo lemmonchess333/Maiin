@@ -82,7 +82,10 @@ export default function RunningBaselineSettings({
             </InlineNumerals>
           </p>
           {fromRecent && (
-            <p>From the runs recorded here in the last four weeks.</p>
+            <p>
+              From the runs recorded here: the last four weeks, and your longest
+              run in the last 30 days.
+            </p>
           )}
           {preview.status !== "empty" && preview.status !== "invalid" && (
             <p>

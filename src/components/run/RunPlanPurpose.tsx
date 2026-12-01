@@ -43,7 +43,9 @@ export default function RunPlanPurpose({
             ? "Easy running while your running builds towards the plan."
             : trainingBasis.reason === "review"
               ? "Easy running is in place until you review your current training."
-              : "Shorter for now: the plan builds a step a week from the running you gave."}{" "}
+              : trainingBasis.reason === "runs"
+                ? "Shorter for now: the long run builds a step after each week you run."
+                : "Shorter for now: the plan builds a step a week from the running you gave."}{" "}
           You can review this in your run plan settings.
         </p>
       )}

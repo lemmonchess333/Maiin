@@ -50,7 +50,7 @@ import { liftWorkoutExercises, liftWorkoutId } from "@/lib/liftCompletion";
 import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
-import { layOutWeek } from "@/lib/layOutWeek";
+import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { ClaimState } from "@/lib/scheduledRunCompletion";
 import {
@@ -59,6 +59,7 @@ import {
 } from "@/lib/workoutCompletion";
 import type { WorkoutExercise } from "@/lib/savedWorkouts";
 import { estimateSessionMinutes } from "@/features/program/expressSession";
+import { planEasyPace, runMinutesAtPace } from "@/features/program/planShape";
 import {
   lastSetsByExercise,
   lastSetsBySlot,
@@ -72,11 +73,11 @@ import {
   automaticStepUp,
   loadGridFor,
   loweredLoad,
+  lowerWithinKit,
   MISSES_BEFORE_LOWERING,
   type LoadGrid,
 } from "@/features/program/loadSteps";
 import { migrateProgramState } from "@/features/program/migrations";
-import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { easeBackIn } from "@/features/program/programEngine";
 import {
   normalizeProgramState,
@@ -256,6 +257,8 @@ export interface SeasonOptions {
     state: ProgramState;
     profile: UserProfile;
     recentRuns: readonly DatedRun[] | null;
+    /** The layoff the rollover was given (`useProgram`'s `recentLayoff`). */
+    recentLayoff: LayoffClass;
   }) => void;
   /** The plan and the saved sessions twice each day the app is opened: in
    *  the morning, with Home's card, after the rollover and the app's own
@@ -391,8 +394,13 @@ export interface RunWeekPlan {
   planned: string[];
   /** Their dates, in the same order. */
   plannedDates: string[];
-  /** The plan's minutes for the runner (`plannedRunMinutes`), its long
-   *  run, km, and its quality sessions (tempo, intervals). */
+  /** The plan's own minutes for the week, as the plan's shape draws them
+   *  (`runMinutesAtPace` at `planEasyPace`, the pace the plan sizes its
+   *  distances at): the trace's "plan N min". */
+  planMinutes: number;
+  /** The minutes the plan's runs take this runner, at their own easy pace
+   *  (`plannedRunMinutes`), which the coaching checks weigh; then its long
+   *  run, km and minutes, and its quality sessions (tempo, intervals). */
   plannedMinutes: number;
   longKm: number;
   longMinutes: number;
@@ -792,7 +800,8 @@ function outcomeOf(
  *   person lifted more (the plan follows, and can step from there), or on
  *   a lowered lift's way back, a step a session that is not a miss;
  * - it comes down only when the person lifted less, or on the second miss
- *   in a row at the plan's weight, to 10% lighter by at least one step;
+ *   in a row at the plan's weight, to 10% lighter by at least one step,
+ *   and never under the empty bar or to nothing (`lowerWithinKit`);
  * - in a lighter week, or a session taken easier today, it never comes
  *   down;
  * - the reps climb only when every set hit its target.
@@ -843,7 +852,10 @@ export function unexplainedChange(
     const second =
       missed &&
       (before.consecutiveFailures ?? 0) + 1 >= MISSES_BEFORE_LOWERING &&
-      Math.abs(w1 - loweredLoad(grid, w0)) < e;
+      Math.abs(
+        w1 -
+          (lowerWithinKit(before.exerciseId, w0, loweredLoad(grid, w0)) ?? w0)
+      ) < e;
     if (!second) return `came down without a second miss in a row: ${what}`;
     return null;
   }
@@ -1041,6 +1053,7 @@ export function simulateLiftSeason(
           state,
           profile,
           recentRuns: runSide?.recentRuns() ?? null,
+          recentLayoff: runSide?.layoff(date) ?? "none",
         });
         const weekOpened = opened === null || weekOf(opened) !== weekOf(date);
         if (weekOpened) season.failures.push(...weekStartFailures(state, date));
@@ -1249,7 +1262,8 @@ export function simulateLiftSeason(
         const lift = card.lift;
         if (lift && lift.status === "planned" && lift.index !== null) {
           offered++;
-          const train = nextUpIndex(state);
+          // Train's today, by the week's own rule (Eng1 call 3).
+          const train = nextPlanLiftIndex(state, profile, date, saved);
           if (lift.index !== train)
             fail(
               "home-train",
@@ -1295,7 +1309,7 @@ export function simulateLiftSeason(
           !(lift && lift.status === "planned") &&
           lifter.chance(elsewhere)
         ) {
-          const index = nextUpIndex(state);
+          const index = nextPlanLiftIndex(state, profile, date, saved);
           if (index >= 0) {
             const result = runSession(state, index, date, card.restContext);
             state = result.state;
@@ -1373,7 +1387,8 @@ export function simulateLiftSeason(
           ...raceWeekFailures(
             season,
             raceDate,
-            persona.answers.raceLegTrim === true
+            // Setup's switch is on unless turned off (Eng1 call 4).
+            persona.answers.raceLegTrim !== false
           )
         );
       season.events.push(...runSide.events);
@@ -1524,6 +1539,15 @@ export function simulateLiftSeason(
                 : null,
         offered: runsOffered,
         plannedDates: days.map((rd) => rd.date!),
+        planMinutes: days.reduce(
+          (n, rd) =>
+            n +
+            runMinutesAtPace(
+              rd.userOverride || rd.templateId,
+              planEasyPace(profile, state)
+            ),
+          0
+        ),
         plannedMinutes: days.reduce(
           (n, rd) =>
             n + plannedRunMinutes(rd.userOverride || rd.templateId, easyPace),

@@ -12,7 +12,7 @@ const cases = [
 
 describe("training block calendar dates across timezones", () => {
   it.each(["UTC", "America/Chicago", "Europe/London"])(
-    "keeps week boundaries, progression holds and end dates in %s",
+    "keeps week boundaries and end dates in %s",
     (timezone) => {
       const output = execFileSync(
         process.execPath,
@@ -22,13 +22,12 @@ describe("training block calendar dates across timezones", () => {
           "--input-type=module",
           "-e",
           `
-        import { blockEndDate, blockWeekOf, isBlockFinished, isProgressionHeld } from "./src/features/program/trainingBlock.ts";
+        import { blockEndDate, blockWeekOf, isBlockFinished } from "./src/features/program/trainingBlock.ts";
         const results = ${JSON.stringify(cases)}.map(([startDate, week2, week3, last, end]) => {
           const block = { startDate, durationWeeks: 4, pace: "easing" };
           const dates = [startDate, week2, week3, last, end];
           return {
             weeks: dates.map(date => blockWeekOf(block, date)),
-            holds: dates.map(date => isProgressionHeld(block, blockWeekOf(block, date))),
             end: blockEndDate(block),
             finished: [isBlockFinished(block, last), isBlockFinished(block, end)],
           };
@@ -49,7 +48,6 @@ describe("training block calendar dates across timezones", () => {
       expect(JSON.parse(output)).toEqual(
         cases.map((dates) => ({
           weeks: [1, 2, 3, 4, null],
-          holds: [true, true, false, false, false],
           end: dates[4],
           finished: [false, true],
         }))

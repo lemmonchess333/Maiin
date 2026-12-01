@@ -1,3 +1,10 @@
+import {
+  ADDED_LIFT_REPS,
+  addedLiftWeight,
+  lastLoadFor,
+  type LastSetsMap,
+} from "./carriedLoads";
+import { fetchLastSets } from "./savedLastSets";
 import { repairRunPrescriptions } from "./runPrescriptionRepair";
 import {
   commitProgramTransition,
@@ -84,7 +91,7 @@ import { starterWeekFrom } from "./starterWeek";
 import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { fetchRecentRuns, type RecentRuns } from "./fetchRecentLayoff";
 import type { LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { planNewRunnerUntil } from "./newRunner";
 import { workoutDayPrecondition } from "./programCommandPrecondition";
 import {
   readStoredRunSummary,
@@ -113,11 +120,7 @@ import {
   rollRunWeeks,
   withRecoveryWeekKey,
 } from "./weekRollover";
-import {
-  addedExerciseWeight,
-  loadContextFrom,
-  weightAfterExerciseSwap,
-} from "./startingLoads";
+import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -200,6 +203,7 @@ export interface CompletedSessionData {
   moments?: LiftMomentFacts;
 }
 import { weekendHoldsBackToBacks, type RaceTiming } from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import {
   localWeekKey,
@@ -578,33 +582,6 @@ export function useProgram() {
       } else {
         const goal = profile.program?.goal ?? "recomp";
         const weeklyTarget = profile.weeklyWorkoutsTarget ?? 4;
-        // Thread primaryGoal through so the procedural engine reps track
-        // what the user asked for. Pre-W1a this call dropped primaryGoal
-        // entirely and hypertrophy-rep defaults leaked into every goal.
-        const { splitType, workouts } = generateProgram(
-          weeklyTarget,
-          undefined,
-          profile.primaryGoal,
-          loadContextFrom(profile),
-          // Backlog #10 (M6): the week's SHAPE, so back-to-back days aren't
-          // the two that load the same lower back. Read-only — this does not
-          // date-pin lifts (ADR-0002).
-          profile.weekSchedule,
-          toExperience(profile.experience),
-          sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          // Lift4 (11): the person's equipment and injuries, as a plan
-          // built from settings honours them.
-          {
-            equipment: profile.equipment,
-            injuries: profile.injuries,
-            barbellAtHome: profile.barbellAtHome,
-            pullUpBar: profile.pullUpBar,
-          },
-          // Run27 (19): an ultra's back-to-back day, kept as the long
-          // run's is.
-          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal)
-        );
-
         // Generate run schedule only for an active race plan or a starter
         // goal. PR-0b-ii: V2 writers. Free running gets no auto-assigned
         // runDays.
@@ -639,6 +616,46 @@ export function useProgram() {
             plannedFrom: today,
           }));
         }
+
+        // A lift the first plan builds starts from the person's last
+        // session of it where there is one (owner, 29 November 2026): an
+        // account that logged sessions before it had a plan started its
+        // bench at 61% of what it lifted.
+        const lastSets = await fetchLastSets(user.uid);
+        if (cancelled || auth.currentUser?.uid !== user.uid) return;
+        const unit = loadContextFrom(profile)?.unit ?? "kg";
+        // Thread primaryGoal through so the procedural engine reps track
+        // what the user asked for. Pre-W1a this call dropped primaryGoal
+        // entirely and hypertrophy-rep defaults leaked into every goal.
+        const { splitType, workouts } = generateProgram(
+          weeklyTarget,
+          undefined,
+          profile.primaryGoal,
+          loadContextFrom(profile),
+          // Backlog #10 (M6): the week's SHAPE, so back-to-back days aren't
+          // the two that load the same lower back. Read-only — this does not
+          // date-pin lifts (ADR-0002).
+          profile.weekSchedule,
+          toExperience(profile.experience),
+          sessionMinutesFor(profile.liftTimeBudgetMinutes),
+          // Lift4 (11): the person's equipment and injuries, as a plan
+          // built from settings honours them.
+          {
+            equipment: profile.equipment,
+            injuries: profile.injuries,
+            barbellAtHome: profile.barbellAtHome,
+            pullUpBar: profile.pullUpBar,
+          },
+          // Run27 (19): an ultra's back-to-back day, kept as the long
+          // run's is.
+          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+          // The first week's real quality runs, so the lift order keeps
+          // leg work off their eves where it can (Pgm9 STATUS).
+          plannedQualityRunDays(runDays),
+          lastSets
+            ? (exercise, reps) => lastLoadFor(exercise, reps, lastSets, unit)
+            : undefined
+        );
 
         const initial: ProgramState = {
           goal,
@@ -1217,7 +1234,12 @@ export function useProgram() {
     const runDayWeekKey = rollover.weekKey;
 
     const todayKeyG = localWeekKey();
-    if (runDayWeekKey >= todayKeyG) return;
+    // Runs in this week already, the lifts can still be a week behind: a
+    // week caught up after its last run day planned next week's runs, and
+    // the lifts move into it on the Monday after (`rollRunWeeks`).
+    const liftsBehind =
+      !!programState.liftWeekKey && programState.liftWeekKey < todayKeyG;
+    if (runDayWeekKey >= todayKeyG && !liftsBehind) return;
 
     // Moves up to MAX_ROLLOVER_WEEKS weeks without writing; the one
     // saveProgram below writes them all, and a plan further behind moves
@@ -1740,6 +1762,12 @@ export function useProgram() {
         {
           raceLegTrim: profile?.raceLegTrim === true,
           primaryGoal: profile?.primaryGoal,
+          weekSchedule: profile?.weekSchedule,
+          backToBacks: weekendHoldsBackToBacks(
+            profile?.runMode,
+            profile?.raceGoal
+          ),
+          qualityRunDays: plannedQualityRunDays(runs?.runDays),
         }
       );
       if (runs) {
@@ -2448,30 +2476,13 @@ export function useProgram() {
         rollingGoalOf(programState, profile)
           ? await resolveLayoff()
           : NOTHING_READ;
+      // Each lift's last session, for the lifts the reset builds with no
+      // history of their own (owner, 29 November 2026).
+      const lastSets = await fetchLastSets(user?.uid);
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
         const primaryGoal = base?.primaryGoal ?? profile.primaryGoal;
-        const { splitType, workouts } = generateProgram(
-          weeklyTarget,
-          base?.workouts,
-          primaryGoal,
-          loadContextFrom(profile),
-          overrides?.weekSchedule ?? profile.weekSchedule,
-          toExperience(profile.experience),
-          sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          // Lift4 (11): a reset keeps the person's equipment and injuries.
-          {
-            equipment: profile.equipment,
-            injuries: profile.injuries,
-            barbellAtHome: profile.barbellAtHome,
-            pullUpBar: profile.pullUpBar,
-          },
-          // Run27 (19): an ultra's back-to-back day, kept as the long
-          // run's is.
-          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal)
-        );
-
         // Regenerate run schedule. PR-0b-ii: V2 writers. Full regen
         // resets currentWeek to 0 and trusts V2's fresh totalWeeks
         // (caller intent is "rebuild this plan from scratch").
@@ -2490,6 +2501,7 @@ export function useProgram() {
           ({ runDays, runPlan } = regenerateRollingPlan({
             runner: rollingRunnerOf(profile),
             goal: rollingGoal,
+            runWalk: base?.runPlan?.runWalk,
             planWeek:
               (base?.runPlan?.currentWeek ?? 0) +
               Math.max(0, wholeWeeksBetween(from, weekStart)),
@@ -2561,6 +2573,41 @@ export function useProgram() {
           }
         }
 
+        const { splitType, workouts } = generateProgram(
+          weeklyTarget,
+          base?.workouts,
+          primaryGoal,
+          loadContextFrom(profile),
+          overrides?.weekSchedule ?? profile.weekSchedule,
+          toExperience(profile.experience),
+          sessionMinutesFor(profile.liftTimeBudgetMinutes),
+          // Lift4 (11): a reset keeps the person's equipment and injuries.
+          {
+            equipment: profile.equipment,
+            injuries: profile.injuries,
+            barbellAtHome: profile.barbellAtHome,
+            pullUpBar: profile.pullUpBar,
+          },
+          // Run27 (19): an ultra's back-to-back day, kept as the long
+          // run's is.
+          weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+          // The rebuilt week's real quality runs (Pgm9 STATUS).
+          plannedQualityRunDays(runDays),
+          // A lift the reset builds with no history starts from the
+          // person's last session of it (owner, 29 November 2026).
+          lastSets
+            ? (exercise, reps) =>
+                lastLoadFor(
+                  exercise,
+                  reps,
+                  lastSets,
+                  base?.settings?.loadUnit ??
+                    loadContextFrom(profile)?.unit ??
+                    "kg"
+                )
+            : undefined
+        );
+
         const newState: ProgramState = {
           goal,
           // Persist primaryGoal across regenerate. Without this, the
@@ -2626,7 +2673,7 @@ export function useProgram() {
       setViewingHistoryIndex(null);
       // Each caller says what it did: "Programme reset", "Programme rebuilt".
     },
-    [profile, programState, mirrorReady, saveProgram, resolveLayoff]
+    [profile, programState, mirrorReady, saveProgram, resolveLayoff, user]
   );
 
   // Refresh run schedule without resetting program (called when
@@ -2690,7 +2737,7 @@ export function useProgram() {
           runDays = scheduleRecoveryWeekV2({
             weekSchedule,
             weekStart,
-            newRunnerUntil: profileNewRunnerUntil(profile),
+            newRunnerUntil: planNewRunnerUntil(profile, base.runPlan),
             race: base.runPlan?.raceGoal,
           });
           runPlan = withRecoveryWeekKey(base.runPlan!, runDays, weekStart);
@@ -2762,6 +2809,7 @@ export function useProgram() {
           ({ runDays, runPlan } = regenerateRollingPlan({
             runner: rollingRunnerOf(profile, overrides?.tuning),
             goal,
+            runWalk: base.runPlan?.runWalk,
             planWeek:
               (base.runPlan?.currentWeek ?? 0) +
               Math.max(0, wholeWeeksBetween(from, weekStart)),
@@ -3047,7 +3095,8 @@ export function useProgram() {
    * Append exercises to a day, through the boundary.
    *
    * An added lift starts at a first weight, as Replace's does: the client
-   * seeds it against the profile (`addedExerciseWeight`) and sends it, and
+   * takes it from the person's last session of the lift, else seeds it
+   * against the profile (`addedLiftWeight`), and sends it, and
    * the reducer takes `weight` as sent, defaulting to 0 only when it is
    * absent. A loaded lift at 0 kg can't be ticked, so an unseeded add would
    * be a lift the person has to type a weight into before the first set.
@@ -3057,14 +3106,25 @@ export function useProgram() {
    * security stance, so only ids and the weight cross the wire.
    */
   const addExercisesToDayCmd = useCallback(
-    async (dayIndex: number, exerciseIds: string[]): Promise<boolean> => {
+    async (
+      dayIndex: number,
+      exerciseIds: string[],
+      /** Each lift's last session (`lastSetsByExercise` over the saved
+       *  workouts Train reads): an added lift starts from it where the
+       *  person has one, as an exercise added in a session does
+       *  (`addedLiftWeight`, owner 29 November 2026). */
+      lastSets?: LastSetsMap
+    ): Promise<boolean> => {
       if (!programState || exerciseIds.length === 0) return false;
       const commandId = generateInstanceId();
       const precondition = workoutDayPrecondition(programState, dayIndex);
       if (!precondition) return false;
       const ctx = loadContextFrom(profile);
       const weights = exerciseIds.map((exerciseId) =>
-        addedExerciseWeight(exerciseId, ctx, repUnitForExerciseId(exerciseId))
+        addedLiftWeight(exerciseId, {
+          ...(lastSets ? { lastSets } : {}),
+          ...(ctx ? { loadContext: ctx } : {}),
+        })
       );
       const outcome = await runProgramCommand(
         {
@@ -3093,7 +3153,7 @@ export function useProgram() {
                         // rows — otherwise React remounts every added item.
                         instanceId: `cmd-${commandId}-${n}`,
                         sets: 3,
-                        reps: repUnit === "seconds" ? 30 : 10,
+                        reps: repUnit === "seconds" ? 30 : ADDED_LIFT_REPS,
                         weight: weights[n],
                         ...(repUnit !== undefined ? { repUnit } : {}),
                       });

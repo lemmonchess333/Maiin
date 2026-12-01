@@ -11,9 +11,11 @@
  * choice, so it is not marked as an equipment or injury swap
  * (`swappedFrom`), and lifting a limitation never undoes it.
  */
-import { getExerciseById } from "@/lib/exercises";
+import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import { normalizeExercise, type ProgramExercise } from "./programTypes";
 import { repUnitForExerciseId } from "./repUnits";
+import { scaleLoadForReps } from "./represcribe";
+import { followedWeight, sameWeight } from "./sessionSets";
 import {
   weightAfterExerciseSwap,
   type StartingLoadContext,
@@ -36,7 +38,16 @@ export interface SessionSwap {
 export function swappedForToday(
   planned: ProgramExercise,
   replacementId: string,
-  from: { lastWeight?: number; loadContext?: StartingLoadContext } = {}
+  from: {
+    lastWeight?: number;
+    /** The new exercise's last session's counted sets: its weight is moved
+     *  to the slot's reps from them, as Add exercise and
+     *  Train's Replace move it. Taken as it was, a deadlift last done 3 x 5
+     *  at 105 kg started a Romanian deadlift's 3 x 8 at 105 (engine audit,
+     *  30 November 2026, S2). */
+    lastSets?: readonly { weight: number; reps: number }[];
+    loadContext?: StartingLoadContext;
+  } = {}
 ): ProgramExercise {
   const repUnit = repUnitForExerciseId(replacementId);
   const unitChanged =
@@ -47,6 +58,27 @@ export function swappedForToday(
     replacementId,
     from.loadContext
   );
+  // At the slot's reps, from the fewest reps done at the weight followed,
+  // as `lastLoadFor` reads it; never more load. Not for a bodyweight lift
+  // or a hold, whose last weight stands as it was.
+  const followed = from.lastSets?.length ? followedWeight(from.lastSets) : null;
+  const moved =
+    followed !== null &&
+    followed > 0 &&
+    !unitChanged &&
+    repUnit !== "seconds" &&
+    !isBodyweightExerciseId(replacementId)
+      ? scaleLoadForReps(
+          followed,
+          Math.min(
+            ...from
+              .lastSets!.filter((set) => sameWeight(set.weight, followed))
+              .map((set) => set.reps)
+          ),
+          planned.baseReps ?? reps,
+          from.loadContext?.unit ?? "kg"
+        )
+      : null;
   return normalizeExercise({
     name: getExerciseById(replacementId)?.name ?? replacementId,
     exerciseId: replacementId,
@@ -54,9 +86,10 @@ export function swappedForToday(
     sets: planned.sets,
     reps,
     weight:
-      from.lastWeight !== undefined && from.lastWeight > 0
+      (moved !== null && moved > 0 ? moved : null) ??
+      (from.lastWeight !== undefined && from.lastWeight > 0
         ? from.lastWeight
-        : seeded.weight,
+        : seeded.weight),
     movementCategory: seeded.movementCategory,
     baseReps: unitChanged ? reps : planned.baseReps,
     progressionType: planned.progressionType,

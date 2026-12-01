@@ -35,7 +35,7 @@
  * legitimately sets its own.) Pages pass sections as children and nothing
  * else.
  */
-import { motion, type HTMLMotionProps } from "framer-motion";
+import { m, type HTMLMotionProps } from "framer-motion";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
@@ -76,6 +76,10 @@ export interface PageShellProps extends RootProps {
   subtitleBelow?: boolean;
   /** The right-hand action cluster: icon buttons, pills, a settings link. */
   actions?: ReactNode;
+  /** A small picture under the subtitle, before the controls row: Train's
+   *  plan strip. Part of the header, so a switching subtitle and the
+   *  controls under it keep their places around it. */
+  summary?: ReactNode;
   /** A controls row inside the header zone, beneath the title —
    *  Train's Lift/Run switch. */
   controls?: ReactNode;
@@ -96,6 +100,7 @@ export default function PageShell({
   subtitleAlternates,
   subtitleBelow = false,
   actions,
+  summary,
   controls,
   banner,
   children,
@@ -131,7 +136,7 @@ export default function PageShell({
     );
 
   return (
-    <motion.div
+    <m.div
       {...rest}
       className={cn("space-y-4", className)}
       initial={false}
@@ -139,7 +144,7 @@ export default function PageShell({
       variants={pageStaggerContainer}
     >
       {banner}
-      <motion.header variants={pageItemVariant}>
+      <m.header variants={pageItemVariant}>
         {/* The title's column is never narrower than its longest word,
             and the row wraps: at large text, actions that no longer fit
             beside the title (Food's date switcher) move under it rather
@@ -169,9 +174,10 @@ export default function PageShell({
           )}
         </div>
         {subtitleBelow && subtitleLine}
+        {summary && <div className="pt-1">{summary}</div>}
         {controls && <div className="pt-2">{controls}</div>}
-      </motion.header>
+      </m.header>
       {children}
-    </motion.div>
+    </m.div>
   );
 }

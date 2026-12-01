@@ -199,13 +199,11 @@ export default function FoodTimeline({
   /* An empty day is a row, not the hexagon "nothing yet" block, which is
      for no results and errors (DS4, DESIGN_GUIDE §0 rule 11): the plate a
      meal without a name of its own is drawn with, greyed, and where the
-     day's meals will show. */
+     day's meals will show. It sits on the page: a card would hold only a
+     sentence. */
   if (entries.length === 0) {
     return (
-      <div
-        data-food-diary-empty=""
-        className="flex items-center gap-3 rounded-xl bg-card p-3 card-shadow"
-      >
+      <div data-food-diary-empty="" className="flex items-center gap-3 py-1">
         <img
           src={foodArtUrl("plate")}
           alt=""
@@ -225,7 +223,7 @@ export default function FoodTimeline({
     /* No `layout` on the card: its rows fold their own height when one is
        deleted, and the card's own tween stretched the rows inside it. */
     <div
-      className="bg-card rounded-xl overflow-hidden card-shadow"
+      className="bg-card rounded-xl overflow-hidden surface-flat"
       style={{ contain: "layout paint" }}
     >
       {/* Header caption — item count answers "did I log all five
@@ -268,7 +266,14 @@ export default function FoodTimeline({
                     .filter(Boolean)
                     .join(", ")
                 : undefined;
-            const portionCaption = mealPortionCaption(group.meals[0]);
+            /* One meal's portion, on a row of one meal. A row of several
+               says their total in its pill ("2 servings"), so a caption of
+               one of them ("1 serving") under it said a second, smaller
+               count (owner's recording, 29 November 2026). */
+            const portionCaption =
+              group.meals.length === 1
+                ? mealPortionCaption(group.meals[0])
+                : null;
             const rowGroup: FoodRowGroup = {
               id: group.id,
               foodName: group.foodName,
@@ -292,8 +297,7 @@ export default function FoodTimeline({
                   <>
                     {/* The portion leads ("1.5 servings · Lunch · 13:17"):
                         a wrong serving is spotted from the diary or not
-                        at all. Grouped rows share one portion, so the
-                        first meal's is every meal's. */}
+                        at all. A grouped row's total is its pill. */}
                     {portionCaption && (
                       <>
                         <span className="font-mono tabular-nums">

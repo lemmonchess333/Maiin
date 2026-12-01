@@ -1,5 +1,6 @@
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { recentRunningContext } from "@/lib/recentRunningContext";
+import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
 import Button from "@/components/ui/Button";
 
 export default function RecentRunningContext({
@@ -7,7 +8,9 @@ export default function RecentRunningContext({
 }: {
   onUse?: (context: ReturnType<typeof recentRunningContext>) => void;
 } = {}) {
-  const { runs, loading, failed, refresh } = useRunningStats(28);
+  const { runs, loading, failed, refresh } = useRunningStats(
+    LONGEST_RECENT_RUN_DAYS
+  );
   const context = recentRunningContext(runs, new Date());
   return (
     /* The house disclosure's +/− (PurposeDisclosure). A flex summary loses
@@ -51,7 +54,7 @@ export default function RecentRunningContext({
               <span className="font-mono tabular-nums">
                 {Math.round(context.averageWeeklyMinutes)}
               </span>{" "}
-              min per week. Longest session:{" "}
+              min per week. Longest run in the last 30 days:{" "}
               <span className="font-mono tabular-nums">
                 {Math.round(context.longestMinutes)}
               </span>{" "}
