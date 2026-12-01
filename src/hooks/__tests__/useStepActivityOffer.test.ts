@@ -233,6 +233,41 @@ describe("useStepActivityOffer saves", () => {
     );
   });
 
+  it("Undo puts back a learned target the save moved with the goal's offset", async () => {
+    // A legacy unsigned rate (+0.5 on a cut) reads as the -500 band; the
+    // save re-signs it to -0.5 (-550), so the learned target moves 50 down
+    // with it, and Undo has to put that back too.
+    const applied = {
+      lastApplied: 2000,
+      lastAppliedAt: "2026-11-05T08:00:00.000Z",
+    };
+    h.profile = {
+      ...LIGHT_CUTTER,
+      weeklyRateKg: 0.5,
+      adaptiveCapState: applied,
+    };
+    const { result } = renderHook(() => useStepActivityOffer());
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    await act(async () => {
+      await result.current.accept();
+    });
+    expect(h.updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        adaptiveCapState: { ...applied, lastApplied: 1950 },
+      })
+    );
+    const undo = (
+      toastSuccess.mock.calls[0][1] as { action: { onClick: () => void } }
+    ).action.onClick;
+    await act(async () => {
+      undo();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(h.updateProfile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ adaptiveCapState: applied, weeklyRateKg: 0.5 })
+    );
+  });
+
   it("Use that fails to save brings the offer back", async () => {
     h.updateProfile.mockResolvedValue({ ok: false, error: new Error("x") });
     const { result } = renderHook(() => useStepActivityOffer());
