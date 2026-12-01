@@ -142,6 +142,9 @@ import {
   MAX_OUTBOX_ENTRIES,
 } from "../commandOutbox";
 import { addedExerciseWeight } from "../startingLoads";
+import { buildPlan } from "../planBuilder";
+import { liftPlanInput, savedLiftPlan } from "../liftPlanInput";
+import type { UserProfile } from "@/lib/auth";
 
 const PROGRAM = "users/test-user-1/programState/current";
 
@@ -1041,4 +1044,76 @@ it("reports failed and rolls back when the command queue is full", async () => {
     "Couldn’t save that change on this device. Try again.",
     expect.anything()
   );
+});
+
+/**
+ * H22: "keep this focus" makes the block's focus the person's own on the
+ * app's profile too. A Lift plan save builds from `profile.primaryGoal`
+ * (`savedLiftPlan`); left at the focus from before the block, the next
+ * save, even a kit-only one, wrote that back.
+ */
+describe("keeping a block's focus (H22)", () => {
+  it("puts the focus on the profile, so a Lift plan save keeps it", async () => {
+    seedFirestore({
+      [PROGRAM]: {
+        weekNumber: 9,
+        splitType: "upper_lower",
+        goal: "recomp",
+        primaryGoal: "strength",
+        workouts: [
+          {
+            dayName: "Push",
+            dayType: "upper",
+            completed: false,
+            exercises: [ex("i-a", "Alpha")],
+          },
+        ],
+        runDays: [],
+        trainingBlock: {
+          id: "blk1",
+          owned: true,
+          focus: "strength",
+          pace: "standard",
+          durationWeeks: 8,
+          startDate: "2026-03-02",
+          goalBefore: "hypertrophy",
+        },
+        settings: { autoProgression: true, smallPlates: false },
+      } as unknown as Record<string, unknown>,
+    });
+    const hook = renderHook(() => useProgram());
+    await waitFor(() =>
+      expect(hook.result.current.programState?.trainingBlock).toBeTruthy()
+    );
+    stableUpdateProfile.mockClear();
+    let kept = false;
+    await act(async () => {
+      kept = await hook.result.current.keepTrainingBlockFocus();
+    });
+    expect(kept).toBe(true);
+    expect(stableUpdateProfile).toHaveBeenCalledWith({
+      primaryGoal: "strength",
+    });
+
+    // The next Lift plan save, from the profile as the app now holds it,
+    // with only the kit changed.
+    const profile = {
+      ...stableProfile,
+      ...(stableUpdateProfile.mock.calls[0] as unknown as [object])[0],
+    } as unknown as UserProfile;
+    const programState = hook.result.current.programState as ProgramState;
+    const saved = savedLiftPlan(profile);
+    const built = buildPlan({
+      ...liftPlanInput({
+        profile,
+        programState,
+        saved,
+        draft: { ...saved, equipment: "home_gym" },
+        recentLayoff: "none",
+        recentRuns: null,
+      }),
+      currentDate: "2026-05-12",
+    });
+    expect(built.programState.primaryGoal).toBe("strength");
+  });
 });

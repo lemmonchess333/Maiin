@@ -3527,20 +3527,32 @@ export function useProgram() {
    * End the block but KEEP its focus as the user's programme focus — the
    * review's "keep this focus, no block" outcome. The prescription stays
    * exactly as the block left it, so there is nothing to re-derive.
+   *
+   * The focus becomes the person's own on the profile too (H22): a Lift
+   * plan save builds from `profile.primaryGoal` (`savedLiftPlan`), so with
+   * the focus from before the block left there, the next save, even a
+   * kit-only one, wrote it back, and nutrition's lift phase with it. The
+   * server writes the profile in the command's own transaction; the app's
+   * copy takes it here, as the plan's does, and offline the write waits on
+   * the device beside the queued command.
    */
   const keepTrainingBlockFocus = useCallback(async (): Promise<boolean> => {
-    if (!programState?.trainingBlock) return false;
+    const block = programState?.trainingBlock;
+    if (!block) return false;
     const outcome = await runProgramCommand(
       { kind: "endTrainingBlockKeepingFocus", commandId: generateInstanceId() },
       (state) => {
-        const next = { ...state };
+        const next = { ...state, primaryGoal: block.focus };
         delete next.trainingBlock;
         return next;
       },
       "Couldn’t end that block."
     );
-    return changeStands(outcome);
-  }, [programState, runProgramCommand]);
+    if (!changeStands(outcome)) return false;
+    if (profile?.primaryGoal !== block.focus)
+      await updateProfile({ primaryGoal: block.focus });
+    return true;
+  }, [programState, profile, runProgramCommand, updateProfile]);
 
   /**
    * Adopt a pre-Blk2 block that was still open when Blk2 shipped.

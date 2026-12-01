@@ -2434,6 +2434,29 @@ function applyProgramCommand({ state, profile, command, now }) {
     };
   }
 
+  // endTrainingBlockKeepingFocus is the third (H22): keeping the focus IS
+  // the outcome, so the block's focus becomes the person's own focus, on
+  // the profile as well as the plan. A Lift plan save builds from the
+  // profile's (`savedLiftPlan`), and with the old one left there the next
+  // save, even a kit-only one, wrote the focus from before the block back.
+  if (validated.kind === "endTrainingBlockKeepingFocus") {
+    if (!isPlainObject(current.trainingBlock)) {
+      failedPrecondition("There is no active training block.");
+    }
+    // Delete rather than set undefined, as with every other clear here.
+    const { trainingBlock: block, ...withoutBlock } = current;
+    // The block is stored state: only a focus the plan knows is copied.
+    const focus = PRIMARY_GOAL_SET.has(block.focus) ? block.focus : null;
+    return {
+      state: {
+        ...withoutBlock,
+        ...(focus ? { primaryGoal: focus } : {}),
+        updatedAt: now,
+      },
+      effects: focus ? { profile: { primaryGoal: focus } } : {},
+    };
+  }
+
   let next;
   switch (validated.kind) {
     case "skipWorkoutDay":
@@ -2468,17 +2491,6 @@ function applyProgramCommand({ state, profile, command, now }) {
       // reader treats an absent field as "no prompt". Absent already: no-op.
       const { pendingFellBehindPrompt: _dismissed, ...withoutPrompt } = current;
       next = withoutPrompt;
-      break;
-    }
-    case "endTrainingBlockKeepingFocus": {
-      if (!isPlainObject(current.trainingBlock)) {
-        failedPrecondition("There is no active training block.");
-      }
-      // Delete rather than set undefined, as with every other clear here.
-      // `primaryGoal` is deliberately untouched: keeping the focus IS the
-      // outcome, so the block's focus stays the programme's focus.
-      const { trainingBlock: _ended, ...withoutBlock } = current;
-      next = withoutBlock;
       break;
     }
     case "clearNextWorkout": {
