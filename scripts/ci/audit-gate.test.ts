@@ -58,6 +58,26 @@ const checkedIn = JSON.parse(
 ) as { advisories: Json[] };
 
 const PICOMATCH = "GHSA-fc5q-39xc-vjpf";
+const TAR = "GHSA-25mm-r35j-6hgm";
+/** node-tar as the audit reports it: reached only through @capacitor/cli. */
+const TAR_VULNERABILITY: Json = {
+  name: "tar",
+  severity: "high",
+  via: [
+    {
+      source: 1251100,
+      name: "tar",
+      dependency: "tar",
+      title:
+        "node-tar UnpackSync never completes sync-stream extraction after any failing entry",
+      url: `https://github.com/advisories/${TAR}`,
+      severity: "high",
+      range: ">=7.5.22 <8.0.0",
+    },
+  ],
+  effects: [],
+  nodes: ["node_modules/tar"],
+};
 /** picomatch and the five packages the report lists it through. */
 const PICOMATCH_CHAIN = [
   "picomatch",
@@ -179,14 +199,25 @@ describe("the checked-in allowlist", () => {
   });
 
   it("covers the report it was written for, and says when it runs out", () => {
+    const tarRecheckBy = String(
+      checkedIn.advisories.find((e) => e.id === TAR)!.recheckBy
+    );
     const v = judge({
-      report: report(),
+      report: report({ tar: TAR_VULNERABILITY }),
       allowlist: checkedIn,
-      lock,
+      lock: {
+        packages: {
+          ...lock.packages,
+          "node_modules/tar": { version: "7.5.22", dev: true },
+        },
+      },
       today: before,
     });
     expect(v.failures).toEqual([]);
-    expect(v.allowed).toEqual([{ id: PICOMATCH, recheckBy, daysLeft: 30 }]);
+    expect(v.allowed).toEqual([
+      { id: PICOMATCH, recheckBy, daysLeft: 30 },
+      { id: TAR, recheckBy: tarRecheckBy, daysLeft: 30 },
+    ]);
     expect(v.stale).toEqual([]);
   });
 });
@@ -432,7 +463,7 @@ describe("what the gate lets through", () => {
       today: before,
     });
     expect(v.failures).toEqual([]);
-    expect(v.stale).toEqual([PICOMATCH]);
+    expect(v.stale).toEqual([PICOMATCH, TAR]);
   });
 });
 

@@ -5,7 +5,18 @@
       "package": "picomatch",
       "reason": "ReDoS in picomatch's extglob handling, high, affecting every version through 4.0.7 with no patched release yet. It is installed only for dev tooling (vite, vitest, tinyglobby, fdir and lint-staged), which match it against patterns from this repository's own config and file paths, never input from users, and nothing under src/ imports it. package-lock marks it dev, which means npm reached it only from devDependencies, not that no output of those tools ships: the build does ship, but the build does not run picomatch on anything a user sends. npm audit --omit=dev finds nothing in the root or functions trees. When a fixed picomatch is published, take it (an overrides entry if a tool pins the old range) and delete this entry.",
       "recheckBy": "2026-12-18",
-      "nodes": ["node_modules/picomatch"]
+      "nodes": [
+        "node_modules/picomatch"
+      ]
+    },
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "reason": "node-tar's UnpackSync never completes a sync-stream extraction after a failing entry (high), affecting 7.5.22 up to 8.0.0. It is installed only through @capacitor/cli, a devDependency that requires tar ^7.5.3 in every release including 9.0.0, so the only fixed line (8.x) is outside the range the CLI accepts and forcing it risks the iOS build's cap sync. The CLI unpacks its own bundled templates, never a tarball a user sends, and nothing under src/ imports tar. npm audit --omit=dev finds nothing in the root or functions trees. When @capacitor/cli accepts a fixed tar, or a fixed 7.x is published, take it and delete this entry.",
+      "recheckBy": "2026-12-18",
+      "nodes": [
+        "node_modules/tar"
+      ]
     }
   ]
 }

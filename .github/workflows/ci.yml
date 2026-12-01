@@ -585,11 +585,13 @@ jobs:
   # devDependencies, which is not the same as never shipping), and
   # nothing under src/ imports it. A report it cannot read, or one
   # missing its version or counts (npm prints JSON for a registry error
-  # too), fails. Its one entry is the picomatch ReDoS
-  # (GHSA-fc5q-39xc-vjpf), which has no patched release and reaches only
-  # dev tooling, rechecked by 2026-12-18. A patched release beats the
-  # allowlist: take it, with an `overrides` entry if a tool pins the old
-  # range, and delete the entry. `audit-gate.test.ts` pins this job.
+  # too), fails. Its entries are the picomatch ReDoS
+  # (GHSA-fc5q-39xc-vjpf), which had no patched release and reaches only
+  # dev tooling, and node-tar's UnpackSync hang (GHSA-25mm-r35j-6hgm),
+  # reached only through @capacitor/cli, whose every release requires a
+  # tar 7.x the fix (8.x) is outside; both rechecked by 2026-12-18. A
+  # patched release beats the allowlist: take it, with an `overrides`
+  # entry if a tool pins the old range, and delete the entry. `audit-gate.test.ts` pins this job.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
