@@ -623,6 +623,13 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
             { invalidateRecords: true }
           );
         } else if (item.durable && !item.merge) {
+          // An imported workout (`bulkImportWrite.ts`, offline) lands with
+          // the best-lift map marked stale, so the next session rebuilds it
+          // from a history that holds it.
+          const invalidateRecords =
+            item.collectionPath === `users/${uid}/workouts`
+              ? (await import("./liftRecordsCache")).invalidateLiftRecords
+              : null;
           await runTransaction(db, async (transaction) => {
             const current = await transaction.get(docRef);
             if (auth.currentUser?.uid !== uid)
@@ -630,6 +637,7 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
             // An ambiguous acknowledgement must not overwrite later diary edits.
             if (current.exists()) return;
             transaction.set(docRef, payload);
+            invalidateRecords?.(transaction, uid);
           });
         } else {
           await setDoc(docRef, payload, item.merge ? { merge: true } : {});
