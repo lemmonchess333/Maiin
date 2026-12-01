@@ -62,6 +62,7 @@ const TYPE_ICON: Record<
   circle_meetup: { Icon: CalendarClock, color: THEME.chrome.text },
   circle_meetup_cancelled: { Icon: CalendarX, color: THEME.chrome.text },
   circle_meetup_reminder: { Icon: CalendarClock, color: THEME.chrome.text },
+  circle_handed_on: { Icon: Users, color: THEME.chrome.text },
   // SOC-P2g — space-post engagement, in the coral of the flame action on
   // a Space post.
   space_post_like: { Icon: Flame, color: THEME.running },
@@ -109,6 +110,9 @@ function fallbackMessage(n: NotificationItem): string {
     case "circle_meetup_reminder":
       // From the meet-up, not a person: never a name.
       return n.message || "A meet-up you’re in is coming up";
+    case "circle_handed_on":
+      // From the Circle, not a person: never a name.
+      return n.message || "Your circle’s owner left, so you look after it now";
     case "space_post_like":
       return `${who} gave your space post props`;
     case "space_post_comment":

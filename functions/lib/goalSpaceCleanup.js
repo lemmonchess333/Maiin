@@ -7,17 +7,21 @@
  *   - the member doc under every circle they were in (ghost member row,
  *     and the seat stays consumed because memberCount never decrements);
  *   - their authored events (frozen displayName snapshots);
- *   - an active circle whose owner no longer exists.
+ *   - an active circle whose owner no longer exists, which passes on to
+ *     the member who joined earliest (or ends with nobody to take it).
  *
  * `cleanupGoalSpacesForUser` runs inside the deletion executor BEFORE
  * the users/{uid}/* subcollection sweep (the sweep deletes journeys —
- * the membership index this cleanup enumerates from):
+ * the membership index this cleanup enumerates from), and after the
+ * cross-user scan (accountDeletionSocial.js), which leaves each Circle by
+ * the same path, so a Circle the scan already left is a no-op here:
  *   1. per membership (journey doc id == spaceId):
  *      a. delete the user's authored events in that space
- *      b. leaveGoalSpace — the SAME transaction the live product uses:
- *         member doc + journey deleted, memberCount decremented, and
- *         the space deactivated when the departing user is the owner
- *         (v1 policy — ownership transfer is a later feature).
+ *      b. leaveCircle — the SAME leave the live product uses: member
+ *         doc + journey deleted, memberCount decremented, and when the
+ *         departing user is the owner the Circle passes to the member
+ *         who joined earliest and can take it on, who is told
+ *         (circleHandOn.js); with nobody to take it, it ends.
  *      c. the meet-ups they planned, their uid on every other's
  *         `going`, and every meet-up of a Circle their leaving ended.
  *   2. per-space failures are logged and skipped — one bad space must
@@ -29,7 +33,8 @@
  * collection.
  */
 
-const { leaveGoalSpace, GoalSpaceError } = require("./goalSpaceMembership");
+const { GoalSpaceError } = require("./goalSpaceMembership");
+const { leaveCircle } = require("./circleHandOn");
 const { afterMemberLeft } = require("./circleMeetups");
 
 async function cleanupGoalSpacesForUser({ firestore, uid, logger = console }) {
@@ -70,11 +75,12 @@ async function cleanupGoalSpacesForUser({ firestore, uid, logger = console }) {
         await backedDoc.ref.update({ supporterIds: remaining });
       }
       // 1b. Leave — deletes member + journey, decrements memberCount,
-      // deactivates if owner. Idempotent for a missing member doc.
-      await leaveGoalSpace({ firestore, uid, spaceId });
+      // and hands an owned Circle on (or ends it with nobody to take
+      // it). Idempotent for a missing member doc.
+      await leaveCircle({ firestore, uid, spaceId, logger });
       // 1c. Meet-ups (Run26 call 4): the ones they planned go, their uid
-      // comes off every other's `going`, and if they owned the Circle its
-      // leaving ended it, so every meet-up in it goes.
+      // comes off every other's `going`, and if their leaving ended the
+      // Circle, every meet-up in it goes.
       await afterMemberLeft({ firestore, spaceId, uid });
     } catch (err) {
       if (err instanceof GoalSpaceError && err.code === "not-found") {

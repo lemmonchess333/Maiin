@@ -9900,6 +9900,7 @@ exports._runWeeklyFellBehindCheckForUser = _runWeeklyFellBehindCheckForUser;
 // free at launch (no entitlement gate).
 // ═══════════════════════════════════════════════════════════════
 const goalSpaceMembership = require("./lib/goalSpaceMembership");
+const circleHandOn = require("./lib/circleHandOn");
 const { randomUUID: goalSpaceRandomId, randomInt } = require("crypto");
 
 // Short, human-shareable invite code: 8 chars from an unambiguous
@@ -10055,16 +10056,22 @@ exports.renameGoalSpace = functions
     }
   });
 
+/* Leaving a Circle. An owner leaving a live one hands it to the member
+   who joined earliest and can take it on, who is told (lib/circleHandOn);
+   with nobody to take it, it ends. Not refused to a restricted account:
+   leaving stays open (S4e). */
 exports.leaveGoalSpace = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
     const uid = await goalSpaceCallableGate(context, "goalSpaceLeave", 10);
     const spaceId = String(data?.spaceId || "");
     try {
-      await goalSpaceMembership.leaveGoalSpace({
+      await circleHandOn.leaveCircle({
         firestore: admin.firestore(),
         uid,
         spaceId,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+        logger: functions.logger,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);
