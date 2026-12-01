@@ -153,6 +153,7 @@ import { useStartCountdown } from "@/hooks/useStartCountdown";
 import StartCountdown from "@/components/run/StartCountdown";
 import {
   isRunWalkTemplateId,
+  isTimeTrialTemplateId,
   RUN_TEMPLATES,
   runsByEffort,
 } from "../lib/workoutTemplates";
@@ -772,6 +773,11 @@ export default function Run() {
     // A run adjusted for heat shows its eased band (heatAdjustment.ts).
     const type = runConfig?.activityType;
     if (type !== "intervals" && type !== "tempo") return undefined;
+    // Run24 (4): no pace on a time trial, an interval-type session. Its
+    // step refuses the band itself (`noPace`); this holds for a trial
+    // started before its steps said so, resumed.
+    if (isTimeTrialTemplateId(runTemplateIdOf(runConfig?.planMetadata)))
+      return undefined;
     const fitness = prescriptivePaceTableFromFitness(
       profile?.runFitness ?? null
     );
@@ -780,7 +786,12 @@ export default function Run() {
       ? heatEasedPaceTable(fitness, adjustment)
       : fitness;
     return table ? resolveSessionPaces(type, table).band : undefined;
-  }, [runConfig?.activityType, runConfig?.heatAdjustment, profile?.runFitness]);
+  }, [
+    runConfig?.activityType,
+    runConfig?.heatAdjustment,
+    runConfig?.planMetadata,
+    profile?.runFitness,
+  ]);
 
   // ─── Phase B1: programme prefill + context strip ─────────────────
   //

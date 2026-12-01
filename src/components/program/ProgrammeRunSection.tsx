@@ -185,7 +185,10 @@ import {
 } from "@/lib/runSessionExplainer";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import { racePaceWorkFor } from "@/lib/racePace";
-import { isRunWalkTemplateId } from "@/lib/workoutTemplates";
+import {
+  isRunWalkTemplateId,
+  isTimeTrialTemplateId,
+} from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
@@ -999,10 +1002,15 @@ export default function ProgrammeRunSection({
   // surfaced on the command card so the "made for you" pace is visible where
   // the run is started — not just in Settings. Band-first via the shared
   // sessionPaceDisplay rule (mirrors DayActionSheet). Null when there's no
-  // benchmark (the run then shows distance/type only, as before), and for
-  // run-walk, which is run by feel (Run20 (5)).
+  // benchmark (the run then shows distance/type only, as before), for
+  // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
+  // run is how its pace is found (Run24 (4)).
   const selectedPaceLabel: string | null = (() => {
-    if (!selectedTemplate || isRunWalkTemplateId(selectedTemplate.id))
+    if (
+      !selectedTemplate ||
+      isRunWalkTemplateId(selectedTemplate.id) ||
+      isTimeTrialTemplateId(selectedTemplate.id)
+    )
       return null;
     // A2: a tempo at the goal pace shows that pace, the one the run will
     // set, with or without a benchmark.
