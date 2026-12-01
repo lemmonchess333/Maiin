@@ -33,6 +33,7 @@ import { useProMonthReport } from "@/hooks/useProReport";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { formatWeightInUnit } from "@/lib/weightUnits";
 import {
   formatLoad,
   liftUnitLabel,
@@ -80,8 +81,10 @@ function YourWeek({
   /** Share the week as a card. Null when there is no training to show. */
   onShare: (() => void) | null;
 }) {
+  const { profile } = useAuth();
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
+  const weightUnit = profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg";
   const { training, nutrition, body, headline, firstDays } = review;
   const pictured = !!training && training.days.length === 7;
   return (
@@ -235,12 +238,17 @@ function YourWeek({
                   : body.direction === "down"
                     ? "Down"
                     : "Up"
-                : withSign(body.deltaKg, String(Math.abs(body.deltaKg)))
+                : withSign(
+                    body.deltaKg,
+                    weightUnit === "lbs"
+                      ? formatWeightInUnit(Math.abs(body.deltaKg), "lbs")
+                      : String(Math.abs(body.deltaKg))
+                  )
             }
             caption={
               body.hidden || body.deltaKg === null
                 ? "weight trend this week"
-                : "kg, weight trend this week"
+                : `${weightUnit === "lbs" ? "lb" : "kg"}, weight trend this week`
             }
           >
             {body.projectionDate && (

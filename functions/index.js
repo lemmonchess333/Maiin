@@ -6617,8 +6617,16 @@ exports.onRunUpdated = functions
             nowMs,
           });
       });
+      const trackChanged = runCorrections.runRoutePointsChanged(
+        before,
+        change.after.data()
+      );
       await steps.run("post", () =>
-        runCorrections.syncSharedRunFigures(db, uid, runId, { fieldValue })
+        runCorrections.syncSharedRunFigures(db, uid, runId, {
+          fieldValue,
+          trackChanged,
+          getBucket: () => admin.storage().bucket(),
+        })
       );
       steps.settle();
     }

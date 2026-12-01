@@ -1885,7 +1885,7 @@ export default function History() {
                 <SectionHeading className="text-nutrition-strong">
                   Food
                 </SectionHeading>
-                {mealsLoading ? (
+                {mealsLoading || rangeMealsLoading ? (
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
@@ -2052,7 +2052,7 @@ export default function History() {
 
                     <SectionErrorBoundary sectionName="calorie-balance">
                       <CalorieBalanceChart
-                        meals={meals}
+                        meals={rangeMeals}
                         learnedMaintenance={effectiveTargets.learnedMaintenance}
                       />
                     </SectionErrorBoundary>

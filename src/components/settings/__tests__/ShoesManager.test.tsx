@@ -114,3 +114,24 @@ it("writes one shoe for a double tap on Save", async () => {
   await waitFor(() => expect(addedShoes()).toHaveLength(1));
   expect(toast.error).not.toHaveBeenCalled();
 });
+
+it("reports a rejected retireShoe write without an unhandled rejection", async () => {
+  seedFirestore({
+    "users/u1/shoes/a": {
+      name: "Pegasus 41",
+      isDefault: false,
+      totalKm: 120,
+      maxKm: 600,
+    },
+  });
+  render(<ShoesManager />);
+  await screen.findByText("Pegasus 41");
+  failNextFirestore("updateDoc", { code: "unavailable" });
+  fireEvent.click(screen.getByTitle("Retire shoe"));
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn’t retire the shoe. Try again."
+    )
+  );
+  expect(unfiredFailures()).toEqual([]);
+});

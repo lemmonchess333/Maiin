@@ -80,4 +80,56 @@ describe("buildWeekPlanIcs", () => {
     expect(file.type).toBe("text/calendar;charset=utf-8");
     expect(await file.text()).toContain("BEGIN:VCALENDAR");
   });
+
+  it("uses actual dated runDays, omits skipped runs and race rest lifts, and slides pending lifts from today", () => {
+    const upperA = makeWorkout("Upper A", ["Bench Press"]);
+    const lowerA = makeWorkout("Lower A", ["Back Squat"]);
+    const ics = buildWeekPlanIcs({
+      schedule: [
+        { day: 1, type: "lift" }, // Mon Nov 23 (missed -> slides!)
+        { day: 3, type: "lift" }, // Wed Nov 25 (today)
+        { day: 5, type: "lift" }, // Fri Nov 27 (day before Sat race -> race rest!)
+      ],
+      workouts: [upperA, lowerA],
+      runDays: [
+        // Moved run onto Tue Nov 24 (normally a rest day in static schedule)
+        {
+          id: "r1",
+          date: "2026-11-24",
+          weekKey: "2026-11-23",
+          dayIndex: 2,
+          templateId: "tempo_20",
+          type: "tempo",
+          completed: false,
+          status: "planned",
+        },
+        // Skipped run on Thu Nov 26 -> omitted
+        {
+          id: "r2",
+          date: "2026-11-26",
+          weekKey: "2026-11-23",
+          dayIndex: 4,
+          templateId: "easy_30",
+          type: "easy",
+          completed: false,
+          status: "skipped",
+        },
+      ],
+      raceGoal: { targetDate: "2026-11-28" }, // Sat race -> Thu/Fri are race rest
+      todayKey: "2026-11-25",
+      referenceDate: new Date(2026, 10, 25, 12, 0, 0),
+    });
+
+    // Mon Nov 23 had no completed lift -> slid to Wed Nov 25
+    expect(ics).not.toContain("DTSTART;VALUE=DATE:20261123");
+    // Tue Nov 24 has the moved 20 Min Tempo
+    expect(ics).toContain("DTSTART;VALUE=DATE:20261124");
+    expect(ics).toContain("SUMMARY:20 Min Tempo\r\n");
+    // Wed Nov 25 gets Upper A
+    expect(ics).toContain("DTSTART;VALUE=DATE:20261125");
+    expect(ics).toContain("SUMMARY:Upper A\r\n");
+    // Thu Nov 26 skipped run omitted; Fri Nov 27 race-rest lift omitted
+    expect(ics).not.toContain("DTSTART;VALUE=DATE:20261126");
+    expect(ics).not.toContain("DTSTART;VALUE=DATE:20261127");
+  });
 });
