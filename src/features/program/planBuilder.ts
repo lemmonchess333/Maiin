@@ -691,7 +691,8 @@ function buildLiftProgram(
     ? refitSessionsToTime(
         equipmentSafe,
         toExperience(input.experience),
-        sessionMinutesFor(input.sessionMinutes)
+        sessionMinutesFor(input.sessionMinutes),
+        liftUnit
       )
     : equipmentSafe;
   const sessionMinutes = !preserve
@@ -773,7 +774,8 @@ function buildLiftProgram(
           existing,
           workouts,
           toExperience(input.experience),
-          sessionMinutesFor(sessionMinutes)
+          sessionMinutesFor(sessionMinutes),
+          liftUnit
         )
       : workouts;
   // Eng1 call 6: moving up a level, the person said yes to the supporting
