@@ -1739,6 +1739,9 @@ function overrideRunDay(state, command) {
   if (isRaceRunDay(state.runDays[idx])) {
     failedPrecondition("A race can't be swapped for another session.");
   }
+  if (isRaceTemplateId(command.templateId)) {
+    failedPrecondition("A run can't be changed to a race template.");
+  }
   if (!isScheduledRunEditable(getScheduledRunStatus(state.runDays[idx]))) {
     failedPrecondition("That run can no longer be changed.");
   }

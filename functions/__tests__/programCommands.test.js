@@ -2203,6 +2203,25 @@ describe("run-day commands", () => {
     });
   }
 
+  it("overrideRunDay refuses to swap an ordinary run into a race template", () => {
+    const { RACE_TEMPLATE_IDS } = require("../lib/raceTemplateIds");
+    for (const templateId of RACE_TEMPLATE_IDS) {
+      expectHttps(
+        () =>
+          apply(
+            {
+              kind: "overrideRunDay",
+              commandId: CMD,
+              runDayId: "run-1",
+              templateId,
+            },
+            baseState()
+          ),
+        "failed-precondition"
+      );
+    }
+  });
+
   it("UNMARKING a race is still allowed — it is the repair path", () => {
     // A slot ticked before the guard existed must be un-tickable, or the
     // guard strands exactly the documents it was added to protect.
@@ -3894,7 +3913,10 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
       }
     );
     // The lift week's: after "Start next week" the lifts are next week's.
-    expect(lighter.deloadSnapshot).toMatchObject({ weekNumber: 5, weekKey: W1 });
+    expect(lighter.deloadSnapshot).toMatchObject({
+      weekNumber: 5,
+      weekKey: W1,
+    });
     expect(undefinedPaths(lighter)).toEqual([]);
   });
 
