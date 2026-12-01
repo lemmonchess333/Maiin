@@ -381,6 +381,27 @@ export interface WeekSnapshot {
 }
 
 /**
+ * A run week as it ended (engine audit, 30 November 2026, C6): the run days
+ * the plan held for it and the ones marked done by hand, kept by the
+ * rollover that replaces them with the next week's (`rollRunWeek`). The
+ * weekly review counts last week on Monday, after the rollover, and read
+ * the new week's run days for it: Sunday's "2 of 3 runs" became "2 runs",
+ * and a run marked done by hand with no run behind it went uncounted.
+ * `trainingWeek` reads a week's runs from here once it has rolled.
+ */
+export interface RunWeekSnapshot {
+  /** The week's Monday, "yyyy-MM-dd". */
+  weekKey: string;
+  runDays: ScheduledRunDay[];
+  /** The marks on the week's run days, by `runDay.id`. */
+  manualCompletions?: Record<string, ManualCompletion>;
+}
+
+/** How many run weeks the plan keeps: the review's week and the one before
+ *  it, which it counts beside it. */
+export const RUN_WEEKS_KEPT = 2;
+
+/**
  * PROGRAM-DELOAD-01: pre-deload stash written by the server
  * `applyDeloadWeek` command and consumed (removed) by
  * `revertDeloadWeek`. Scoped to one week — the `weekNumber` guard makes
@@ -940,6 +961,8 @@ export interface ProgramState {
   updatedAt: number;
   settings?: ProgramSettings;
   weekHistory?: WeekSnapshot[];
+  /** The last run weeks as they ended, newest last (`RunWeekSnapshot`). */
+  runWeekHistory?: RunWeekSnapshot[];
   runDays?: ScheduledRunDay[];
   runPlan?: RunPlan;
   nextWorkoutOverride?: number;

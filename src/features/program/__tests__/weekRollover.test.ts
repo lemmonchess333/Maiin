@@ -344,6 +344,43 @@ describe("the rollover functions", () => {
     }
   });
 
+  /* Engine audit, 30 November 2026, C6: the weekly review counts last week
+     after the rollover, and read the new week's run days for it. */
+  it("keep the run week left behind as it ended, with its marks", () => {
+    const { state, profile } = runner();
+    const first = state.runDays?.[0];
+    expect(first?.id).toBeDefined();
+    const marked: ProgramState = {
+      ...state,
+      manualCompletions: {
+        [first!.id!]: { completedAt: 1 },
+        "an-older-week": { completedAt: 2 },
+      },
+    };
+    const monday = shift(START, 7);
+    const moved = onDay(monday, () =>
+      rollRunWeeks(marked, profile, monday, "none", null)
+    );
+    expect(moved.weeks).toBe(1);
+    expect(moved.state.runWeekHistory).toEqual([
+      {
+        weekKey: START,
+        runDays: state.runDays,
+        manualCompletions: { [first!.id!]: { completedAt: 1 } },
+      },
+    ]);
+    // Weeks on, the last two are kept: the review's week and the one
+    // before it.
+    const caughtUp = onDay(later, () =>
+      rollRunWeeks(marked, profile, weekOf(later), "none", null)
+    );
+    expect(caughtUp.weeks).toBe(3);
+    expect(caughtUp.state.runWeekHistory?.map((w) => w.weekKey)).toEqual([
+      shift(START, 7),
+      shift(START, 14),
+    ]);
+  });
+
   it("move a plan the same way every time, reading the clock only for updatedAt", () => {
     /* No ids are drawn and nothing else reads the clock, so the simulator
        needs no fake ids and only a pinned week key. */
