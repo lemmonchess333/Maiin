@@ -283,6 +283,14 @@ const PINNED: Record<string, string> = {
   // applyDeload.
   "functions/lib/deloadEngine.js":
     "src/features/program/__tests__/deloadEngine.cross.test.ts",
+  // H19 — the calendar week an easier or lighter week's snapshot belongs
+  // to, and whether a snapshot is this week's. Both copies run: the
+  // server's holds the Undo, the refusal of a second easier week and the
+  // commands' week cursor; the app's offers the Undo, counts a lighter
+  // week taken, carries a snapshot through a plan save and drops one at
+  // the rollover. A basename pair with src/features/program/reductionWeek.ts.
+  "functions/lib/reductionWeek.js":
+    "src/features/program/__tests__/reductionWeek.cross.test.ts",
   // One-off run move — the copy inside the command transaction is the one
   // that decides where the run is actually stored.
   "functions/lib/runReschedule.js":

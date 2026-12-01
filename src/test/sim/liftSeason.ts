@@ -80,6 +80,10 @@ import {
 import { migrateProgramState } from "@/features/program/migrations";
 import { easeBackIn } from "@/features/program/programEngine";
 import {
+  deloadIsThisWeeks,
+  deloadWeekKey,
+} from "@/features/program/reductionWeek";
+import {
   normalizeProgramState,
   setInstanceIdSource,
   type Goal,
@@ -602,7 +606,7 @@ function rollOver(
       // week, where the calendar brings lighter weeks.
       const tookLighterWeek =
         state.currentPhase === "deload" &&
-        state.deloadSnapshot?.weekNumber === state.weekNumber &&
+        deloadIsThisWeeks(state) &&
         lighterWeeksScheduled(profile.experience, state.workouts.length);
       const expected = expectedWeekNumber(
         state.weekNumber,
@@ -1454,11 +1458,13 @@ export function simulateLiftSeason(
               templateId: swap.toTemplateId,
             })
           );
+          const weekKey = deloadWeekKey(state);
           send(
             date,
             {
               kind: "applyDeloadWeek",
               expectedWeekNumber: state.weekNumber,
+              ...(weekKey ? { expectedWeekKey: weekKey } : {}),
               ...(runSwaps.length > 0 ? { runSwaps } : {}),
             },
             `took a lighter week after ${String(misses)} misses`,

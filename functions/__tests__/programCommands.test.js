@@ -447,6 +447,31 @@ describe("preconditionless commands", () => {
     });
   });
 
+  it("the four week commands take the calendar week as an optional cursor (H19, M31c)", () => {
+    for (const kind of [
+      "applyDeloadWeek",
+      "revertDeloadWeek",
+      "applyEaseWeek",
+      "revertEaseWeek",
+    ]) {
+      const base = {
+        kind,
+        commandId: CMD_ID,
+        expectedWeekNumber: 5,
+        ...(kind === "applyEaseWeek"
+          ? { runSwaps: [{ runDayId: "run-1", templateId: "easy_30" }] }
+          : {}),
+      };
+      expect(
+        assertClientProgramCommand({ ...base, expectedWeekKey: "2026-11-30" })
+      ).toMatchObject({ kind, expectedWeekKey: "2026-11-30" });
+      // Optional: an app from before it sends the number alone.
+      expect("expectedWeekKey" in assertClientProgramCommand(base)).toBe(false);
+      expectRejected({ ...base, expectedWeekKey: "30/11/2026" });
+      expectRejected({ ...base, expectedWeekKey: 20261130 });
+    }
+  });
+
   it("applyDeloadWeek / revertDeloadWeek take only the week cursor (PROGRAM-DELOAD-01)", () => {
     for (const kind of ["applyDeloadWeek", "revertDeloadWeek"]) {
       expect(
@@ -3770,5 +3795,191 @@ describe("undo preserves decisions made after the reduction", () => {
       2000
     ).state;
     expect(s.runDays.map((r) => r.templateId)).toEqual(["tempo_40", "6x1k"]);
+  });
+});
+
+/**
+ * H19, M31c: an easier week and a lighter week belong to the calendar week
+ * they were taken in, not to the lift week's number.
+ *
+ * The number is the lift side's place in its cycle. A week with no lift
+ * trained holds it, so a snapshot scoped by it outlived its week: after a
+ * quiet week "Make this week easier" was still refused and a stale Undo
+ * still offered, and a run-only plan, whose number never moves (it has no
+ * lifts), could ease one week and never again. "Start next week" moves the
+ * number mid-week and leaves the runs where they are (H21), so an easier
+ * week taken earlier that week lost its Undo and could be taken twice. And
+ * a lighter week queued offline replayed onto the next calendar week after
+ * a quiet one, since only the number was checked.
+ */
+describe("the snapshots' week is the calendar week (H19, M31c)", () => {
+  const W = "2026-11-23";
+  const W1 = "2026-11-30";
+  const run = (weekKey, over) => ({
+    id: `run-${weekKey}-2`,
+    dayIndex: 2,
+    date: weekKey,
+    weekKey,
+    templateId: "tempo_40",
+    type: "tempo",
+    status: "planned",
+    completed: false,
+    ...over,
+  });
+  /** A run-only plan: no lifts, so a week number that never moves. */
+  const runOnly = (weekKey) => ({
+    ...baseState(),
+    weekNumber: 1,
+    workouts: [],
+    liftWeekKey: weekKey,
+    runDays: [run(weekKey)],
+  });
+  const ease = (weekKey, id, over) => ({
+    kind: "applyEaseWeek",
+    commandId: id,
+    expectedWeekNumber: 1,
+    expectedWeekKey: weekKey,
+    runSwaps: [{ runDayId: `run-${weekKey}-2`, templateId: "tempo_30" }],
+    ...over,
+  });
+  const at = (state, command) =>
+    applyProgramCommand({ state, profile: {}, command, now: NOW }).state;
+
+  it("stamps each snapshot with the week it was taken in", () => {
+    const eased = at(runOnly(W), ease(W, "cmd_stamp_ease_000001"));
+    expect(eased.easeSnapshot).toMatchObject({ weekNumber: 1, weekKey: W });
+    const lighter = at(
+      { ...baseState(), liftWeekKey: W1, runDays: [run(W)] },
+      {
+        kind: "applyDeloadWeek",
+        commandId: "cmd_stamp_deload_0001",
+        expectedWeekNumber: 5,
+      }
+    );
+    // The lift week's: after "Start next week" the lifts are next week's.
+    expect(lighter.deloadSnapshot).toMatchObject({ weekNumber: 5, weekKey: W1 });
+    expect(undefinedPaths(lighter)).toEqual([]);
+  });
+
+  it("a run-only plan can ease again the week after an eased week", () => {
+    const eased = at(runOnly(W), ease(W, "cmd_runonly_w_000001"));
+    // Next Monday: the runs are next week's and the number held at 1. The
+    // last week's snapshot is still on the document (an app from before
+    // this change rolled it over).
+    const nextWeek = { ...eased, liftWeekKey: W1, runDays: [run(W1)] };
+    const again = at(nextWeek, ease(W1, "cmd_runonly_w1_00001"));
+    expect(again.runDays[0].templateId).toBe("tempo_30");
+    expect(again.easeSnapshot).toMatchObject({ weekKey: W1 });
+    // And last week's Undo is not on offer over this week's runs.
+    expectHttps(
+      () =>
+        at(nextWeek, {
+          kind: "revertEaseWeek",
+          commandId: "cmd_runonly_undo_0001",
+          expectedWeekNumber: 1,
+        }),
+      "failed-precondition"
+    );
+  });
+
+  it("a quiet lift week leaves the last week's snapshots inert", () => {
+    // A lighter week taken in week W, nothing trained, the rollover into
+    // W+1 holding the number at 5.
+    const lighter = at(
+      { ...baseState(), liftWeekKey: W, runDays: [run(W)] },
+      {
+        kind: "applyDeloadWeek",
+        commandId: "cmd_quiet_deload_0001",
+        expectedWeekNumber: 5,
+        expectedWeekKey: W,
+      }
+    );
+    const rolled = {
+      ...lighter,
+      currentPhase: "progression",
+      liftWeekKey: W1,
+      runDays: [run(W1)],
+    };
+    expectHttps(
+      () =>
+        at(rolled, {
+          kind: "revertDeloadWeek",
+          commandId: "cmd_quiet_undo_000001",
+          expectedWeekNumber: 5,
+        }),
+      "failed-precondition"
+    );
+  });
+
+  it("refuses a lighter week replayed after a quiet week (M31c)", () => {
+    // Queued offline on Sunday for week W; the phone came back on Monday,
+    // after a rollover that held the number because nothing was trained.
+    const rolled = { ...baseState(), liftWeekKey: W1, runDays: [run(W1)] };
+    expectHttps(
+      () =>
+        at(rolled, {
+          kind: "applyDeloadWeek",
+          commandId: "cmd_replay_deload_001",
+          expectedWeekNumber: 5,
+          expectedWeekKey: W,
+        }),
+      "failed-precondition"
+    );
+    // Sent for the week it lands in, it is taken.
+    expect(
+      at(rolled, {
+        kind: "applyDeloadWeek",
+        commandId: "cmd_replay_deload_002",
+        expectedWeekNumber: 5,
+        expectedWeekKey: W1,
+      }).currentPhase
+    ).toBe("deload");
+  });
+
+  it("an easier week taken before Start next week keeps its Undo, and is not taken twice", () => {
+    // Eased on Monday of week W, in lift week 5.
+    const eased = at(
+      { ...baseState(), liftWeekKey: W, runDays: [run(W)] },
+      ease(W, "cmd_before_next_00001", { expectedWeekNumber: 5 })
+    );
+    // Lifts done by Thursday, "Start next week": the lifts are week 6 and
+    // next calendar week's; this week's runs stay where they are (H21).
+    const started = { ...eased, weekNumber: 6, liftWeekKey: W1 };
+    expectHttps(
+      () =>
+        at(
+          started,
+          ease(W, "cmd_before_next_00002", {
+            expectedWeekNumber: 6,
+            runSwaps: [{ runDayId: `run-${W}-2`, templateId: "tempo_20" }],
+          })
+        ),
+      "failed-precondition"
+    );
+    const undone = at(started, {
+      kind: "revertEaseWeek",
+      commandId: "cmd_before_next_00003",
+      expectedWeekNumber: 6,
+      expectedWeekKey: W,
+    });
+    expect(undone.runDays[0].templateId).toBe("tempo_40");
+    expect("easeSnapshot" in undone).toBe(false);
+  });
+
+  it("reads a snapshot stored without a week by the week number, as before", () => {
+    // Taken by the server before snapshots carried their week.
+    const eased = at(runOnly(W), ease(W, "cmd_legacy_ease_00001"));
+    const { weekKey: _weekKey, ...legacy } = eased.easeSnapshot;
+    const stored = { ...eased, easeSnapshot: legacy };
+    expectHttps(
+      () => at(stored, ease(W, "cmd_legacy_ease_00002")),
+      "failed-precondition"
+    );
+    const undone = at(stored, {
+      kind: "revertEaseWeek",
+      commandId: "cmd_legacy_ease_00003",
+      expectedWeekNumber: 1,
+    });
+    expect(undone.runDays[0].templateId).toBe("tempo_40");
   });
 });
