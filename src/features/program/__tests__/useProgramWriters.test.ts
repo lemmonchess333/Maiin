@@ -2072,7 +2072,8 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
      recovery week after it was easy 30s, 30 minutes non-stop. Both writers
      of a recovery week give it that week's run-walk. */
   describe("a new runner's recovery week", () => {
-    const seedRecovery = () => {
+    /** `runDays`: the week's run days as stored, none by default. */
+    const seedRecovery = (runDays: ScheduledRunDay[] = []) => {
       const d = new Date();
       d.setDate(d.getDate() + 10);
       const future = localDateString(d);
@@ -2093,7 +2094,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
         settings: { autoProgression: true, smallPlates: false },
         weekHistory: [],
         programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
-        runDays: [],
+        runDays,
         runPlan: {
           mode: "race_prep",
           raceGoal: { distance: "10k", targetDate: "2099-09-15" },
@@ -2139,20 +2140,45 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     });
 
     it("when the week moves on", async () => {
-      seedRecovery();
-      const { result } = mountProgram();
-      await waitFor(() => expect(result.current.loading).toBe(false), {
-        timeout: 2000,
-      });
-      markWrites();
-      await act(async () => {
-        await result.current.advanceToNextWeek();
-      });
-      expectRunWalk();
+      // The run rollover moves the week on ("Start next week" moves only
+      // the lifts, H21): last week's recovery runs, rolled on this week's
+      // Monday so the week moved into plans all its runs (Run19).
+      const monday = parseLocalDate(localWeekKey());
+      monday.setHours(12);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(monday);
+      try {
+        const lastWeek = localWeekKey(addLocalDays(monday, -7));
+        seedRecovery([
+          {
+            id: "last_week_run",
+            dayIndex: 1,
+            date: lastWeek,
+            weekKey: lastWeek,
+            templateId: "easy_30",
+            type: "easy",
+            status: "planned",
+            completed: false,
+          } as ScheduledRunDay,
+        ]);
+        markWrites();
+        mountProgram();
+        await waitFor(
+          () =>
+            expect(
+              setDocCalls().at(-1)?.data?.runDays?.[0]?.weekKey as
+                string | undefined
+            ).toBe(localWeekKey()),
+          { timeout: 2000 }
+        );
+        expectRunWalk();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
-  it("Lift4 (10) — advanceToNextWeek into race week makes it race week, and says so", async () => {
+  it("Lift4 (10) — advanceToNextWeek into race week makes the lifts race week, and says so", async () => {
     const targetDate = raceDateThreeWeeksOut();
     mockProfile = raceProfile(targetDate);
     seedProgram({
@@ -2188,7 +2214,8 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
 
     const lastWrite = setDocCalls()[setDocCalls().length - 1]
       .data as ProgramState;
-    expect(lastWrite.runPlan?.currentWeek).toBe(3);
+    // The lifts only (H21): the run plan moves into race week on Monday.
+    expect(lastWrite.runPlan?.currentWeek).toBe(2);
     expect(lastWrite.raceWeek).toBe("race");
     expect(lastWrite.currentPhase).toBe("deload");
     expect(vi.mocked(toast.info).mock.calls.map(([text]) => text)).toEqual([
@@ -2331,7 +2358,8 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
 
     const lastWrite = setDocCalls()[setDocCalls().length - 1]
       .data as ProgramState;
-    expect(lastWrite.runPlan?.currentWeek).toBe(6);
+    // The lifts only (H21): the run plan moves into week 6 on Monday.
+    expect(lastWrite.runPlan?.currentWeek).toBe(5);
     expect(lastWrite.raceWeek).toBe("build");
     const lifts = lastWrite.workouts[0].exercises;
     expect(lifts.map((ex) => [ex.exerciseId, ex.sets])).toEqual([
@@ -2340,10 +2368,23 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     ]);
   });
 
-  it("RUN-H1 — advanceToNextWeek mid-recovery keeps the phase + emits a recovery week (not a race regen)", async () => {
-    // A week rolling over while recovery is still active must NOT regenerate a
-    // race plan — that path drops phase/recoveryEndDate via makeRunPlanRecord
-    // and emits race-training runDays. Pre-fix the regen branch wiped recovery.
+  it("RUN-H1 — advanceToNextWeek mid-recovery keeps the phase and the week's recovery runs", async () => {
+    // A manual advance mid-recovery must not regenerate a race plan — that
+    // path drops phase/recoveryEndDate via makeRunPlanRecord and emits
+    // race-training runDays. Pre-fix the regen branch wiped recovery. Since
+    // H21 it moves the lifts only, and the recovery week's runs stay; the
+    // run rollover's recovery week is pinned in weekRollover.test.ts.
+    const thisWeek = localWeekKey();
+    const recoveryRun = {
+      id: `runday_${thisWeek}_1_easy_30`,
+      dayIndex: 1,
+      date: thisWeek,
+      weekKey: thisWeek,
+      templateId: "easy_30",
+      type: "easy",
+      status: "planned",
+      completed: false,
+    } as ScheduledRunDay;
     const future = (() => {
       const d = new Date();
       d.setDate(d.getDate() + 10);
@@ -2363,7 +2404,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
       settings: { autoProgression: true, smallPlates: false },
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
-      runDays: [],
+      runDays: [recoveryRun],
       runPlan: {
         mode: "race_prep",
         raceGoal: { distance: "10k", targetDate: "2099-09-15" },
@@ -2394,14 +2435,12 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     // every 4th programme week.
     expect(lastWrite.liftWeekKey! > localWeekKey()).toBe(true);
 
-    // Recovery preserved across the week advance.
+    // Recovery preserved across the week advance, with its week's runs.
     expect(lastWrite.runPlan?.phase).toBe("recovery");
     expect(lastWrite.runPlan?.recoveryEndDate).toBe(future);
-    // The rolled week is a recovery week (easy_30), not race training.
-    expect(lastWrite.runDays!.length).toBeGreaterThan(0);
-    for (const rd of lastWrite.runDays!) {
-      expect(rd.templateId).toBe("easy_30");
-    }
+    expect(lastWrite.runDays?.map((rd) => [rd.id, rd.templateId])).toEqual([
+      [recoveryRun.id, "easy_30"],
+    ]);
   });
 
   // PR-L L5: the recovery-exit `useEffect` that used to clear phase
