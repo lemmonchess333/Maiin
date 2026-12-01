@@ -6,6 +6,7 @@
  * the boundaries below are exact.
  */
 import { describe, it, expect } from "vitest";
+import { resolveRaceEnrichment } from "../racePace";
 import {
   dewPointC,
   easeBand,
@@ -249,9 +250,20 @@ describe("easing", () => {
     expect(heatEasedPaceTable(null, twoToThree)).toBeNull();
   });
 
-  it("eases a race goal's time by the middle of the range", () => {
-    const goal = { distance: "10k" as const, targetTimeS: 3000 };
-    expect(heatEasedRaceTarget(goal, twoToThree)?.targetTimeS).toBe(3075);
+  it("eases a race goal's pace by the middle of the range, and keeps its time to judge it by (H8)", () => {
+    const goal = { distance: "half" as const, targetTimeS: 6000 };
+    const eased = heatEasedRaceTarget(goal, twoToThree)!;
+    expect(eased.targetTimeS).toBe(6000);
+    expect(eased.heatSlowdown).toBeCloseTo(0.025);
+    const plan = {
+      mode: "race_prep",
+      raceGoal: { distance: "half", targetDate: "2027-06-06" },
+      totalWeeks: 10,
+      currentWeek: 5,
+    } as const;
+    expect(resolveRaceEnrichment("race_prep", eased, plan)!.goalPaceS).toBe(
+      resolveRaceEnrichment("race_prep", goal, plan)!.goalPaceS * 1.025
+    );
     expect(
       heatEasedRaceTarget(goal, { ...twoToThree, effortOnly: true })
     ).toBeNull();

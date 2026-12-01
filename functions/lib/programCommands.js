@@ -85,6 +85,15 @@ const { smallPlatesPutAway } = require("./loadKit");
 const {
   applyDeloadToWorkouts,
 } = require("./deloadEngine");
+// The calendar week an easier or lighter week's snapshot belongs to
+// (pinned to the client's by programCommands.cross.test.ts).
+const {
+  deloadIsThisWeeks,
+  deloadWeekKey,
+  easeIsThisWeeks,
+  easeWeekKey,
+  weekKeyField,
+} = require("./reductionWeek");
 
 /* Extracted to lib/timedExerciseIds.js. It was a private four-id set here
    while the client's list had grown to six (l-sit, farmers-carry), and
@@ -365,6 +374,21 @@ function validatePrecondition(command, out) {
 }
 
 const PRECONDITION_KEYS = ["dayIndex", "expectedWeekNumber", "expectedDaySignature"];
+
+// The week-level commands' calendar cursor: the first day of the week the
+// client planned the change against (`reductionWeek.js`). OPTIONAL, so an
+// app from before it keeps working on the week number alone; with it, a
+// command queued offline and replayed after a rollover that held the week
+// number (a week with no lift trained) is refused rather than landing on
+// the next calendar week.
+function validateExpectedWeekKey(command, out) {
+  if ("expectedWeekKey" in command) {
+    out.expectedWeekKey = assertLocalDate(
+      command.expectedWeekKey,
+      "expectedWeekKey"
+    );
+  }
+}
 
 // D2: how a set was performed, and how hard it felt. Both are OPTIONAL so a
 // pre-D2 client keeps validating, and both are bounded like every other
@@ -882,7 +906,7 @@ const KIND_VALIDATORS = {
       command,
       "applyDeloadWeek",
       ["kind", "commandId", "expectedWeekNumber"],
-      ["runSwaps"]
+      ["runSwaps", "expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -890,6 +914,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
     // The run half of the deload, computed client-side.
     //
     // OPTIONAL on purpose, twice over. An older client that predates the
@@ -914,7 +939,7 @@ const KIND_VALIDATORS = {
       command,
       "revertDeloadWeek",
       ["kind", "commandId", "expectedWeekNumber"],
-      []
+      ["expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -922,6 +947,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
   },
 
   // RUN-EASE-01 — the easier week, as ONE command.
@@ -943,7 +969,7 @@ const KIND_VALIDATORS = {
       command,
       "applyEaseWeek",
       ["kind", "commandId", "expectedWeekNumber", "runSwaps"],
-      []
+      ["expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -951,6 +977,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
     out.runSwaps = assertRunSwaps(command.runSwaps, "applyEaseWeek");
     if (out.runSwaps.length === 0) {
       invalidCommand("applyEaseWeek.runSwaps must not be empty.");
@@ -962,7 +989,7 @@ const KIND_VALIDATORS = {
       command,
       "revertEaseWeek",
       ["kind", "commandId", "expectedWeekNumber"],
-      []
+      ["expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -970,6 +997,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
   },
 };
 
@@ -1732,16 +1760,30 @@ function overrideRunDay(state, command) {
 // second Apply (new commandId) can never halve the sets twice. The
 // pre-deload state is stashed in `deloadSnapshot` for the undo path.
 //
-// revertDeloadWeek restores the stash — valid only while the week cursor
-// still matches the snapshot's, so a stale snapshot from a previous week
-// is inert (advanceWeek doesn't know about it and doesn't need to). The
-// snapshot restore rewinds the in-programState workouts wholesale; the
-// client offers Undo only in the immediate post-apply toast window, and
-// saved workout RECORDS (users/{uid}/workouts) are never touched.
+// revertDeloadWeek restores the stash — valid only while the snapshot is
+// this week's: taken in the lift week the plan is in (`reductionWeek.js`),
+// so a stale snapshot from a previous week is inert, and the client's
+// rollover drops it. The snapshot restore rewinds the in-programState
+// workouts wholesale; saved workout RECORDS (users/{uid}/workouts) are
+// never touched.
 // ---------------------------------------------------------------------------
 
-function requireWeekCursor(state, command) {
-  if (state.weekNumber !== command.expectedWeekNumber) {
+/**
+ * The week cursor: the week number the client planned against, and, when
+ * it sent one, the calendar week (`weekKeyOf`: the lift week for a lighter
+ * week, the run week for an easier one). The number alone let a lighter
+ * week queued offline land on the next calendar week after a week with no
+ * lift trained, which holds the number (M31c). A plan with no week key to
+ * compare is held to the number, as before.
+ */
+function requireWeekCursor(state, command, weekKeyOf) {
+  const key = weekKeyOf(state);
+  if (
+    state.weekNumber !== command.expectedWeekNumber ||
+    (typeof command.expectedWeekKey === "string" &&
+      typeof key === "string" &&
+      key !== command.expectedWeekKey)
+  ) {
     failedPrecondition(
       "Your training week changed since you started. Refresh and try again."
     );
@@ -1782,7 +1824,7 @@ function applyDeloadRunSwaps(state, runSwaps) {
 }
 
 function applyDeloadWeekCommand(state, profile, command, now) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, deloadWeekKey);
   if (state.currentPhase === "deload") {
     failedPrecondition("This week is already a deload week.");
   }
@@ -1809,6 +1851,9 @@ function applyDeloadWeekCommand(state, profile, command, now) {
     ...state,
     deloadSnapshot: {
       weekNumber: state.weekNumber,
+      // The week it was taken in, which its Undo is held to
+      // (`reductionWeek.js`). The number stays for an app from before.
+      ...weekKeyField(deloadWeekKey(state)),
       workouts: state.workouts,
       // The run half's only route back. `applyDeloadRunSwaps` overwrites
       // `templateId` as well as `userOverride`, so nothing on the day
@@ -1863,17 +1908,14 @@ function applyDeloadWeekCommand(state, profile, command, now) {
  * millisecond) fall through as "not blocked": indistinguishable, and
  * refusing both undos would be worse than allowing either.
  *
- * Both are scoped to THIS week — a snapshot stranded by a rollover is
- * inert and must not gate anything.
+ * Both are scoped to THIS week, each by its own week (`reductionWeek.js`)
+ * — a snapshot stranded by a rollover is inert and must not gate anything.
  */
 function mostRecentReductionIs(state, kind) {
   const ease = state.easeSnapshot;
   const deload = state.deloadSnapshot;
   if (!isPlainObject(ease) || !isPlainObject(deload)) return false;
-  if (
-    ease.weekNumber !== state.weekNumber ||
-    deload.weekNumber !== state.weekNumber
-  ) {
+  if (!easeIsThisWeeks(state) || !deloadIsThisWeeks(state)) {
     return false;
   }
   if (typeof ease.appliedAt !== "number" || typeof deload.appliedAt !== "number") {
@@ -1885,13 +1927,9 @@ function mostRecentReductionIs(state, kind) {
 }
 
 function revertDeloadWeekCommand(state, command) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, deloadWeekKey);
   const snap = state.deloadSnapshot;
-  if (
-    !isPlainObject(snap) ||
-    snap.weekNumber !== state.weekNumber ||
-    !Array.isArray(snap.workouts)
-  ) {
+  if (!deloadIsThisWeeks(state) || !Array.isArray(snap.workouts)) {
     failedPrecondition("There is no deload to undo for this week.");
   }
   // The other half of the ordering rule. This side had NO guard at all,
@@ -1940,8 +1978,8 @@ function revertDeloadWeekCommand(state, command) {
 // pair exists. `runDays` are regenerated wholesale at every week rollover
 // (useProgram's auto-rollover: `advanced.runDays = r.runDays`), so an easier
 // week is already self-limiting — next Monday the plan returns at full
-// prescription whatever the athlete does. A week-scoped snapshot with the
-// same `weekNumber` guard as `deloadSnapshot` therefore expires at exactly
+// prescription whatever the athlete does. A snapshot scoped to the run
+// week it was taken in (`reductionWeek.js`) therefore expires at exactly
 // the moment the thing it could restore stops existing. There is no
 // per-day `preEase…` stash and there should not be one: that is the shape
 // `preDeloadWeight` needs because lift weights DO carry forward and a cut
@@ -1988,21 +2026,21 @@ function restoreRunDays(current, snapshot) {
 }
 
 function applyEaseWeekCommand(state, command, now) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, easeWeekKey);
   // Semantic idempotency, mirroring applyDeloadWeek's already-deloaded
   // guard. Without it a second Apply (new commandId, so the receipt dedupe
   // does not catch it) would step the same runs down a SECOND rung and
   // overwrite the snapshot with the once-eased state — leaving the athlete
   // two rungs down and able to undo only one of them.
   //
-  // Scoped to THIS week, not to mere presence: a snapshot left behind by a
-  // previous week is inert (revert's own weekNumber guard refuses it), and
+  // Scoped to THIS run week, not to mere presence: a snapshot left behind
+  // by a previous week is inert (revert's own guard refuses it), and
   // treating it as "already eased" would lock the athlete out of easing the
-  // week they are actually in. It is overwritten below.
-  if (
-    isPlainObject(state.easeSnapshot) &&
-    state.easeSnapshot.weekNumber === state.weekNumber
-  ) {
+  // week they are actually in. It is overwritten below. By the run week,
+  // not the lift week's number: a week with no lift held the number, so
+  // after a quiet week this still refused, and a run-only plan, whose
+  // number never moves, could never ease again.
+  if (easeIsThisWeeks(state)) {
     failedPrecondition("You've already made this week easier.");
   }
   // A user with no run plan at all (lift-only, or freeform — where runDays
@@ -2031,6 +2069,9 @@ function applyEaseWeekCommand(state, command, now) {
     runDays,
     easeSnapshot: {
       weekNumber: state.weekNumber,
+      // The run week it was taken in, which its Undo and the refusal above
+      // are held to. The number stays for an app from before.
+      ...weekKeyField(easeWeekKey(state)),
       // The only route back — see applyDeloadRunSwaps' note. Includes any
       // swap the ATHLETE made before easing, which undo must restore rather
       // than clear.
@@ -2041,13 +2082,9 @@ function applyEaseWeekCommand(state, command, now) {
 }
 
 function revertEaseWeekCommand(state, command) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, easeWeekKey);
   const snap = state.easeSnapshot;
-  if (
-    !isPlainObject(snap) ||
-    snap.weekNumber !== state.weekNumber ||
-    !Array.isArray(snap.runDays)
-  ) {
+  if (!easeIsThisWeeks(state) || !Array.isArray(snap.runDays)) {
     failedPrecondition("There is no easier week to undo.");
   }
   if (mostRecentReductionIs(state, "deload")) {

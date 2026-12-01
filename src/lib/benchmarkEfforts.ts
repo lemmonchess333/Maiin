@@ -13,7 +13,8 @@
  * What a run was is read from the run as it was saved:
  * - `activityType` is what was run. A planned session switched to another
  *   type at the start keeps the plan's template id (`savedRuns.ts`), so the
- *   template can't say; the type can.
+ *   template can't say; the type can. A time trial is read as one only when
+ *   it was run as one, its type.
  * - A race is a run started as one: the plan's race, or "Race" in the run
  *   chooser ("Race effort"), which is how a time trial or a parkrun is
  *   recorded (the app has no time-trial session). It is read whole, on its
@@ -132,8 +133,14 @@ export function benchmarkEffortOf(run: EffortRun): BenchmarkEffort | null {
   };
   // Run24 (4), deep dive D4: the plan's time trial, read by its one work
   // segment as a race over that distance; the warm-up and cool-down around
-  // it are not the effort.
-  if (isTimeTrialTemplateId(run.templateId)) {
+  // it are not the effort. Only run as the trial, its type: a trial day
+  // switched to another type at the start keeps the trial's template id,
+  // and an easy 5 km read as an all-out one (engine audit, 1 December 2026,
+  // H12).
+  if (
+    isTimeTrialTemplateId(run.templateId) &&
+    run.activityType === timeTrialTypeOf(run.templateId)
+  ) {
     const work = run.workPortion;
     if (!work || !(work.meters >= MIN_RACE_METERS) || !(work.seconds > 0))
       return null;
@@ -203,6 +210,11 @@ export function benchmarkEffortOf(run: EffortRun): BenchmarkEffort | null {
     };
   }
   return null;
+}
+
+/** The type a time trial is run as: its template's (intervals). */
+function timeTrialTypeOf(templateId: string | undefined): string | undefined {
+  return RUN_TEMPLATES.find((t) => t.id === templateId)?.type;
 }
 
 /** The local day a run belongs to, or null when it says none. */

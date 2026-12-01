@@ -114,6 +114,11 @@ import {
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
 import {
+  deloadWeekKey,
+  easeWeekKey,
+  isSnapshotOfWeek,
+} from "./reductionWeek";
+import {
   nextRunWeek,
   regenerateRacePlan,
   rollLiftWeeks,
@@ -2958,6 +2963,10 @@ export function useProgram() {
         addedLiftWeight(exerciseId, {
           ...(lastSets ? { lastSets } : {}),
           ...(ctx ? { loadContext: ctx } : {}),
+          // The kit the reducer's role move rounds to (Lift18).
+          ...(programState.settings?.loadUnit
+            ? { unit: programState.settings.loadUnit }
+            : {}),
           reps: addedLiftReps(
             exerciseId,
             programState.workouts,
@@ -3227,6 +3236,12 @@ export function useProgram() {
               templateId: s.toTemplateId,
             }))
           : [];
+      // M31c: the lift week it is for, as well as its number. Queued
+      // offline, a lighter week replayed after a week with no lift trained
+      // (which holds the number) would otherwise lighten the next calendar
+      // week; the server refuses it (`reductionWeek.ts`). The review's
+      // Undo sends the same.
+      const weekKey = deloadWeekKey(programState);
       const command = {
         kind,
         // Reuses the bounded safe-alphabet id generator (UUID with a
@@ -3234,6 +3249,7 @@ export function useProgram() {
         // COMMAND_ID_RE.
         commandId: generateInstanceId(),
         expectedWeekNumber: programState.weekNumber,
+        ...(weekKey ? { expectedWeekKey: weekKey } : {}),
         ...(runSwaps.length > 0 ? { runSwaps } : {}),
       };
       try {
@@ -3299,10 +3315,14 @@ export function useProgram() {
       swaps: ReadonlyArray<{ key: string | number; toTemplateId: string }>
     ): Promise<number | null> => {
       if (!user || !programState || swaps.length === 0) return null;
+      // The run week it is for: the server holds the easier week, its Undo
+      // and its refusal of a second to it (`reductionWeek.ts`).
+      const weekKey = easeWeekKey(programState);
       const command = {
         kind: "applyEaseWeek" as const,
         commandId: generateInstanceId(),
         expectedWeekNumber: programState.weekNumber,
+        ...(weekKey ? { expectedWeekKey: weekKey } : {}),
         runSwaps: swaps.map((s) => ({
           runDayId: String(s.key),
           templateId: s.toTemplateId,
@@ -3315,9 +3335,11 @@ export function useProgram() {
         // a possibly stale client render. A read straight after the callable
         // can still be the week before it (`awaitProgramState`), so this
         // waits for the document that carries this week's snapshot.
-        const next = await awaitProgramState(
-          (state) =>
-            state.easeSnapshot?.weekNumber === command.expectedWeekNumber
+        const next = await awaitProgramState((state) =>
+          isSnapshotOfWeek(state.easeSnapshot, {
+            key: weekKey,
+            number: command.expectedWeekNumber,
+          })
         );
         if (!next?.easeSnapshot) return null;
         const after = next.runDays ?? [];
@@ -3367,12 +3389,14 @@ export function useProgram() {
     message?: string;
   }> => {
     if (!user || !programState) return { ok: false };
+    const weekKey = easeWeekKey(programState);
     try {
       await sendProgramCommand(
         {
           kind: "revertEaseWeek" as const,
           commandId: generateInstanceId(),
           expectedWeekNumber: programState.weekNumber,
+          ...(weekKey ? { expectedWeekKey: weekKey } : {}),
         },
         user.uid
       );

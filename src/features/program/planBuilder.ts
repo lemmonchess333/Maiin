@@ -96,6 +96,11 @@ import {
   raceLiftWeek,
 } from "./weekPrescription";
 import { mainRepAnchor } from "./roleTable";
+import {
+  deloadWeekKey,
+  easeWeekKey,
+  isSnapshotOfWeek,
+} from "./reductionWeek";
 import { starterWeekFrom } from "./starterWeek";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
 import {
@@ -491,6 +496,7 @@ type LiftProgramInput = Pick<
   | "preserveHistory"
   | "rebuildLiftDays"
   | "loadUnit"
+  | "smallPlates"
   | "lastSets"
 >;
 
@@ -661,7 +667,8 @@ function buildLiftProgram(
     input.primaryGoal,
     toExperience(input.experience),
     input.existingState?.settings?.loadUnit ?? input.loadUnit,
-    input.injuries
+    input.injuries,
+    (input.existingState?.settings?.smallPlates ?? input.smallPlates) === true
   );
   // A plan being built carries no kit swap's note: it names a lift the
   // person was never given. A swap in the plan they have keeps its note.
@@ -1144,6 +1151,13 @@ function buildRunPlan(
       runner,
       goal,
       runWalk: continuing ? existing.runWalk : undefined,
+      // Run24 (8): the first week a 40-minute run let quality in is the
+      // runner's, kept through a change of goal as the level is (Eng2
+      // call 1).
+      qualityFrom:
+        input.preserveHistory && existing?.mode === "rolling"
+          ? existing.qualityFrom
+          : undefined,
       planWeek: waited
         ? 0
         : (continuing ? (existing.currentWeek ?? 0) : startWeek) +
@@ -1454,17 +1468,20 @@ function keptManualCompletions(
 
 /**
  * A lighter week's or an easier week's snapshot (`deloadSnapshot`,
- * `easeSnapshot`) while it is this week's: the week number the server's
- * Undo checks (`revertDeloadWeek`, `revertEaseWeek`), as does its refusal
- * of a second easier week (`applyEaseWeek`), and the rollover's count of
- * a lighter week taken (`advanceWeek`). One from an earlier week is inert
- * there, and is left behind.
+ * `easeSnapshot`) while it is the rebuilt plan's week's: the calendar week
+ * the server's Undo checks (`revertDeloadWeek`, `revertEaseWeek`), as does
+ * its refusal of a second easier week (`applyEaseWeek`), and the
+ * rollover's count of a lighter week taken (`advanceWeek`); the week
+ * number for one stored before snapshots carried their week
+ * (`reductionWeek.ts`). One from an earlier week is inert there, and is
+ * left behind, as is an easier week whose runs the rebuild moved to
+ * another week.
  */
-function thisWeeks<T extends { weekNumber?: unknown }>(
+function thisWeeks<T extends { weekKey?: string; weekNumber?: number }>(
   snapshot: T | undefined,
-  weekNumber: number
+  week: { key: string | undefined; number: number }
 ): T | undefined {
-  return snapshot && snapshot.weekNumber === weekNumber ? snapshot : undefined;
+  return isSnapshotOfWeek(snapshot, week) ? snapshot : undefined;
 }
 
 export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
@@ -1533,8 +1550,15 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const manualCompletions = carried
     ? keptManualCompletions(carried, runDays)
     : undefined;
-  const deloadSnapshot = thisWeeks(carried?.deloadSnapshot, weekNumber);
-  const easeSnapshot = thisWeeks(carried?.easeSnapshot, weekNumber);
+  const liftWeekKey = firstLiftWeekKey(input);
+  const deloadSnapshot = thisWeeks(carried?.deloadSnapshot, {
+    key: deloadWeekKey({ liftWeekKey, runDays, runPlan }),
+    number: weekNumber,
+  });
+  const easeSnapshot = thisWeeks(carried?.easeSnapshot, {
+    key: easeWeekKey({ runDays, runPlan }),
+    number: weekNumber,
+  });
 
   const programState: ProgramState = {
     goal: input.nutritionPhase,
@@ -1579,7 +1603,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // built for. Derived from `input.currentDate` rather than the clock so
     // `buildPlan` stays a pure function of its input.
     // A start late in the week is anchored on next week (firstLiftWeekKey).
-    liftWeekKey: firstLiftWeekKey(input),
+    liftWeekKey,
     ...(carriedBlock ? { trainingBlock: carriedBlock } : {}),
     // Lift4 (11): a rebuild in the weeks back after a break keeps them, or
     // a calendar lighter week could follow the break straight away.

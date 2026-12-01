@@ -56,7 +56,7 @@ import type {
 } from "./programTypes";
 import { HARD_RUN_TYPES } from "./programTypes";
 import {
-  beginnerQualityWeek,
+  keptBeginnerQualityWeek,
   newRunnerTemplate,
   runWalkProgressFor,
 } from "./newRunner";
@@ -2009,16 +2009,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /* Run24 (8): a beginner's first quality week, once the runs have shown
      it, is kept, so a read that fails, or a month whose 40-minute run has
      left it, doesn't take quality back out of the block. */
-  const readQualityFrom =
-    qualityWaits && input.recentRuns
-      ? beginnerQualityWeek(input.recentRuns)
-      : null;
-  const keptQualityFrom = qualityWaits ? (kept?.qualityFrom ?? null) : null;
-  const beginnerQualityFrom =
-    keptQualityFrom !== null &&
-    (readQualityFrom === null || keptQualityFrom <= readQualityFrom)
-      ? keptQualityFrom
-      : readQualityFrom;
+  const beginnerQualityFrom = qualityWaits
+    ? keptBeginnerQualityWeek(kept?.qualityFrom, input.recentRuns)
+    : null;
   /** The longest long run the block has held, km. A fresh block has held
    *  none; a carried one from before this was kept starts from the
    *  farthest run of the month, which its rebuilds read as that. */
@@ -2289,7 +2282,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /** Run23: how far up the long-run ladder the block's weeks have climbed. */
   const climb: LongRunClimb = new Map();
   /** The block's weeks whose long run a return from a gap holds under the
-   *  ramp's, as each week is built. */
+   *  ramp's, as each week is built, or under the plan's, as each is fitted
+   *  (`longRunCapFor`). */
   const longHeldBack = new Set<number>();
   /* Run15 (deep dive D11): the week a runner came back in
      after a detraining-length gap, from the runs read. Its week starts a
@@ -3528,6 +3522,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             : { ...row, templateId: cappedId };
         })
       : fitted;
+    // A long run the cap holds under the plan's on the way back from a gap
+    // stays plain, as one the ramp holds back does (`longHeldBack`): it
+    // took race-pace blocks at the rung it was cut to (engine audit,
+    // 1 December 2026, M17c).
+    if (
+      weekKey &&
+      capped.some((row, index) => row !== fitted[index] && row.type === "long")
+    )
+      longHeldBack.add(wholeWeeksBetween(blockWeekZero, weekKey));
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
     // climb does (`holdLongRunToDone`); the weeks ahead climb by the
@@ -4412,10 +4415,46 @@ export interface RollingPlanInput {
   newRunnerUntil?: string | null;
   /** Run24 (8), as `RacePlanV2Input.cameThroughStarter`. */
   cameThroughStarter?: boolean;
+  /** Run24 (8): the first week a plan whose quality waits may hold it, as
+   *  the plan keeps it (`RunPlan.qualityFrom`), which the runs read can
+   *  only bring earlier (`keptBeginnerQualityWeek`). */
+  qualityFrom?: string | null;
   recentRuns?: readonly DatedRun[] | null;
   recentRunsAsOf?: string;
   /** How many weeks to build from `weekStart`: 1 when absent. */
   weeks?: number;
+}
+
+/**
+ * Whether a plan with no race date holds its tempo and intervals until the
+ * runner has run 40 minutes in one go (Run24 (8)), as a race block does: a
+ * plan begun inside a new runner's first weeks, and the plan of a runner
+ * who came through the starter goal.
+ */
+export function rollingQualityWaits(
+  input: Pick<
+    RollingPlanInput,
+    "weekStart" | "planWeek" | "newRunnerUntil" | "cameThroughStarter"
+  >
+): boolean {
+  return (
+    rollingPlanBegunAsNewRunner(input) || input.cameThroughStarter === true
+  );
+}
+
+/** Run20 (5) and Run24 (8): a plan whose first week, the Monday `planWeek`
+ *  weeks before `weekStart`'s, is inside a new runner's first weeks. */
+function rollingPlanBegunAsNewRunner(
+  input: Pick<RollingPlanInput, "weekStart" | "planWeek" | "newRunnerUntil">
+): boolean {
+  if (!input.newRunnerUntil) return false;
+  const firstWeek = localDateString(
+    addLocalDays(
+      startOfLocalWeek(parseLocalDate(input.weekStart)),
+      -7 * Math.max(0, Math.trunc(input.planWeek))
+    )
+  );
+  return firstWeek < input.newRunnerUntil;
 }
 
 /**
@@ -4463,13 +4502,13 @@ export function generateRollingPlan(
   /* Run20 (5) and Run24 (8), as a race block reads them: a new runner's
      first weeks, and a plan begun as one, hold no tempo or intervals until
      the runner has run 40 minutes in one go, and keep the spaced days. */
-  const beginnerPlan =
-    !!input.newRunnerUntil && weekKeyOf(0) < input.newRunnerUntil;
+  const beginnerPlan = rollingPlanBegunAsNewRunner(input);
   /* Run24 (8): and a plan of a runner who came through the starter goal,
-     for its quality only. */
-  const qualityWaits = beginnerPlan || input.cameThroughStarter === true;
+     for its quality only. Its first quality week is the plan's, kept
+     (`RunPlan.qualityFrom`), as a race block keeps it. */
+  const qualityWaits = rollingQualityWaits(input);
   const beginnerQualityFrom = qualityWaits
-    ? beginnerQualityWeek(input.recentRuns)
+    ? keptBeginnerQualityWeek(input.qualityFrom, input.recentRuns)
     : null;
   const holdsNoQuality = (k: number) =>
     (!!input.newRunnerUntil && weekKeyOf(k) < input.newRunnerUntil) ||

@@ -226,6 +226,8 @@ function walkRollingWeeks(
     recentRunsAsOf: input.today,
     // Eng1 call 14: the run-walk ladder as the plan has moved it.
     newRunnerUntil: planNewRunnerUntil(profile, state.runPlan),
+    // Run24 (8): and its first quality week as the plan keeps it.
+    qualityFrom: state.runPlan?.qualityFrom,
   });
   ahead.forEach((runDays, offset) => {
     weeks.push(

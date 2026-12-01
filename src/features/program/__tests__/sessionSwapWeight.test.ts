@@ -10,6 +10,7 @@ import { describe, it, expect } from "vitest";
 import { swappedForToday } from "../sessionSwap";
 import { scaleLoadForReps } from "../represcribe";
 import { normalizeExercise, type ProgramExercise } from "../programTypes";
+import { lbToKg } from "@/lib/weightUnits";
 
 const slot = (over: Partial<ProgramExercise>): ProgramExercise =>
   normalizeExercise({
@@ -62,5 +63,76 @@ describe("Swap for today", () => {
       lastSets: [5, 5, 5].map((reps) => ({ weight: 10, reps })),
     });
     expect(swapped.weight).toBe(10);
+  });
+});
+
+/* Audit H18 (1 December 2026): Swap for today was the one move of a load
+   to new reps not put on the lift's kit (`lighterOnTheKit`), and it took
+   its unit from the profile's body weight: a bench last done on the empty
+   bar came back under it, a dumbbell off the rack, an lb lifter with no
+   body weight on kg steps, and a hold's slot took a deadlift's last weight
+   for twice its reps. */
+describe("Swap for today, on the lift's kit (Lift5, Lift18)", () => {
+  const tenReps = slot({ reps: 10, baseReps: 10, repRangeMax: undefined });
+  const done = (weight: number, reps: number) =>
+    [1, 2, 3].map(() => ({ weight, reps }));
+
+  it("never puts a barbell under the bar", () => {
+    // 20 kg x 5 for 10 reps: 17.5 kg by one 2.5 kg step.
+    const swapped = swappedForToday(tenReps, "bench-press", {
+      lastSets: done(20, 5),
+    });
+    expect(swapped.weight).toBe(20);
+  });
+
+  it("puts a dumbbell on the rack", () => {
+    // 8 kg x 6 for 10 reps: 7.2 kg by Epley, 7 on the rack (was 7.5).
+    const swapped = swappedForToday(tenReps, "db-bench", {
+      lastSets: done(8, 6),
+    });
+    expect(swapped.weight).toBe(7);
+  });
+
+  it("steps on small plates where the plan has them", () => {
+    const sevenReps = slot({ reps: 7, baseReps: 7, repRangeMax: undefined });
+    const last = { lastSets: done(60, 5) };
+    expect(swappedForToday(sevenReps, "deadlift", last).weight).toBe(57.5);
+    expect(
+      swappedForToday(sevenReps, "deadlift", { ...last, smallPlates: true })
+        .weight
+    ).toBe(56.25);
+  });
+
+  it("lands an lb lifter's weight on their kit with no body weight known", () => {
+    // 135 lb x 5 for 10 reps: 118.1 lb, 120 on the lb bar (was 52.5 kg,
+    // 115.7 lb).
+    const swapped = swappedForToday(tenReps, "bench-press", {
+      lastSets: done(lbToKg(135), 5),
+      unit: "lbs",
+    });
+    expect(swapped.weight).toBeCloseTo(lbToKg(120), 6);
+  });
+
+  it("moves the new lift's last weight to the reps a hold's slot takes", () => {
+    // A plank's slot holds for seconds; a deadlift in it takes 10 reps,
+    // and its last 140 kg x 5 comes down to them (was 140 kg x 10).
+    const plank = slot({
+      name: "Plank",
+      exerciseId: "plank",
+      movementCategory: "core",
+      repUnit: "seconds",
+      reps: 30,
+      baseReps: 30,
+      repRangeMax: undefined,
+      weight: 0,
+      progressionType: "linear",
+    });
+    const swapped = swappedForToday(plank, "deadlift", {
+      lastWeight: 140,
+      lastSets: done(140, 5),
+    });
+    expect(swapped).toMatchObject({ reps: 10, baseReps: 10 });
+    expect(swapped.repUnit).toBeUndefined();
+    expect(swapped.weight).toBe(122.5);
   });
 });

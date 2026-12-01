@@ -301,6 +301,42 @@ export function pacePatchForType(
 }
 
 /**
+ * The run being set up once a type is picked in the run chooser. The plan's
+ * session is the run only while the run is its type: picked as another
+ * type, the run drops the session's steps, which the run screen plays and
+ * saves as the run's work (`workPortion`), and takes the type's own set-up
+ * (`pacePatchForType`); picking the session's type again gives the session
+ * back (`session`, the plan's prefill). Kept under another type, a
+ * time-trial day switched to Easy played and saved the 5 km trial step,
+ * which was read as an all-out 5K (engine audit, 1 December 2026, H12).
+ * The type the run already has is set up again as before.
+ */
+export function configForChosenType(
+  config: RunConfig,
+  type: ActivityType,
+  paceTable: PaceTable | null,
+  session: Partial<RunConfig> | null | undefined
+): RunConfig {
+  const patch = () =>
+    pacePatchForType(
+      type,
+      paceTable,
+      config.intervals ?? DEFAULT_INTERVAL_CONFIG
+    );
+  if (type === config.activityType) return { ...config, ...patch() };
+  if (session && type === session.activityType)
+    return {
+      ...config,
+      activityType: type,
+      target: session.target ?? DEFAULT_CONFIG.target,
+      intervals: session.intervals,
+      segments: session.segments,
+    };
+  const { segments: _steps, ...rest } = config;
+  return { ...rest, ...patch() };
+}
+
+/**
  * Adaptive Paces — the personalized pace BAND string for a chooser/tile row
  * (Runna's "range up front"). Null for types with no personal pace
  * (freerun / race / guided) or when there's no benchmark.

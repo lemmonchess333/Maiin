@@ -404,13 +404,20 @@ export const RUN_WEEKS_KEPT = 2;
 /**
  * PROGRAM-DELOAD-01: pre-deload stash written by the server
  * `applyDeloadWeek` command and consumed (removed) by
- * `revertDeloadWeek`. Scoped to one week — the `weekNumber` guard makes
- * a snapshot from a previous week inert after rollover, so
- * `advanceWeek` never needs to know it exists. Optional-with-default
- * on ProgramState: no schema version bump (readers tolerate absence).
+ * `revertDeloadWeek`. Scoped to the lift week it was taken in
+ * (`weekKey`, `reductionWeek.ts`): one from an earlier week is inert, and
+ * `advanceWeek` drops it with the lift week it lightened.
+ * Optional-with-default on ProgramState: no schema version bump (readers
+ * tolerate absence).
  */
 export interface DeloadSnapshot {
   weekNumber: number;
+  /**
+   * The lift week it was taken in (`deloadWeekKey`). Absent on a snapshot
+   * taken before snapshots carried their week, which is read by
+   * `weekNumber` until the next rollover drops it.
+   */
+  weekKey?: string;
   workouts: WorkoutDay[];
   /**
    * The pre-deload run week. Written unconditionally by `applyDeloadWeek`
@@ -441,14 +448,20 @@ export interface DeloadSnapshot {
  * Week-scoped for a stronger reason than the deload's. `runDays` are
  * regenerated wholesale at every rollover, so an easier week already
  * expires by itself: next Monday the plan returns at full prescription.
- * The `weekNumber` guard therefore retires the snapshot at exactly the
- * moment the week it could restore stops existing — which is also why
- * there is no per-day `preEase…` field. That shape belongs to
+ * Held to the run week it was taken in (`weekKey`), the snapshot retires
+ * at exactly the moment the week it could restore stops existing — which
+ * is also why there is no per-day `preEase…` field. That shape belongs to
  * `preDeloadWeight`, where lift weights DO carry forward and a cut has to
  * be explicitly given back.
  */
 export interface EaseSnapshot {
   weekNumber: number;
+  /**
+   * The run week it was taken in (`easeWeekKey`). Absent on a snapshot
+   * taken before snapshots carried their week, which is read by
+   * `weekNumber` until the next rollover drops it.
+   */
+  weekKey?: string;
   runDays: ScheduledRunDay[];
   appliedAt: number;
 }
@@ -742,6 +755,11 @@ export interface RunPlan {
   /** Eng1 call 14: a plan with no race date's run-walk ladder, as a race
    *  block keeps it (`RaceBlockInputs.runWalk`). */
   runWalk?: RunWalkProgress;
+  /** Run24 (8): a plan with no race date whose quality waits for a
+   *  40-minute run (`rollingQualityWaits`): the first week it may hold
+   *  tempo or intervals, a week key, once the runs have shown it, as a race
+   *  block keeps it (`RaceBlockInputs.qualityFrom`). Absent elsewhere. */
+  qualityFrom?: string;
   raceGoal?: {
     distance: string;
     targetDate: string;
@@ -1060,17 +1078,17 @@ export interface ProgramState {
   trainingBlock?: ActiveTrainingBlock;
   /**
    * PROGRAM-DELOAD-01: present only between a user-applied deload and
-   * its undo (or the next week rollover, after which the weekNumber
-   * guard makes it inert). Server-written by the applyDeloadWeek
+   * its undo (or the end of the lift week it lightened, when
+   * `advanceWeek` drops it). Server-written by the applyDeloadWeek
    * command; also allow-listed in functions/programStateSanitizer.js —
    * keep in lockstep.
    */
   deloadSnapshot?: DeloadSnapshot;
   /**
    * RUN-EASE-01: present only between a user-applied easier week and its
-   * undo (or the next week rollover, after which the weekNumber guard
-   * makes it inert and the regenerated runDays make it moot). Server-
-   * written by the applyEaseWeek command; also allow-listed in
+   * undo (or the run rollover out of its week, which drops it, as the
+   * regenerated runDays make it moot). Server-written by the
+   * applyEaseWeek command; also allow-listed in
    * functions/lib/programStateSanitizer.js — keep in lockstep.
    */
   easeSnapshot?: EaseSnapshot;

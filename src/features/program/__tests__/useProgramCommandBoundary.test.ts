@@ -26,6 +26,11 @@ import { createRequire } from "node:module";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { generateSchedule } from "@/lib/scheduleUtils";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 
 import type { ProgramState } from "../programTypes";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
@@ -1115,5 +1120,52 @@ describe("keeping a block's focus (H22)", () => {
       currentDate: "2026-05-12",
     });
     expect(built.programState.primaryGoal).toBe("strength");
+  });
+});
+
+/**
+ * M31c: a lighter week queued offline was held to the lift week's NUMBER
+ * alone. A week with no lift trained holds the number, so the queue
+ * replayed after the Monday rollover lightened the next calendar week,
+ * which nobody had asked about. The command names the lift week it was
+ * planned against, and the server refuses it anywhere else.
+ */
+describe("a lighter week queued offline (M31c)", () => {
+  it("names its lift week, so a replay after a quiet week is refused", async () => {
+    const hook = await mounted();
+    const state = hook.result.current.programState as ProgramState;
+    expect(state.liftWeekKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    sendProgramCommand.mockRejectedValue(
+      callableError("functions/unavailable")
+    );
+    await act(async () => {
+      await hook.result.current.applyDeloadWeek();
+    });
+    expect(outboxLength("test-user-1")).toBe(1);
+    const queued = sendProgramCommand.mock.calls[0][0];
+    expect(queued).toMatchObject({
+      kind: "applyDeloadWeek",
+      expectedWeekNumber: state.weekNumber,
+      expectedWeekKey: state.liftWeekKey,
+    });
+
+    // Back on Monday: nothing was lifted, so the rollover held the number
+    // and moved the lift week on.
+    const { applyProgramCommand } = createRequire(import.meta.url)(
+      "../../../../functions/lib/programCommands"
+    ) as {
+      applyProgramCommand: (args: Record<string, unknown>) => unknown;
+    };
+    const nextWeekKey = localDateString(
+      addLocalDays(parseLocalDate(state.liftWeekKey as string), 7)
+    );
+    expect(() =>
+      applyProgramCommand({
+        state: { ...state, liftWeekKey: nextWeekKey },
+        profile: {},
+        command: queued,
+        now: 1,
+      })
+    ).toThrow("Your training week changed since you started.");
   });
 });

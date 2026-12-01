@@ -86,6 +86,7 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { nextUpIndex } from "./nextUpCursor";
+import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import { MAX_HOLD_SECONDS } from "./repUnits";
@@ -3401,7 +3402,7 @@ export function advanceWeek(
   /* Lift4 (10): the race's final weeks (`raceLiftWeek`). The week after
      the race ends a cycle, so the calendar's count starts again after it.
      A lighter week the person took (the `applyDeloadWeek` command's
-     snapshot of this week) ends one too, where the calendar brings lighter
+     snapshot, taken in this lift week: `deloadIsThisWeeks`) ends one too, where the calendar brings lighter
      weeks: it counts as the calendar's, so the next comes four trained
      weeks later (Lift4 (9), and the lifting handoff's lighter-week
      precedence table). An untrained one holds the number, as any week
@@ -3411,7 +3412,7 @@ export function advanceWeek(
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    state.deloadSnapshot?.weekNumber === state.weekNumber &&
+    deloadIsThisWeeks(state) &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3605,13 +3606,26 @@ export function advanceWeek(
   // score, the adjustment rule's count, the plan's template and the
   // recovery session's muscles) go with this week, so the rollover never
   // writes one back. The return's weeks go once they are done.
+  //
+  // A lighter week taken from Train goes with the lift week it lightened
+  // (`reductionWeek.ts`): its Undo would put this week's sets back over the
+  // next week's. An easier week stays while its run week is the plan's,
+  // which "Start next week" leaves where it is (H21); one stored without a
+  // week, read by the number until now, goes.
   const {
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
+    deloadSnapshot: _lighterWeek,
+    easeSnapshot,
     ...kept
   } = withoutRetiredProgramKeys(state);
+  const easierWeekKept =
+    !!easeSnapshot &&
+    typeof easeSnapshot.weekKey === "string" &&
+    easeIsThisWeeks(state);
   return {
     ...kept,
+    ...(easierWeekKept ? { easeSnapshot } : {}),
     ...(easingLeft > 0 ? { easingBack: { weeksLeft: easingLeft } } : {}),
     ...(raceWeek
       ? { raceWeek }

@@ -56,6 +56,7 @@ import {
   weekRolloverAnchor,
 } from "./programMaintenance";
 import { advanceWeek } from "./programEngine";
+import { withoutPassedReductions } from "./reductionWeek";
 import {
   RUN_WEEKS_KEPT,
   type RaceDistance,
@@ -621,6 +622,7 @@ export function nextRunWeek(
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
       runWalk: runPlan?.runWalk,
+      qualityFrom: runPlan?.qualityFrom,
       planWeek: waitsOnRecovery(runPlan) ? 0 : (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),
@@ -835,7 +837,10 @@ export function rollRunWeek(
   advanced.runDays = runs.runDays;
   advanced.runPlan = runs.runPlan;
   return {
-    state: advanced,
+    // The week left behind takes its easier week with it, and its lighter
+    // week unless the lifts are already in the week reached
+    // (`reductionWeek.ts`).
+    state: withoutPassedReductions(advanced, next.weekStart),
     ...(runs.starterFinishedOn && {
       starterFinishedOn: runs.starterFinishedOn,
     }),
@@ -1015,7 +1020,12 @@ export function rollLiftWeeks(
     const current = rolling.liftWeekKey;
     if (!current || current >= todayWeekKey) break;
     const nextKey = localWeekKey(addLocalDays(parseLocalDate(current), 7));
-    rolling = advanceLiftWeek(rolling, profile, nextKey, null);
+    // An easier week on runs this plan no longer moves (a race plan
+    // waiting for its ending) goes with the week too (`reductionWeek.ts`).
+    rolling = withoutPassedReductions(
+      advanceLiftWeek(rolling, profile, nextKey, null),
+      nextKey
+    );
     weeks++;
   }
   return { state: rolling, weeks };

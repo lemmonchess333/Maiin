@@ -109,6 +109,7 @@ export function exerciseAddedToday(
   const weight = addedLiftWeight(exerciseId, {
     ...(added.lastSets ? { lastSets: added.lastSets } : {}),
     ...(added.loadContext ? { loadContext: added.loadContext } : {}),
+    ...(added.unit ? { unit: added.unit } : {}),
     reps: addedLiftReps(
       exerciseId,
       ownDay([]),

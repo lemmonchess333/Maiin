@@ -6,10 +6,17 @@
  * O(N²) `localStorage` queue rewrites. When offline or on a transient network
  * failure, falls back cleanly to a single-pass `queueDurableWritesBatch` call
  * so no imported records are lost.
+ *
+ * A batch that writes workouts marks the best-lift map stale in the same
+ * commit (`liftRecordsStore.ts`): a stored map wins over a rebuild, so left
+ * as it was it would never learn the imported sessions, and the workout
+ * screen would celebrate a "best" an imported session already beat. Queued
+ * workouts mark it as they land (`offlineQueue.ts`).
  */
 import { doc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { stripUndefined } from "@/lib/firestoreGuards";
+import { invalidateLiftRecords } from "@/lib/liftRecordsCache";
 import { queueDurableWritesBatch } from "@/lib/offlineQueue";
 
 export const BULK_IMPORT_BATCH_SIZE = 450;
@@ -64,6 +71,7 @@ export async function commitBulkImportWrites(
     return total;
   }
 
+  const workoutsPath = `users/${uid}/workouts`;
   let written = 0;
   for (let offset = 0; offset < total; offset += BULK_IMPORT_BATCH_SIZE) {
     const slice = entries.slice(offset, offset + BULK_IMPORT_BATCH_SIZE);
@@ -78,6 +86,8 @@ export async function commitBulkImportWrites(
           batch.set(ref, clean);
         }
       }
+      if (slice.some((entry) => entry.collectionPath === workoutsPath))
+        invalidateLiftRecords(batch, uid);
       await batch.commit();
       written += slice.length;
       onProgress?.({ written, total });

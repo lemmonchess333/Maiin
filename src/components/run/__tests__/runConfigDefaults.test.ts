@@ -15,8 +15,13 @@ import {
   heatLongSwapConfig,
   heatSwapConfig,
   withoutPaceTargets,
+  configForChosenType,
+  type RunConfig,
 } from "../runConfigDefaults";
-import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
+import {
+  computePlanMetadata,
+  freeformPlanMetadata,
+} from "@/lib/runPlanMetadata";
 import { paceTableFromFitness } from "@/lib/runPaces";
 
 const meta = freeformPlanMetadata("freeform");
@@ -347,5 +352,64 @@ describe("heatLongSwapConfig / withoutPaceTargets", () => {
     expect(
       withoutPaceTargets({ target: { type: "time", value: 1800 } }).target
     ).toEqual({ type: "time", value: 1800 });
+  });
+});
+
+/* Engine audit, 1 December 2026, H12: the run chooser merged the type
+   picked into the plan's session and kept its steps, which the run screen
+   plays: a time-trial day switched to Easy ran, and saved, the 5 km trial
+   step, read as an all-out 5K. */
+describe("configForChosenType", () => {
+  const trial = computePlanMetadata({
+    displayUnit: "km",
+    profileRunMode: "race_prep",
+    todayDayIndex: 1,
+    runPlan: {
+      mode: "race_prep",
+      raceGoal: { distance: "10k", targetDate: "2099-06-06" },
+      totalWeeks: 12,
+      currentWeek: 1,
+    },
+    runDays: [
+      {
+        dayIndex: 1,
+        templateId: "time_trial_5k",
+        type: "intervals",
+        completed: false,
+      },
+    ],
+    urlTemplateId: null,
+    urlType: null,
+  }).prefill as Partial<RunConfig>;
+  const planned: RunConfig = { ...DEFAULT_CONFIG, ...trial };
+  const table = paceTableFromFitness({ benchmark: null, vdot: 40 });
+
+  it("drops the plan's steps when another type is picked", () => {
+    expect(planned.activityType).toBe("intervals");
+    expect(planned.segments?.length).toBeGreaterThan(0);
+    for (const type of ["easy", "tempo", "race", "freerun"] as const) {
+      const chosen = configForChosenType(planned, type, table, trial);
+      expect(chosen.activityType).toBe(type);
+      expect(chosen.segments, type).toBeUndefined();
+    }
+  });
+
+  it("gives the session back when its own type is picked again", () => {
+    const easy = configForChosenType(planned, "easy", table, trial);
+    const back = configForChosenType(easy, "intervals", table, trial);
+    expect(back.segments).toEqual(trial.segments);
+    expect(back.intervals).toEqual(trial.intervals);
+    expect(back.target).toEqual(planned.target);
+  });
+
+  it("keeps the steps when the type picked is the one the run has", () => {
+    const tempo = { ...DEFAULT_CONFIG, activityType: "tempo" as const };
+    const same = configForChosenType(
+      { ...tempo, segments: planned.segments },
+      "tempo",
+      table,
+      null
+    );
+    expect(same.segments).toEqual(planned.segments);
   });
 });
