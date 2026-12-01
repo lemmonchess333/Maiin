@@ -309,7 +309,9 @@ export function withRoleNumbers(
  * deadlift's. The sets are the slot's (Lift21: they belong to the lift's
  * place in its day), so a lift that comes back when the injury or the kit
  * does finds the sets it left; a deadlift from the floor takes its row's at
- * most. Slots the swap left alone keep everything.
+ * most. Slots the swap left alone keep everything. The loads land on the
+ * plan's kit, small plates included. No server copy: only a settings save
+ * and a plan build run this, on the device.
  */
 export function represcribeSwapped(
   before: readonly WorkoutDay[],
@@ -319,9 +321,11 @@ export function represcribeSwapped(
   unit: LiftUnit = "kg",
   /** The person's injuries: a lift swapped in for one takes 8 to 12
    *  (`injurySwapReps`, training deep dive D2). */
-  injuries: readonly string[] = []
+  injuries: readonly string[] = [],
+  /** The plan's small plates (`settings.smallPlates`, Lift4 (6)). */
+  smallPlates = false
 ): WorkoutDay[] {
-  const fresh = represcribeWorkouts(after, goal, experience, unit);
+  const fresh = represcribeWorkouts(after, goal, experience, unit, smallPlates);
   return after.map((day, d) => ({
     ...day,
     exercises: day.exercises.map((ex, e) => {
@@ -345,6 +349,16 @@ export function represcribeSwapped(
               ...numberedRest,
               reps: held.bottom,
               baseReps: held.bottom,
+              // Its load for the reps it is held at, from the reps it came
+              // in at. The role's was for the role's reps: on a low-rep
+              // focus a weight for 5, asked for 8 (audit M28).
+              weight: scaleLoadForReps(
+                ex.weight,
+                ex.baseReps ?? ex.reps,
+                held.bottom,
+                unit,
+                { exerciseId: ex.exerciseId, smallPlates }
+              ),
               progressionType:
                 held.top === undefined
                   ? ("linear" as const)

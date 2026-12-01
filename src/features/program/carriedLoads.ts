@@ -170,11 +170,16 @@ export function addedLiftWeight(
     lastSets,
     loadContext,
     reps = ADDED_LIFT_REPS,
+    unit = loadContext?.unit ?? "kg",
   }: {
     lastSets?: LastSetsMap;
     loadContext?: StartingLoadContext;
     /** The reps the lift's role gives it (`addedLiftReps`). */
     reps?: number;
+    /** The lifter's kit (Lift18). The load context carries it only with a
+     *  body weight known, so an lb lifter with none had last time's weight
+     *  read on kg steps (audit H18). */
+    unit?: LiftUnit;
   }
 ): number {
   const repUnit = repUnitForExerciseId(exerciseId);
@@ -183,7 +188,7 @@ export function addedLiftWeight(
         { exerciseId, ...(repUnit !== undefined ? { repUnit } : {}) },
         reps,
         lastSets,
-        loadContext?.unit ?? "kg"
+        unit
       )
     : null;
   return carried !== null
