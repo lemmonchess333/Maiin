@@ -8,6 +8,7 @@ import {
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { startDayKey } from "@/lib/startDay";
 import {
+  isLongRunTemplate,
   isRunWalkTemplateId,
   RETIRED_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
@@ -400,15 +401,62 @@ export function newRunnerLongestRunMinutes(
 }
 
 /**
+ * Whether a new runner's long run is still held to the minutes their
+ * running has built to in the week starting `weekKey`: the window Run20 (5)
+ * and Run24 (8) give a new runner, their run-walk weeks and then the build
+ * until it reaches `BEGINNER_QUALITY_RUN_MINUTES` in one go. Past it the
+ * long run climbs the plan's own long-run ladder a rung at a time from
+ * where the window left it, in minutes at the runner's pace, so a marathon's
+ * grows to what the race needs: held to the build's five minutes a week for
+ * the whole block, a new runner's marathon long run peaked at 8 km. The
+ * other runs go on building (`newRunnerBuildMinutes`). False for anyone who
+ * isn't new to running.
+ */
+export function newRunnerHoldsLongRun(
+  weekKey: string,
+  until: string | null | undefined
+): boolean {
+  const most = newRunnerLongestRunMinutes(weekKey, until);
+  return most !== null && most <= BEGINNER_QUALITY_RUN_MINUTES;
+}
+
+/**
+ * The highest rung of a long-run ladder a new runner's long run may be on
+ * in the week starting `weekKey` while the window holds it
+ * (`newRunnerHoldsLongRun`): the last rung whose minutes, in
+ * `rungMinutes` at the runner's pace, fit the most a run takes that week
+ * (`newRunnerLongestRunMinutes`), or -1 where none does, as in the run-walk
+ * weeks. A plan's long-run climb holds there through the window, so the
+ * week after it climbs one rung from what the runner has run, not from
+ * where the plan's ramp got to while they were walking. Null once the
+ * window is over, and for anyone else.
+ */
+export function newRunnerLongRungCap(
+  weekKey: string,
+  until: string | null | undefined,
+  rungMinutes: readonly number[]
+): number | null {
+  if (!newRunnerHoldsLongRun(weekKey, until)) return null;
+  const most = newRunnerLongestRunMinutes(weekKey, until) ?? 0;
+  let rung = -1;
+  rungMinutes.forEach((minutes, i) => {
+    if (minutes <= most) rung = i;
+  });
+  return rung;
+}
+
+/**
  * The template a new runner's run takes in the week starting `weekKey`
  * (Run20 (5)), or null when it keeps its own: that week's run-walk session
  * in the first weeks, then, while the running builds, the longest template
  * of the run's own kind that fits the week's minutes
- * (`newRunnerBuildMinutes`), or else the longest easy run that does. A
- * tempo or intervals session's own kind is a smaller dose of itself, the
+ * (`newRunnerBuildMinutes`) at the runner's pace (`easyPaceSPerKm`, the
+ * template's minutes without one), or else the longest easy run that does.
+ * A tempo or intervals session's own kind is a smaller dose of itself, the
  * deload's rungs (`DELOAD_LADDERS`): 6 × 1K cut to 8 × 400 is another
- * session. The race is always the race. The build stops on its own once
- * the plan's runs fit.
+ * session. The race is always the race, and a long run past the window
+ * (`newRunnerHoldsLongRun`) is the plan's own. The build stops on its own
+ * once the plan's runs fit.
  */
 export function newRunnerTemplate(
   templateId: string,
@@ -420,6 +468,8 @@ export function newRunnerTemplate(
   if (!original || original.type === "race") return null;
   const runWalkId = runWalkTemplateIdForWeek(weekKey, until);
   if (runWalkId) return RUN_TEMPLATES.find((t) => t.id === runWalkId) ?? null;
+  if (isLongRunTemplate(original) && !newRunnerHoldsLongRun(weekKey, until))
+    return null;
   const most = newRunnerBuildMinutes(weekKey, until);
   const minutes = (t: RunTemplate) => plannedRunMinutes(t, easyPaceSPerKm);
   if (most === null || minutes(original) <= most) return null;

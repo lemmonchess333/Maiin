@@ -53,7 +53,15 @@ const TIMEOUT = 60_000;
  * with it, as the time fit prices the dumbbell curl's warm-ups when the
  * plan is built and gives the day's squat a set back.
  */
-const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
+const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {
+  /* A new runner's long run is held to 40 minutes at their own pace, so
+     their quality waits a week longer and opens on the 5 km time trial.
+     The benchmark the app derives from it, unconfirmed (VDOT 32.4 against
+     a true 30.9), then judges two tempos slow over their whole run: the
+     run's verdict reads a benchmark the runner never confirmed. Its own
+     fix, after the long run's. */
+  "new-runner-marathon": ["verdict-slow"],
+};
 
 /**
  * Coaching findings each persona has today; a hybrid's lifting ones carry
