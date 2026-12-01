@@ -3173,7 +3173,10 @@ export function useProgram() {
                   dayIndex,
                   `cmd-${commandId}-${n}`,
                   state.primaryGoal ?? "general",
-                  toExperience(profile?.experience)
+                  toExperience(profile?.experience),
+                  undefined,
+                  state.settings?.loadUnit,
+                  state.settings?.smallPlates === true
                 ),
               added
             ),
@@ -3334,7 +3337,9 @@ export function useProgram() {
                     `cmd-${commandId}`,
                     state.primaryGoal ?? "general",
                     toExperience(profile?.experience),
-                    old.sets
+                    old.sets,
+                    state.settings?.loadUnit,
+                    state.settings?.smallPlates === true
                   )
                 : replaced,
           };
@@ -3621,7 +3626,8 @@ export function useProgram() {
                   state.workouts,
                   input.focus,
                   toExperience(profile?.experience),
-                  state.settings?.loadUnit
+                  state.settings?.loadUnit,
+                  state.settings?.smallPlates === true
                 ),
         }),
         "Couldn’t start that block."
@@ -3663,7 +3669,8 @@ export function useProgram() {
                   state.workouts,
                   block.goalBefore,
                   toExperience(profile?.experience),
-                  state.settings?.loadUnit
+                  state.settings?.loadUnit,
+                  state.settings?.smallPlates === true
                 )
               : state.workouts,
         };

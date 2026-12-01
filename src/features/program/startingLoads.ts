@@ -360,7 +360,11 @@ export function addedExerciseWeight(
     repUnit
   );
   if (seed <= 0) return 0;
-  return exercise.equipment === "Barbell" ? Math.max(seed, BAR_KG) : seed;
+  // The bar of the lifter's kit: an lb lifter's barbell lift started at
+  // 20 kg, 44.09 lb, under their 45 lb bar (engine audit S6).
+  return exercise.equipment === "Barbell"
+    ? Math.max(seed, barWeight(ctx?.unit ?? "kg"))
+    : seed;
 }
 
 /**
@@ -409,11 +413,13 @@ export function weightAfterExerciseSwap(
           ex.reps,
           ex.repUnit
         );
-  // A ratio-scaled weight lands on the 2.5 kg step; an lb lifter's goes to
-  // the new lift's own lb kit instead (Lift18). A fresh seed already does.
+  // A ratio-scaled weight goes to the new lift's own kit, the dumbbell rack
+  // or the bells in kg as in lb (Lift4 (6), Lift18): a 22.5 kg bench became
+  // dumbbells of 7.5 kg, which no rack has (engine audit S7). A fresh seed
+  // already does.
   const onKit =
-    scaled > 0 && ctx?.unit === "lbs"
-      ? loadGridFor(toExerciseId, false, "lbs").nearest(scaled)
+    scaled > 0
+      ? loadGridFor(toExerciseId, false, ctx?.unit ?? "kg").nearest(scaled)
       : weight;
   return {
     weight: noLighterThanTheBar(toExerciseId, onKit, ctx?.unit ?? "kg"),

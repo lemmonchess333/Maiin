@@ -40,7 +40,8 @@ export type LastSetsMap = ReadonlyMap<string, readonly LastSet[]>;
 /**
  * The weight a lift starts at from its last session, for `reps`: the weight
  * most of its sets were lifted at (`followedWeight`), moved from the fewest
- * reps done at it to `reps` by `scaleLoadForReps`, which never adds load.
+ * reps done at it to `reps` by `scaleLoadForReps`, which never adds load,
+ * onto the lift's own kit and never under the bar (`lighterOnTheKit`).
  * Null for a lift with no last session, a bodyweight lift (which starts
  * from last time in the session itself, `startingSetRows`) and one timed in
  * seconds.
@@ -63,7 +64,9 @@ export function lastLoadFor(
   const done = Math.min(
     ...sets.filter((s) => sameWeight(s.weightKg, followed)).map((s) => s.reps)
   );
-  const weight = scaleLoadForReps(followed, done, reps, unit);
+  const weight = scaleLoadForReps(followed, done, reps, unit, {
+    exerciseId: exercise.exerciseId,
+  });
   return weight > 0 ? weight : null;
 }
 
@@ -104,7 +107,8 @@ export function planLoadFor(
         weight,
         held.baseReps ?? held.reps,
         reps,
-        unit
+        unit,
+        { exerciseId: exercise.exerciseId }
       );
       if (atReps > 0 && (lightest === null || atReps < lightest))
         lightest = atReps;
@@ -197,7 +201,8 @@ export function addedLiftWeightFromSets(
     atStart,
     ADDED_LIFT_REPS,
     exercise.baseReps ?? exercise.reps,
-    unit
+    unit,
+    { exerciseId: exercise.exerciseId }
   );
   return moved > 0 ? moved : null;
 }
