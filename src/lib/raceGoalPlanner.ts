@@ -334,6 +334,9 @@ export interface RaceGoalPlannerInput {
   /** Run20 (5): as the save passes it (`PlanBuilderInput.newRunnerUntil`),
    *  so the preview shows the weeks the save writes. */
   newRunnerUntil?: string | null;
+  /** Run24 (8): as the save passes it
+   *  (`PlanBuilderInput.cameThroughStarter`). */
+  cameThroughStarter?: boolean;
   weekSchedule?: ScheduleDay[];
   /** The unit the runway line gives distances in; km when omitted. */
   distanceUnit?: DistanceUnit;
@@ -480,6 +483,7 @@ export function getRaceGoalPlannerState(
       runTimeLimits: input.runTimeLimits,
       easyPaceSPerKm: input.easyPaceSPerKm,
       newRunnerUntil: input.newRunnerUntil,
+      cameThroughStarter: input.cameThroughStarter === true,
       planTotalWeeks: continued?.totalWeeks,
       leadInWeek: continued?.leadInWeek,
       blockInputs: continued?.blockInputs,

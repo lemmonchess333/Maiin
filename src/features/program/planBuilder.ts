@@ -218,6 +218,10 @@ export interface PlanBuilderInput {
    *  from setup's answer or the profile (`profileNewRunnerUntil`). Omitted →
    *  no new runner's weeks. */
   newRunnerUntil?: string | null;
+  /** Run24 (8): the runner came through the starter goal
+   *  (`cameThroughStarter`), so the run plan's quality waits for a run of
+   *  40 minutes in one go. Omitted → not. */
+  cameThroughStarter?: boolean;
   weekSchedule?: ScheduleDay[];
   raceGoal?: {
     distance: RaceDistance;
@@ -710,7 +714,8 @@ function buildLiftProgram(
         fitted,
         input.existingState?.primaryGoal ?? input.primaryGoal,
         toExperience(input.experience),
-        input.existingState?.settings?.loadUnit ?? input.loadUnit
+        input.existingState?.settings?.loadUnit ?? input.loadUnit,
+        input.existingState?.settings?.smallPlates === true
       )
     : fitted;
   // The preserve branch above never reaches generateProgram's cold-start
@@ -782,34 +787,50 @@ function buildLiftProgram(
           input.experience
         )
       : null;
+  // Days built again keep what this week already holds (slice 4), and so
+  // does a new number of days: the sessions done this week stay done, as
+  // the week's count already says (engine audit, 30 November 2026, F5).
+  // Carried before the week is made lighter again, so race week lays its
+  // one session on a day still to do. Race week's other days were skipped
+  // by the plan, not the person: it keeps as many days to do as it had,
+  // and skips the rest again.
+  const weekHeld =
+    !preserve && existing
+      ? input.existingState?.raceWeek === "race"
+        ? asManyToDo(
+            existing,
+            keepWeekProgress(existing, workouts, { skips: false })
+          )
+        : keepWeekProgress(existing, workouts)
+      : workouts;
   const weekBuilt =
     !preserve || refit
-      ? keepWeekLighter(input, workouts)
+      ? keepWeekLighter(input, weekHeld)
       : (levelSets?.workouts ?? keptLength);
   return {
     splitType: base.splitType,
     // New days or a new session length build the week's sets afresh, so a
-    // week made lighter goes lighter again (`keepWeekLighter`). Days built
-    // again in place keep what this week already holds (slice 4).
-    workouts:
-      input.rebuildLiftDays === true && sameDayCount && existing
-        ? keepWeekProgress(existing, weekBuilt)
-        : weekBuilt,
+    // week made lighter goes lighter again (`keepWeekLighter`).
+    workouts: weekBuilt,
     ...(sessionMinutes !== undefined ? { sessionMinutes } : {}),
   };
 }
 
 /**
- * A week's lift days built again in place keep what the week holds: a day
- * done or skipped stays done or skipped, with the session it was saved as,
- * so Train's next day and the week's count stand after a rebuild (slice
- * 4). Each old day's state goes to the new day of its name, else to the
- * day in its place, else to the first day left, so none is lost when a
- * day was renamed or moved.
+ * A week's lift days built again, in place or to a new number of days,
+ * keep what the week holds: a day done or skipped stays done or skipped,
+ * with the session it was saved as, so Train's next day and the week's
+ * count stand after a rebuild (slice 4, F5). Each old day's state goes to
+ * the new day of its name, else to the day in its place, else to the
+ * first day left, so none is lost when a day was renamed or moved; a
+ * shorter week holds as many as it has days.
  */
 export function keepWeekProgress(
   before: readonly WorkoutDay[],
-  after: readonly WorkoutDay[]
+  after: readonly WorkoutDay[],
+  /** `skips: false` carries the days done only: race week's skipped days
+   *  are the plan's, which `raceWeekSession` lays again. */
+  { skips = true }: { skips?: boolean } = {}
 ): WorkoutDay[] {
   const days = after.map((day) => ({
     ...day,
@@ -820,7 +841,7 @@ export function keepWeekProgress(
   const taken = new Set<number>();
   const marked = before
     .map((day, index) => ({ day, index }))
-    .filter(({ day }) => day.completed || day.skipped === true);
+    .filter(({ day }) => day.completed || (skips && day.skipped === true));
   const claim = (i: number) => {
     taken.add(i);
     return i;
@@ -854,6 +875,19 @@ export function keepWeekProgress(
     ...(skipped !== undefined ? { skipped } : {}),
     ...(completedWorkoutId !== undefined ? { completedWorkoutId } : {}),
   }));
+}
+
+/** A week built again with as many days still to do as `before` had at
+ *  most, the first of them; the rest are skipped. */
+function asManyToDo(
+  before: readonly WorkoutDay[],
+  after: WorkoutDay[]
+): WorkoutDay[] {
+  const toDo = (day: WorkoutDay) => !day.completed && day.skipped !== true;
+  let left = before.filter(toDo).length;
+  return after.map((day) =>
+    !toDo(day) ? day : left-- > 0 ? day : { ...day, skipped: true }
+  );
 }
 
 /** The answers a first plan's lift week is built from (`freshLiftWeek`). */
@@ -1034,6 +1068,7 @@ function buildRunPlan(
         runningBaseline: input.runningBaseline ?? null,
         runTimeLimits: input.runTimeLimits ?? null,
         newRunnerUntil: input.newRunnerUntil ?? null,
+        cameThroughStarter: input.cameThroughStarter === true,
       },
       goal,
       runWalk: continuing ? existing.runWalk : undefined,
@@ -1116,6 +1151,7 @@ function buildRunPlan(
           runningBaseline: input.runningBaseline,
           runTimeLimits: input.runTimeLimits,
           newRunnerUntil: input.newRunnerUntil,
+          cameThroughStarter: input.cameThroughStarter === true,
           planTotalWeeks: continued?.totalWeeks,
           leadInWeek: continued?.leadInWeek,
           // Run24 (1), (2), (8): an edit to the same race's plan keeps what
@@ -1447,9 +1483,10 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
  * and its later workouts were dropped before a training day came round.
  * Monday to Wednesday still leaves most of a week.
  *
- * Rebuilding an existing plan (a settings save) keeps an anchor that is
+ * Rebuilding an existing plan (a settings save) keeps its anchor: one
  * already ahead, as that long first week and the manual "next week" both
- * write one, instead of pulling it back to this week.
+ * write one, instead of pulling it back to this week, and one behind, for
+ * the rollover to move on (K2).
  */
 export function firstLiftWeekKey(input: {
   currentDate: string;
@@ -1459,8 +1496,13 @@ export function firstLiftWeekKey(input: {
   const today = parseLocalDate(input.currentDate);
   const thisWeek = localWeekKey(today);
   if (input.preserveHistory && input.existingState) {
-    const kept = input.existingState.liftWeekKey;
-    return kept && kept > thisWeek ? kept : thisWeek;
+    // An anchor behind the calendar is kept too: the plan has not rolled
+    // yet (a session still on the phone holds it), and the rollover moves
+    // it on from its own week, putting that week's lifts in its history.
+    // Stamped with this week, a save in those hours made last week's done
+    // lifts this week's and held the week's number, so every lighter week
+    // after it came a week late (engine audit, 30 November 2026, K2).
+    return input.existingState.liftWeekKey ?? thisWeek;
   }
   return firstFullWeekKey(input.currentDate);
 }

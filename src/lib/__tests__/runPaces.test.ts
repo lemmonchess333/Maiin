@@ -575,3 +575,33 @@ describe("raceTargetBand — the shared goal-gap scale", () => {
     expect(raceTargetBand(4.1)).toBe("long_shot");
   });
 });
+
+describe("intervalPaceFromEasyPace", () => {
+  it("gives back the benchmark's interval pace to the second", async () => {
+    const {
+      intervalPaceFromEasyPace,
+      manualRunFitness,
+      planningEasyPaceSPerKm,
+      raceTimeAtVdot,
+    } = await import("../runPaces");
+    const { plannedIntervalPaceSPerKm } = await import("../intervalRest");
+    for (let vdot = 24; vdot <= 70; vdot += 2) {
+      const fitness = manualRunFitness(
+        {
+          benchmark: {
+            distanceM: 5000,
+            timeS: Math.round(raceTimeAtVdot(vdot, 5000)),
+          },
+          vdot,
+        },
+        new Date("2026-11-30T12:00:00")
+      );
+      const fromEasy = intervalPaceFromEasyPace(
+        planningEasyPaceSPerKm(fitness)
+      );
+      const own = plannedIntervalPaceSPerKm(fitness);
+      expect(Math.abs(fromEasy! - own!), `VDOT ${vdot}`).toBeLessThanOrEqual(1);
+    }
+    expect(intervalPaceFromEasyPace(null)).toBeNull();
+  });
+});

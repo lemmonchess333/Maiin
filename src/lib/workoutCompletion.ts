@@ -46,7 +46,38 @@ export interface ProgrammeCompletionContext {
   dayIndex: number;
   dayIdentity: string;
   trainingBlockId?: string;
+  /** The calendar week the plan's lifts were in when the session was
+   *  opened (`ProgramState.liftWeekKey`). A week the rollover moved on from
+   *  untrained keeps its number, block and days, so only this tells it from
+   *  the next one. Absent on sessions saved before it was kept. */
+  liftWeekKey?: string;
   progression?: SessionProgression;
+}
+
+/**
+ * Whether a session saved against `context` lands on the plan as it now
+ * stands: its week number, block and day, in the calendar week it was saved
+ * for, and the day not already done by another session. A lift saved
+ * offline on a Sunday and replayed after the week rolled, untrained and so
+ * holding its number, marked the new week's lift done with it and stepped
+ * its weights there (engine audit, 30 November 2026, C9).
+ */
+export function completionLandsOn(
+  state: ProgramState | undefined,
+  context: ProgrammeCompletionContext,
+  workoutId: string
+): state is ProgramState {
+  const day = state?.workouts?.[context.dayIndex];
+  return (
+    !!state &&
+    state.weekNumber === context.weekNumber &&
+    state.trainingBlock?.id === context.trainingBlockId &&
+    (context.liftWeekKey === undefined ||
+      state.liftWeekKey === undefined ||
+      state.liftWeekKey === context.liftWeekKey) &&
+    workoutCompletionDayIdentity(day) === context.dayIdentity &&
+    !(day?.completed && day.completedWorkoutId !== workoutId)
+  );
 }
 
 /**
@@ -214,13 +245,7 @@ export async function commitWorkoutCompletion(
       const snapshot = await transaction.get(programRef);
       assertOwner();
       const state = snapshot.data() as ProgramState | undefined;
-      const day = state?.workouts?.[completion.dayIndex];
-      if (
-        state?.weekNumber === completion.weekNumber &&
-        state.trainingBlock?.id === completion.trainingBlockId &&
-        workoutCompletionDayIdentity(day) === completion.dayIdentity &&
-        !(day?.completed && day.completedWorkoutId !== workoutId)
-      ) {
+      if (completionLandsOn(state, completion, workoutId)) {
         const progressed = completion.progression
           ? (
               await import("@/features/program/sessionCompletion")

@@ -54,6 +54,7 @@ import {
   roleRepsFor,
 } from "./roleTable";
 import { heldForInjury } from "./injurySubstitutions";
+import { lighterOnTheKit } from "./loadSteps";
 import { getRaceFloorWeeks } from "./runPlanTiming";
 import type {
   ActiveTrainingBlock,
@@ -91,12 +92,24 @@ export function scaleLoadForReps(
   fromReps: number,
   toReps: number,
   /** The lifter's kit (Lift18): 2.5 kg steps, or 5 lb. */
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  /** The lift whose own kit the weight lands on (`lighterOnTheKit`): the
+   *  rack, the bells, the plates or the stack, and never under the bar.
+   *  Without one, a single 2.5 kg or 5 lb step. */
+  kit?: { exerciseId: string | undefined; smallPlates?: boolean }
 ): number {
   if (!Number.isFinite(weight) || weight <= 0) return 0;
   if (!Number.isFinite(fromReps) || !Number.isFinite(toReps)) return weight;
   if (toReps <= fromReps) return weight;
   const ratio = (1 + fromReps / 30) / (1 + toReps / 30);
+  if (kit)
+    return lighterOnTheKit(
+      kit.exerciseId,
+      weight,
+      weight * ratio,
+      unit,
+      kit.smallPlates ?? false
+    );
   if (unit === "lbs")
     return lbToKg(Math.round(kgToLb(weight * ratio) / 5 + 1e-9) * 5);
   return Math.round((weight * ratio) / 2.5) * 2.5;
@@ -116,7 +129,9 @@ export function represcribeWorkouts(
   goal: PrimaryGoal,
   experience: Experience | undefined,
   /** The plan's kit (`settings.loadUnit`, Lift18). */
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  /** The plan's small plates (`settings.smallPlates`, Lift4 (6)). */
+  smallPlates = false
 ): WorkoutDay[] {
   // Undulation follows each session's own role, kept with it as the week's
   // order carries over (`dayRoleOf`). An older plan keeps none, so its roles
@@ -164,7 +179,16 @@ export function represcribeWorkouts(
         baseReps: reps,
         // A range climbs; a fixed target steps whenever every set reaches it.
         progressionType: row.top === undefined ? "linear" : "double",
-        weight: scaleLoadForReps(ex.weight, ex.baseReps ?? ex.reps, reps, unit),
+        weight: scaleLoadForReps(
+          ex.weight,
+          ex.baseReps ?? ex.reps,
+          reps,
+          unit,
+          {
+            exerciseId: ex.exerciseId,
+            smallPlates,
+          }
+        ),
         // Failure counters accumulated against a rep target that no longer
         // exists are not evidence of anything.
         consecutiveFailures: 0,
@@ -201,9 +225,16 @@ export function represcribeMainLifts(
   workouts: readonly WorkoutDay[],
   goal: PrimaryGoal,
   experience: Experience | undefined,
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  smallPlates = false
 ): WorkoutDay[] {
-  const fresh = represcribeWorkouts(workouts, goal, experience, unit);
+  const fresh = represcribeWorkouts(
+    workouts,
+    goal,
+    experience,
+    unit,
+    smallPlates
+  );
   return fresh.map((day, d) => ({
     ...day,
     exercises: day.exercises.map((ex, e) => {
@@ -225,6 +256,8 @@ export function represcribeMainLifts(
  * progression its role gives on that session, with the session's heavier
  * or lighter shift, its load moved to those reps, and its role's sets, no
  * more than `maxSets` (the slot's, for a Replace). Everything else stays.
+ * The load lands on the lifter's own kit (`unit`, `smallPlates`): with no
+ * unit an lb lifter's added lift came back on kg steps (engine audit S6).
  * Mirrored by `functions/lib/represcribe.js`, which the commands run.
  */
 export function withRoleNumbers(
@@ -233,11 +266,19 @@ export function withRoleNumbers(
   instanceId: string,
   goal: PrimaryGoal,
   experience: Experience | undefined,
-  maxSets?: number
+  maxSets?: number,
+  /** The plan's kit (`settings.loadUnit`, Lift18). */
+  unit: LiftUnit = "kg",
+  /** The plan's small plates (`settings.smallPlates`). */
+  smallPlates = false
 ): WorkoutDay[] {
-  const fresh = represcribeWorkouts(workouts, goal, experience)[
-    dayIndex
-  ]?.exercises.find((ex) => ex.instanceId === instanceId);
+  const fresh = represcribeWorkouts(
+    workouts,
+    goal,
+    experience,
+    unit,
+    smallPlates
+  )[dayIndex]?.exercises.find((ex) => ex.instanceId === instanceId);
   if (!fresh) return [...workouts];
   return workouts.map((day, d) =>
     d !== dayIndex

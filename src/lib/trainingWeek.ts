@@ -55,7 +55,12 @@ import type {
   ScheduledRunDay,
 } from "@/features/program/programTypes";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { localDateString, localWeekKey } from "./dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "./dateHelpers";
 import { isLegacyCompleted } from "./scheduledRunStatus";
 import { beforeStart, scheduledDaysSinceStart, startDayKey } from "./startDay";
 import { resolveRunDayForDate, weekScheduleFor } from "./trainingResolver";
@@ -201,20 +206,33 @@ function countDone(
   };
 }
 
-/** The planned runs marked done by hand, by their id or by a status from
- *  before the marks, on a day with no run that counts: a run the week
- *  counts without a run behind it. */
+/**
+ * The planned runs marked done by hand, by their id or by a status from
+ * before the marks, on a day with no run that counts: a run the week
+ * counts without a run behind it. A run the day before, on a day the plan
+ * held none, stands for the mark, which is not counted again: someone who
+ * ran a day early and marked the planned day done ran once, where the
+ * week counted twice (engine audit, 30 November 2026, C2). The day before,
+ * as the claim map takes a run the day after; the run itself is never
+ * claimed for the day early (PR-J-Q1 P1), only counted once.
+ */
 function runsDoneByHand(
   plannedRuns: readonly { date: string; runDay: ScheduledRunDay }[],
   manual: Record<string, ManualCompletion>,
   counted: readonly WeekRun[]
 ): { date: string; runDay: ScheduledRunDay }[] {
   const daysWithARun = new Set(counted.map((run) => run.day));
+  const plannedDays = new Set(plannedRuns.map(({ date }) => date));
+  const ranTheDayBefore = (date: string) => {
+    const before = localDateString(addLocalDays(parseLocalDate(date), -1));
+    return daysWithARun.has(before) && !plannedDays.has(before);
+  };
   return plannedRuns.filter(
     ({ date, runDay }) =>
       ((runDay.id !== undefined && !!manual[runDay.id]) ||
         isLegacyCompleted(runDay.status)) &&
-      !daysWithARun.has(date)
+      !daysWithARun.has(date) &&
+      !ranTheDayBefore(date)
   );
 }
 

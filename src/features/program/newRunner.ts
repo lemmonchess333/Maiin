@@ -55,12 +55,48 @@ export function beginnerQualityWeek(
   let first: string | null = null;
   for (const run of runs ?? []) {
     if (!run.date || !isVolumeEligible(run)) continue;
-    if ((run.duration ?? 0) < BEGINNER_QUALITY_RUN_MINUTES * 60) continue;
+    if (secondsInOneGo(run) < BEGINNER_QUALITY_RUN_MINUTES * 60) continue;
     if (first === null || run.date < first) first = run.date;
   }
   return first === null
     ? null
     : localWeekKey(addLocalDays(parseLocalDate(first), 7));
+}
+
+/** The longest run of each run-walk session, by its template: seconds. */
+const RUN_WALK_LONGEST_RUN_S: ReadonlyMap<string, number> = new Map(
+  RUN_TEMPLATES.flatMap((template) => {
+    const runSecs = template.config?.runWalk?.runSecs;
+    return runSecs?.length ? [[template.id, Math.max(...runSecs)]] : [];
+  })
+);
+
+/** The seconds a run was run in one go: a run-walk session's longest run,
+ *  not its whole time with the walks. The starter's last session, "Run 30
+ *  min", is 40 minutes with its walks, and read whole it passed as the
+ *  40 minutes in one go (engine audit, 30 November 2026, running 6). */
+function secondsInOneGo(run: DatedRun): number {
+  const duration = run.duration ?? 0;
+  const longest = run.templateId
+    ? RUN_WALK_LONGEST_RUN_S.get(run.templateId)
+    : undefined;
+  return longest === undefined ? duration : Math.min(duration, longest);
+}
+
+/**
+ * Run24 (8): whether the runner came through the starter goal, finished or
+ * ended for a race. The starter's last stage is 30 minutes in one go, so
+ * the plan they take next is a new runner's in this: no tempo or 1 km reps
+ * until a run of 40 minutes in one go (`beginnerQualityWeek`), as a plan
+ * begun inside setup's first weeks holds. Their first weeks themselves are
+ * over (`starterNewRunnerUntil`), so the run-walk weeks and the spaced days
+ * are not theirs again (engine audit, 30 November 2026, running 6).
+ */
+export function cameThroughStarter(
+  profile: NewRunnerProfile | null | undefined
+): boolean {
+  const starter = profile?.starterGoal;
+  return !!(starter?.finishedOn || starter?.endedOn);
 }
 
 /**

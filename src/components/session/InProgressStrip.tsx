@@ -21,12 +21,19 @@ import type { SessionInProgress } from "@/lib/sessionsInFlight";
 export default function InProgressStrip({
   session,
   onCard = false,
+  raised = !onCard,
   onResume,
   className,
 }: {
   session: SessionInProgress;
   /** Drawn on the session's own card, in Start's place. */
   onCard?: boolean;
+  /** Raised as a card is, the lit edge on dark. Inside a card it sits
+   *  flush, a panel of that card. Home's hero stands on the page with no
+   *  card behind it (owner, 23 November 2026), so its strip is raised:
+   *  drawn flush there it read as the one flat card among raised ones (the
+   *  owner's recording, 1 December 2026). */
+  raised?: boolean;
   onResume: () => void;
   className?: string;
 }) {
@@ -49,7 +56,7 @@ export default function InProgressStrip({
       }
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card p-3",
-        !onCard && "surface-flat",
+        raised && "surface-flat",
         className
       )}
     >

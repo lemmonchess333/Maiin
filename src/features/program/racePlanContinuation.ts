@@ -7,6 +7,7 @@ import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
 
@@ -107,9 +108,15 @@ function planWeekFromToday(
   }
 ): ScheduledRunDay[] {
   const fromToday = generated.filter((run) => !run.date || run.date >= today);
+  // This week's kept days only, as the rollover's own rebuild keeps. A plan
+  // saved before its week rolled kept last week's runs beside this week's,
+  // and the plan's week was then read from the first of them: the count
+  // stayed a week ahead for good, and lifts went into taper or race week
+  // weeks early (engine audit, 30 November 2026, K2).
+  const monday = localWeekKey(parseLocalDate(today));
   return kept
     ? preserveEditedRunDays(
-        kept.runDays,
+        kept.runDays.filter((run) => !run.date || run.date >= monday),
         fromToday,
         kept.manualCompletions,
         today

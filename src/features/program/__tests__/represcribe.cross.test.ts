@@ -64,13 +64,15 @@ const cf = require("../../../../functions/lib/represcribe") as {
     workouts: unknown,
     goal: string,
     experience: string | undefined,
-    unit?: "kg" | "lbs"
+    unit?: "kg" | "lbs",
+    smallPlates?: boolean
   ) => WorkoutDay[];
   scaleLoadForReps: (
     w: number,
     from: number,
     to: number,
-    unit?: "kg" | "lbs"
+    unit?: "kg" | "lbs",
+    kit?: { exerciseId: string | undefined; smallPlates?: boolean }
   ) => number;
   withRoleNumbers: (
     workouts: unknown,
@@ -78,7 +80,9 @@ const cf = require("../../../../functions/lib/represcribe") as {
     instanceId: string,
     goal: string,
     experience: string | undefined,
-    maxSets?: number
+    maxSets?: number,
+    unit?: "kg" | "lbs",
+    smallPlates?: boolean
   ) => WorkoutDay[];
   toExperience: (v: string | undefined) => string;
   usesUndulation: (e: string | undefined) => boolean;
@@ -381,6 +385,41 @@ describe("goal-prescription engine — client vs functions mirror", () => {
     );
   });
 
+  it("scaleLoadForReps agrees on each lift's own kit (S6 to S8)", () => {
+    const ids = [
+      "bench-press",
+      "squat",
+      "lateral-raise",
+      "db-curl",
+      "goblet-squat",
+      "kettlebell-swing",
+      "lat-pulldown",
+      "cable-fly",
+      "pull-ups",
+      undefined,
+    ];
+    const weights = [1, 2.3, 7.5, 9, 16, 20, 21.5, 42.5, 60, 100];
+    const reps = [3, 5, 8, 10, 12, 15, 20];
+    for (const exerciseId of ids)
+      for (const unit of ["kg", "lbs"] as const)
+        for (const smallPlates of [false, true])
+          for (const w of weights)
+            for (const from of reps)
+              for (const to of reps)
+                expect(
+                  cf.scaleLoadForReps(w, from, to, unit, {
+                    exerciseId,
+                    smallPlates,
+                  }),
+                  `${String(exerciseId)} ${unit} w=${w} ${from}->${to}`
+                ).toBe(
+                  scaleLoadForReps(w, from, to, unit, {
+                    exerciseId,
+                    smallPlates,
+                  })
+                );
+  });
+
   it("makeBlockId agrees", () => {
     expect(cf.makeBlockId("2026-03-02", 1_700_000_000_000)).toBe(
       makeBlockId("2026-03-02", 1_700_000_000_000)
@@ -401,6 +440,12 @@ describe("goal-prescription engine — client vs functions mirror", () => {
             cf.represcribeWorkouts(week(days), goal, experience, "lbs"),
             `lb goal=${goal} exp=${experience} days=${days}`
           ).toEqual(represcribeWorkouts(week(days), goal, experience, "lbs"));
+          expect(
+            cf.represcribeWorkouts(week(days), goal, experience, "kg", true),
+            `small plates goal=${goal} exp=${experience} days=${days}`
+          ).toEqual(
+            represcribeWorkouts(week(days), goal, experience, "kg", true)
+          );
         }
       }
     }
@@ -434,28 +479,31 @@ describe("goal-prescription engine — client vs functions mirror", () => {
         const ws = [...kept.slice(1), kept[0]];
         ws.forEach((day, d) => {
           for (const ex of day.exercises) {
-            for (const maxSets of [undefined, 2]) {
-              expect(
-                cf.withRoleNumbers(
-                  ws,
-                  d,
-                  ex.instanceId!,
-                  goal,
-                  experience,
-                  maxSets
-                ),
-                `goal=${goal} exp=${experience} day=${d} ${ex.instanceId} cap=${String(maxSets)}`
-              ).toEqual(
-                withRoleNumbers(
-                  ws,
-                  d,
-                  ex.instanceId!,
-                  goal,
-                  experience,
-                  maxSets
-                )
-              );
-            }
+            for (const maxSets of [undefined, 2])
+              for (const unit of ["kg", "lbs"] as const) {
+                expect(
+                  cf.withRoleNumbers(
+                    ws,
+                    d,
+                    ex.instanceId!,
+                    goal,
+                    experience,
+                    maxSets,
+                    unit
+                  ),
+                  `goal=${goal} exp=${experience} day=${d} ${ex.instanceId} cap=${String(maxSets)} ${unit}`
+                ).toEqual(
+                  withRoleNumbers(
+                    ws,
+                    d,
+                    ex.instanceId!,
+                    goal,
+                    experience,
+                    maxSets,
+                    unit
+                  )
+                );
+              }
           }
         });
       }

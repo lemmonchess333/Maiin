@@ -25,6 +25,7 @@ import {
 import { regenerateRollingPlan, rollingRunnerOf } from "./rollingWeek";
 import { raceRestSkips } from "./raceRest";
 import {
+  completionLandsOn,
   markDayDone,
   type ProgrammeCompletionContext,
 } from "@/lib/workoutCompletion";
@@ -1525,6 +1526,9 @@ export function useProgram() {
               dayIndex,
               dayIdentity,
               trainingBlockId: programState.trainingBlock?.id,
+              ...(programState.liftWeekKey
+                ? { liftWeekKey: programState.liftWeekKey }
+                : {}),
             }
           : undefined);
       const progression = toSessionProgression({
@@ -1535,11 +1539,9 @@ export function useProgram() {
         ? { ...savedContext, ...(progression ? { progression } : {}) }
         : undefined;
       const matchesCurrentDay =
-        completionContext?.weekNumber === programState.weekNumber &&
+        !!completionContext &&
         completionContext.dayIndex === dayIndex &&
-        completionContext.dayIdentity === dayIdentity &&
-        completionContext.trainingBlockId === programState.trainingBlock?.id &&
-        !(day.completed && day.completedWorkoutId !== workoutId);
+        completionLandsOn(programState, completionContext, workoutId);
       // The plan as the save's transaction leaves it: the session's
       // progression, then the day marked done.
       let committedState: ProgramState | null = matchesCurrentDay
@@ -3183,7 +3185,10 @@ export function useProgram() {
                   dayIndex,
                   `cmd-${commandId}-${n}`,
                   state.primaryGoal ?? "general",
-                  toExperience(profile?.experience)
+                  toExperience(profile?.experience),
+                  undefined,
+                  state.settings?.loadUnit,
+                  state.settings?.smallPlates === true
                 ),
               added
             ),
@@ -3344,7 +3349,9 @@ export function useProgram() {
                     `cmd-${commandId}`,
                     state.primaryGoal ?? "general",
                     toExperience(profile?.experience),
-                    old.sets
+                    old.sets,
+                    state.settings?.loadUnit,
+                    state.settings?.smallPlates === true
                   )
                 : replaced,
           };
@@ -3631,7 +3638,8 @@ export function useProgram() {
                   state.workouts,
                   input.focus,
                   toExperience(profile?.experience),
-                  state.settings?.loadUnit
+                  state.settings?.loadUnit,
+                  state.settings?.smallPlates === true
                 ),
         }),
         "Couldn’t start that block."
@@ -3673,7 +3681,8 @@ export function useProgram() {
                   state.workouts,
                   block.goalBefore,
                   toExperience(profile?.experience),
-                  state.settings?.loadUnit
+                  state.settings?.loadUnit,
+                  state.settings?.smallPlates === true
                 )
               : state.workouts,
         };

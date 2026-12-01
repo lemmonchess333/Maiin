@@ -32,12 +32,17 @@ import {
   type LastSetsMap,
 } from "./carriedLoads";
 import type { StartingLoadContext } from "./startingLoads";
+import type { LiftUnit } from "@/lib/liftLoad";
 
 export interface AddedToday {
   /** A slot no plan day holds: the session's own. */
   instanceId: string;
   goal: PrimaryGoal | undefined;
   experience: Experience | undefined;
+  /** The session's kit (`settings.loadUnit`, else the load context's, else
+   *  kg) and small plates, which the weight lands on. */
+  unit?: LiftUnit;
+  smallPlates?: boolean;
   loadContext?: StartingLoadContext;
   /** Each lift's last session (`lastSetsByExercise`), once it is read. */
   lastSets?: LastSetsMap;
@@ -118,7 +123,10 @@ export function exerciseAddedToday(
     0,
     added.instanceId,
     added.goal ?? "general",
-    added.experience
+    added.experience,
+    undefined,
+    added.unit ?? added.loadContext?.unit ?? "kg",
+    added.smallPlates === true
   );
   // The role table moves the load to its reps, as it moves Train's Add's.
   return day?.exercises[0] ?? exercise;

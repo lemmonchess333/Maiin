@@ -21,6 +21,18 @@ import { isTreadmillRun } from "@/lib/runGuards";
 
 const GENERAL_DISTANCE_RATIO = 0.7;
 
+/**
+ * Q1 P4: a race is run at 95% of its distance, the share the server records
+ * it at (`raceDayCompletion.js`'s `RACE_STRICT_DISTANCE_RATIO`, pinned by
+ * `raceDayRatio.cross.test.ts`). The app ticked race day at the general
+ * 70%, so a race measured at 70 to 95% (a phone that died at 40 km, GPS
+ * that read a city short) showed done while the server wrote it down as
+ * not run, with no recovery weeks after it (engine audit, 30 November
+ * 2026, C4). Race day now has one answer: below 95% the run is an extra,
+ * and the race can be logged by hand at its distance (Q1 P4).
+ */
+export const RACE_DISTANCE_RATIO = 0.95;
+
 const LEGACY_COMPLETED_STATUSES = new Set([
   "completed_exact",
   "completed_modified",
@@ -145,7 +157,10 @@ function distanceAndBucketOk(
   if (plannedDistance > 0) {
     const ratio =
       typeof saved.distance === "number" ? saved.distance / plannedDistance : 0;
-    if (ratio < GENERAL_DISTANCE_RATIO) return false;
+    const needed = isRaceDay(runDay, deps)
+      ? RACE_DISTANCE_RATIO
+      : GENERAL_DISTANCE_RATIO;
+    if (ratio < needed) return false;
   }
 
   if (bucket === "quality") {
@@ -173,7 +188,7 @@ function distanceAndBucketOk(
 
        The runDay side alone is the right test. The distance gate above has
        already run, and every race template carries a `targetDistanceKm`
-       (5 / 10 / 21.1 / 42.2), so reaching here at all means ≥70% of the race
+       (5 / 10 / 21.1 / 42.2), so reaching here at all means ≥95% of the race
        distance on the race date — a far stronger signal than a template tag,
        and one that is present exactly when the tag is not. Dropping the
        conjunct only ever ADDS claims, and only inside a race day that
@@ -301,9 +316,11 @@ export function computeClaims(
     return rd.date === saved.date;
   });
 
-  // Phase 2: date+1 matches (day-late)
+  // Phase 2: date+1 matches (day-late). Not a race: the server reads the
+  // race date alone, so a run the day after is not the race (C4).
   tryClaimPhase((rd, saved) => {
     if (!rd.date || !saved.date) return false;
+    if (isRaceDay(rd, deps)) return false;
     const plannedKey = dateKey(rd.date);
     const savedKey = dateKey(saved.date);
     if (plannedKey === null || savedKey === null) return false;

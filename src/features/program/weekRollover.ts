@@ -29,6 +29,7 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   layoffFromRuns,
@@ -36,7 +37,11 @@ import {
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
-import { planNewRunnerUntil, profileNewRunnerUntil } from "./newRunner";
+import {
+  cameThroughStarter,
+  planNewRunnerUntil,
+  profileNewRunnerUntil,
+} from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   isStarterPlanRunning,
@@ -273,6 +278,7 @@ export function regenerateRacePlan({
       runningBaseline: profile.runningBaseline ?? null,
       runTimeLimits: profile.runTimeLimits ?? null,
       newRunnerUntil: profileNewRunnerUntil(profile),
+      cameThroughStarter: cameThroughStarter(profile),
       // The block's original length, so the generator emits the week for
       // where the runner actually IS rather than week 0 of a fresh block.
       // Without it `weeks[0]` — the only week any caller persists — is
@@ -513,9 +519,16 @@ function nextStarterWeek(
   return { ...week, raceBlock: null };
 }
 
-/** The days the recent runs fall on, which a starter week is weighed by. */
+/** The days the recent runs that count fall on, which a starter week is
+ *  weighed by. A run saved anyway, flagged invalid or too short counts
+ *  nowhere (`isVolumeEligible`), so it moves no stage on: two 20-second
+ *  mis-starts moved couch-to-5K's first stage on while Home said 0 of 3
+ *  (engine audit, 30 November 2026, C8). */
 function runDaysOf(runs: readonly DatedRun[]): string[] {
-  return runs.map((run) => run.date).filter((day): day is string => !!day);
+  return runs
+    .filter((run) => isVolumeEligible(run))
+    .map((run) => run.date)
+    .filter((day): day is string => !!day);
 }
 
 /**
@@ -609,12 +622,17 @@ export function nextRunWeek(
     // makeRunPlanRecord). Mirrors refreshRunSchedule's recovery branch;
     // recovery exit is a deliberate decision (resolveRecoveryExit), not a
     // rollover side effect.
+    // Reached partway through, the week plans no run before today, as a
+    // race or rolling week does (Run19): runs on the days gone read as
+    // missed (engine audit, 30 November 2026, K3).
     const recoveryDays = scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart: next.weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, runPlan),
       race: runPlan.raceGoal,
-    });
+    }).filter(
+      (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom
+    );
     return {
       runDays: recoveryDays,
       runPlan: withRecoveryWeekKey(runPlan, recoveryDays, next.weekStart),
