@@ -24,6 +24,7 @@ import {
 import { regenerateRollingPlan, rollingRunnerOf } from "./rollingWeek";
 import { raceRestSkips } from "./raceRest";
 import {
+  completionLandsOn,
   markDayDone,
   type ProgrammeCompletionContext,
 } from "@/lib/workoutCompletion";
@@ -1524,6 +1525,9 @@ export function useProgram() {
               dayIndex,
               dayIdentity,
               trainingBlockId: programState.trainingBlock?.id,
+              ...(programState.liftWeekKey
+                ? { liftWeekKey: programState.liftWeekKey }
+                : {}),
             }
           : undefined);
       const progression = toSessionProgression({
@@ -1534,11 +1538,9 @@ export function useProgram() {
         ? { ...savedContext, ...(progression ? { progression } : {}) }
         : undefined;
       const matchesCurrentDay =
-        completionContext?.weekNumber === programState.weekNumber &&
+        !!completionContext &&
         completionContext.dayIndex === dayIndex &&
-        completionContext.dayIdentity === dayIdentity &&
-        completionContext.trainingBlockId === programState.trainingBlock?.id &&
-        !(day.completed && day.completedWorkoutId !== workoutId);
+        completionLandsOn(programState, completionContext, workoutId);
       // The plan as the save's transaction leaves it: the session's
       // progression, then the day marked done.
       let committedState: ProgramState | null = matchesCurrentDay
