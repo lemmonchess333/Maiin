@@ -8,7 +8,11 @@ import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil, runWalkProgressFor } from "./newRunner";
+import {
+  cameThroughStarter,
+  profileNewRunnerUntil,
+  runWalkProgressFor,
+} from "./newRunner";
 import type {
   ManualCompletion,
   RunPlan,
@@ -48,6 +52,8 @@ export interface RollingRunner {
   runningBaseline: RunningBaseline | null;
   runTimeLimits: RunTimeLimits | null;
   newRunnerUntil: string | null;
+  /** Run24 (8): came through the starter goal (`cameThroughStarter`). */
+  cameThroughStarter?: boolean;
 }
 
 /** The runner as the profile has them; `tuning` when a save is newer than
@@ -62,6 +68,7 @@ export function rollingRunnerOf(
     runningBaseline: profile.runningBaseline ?? null,
     runTimeLimits: profile.runTimeLimits ?? null,
     newRunnerUntil: profileNewRunnerUntil(profile),
+    cameThroughStarter: cameThroughStarter(profile),
   };
 }
 
@@ -119,6 +126,7 @@ export function rollingWeeksFrom(input: {
       input.newRunnerUntil === undefined
         ? runner.newRunnerUntil
         : input.newRunnerUntil,
+    cameThroughStarter: runner.cameThroughStarter === true,
     recentRuns: input.recentRuns,
     recentRunsAsOf: input.recentRunsAsOf,
   });
@@ -200,6 +208,7 @@ export function regenerateRollingPlan(input: {
       runningBaseline: runner.runningBaseline,
       runTimeLimits: runner.runTimeLimits,
       newRunnerUntil: runWalk?.until ?? null,
+      cameThroughStarter: runner.cameThroughStarter === true,
       recentRuns: input.recentRuns,
       recentRunsAsOf: input.recentRunsAsOf,
     }),

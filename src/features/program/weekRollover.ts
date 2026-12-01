@@ -36,7 +36,11 @@ import {
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
-import { planNewRunnerUntil, profileNewRunnerUntil } from "./newRunner";
+import {
+  cameThroughStarter,
+  planNewRunnerUntil,
+  profileNewRunnerUntil,
+} from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   isStarterPlanRunning,
@@ -273,6 +277,7 @@ export function regenerateRacePlan({
       runningBaseline: profile.runningBaseline ?? null,
       runTimeLimits: profile.runTimeLimits ?? null,
       newRunnerUntil: profileNewRunnerUntil(profile),
+      cameThroughStarter: cameThroughStarter(profile),
       // The block's original length, so the generator emits the week for
       // where the runner actually IS rather than week 0 of a fresh block.
       // Without it `weeks[0]` — the only week any caller persists — is

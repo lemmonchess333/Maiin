@@ -1738,6 +1738,14 @@ export interface RacePlanV2Input {
    */
   newRunnerUntil?: string | null;
   /**
+   * Run24 (8): the runner came through the starter goal
+   * (`cameThroughStarter`), so the block holds no tempo or 1 km reps until
+   * they have run 40 minutes in one go, as a block begun inside a new
+   * runner's first weeks does. Only the quality: their first weeks are
+   * over.
+   */
+  cameThroughStarter?: boolean;
+  /**
    * The plan's lead-in week (`RunPlan.leadInWeek`), the Monday of the week a
    * plan made partway through it starts in. A plan made Thursday to Sunday
    * (`startsPartway`) starts its first week on the Monday after, and the
@@ -1993,14 +2001,17 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      long-run limit gave a runner at 7:30 /km 16 km long runs, 120 minutes
      of running. What a run shows stays the confirmed pace's (Run21 (5)). */
   const minutesPace = blockPace;
+  /* Run24 (8): a block whose quality waits for a 40-minute run: one begun
+     as a new runner, or a runner who came through the starter goal. */
+  const qualityWaits = beginnerBlock || input.cameThroughStarter === true;
   /* Run24 (8): a beginner's first quality week, once the runs have shown
      it, is kept, so a read that fails, or a month whose 40-minute run has
      left it, doesn't take quality back out of the block. */
   const readQualityFrom =
-    beginnerBlock && input.recentRuns
+    qualityWaits && input.recentRuns
       ? beginnerQualityWeek(input.recentRuns)
       : null;
-  const keptQualityFrom = beginnerBlock ? (kept?.qualityFrom ?? null) : null;
+  const keptQualityFrom = qualityWaits ? (kept?.qualityFrom ?? null) : null;
   const beginnerQualityFrom =
     keptQualityFrom !== null &&
     (readQualityFrom === null || keptQualityFrom <= readQualityFrom)
@@ -2268,7 +2279,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      when quality begins (Run20 (4)). */
   const holdsNoQuality = (blockWeek: number) =>
     isNewRunnerWeek(blockWeek) ||
-    (beginnerBlock &&
+    (qualityWaits &&
       (beginnerQualityFrom === null ||
         localDateString(
           addLocalDays(weekStartDate, (blockWeek - startIndex) * 7)
@@ -2336,7 +2347,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
        run-walk weeks and before it holds quality, has 6 x 1 minute
        pick-ups by time in place of its strides every other week. */
     const stridesRunOf = (id: string) =>
-      beginnerBlock && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
+      qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
         ? pickUpsVariantOf(id)
         : stridesVariantOf(id);
     /** Whole weeks since the runner came back (`returnWeek`), in a base or
@@ -4355,6 +4366,8 @@ export interface RollingPlanInput {
   runningBaseline?: RunningBaseline | null;
   runTimeLimits?: RunTimeLimits | null;
   newRunnerUntil?: string | null;
+  /** Run24 (8), as `RacePlanV2Input.cameThroughStarter`. */
+  cameThroughStarter?: boolean;
   recentRuns?: readonly DatedRun[] | null;
   recentRunsAsOf?: string;
   /** How many weeks to build from `weekStart`: 1 when absent. */
@@ -4408,12 +4421,15 @@ export function generateRollingPlan(
      the runner has run 40 minutes in one go, and keep the spaced days. */
   const beginnerPlan =
     !!input.newRunnerUntil && weekKeyOf(0) < input.newRunnerUntil;
-  const beginnerQualityFrom = beginnerPlan
+  /* Run24 (8): and a plan of a runner who came through the starter goal,
+     for its quality only. */
+  const qualityWaits = beginnerPlan || input.cameThroughStarter === true;
+  const beginnerQualityFrom = qualityWaits
     ? beginnerQualityWeek(input.recentRuns)
     : null;
   const holdsNoQuality = (k: number) =>
     (!!input.newRunnerUntil && weekKeyOf(k) < input.newRunnerUntil) ||
-    (beginnerPlan &&
+    (qualityWaits &&
       (beginnerQualityFrom === null || weekKeyOf(k) < beginnerQualityFrom));
   const runSlots = beginnerPlan
     ? starterRunSlots(input.weekSchedule)

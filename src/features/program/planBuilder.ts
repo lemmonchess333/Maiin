@@ -218,6 +218,10 @@ export interface PlanBuilderInput {
    *  from setup's answer or the profile (`profileNewRunnerUntil`). Omitted →
    *  no new runner's weeks. */
   newRunnerUntil?: string | null;
+  /** Run24 (8): the runner came through the starter goal
+   *  (`cameThroughStarter`), so the run plan's quality waits for a run of
+   *  40 minutes in one go. Omitted → not. */
+  cameThroughStarter?: boolean;
   weekSchedule?: ScheduleDay[];
   raceGoal?: {
     distance: RaceDistance;
@@ -1034,6 +1038,7 @@ function buildRunPlan(
         runningBaseline: input.runningBaseline ?? null,
         runTimeLimits: input.runTimeLimits ?? null,
         newRunnerUntil: input.newRunnerUntil ?? null,
+        cameThroughStarter: input.cameThroughStarter === true,
       },
       goal,
       runWalk: continuing ? existing.runWalk : undefined,
@@ -1116,6 +1121,7 @@ function buildRunPlan(
           runningBaseline: input.runningBaseline,
           runTimeLimits: input.runTimeLimits,
           newRunnerUntil: input.newRunnerUntil,
+          cameThroughStarter: input.cameThroughStarter === true,
           planTotalWeeks: continued?.totalWeeks,
           leadInWeek: continued?.leadInWeek,
           // Run24 (1), (2), (8): an edit to the same race's plan keeps what

@@ -124,7 +124,10 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import StopSportDialog from "./StopSportDialog";
 import { buildPlan, freshLiftWeek } from "@/features/program/planBuilder";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import {
+  cameThroughStarter,
+  profileNewRunnerUntil,
+} from "@/features/program/newRunner";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
@@ -652,17 +655,20 @@ export default function RunPlanSettings({
   /** The run mode the save writes: a plan with no race date is free
    *  running's (Run24 (3)). */
   const savedRunMode = runMode === "rolling" ? "freeform" : runMode;
+  const savedStarterGoal = starterGoalAfterSave(
+    profile.starterGoal,
+    savedRunMode,
+    starterStage,
+    today
+  );
   const newRunnerUntil = profileNewRunnerUntil({
     ...profile,
     // Adding running: the level the save writes is the one it builds on.
     ...(addingRunning && runLevel ? { runFrequency: runLevel } : {}),
-    starterGoal: starterGoalAfterSave(
-      profile.starterGoal,
-      savedRunMode,
-      starterStage,
-      today
-    ),
+    starterGoal: savedStarterGoal,
   });
+  /** Run24 (8): the plan's quality waits for a 40-minute run. */
+  const fromStarter = cameThroughStarter({ starterGoal: savedStarterGoal });
 
   /* The week the preview and the save build on. Adding running puts its
      days around the lift days, which keep theirs (`layoutWithSport`);
@@ -698,6 +704,7 @@ export default function RunPlanSettings({
         existingState: programState,
         recentLayoff,
         newRunnerUntil,
+        cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
         distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
         recentRuns: recentRunsDone,
@@ -717,6 +724,7 @@ export default function RunPlanSettings({
       programState,
       recentLayoff,
       newRunnerUntil,
+      fromStarter,
       planLayout,
       profile.preferredDistanceUnit,
       recentRunsDone,
@@ -904,6 +912,7 @@ export default function RunPlanSettings({
         recentLayoff,
         recentRuns: recentRunsDone,
         newRunnerUntil,
+        cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
         // Run17: the long-run ceiling is measured at the confirmed easy pace.
         runFitness: profile.runFitness ?? null,
