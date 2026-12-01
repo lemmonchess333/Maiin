@@ -2289,7 +2289,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /** Run23: how far up the long-run ladder the block's weeks have climbed. */
   const climb: LongRunClimb = new Map();
   /** The block's weeks whose long run a return from a gap holds under the
-   *  ramp's, as each week is built. */
+   *  ramp's, as each week is built, or under the plan's, as each is fitted
+   *  (`longRunCapFor`). */
   const longHeldBack = new Set<number>();
   /* Run15 (deep dive D11): the week a runner came back in
      after a detraining-length gap, from the runs read. Its week starts a
@@ -3528,6 +3529,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             : { ...row, templateId: cappedId };
         })
       : fitted;
+    // A long run the cap holds under the plan's on the way back from a gap
+    // stays plain, as one the ramp holds back does (`longHeldBack`): it
+    // took race-pace blocks at the rung it was cut to (engine audit,
+    // 1 December 2026, M17c).
+    if (
+      weekKey &&
+      capped.some((row, index) => row !== fitted[index] && row.type === "long")
+    )
+      longHeldBack.add(wholeWeeksBetween(blockWeekZero, weekKey));
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
     // climb does (`holdLongRunToDone`); the weeks ahead climb by the
