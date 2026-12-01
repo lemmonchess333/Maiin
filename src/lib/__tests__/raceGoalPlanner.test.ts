@@ -438,6 +438,33 @@ describe("newRunnerRaceNote", () => {
     expect(plan(null).newRunnerNote).toBeNull();
     expect(getRaceGoalPlannerState(base).newRunnerNote).toBeNull();
   });
+
+  /* Past the window, 40 minutes in one go, a new runner's long run climbs
+     the plan's own ladder, so the line reads the plan's longest run, as
+     the status line does, not the build's five minutes a week. */
+  it("reads the plan's own long run once the window is over", () => {
+    const marathon = (weeks: number) =>
+      getRaceGoalPlannerState({
+        ...base,
+        targetDate: weeksOut(weeks),
+        newRunnerUntil: until,
+        easyPaceSPerKm: 470,
+      });
+    // Twenty weeks out the plan's long run reaches 16 km, about 2 h 5 min
+    // at 7:50 /km, which the status line says too.
+    expect(marathon(20).newRunnerNote).toBe(
+      "Your plan builds to about 2 h 5 min of running by then, and a marathon takes about 4 h 55 min. You can run-walk it, or choose a later date."
+    );
+    expect(marathon(20).statusDescription).toContain(
+      "Your longest run will be 16 km, about 2 h 5 min."
+    );
+    // Twenty-four weeks out it reaches 22 km, about 2 h 50 min: more than
+    // half the marathon. The build's minutes alone said 1 h 50.
+    expect(marathon(24).statusDescription).toContain(
+      "Your longest run will be 22 km, about 2 h 50 min."
+    );
+    expect(marathon(24).newRunnerNote).toBeNull();
+  });
 });
 
 describe("raceTargetVerdict — A2 feasibility (display register)", () => {
