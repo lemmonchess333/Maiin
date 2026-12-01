@@ -77,6 +77,7 @@ import type {
   ScheduledRunStatus,
 } from "./programTypes";
 import { represcribeWorkouts, withRoleNumbers } from "./represcribe";
+import { withProgramSettings } from "./programSettings";
 import { exerciseRole } from "./exerciseRole";
 import { legacyToActiveBlock, type TrainingBlock } from "./trainingBlock";
 import {
@@ -2404,7 +2405,9 @@ export function useProgram() {
               : {}),
           },
         },
-        (state) => ({ ...state, settings: newSettings }),
+        // Small plates put away bring the plan's weights onto the plates
+        // left, as the server's reducer does (engine audit, S13).
+        (state) => withProgramSettings(state, newSettings),
         declinedMessage
       );
     },

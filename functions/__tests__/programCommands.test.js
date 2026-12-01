@@ -984,6 +984,131 @@ describe("preconditionless field commands", () => {
     });
   });
 
+  describe("small plates put away (engine audit, S13)", () => {
+    const LB = 2.20462;
+    const lb = (pounds) => pounds / LB;
+    function onSmallPlates(exercises, loadUnit) {
+      const state = baseState();
+      state.settings = {
+        autoProgression: true,
+        smallPlates: true,
+        ...(loadUnit ? { loadUnit } : {}),
+      };
+      state.workouts[0].exercises = exercises.map((ex, i) => ({
+        name: ex.exerciseId,
+        instanceId: `inst-${i}`,
+        sets: 3,
+        reps: 8,
+        ...ex,
+      }));
+      return state;
+    }
+    const turnOff = (state, smallPlates = false) =>
+      apply(
+        {
+          kind: "setProgramSettings",
+          commandId: CMD,
+          settings: {
+            autoProgression: true,
+            smallPlates,
+            ...(state.settings.loadUnit
+              ? { loadUnit: state.settings.loadUnit }
+              : {}),
+          },
+        },
+        state
+      ).state.workouts[0].exercises;
+
+    it("moves a barbell and a belt down to the plates, and leaves the rack", () => {
+      const [bench, pullUps, press] = turnOff(
+        onSmallPlates([
+          { exerciseId: "bench-press", weight: 61.25, preDeloadWeight: 63.75 },
+          { exerciseId: "pull-ups", weight: 3.75 },
+          { exerciseId: "arnold-press", weight: 7 },
+        ])
+      );
+      expect(bench.weight).toBe(60);
+      expect(bench.preDeloadWeight).toBe(62.5);
+      expect(pullUps.weight).toBe(2.5);
+      expect(press.weight).toBe(7);
+    });
+
+    it("keeps a barbell on the bar, and a belt can come down to the body alone", () => {
+      const [bench, pullUps] = turnOff(
+        onSmallPlates([
+          { exerciseId: "bench-press", weight: 21.25 },
+          { exerciseId: "pull-ups", weight: 1.25 },
+        ])
+      );
+      expect(bench.weight).toBe(20);
+      expect(pullUps.weight).toBe(0);
+    });
+
+    it("goes to the lb plates on an lb plan", () => {
+      const [bench] = turnOff(
+        onSmallPlates([{ exerciseId: "bench-press", weight: lb(137.5) }], "lbs")
+      );
+      expect(bench.weight * LB).toBeCloseTo(135, 6);
+    });
+
+    it("brings a lowered lift's way back onto the plates, and a session's baseline", () => {
+      const [bench] = turnOff(
+        onSmallPlates([
+          {
+            exerciseId: "bench-press",
+            weight: 56.25,
+            lowered: {
+              exerciseId: "bench-press",
+              from: 61.25,
+              unit: "kg",
+              target: 8,
+            },
+            sessionProgression: {
+              id: "sess-1",
+              baseline: {
+                exerciseId: "bench-press",
+                weight: 61.25,
+                sets: 3,
+                reps: 8,
+              },
+            },
+          },
+        ])
+      );
+      expect(bench.weight).toBe(55);
+      expect(bench.lowered.from).toBe(60);
+      expect(bench.sessionProgression.baseline.weight).toBe(60);
+    });
+
+    it("drops a stretched line that names the small-plate step", () => {
+      const [pullUps] = turnOff(
+        onSmallPlates([
+          {
+            exerciseId: "pull-ups",
+            weight: 5,
+            stretched: {
+              exerciseId: "pull-ups",
+              weight: 5,
+              next: 6.25,
+              ceiling: 12,
+            },
+          },
+        ])
+      );
+      expect(pullUps.weight).toBe(5);
+      expect(pullUps.stretched).toBeUndefined();
+    });
+
+    it("moves nothing while small plates stay", () => {
+      const state = onSmallPlates([
+        { exerciseId: "bench-press", weight: 61.25 },
+      ]);
+      expect(turnOff(state, true)[0].weight).toBe(61.25);
+      state.settings.smallPlates = false;
+      expect(turnOff(state, true)[0].weight).toBe(61.25);
+    });
+  });
+
   it("setProgramGoalMirror updates goal", () => {
     const { state } = apply({
       kind: "setProgramGoalMirror",
