@@ -161,6 +161,7 @@ export default function RunCTACard({
       <InProgressStrip
         session={inProgress}
         onCard
+        raised={variant === "hero"}
         onResume={function () {
           trackHomeEvent("home_card_tapped", {
             card: "today_run",

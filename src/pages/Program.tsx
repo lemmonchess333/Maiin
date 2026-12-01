@@ -34,6 +34,7 @@ import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import LiftSessionView from "@/components/program/LiftSessionView";
 import LiftSessionOverlays from "@/components/program/LiftSessionOverlays";
@@ -848,21 +849,6 @@ function ProgramInner() {
             the lift surface only renders when the user switches to it. */}
       {activeTab === "lift" && (
         <>
-          {/* A workout under way on another day than the one shown, or a
-              saved routine's, leads the tab, so it is the first thing
-              seen; on its own day it sits on the day card instead. A
-              routine's Resume opens the routine's page. */}
-          {liftStrip && !liftStripOnCard && (
-            <InProgressStrip
-              session={liftStrip}
-              onResume={() =>
-                resumable
-                  ? session.resume(resumable)
-                  : navigate(liftStrip.resumeTarget)
-              }
-            />
-          )}
-
           {/* Single Lift day-selector (ADR-0002 split-ordered rotation).
                 The duplicate "this week" HybridWeekRail that used to sit
                 above this was removed — one selector per tab, in the same
@@ -878,6 +864,27 @@ function ProgramInner() {
                 onSelect={(key) => handleSelect(Number(key))}
               />
             </div>
+            {/* A workout under way on another day than the one shown, or
+                a saved routine's, right under the days; on its own day it
+                sits on the day card instead. It led the tab, over the days,
+                and came and went as days were picked, so the days jumped
+                110 pt under the finger (the owner's recording, 1 December
+                2026). Under them, the days hold still and it opens in
+                place. A routine's Resume opens the routine's page. */}
+            <Collapse open={!!liftStrip && !liftStripOnCard} className="pt-3">
+              {() =>
+                liftStrip && (
+                  <InProgressStrip
+                    session={liftStrip}
+                    onResume={() =>
+                      resumable
+                        ? session.resume(resumable)
+                        : navigate(liftStrip.resumeTarget)
+                    }
+                  />
+                )
+              }
+            </Collapse>
           </TrackProgrammeSectionView>
           {/* The guide's hint on a first visit to the lift tab (FV1): the
               rotation is the one thing about Train that the screen can't
