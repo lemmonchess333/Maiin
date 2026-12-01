@@ -2104,6 +2104,8 @@ export default function WorkoutSession({
         goal: profile?.primaryGoal,
         experience,
         loadContext,
+        unit: liftUnit,
+        smallPlates,
         ...(known ? { lastSets: lastSetsByExerciseRef.current } : {}),
       })
     );

@@ -710,7 +710,8 @@ function buildLiftProgram(
         fitted,
         input.existingState?.primaryGoal ?? input.primaryGoal,
         toExperience(input.experience),
-        input.existingState?.settings?.loadUnit ?? input.loadUnit
+        input.existingState?.settings?.loadUnit ?? input.loadUnit,
+        input.existingState?.settings?.smallPlates === true
       )
     : fitted;
   // The preserve branch above never reaches generateProgram's cold-start

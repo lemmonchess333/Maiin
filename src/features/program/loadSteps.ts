@@ -377,6 +377,34 @@ export function lowerWithinKit(
 }
 
 /**
+ * A weight moved lighter, put on the lift's own kit (Lift4 (6), Lift18):
+ * the kit's nearest to `to`, never heavier than `from`, never to nothing
+ * but on a bodyweight lift's belt, and a barbell never under the empty bar
+ * unless `from` already was (Pgm8 L15). For a load moved to more reps
+ * (`scaleLoadForReps`) or to another lift: a single 2.5 kg or 5 lb step
+ * put a lateral raise at 7.5 kg where the rack has 7 and 8, an lb lifter's
+ * cable row on kg steps, and a barbell under the bar (engine audit, 30
+ * November 2026, S6 to S8). The server's copy is
+ * `functions/lib/loadKit.js`.
+ */
+export function lighterOnTheKit(
+  exerciseId: string | undefined,
+  from: number,
+  to: number,
+  unit: LiftUnit = "kg",
+  smallPlates = false
+): number {
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  let weight = grid.nearest(to);
+  if (weight <= EPSILON && !isBodyweightExerciseId(exerciseId))
+    weight = grid.above(0);
+  if (weight > from + EPSILON) weight = from;
+  return isBarbell(exerciseId)
+    ? Math.max(weight, Math.min(from, barWeight(unit)))
+    : weight;
+}
+
+/**
  * A weight set fresh on a barbell lift, by a swap's ratio or an injury's
  * lighter start: never under the empty bar (Pgm8 L15), as a seed never is.
  * 0, a lift not yet weighed, stays 0.

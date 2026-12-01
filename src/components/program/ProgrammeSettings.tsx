@@ -667,7 +667,8 @@ export default function ProgrammeSettings({
           plan.programState.workouts,
           primaryGoal,
           experience,
-          plan.programState.settings?.loadUnit
+          plan.programState.settings?.loadUnit,
+          plan.programState.settings?.smallPlates === true
         );
       }
 

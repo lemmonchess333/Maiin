@@ -212,6 +212,15 @@ function loadUnitOf(state) {
     : "kg";
 }
 
+/** The plan's small plates (`settings.smallPlates`, Lift4 (6)). */
+function smallPlatesOf(state) {
+  return !!(
+    state &&
+    isPlainObject(state.settings) &&
+    state.settings.smallPlates === true
+  );
+}
+
 const LOAD_UNITS = new Set(["kg", "lbs"]);
 
 function isPlainObject(value) {
@@ -1551,7 +1560,8 @@ function startTrainingBlock(state, profile, command, now) {
             workouts,
             command.focus,
             toExperience(profile && profile.experience),
-            loadUnitOf(state)
+            loadUnitOf(state),
+            smallPlatesOf(state)
           ),
     trainingBlock: block,
   };
@@ -1588,7 +1598,8 @@ function releaseTrainingBlock(state, profile, command) {
             workouts,
             block.goalBefore,
             toExperience(profile && profile.experience),
-            loadUnitOf(state)
+            loadUnitOf(state),
+            smallPlatesOf(state)
           )
         : workouts,
   };
@@ -2072,7 +2083,10 @@ function addExercises(state, command, profile) {
               command.dayIndex,
               built[i].instanceId,
               planGoal(state),
-              toExperience(profile && profile.experience)
+              toExperience(profile && profile.experience),
+              undefined,
+              loadUnitOf(state),
+              smallPlatesOf(state)
             )
           : workouts,
       added.workouts
@@ -2179,7 +2193,9 @@ function replaceExercise(state, command, profile) {
       replacement.instanceId,
       planGoal(state),
       toExperience(profile && profile.experience),
-      old.sets
+      old.sets,
+      loadUnitOf(state),
+      smallPlatesOf(state)
     ),
   };
 }

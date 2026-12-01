@@ -139,6 +139,11 @@ const PINNED: Record<string, string> = {
     "src/lib/__tests__/foodPhotoDetail.cross.test.ts",
   "functions/lib/workoutSetRecord.js":
     "src/features/program/__tests__/workoutSetRecord.cross.test.ts",
+  // The lifter's kit (engine audit S6 to S8): the server moves a load to
+  // new reps for a training block and a lift added or replaced on Train,
+  // and what it writes is what Train shows.
+  "functions/lib/loadKit.js":
+    "src/features/program/__tests__/loadKit.cross.test.ts",
   // Optimistic-concurrency merge for the programme command boundary. The
   // cross-test is not named `*.cross.test.ts` — it is the last case in
   // `trustedState.test.ts`, which requires the server module and compares
