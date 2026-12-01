@@ -30,6 +30,7 @@ import {
   BASE_LIGHT_TEMPLATE_IDS,
   DESCENT_BASE_LIGHT_TEMPLATE_IDS,
   racePaceLongTemplateId,
+  RETIRED_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   TIME_ON_FEET_LONG_MINUTES,
   timeOnFeetLongId,
@@ -3830,6 +3831,98 @@ function easeEasyRunsUnder(
         : run
     );
   }
+  return held;
+}
+
+/** A long run's size on its ladder: km on the distance ladder, minutes on
+ *  time on feet; null for a run that isn't a plain long run. */
+function longRunSize(templateId: string): number | null {
+  const t = RUN_TEMPLATES.find((tmpl) => tmpl.id === templateId);
+  if (!t || t.type !== "long" || t.config.backToBack) return null;
+  return t.config.targetDistanceKm ?? plannedRunMinutes(t, null);
+}
+
+/** The plain long run a rung over `templateId` on its own ladder, or null
+ *  at the top. */
+function longRungAbove(templateId: string): string | null {
+  const from = RUN_TEMPLATES.find((tmpl) => tmpl.id === templateId);
+  const size = longRunSize(templateId);
+  if (!from || size === null) return null;
+  const byDistance = from.config.targetDistanceKm !== undefined;
+  const above = RUN_TEMPLATES.filter(
+    (t) =>
+      t.type === "long" &&
+      !t.config.backToBack &&
+      !t.config.racePaceBlocks &&
+      !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
+      (t.config.targetDistanceKm !== undefined) === byDistance &&
+      (longRunSize(t.id) ?? 0) > size
+  ).sort((a, b) => (longRunSize(a.id) ?? 0) - (longRunSize(b.id) ?? 0));
+  return above[0]?.id ?? null;
+}
+
+/**
+ * Run24 (6) and Eng1 call 13 across a return from a break, held against the
+ * week the plan really planned. The weekly hold compares a week with the
+ * one before as the same call works it out, at today's layoff, so the week
+ * the 21-day re-entry ended (`LAYOFF_REENTRY_DAYS`) came back at the plan's
+ * full level: 32 to 61% over the re-entry week, a rolling plan's long run
+ * 6 km to 10 (engine audit, 30 November 2026, R2). Held to `previous`, the
+ * week before as it was stored, a week is at most 15% over it (its easy
+ * runs give way, `easeEasyRunsUnder`) and its long run at most a rung over
+ * that week's. It only ever shortens a week, and stops binding once the
+ * plan's own week is within reach. A previous week with fewer runs (planned
+ * from a day part gone) is read at this week's count, so no week is held to
+ * a part week.
+ */
+export function heldOverPlannedWeek(
+  week: ScheduledRunDay[],
+  previous: readonly ScheduledRunDay[],
+  easyPaceSPerKm: number | null | undefined
+): ScheduledRunDay[] {
+  const counted = (runs: readonly ScheduledRunDay[]) =>
+    runs.filter(
+      (run) =>
+        run.type !== "race" &&
+        RUN_TEMPLATES.some((tmpl) => tmpl.id === run.templateId)
+    );
+  const before = counted(previous);
+  const now = counted(week);
+  if (before.length === 0 || now.length === 0) return week;
+  const isPlanned = (run: ScheduledRunDay) =>
+    !run.completed &&
+    !run.userOverride &&
+    (!run.status || run.status === "planned");
+  const longBefore = before.find((run) => longRunSize(run.templateId) !== null);
+  const rungAbove = longBefore ? longRungAbove(longBefore.templateId) : null;
+  const rungAboveSize = rungAbove ? longRunSize(rungAbove) : null;
+  let held = week.map((run) => {
+    const size = longRunSize(run.templateId);
+    if (
+      !rungAbove ||
+      rungAboveSize === null ||
+      size === null ||
+      !isPlanned(run) ||
+      size <= rungAboveSize
+    )
+      return run;
+    return {
+      ...run,
+      templateId: rungAbove,
+      id: generateScheduledRunId(
+        { dayIndex: run.dayIndex, templateId: rungAbove },
+        run.weekKey!
+      ),
+    };
+  });
+  const previousMinutes =
+    plannedWeekMinutes(before, easyPaceSPerKm) *
+    Math.max(1, now.length / before.length);
+  held = easeEasyRunsUnder(
+    held,
+    previousMinutes * WEEK_RISE_CAP,
+    easyPaceSPerKm
+  );
   return held;
 }
 
