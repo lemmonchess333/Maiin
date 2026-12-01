@@ -15,7 +15,14 @@
  * one fake (ADR-0009) for what the page's other hooks read.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LIFT_DAY_STATUS_LABEL } from "@/features/program/liftDayStatus";
 import { buildPlan } from "@/features/program/planBuilder";
@@ -278,5 +285,33 @@ describe("Train on a new day", () => {
     });
     expect(start()).toBeNull();
     expect(dayCardSays("completed")).toBeInTheDocument();
+  });
+});
+
+/* The owner's recording, 1 December 2026: the day's card and its rows were
+   two siblings keyed by the day both, and React never took the first away,
+   so each day picked left the last day's card above the new one. */
+describe("Train's days", () => {
+  it("shows one day's card at a time as the days are picked", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    renderTrain();
+    await screen.findByRole("button", { name: WORKOUT.start });
+    const days = within(screen.getByRole("tablist", { name: "Lift sessions" }));
+    const cards = (state: "today" | "upcoming") =>
+      screen.queryAllByText(new RegExp(LIFT_DAY_STATUS_LABEL[state]));
+
+    fireEvent.click(days.getAllByRole("tab")[1]);
+    expect(cards("today")).toHaveLength(0);
+    expect(cards("upcoming")).toHaveLength(1);
+
+    fireEvent.click(days.getAllByRole("tab")[2]);
+    expect(cards("today")).toHaveLength(0);
+    expect(cards("upcoming")).toHaveLength(1);
+
+    fireEvent.click(days.getAllByRole("tab")[0]);
+    expect(cards("today")).toHaveLength(1);
+    expect(cards("upcoming")).toHaveLength(0);
   });
 });
