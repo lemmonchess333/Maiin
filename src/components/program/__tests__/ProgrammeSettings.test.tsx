@@ -580,6 +580,10 @@ describe("ProgrammeSettings — the reset, at the editor's foot", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^reset$/i }));
     expect(regenerateProgram).toHaveBeenCalledTimes(1);
+    // The reset is the one rebuild that starts a race plan again (H9).
+    expect(regenerateProgram).toHaveBeenCalledWith(undefined, undefined, {
+      reset: true,
+    });
   });
 
   it("the confirmation is named, takes focus, and Escape cancels it", async () => {

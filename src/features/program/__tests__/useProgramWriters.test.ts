@@ -35,6 +35,7 @@ import {
   weekPosition,
 } from "@/lib/dateHelpers";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
+import { regenerateRacePlan } from "../weekRollover";
 import { sameStoredValue } from "../stateTransition";
 import type { ProgramState, ScheduledRunDay } from "../programTypes";
 import type { RealignOutcome } from "../programOutcome";
@@ -1281,6 +1282,324 @@ describe("Run19 — a race week built partway through plans no run before today 
     expect(beforeToday(lastSaved())).toEqual([done, missed]);
     expect(lastSaved().manualCompletions).toEqual(manualCompletions);
     expect(lastSaved().runDays!.length).toBeGreaterThan(2);
+  });
+});
+
+describe("H9 — a change of lift days keeps the run plan where it is", () => {
+  // The weekly layout's lift-day change rebuilds the lifts through
+  // `regenerateProgram`, and it built the runs from nothing: a half at week
+  // 10 of 16 went to week 1 of 7 with a 10 km long run, and in a race's
+  // recovery it laid a block for the race already run (engine audit, H9).
+  // This week's Monday, so the whole week is rebuilt; Date only.
+  beforeEach(() => {
+    const monday = parseLocalDate(localWeekKey());
+    monday.setHours(12);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(monday);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Runs Sunday, Tuesday and Thursday; four lift days. */
+  const fourLifts = [
+    { day: 0, type: "run" as const },
+    { day: 1, type: "lift" as const },
+    { day: 2, type: "run" as const },
+    { day: 3, type: "lift" as const },
+    { day: 4, type: "run" as const },
+    { day: 5, type: "lift" as const },
+    { day: 6, type: "lift" as const },
+  ];
+  /** Saturday's lift goes: three lift days, the same run days. */
+  const threeLifts = fourLifts.map((d) =>
+    d.day === 6 ? { day: 6, type: "rest" as const } : d
+  );
+  const blockInputs = {
+    startingPoint: null,
+    runsPaceSPerKm: 330,
+    heldLongKm: 16,
+  };
+  const completedRaces = ["runday_2026-09-13_race"];
+  const programDoc = (extra: Partial<ProgramState>) =>
+    ({
+      goal: "recomp",
+      currentPhase: "base",
+      weekNumber: 3,
+      splitType: "upper_lower",
+      workouts: [],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+      liftWeekKey: localWeekKey(),
+      ...extra,
+    }) as ProgramState;
+  const lastSaved = () =>
+    setDocCalls()[setDocCalls().length - 1].data as ProgramState;
+  const week = (state: ProgramState) =>
+    (state.runDays ?? []).map((d) => ({
+      date: d.date,
+      templateId: d.templateId,
+      type: d.type,
+      userOverride: d.userOverride,
+    }));
+  const liftDayChange = (result: { current: ReturnType<typeof useProgram> }) =>
+    act(async () => {
+      await result.current.regenerateProgram(undefined, 3, {
+        weekSchedule: threeLifts,
+        weeklyRunDaysTarget: 3,
+        profileUpdates: { weekSchedule: threeLifts, weeklyWorkoutsTarget: 3 },
+      });
+    });
+
+  /** A half on the Sunday six weeks on: week 10 of a 16-week block, its
+   *  inputs kept, a race done before it, and Tuesday's run changed by
+   *  hand to 40 minutes easy. */
+  function seedHalfAtWeekTen() {
+    const monday = parseLocalDate(localWeekKey());
+    const raceGoal = {
+      distance: "half" as const,
+      targetDate: localDateString(addLocalDays(monday, 48)),
+    };
+    mockProfile = raceProfile(raceGoal.targetDate, {
+      raceGoal,
+      weekSchedule: fourLifts,
+      weeklyWorkoutsTarget: 4,
+      weeklyRunDaysTarget: 3,
+    });
+    const built = regenerateRacePlan({
+      profile: mockProfile as never,
+      raceGoal,
+      recentLayoff: "none",
+      recentRuns: null,
+      weekSchedule: fourLifts,
+      weeklyRunDays: 3,
+      currentDate: localDateString(monday),
+      weekStart: localWeekKey(),
+      carry: {
+        currentWeek: 9,
+        totalWeeks: 16,
+        blockInputs,
+        shortBase: undefined,
+        completedRaces,
+      },
+    });
+    const runDays = built.runDays.map((d) =>
+      d.dayIndex === 2
+        ? { ...d, templateId: "easy_40", userOverride: "easy_40" }
+        : d
+    );
+    seedProgram(programDoc({ runDays, runPlan: built.runPlan }));
+  }
+
+  it("a race plan keeps its week, long run, block inputs, races done and changed days", async () => {
+    seedHalfAtWeekTen();
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    const saved = lastSaved();
+    expect(saved.runPlan?.currentWeek).toBe(9);
+    expect(saved.runPlan?.totalWeeks).toBe(16);
+    expect(saved.runPlan?.blockInputs).toMatchObject({
+      startingPoint: null,
+      runsPaceSPerKm: 330,
+    });
+    expect(saved.runPlan?.blockInputs?.heldLongKm).toBeGreaterThanOrEqual(16);
+    expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
+    const long = saved.runDays!.find((d) => d.type === "long");
+    expect(long?.templateId).toBe("long_16k_hmp");
+    const tuesday = saved.runDays!.find((d) => d.dayIndex === 2);
+    expect(tuesday?.userOverride).toBe("easy_40");
+    expect(tuesday?.templateId).toBe("easy_40");
+    // The lifts were rebuilt, as the sheet says.
+    expect(saved.weekNumber).toBe(1);
+  });
+
+  it("lays the same runs as the layout's own save", async () => {
+    seedHalfAtWeekTen();
+    const first = mountProgram();
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    markWrites();
+    await act(async () => {
+      await first.result.current.refreshRunSchedule({
+        weekSchedule: threeLifts,
+        weeklyRunDaysTarget: 3,
+      });
+    });
+    const refreshed = lastSaved();
+    first.unmount();
+
+    resetFirestore();
+    writeMark = 0;
+    seedHalfAtWeekTen();
+    const second = mountProgram();
+    await waitFor(() => expect(second.result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(second.result);
+    expect(week(lastSaved())).toEqual(week(refreshed));
+    expect(lastSaved().runPlan).toEqual(refreshed.runPlan);
+  });
+
+  it("a run marked done by hand this week stays done", async () => {
+    // Wednesday: Tuesday's run is behind, marked done by hand.
+    vi.setSystemTime(
+      addLocalDays(parseLocalDate(localWeekKey()), 2).getTime() + 12 * 3600e3
+    );
+    seedHalfAtWeekTen();
+    const stored = readDoc(PROGRAM) as unknown as ProgramState;
+    const tuesday = stored.runDays!.find((d) => d.dayIndex === 2)!;
+    const manualCompletions = { [tuesday.id!]: { completedAt: 1 } };
+    seedProgram({ ...stored, manualCompletions });
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    expect(lastSaved().runDays!.map((d) => d.id)).toContain(tuesday.id);
+    expect(lastSaved().manualCompletions).toEqual(manualCompletions);
+  });
+
+  /** A half run yesterday, in its recovery, the race goal still set. */
+  function seedRecovery(recoveryEndDate: string) {
+    const yesterday = localDateString(addLocalDays(new Date(), -1));
+    const raceGoal = { distance: "half" as const, targetDate: yesterday };
+    mockProfile = raceProfile(yesterday, {
+      raceGoal,
+      weekSchedule: fourLifts,
+      weeklyWorkoutsTarget: 4,
+      weeklyRunDaysTarget: 3,
+    });
+    seedProgram(
+      programDoc({
+        runDays: [],
+        runPlan: {
+          mode: "race_prep",
+          raceGoal,
+          totalWeeks: 16,
+          currentWeek: 15,
+          blockInputs,
+          completedRaces: [...completedRaces, "runday_yesterday_race"],
+          phase: "recovery",
+          recoveryEndDate,
+        },
+      })
+    );
+  }
+
+  it("a plan in its recovery stays in recovery, with no block for the race run", async () => {
+    const recoveryEndDate = localDateString(addLocalDays(new Date(), 10));
+    seedRecovery(recoveryEndDate);
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    const saved = lastSaved();
+    expect(saved.runPlan?.phase).toBe("recovery");
+    expect(saved.runPlan?.recoveryEndDate).toBe(recoveryEndDate);
+    // The block that was run, not a week-long one for the race already run.
+    expect(saved.runPlan?.currentWeek).toBe(15);
+    expect(saved.runPlan?.totalWeeks).toBe(16);
+    expect(saved.runPlan?.completedRaces).toEqual([
+      ...completedRaces,
+      "runday_yesterday_race",
+    ]);
+    // The recovery's own easy runs, graded from the race, from this week.
+    expect(saved.runDays!.length).toBeGreaterThan(0);
+    expect(saved.runDays!.every((d) => d.type === "easy")).toBe(true);
+    expect(saved.runDays!.every((d) => (d.date ?? "") >= localWeekKey())).toBe(
+      true
+    );
+  });
+
+  it("Reset programme keeps a recovery too", async () => {
+    const recoveryEndDate = localDateString(addLocalDays(new Date(), 10));
+    seedRecovery(recoveryEndDate);
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await act(async () => {
+      await result.current.regenerateProgram(undefined, undefined, {
+        reset: true,
+      });
+    });
+    const saved = lastSaved();
+    expect(saved.runPlan?.phase).toBe("recovery");
+    expect(saved.runDays!.every((d) => d.type !== "race")).toBe(true);
+    expect(saved.runDays!.every((d) => (d.date ?? "") >= localWeekKey())).toBe(
+      true
+    );
+  });
+
+  it("a race passed and out of recovery waits for its ending, as it was", async () => {
+    // Recovery ended yesterday; the server clears the race goal a week on.
+    seedRecovery(localDateString(addLocalDays(new Date(), -1)));
+    const before = readDoc(PROGRAM) as unknown as ProgramState;
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    expect(lastSaved().runPlan).toEqual(before.runPlan);
+    expect(lastSaved().runDays).toEqual([]);
+  });
+
+  it("Reset programme starts a race plan again at its first week", async () => {
+    seedHalfAtWeekTen();
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await act(async () => {
+      await result.current.regenerateProgram(undefined, undefined, {
+        reset: true,
+      });
+    });
+    const saved = lastSaved();
+    expect(saved.runPlan?.currentWeek).toBe(0);
+    expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
+    expect(saved.runDays!.some((d) => d.userOverride)).toBe(false);
+  });
+
+  it("a starter goal and a plan with no race date keep a day changed by hand", async () => {
+    for (const runPlan of [
+      { mode: "starter" as const, stage: 3, stageStartedWeek: localWeekKey() },
+      {
+        mode: "rolling" as const,
+        rollingGoal: "keep_fit" as const,
+        rollingWeekKey: localWeekKey(),
+        currentWeek: 4,
+      },
+    ]) {
+      resetFirestore();
+      writeMark = 0;
+      mockProfile = hybridProfile({
+        runMode: runPlan.mode === "starter" ? "starter" : "freeform",
+        weekSchedule: fourLifts,
+        weeklyWorkoutsTarget: 4,
+        weeklyRunDaysTarget: 3,
+      });
+      const tuesday: ScheduledRunDay = {
+        id: "runday_tuesday",
+        dayIndex: 2,
+        templateId: "easy_40",
+        userOverride: "easy_40",
+        type: "easy",
+        status: "planned",
+        date: localDateString(addLocalDays(parseLocalDate(localWeekKey()), 1)),
+        weekKey: localWeekKey(),
+      };
+      seedProgram(programDoc({ runDays: [tuesday], runPlan } as never));
+      const { result, unmount } = mountProgram();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      markWrites();
+      await liftDayChange(result);
+      const saved = lastSaved();
+      expect(saved.runPlan?.mode, runPlan.mode).toBe(runPlan.mode);
+      expect(
+        saved.runDays!.find((d) => d.dayIndex === 2)?.userOverride,
+        runPlan.mode
+      ).toBe("easy_40");
+      unmount();
+    }
   });
 });
 

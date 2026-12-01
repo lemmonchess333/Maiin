@@ -139,10 +139,13 @@ interface ProgrammeSettingsProps {
   readiness: ProgramReadiness;
   /** Live-saves the engine toggles (auto-progression / small plates). */
   updateSettings: (patch: Partial<ProgramSettings>) => Promise<unknown> | void;
-  /** Destructive rebuild from scratch (Week 1, clears weekHistory). */
+  /** Destructive rebuild from scratch (Week 1, clears weekHistory). Reset
+   *  sends `reset: true`, so a race plan starts again at its first week
+   *  too; a change of lift days keeps it where it is. */
   regenerateProgram: (
     goal?: string,
-    weeklyTarget?: number
+    weeklyTarget?: number,
+    options?: { reset?: boolean }
   ) => Promise<void> | void;
   /** Re-hydrates profile state after the atomic server-side rebuild. */
   refreshProfile: () => Promise<void>;
@@ -774,7 +777,7 @@ export default function ProgrammeSettings({
     if (readiness !== "ready") return;
     setConfirmReset(false);
     try {
-      await regenerateProgram();
+      await regenerateProgram(undefined, undefined, { reset: true });
       toast.success("Programme reset");
     } catch (err) {
       logger.error("[ProgrammeSettings] reset failed:", err);
