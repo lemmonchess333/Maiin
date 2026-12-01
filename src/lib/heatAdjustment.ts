@@ -402,15 +402,21 @@ export function heatEasedPaceTable(
   };
 }
 
-/** A race goal's work for one hot run: its time slowed by the middle of
- *  the range, so a goal-pace tempo or a race-pace finish eases with the
- *  rest. None on an extreme day. */
+/** A race goal's work for one hot run: its pace slowed by the middle of
+ *  the range (`RaceTarget.heatSlowdown`), so a goal-pace tempo or race-pace
+ *  blocks ease with the rest. The goal's time stays as it was, so whether
+ *  it sets a pace at all is judged as on a cool day: heat never makes a
+ *  long shot a goal to train at (engine audit, 1 December 2026, H8). None
+ *  on an extreme day. */
 export function heatEasedRaceTarget(
   target: RaceTarget | null,
   adjustment: HeatAdjustment
 ): RaceTarget | null {
   if (!target || adjustment.effortOnly) return null;
-  return { ...target, targetTimeS: easePace(target.targetTimeS, adjustment) };
+  return {
+    ...target,
+    heatSlowdown: (adjustment.from + adjustment.to) / 2,
+  };
 }
 
 /* ── Words ────────────────────────────────────────────────────────── */
