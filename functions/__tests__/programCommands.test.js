@@ -508,6 +508,32 @@ describe("preconditionless commands", () => {
     });
   });
 
+  it("setManualRunCompletion takes the run a mark is paired with, only with a mark (Eng2 call 2)", () => {
+    expect(
+      assertClientProgramCommand({
+        kind: "setManualRunCompletion",
+        commandId: CMD_ID,
+        runDayId: "run-1",
+        completed: true,
+        savedRunId: "saved-run-1",
+      })
+    ).toMatchObject({ savedRunId: "saved-run-1" });
+    expectRejected({
+      kind: "setManualRunCompletion",
+      commandId: CMD_ID,
+      runDayId: "run-1",
+      completed: false,
+      savedRunId: "saved-run-1",
+    });
+    expectRejected({
+      kind: "setManualRunCompletion",
+      commandId: CMD_ID,
+      runDayId: "run-1",
+      completed: true,
+      savedRunId: 7,
+    });
+  });
+
   // Widened from skipped-only when `restoreRunDay` migrated to the boundary
   // (SESSION-RESTORE-01). These are the two USER-initiated transitions; the
   // completed_* states stay engine-only, which is what this still pins.
@@ -1725,6 +1751,20 @@ describe("run-day commands", () => {
     });
     expect(state.manualCompletions["run-1"]).toEqual({ completedAt: NOW });
     expect(state.runDays[0].status).toBe("planned");
+  });
+
+  it("setManualRunCompletion keeps the run a mark is paired with (Eng2 call 2)", () => {
+    const { state } = apply({
+      kind: "setManualRunCompletion",
+      commandId: CMD,
+      runDayId: "run-1",
+      completed: true,
+      savedRunId: "saved-run-1",
+    });
+    expect(state.manualCompletions["run-1"]).toEqual({
+      completedAt: NOW,
+      savedRunId: "saved-run-1",
+    });
   });
 
   it("setManualRunCompletion two-steps a skipped run back to planned first", () => {

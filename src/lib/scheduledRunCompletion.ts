@@ -41,6 +41,10 @@ const LEGACY_COMPLETED_STATUSES = new Set([
 
 export interface ClaimState {
   claimedSavedRunId?: string;
+  /** The day the claimed run was run, when it is known: another day's for
+   *  a run a day late, a pairing (Eng2 call 2) or a run started from the
+   *  planned run's own card ("Done Mon"). */
+  claimedRunDate?: string;
   manualCompleted: boolean;
   legacyCompleted: boolean;
 }
@@ -57,6 +61,9 @@ export interface SavedRunLike {
   /** "treadmill" for a run on one (`isTreadmillRun`). */
   place?: string | null;
   createdAt?: { seconds?: number } | Date | number;
+  /** The planned run day it was started as (`scheduledRunId`, P0-6): a run
+   *  started from a slot's own card fills that slot (Eng2 call 2, C3). */
+  scheduledRunId?: string | null;
 }
 
 export interface CompletionDeps {
@@ -102,6 +109,14 @@ function shiftDateString(dateStr: string, delta: number): string | null {
   const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(dt.getUTCDate()).padStart(2, "0");
   return `${yy}-${mm}-${dd}`;
+}
+
+/** The Monday of a "yyyy-MM-dd" day's week, or null when unreadable. */
+function mondayOf(dateStr: string | undefined): string | null {
+  if (dateKey(dateStr) === null) return null;
+  const [y, m, d] = dateStr!.split("-").map((part) => parseInt(part, 10));
+  const back = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return shiftDateString(dateStr!, -back);
 }
 
 function defaultPlannedDistanceFor(): number {
@@ -304,11 +319,41 @@ export function computeClaims(
         if (!matchPredicate(rd, saved)) continue;
         if (!distanceAndBucketOk(rd, saved, deps)) continue;
         entry.claimedSavedRunId = saved.id;
+        if (saved.date) entry.claimedRunDate = saved.date;
         claimedSavedRunIds.add(saved.id);
         break;
       }
     }
   }
+
+  /* Phase 0: the person's own word. A planned run they counted an earlier
+     run of the week for ("Count Monday's run for this", Eng2 call 2) takes
+     that run, past every bar: it is their choice, not the app's guess
+     (PR-J-Q1 P1 still holds for the app). A pairing whose run is not among
+     the runs read stays a mark by hand: the run not being loaded is no
+     proof it is gone. Never a race, which only its own run on its date
+     completes (Q1 P4). */
+  for (const rd of sortedRunDays) {
+    const entry = claimMap.get(rd.id!);
+    const pairedId = manual[rd.id!]?.savedRunId;
+    if (!entry || !pairedId || isRaceDay(rd, deps)) continue;
+    if (claimedSavedRunIds.has(pairedId)) continue;
+    const paired = sortedSavedRuns.find((saved) => saved.id === pairedId);
+    if (!paired) continue;
+    entry.claimedSavedRunId = pairedId;
+    if (paired.date) entry.claimedRunDate = paired.date;
+    claimedSavedRunIds.add(pairedId);
+  }
+
+  /* Phase 0b: a run started from a planned run's own card is that run, on
+     whichever day of its week it was run (Eng2 call 2, C3), as long as it
+     clears the plan's bar as any run does. A race is its date's alone. */
+  tryClaimPhase((rd, saved) => {
+    if (!rd.id || saved.scheduledRunId !== rd.id) return false;
+    if (!rd.date || !saved.date) return true;
+    if (isRaceDay(rd, deps)) return rd.date === saved.date;
+    return mondayOf(rd.date) === mondayOf(saved.date);
+  });
 
   // Phase 1: same-date matches
   tryClaimPhase((rd, saved) => {

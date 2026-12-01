@@ -1842,9 +1842,16 @@ export function useProgram() {
    *
    * Q1 P9 + linkedRunId: not written (the field is dropped from
    * the type by this PR).
+   *
+   * Eng2 call 2: `savedRunId` pairs the mark with a run done earlier in
+   * the week ("Count Monday's run for this"), which then fills the
+   * planned run and is counted once.
    */
   const markManualComplete = useCallback(
-    async (runDayId: string): Promise<ProgramOutcome> => {
+    async (
+      runDayId: string,
+      pairing?: { savedRunId: string }
+    ): Promise<ProgramOutcome> => {
       if (!programState?.runDays || !user) return FAILED;
       const targetIndex = programState.runDays.findIndex(
         (rd) => rd.id === runDayId
@@ -1895,7 +1902,10 @@ export function useProgram() {
 
       const updatedMap: Record<string, ManualCompletion> = {
         ...(programState.manualCompletions ?? {}),
-        [runDayId]: { completedAt: new Date() },
+        [runDayId]: {
+          completedAt: new Date(),
+          ...(pairing ? { savedRunId: pairing.savedRunId } : {}),
+        },
       };
 
       return runProgramCommand(
@@ -1904,6 +1914,7 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId,
           completed: true,
+          ...(pairing ? { savedRunId: pairing.savedRunId } : {}),
         },
         (state) => ({
           ...state,

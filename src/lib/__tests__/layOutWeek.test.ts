@@ -537,16 +537,25 @@ describe("a session outside the plan", () => {
 describe("runs keep their dates", () => {
   const runs = [runDay(TUE), runDay(THU)];
 
-  it("calls a run missed once its day has passed, and leaves it there", () => {
+  it("keeps a passed run still to do until its week ends, then calls it missed (Eng2 call 2)", () => {
     const w = week({
       today: WED,
       programState: plan([A, B, C], { runDays: runs }),
     });
+    // It can still be run a day late, or paired with a run done earlier.
     expect(runsOn(w, TUE)).toEqual([
+      expect.objectContaining({ state: "planned", runDay: runs[0] }),
+    ]);
+    expect(dayOf(w, TUE).lanes.run).toBe("planned");
+    expect(runsOn(w, THU)[0].state).toBe("planned");
+    const ended = week({
+      today: shift(WEEK, 7),
+      programState: plan([A, B, C], { runDays: runs }),
+    });
+    expect(runsOn(ended, TUE)).toEqual([
       expect.objectContaining({ state: "missed", runDay: runs[0] }),
     ]);
-    expect(dayOf(w, TUE).lanes.run).toBe("missed");
-    expect(runsOn(w, THU)[0].state).toBe("planned");
+    expect(dayOf(ended, TUE).lanes.run).toBe("missed");
     const thursday = week({
       today: THU,
       programState: plan([A, B, C], { runDays: runs }),
@@ -566,7 +575,41 @@ describe("runs keep their dates", () => {
       doneOn: WED,
     });
     expect(runsOn(w, WED)).toEqual([]);
-    expect(runsOn(w, THU)[0].state).toBe("missed");
+    expect(runsOn(w, THU)[0].state).toBe("planned");
+    expect(w.count.runs.done).toBe(1);
+  });
+
+  it("marks one done by the run it was paired with, and counts that run once (Eng2 call 2)", () => {
+    const w = week({
+      today: THU,
+      programState: plan([A, B, C], {
+        runDays: runs,
+        manualCompletions: {
+          [`rd-${THU}`]: { completedAt: 1, savedRunId: `run-${MON}` },
+        },
+      }),
+      runs: [savedRun(MON)],
+    });
+    expect(runsOn(w, THU)[0]).toMatchObject({
+      state: "done",
+      savedRunId: `run-${MON}`,
+      doneOn: MON,
+    });
+    expect(runsOn(w, MON)).toEqual([]);
+    expect(w.count.runs.done).toBe(1);
+  });
+
+  it("marks one done by a run started from its card on another day of its week (Eng2 call 2, C3)", () => {
+    const w = week({
+      today: TUE,
+      programState: plan([A, B, C], { runDays: runs }),
+      runs: [savedRun(MON, { scheduledRunId: `rd-${THU}` })],
+    });
+    expect(runsOn(w, THU)[0]).toMatchObject({
+      state: "done",
+      savedRunId: `run-${MON}`,
+      doneOn: MON,
+    });
     expect(w.count.runs.done).toBe(1);
   });
 
@@ -589,7 +632,7 @@ describe("runs keep their dates", () => {
     });
     expect(runsOn(w, TUE)[0].state).toBe("skipped");
     expect(runsOn(w, THU)[0]).toMatchObject({
-      state: "missed",
+      state: "planned",
       movedFrom: WED,
     });
     expect(runsOn(w, FRI)[0].state).toBe("not-recorded");
