@@ -145,6 +145,53 @@ export function heatSlowdown(sumF: number): HeatSlowdown | null {
   return null;
 }
 
+/**
+ * Eng3 call 4 (running 12): the weather a run started in, as the run keeps
+ * it (`RunConfig.startWeather`): the air temperature and the dew point, both
+ * °C. Only a run whose weather was read keeps it.
+ */
+export interface RunStartWeather {
+  temperatureC: number;
+  dewPointC: number;
+}
+
+/** The weather to keep on a run from the read the run screen has, or null
+ *  when the weather could not be read. To a tenth of a degree. */
+export function runStartWeather(
+  weather: HeatInput | null | undefined
+): RunStartWeather | null {
+  if (
+    !weather ||
+    !Number.isFinite(weather.temperature) ||
+    !Number.isFinite(weather.humidity)
+  )
+    return null;
+  const tenth = (n: number) => Math.round(n * 10) / 10;
+  return {
+    temperatureC: tenth(weather.temperature),
+    dewPointC: tenth(dewPointC(weather.temperature, weather.humidity)),
+  };
+}
+
+/**
+ * Eng3 call 4: how much slower the heat model predicts the same effort ran
+ * in a run's weather, the middle of the table's range (as a single pace is
+ * slowed, `easePace`): 0.0375 for a T+DP sum of 141 to 150 °F. 0 at or
+ * under 100 °F, and null past the table's end (over 180 °F), where it gives
+ * no number to take off.
+ */
+export function startWeatherSlowdown(weather: RunStartWeather): number | null {
+  if (
+    !Number.isFinite(weather.temperatureC) ||
+    !Number.isFinite(weather.dewPointC)
+  )
+    return null;
+  const slowdown = heatSlowdown(
+    sumInF(weather.temperatureC, weather.dewPointC)
+  );
+  return slowdown ? (slowdown.from + slowdown.to) / 2 : null;
+}
+
 export type HeatLevel = "none" | "hot" | "extreme";
 
 /** Hot, extreme, or neither, for this weather. */

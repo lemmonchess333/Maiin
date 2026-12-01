@@ -23,7 +23,7 @@ import {
 } from "@/lib/runPlanMetadata";
 import { resolveSessionPaces, type PaceTable } from "@/lib/runPaces";
 import { segmentsFromEasy } from "@/lib/runSegments";
-import type { HeatAdjustment } from "@/lib/heatAdjustment";
+import type { HeatAdjustment, RunStartWeather } from "@/lib/heatAdjustment";
 import { sessionPaceDisplay } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
@@ -132,6 +132,13 @@ export interface RunConfig {
    * any other day, and when the weather could not be read.
    */
   hotDay?: boolean;
+  /**
+   * Eng3 call 4: the air temperature and dew point the run started in
+   * (`runStartWeather`), so a time trial run on a hot day sets first paces
+   * with the heat model's slowdown taken off. Absent when the weather could
+   * not be read, and on runs saved before it was kept.
+   */
+  startWeather?: RunStartWeather;
   /**
    * The runner adjusted this run for heat before starting it (offered,
    * never applied by itself): its paces were set from the eased table, the

@@ -36,6 +36,8 @@ import {
   HEAT_SWAP_START,
   HEAT_SWAP_SWITCH,
   TDP_TABLE,
+  runStartWeather,
+  startWeatherSlowdown,
 } from "../heatAdjustment";
 import { paceTableFromFitness } from "../runPaces";
 
@@ -343,5 +345,31 @@ describe("the heart-rate ceiling's cue", () => {
     expect(heatHeartRateCue(171)).toBe(
       "Heart rate over 171. Ease off in the heat."
     );
+  });
+});
+
+/* Eng3 call 4 (running 12): the weather a run keeps, and what the model
+   says it cost. */
+describe("a run's start weather", () => {
+  it("keeps the temperature and the dew point, to a tenth, when the weather was read", () => {
+    expect(runStartWeather({ temperature: 30, humidity: 55 })).toEqual({
+      temperatureC: 30,
+      dewPointC: 20,
+    });
+    expect(runStartWeather(null)).toBeNull();
+    expect(runStartWeather({ temperature: NaN, humidity: 55 })).toBeNull();
+  });
+
+  it("costs the middle of the table's range for its T+DP sum", () => {
+    // 86 °F + 68 °F = 154 °F: 4.5 to 6% slower.
+    expect(
+      startWeatherSlowdown({ temperatureC: 30, dewPointC: 20 })
+    ).toBeCloseTo(0.0525, 4);
+    // 59 °F + 41 °F = 100 °F: nothing.
+    expect(startWeatherSlowdown({ temperatureC: 15, dewPointC: 5 })).toBe(0);
+    // Past the table's end it gives no number.
+    expect(
+      startWeatherSlowdown({ temperatureC: 45, dewPointC: 35 })
+    ).toBeNull();
   });
 });

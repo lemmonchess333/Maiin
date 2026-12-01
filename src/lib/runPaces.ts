@@ -531,6 +531,27 @@ export interface PaceInsight {
 }
 
 /**
+ * Eng3 call 4 (running 12): the efforts a runner's first paces are read
+ * from. A time trial run on a hot day whose weather the run kept is read
+ * with the slowdown the heat model predicts for that weather taken off
+ * (`heatSlowdown`): a 25:00 5K trial at a T+DP sum of 150 °F reads as about
+ * 24:06. Held back until a cooler run, a runner whose second-week trial was
+ * hot had no paces for about five weeks. Every other effort, and a hot
+ * trial saved before the weather was kept, is read as run. Only first
+ * paces: once a runner has a benchmark, Run27 (14) holds a hot run's
+ * (`heatHoldsBenchmark`).
+ */
+export function firstPacesEfforts(
+  efforts: readonly BenchmarkEffort[]
+): BenchmarkEffort[] {
+  return efforts.map((effort) =>
+    effort.heatSlowdown && effort.heatSlowdown > 0
+      ? { ...effort, timeS: effort.timeS / (1 + effort.heatSlowdown) }
+      : effort
+  );
+}
+
+/**
  * Run24 (4), deep dive D4: the run summary's one tap for a runner with no
  * confirmed paces (no benchmark, or one the app derived and they haven't
  * accepted): their best recent effort, whatever its distance from the
@@ -544,7 +565,7 @@ export function resolveFirstPaces(
   efforts: readonly BenchmarkEffort[]
 ): PaceInsight | null {
   if (fitness && fitness.pendingConfirmation !== true) return null;
-  const best = bestEffort(efforts);
+  const best = bestEffort(firstPacesEfforts(efforts));
   if (!best) return null;
   if (heatHoldsBenchmark(best, storedBenchmarkVdot(fitness))) return null;
   const suggested = derivedFitness(best);
@@ -692,6 +713,10 @@ export interface BenchmarkEffort {
   /** Steep climb (>= 15 m/km gain), so it may raise a benchmark and never
    *  lowers one (`heatHoldsBenchmark`). */
   hillyRun?: boolean;
+  /** Eng3 call 4: a time trial run on a hot day with its weather kept, the
+   *  slowdown the heat model predicts for that weather (a share, 0.0375 is
+   *  3.75%), which a runner's first paces take off (`firstPacesEfforts`). */
+  heatSlowdown?: number;
 }
 
 /** The VDOT an effort implies: a race by its finish, a tempo by its pace. */
