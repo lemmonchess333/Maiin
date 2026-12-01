@@ -959,7 +959,7 @@ export interface ProgramState {
    * PR-L L4: server-set flag indicating the user fell behind on
    * their weekly run target the prior week (<50% of prescribed runs
    * with real saved-run matches). Written by `weeklyFellBehindCheck`
-   * (Mondays 05:00 UTC). Read by the client on app open; rendered as
+   * (05:00 on the person's own Monday). Read by the client on app open; rendered as
    * the adaptive-plan bottom sheet (shift / compress / skip per Q24).
    * Cleared by any of the three user choices.
    *
@@ -969,7 +969,7 @@ export interface ProgramState {
     /** YYYY-MM-DD first day of the week the user fell behind on —
      *  a MONDAY, matching the app's week anchor (`WEEK_STARTS_ON`).
      *  Server-written by `weeklyFellBehindCheck`, which buckets the
-     *  prior week Mon..Sun; this field is display/idempotency data,
+     *  person's own prior week Mon..Sun; this field is display/idempotency data,
      *  never re-derived here. */
     weekKey: string;
     /** Ratio of real runs / weekly target. e.g. 0.25 = 1/4. */
