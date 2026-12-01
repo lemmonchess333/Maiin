@@ -5,6 +5,7 @@ import {
   type LastSetsMap,
 } from "./carriedLoads";
 import { fetchLastSets } from "./savedLastSets";
+import { addedLiftReps } from "./sessionAdd";
 import { repairRunPrescriptions } from "./runPrescriptionRepair";
 import {
   commitProgramTransition,
@@ -3120,10 +3121,19 @@ export function useProgram() {
       const precondition = workoutDayPrecondition(programState, dayIndex);
       if (!precondition) return false;
       const ctx = loadContextFrom(profile);
+      // Last time's weight is read at the reps the role gives the lift on
+      // this day (engine audit S4), as the reducer's role move then holds.
       const weights = exerciseIds.map((exerciseId) =>
         addedLiftWeight(exerciseId, {
           ...(lastSets ? { lastSets } : {}),
           ...(ctx ? { loadContext: ctx } : {}),
+          reps: addedLiftReps(
+            exerciseId,
+            programState.workouts,
+            dayIndex,
+            programState.primaryGoal ?? "general",
+            toExperience(profile?.experience)
+          ),
         })
       );
       const outcome = await runProgramCommand(
