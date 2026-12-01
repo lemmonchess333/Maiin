@@ -6742,16 +6742,28 @@ picker and Home's day peek (the heat line), Home's Start of a planned run
 bands, easy limit and heart-rate ceiling cue, and the run summary's verdict
 (tone `heat`). Hot is a T+DP sum over 130 °F, extreme over 180 °F
 (`heatLevel`). The weather is the setup strip's own read
-(`getCurrentWeather`, MET Norway through the callable), asked only once
-location permission is granted, the same way on the web and in the app.
-Unit and page tests drive it; no phone has shown it.
+(`getCurrentWeather`, MET Norway through the callable). It never asks for
+location: on the web it reads only once location is already allowed, and
+in the app it reads the native source (`nativeLocationSource.getCurrent`,
+which never prompts), using a fix no older than five minutes and waiting
+up to five seconds for a fresh one. Until 1 December 2026 the app used the
+web's check, which WKWebView answers "prompt" whatever was chosen, so no
+iPhone run had weather or any heat surface. Unit and page tests drive it;
+no phone has shown it.
 
 - [ ] **The weather in the app at all.** On an iPhone with location allowed
-      for Tropos, open a run's setup (Customise). Passing: the weather strip
-      shows the temperature and "Weather data from MET Norway". If it never
-      shows, the web view's location permission reads "prompt" in the app
-      (`navigator.permissions` in WKWebView), and no heat surface can show
-      either: file it before the rows below.
+      for Tropos (While Using), open a run's setup (Customise), on iOS 15
+      if a device has it and on the current iOS. Then do it again after
+      travelling 20 km or more with Tropos closed for a few hours, and
+      once with Settings, Tropos, Location set to Never, and once on a
+      fresh install before any run has asked for location. Passing: with
+      location allowed the weather strip shows the temperature and
+      "Weather data from MET Norway" within about five seconds, for where
+      the phone is now, not where it was (the five-minute limit on the
+      phone's last-known fix); with location Never or not yet asked, no
+      strip, no location prompt, and the setup opens without a wait. If
+      the strip never shows with location allowed, no heat surface can
+      show either: file it before the rows below.
 - [ ] **A hot-day run, no strap.** On a hot day (for example 30 °C at 60%
       humidity), with a confirmed benchmark and a planned tempo today, tap
       Start run on Home. Passing: the run page opens on the tempo's card (it

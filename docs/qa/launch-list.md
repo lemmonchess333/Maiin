@@ -25,10 +25,11 @@ rows are merged into one check here, and each check names the backlog
 headings it came from.
 
 **The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
-consoles and 15 an agent can prove from this repo. All 15 agent checks
-were proven on 29 November and are ticked below with their evidence. 11
-rows were obsolete and are ticked in the backlog with what replaced them.
-The other 824 rows are after-launch work.
+consoles and 15 an agent can prove from this repo; phone check 21 was
+added on 1 December 2026. All 15 agent checks were proven on 29 November
+and are ticked below with their evidence. 11 rows were obsolete and are
+ticked in the backlog with what replaced them. The other 824 rows are
+after-launch work.
 
 **How to use it.** Do the console checks first: the Firebase key and Cloud
 Vision unblock phone checks. Then work down the phone list on the newest
@@ -295,6 +296,18 @@ submitting".
       Food shows none of the old meal photos. Needs console check 6.
       From: "App Review submission checks"; "Meal photos moved to the
       device (Food9)".
+- [ ] **21. Heat safety on an iPhone run.** Added 1 December 2026: until
+      then no iPhone run read the weather, so no heat warning ever showed
+      there. With location allowed for Tropos, open a run's setup. Then, on
+      a hot day (or with the phone somewhere hot, for example 30 °C at 60%
+      humidity), tap Start run on Home for a planned tempo. Passing: the
+      setup shows the weather strip and "Weather data from MET Norway"; on
+      the hot day the run page opens on the tempo's card with "Hot today"
+      and "Adjust for heat", and on a day over 180 °F T+DP "Too hot to run
+      hard". With location set to Never, no strip, no prompt, and the run
+      still starts.
+      From: "The weather in the app at all"; "A hot-day run, no strap";
+      "An extreme day".
 
 ## Proven by an agent
 
