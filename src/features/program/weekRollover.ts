@@ -51,13 +51,15 @@ import {
   weekRolloverAnchor,
 } from "./programMaintenance";
 import { advanceWeek } from "./programEngine";
-import type {
-  RaceDistance,
-  ManualCompletion,
-  ProgramState,
-  RaceBlockInputs,
-  RunPlan,
-  ScheduledRunDay,
+import {
+  RUN_WEEKS_KEPT,
+  type RaceDistance,
+  type ManualCompletion,
+  type ProgramState,
+  type RaceBlockInputs,
+  type RunPlan,
+  type RunWeekSnapshot,
+  type ScheduledRunDay,
 } from "./programTypes";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
@@ -547,11 +549,12 @@ export function withRecoveryWeekKey(
 }
 
 /**
- * The run side of moving the programme into the next week, shared by the
- * Monday rollover and "Start next week". `current` is the programme in the
- * week being left, of which only the run plan and its days are read; `next`
- * is the week moved into. Worked out before the lift side moves on, which
- * reads the result to place a race plan's lighter weeks.
+ * The run side of moving the programme into the next week: what the Monday
+ * rollover writes, and what "Start next week" reads for the lifts alone
+ * (H21: it writes none of it, so the runs move on Monday). `current` is the
+ * programme in the week being left, of which only the run plan and its days
+ * are read; `next` is the week moved into. Worked out before the lift side
+ * moves on, which reads the result to place a race plan's lighter weeks.
  *
  * `next.plannedFrom` is today when the week moved into is the one the
  * person is standing in, part gone: its race runs are planned from today,
@@ -799,6 +802,8 @@ export function rollRunWeek(
   const advanced = liftsAhead
     ? { ...rolling }
     : advanceLiftWeek(rolling, profile, next.weekStart, runs);
+  const kept = runWeeksKept(rolling);
+  if (kept) advanced.runWeekHistory = kept;
   advanced.runDays = runs.runDays;
   advanced.runPlan = runs.runPlan;
   return {
@@ -807,6 +812,40 @@ export function rollRunWeek(
       starterFinishedOn: runs.starterFinishedOn,
     }),
   };
+}
+
+/**
+ * The plan's run weeks as they ended, with the week the rollover is about
+ * to leave (engine audit, 30 November 2026, C6): its run days, and the
+ * ones marked done by hand, before the next week's take their place. The
+ * weekly review counts last week from here on Monday, so it says what Home
+ * said on Sunday. A week with no run days keeps nothing; the last
+ * `RUN_WEEKS_KEPT` are kept. Undefined when there is nothing to keep and
+ * nothing kept.
+ */
+export function runWeeksKept(
+  state: Pick<
+    ProgramState,
+    "runDays" | "runPlan" | "manualCompletions" | "runWeekHistory"
+  >
+): RunWeekSnapshot[] | undefined {
+  const weekKey = runWeekKeyOf(state);
+  const runDays = state.runDays ?? [];
+  if (!weekKey || runDays.length === 0) return state.runWeekHistory;
+  const ids = new Set(runDays.flatMap((run) => (run.id ? [run.id] : [])));
+  const marks = Object.entries(state.manualCompletions ?? {}).filter(([id]) =>
+    ids.has(id)
+  );
+  return [
+    ...(state.runWeekHistory ?? []).filter((week) => week.weekKey !== weekKey),
+    {
+      weekKey,
+      runDays,
+      ...(marks.length > 0
+        ? { manualCompletions: Object.fromEntries(marks) }
+        : {}),
+    },
+  ].slice(-RUN_WEEKS_KEPT);
 }
 
 /**
@@ -845,12 +884,13 @@ export function advanceLiftWeek(
  * week key moves with the runs, so a plan that later goes freeform doesn't
  * inherit a stale one (D1).
  *
- * The week left behind is not kept on the plan: its run days give way to
- * the next week's, and `advanceWeek` archives its lifts into `weekHistory`
- * only if something in it was done. The week reached, when it is today's,
- * plans no run before today: a plan caught up on a Thursday had Tuesday's
- * and Wednesday's runs, shown pending and graded missed on Monday. A week
- * key passed as `today` reads as its first day.
+ * The week left behind gives its run days to the next week's and is kept
+ * as it ended in `runWeekHistory` (`runWeeksKept`), and `advanceWeek`
+ * archives its lifts into `weekHistory` only if something in it was done.
+ * The week reached, when it is today's, plans no run before today: a plan
+ * caught up on a Thursday had Tuesday's and Wednesday's runs, shown
+ * pending and graded missed on Monday. A week key passed as `today` reads
+ * as its first day.
  */
 export function rollRunWeeks(
   state: ProgramState,

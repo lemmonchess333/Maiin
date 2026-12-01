@@ -65,6 +65,7 @@ import {
   rollingGoalForRace,
 } from "@/features/program/rollingPlan";
 import {
+  goalPaceHeldBack,
   paceTableFromFitness,
   raceTargetBand,
   vdotFromRace,
@@ -784,11 +785,16 @@ export function raceTargetVerdict(input: {
     long_shot: "well beyond what your recent running implies",
   };
   // A2 feasibility gate: on long_shot the prefill declines to prescribe
-  // the goal pace (resolveRaceEnrichment gates on the SAME band scale),
-  // so the verdict says so — the one honest line explaining why sessions
-  // keep their fitness-derived paces.
+  // the goal pace (resolveRaceEnrichment gates on the SAME band scale), and
+  // on a half or marathon stretch whose pace is past the runner's
+  // threshold (`goalPaceHeldBack`, the gate's own rule), so the verdict
+  // says so — the one honest line explaining why sessions keep their
+  // fitness-derived paces. A 5K or 10K goal never sets a training pace, so
+  // only its long shot says it.
+  const enriches = distance === "half" || distance === "marathon";
   const holdNote =
-    band === "long_shot"
+    band === "long_shot" ||
+    (enriches && goalPaceHeldBack(currentVdot, targetVdot, goalPaceS))
       ? " Training paces stay on your current fitness until the gap closes."
       : "";
   const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}`;

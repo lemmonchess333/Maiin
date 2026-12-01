@@ -131,6 +131,10 @@ export interface SavedRun extends RunSummaryItem {
   templateId?: string;
   /** Legacy run type, read by the claim map's race-day check. */
   type?: string;
+  /** The planned run day it was started as (`scheduledRunId`, P0-6), which
+   *  it fills on any day of that run's week (Eng2 call 2, C3). Absent for a
+   *  run started from no planned run. */
+  scheduledRunId?: string;
   /** When the run was saved, in epoch seconds: a legacy `createdAt` where
    *  one exists, else `completedAt`. Orders claims. */
   savedAtSeconds: number;
@@ -398,6 +402,9 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
       text(data.plannedTemplateId) ??
       text(data.templateId),
     type: text(data.type),
+    ...(text(data.scheduledRunId)
+      ? { scheduledRunId: text(data.scheduledRunId) }
+      : {}),
     savedAtSeconds: Math.floor(savedAt.getTime() / 1000),
     shoeId: text(data.shoeId) ?? text(data.runConfig?.shoeId),
     workPortion: workPortionOf(data.workPortion),

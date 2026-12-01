@@ -38,15 +38,23 @@
  *   that kept its weather (`startWeather`) carries the slowdown the heat
  *   model predicts for it, which first paces take off (Eng3 call 4,
  *   `firstPacesEfforts`).
+ * - So is a run in the first two weeks of running after a break of 7 to 20
+ *   days (Eng3 call 5, `backFromBreak`), read from the runs handed in: the
+ *   runner was not yet back. A break before the first of them is not seen.
  *
  * The benchmark the app derives (`useRunFitnessAutoDerive`), Pace Insight
  * (`usePaceInsight`) and the simulator all read efforts here, so they can't
  * drift apart.
  */
 import { startWeatherSlowdown, type RunStartWeather } from "./heatAdjustment";
+import {
+  breakReturnWeekKeys,
+  inFirstWeeksBack,
+} from "@/features/program/layoffDetection";
+import { localDateString, localWeekKey, parseLocalDate } from "./dateHelpers";
 import type { BenchmarkEffort } from "./runPaces";
 import { raceSeconds } from "./runElapsed";
-import { isPaceEligible } from "./runStatsEligibility";
+import { isPaceEligible, isVolumeEligible } from "./runStatsEligibility";
 import { isTimeTrialTemplateId, RUN_TEMPLATES } from "./workoutTemplates";
 
 /** The shortest race read as a benchmark, metres: the 2 km floor the derive
@@ -103,6 +111,9 @@ export interface EffortRun {
   /** Seconds from the clock's start to the finish (`runElapsed.ts`), for a
    *  run saved with both stamps. */
   elapsedSeconds?: number;
+  /** The local "YYYY-MM-DD" the run belongs to (`SavedRun.day`); its
+   *  completion's day when absent. */
+  day?: string;
 }
 
 /** The effort a run was, or null when it was none. */
@@ -194,14 +205,39 @@ export function benchmarkEffortOf(run: EffortRun): BenchmarkEffort | null {
   return null;
 }
 
-/** The efforts among `runs`, in their order. */
+/** The local day a run belongs to, or null when it says none. */
+function runDay(run: EffortRun): string | null {
+  if (run.day) return run.day;
+  return run.completedAt instanceof Date &&
+    Number.isFinite(run.completedAt.getTime())
+    ? localDateString(run.completedAt)
+    : null;
+}
+
+/** The efforts among `runs`, in their order. One run in the first two
+ *  weeks back from a break among them is marked so (Eng3 call 5). */
 export function benchmarkEfforts(
   runs: readonly EffortRun[]
 ): BenchmarkEffort[] {
+  const days = runs
+    .filter(isVolumeEligible)
+    .map(runDay)
+    .filter((day): day is string => day !== null);
+  const latest = days.reduce<string | null>(
+    (max, day) => (max === null || day > max ? day : max),
+    null
+  );
+  const backWeeks = latest ? breakReturnWeekKeys(days, latest) : [];
   const efforts: BenchmarkEffort[] = [];
   for (const run of runs) {
     const effort = benchmarkEffortOf(run);
-    if (effort) efforts.push(effort);
+    if (!effort) continue;
+    const day = runDay(run);
+    efforts.push(
+      day && inFirstWeeksBack(backWeeks, localWeekKey(parseLocalDate(day)))
+        ? { ...effort, backFromBreak: true }
+        : effort
+    );
   }
   return efforts;
 }

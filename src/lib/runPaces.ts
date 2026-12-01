@@ -121,6 +121,35 @@ export function raceTargetBand(gapVdot: number): RaceTargetBand {
   return "long_shot";
 }
 
+/**
+ * A2 — whether a goal's pace is held out of training: a long shot, or a
+ * stretch whose pace is faster than the fast edge of the runner's own
+ * threshold band. A tempo cannot be held there, and its "slow" verdicts
+ * fed the easier-week nudge (engine audit 2026-11, running 5): a pace
+ * faster than threshold belongs in interval work, which is why a 5K or 10K
+ * goal never sets one. A half goal a stretch away is always past that
+ * edge (2.5 to 21 s a km at VDOT 30 to 70); a marathon goal only near a
+ * long shot. Within reach, a goal pace up to about 4 s past the edge is
+ * held. Shared by the enrichment gate (`resolveRaceEnrichment`) and the
+ * planner's verdict (`raceTargetVerdict`), from the same current VDOT, so
+ * the sentence that says the paces stay and the gate that keeps them
+ * cannot disagree.
+ */
+export function goalPaceHeldBack(
+  currentVdot: number,
+  targetVdot: number,
+  goalPaceS: number
+): boolean {
+  const band = raceTargetBand(targetVdot - currentVdot);
+  if (band === "long_shot") return true;
+  if (band !== "stretch") return false;
+  const threshold = paceTableFromFitness({
+    benchmark: null,
+    vdot: currentVdot,
+  })?.threshold;
+  return !!threshold && goalPaceS < threshold[0];
+}
+
 /** sec/km to run at a given fraction of VO2max for this VDOT. */
 function paceForPctVo2max(vdot: number, pct: number): number {
   const targetVo2 = vdot * pct;
@@ -717,6 +746,10 @@ export interface BenchmarkEffort {
    *  slowdown the heat model predicts for that weather (a share, 0.0375 is
    *  3.75%), which a runner's first paces take off (`firstPacesEfforts`). */
   heatSlowdown?: number;
+  /** Eng3 call 5: run in the first two weeks of running after a break
+   *  (`inFirstWeeksBack`), so it may raise a benchmark and never lowers one
+   *  (`heatHoldsBenchmark`): the runner was not yet back. */
+  backFromBreak?: boolean;
 }
 
 /** The VDOT an effort implies: a race by its finish, a tempo by its pace. */
@@ -754,17 +787,22 @@ export function bestEffort(
  * the benchmark says the day was hot, not that the runner is less fit,
  * and the benchmark stays. A hot run over it still raises it: it was run
  * with the heat against it. Steeply hilly efforts (`hillyRun`) are held the
- * same way so climbs never lower VDOT while raw pace remains benchmark truth.
+ * same way so climbs never lower VDOT while raw pace remains benchmark truth,
+ * and so are efforts in the first two weeks back from a break (Eng3 call 5,
+ * `backFromBreak`): the runner is not yet back to what they were.
  * Every reader of the best effort asks this (the pace offer, a runner's first
- * paces, the benchmark the app derives), so a hot or hilly run lowers none of
- * them. With no benchmark (`currentVdot` 0) there is nothing to lower.
+ * paces, the benchmark the app derives), so a hot, hilly or first-weeks-back
+ * run lowers none of them. With no benchmark (`currentVdot` 0) there is
+ * nothing to lower.
  */
 export function heatHoldsBenchmark(
   best: { effort: BenchmarkEffort; vdot: number },
   currentVdot: number
 ): boolean {
   return (
-    (best.effort.hotDay === true || best.effort.hillyRun === true) &&
+    (best.effort.hotDay === true ||
+      best.effort.hillyRun === true ||
+      best.effort.backFromBreak === true) &&
     best.vdot < currentVdot
   );
 }

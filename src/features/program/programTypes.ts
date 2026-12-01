@@ -381,6 +381,27 @@ export interface WeekSnapshot {
 }
 
 /**
+ * A run week as it ended (engine audit, 30 November 2026, C6): the run days
+ * the plan held for it and the ones marked done by hand, kept by the
+ * rollover that replaces them with the next week's (`rollRunWeek`). The
+ * weekly review counts last week on Monday, after the rollover, and read
+ * the new week's run days for it: Sunday's "2 of 3 runs" became "2 runs",
+ * and a run marked done by hand with no run behind it went uncounted.
+ * `trainingWeek` reads a week's runs from here once it has rolled.
+ */
+export interface RunWeekSnapshot {
+  /** The week's Monday, "yyyy-MM-dd". */
+  weekKey: string;
+  runDays: ScheduledRunDay[];
+  /** The marks on the week's run days, by `runDay.id`. */
+  manualCompletions?: Record<string, ManualCompletion>;
+}
+
+/** How many run weeks the plan keeps: the review's week and the one before
+ *  it, which it counts beside it. */
+export const RUN_WEEKS_KEPT = 2;
+
+/**
  * PROGRAM-DELOAD-01: pre-deload stash written by the server
  * `applyDeloadWeek` command and consumed (removed) by
  * `revertDeloadWeek`. Scoped to one week — the `weekNumber` guard makes
@@ -856,6 +877,11 @@ export function transitionStatus(
  *  cleanup (P19) can drop orphan keys in a single pass. */
 export interface ManualCompletion {
   completedAt: { seconds: number; nanoseconds: number } | Date | number;
+  /** Eng2 call 2: the saved run the person counted for this planned run,
+   *  from earlier in its week ("Count Monday's run for this"). The claim
+   *  map gives the planned run that run (`computeClaims`), and the week
+   *  counts it once. Absent for a plain Mark as done. */
+  savedRunId?: string;
 }
 
 /**
@@ -940,6 +966,8 @@ export interface ProgramState {
   updatedAt: number;
   settings?: ProgramSettings;
   weekHistory?: WeekSnapshot[];
+  /** The last run weeks as they ended, newest last (`RunWeekSnapshot`). */
+  runWeekHistory?: RunWeekSnapshot[];
   runDays?: ScheduledRunDay[];
   runPlan?: RunPlan;
   nextWorkoutOverride?: number;
@@ -959,7 +987,7 @@ export interface ProgramState {
    * PR-L L4: server-set flag indicating the user fell behind on
    * their weekly run target the prior week (<50% of prescribed runs
    * with real saved-run matches). Written by `weeklyFellBehindCheck`
-   * (Mondays 05:00 UTC). Read by the client on app open; rendered as
+   * (05:00 on the person's own Monday). Read by the client on app open; rendered as
    * the adaptive-plan bottom sheet (shift / compress / skip per Q24).
    * Cleared by any of the three user choices.
    *
@@ -969,7 +997,7 @@ export interface ProgramState {
     /** YYYY-MM-DD first day of the week the user fell behind on —
      *  a MONDAY, matching the app's week anchor (`WEEK_STARTS_ON`).
      *  Server-written by `weeklyFellBehindCheck`, which buckets the
-     *  prior week Mon..Sun; this field is display/idempotency data,
+     *  person's own prior week Mon..Sun; this field is display/idempotency data,
      *  never re-derived here. */
     weekKey: string;
     /** Ratio of real runs / weekly target. e.g. 0.25 = 1/4. */

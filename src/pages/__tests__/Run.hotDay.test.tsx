@@ -183,7 +183,8 @@ vi.mock("@/hooks/useRunTimer", () => ({
     rehydrate: () => {},
     recalcNow: () => {},
     formatTime: () => "30:00",
-    getAccumulatedSeconds: () => 1800,
+    // The clock the page reads its seconds from: the second drawn, here.
+    getAccumulatedSeconds: () => h.elapsed,
   }),
 }));
 vi.mock("@/hooks/useWakeLock", () => ({

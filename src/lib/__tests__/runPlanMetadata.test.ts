@@ -1733,6 +1733,29 @@ describe("A2 — the long-shot feasibility gate", () => {
     ).toBe(true);
   });
 
+  it("a stretch half whose pace is past threshold is not prescribed either (running 5)", () => {
+    // 1:27 half (4:07 /km) for a runner whose threshold is 4:16 to 4:21: a
+    // tempo cannot be held there, and its slow verdicts fed "Take this week
+    // easier?". The oracle for the band is the verdict.
+    const STRETCH_HALF = 87 * 60;
+    expect(
+      raceTargetVerdict({
+        unit: "km",
+        distance: "half",
+        targetTimeS: STRETCH_HALF,
+        runFitness: fitness,
+      })!.band
+    ).toBe("stretch");
+
+    const tempo = compute(buildTempo, STRETCH_HALF, currentVdot);
+    const block = tempo.prefill.segments!.find((s) => s.type === "moderate")!;
+    expect(block.pacePinned).toBeUndefined();
+    const long = compute(buildLong, STRETCH_HALF, currentVdot);
+    expect(
+      (long.prefill.segments ?? []).some((s) => s.pacePinned === true)
+    ).toBe(false);
+  });
+
   it("with no benchmark there is nothing to judge against — the goal stands", () => {
     const long = compute(buildLong, 80 * 60, null);
     expect(

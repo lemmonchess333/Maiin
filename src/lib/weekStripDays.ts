@@ -11,9 +11,11 @@ import { formatWeekday } from "@/utils/formatters";
  *   lift-done / run-done  filled with the sport's colour
  *   both-done             split between the two
  *   planned               outlined in its sport's colour: still to do
- *   missed                a dashed outline: a planned run whose day has
- *                         passed. A lift is never missed: one whose day
- *                         passes moves to the next lift day (TrainWk1)
+ *   missed                a dashed outline: a planned run of a week that
+ *                         has ended, neither done nor paired. Until the
+ *                         week ends it is still planned (Eng2 call 2). A
+ *                         lift is never missed: one whose day passes
+ *                         moves to the next lift day (TrainWk1)
  *   rest                  the bare track
  *   before                the bare track, for a day before the account
  *                         began: a plan made on Friday did not miss Monday
@@ -50,7 +52,8 @@ export interface WeekStripDay {
  * (`layOutWeek`, the one answer Home's card and day card read too). It
  * fills for what was done that day: a lift session saved on it, planned or
  * not, and a run done for it or on it. A lift or run still to do is
- * planned; a run whose day passed is missed; a day whose lift moved on, a
+ * planned; a run of a week that has ended, not done, is missed (Eng2 call
+ * 2); a day whose lift moved on, a
  * day of rest before a race, and a skipped run are bare, like rest.
  */
 export function weekDayState(day: LayoutDay): WeekDayState {

@@ -224,14 +224,18 @@ submitting".
 - [ ] **13. A real run with the phone locked.** Outdoors, with auto-pause
       and audio cues on, start a run, lock the phone for 1 to 2 km, stand
       at a crossing for a minute, tap Pause while auto-paused, Resume, and
-      finish. Passing: no straight-line jump across the locked stretch,
-      believable split paces, the clock stopped while you stood, no time
-      counted twice, and the saved run matches the summary. Film this run
-      (with a strap if you have one) and keep the video for App Review's
-      background-modes question.
+      run on. Lock the phone again and, at the end, stand until auto-pause
+      stops the clock with the phone still locked; unlock and, without
+      moving, tap End and finish. Passing: no straight-line jump across the
+      locked stretch, believable split paces, the clock stopped while you
+      stood, no time counted twice, the clock after unlocking shows the
+      whole run (the End dialog offers Save, not a too-short Discard), and
+      the saved run matches the summary. Film this run (with a strap if
+      you have one) and keep the video for App Review's background-modes
+      question.
       From: "Run recording: pauses, each fix's own time, smoothed climb";
-      "A pause while the run is already paused"; "App Review submission
-      checks".
+      "A pause while the run is already paused"; "A run that ends
+      auto-paused with the screen locked"; "App Review submission checks".
 - [ ] **14. Privacy zones hide home.** Add a privacy zone round home, run
       5 km or more from home and back, and share it publicly. Then run a
       short one and turn on Airplane Mode before tapping Finish. Passing:

@@ -20,10 +20,13 @@ import {
   segmentsFromLongWithRacePaceBlocks,
   segmentsFromRunWalk,
   segmentsFromTempo,
+  segmentsFromTimeTrial,
   segmentsDurationSeconds,
   segmentTargetLabel,
+  stepHeadline,
   STRIDE_RECOVERY_SECONDS,
 } from "../runSegments";
+import { paceTableFromFitness, resolveSessionPaces } from "../runPaces";
 import {
   RUN_TEMPLATES,
   RUN_WALK_TEMPLATE_IDS,
@@ -184,6 +187,53 @@ const halfBlocks = (goalPaceS: number) => {
     { goalPaceS, marathonBand: false }
   );
 };
+
+/* Run24 (4): no pace on a time trial; the run is how it is found. The
+   plan's prefill drops its target, and the step said the same only while
+   the runner had no benchmark: with one, the interval band was added to
+   its headline (audit H7). */
+describe("Run24 (4): a time trial's step carries no pace", () => {
+  // A VDOT 40 runner's interval band, 4:36–4:43 /km, faster than the 4:49
+  // they would race 5 km at.
+  const band = resolveSessionPaces(
+    "intervals",
+    paceTableFromFitness({ benchmark: null, vdot: 40 })!
+  ).band!;
+
+  it.each(["time_trial_3k", "time_trial_5k"])(
+    "%s: the trial reads its distance alone, band or not",
+    (id) => {
+      const t = RUN_TEMPLATES.find((x) => x.id === id)!;
+      const [warmup, trial, cooldown] = segmentsFromTimeTrial(
+        t.config.timeTrial!
+      );
+      const km = `${t.config.timeTrial!.distanceKm} km`;
+      expect(band).toBeDefined();
+      expect(stepHeadline(trial, "km", band)).toBe(`${km} time trial`);
+      expect(stepHeadline(trial, "mi", band)).toBe(`${km} time trial`);
+      expect(trial.paceTarget).toBeUndefined();
+      expect(trial.noPace).toBe(true);
+      expect(warmup.noPace).toBeUndefined();
+      expect(cooldown.noPace).toBeUndefined();
+    }
+  );
+
+  it("a step that carries no pace is never given the band", () => {
+    const step = {
+      type: "hard" as const,
+      label: "5 km time trial",
+      instruction: "",
+      target: { kind: "distance" as const, meters: 5000 },
+      effort: "5 km time trial",
+      noPace: true,
+    };
+    expect(stepHeadline(step, "km", band)).toBe("5 km time trial");
+    // The same step without it takes the band, as an interval rep does.
+    expect(stepHeadline({ ...step, noPace: undefined }, "km", band)).toMatch(
+      /^5 km time trial at \d:\d\d–\d:\d\d \/km$/
+    );
+  });
+});
 
 describe("step headings in Run21's effort words (E1)", () => {
   // The Run screen's step shell heads each step with its effort: Easy,

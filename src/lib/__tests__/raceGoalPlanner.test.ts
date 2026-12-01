@@ -485,6 +485,27 @@ describe("raceTargetVerdict — A2 feasibility (display register)", () => {
     expect(at(1130).line).not.toMatch(/paces stay on your current fitness/i);
   });
 
+  it("a half or marathon stretch run past threshold says the paces stay, as the gate holds them (running 5)", () => {
+    // Current VDOT 49.8: threshold 4:16 to 4:21 /km.
+    const at = (distance: "half" | "marathon", timeS: number) =>
+      raceTargetVerdict({
+        unit: "km",
+        distance,
+        targetTimeS: timeS,
+        runFitness: fitness,
+      })!;
+    const hold = /paces stay on your current fitness/i;
+    // 1:27 half: a stretch at 4:07 /km, past threshold's fast edge.
+    expect(at("half", 5220).band).toBe("stretch");
+    expect(at("half", 5220).line).toMatch(hold);
+    // 1:30 half: within reach, its pace trained.
+    expect(at("half", 5400).band).toBe("within_reach");
+    expect(at("half", 5400).line).not.toMatch(hold);
+    // 3:02 marathon: a stretch at 4:19 /km, slower than threshold.
+    expect(at("marathon", 10920).band).toBe("stretch");
+    expect(at("marathon", 10920).line).not.toMatch(hold);
+  });
+
   it("the band is unit-free; only the quoted goal pace converts", () => {
     /* Feasibility comes from VDOT, so a goal cannot become more
        achievable by being read in miles. 50:00 for 10K is 5:00/km =

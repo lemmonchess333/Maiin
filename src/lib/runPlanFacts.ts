@@ -53,6 +53,9 @@ export interface FinishedRunForPlan {
   /** The session it was set up as (`RunConfig.activityType`). */
   activityType?: string;
   place?: string | null;
+  /** The planned run day it was started as, which it fills on any day of
+   *  that run's week (Eng2 call 2, C3). */
+  scheduledRunId?: string | null;
   /** A run that counts nowhere (`isVolumeEligible`) fills no planned day. */
   counts: boolean;
   /** When the finish screen opened, in seconds: after every earlier run. */
@@ -115,6 +118,7 @@ export function runPlanFacts({
     activityType: run.activityType,
     place: run.place,
     createdAt: { seconds: run.atSeconds },
+    scheduledRunId: run.scheduledRunId ?? null,
   };
   const after = claimMapFor(runDays, [...before, self], manual, today);
   const day =
