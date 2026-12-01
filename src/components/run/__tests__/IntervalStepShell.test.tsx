@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import IntervalStepShell from "../IntervalStepShell";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
-import type { SessionSegment } from "@/lib/runSegments";
+import { segmentsFromTimeTrial, type SessionSegment } from "@/lib/runSegments";
 
 vi.mock("@/hooks/useDistanceUnit", () => ({ useDistanceUnit: () => "km" }));
 
@@ -76,6 +76,39 @@ describe("IntervalStepShell — step headings", () => {
       "EASY",
       "EASY",
     ]);
+  });
+});
+
+/* Run24 (4): no pace on a time trial. With the Run screen's interval band
+   handed in, the trial read "5 km time trial at 4:36–4:43 /km" (audit H7). */
+describe("IntervalStepShell — a time trial", () => {
+  const trial = segmentsFromTimeTrial({
+    distanceKm: 5,
+    warmupSec: 900,
+    cooldownSec: 600,
+  });
+  const band: [number, number] = [276, 283];
+
+  it("shows the trial up next and running with no pace", () => {
+    const warmup = render(
+      <IntervalStepShell
+        player={playerAt(trial, 0)}
+        band={band}
+        onSkip={vi.fn()}
+      />
+    );
+    expect(screen.getByText("5 km time trial")).toBeInTheDocument();
+    expect(warmup.container.textContent).not.toMatch(/\/km/);
+    cleanup();
+    const running = render(
+      <IntervalStepShell
+        player={playerAt(trial, 1)}
+        band={band}
+        onSkip={vi.fn()}
+      />
+    );
+    expect(screen.getByText("5 km time trial")).toBeInTheDocument();
+    expect(running.container.textContent).not.toMatch(/\/km/);
   });
 });
 

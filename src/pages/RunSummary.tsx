@@ -1144,6 +1144,7 @@ export default function RunSummary() {
         templateId: runTemplateIdOf(runConfig?.planMetadata),
         activityType,
         place: runConfig?.place ?? null,
+        scheduledRunId: runConfig?.planMetadata?.scheduledRunId ?? null,
         counts: !(pendingWeekRun?.isInvalid ?? false),
         atSeconds: Math.floor(openedAt / 1000),
       },

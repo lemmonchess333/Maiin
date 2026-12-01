@@ -37,6 +37,8 @@ import {
 } from "@/lib/workoutTemplates";
 import {
   hasSavedRuns,
+  breakReturnWeeksFromRuns,
+  inFirstWeeksBack,
   layoffFromRuns,
   longestCompletedRunInWindow,
   RECENT_RUN_SCAN_LIMIT,
@@ -3169,6 +3171,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     });
   };
 
+  /* Eng3 call 5 (running 13): the weeks a runner came back in after a
+     break of 7 to 20 days, read from the runs as the return week is. */
+  const breakReturns = input.recentRuns
+    ? breakReturnWeeksFromRuns(
+        input.recentRuns,
+        input.recentRunsAsOf ?? input.currentDate
+      )
+    : [];
   /** A week as the plan holds it before its fits: the ramp, the floor,
    *  the weekly hold, then its time trial, which the hold does not see. */
   const blockWeekRunsWithTrial = (w: number): ScheduledRunDay[] => {
@@ -3176,11 +3186,22 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     if (!trialWeeks.has(w)) return week;
     const trialId =
       noBenchmark && w === firstTrialWeek ? "time_trial_3k" : "time_trial_5k";
+    // Eng3 call 5: in the first two weeks back from a break the trial is an
+    // easy run of its length in its place, not moved; the next trial stays
+    // where it was.
+    const backFromBreak = inFirstWeeksBack(
+      breakReturns,
+      localWeekKey(addLocalDays(weekStartDate, (w - startIndex) * 7))
+    );
     // The week's tempo, else its quality session (`ladderBefore` skips the
     // one taken), a base week's light session among them. A base week with
     // none takes its strides run where it has a day between it and the long
     // run; a week with neither holds no trial.
-    return withTimeTrial(week, trialId, phaseOf(w) === "base");
+    return withTimeTrial(
+      week,
+      backFromBreak ? easyInPlaceOfTrial(trialId) : trialId,
+      phaseOf(w) === "base"
+    );
   };
 
   /* Deep dive D13: the taper and race week fall back to 30-minute easy runs,
@@ -3941,13 +3962,19 @@ export function heldOverPlannedWeek(
  * A week with a time trial in it (Run24 (4)): the trial takes the week's
  * tempo, else its quality session, else, where `onStrides`, its strides run
  * when that has a day between it and the long run. A week with none of
- * those holds no trial.
+ * those holds no trial. `trialId` is the trial, or in the first two weeks
+ * back from a break the easy run in its place (`easyInPlaceOfTrial`), which
+ * takes the same slot.
  */
 function withTimeTrial(
   week: ScheduledRunDay[],
   trialId: string,
   onStrides: boolean
 ): ScheduledRunDay[] {
+  const type =
+    RUN_TEMPLATES.find((t) => t.id === trialId)?.type === "easy"
+      ? "easy"
+      : "intervals";
   const tempo = week.findIndex((run) => run.type === "tempo");
   const quality =
     tempo >= 0 ? tempo : week.findIndex((run) => run.type === "intervals");
@@ -3970,7 +3997,7 @@ function withTimeTrial(
       ? {
           ...run,
           templateId: trialId,
-          type: "intervals",
+          type,
           id: generateScheduledRunId(
             { dayIndex: run.dayIndex, templateId: trialId },
             run.weekKey!
@@ -3978,6 +4005,23 @@ function withTimeTrial(
         }
       : run
   );
+}
+
+/**
+ * Eng3 call 5 (running 13): the easy run that takes a time trial's place in
+ * the first two weeks of running after a break, of the trial's length: the
+ * longest everyday easy rung (30 to 50 minutes) not past the trial's
+ * minutes, so a 45-minute 5 km trial is a 40-minute easy run. A trial run
+ * then would set paces from a runner not yet back.
+ */
+function easyInPlaceOfTrial(trialId: string): string {
+  const minutes =
+    RUN_TEMPLATES.find((t) => t.id === trialId)?.estimatedDuration ??
+    EASY_BASE_MINUTES;
+  const everyday = EASY_RUN_TIERS.filter((t) => t.minutes <= 50);
+  return (
+    [...everyday].reverse().find((t) => t.minutes <= minutes) ?? everyday[0]
+  ).id;
 }
 
 /** A rolling run's level in one week: the long run's rung, an easy run's
@@ -4466,6 +4510,11 @@ export function generateRollingPlan(
   const trialFits = (k: number) =>
     spec.timeTrials && !detrained && k >= 0 && !holdsNoQuality(k);
   const onTrialBeat = (k: number) => k > 1 && (k - 1) % TRIAL_EVERY_WEEKS === 0;
+  /* Eng3 call 5 (running 13): the weeks a runner came back in after a
+     break of 7 to 20 days. */
+  const breakReturns = input.recentRuns
+    ? breakReturnWeeksFromRuns(input.recentRuns, runsReadOn)
+    : [];
   const holdsTrial = (k: number) =>
     trialFits(k) &&
     ((noBenchmark && k === 1) ||
@@ -4512,10 +4561,15 @@ export function generateRollingPlan(
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
+    const trialId = noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k";
+    // Eng3 call 5: in the first two weeks back from a break, an easy run of
+    // the trial's length in its place; the next trial stays on its beat.
     const planned = holdsTrial(k)
       ? withTimeTrial(
           heldWeek(k),
-          noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k",
+          inFirstWeeksBack(breakReturns, weekKeyOf(k))
+            ? easyInPlaceOfTrial(trialId)
+            : trialId,
           true
         )
       : heldWeek(k);

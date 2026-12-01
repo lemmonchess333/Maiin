@@ -400,6 +400,62 @@ describe("Swap for today", () => {
     expect(readsAt("users/read-once/workouts")).toHaveLength(before);
   });
 
+  /* Engine audit, 30 November 2026, S13: a swapped-in lift was given the
+     ramp of a day's first lift for its muscle, wherever it stood. */
+  describe("warms up as the session's place for it does", () => {
+    function openWithDumbbellHistory() {
+      h.user = { uid: "warm-user" };
+      seedFirestore({
+        "users/warm-user/workouts/last": {
+          completionId: "last",
+          date: "2026-09-01",
+          createdAt: { seconds: 1, nanoseconds: 0 },
+          exercises: [
+            {
+              exerciseId: "db-bench",
+              exerciseName: "Dumbbell Bench Press",
+              sets: [
+                { weightKg: 30, reps: 8 },
+                { weightKg: 30, reps: 8 },
+              ],
+            },
+          ],
+        },
+      });
+      openSession(60);
+    }
+    const setLine = () =>
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && /^(Warm-up|Set) \d/.test(el.textContent ?? "")
+      ).textContent;
+    async function swap(name: string) {
+      await vi.waitFor(() =>
+        expect(readsAt("users/warm-user/workouts").length).toBeGreaterThan(0)
+      );
+      await menu(name);
+      fireEvent.click(screen.getByRole("button", { name: /^Swap for today/ }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Pick Dumbbell Bench Press" })
+      );
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(heading()).toBe("Dumbbell Bench Press");
+    }
+
+    it("in the day's first place for the chest, with a ramp", async () => {
+      openWithDumbbellHistory();
+      await swap("Bench Press");
+      expect(setLine()).toMatch(/^Warm-up 1 of/);
+    });
+
+    it("after the chest is warm, straight onto its working sets", async () => {
+      openWithDumbbellHistory();
+      fireEvent.click(screen.getByRole("button", { name: "Cable Fly" }));
+      await swap("Cable Fly");
+      expect(setLine()).toMatch(/^Set 1 of 2/);
+    });
+  });
+
   it("is offered only before a set of the exercise is done", async () => {
     openSession();
     fireEvent.click(

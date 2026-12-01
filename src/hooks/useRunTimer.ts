@@ -28,10 +28,15 @@ export function useRunTimer() {
     runningRef.current = true;
     setIsRunning(true);
   }, []);
+  /* A pause draws the time it banked. Auto-pause stops the clock from a
+     GPS point, which the phone's background watcher delivers with the
+     screen locked while the interval below is held back, so the second
+     last ticked can be minutes behind (audit H1). */
   const pause = useCallback(() => {
     if (!runningRef.current) return;
     accumulatedRef.current += (Date.now() - startTimeRef.current) / 1000;
     runningRef.current = false;
+    setElapsed(Math.floor(accumulatedRef.current));
     setIsRunning(false);
   }, []);
   const resume = useCallback(() => {
@@ -77,15 +82,29 @@ export function useRunTimer() {
     []
   );
 
-  /** Force an immediate elapsed recalculation (call after tab becomes visible) */
-  const recalcNow = useCallback(() => {
-    if (!isRunning) return;
-    setElapsed(
-      Math.floor(
+  /**
+   * The run's seconds as the clock stands now, not rounded: the time
+   * banked, and while running the time since the last start. Read from
+   * the refs, never from `isRunning`, which is the last render's: read
+   * straight after a pause, the state still said running and counted the
+   * time since the start a second time. Run.tsx snapshots the timer with
+   * it (Phase B3) and reads the run's whole seconds from it wherever
+   * `elapsed`, the second last drawn, could be behind.
+   */
+  const getAccumulatedSeconds = useCallback(() => {
+    if (runningRef.current) {
+      return (
         accumulatedRef.current + (Date.now() - startTimeRef.current) / 1000
-      )
-    );
-  }, [isRunning]);
+      );
+    }
+    return accumulatedRef.current;
+  }, []);
+
+  /** Draw the clock as it stands now, running or paused (call after the
+   *  page becomes visible: the interval was throttled meanwhile). */
+  const recalcNow = useCallback(() => {
+    setElapsed(Math.floor(getAccumulatedSeconds()));
+  }, [getAccumulatedSeconds]);
 
   useEffect(() => {
     if (isRunning) {
@@ -106,21 +125,6 @@ export function useRunTimer() {
     (secs: number): string => formatClock(secs),
     []
   );
-
-  /**
-   * Phase B3 helper for the persistence write path. Exposes the
-   * timer's internal accumulated seconds so Run.tsx can snapshot
-   * the timer state without re-deriving from `elapsed` (which
-   * floors every second and would drift on rehydrate).
-   */
-  const getAccumulatedSeconds = useCallback(() => {
-    if (isRunning) {
-      return (
-        accumulatedRef.current + (Date.now() - startTimeRef.current) / 1000
-      );
-    }
-    return accumulatedRef.current;
-  }, [isRunning]);
 
   return {
     elapsed,

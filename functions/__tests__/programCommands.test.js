@@ -508,6 +508,32 @@ describe("preconditionless commands", () => {
     });
   });
 
+  it("setManualRunCompletion takes the run a mark is paired with, only with a mark (Eng2 call 2)", () => {
+    expect(
+      assertClientProgramCommand({
+        kind: "setManualRunCompletion",
+        commandId: CMD_ID,
+        runDayId: "run-1",
+        completed: true,
+        savedRunId: "saved-run-1",
+      })
+    ).toMatchObject({ savedRunId: "saved-run-1" });
+    expectRejected({
+      kind: "setManualRunCompletion",
+      commandId: CMD_ID,
+      runDayId: "run-1",
+      completed: false,
+      savedRunId: "saved-run-1",
+    });
+    expectRejected({
+      kind: "setManualRunCompletion",
+      commandId: CMD_ID,
+      runDayId: "run-1",
+      completed: true,
+      savedRunId: 7,
+    });
+  });
+
   // Widened from skipped-only when `restoreRunDay` migrated to the boundary
   // (SESSION-RESTORE-01). These are the two USER-initiated transitions; the
   // completed_* states stay engine-only, which is what this still pins.
@@ -981,6 +1007,131 @@ describe("preconditionless field commands", () => {
       autoProgression: true,
       smallPlates: true,
       loadUnit: "lbs",
+    });
+  });
+
+  describe("small plates put away (engine audit, S13)", () => {
+    const LB = 2.20462;
+    const lb = (pounds) => pounds / LB;
+    function onSmallPlates(exercises, loadUnit) {
+      const state = baseState();
+      state.settings = {
+        autoProgression: true,
+        smallPlates: true,
+        ...(loadUnit ? { loadUnit } : {}),
+      };
+      state.workouts[0].exercises = exercises.map((ex, i) => ({
+        name: ex.exerciseId,
+        instanceId: `inst-${i}`,
+        sets: 3,
+        reps: 8,
+        ...ex,
+      }));
+      return state;
+    }
+    const turnOff = (state, smallPlates = false) =>
+      apply(
+        {
+          kind: "setProgramSettings",
+          commandId: CMD,
+          settings: {
+            autoProgression: true,
+            smallPlates,
+            ...(state.settings.loadUnit
+              ? { loadUnit: state.settings.loadUnit }
+              : {}),
+          },
+        },
+        state
+      ).state.workouts[0].exercises;
+
+    it("moves a barbell and a belt down to the plates, and leaves the rack", () => {
+      const [bench, pullUps, press] = turnOff(
+        onSmallPlates([
+          { exerciseId: "bench-press", weight: 61.25, preDeloadWeight: 63.75 },
+          { exerciseId: "pull-ups", weight: 3.75 },
+          { exerciseId: "arnold-press", weight: 7 },
+        ])
+      );
+      expect(bench.weight).toBe(60);
+      expect(bench.preDeloadWeight).toBe(62.5);
+      expect(pullUps.weight).toBe(2.5);
+      expect(press.weight).toBe(7);
+    });
+
+    it("keeps a barbell on the bar, and a belt can come down to the body alone", () => {
+      const [bench, pullUps] = turnOff(
+        onSmallPlates([
+          { exerciseId: "bench-press", weight: 21.25 },
+          { exerciseId: "pull-ups", weight: 1.25 },
+        ])
+      );
+      expect(bench.weight).toBe(20);
+      expect(pullUps.weight).toBe(0);
+    });
+
+    it("goes to the lb plates on an lb plan", () => {
+      const [bench] = turnOff(
+        onSmallPlates([{ exerciseId: "bench-press", weight: lb(137.5) }], "lbs")
+      );
+      expect(bench.weight * LB).toBeCloseTo(135, 6);
+    });
+
+    it("brings a lowered lift's way back onto the plates, and a session's baseline", () => {
+      const [bench] = turnOff(
+        onSmallPlates([
+          {
+            exerciseId: "bench-press",
+            weight: 56.25,
+            lowered: {
+              exerciseId: "bench-press",
+              from: 61.25,
+              unit: "kg",
+              target: 8,
+            },
+            sessionProgression: {
+              id: "sess-1",
+              baseline: {
+                exerciseId: "bench-press",
+                weight: 61.25,
+                sets: 3,
+                reps: 8,
+              },
+            },
+          },
+        ])
+      );
+      expect(bench.weight).toBe(55);
+      expect(bench.lowered.from).toBe(60);
+      expect(bench.sessionProgression.baseline.weight).toBe(60);
+    });
+
+    it("drops a stretched line that names the small-plate step", () => {
+      const [pullUps] = turnOff(
+        onSmallPlates([
+          {
+            exerciseId: "pull-ups",
+            weight: 5,
+            stretched: {
+              exerciseId: "pull-ups",
+              weight: 5,
+              next: 6.25,
+              ceiling: 12,
+            },
+          },
+        ])
+      );
+      expect(pullUps.weight).toBe(5);
+      expect(pullUps.stretched).toBeUndefined();
+    });
+
+    it("moves nothing while small plates stay", () => {
+      const state = onSmallPlates([
+        { exerciseId: "bench-press", weight: 61.25 },
+      ]);
+      expect(turnOff(state, true)[0].weight).toBe(61.25);
+      state.settings.smallPlates = false;
+      expect(turnOff(state, true)[0].weight).toBe(61.25);
     });
   });
 
@@ -1745,6 +1896,20 @@ describe("run-day commands", () => {
     });
     expect(state.manualCompletions["run-1"]).toEqual({ completedAt: NOW });
     expect(state.runDays[0].status).toBe("planned");
+  });
+
+  it("setManualRunCompletion keeps the run a mark is paired with (Eng2 call 2)", () => {
+    const { state } = apply({
+      kind: "setManualRunCompletion",
+      commandId: CMD,
+      runDayId: "run-1",
+      completed: true,
+      savedRunId: "saved-run-1",
+    });
+    expect(state.manualCompletions["run-1"]).toEqual({
+      completedAt: NOW,
+      savedRunId: "saved-run-1",
+    });
   });
 
   it("setManualRunCompletion two-steps a skipped run back to planned first", () => {

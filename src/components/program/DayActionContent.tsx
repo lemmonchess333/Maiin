@@ -48,6 +48,7 @@ import {
   RUN_TEMPLATES,
   isRunWalkTemplateId,
   isScheduledRaceRunDay,
+  isTimeTrialTemplateId,
 } from "@/lib/workoutTemplates";
 import {
   isRecoveryRunDay,
@@ -68,7 +69,11 @@ import {
 import { runDoseLine } from "@/lib/runDose";
 import { targetZoneForRun, zoneMetaItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
-import { formatShortWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatShortWeekdayDayMonth,
+  formatWeekday,
+} from "@/utils/formatters";
 import {
   parseLocalDate,
   localWeekKey,
@@ -84,7 +89,7 @@ import {
   getCompletionKind,
   type ClaimState,
 } from "@/lib/scheduledRunCompletion";
-import type { SavedRunDoc } from "@/lib/runClaims";
+import { earlierRunToPair, type SavedRunDoc } from "@/lib/runClaims";
 import type { UserProfile } from "@/lib/auth";
 import type { RollingSessionContext } from "@/features/program/rollingWeeksAhead";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -122,7 +127,10 @@ export interface DayActionContentProps {
   /** PR-J Q2 chunk B2: replaces the deleted completeRunDay.
    *  Writes to programState.manualCompletions[runDayId]; derivation
    *  surfaces ✅ via the claim map (Q2 P27). */
-  markManualComplete: (runDayId: string) => Promise<ProgramOutcome>;
+  markManualComplete: (
+    runDayId: string,
+    pairing?: { savedRunId: string }
+  ) => Promise<ProgramOutcome>;
   skipRunDay: (idOrDayIndex: string | number) => Promise<ProgramOutcome>;
   skipWorkoutDay: (dayIndex: number) => Promise<ProgramOutcome>;
   /** SESSION-RESTORE-01: reverse a skip. Restores a skipped /
@@ -238,8 +246,22 @@ export default function DayActionContent({
     return !!extras && extras.length > 0;
   }, [dateKey, unclaimedByDate]);
 
+  // Eng2 call 2: a planned run with none of its own, in a week with an
+  // unplanned run on an earlier day, offers that run in place of Mark as
+  // done ("Count Monday's run for this"). The app never pairs it itself.
+  const earlierRun = useMemo(
+    () => earlierRunToPair(dateKey, unclaimedByDate),
+    [dateKey, unclaimedByDate]
+  );
+
   const { run } = resolved;
   const hasLift = lift.workout !== null && lift.index !== null;
+  // The earlier run, offered in place of Mark as done: only for a planned
+  // run with none on its own day.
+  const pairWith =
+    run.isStartable && !hasSameDateExtra && earlierRun?.date
+      ? earlierRun
+      : null;
   const hasRun = run.runDay !== null;
   // Run-scoped invocations (Programme Run tab) never surface the lift block —
   // see the `scope` prop doc. Home keeps the full whole-day view.
@@ -259,10 +281,15 @@ export default function DayActionContent({
   // Adaptive Paces: the user's personalised pace for this session, appended to
   // the meta pill (e.g. "10km · 5:25–5:45 /km"). Band-first via the shared
   // sessionPaceDisplay rule (the range is the honest coaching target; singles
-  // only for race pace). Null when there's no benchmark, and for run-walk,
-  // which is run by feel (Run20 (5)).
+  // only for race pace). Null when there's no benchmark, for run-walk,
+  // which is run by feel (Run20 (5)), and for a time trial, whose run is how
+  // its pace is found (Run24 (4)).
   const selectedRunPace: string | null = (() => {
-    if (!selectedRunTemplate || isRunWalkTemplateId(selectedRunTemplate.id))
+    if (
+      !selectedRunTemplate ||
+      isRunWalkTemplateId(selectedRunTemplate.id) ||
+      isTimeTrialTemplateId(selectedRunTemplate.id)
+    )
       return null;
     // A2: a tempo at the goal pace shows that pace, the one the run will
     // set, with or without a benchmark.
@@ -485,13 +512,22 @@ export default function DayActionContent({
                     ? getCompletionKind(runDayId, claimMap)
                     : null;
                   const isManual = completionKind === "manual";
+                  // A run done on another day says which, as the plan
+                  // page does ("Done Mon"): a day late, or paired.
+                  const ranOn = runDayId
+                    ? claimMap.get(runDayId)?.claimedRunDate
+                    : undefined;
                   return (
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground">
                       <Check
                         className="size-3.5 text-success-strong"
                         aria-hidden="true"
                       />
-                      {isManual ? "Marked complete" : "Completed"}
+                      {ranOn && ranOn !== dateKey
+                        ? `Done ${formatShortWeekday(parseLocalDate(ranOn))}`
+                        : isManual
+                          ? "Marked complete"
+                          : "Completed"}
                     </span>
                   );
                 })()}
@@ -606,9 +642,13 @@ export default function DayActionContent({
                       disabled={pending}
                       onClick={() =>
                         void act(async () => {
-                          if (run.runDay?.id) {
-                            await markManualComplete(run.runDay.id);
-                          }
+                          if (!run.runDay?.id) return;
+                          // Eng2 call 2: the pairing the person chose, or a mark.
+                          await (pairWith
+                            ? markManualComplete(run.runDay.id, {
+                                savedRunId: pairWith.id,
+                              })
+                            : markManualComplete(run.runDay.id));
                         })
                       }
                       className="w-full py-3 rounded-xl text-sm font-bold bg-background border border-border active:scale-[0.97] transition-transform inline-flex items-center justify-center gap-1.5 shadow-sm"
@@ -617,7 +657,9 @@ export default function DayActionContent({
                         className="size-4"
                         style={{ color: THEME.success }}
                       />
-                      Mark as done
+                      {pairWith?.date
+                        ? `Count ${formatWeekday(parseLocalDate(pairWith.date))}’s run for this`
+                        : "Mark as done"}
                     </button>
                   )}
                   {/* Skip — only on planned slots. A skipped slot
