@@ -30,6 +30,7 @@ describe("recorded running context", () => {
       count: 3,
       activeWeeks: 3,
       averageWeeklyMinutes: 22.5,
+      averageWeeklyKm: 3.75,
       longestMinutes: 30,
       latestDate: "2026-09-13",
     });
@@ -51,6 +52,7 @@ describe("recorded running context", () => {
     );
     expect(result.count).toBe(2);
     expect(result.averageWeeklyMinutes).toBe(17.5);
+    expect(result.averageWeeklyKm).toBe(2.5);
     expect(result.longestMinutes).toBe(40);
   });
   it("reads the longest run from the last 30 days, the window the plan reads it from (Eng1 call 15)", () => {
@@ -75,6 +77,7 @@ describe("recorded running context", () => {
       count: 0,
       activeWeeks: 0,
       averageWeeklyMinutes: 0,
+      averageWeeklyKm: 0,
       longestMinutes: 0,
       latestDate: null,
     });
