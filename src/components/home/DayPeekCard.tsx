@@ -193,7 +193,6 @@ function DiaryRowShell({
 /* Opening and closing, so the strong ease-out at a section's 200 ms
    (`Collapse`); it opened on framer's default curve. */
 const PEEK_MOTION = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const;
-const PEEK_CLOSED = { opacity: 0, height: 0 };
 const PEEK_OPEN = { opacity: 1, height: "auto" } as const;
 /** Another day's words come in quickly: the card is already there. */
 const DAY_FADE = { duration: 0.15, ease: [0.23, 1, 0.32, 1] } as const;
@@ -485,9 +484,9 @@ export default function DayPeekCard({
   return (
     <m.div
       ref={peek}
-      initial={motionSafe(PEEK_CLOSED)}
+      initial={motionSafe({ opacity: 0, height: 0 })}
       animate={PEEK_OPEN}
-      exit={motionSafe(PEEK_CLOSED)}
+      exit={motionSafe({ opacity: 0, height: 0 })}
       transition={PEEK_MOTION}
       /* Clipped only while it opens or closes, as `Collapse` is: clipped
          still, it cut the card's own shadow off, and the card read flatter
