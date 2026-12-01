@@ -613,6 +613,86 @@ async function syncSharedRunFigures(
   return outcome;
 }
 
+/**
+ * Re-cuts `routePreview` (and removes any stale static `routeMap` image) across
+ * the runner's shared run posts when a privacy zone is added, moved or deleted
+ * (`onPrivacyZoneWritten`). Posts whose route was withheld (`routePreview`
+ * absent or empty) stay withheld.
+ */
+async function refreshSharedRunRoutesForPrivacy(
+  db,
+  uid,
+  { fieldValue, getBucket, logger } = {}
+) {
+  const FieldValue = fieldValue || admin.firestore.FieldValue;
+  const privacy = await readAuthorRoutePrivacy(db, uid);
+  if (!privacy || privacy.zones === null) return 0;
+
+  const runsSnap = await db
+    .collection("users")
+    .doc(uid)
+    .collection("runs")
+    .get();
+  let updatedCount = 0;
+  const cleanupTargets = [];
+
+  for (const runDoc of runsSnap.docs) {
+    const initial = runDoc.data() || {};
+    if (
+      typeof initial.sharedActivityId !== "string" ||
+      !initial.sharedActivityId
+    ) {
+      continue;
+    }
+    const sourceRef = runRef(db, uid, runDoc.id);
+    await db.runTransaction(async (tx) => {
+      const run = await tx.get(sourceRef);
+      if (!run.exists) return;
+      const data = run.data() || {};
+      const activityId = data.sharedActivityId;
+      if (typeof activityId !== "string" || !activityId) return;
+      const activityRef = db.collection("activities").doc(activityId);
+      const activity = await tx.get(activityRef);
+      if (!activity.exists) return;
+      const post = activity.data() || {};
+      if (post.authorId !== uid || post.type !== "run") return;
+      if (!Array.isArray(post.routePreview) || post.routePreview.length <= 1) {
+        return;
+      }
+
+      const nextPreview = buildCroppedRoutePreview(
+        data.points,
+        privacy.zones,
+        privacy.showEnds
+      );
+      if (JSON.stringify(post.routePreview) === JSON.stringify(nextPreview)) {
+        return;
+      }
+
+      const update = { routePreview: nextPreview };
+      if (post.routeMap !== undefined) {
+        update.routeMap = FieldValue.delete();
+      }
+      cleanupTargets.push({ data: post, activityId });
+      tx.update(activityRef, update);
+      updatedCount += 1;
+    });
+  }
+
+  if (cleanupTargets.length > 0 && typeof getBucket === "function") {
+    const { deleteRouteMapFiles } = require("./routeMapFiles");
+    for (const target of cleanupTargets) {
+      await deleteRouteMapFiles({
+        data: target.data,
+        activityId: target.activityId,
+        getBucket,
+        logger,
+      });
+    }
+  }
+  return updatedCount;
+}
+
 module.exports = {
   runTrackMayHaveChanged,
   runRoutePointsChanged,
@@ -620,6 +700,7 @@ module.exports = {
   reconcileRunLifetimeDistance,
   reconcileRunChallenges,
   syncSharedRunFigures,
+  refreshSharedRunRoutesForPrivacy,
   lifetimeMetres,
 };
 

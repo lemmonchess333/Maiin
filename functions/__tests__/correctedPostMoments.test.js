@@ -219,4 +219,63 @@ describe("syncSharedRunFigures — cropped route privacy", () => {
     });
     expect(updates[0].routePreview).toBeUndefined();
   });
+
+  it("refreshSharedRunRoutesForPrivacy trims existing shared posts when a new privacy zone is drawn and leaves withheld posts untouched", async () => {
+    const { refreshSharedRunRoutesForPrivacy } = require("../lib/runCorrections");
+    const {
+      memoryFirestore,
+      fieldDelete,
+    } = require("./helpers/memoryFirestore.cjs");
+    const db = memoryFirestore({
+      "users/u1": { hideSharedRouteEnds: false },
+      "users/u1/privacyZones/home": {
+        lat: 51.5,
+        lon: -0.1,
+        radiusMeters: 400,
+      },
+      "users/u1/runs/run-shared": {
+        sharedActivityId: "post-shared",
+        points: makePoints(40, 51.5),
+      },
+      "users/u1/runs/run-withheld": {
+        sharedActivityId: "post-withheld",
+        points: makePoints(40, 51.5),
+      },
+      "activities/post-shared": {
+        authorId: "u1",
+        type: "run",
+        routePreview: [
+          { lat: 51.5, lon: -0.1 },
+          { lat: 51.5195, lon: -0.1 },
+        ],
+        routeMap: {
+          light: "https://example/l.jpg",
+          dark: "https://example/d.jpg",
+        },
+      },
+      "activities/post-withheld": {
+        authorId: "u1",
+        type: "run",
+        routePreview: [],
+      },
+    });
+    const deletedPrefixes = [];
+
+    const count = await refreshSharedRunRoutesForPrivacy(db, "u1", {
+      fieldValue: { delete: fieldDelete },
+      getBucket: () => ({
+        deleteFiles: async ({ prefix }) => {
+          deletedPrefixes.push(prefix);
+        },
+      }),
+    });
+
+    expect(count).toBe(1);
+    const updatedPost = db.data.get("activities/post-shared");
+    expect(updatedPost.routePreview.length).toBeGreaterThan(1);
+    expect(updatedPost.routePreview.every((p) => p.lat > 51.503)).toBe(true);
+    expect(updatedPost.routeMap).toBeUndefined();
+    expect(deletedPrefixes).toEqual(["route-maps/u1/post-shared/"]);
+    expect(db.data.get("activities/post-withheld").routePreview).toEqual([]);
+  });
 });

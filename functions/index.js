@@ -7040,9 +7040,20 @@ exports.onPrivacyZoneWritten = functions
       ))
     )
       return null;
-    await segments.refreshAllBoardEntries(db, uid, {
-      nowMs: eventTimeMs(context),
-    });
+    const steps = triggerSteps(`onPrivacyZoneWritten ${uid}`);
+    await steps.run("segments", () =>
+      segments.refreshAllBoardEntries(db, uid, {
+        nowMs: eventTimeMs(context),
+      })
+    );
+    await steps.run("post routes", () =>
+      runCorrections.refreshSharedRunRoutesForPrivacy(db, uid, {
+        fieldValue: admin.firestore.FieldValue,
+        getBucket: () => admin.storage().bucket(),
+        logger: functions.logger,
+      })
+    );
+    steps.settle();
     return null;
   });
 
