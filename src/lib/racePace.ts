@@ -20,9 +20,9 @@ import type {
 } from "@/features/program/programTypes";
 import type { RunPlan } from "@/features/program/runScheduler";
 import {
+  goalPaceHeldBack,
   paceTableFromFitness,
   prescriptivePaceTableFromFitness,
-  raceTargetBand,
   vdotFromRace,
   type RunFitnessInput,
 } from "./runPaces";
@@ -43,9 +43,10 @@ export interface RaceTarget {
    * fitness read (`paceTableFromFitness(...)?.vdot`), the same tier the
    * verdict surface uses, so the verdict's "long shot" and this gate's
    * "decline the pace" can never disagree for the same user. When the
-   * gap lands `long_shot` on the shared band scale, enrichment is
-   * withheld entirely (Daniels: train from current fitness, not
-   * aspiration — Garmin Coach refuses such targets outright). Null /
+   * gap lands `long_shot` on the shared band scale, or `stretch` with a
+   * goal pace faster than the runner's threshold (`goalPaceHeldBack`),
+   * enrichment is withheld entirely (Daniels: train from current fitness,
+   * not aspiration — Garmin Coach refuses such targets outright). Null /
    * absent = no benchmark = nothing to judge the goal against, so the
    * goal pace stands (Runna's cold-start behaviour).
    */
@@ -105,7 +106,9 @@ export function resolveRaceEnrichment(
   ) {
     return null;
   }
-  // Feasibility gate (see `RaceTarget.currentVdot`): a long-shot goal
+  const goalPaceS = target.targetTimeS / RACE_GOAL_KM[target.distance];
+  // Feasibility gate (see `RaceTarget.currentVdot`): a long-shot goal, or a
+  // stretch whose pace is past the runner's threshold (`goalPaceHeldBack`),
   // must not set training paces. Sessions fall back to their
   // fitness-derived / template paces; the verdict line in the race-plan
   // editor tells the user this is happening.
@@ -114,13 +117,13 @@ export function resolveRaceEnrichment(
       RACE_GOAL_KM[target.distance] * 1000,
       target.targetTimeS
     );
-    if (raceTargetBand(targetVdot - target.currentVdot) === "long_shot") {
+    if (goalPaceHeldBack(target.currentVdot, targetVdot, goalPaceS)) {
       return null;
     }
   }
   return {
     distance: target.distance,
-    goalPaceS: target.targetTimeS / RACE_GOAL_KM[target.distance],
+    goalPaceS,
     phase: getPhaseForWeek(
       plan.currentWeek,
       plan.totalWeeks,

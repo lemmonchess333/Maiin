@@ -121,6 +121,35 @@ export function raceTargetBand(gapVdot: number): RaceTargetBand {
   return "long_shot";
 }
 
+/**
+ * A2 — whether a goal's pace is held out of training: a long shot, or a
+ * stretch whose pace is faster than the fast edge of the runner's own
+ * threshold band. A tempo cannot be held there, and its "slow" verdicts
+ * fed the easier-week nudge (engine audit 2026-11, running 5): a pace
+ * faster than threshold belongs in interval work, which is why a 5K or 10K
+ * goal never sets one. A half goal a stretch away is always past that
+ * edge (2.5 to 21 s a km at VDOT 30 to 70); a marathon goal only near a
+ * long shot. Within reach, a goal pace up to about 4 s past the edge is
+ * held. Shared by the enrichment gate (`resolveRaceEnrichment`) and the
+ * planner's verdict (`raceTargetVerdict`), from the same current VDOT, so
+ * the sentence that says the paces stay and the gate that keeps them
+ * cannot disagree.
+ */
+export function goalPaceHeldBack(
+  currentVdot: number,
+  targetVdot: number,
+  goalPaceS: number
+): boolean {
+  const band = raceTargetBand(targetVdot - currentVdot);
+  if (band === "long_shot") return true;
+  if (band !== "stretch") return false;
+  const threshold = paceTableFromFitness({
+    benchmark: null,
+    vdot: currentVdot,
+  })?.threshold;
+  return !!threshold && goalPaceS < threshold[0];
+}
+
 /** sec/km to run at a given fraction of VO2max for this VDOT. */
 function paceForPctVo2max(vdot: number, pct: number): number {
   const targetVo2 = vdot * pct;
