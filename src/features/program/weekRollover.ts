@@ -29,6 +29,7 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
 import { planNewRunnerUntil, profileNewRunnerUntil } from "./newRunner";
@@ -425,9 +426,16 @@ function nextStarterWeek(
   return { ...week, raceBlock: null };
 }
 
-/** The days the recent runs fall on, which a starter week is weighed by. */
+/** The days the recent runs that count fall on, which a starter week is
+ *  weighed by. A run saved anyway, flagged invalid or too short counts
+ *  nowhere (`isVolumeEligible`), so it moves no stage on: two 20-second
+ *  mis-starts moved couch-to-5K's first stage on while Home said 0 of 3
+ *  (engine audit, 30 November 2026, C8). */
 function runDaysOf(runs: readonly DatedRun[]): string[] {
-  return runs.map((run) => run.date).filter((day): day is string => !!day);
+  return runs
+    .filter((run) => isVolumeEligible(run))
+    .map((run) => run.date)
+    .filter((day): day is string => !!day);
 }
 
 /**
