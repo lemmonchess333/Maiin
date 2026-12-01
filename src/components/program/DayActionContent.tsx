@@ -637,7 +637,7 @@ export default function DayActionContent({
                       onClick={() =>
                         void act(async () => {
                           if (!run.runDay?.id) return;
-                          // Eng2 call 2: the person's pairing, or a mark.
+                          // Eng2 call 2: the pairing the person chose, or a mark.
                           await (pairWith
                             ? markManualComplete(run.runDay.id, {
                                 savedRunId: pairWith.id,
