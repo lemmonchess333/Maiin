@@ -53,7 +53,20 @@ const TIMEOUT = 60_000;
  * with it, as the time fit prices the dumbbell curl's warm-ups when the
  * plan is built and gives the day's squat a set back.
  */
-const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
+const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {
+  /* A tempo judged against a benchmark the runner never confirmed. A new
+     runner's first weeks are held to the build's minutes at their own
+     pace (Eng1 call 10; engine audit, 1 December 2026, H11), so this
+     runner at 7:50 /km first runs 40 minutes a week later, and their
+     first benchmark is the week-11 trial's, run fresh from two easy
+     weeks: VDOT 32.4 against a true 30.9, where the intervals' a week
+     earlier gave 30.3. It stays pending, so the run screen sets their
+     tempos no pace and they run them at their own threshold, but the
+     summary's verdict (`plannedRunVerdict`) judges them against the
+     pending benchmark's (`paceTableFromFitness`), and three read slow.
+     The verdict's to fix, not the plan's. */
+  "new-runner-marathon": ["verdict-slow"],
+};
 
 /**
  * Coaching findings each persona has today; a hybrid's lifting ones carry

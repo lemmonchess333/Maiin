@@ -63,6 +63,25 @@ export function beginnerQualityWeek(
     : localWeekKey(addLocalDays(parseLocalDate(first), 7));
 }
 
+/**
+ * A beginner's first quality week as a plan keeps it (Run24 (8)): the week
+ * kept (`RaceBlockInputs.qualityFrom`, `RunPlan.qualityFrom`), unless the
+ * runs read now show an earlier one; the runs' alone with none kept, and
+ * null while neither has one. The runs read are the latest 20, so read
+ * again each week the week moved on with them: a runner of five runs a
+ * week, with a 40-minute run every week, was held at each ladder's first
+ * rung for good, and a week whose runs couldn't be read held no quality
+ * (engine audit, 1 December 2026, H11).
+ */
+export function keptBeginnerQualityWeek(
+  kept: unknown,
+  runs: readonly DatedRun[] | null | undefined
+): string | null {
+  const read = runs ? beginnerQualityWeek(runs) : null;
+  const held = isDateKey(kept) ? kept : null;
+  return held !== null && (read === null || held <= read) ? held : read;
+}
+
 /** The longest run of each run-walk session, by its template: seconds. */
 const RUN_WALK_LONGEST_RUN_S: ReadonlyMap<string, number> = new Map(
   RUN_TEMPLATES.flatMap((template) => {

@@ -742,6 +742,11 @@ export interface RunPlan {
   /** Eng1 call 14: a plan with no race date's run-walk ladder, as a race
    *  block keeps it (`RaceBlockInputs.runWalk`). */
   runWalk?: RunWalkProgress;
+  /** Run24 (8): a plan with no race date whose quality waits for a
+   *  40-minute run (`rollingQualityWaits`): the first week it may hold
+   *  tempo or intervals, a week key, once the runs have shown it, as a race
+   *  block keeps it (`RaceBlockInputs.qualityFrom`). Absent elsewhere. */
+  qualityFrom?: string;
   raceGoal?: {
     distance: string;
     targetDate: string;
