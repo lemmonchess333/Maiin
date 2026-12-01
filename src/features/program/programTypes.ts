@@ -877,6 +877,11 @@ export function transitionStatus(
  *  cleanup (P19) can drop orphan keys in a single pass. */
 export interface ManualCompletion {
   completedAt: { seconds: number; nanoseconds: number } | Date | number;
+  /** Eng2 call 2: the saved run the person counted for this planned run,
+   *  from earlier in its week ("Count Monday's run for this"). The claim
+   *  map gives the planned run that run (`computeClaims`), and the week
+   *  counts it once. Absent for a plain Mark as done. */
+  savedRunId?: string;
 }
 
 /**

@@ -798,10 +798,16 @@ const KIND_VALIDATORS = {
       command,
       "setManualRunCompletion",
       ["kind", "commandId", "runDayId", "completed"],
-      []
+      ["savedRunId"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
     out.completed = assertBoolean(command.completed, "completed");
+    // Eng2 call 2: the saved run the person counted for this planned run
+    // ("Count Monday's run for this"). Only with a mark.
+    if (command.savedRunId !== undefined) {
+      out.savedRunId = assertString(command.savedRunId, "savedRunId", MAX_ID_LEN);
+      if (!out.completed) invalidCommand("savedRunId comes only with a mark.");
+    }
   },
 
   transitionRunDay(command, out) {
@@ -1472,7 +1478,13 @@ function setManualRunCompletion(state, command, now) {
     }
     return {
       ...next,
-      manualCompletions: { ...map, [command.runDayId]: { completedAt: now } },
+      manualCompletions: {
+        ...map,
+        [command.runDayId]: {
+          completedAt: now,
+          ...(command.savedRunId ? { savedRunId: command.savedRunId } : {}),
+        },
+      },
     };
   }
 

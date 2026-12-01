@@ -321,6 +321,29 @@ describe("runs done", () => {
     expect(counts.runs).toMatchObject({ done: 1, planned: 2 });
   });
 
+  it("count a run paired with a planned run once (Eng2 call 2)", () => {
+    const paired = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: {
+          [`day-${THU}`]: { completedAt: 0, savedRunId: `run-${MON}` },
+        },
+      },
+      runs: [run(MON)],
+    });
+    expect(paired.runs).toMatchObject({ done: 1, planned: 2 });
+    // A pairing whose run is not one the week counts is a mark by hand.
+    const gone = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: {
+          [`day-${THU}`]: { completedAt: 0, savedRunId: "deleted" },
+        },
+      },
+    });
+    expect(gone.runs.done).toBe(1);
+  });
+
   it("let a run stand only for the next day's mark", () => {
     const counts = week({
       programState: {

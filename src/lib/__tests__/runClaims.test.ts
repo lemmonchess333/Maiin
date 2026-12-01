@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { claimableRuns, claimMapFor } from "../runClaims";
+import {
+  claimableRuns,
+  claimMapFor,
+  earlierRunToPair,
+  type SavedRunDoc,
+} from "../runClaims";
 import type { SavedRun } from "../savedRuns";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
@@ -152,5 +157,41 @@ describe("claimMapFor", () => {
       "2027-03-25"
     );
     expect(claims.get("d1")?.claimedSavedRunId).toBe("r1");
+  });
+});
+
+describe("earlierRunToPair (Eng2 call 2)", () => {
+  // Monday 7 September 2026 to Sunday 13 September.
+  const doc = (id: string, date: string, seconds = 1): SavedRunDoc => ({
+    id,
+    date,
+    createdAt: { seconds },
+  });
+  const byDate = (...runs: SavedRunDoc[]) => {
+    const map = new Map<string, SavedRunDoc[]>();
+    for (const r of runs) map.set(r.date!, [...(map.get(r.date!) ?? []), r]);
+    return map;
+  };
+
+  it("offers the latest unplanned run on an earlier day of the week", () => {
+    const runs = byDate(
+      doc("mon", "2026-09-07"),
+      doc("tue-1", "2026-09-08", 1),
+      doc("tue-2", "2026-09-08", 2)
+    );
+    expect(earlierRunToPair("2026-09-10", runs)?.id).toBe("tue-2");
+  });
+
+  it("offers none from the day itself, a later day or the week before", () => {
+    expect(
+      earlierRunToPair(
+        "2026-09-10",
+        byDate(
+          doc("same", "2026-09-10"),
+          doc("later", "2026-09-11"),
+          doc("last-week", "2026-09-06")
+        )
+      )
+    ).toBeNull();
   });
 });

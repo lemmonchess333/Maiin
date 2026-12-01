@@ -431,7 +431,7 @@ describe("WeekStrip — a run sits on its date, whatever the weekday", () => {
         />
       );
       expect(circleStates(container)).toEqual([
-        "missed", // Monday: the moved run, not done
+        "planned", // Monday: the moved run, not done, still to do this week (Eng2)
         "rest", // Tuesday: its run moved away
         "rest", // today, Wednesday: no run, and the pattern rests it
         "planned", // Thursday's run
@@ -901,7 +901,7 @@ describe("WeekStrip — the circle is a statement about the date (DS3)", () => {
        nothing at all. Seven lifts, a lift every day, nothing done: Monday's
        lift moves to Wednesday and Tuesday's to Thursday, and the two lifts
        the days left cannot hold wait. A run planned on Monday and not done
-       is missed: runs keep their dates. */
+       keeps its date, still to do until the week ends (Eng2 call 2). */
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 8, 30, 12, 0, 0));
     try {
@@ -936,7 +936,7 @@ describe("WeekStrip — the circle is a statement about the date (DS3)", () => {
       // Monday and Tuesday have passed.
       expect(todayIdx).toBe(2);
       expect(states).toEqual([
-        "missed",
+        "planned",
         "rest",
         "planned",
         "planned",
@@ -947,7 +947,7 @@ describe("WeekStrip — the circle is a statement about the date (DS3)", () => {
       const labels = Array.from(container.querySelectorAll("button")).map(
         (b) => b.getAttribute("aria-label") ?? ""
       );
-      expect(labels[0]).toMatch(/lift moved to Wednesday and missed run/);
+      expect(labels[0]).toMatch(/lift moved to Wednesday and run day/);
       expect(labels[1]).toMatch(/lift moved to Thursday/);
       expect(labels[2]).toMatch(/lift day/);
       expect(labels.join(" ")).not.toMatch(/missed lift/);

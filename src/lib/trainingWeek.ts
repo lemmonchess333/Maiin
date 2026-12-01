@@ -257,7 +257,9 @@ function countDone(
  * ran a day early and marked the planned day done ran once, where the
  * week counted twice (engine audit, 30 November 2026, C2). The day before,
  * as the claim map takes a run the day after; the run itself is never
- * claimed for the day early (PR-J-Q1 P1), only counted once.
+ * claimed for the day early by the app (PR-J-Q1 P1), only counted once.
+ * Nor is a mark that names the run it was paired with ("Count Monday's run
+ * for this", Eng2 call 2) while that run is one the week counts.
  */
 function runsDoneByHand(
   plannedRuns: readonly { date: string; runDay: ScheduledRunDay }[],
@@ -265,14 +267,19 @@ function runsDoneByHand(
   counted: readonly WeekRun[]
 ): { date: string; runDay: ScheduledRunDay }[] {
   const daysWithARun = new Set(counted.map((run) => run.day));
+  const countedIds = new Set(counted.map((run) => run.id));
   const plannedDays = new Set(plannedRuns.map(({ date }) => date));
   const ranTheDayBefore = (date: string) => {
     const before = localDateString(addLocalDays(parseLocalDate(date), -1));
     return daysWithARun.has(before) && !plannedDays.has(before);
   };
+  const pairedWithACountedRun = (mark: ManualCompletion | undefined) =>
+    !!mark?.savedRunId && countedIds.has(mark.savedRunId);
   return plannedRuns.filter(
     ({ date, runDay }) =>
-      ((runDay.id !== undefined && !!manual[runDay.id]) ||
+      ((runDay.id !== undefined &&
+        !!manual[runDay.id] &&
+        !pairedWithACountedRun(manual[runDay.id])) ||
         isLegacyCompleted(runDay.status)) &&
       !daysWithARun.has(date) &&
       !ranTheDayBefore(date)

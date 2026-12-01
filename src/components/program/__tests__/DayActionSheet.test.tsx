@@ -760,6 +760,67 @@ describe("DayActionSheet — planned run", () => {
     expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id);
   });
 
+  it("offers an unplanned run from earlier in the week in place of Mark as done (Eng2 call 2)", () => {
+    // Thursday 10 September 2026, with a run on Monday that filled no plan.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 10, 12, 0, 0));
+    try {
+      const { profile, programState, callbacks, runDay } = setup();
+      const monday: SavedRunDoc = {
+        id: "run-monday",
+        date: "2026-09-07",
+        distance: 5000,
+        createdAt: { seconds: 1 },
+      };
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={new Map([["2026-09-07", [monday]]])}
+          {...callbacks}
+        />
+      );
+      expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText("Count Monday’s run for this"));
+      expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id, {
+        savedRunId: "run-monday",
+      });
+      cleanup();
+      // Paired, the day says which day the run was done.
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={
+            new Map([
+              [
+                runDay.id!,
+                {
+                  claimedSavedRunId: "run-monday",
+                  claimedRunDate: "2026-09-07",
+                  manualCompleted: true,
+                  legacyCompleted: false,
+                },
+              ],
+            ])
+          }
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      expect(screen.getByText("Done Mon")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("RUN-RESCHEDULE-01: a planned run offers Move to another day → 7-day picker; picking a day calls moveRunDay(id, dayIndex)", () => {
     const { profile, programState, callbacks } = setup();
     render(
