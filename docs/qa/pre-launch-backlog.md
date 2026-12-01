@@ -8257,3 +8257,33 @@ at the extreme. No phone has shown it.
       (section 11), and the app has no notice built for it. Before the
       first such change, decide how it is told (a Home card or a push)
       and when, and leave time to cancel Pro or delete the account.
+
+## Signing out asks nothing about push (2026-12-01)
+
+Every sign-out releases this device's push token (`unregisterDeviceToken`,
+from `auth.tsx`). With no binding stored it used to mint a token to release.
+On the web, Firebase's `getToken` showed the browser's notification prompt
+and the sign-out waited on it. On the iPhone, the plugin's `getToken` turned
+FCM auto-init on for good, overriding Info.plist's
+`FirebaseMessagingAutoInitEnabled=false`, then minted a token over the
+network and sent a claim, a release and a delete. A failed claim refused
+the sign-out with "Couldn't sign out". Now that fallback runs only where
+push is allowed, and a stored binding is released as before.
+Unit-tested (`pushNotifications.test.ts`); no browser or phone has shown it.
+
+- [ ] **An account that never turned push on signs out at once.** On the
+      iPhone, on a fresh install, make an account, never turn on a
+      streak or review reminder (so iOS never asks about notifications),
+      and sign out, once online and once in Airplane Mode. Passing: Login
+      shows at once both times, with no "Couldn't sign out", and in
+      Proxyman or Charles (or Console, filtering on `FirebaseMessaging`)
+      no request goes to `fcmregistrations.googleapis.com` or
+      `fcmtoken.googleapis.com` during the sign-out. On the web build in a
+      fresh profile, where the site has never been asked about
+      notifications, sign in and sign out. Passing: no notification prompt
+      shows, and Login follows at once.
+- [ ] **Push still lets go of the device.** On an account with the streak
+      reminder on by push (iOS asked, Allow), sign out, sign in as a
+      second account that has push off, and wait for the first account's
+      evening streak push time. Passing: no push for the first account
+      reaches the phone.
