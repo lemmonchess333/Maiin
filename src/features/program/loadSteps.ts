@@ -217,8 +217,22 @@ export function equipmentGridFor(
   smallPlates: boolean,
   unit: LiftUnit = "kg"
 ): LoadGrid | null {
+  return gridForEquipment(
+    exerciseId ? getExerciseById(exerciseId)?.equipment : undefined,
+    smallPlates,
+    unit
+  );
+}
+
+/** The grid of a piece of kit by the catalogue's name for it ("Barbell",
+ *  "Dumbbells", …), or null for one with no weights of its own. */
+export function gridForEquipment(
+  equipment: string | undefined,
+  smallPlates: boolean,
+  unit: LiftUnit = "kg"
+): LoadGrid | null {
   const kit = KIT[unit];
-  switch (exerciseId ? getExerciseById(exerciseId)?.equipment : undefined) {
+  switch (equipment) {
     case "Barbell":
       return smallPlates ? kit.smallPlates : kit.plates;
     case "Dumbbells":

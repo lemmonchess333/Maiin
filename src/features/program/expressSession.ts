@@ -176,7 +176,7 @@ export function estimateSessionSeconds(
   exercises: ReadonlyArray<PricedExercise>,
   rest: RestContext = {}
 ): number {
-  const warmups = warmupSetCounts(exercises);
+  const warmups = warmupSetCounts(exercises, rest.loadUnit);
   const restOf = (ex: PricedExercise) =>
     restSecondsFor(
       { ...ex, exerciseId: ex.exerciseId ?? "", reps: ex.reps ?? 8 },

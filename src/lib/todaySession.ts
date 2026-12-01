@@ -383,6 +383,9 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     restContext: {
       fixedRest: profile?.defaultRestSeconds,
       sessionMinutes: programState?.sessionMinutes,
+      ...(programState?.settings?.loadUnit
+        ? { loadUnit: programState.settings.loadUnit }
+        : {}),
     },
     lift: liftToday
       ? todayLift(programState, liftToday)
