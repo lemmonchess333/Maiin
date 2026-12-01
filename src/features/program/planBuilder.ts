@@ -97,7 +97,11 @@ import {
 import { mainRepAnchor } from "./roleTable";
 import { starterWeekFrom } from "./starterWeek";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
-import { regenerateRollingPlan } from "./rollingWeek";
+import {
+  longRunKmOf,
+  regenerateRollingPlan,
+  rollingWeekAtLevel,
+} from "./rollingWeek";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
 import {
@@ -1049,7 +1053,8 @@ function buildRunPlan(
   if (input.runMode === "freeform") {
     // Run24 (3): a plan with no race date. One kept through a change of
     // layout or lifts keeps its week, laid again from today on the new
-    // days; a new one, or a new goal, starts at its first week.
+    // days; a new one starts at its first week, and a new goal at the
+    // runner's level (Eng2 call 1).
     const goal = rollingGoalFor(input);
     if (!goal) return { runDays: [], runPlan: undefined };
     const existing = input.existingState?.runPlan;
@@ -1061,19 +1066,39 @@ function buildRunPlan(
       continuing && existing.rollingWeekKey
         ? existing.rollingWeekKey
         : weekStart;
+    const runner = {
+      tuning: input.runTuning ?? DEFAULT_RUN_TUNING,
+      easyPaceSPerKm: planningEasyPaceSPerKm(input.runFitness),
+      runningBaseline: input.runningBaseline ?? null,
+      runTimeLimits: input.runTimeLimits ?? null,
+      newRunnerUntil: input.newRunnerUntil ?? null,
+      cameThroughStarter: input.cameThroughStarter === true,
+    };
+    // Eng2 call 1: another goal with no race date starts where the plan
+    // left stands, at the week of its own whose long run is the one held
+    // now, not at its opening.
+    const switching =
+      input.preserveHistory &&
+      existing?.mode === "rolling" &&
+      !!existing.rollingGoal &&
+      existing.rollingGoal !== goal;
+    const startWeek = switching
+      ? rollingWeekAtLevel({
+          runner,
+          goal,
+          longKm: longRunKmOf(input.existingState?.runDays ?? []),
+          weekSchedule,
+          weeklyRunDays: input.weeklyRunDays,
+          weekStart,
+          recentLayoff: input.recentLayoff ?? "none",
+        })
+      : 0;
     const { runDays, runPlan } = regenerateRollingPlan({
-      runner: {
-        tuning: input.runTuning ?? DEFAULT_RUN_TUNING,
-        easyPaceSPerKm: planningEasyPaceSPerKm(input.runFitness),
-        runningBaseline: input.runningBaseline ?? null,
-        runTimeLimits: input.runTimeLimits ?? null,
-        newRunnerUntil: input.newRunnerUntil ?? null,
-        cameThroughStarter: input.cameThroughStarter === true,
-      },
+      runner,
       goal,
       runWalk: continuing ? existing.runWalk : undefined,
       planWeek:
-        (continuing ? (existing.currentWeek ?? 0) : 0) +
+        (continuing ? (existing.currentWeek ?? 0) : startWeek) +
         Math.max(0, wholeWeeksBetween(weekKey, weekStart)),
       weekSchedule,
       weeklyRunDays: input.weeklyRunDays,

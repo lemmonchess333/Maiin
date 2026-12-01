@@ -27,6 +27,8 @@ import {
   runTuningFromProfile,
   type RunTuning,
 } from "./runScheduler";
+import { isRollingStepBack } from "./runPlanTiming";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
 /** A plan with no race date (Run24 (3)) at its week `planWeek`, the week
  *  starting `weekKey`. */
@@ -130,6 +132,80 @@ export function rollingWeeksFrom(input: {
     recentRuns: input.recentRuns,
     recentRunsAsOf: input.recentRunsAsOf,
   });
+}
+
+/** How far into a goal's weeks a switch looks for the runner's level: past
+ *  every goal's climb to its horizon. */
+const LEVEL_SEARCH_WEEKS = 30;
+
+/** The longest long run a week holds, in km; 0 when it holds none. */
+export function longRunKmOf(week: readonly ScheduledRunDay[]): number {
+  let longest = 0;
+  for (const day of week) {
+    if (day.type !== "long") continue;
+    const id = day.userOverride || day.templateId;
+    const km = RUN_TEMPLATES.find((t) => t.id === id)?.config?.targetDistanceKm;
+    if (typeof km === "number" && km > longest) longest = km;
+  }
+  return longest;
+}
+
+/**
+ * The week of `goal`'s plan a runner switching to it from another goal
+ * with no race date starts at (Eng2 call 1): the first of its weeks, not a
+ * lighter one, at the longest long run of its own no longer than the one
+ * the plan they leave holds, so the new goal starts where they are, not at
+ * its opening; at its own peak when the run held is past it.
+ * At week 16 every switch went back to the opening: a 12 km long run to
+ * 6 km, about 40% less a week (engine audit, 30 November 2026, running 8).
+ *
+ * Each week is read as the goal plans it, before any hold to the runs done;
+ * the plan built from the week found keeps that hold, which only lowers
+ * it. A runner back from a break, whose plan holds at its opening, starts
+ * there (0), as a runner with no long run to carry does.
+ */
+export function rollingWeekAtLevel(input: {
+  runner: RollingRunner;
+  goal: RollingGoal;
+  /** The long run the plan left holds now, in km. */
+  longKm: number;
+  weekSchedule: ScheduleDay[];
+  weeklyRunDays: number;
+  weekStart: string;
+  recentLayoff: LayoffClass;
+}): number {
+  if (!(input.longKm > 0) || input.recentLayoff === "detrained") return 0;
+  const { runner } = input;
+  let found = 0;
+  let foundKm = 0;
+  for (let week = 0; week <= LEVEL_SEARCH_WEEKS; week++) {
+    if (isRollingStepBack(week)) continue;
+    const [planned = []] = generateRollingPlan({
+      goal: input.goal,
+      weekSchedule: input.weekSchedule,
+      weeklyRunDays: input.weeklyRunDays,
+      currentDate: input.weekStart,
+      weekStart: input.weekStart,
+      planWeek: week,
+      recentLayoff: input.recentLayoff,
+      tuning: runner.tuning,
+      easyPaceSPerKm: runner.easyPaceSPerKm,
+      runningBaseline: runner.runningBaseline,
+      runTimeLimits: runner.runTimeLimits,
+      newRunnerUntil: runner.newRunnerUntil,
+      cameThroughStarter: runner.cameThroughStarter === true,
+      recentRuns: null,
+    });
+    const longKm = longRunKmOf(planned);
+    if (longKm > input.longKm) break;
+    // The first week at each level: a goal whose peak is under the long run
+    // held holds that peak week after week, and its first is where it is.
+    if (longKm > foundKm) {
+      found = week;
+      foundKm = longKm;
+    }
+  }
+  return found;
 }
 
 /**
