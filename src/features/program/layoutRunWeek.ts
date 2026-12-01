@@ -46,10 +46,9 @@ import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
  * A day changed by hand keeps its session while that day still runs
  * (PR-F), and the week's days before today stay as they were (Run19).
  *
- * `reset` is Reset programme's, which says "You start again at Week 1": a
- * race plan starts again at its first week, and no day keeps a change made
- * by hand. A recovery, a race passed and the races done are kept even
- * then, since none of them is a place in the plan.
+ * Reset programme builds the runs here too: it restarts the lifts only,
+ * and the run plan stays where it is, as a starter goal and a plan with no
+ * race date always have (Run24 (3); owner, 1 December 2026).
  */
 export function layoutRunWeek(input: {
   base: Pick<ProgramState, "runDays" | "runPlan"> | null | undefined;
@@ -64,7 +63,6 @@ export function layoutRunWeek(input: {
   recentRuns: readonly DatedRun[] | null;
   /** Pgm6 knobs newer than `profile` (`RefreshRunScheduleOverrides`). */
   tuning?: RunTuning;
-  reset?: boolean;
 }): { runDays: ScheduledRunDay[]; runPlan: RunPlan | undefined } {
   const { base, profile, weekSchedule, today, weekStart } = input;
   const plan = base?.runPlan;
@@ -72,9 +70,8 @@ export function layoutRunWeek(input: {
   // PR-F: the days changed by hand, by weekday. A day the new layout no
   // longer runs on loses its change.
   const changedByHand = new Map<number, string>();
-  if (!input.reset)
-    for (const day of base?.runDays ?? [])
-      if (day.userOverride) changedByHand.set(day.dayIndex, day.userOverride);
+  for (const day of base?.runDays ?? [])
+    if (day.userOverride) changedByHand.set(day.dayIndex, day.userOverride);
 
   let runDays: ScheduledRunDay[];
   let runPlan: RunPlan | undefined;
@@ -104,20 +101,14 @@ export function layoutRunWeek(input: {
       weeklyRunDays: input.weeklyRunDays,
       currentDate: today,
       weekStart,
-      carry: input.reset
-        ? {
-            blockInputs: undefined,
-            shortBase: undefined,
-            completedRaces: plan?.completedRaces,
-          }
-        : {
-            currentWeek: plan?.currentWeek,
-            totalWeeks: plan?.totalWeeks,
-            leadInWeek: plan?.leadInWeek,
-            blockInputs: plan?.blockInputs,
-            shortBase: plan?.shortBase,
-            completedRaces: plan?.completedRaces,
-          },
+      carry: {
+        currentWeek: plan?.currentWeek,
+        totalWeeks: plan?.totalWeeks,
+        leadInWeek: plan?.leadInWeek,
+        blockInputs: plan?.blockInputs,
+        shortBase: plan?.shortBase,
+        completedRaces: plan?.completedRaces,
+      },
     }));
   } else if (raceAwaitsItsEnding(plan, profile, today)) {
     runDays = base?.runDays ?? [];

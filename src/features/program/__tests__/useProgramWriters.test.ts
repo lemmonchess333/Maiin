@@ -1519,9 +1519,7 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     markWrites();
     await act(async () => {
-      await result.current.regenerateProgram(undefined, undefined, {
-        reset: true,
-      });
+      await result.current.regenerateProgram();
     });
     const saved = lastSaved();
     expect(saved.runPlan?.phase).toBe("recovery");
@@ -1543,20 +1541,30 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
     expect(lastSaved().runDays).toEqual([]);
   });
 
-  it("Reset programme starts a race plan again at its first week", async () => {
+  it("Reset programme keeps a race plan at week 10 of 16 while the lifts restart", async () => {
+    // Reset restarts the lifts only, as it does a starter goal and a plan
+    // with no race date (Run24 (3)); the run plan stays where it is.
     seedHalfAtWeekTen();
     const { result } = mountProgram();
     await waitFor(() => expect(result.current.loading).toBe(false));
     markWrites();
     await act(async () => {
-      await result.current.regenerateProgram(undefined, undefined, {
-        reset: true,
-      });
+      await result.current.regenerateProgram();
     });
     const saved = lastSaved();
-    expect(saved.runPlan?.currentWeek).toBe(0);
+    expect(saved.weekNumber).toBe(1);
+    expect(saved.weekHistory).toEqual([]);
+    expect(saved.runPlan?.currentWeek).toBe(9);
+    expect(saved.runPlan?.totalWeeks).toBe(16);
+    expect(saved.runPlan?.blockInputs).toMatchObject({ runsPaceSPerKm: 330 });
     expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
-    expect(saved.runDays!.some((d) => d.userOverride)).toBe(false);
+    expect(saved.runDays!.find((d) => d.type === "long")?.templateId).toBe(
+      "long_16k_hmp"
+    );
+    // A run day changed by hand is the run plan's, and stays.
+    expect(saved.runDays!.find((d) => d.dayIndex === 2)?.userOverride).toBe(
+      "easy_40"
+    );
   });
 
   it("a starter goal and a plan with no race date keep a day changed by hand", async () => {

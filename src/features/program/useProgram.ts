@@ -2445,11 +2445,6 @@ export function useProgram() {
         weekSchedule?: ScheduleDay[];
         weeklyRunDaysTarget?: number;
         profileUpdates?: Partial<UserProfile>;
-        /** Reset programme's own rebuild: a race plan starts again at its
-         *  first week too (`layoutRunWeek`). Every other caller, the
-         *  layout's change of lift days among them, keeps the run plan
-         *  where it is. */
-        reset?: boolean;
       }
     ) => {
       if (!profile) return;
@@ -2482,9 +2477,8 @@ export function useProgram() {
       const build = (base: ProgramState | null): ProgramState => {
         const primaryGoal = base?.primaryGoal ?? profile.primaryGoal;
         // The runs, laid on the new layout as the layout's own save lays
-        // them (`layoutRunWeek`): a change of lift days rebuilds the lifts
-        // and keeps the run plan where it is (H9). Reset programme starts a
-        // race plan again at its first week.
+        // them (`layoutRunWeek`): a change of lift days and Reset programme
+        // rebuild the lifts and keep the run plan where it is (H9).
         let runDays: ScheduledRunDay[] | undefined;
         let runPlan: ProgramState["runPlan"];
         const runs = layoutRunWeek({
@@ -2498,7 +2492,6 @@ export function useProgram() {
           weekStart: localWeekKey(),
           recentLayoff: read.layoff,
           recentRuns: read.runs,
-          reset: overrides?.reset,
         });
         // Free running with no plan has no runs, and `saveProgram` replaces
         // the document, so neither field is written.
