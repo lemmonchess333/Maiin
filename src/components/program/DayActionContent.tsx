@@ -644,9 +644,7 @@ export default function DayActionContent({
                       variant="outline"
                       fullWidth
                       disabled={pending}
-                      leftIcon={
-                        <Check className="size-4 text-success-strong" />
-                      }
+                      leftIcon={<Check className="size-4" />}
                       onClick={() =>
                         void act(async () => {
                           if (!run.runDay?.id) return;
