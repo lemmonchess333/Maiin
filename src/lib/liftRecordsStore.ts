@@ -19,6 +19,7 @@
  */
 import { getDoc, runTransaction, Timestamp } from "firebase/firestore";
 import { db } from "./firebase";
+import { isOldExerciseName } from "./exerciseNames";
 import { liftRecordsRef as recordsRef } from "./liftRecordsCache";
 export {
   markLiftRecordsStale,
@@ -71,7 +72,10 @@ export async function loadLiftRecords(
   uid: string,
   recent?: { workouts: readonly Workout[]; latest: number }
 ): Promise<LiftRecords> {
-  let stored: Partial<LiftRecords> & { invalidated?: boolean } = {};
+  let stored: Partial<LiftRecords> & {
+    invalidated?: boolean;
+    names?: number;
+  } = {};
   try {
     const snap = await getDoc(recordsRef(uid));
     if (snap.exists()) stored = snap.data();
@@ -79,7 +83,9 @@ export async function loadLiftRecords(
     // Rebuilt from history below.
   }
   const revision = stored.revision ?? 0;
-  const stale = stored.invalidated === true;
+  const stale =
+    stored.invalidated === true ||
+    (stored.names !== RECORD_NAMES && holdsOldNames(stored));
   const kept = stale ? {} : stored;
   if (kept.map && kept.sessionCounts && kept.volumeBest) {
     return {
@@ -101,6 +107,22 @@ export async function loadLiftRecords(
     volumeBest: kept.volumeBest ?? buildVolumeBest(history),
     revision,
   };
+}
+
+/**
+ * The names a stored map is kept under. Injury swaps once wrote their own
+ * names for seven catalogue lifts (S5), so a map kept before then can hold
+ * one lift under two names. It is built again once from the history, which
+ * reads the old names as the catalogue's (`savedWorkouts.ts`), and every
+ * commit after says so. The old keys a merge leaves behind are never read
+ * again: no session names a lift by them.
+ */
+const RECORD_NAMES = 1;
+
+function holdsOldNames(stored: Partial<LiftRecords>): boolean {
+  return [stored.map, stored.sessionCounts, stored.volumeBest].some(
+    (byName) => !!byName && Object.keys(byName).some(isOldExerciseName)
+  );
 }
 
 /**
@@ -187,6 +209,7 @@ export async function commitLiftRecords(
         ),
         updatedAt: Timestamp.now(),
         invalidated: false,
+        names: RECORD_NAMES,
         revision: revision + 1,
       },
       { merge: true }

@@ -64,10 +64,11 @@ export type InjuryCategory =
   "knee" | "shoulder" | "lower_back" | "wrist" | "elbow";
 
 export interface SafeSubstitute {
-  /** Exercise id from `src/lib/exercises.ts`. Must resolve to a real entry. */
+  /** Exercise id from `src/lib/exercises.ts`. Must resolve to a real entry.
+   *  Its name is the catalogue's, read where the swap is written (11b): a
+   *  copy here had drifted on seven lifts, and records are kept by name,
+   *  so one lift kept two (engine audit, 30 November 2026, S5). */
   id: string;
-  /** Display name. Cached here to avoid re-indexing EXERCISES at call time. */
-  name: string;
   /** Which injury keywords this substitute is genuinely safe for. */
   safeFor: readonly InjuryCategory[];
   /** Short rationale, shown to the user in the exercise notes. */
@@ -79,11 +80,10 @@ export interface SafeSubstitute {
  */
 function sub(
   id: string,
-  name: string,
   safeFor: InjuryCategory[],
   rationale: string
 ): SafeSubstitute {
-  return { id, name, safeFor, rationale };
+  return { id, safeFor, rationale };
 }
 
 /**
@@ -207,25 +207,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   deadlift: [
     sub(
       "trap-bar-deadlift",
-      "Trap Bar Deadlift",
       ["lower_back"],
       "More upright torso reduces erector-spinae activation"
     ),
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["lower_back", "knee"],
       "Spine supported against bench, loads posterior chain"
     ),
     sub(
       "glute-ham-raise",
-      "Glute-Ham Raise",
       ["lower_back"],
       "Hamstring-focused with minimal spinal load"
     ),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -234,19 +230,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "romanian-deadlift": [
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["lower_back", "knee"],
       "Targets same posterior chain without hinging under load"
     ),
     sub(
       "glute-ham-raise",
-      "Glute-Ham Raise",
       ["lower_back"],
       "Isolated posterior chain, minimal lumbar demand"
     ),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -255,19 +248,12 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "sumo-deadlift": [
     sub(
       "trap-bar-deadlift",
-      "Trap Bar Deadlift",
       ["lower_back"],
       "More upright torso reduces erector-spinae activation"
     ),
-    sub(
-      "hip-thrust",
-      "Hip Thrust",
-      ["lower_back"],
-      "Spine supported, loads posterior chain"
-    ),
+    sub("hip-thrust", ["lower_back"], "Spine supported, loads posterior chain"),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -276,13 +262,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "barbell-row": [
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["lower_back", "knee"],
       "Bench supports the torso, so no load on the lower back"
     ),
     sub(
       "seated-row",
-      "Seated Cable Row",
       ["lower_back", "shoulder"],
       "Seated position, fixed torso angle"
     ),
@@ -291,13 +275,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "pendlay-row": [
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["lower_back"],
       "Bench supports torso, eliminates hinge"
     ),
     sub(
       "seated-row",
-      "Seated Cable Row",
       ["lower_back", "shoulder"],
       "Fixed seated position, no bent-over work"
     ),
@@ -306,13 +288,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "meadows-row": [
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["lower_back"],
       "Removes the asymmetric bent-over load"
     ),
     sub(
       "seated-row",
-      "Seated Cable Row",
       ["lower_back"],
       "Seated position preserves row pattern safely"
     ),
@@ -321,13 +301,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "t-bar-row": [
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["lower_back"],
       "Removes free-standing torso load"
     ),
     sub(
       "seated-row",
-      "Seated Cable Row",
       ["lower_back"],
       "Seated alternative keeps the pulling pattern"
     ),
@@ -337,16 +315,10 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "db-row": [
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["lower_back"],
       "Bench supports torso, same muscle targets"
     ),
-    sub(
-      "seated-row",
-      "Seated Cable Row",
-      ["lower_back"],
-      "Seated row pattern, no hinging"
-    ),
+    sub("seated-row", ["lower_back"], "Seated row pattern, no hinging"),
   ],
 
   // Dumbbell RDL — same hinge issue, separate id so the table has a
@@ -354,19 +326,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "db-rdl": [
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["lower_back", "knee"],
       "Glute-hamstring focus with spine supported"
     ),
     sub(
       "glute-ham-raise",
-      "Glute-Ham Raise",
       ["lower_back"],
       "Hamstring isolation, minimal lumbar demand"
     ),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -379,19 +348,12 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "superman-hold": [
     sub(
       "dead-bug",
-      "Dead Bug",
       ["lower_back"],
       "Neutral-spine core stability, zero extension load"
     ),
-    sub(
-      "plank",
-      "Plank",
-      ["lower_back"],
-      "Isometric anti-extension, spine-safe"
-    ),
+    sub("plank", ["lower_back"], "Isometric anti-extension, spine-safe"),
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["lower_back", "knee"],
       "Glute focus without spinal extension"
     ),
@@ -405,25 +367,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   crunches: [
     sub(
       "dead-bug",
-      "Dead Bug",
       ["lower_back", "knee", "shoulder", "wrist", "elbow"],
       "Trains the abs while the spine stays still"
     ),
     sub(
       "pallof-press",
-      "Pallof Press",
       ["lower_back", "knee"],
       "Resists rotation with the spine held still"
     ),
     sub(
       "side-plank",
-      "Side Plank",
       ["lower_back", "knee"],
       "A held side bridge, no bending of the spine"
     ),
     sub(
       "plank",
-      "Plank",
       ["lower_back", "knee"],
       "A held brace, no bending of the spine"
     ),
@@ -432,19 +390,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "cable-crunch": [
     sub(
       "pallof-press",
-      "Pallof Press",
       ["lower_back", "knee"],
       "The same cable, resisting rotation with the spine held still"
     ),
     sub(
       "dead-bug",
-      "Dead Bug",
       ["lower_back", "knee", "shoulder", "wrist", "elbow"],
       "Trains the abs while the spine stays still"
     ),
     sub(
       "plank",
-      "Plank",
       ["lower_back", "knee"],
       "A held brace, no bending of the spine"
     ),
@@ -453,19 +408,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "decline-sit-up": [
     sub(
       "dead-bug",
-      "Dead Bug",
       ["lower_back", "knee", "shoulder", "wrist", "elbow"],
       "Trains the abs while the spine stays still"
     ),
     sub(
       "pallof-press",
-      "Pallof Press",
       ["lower_back", "knee"],
       "Resists rotation with the spine held still"
     ),
     sub(
       "plank",
-      "Plank",
       ["lower_back", "knee"],
       "A held brace, no bending of the spine"
     ),
@@ -474,19 +426,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "leg-raise": [
     sub(
       "dead-bug",
-      "Dead Bug",
       ["lower_back", "knee", "shoulder", "wrist", "elbow"],
       "Lowers the legs with the lower back held down"
     ),
     sub(
       "pallof-press",
-      "Pallof Press",
       ["lower_back", "knee"],
       "Resists rotation with the spine held still"
     ),
     sub(
       "plank",
-      "Plank",
       ["lower_back", "knee"],
       "A held brace, no bending of the spine"
     ),
@@ -499,31 +448,26 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   squat: [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee", "lower_back"],
       "Unilateral loading, less compressive shear at the knee"
     ),
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["knee", "lower_back"],
       "Glute-focused, off-loads the knee joint entirely"
     ),
     sub(
       "goblet-squat",
-      "Goblet Squat",
       ["knee"],
       "Lighter load, allows ROM control to pain-free depth"
     ),
     sub(
       "barbell-step-ups",
-      "Step-Up",
       ["knee"],
       "Controlled unilateral, start low height"
     ),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -532,25 +476,13 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "hack-squat": [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "Unilateral loading, less knee compression"
     ),
-    sub(
-      "hip-thrust",
-      "Hip Thrust",
-      ["knee"],
-      "Off-loads the knee joint entirely"
-    ),
-    sub(
-      "barbell-step-ups",
-      "Step-Up",
-      ["knee"],
-      "Controlled unilateral alternative"
-    ),
+    sub("hip-thrust", ["knee"], "Off-loads the knee joint entirely"),
+    sub("barbell-step-ups", ["knee"], "Controlled unilateral alternative"),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -559,61 +491,44 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "leg-press": [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "One leg at a time, easier on the knee than the leg press"
     ),
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["knee", "lower_back"],
       "Glute-focused, off-loads the knee"
     ),
     sub(
       "barbell-step-ups",
-      "Step-Up",
       ["knee"],
       "Unilateral, start low, minimal knee shear"
     ),
     sub(
       "nordic-hamstring-curl",
-      "Nordic Hamstring Curl",
       ["knee"],
       "Posterior-chain focus, eccentric hamstring work"
     ),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
   ],
 
   "smith-machine-squat": [
-    sub(
-      "hip-thrust",
-      "Hip Thrust",
-      ["knee"],
-      "Off-loads the knee joint entirely"
-    ),
-    sub(
-      "bulgarian-split",
-      "Bulgarian Split Squat",
-      ["knee"],
-      "Unilateral loading reduces knee shear"
-    ),
+    sub("hip-thrust", ["knee"], "Off-loads the knee joint entirely"),
+    sub("bulgarian-split", ["knee"], "Unilateral loading reduces knee shear"),
   ],
 
   "pistol-squat": [
     sub(
       "barbell-step-ups",
-      "Step-Up",
       ["knee"],
       "Controlled unilateral pattern, less depth"
     ),
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "Unilateral, rear-foot-elevated, controllable depth"
     ),
@@ -622,46 +537,31 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "sissy-squat": [
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["knee"],
       "Off-loads the knee, where the sissy squat loads it most"
     ),
-    sub(
-      "bulgarian-split",
-      "Bulgarian Split Squat",
-      ["knee"],
-      "Unilateral knee-friendly pattern"
-    ),
+    sub("bulgarian-split", ["knee"], "Unilateral knee-friendly pattern"),
   ],
 
   "leg-extension": [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "Compound unilateral replaces open-chain knee isolation"
     ),
-    sub(
-      "hip-thrust",
-      "Hip Thrust",
-      ["knee"],
-      "Posterior-chain focus, minimal knee stress"
-    ),
+    sub("hip-thrust", ["knee"], "Posterior-chain focus, minimal knee stress"),
     sub(
       "barbell-step-ups",
-      "Step-Up",
       ["knee"],
       "Unilateral, start low height, lower knee shear"
     ),
     sub(
       "goblet-squat",
-      "Goblet Squat",
       ["knee"],
       "Closed-chain pattern with controllable depth"
     ),
     sub(
       "nordic-hamstring-curl",
-      "Nordic Hamstring Curl",
       ["knee"],
       "Posterior-chain alternative, spares the knee"
     ),
@@ -670,29 +570,25 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   lunges: [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "Rear foot stable, with less knee shear than a forward lunge"
     ),
     sub(
       "barbell-step-ups",
-      "Step-Up",
       ["knee"],
       "Vertical movement path, lower knee stress"
     ),
-    sub("hip-thrust", "Hip Thrust", ["knee"], "Off-loads the knee"),
+    sub("hip-thrust", ["knee"], "Off-loads the knee"),
   ],
 
   "walking-dumbbell-lunges": [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "Static rear-foot position removes walking-lunge impact"
     ),
     sub(
       "barbell-step-ups",
-      "Step-Up",
       ["knee"],
       "Controlled unilateral with lower knee shear"
     ),
@@ -701,31 +597,19 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "bodyweight-lunge": [
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee"],
       "Static rear-foot position removes forward-lunge knee shear"
     ),
-    sub(
-      "barbell-step-ups",
-      "Step-Up",
-      ["knee"],
-      "Lower-impact unilateral alternative"
-    ),
+    sub("barbell-step-ups", ["knee"], "Lower-impact unilateral alternative"),
   ],
 
   // Bodyweight and goblet patterns — only swap if the user's knee
   // condition is flagged. For most "knee" labels these are already
   // safe, but we provide lighter alternatives for worst-case use.
   "zercher-squat": [
-    sub(
-      "goblet-squat",
-      "Goblet Squat",
-      ["knee"],
-      "Lighter front-loaded alternative"
-    ),
+    sub("goblet-squat", ["knee"], "Lighter front-loaded alternative"),
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee", "lower_back"],
       "Unilateral knee-friendly pattern"
     ),
@@ -738,31 +622,26 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "overhead-press": [
     sub(
       "landmine-press",
-      "Landmine Press",
       ["shoulder", "wrist"],
       "Angled path removes impingement arc and reduces wrist extension"
     ),
     sub(
       "db-shoulder-press",
-      "Seated DB Press",
       ["wrist", "lower_back"],
       "Neutral grip keeps the wrist aligned with the forearm"
     ),
     sub(
       "shoulder-press-machine",
-      "Shoulder Press Machine",
       ["shoulder", "wrist", "elbow", "lower_back"],
       "A fixed path and shorter range spare the stabilisers, wrist and elbow"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist", "lower_back"],
       "Neutral-grip press below the overhead arc, with dumbbells a home gym has"
     ),
     sub(
       "push-ups",
-      "Push-Ups",
       ["shoulder"],
       "Pressing below the overhead arc, with the shoulder blades free to move"
     ),
@@ -771,31 +650,22 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "smith-shoulder-press": [
     sub(
       "landmine-press",
-      "Landmine Press",
       ["shoulder", "wrist"],
       "Angled path, shoulder and wrist friendly"
     ),
-    sub(
-      "db-shoulder-press",
-      "Seated DB Press",
-      ["wrist"],
-      "Neutral-grip alternative"
-    ),
+    sub("db-shoulder-press", ["wrist"], "Neutral-grip alternative"),
     sub(
       "shoulder-press-machine",
-      "Shoulder Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane with limited elbow ROM"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist", "lower_back"],
       "Neutral-grip press below the overhead arc, with dumbbells a home gym has"
     ),
     sub(
       "push-ups",
-      "Push-Ups",
       ["shoulder"],
       "Pressing below the overhead arc, with the shoulder blades free to move"
     ),
@@ -804,25 +674,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "arnold-press": [
     sub(
       "landmine-press",
-      "Landmine Press",
       ["shoulder", "wrist"],
       "Angled path, shoulder and wrist friendly"
     ),
     sub(
       "shoulder-press-machine",
-      "Shoulder Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Machine-controlled, reduced stabiliser and joint load"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist", "lower_back"],
       "Neutral-grip press below the overhead arc, with dumbbells a home gym has"
     ),
     sub(
       "push-ups",
-      "Push-Ups",
       ["shoulder"],
       "Pressing below the overhead arc, with the shoulder blades free to move"
     ),
@@ -835,25 +701,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "db-shoulder-press": [
     sub(
       "landmine-press",
-      "Landmine Press",
       ["shoulder", "wrist"],
       "Angled path removes impingement arc and reduces wrist extension"
     ),
     sub(
       "shoulder-press-machine",
-      "Shoulder Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane, limited elbow ROM"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist", "lower_back"],
       "Inclined pressing preserves the pattern with friendlier wrist loading"
     ),
     sub(
       "push-ups",
-      "Push-Ups",
       ["shoulder"],
       "Pressing below the overhead arc, with the shoulder blades free to move"
     ),
@@ -865,31 +727,22 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "pike-push-up": [
     sub(
       "landmine-press",
-      "Landmine Press",
       ["shoulder", "wrist"],
       "Angled path eliminates overhead impingement and wrist extension"
     ),
     sub(
       "shoulder-press-machine",
-      "Shoulder Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Machine-controlled plane, limited ROM"
     ),
-    sub(
-      "db-shoulder-press",
-      "Seated DB Press",
-      ["wrist"],
-      "Neutral-grip seated alternative"
-    ),
+    sub("db-shoulder-press", ["wrist"], "Neutral-grip seated alternative"),
     sub(
       "push-ups",
-      "Push-Ups",
       ["shoulder"],
       "Horizontal press pattern avoids overhead impingement (still wrist-loaded)"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist", "lower_back"],
       "Neutral-grip press below the overhead arc, with dumbbells a home gym has"
     ),
@@ -898,25 +751,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "bench-press": [
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane, neutral grip option, limited ROM spares every upper-body joint"
     ),
     sub(
       "db-bench",
-      "Dumbbell Bench Press",
       ["wrist", "elbow"],
       "Neutral-grip DB spares wrist and elbow from barbell supinated load"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist"],
       "Neutral-grip DB spares the wrist and stabilises the shoulder"
     ),
     sub(
       "barbell-floor-press",
-      "Floor Press",
       ["shoulder"],
       "Shorter range, with no stretch at the bottom to irritate the shoulder"
     ),
@@ -925,13 +774,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "incline-bench": [
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist"],
       "Neutral-grip variant, friendlier on the shoulder and wrist"
     ),
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Machine-controlled plane and limited ROM"
     ),
@@ -940,13 +787,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "decline-bench": [
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist"],
       "Neutral-grip variant with controlled ROM"
     ),
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane and joint-sparing ROM"
     ),
@@ -957,25 +802,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   dips: [
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane, limited ROM, neutral wrist option"
     ),
     sub(
       "db-bench",
-      "Dumbbell Bench Press",
       ["shoulder", "wrist", "elbow"],
       "Neutral-grip DB removes the deep dip stretch across every joint"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist"],
       "Neutral grip, stable shoulder, wrist-friendly"
     ),
     sub(
       "close-grip-bench",
-      "Close-Grip Bench Press",
       [],
       "Removes the deep bottom-position shoulder stretch"
     ),
@@ -984,40 +825,26 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "weighted-chest-dip": [
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane with limited joint ROM"
     ),
     sub(
       "db-bench",
-      "Dumbbell Bench Press",
       ["shoulder", "wrist", "elbow"],
       "Neutral-grip DB press removes the deep stretch and shares the load across joints"
     ),
-    sub(
-      "incline-db-press",
-      "Incline DB Press",
-      ["shoulder", "wrist"],
-      "Neutral-grip variant"
-    ),
-    sub(
-      "close-grip-bench",
-      "Close-Grip Bench Press",
-      [],
-      "Removes bottom-position shoulder stretch"
-    ),
+    sub("incline-db-press", ["shoulder", "wrist"], "Neutral-grip variant"),
+    sub("close-grip-bench", [], "Removes bottom-position shoulder stretch"),
   ],
 
   "barbell-upright-row": [
     sub(
       "face-pulls",
-      "Face Pulls",
       ["shoulder", "elbow", "wrist"],
       "Light load, external rotation, neutral-grip rope"
     ),
     sub(
       "lateral-raise",
-      "Lateral Raise",
       ["shoulder", "elbow"],
       "Lower-ROM alternative without impingement or heavy elbow load"
     ),
@@ -1029,31 +856,26 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "pull-ups": [
     sub(
       "lat-pulldown",
-      "Lat Pulldown",
       ["shoulder", "elbow"],
       "Neutral / wide-grip options, controlled ROM spares the elbow"
     ),
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["shoulder", "lower_back", "elbow"],
       "Horizontal pulling with chest support removes overhead and elbow stress"
     ),
     sub(
       "chin-ups",
-      "Chin-Ups",
       ["shoulder"],
       "Supinated grip externally rotates the shoulder into a friendlier position (still elbow-loaded)"
     ),
     sub(
       "inverted-row",
-      "Inverted Row",
       ["shoulder", "elbow"],
       "Bodyweight row with a neutral grip: no overhead pull and less strain at the elbow"
     ),
     sub(
       "db-row",
-      "Dumbbell Row",
       ["shoulder", "elbow"],
       "Supported one-arm row with a neutral grip"
     ),
@@ -1065,31 +887,26 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "chin-ups": [
     sub(
       "lat-pulldown",
-      "Lat Pulldown",
       ["elbow", "shoulder"],
       "Controlled cable load, neutral grip option"
     ),
     sub(
       "chest-supported-db-row",
-      "Chest-Supported DB Row",
       ["elbow", "shoulder", "lower_back"],
       "Horizontal pulling removes the elbow-heavy vertical stress"
     ),
     sub(
       "seated-row",
-      "Seated Cable Row",
       ["elbow", "shoulder", "lower_back"],
       "Seated cable variant with controlled tension"
     ),
     sub(
       "inverted-row",
-      "Inverted Row",
       ["shoulder", "elbow"],
       "Bodyweight row with a neutral grip: no overhead pull and less strain at the elbow"
     ),
     sub(
       "db-row",
-      "Dumbbell Row",
       ["shoulder", "elbow"],
       "Supported one-arm row with a neutral grip"
     ),
@@ -1100,31 +917,26 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "barbell-curl": [
     sub(
       "hammer-curl",
-      "Hammer Curl",
       ["wrist", "elbow"],
       "Neutral grip reduces wrist extension and elbow pronation stress"
     ),
     sub(
       "cable-curl",
-      "Cable Curl",
       ["wrist", "elbow"],
       "Cable smooths the strength curve and spares end-range elbow stress"
     ),
     sub(
       "incline-db-curl",
-      "Incline DB Curl",
       ["wrist"],
       "Neutral-to-supinated DB path is wrist-friendlier than barbell"
     ),
     sub(
       "ez-bar-curl",
-      "EZ Bar Curl",
       ["wrist"],
       "Angled grip reduces wrist stress (still loaded elbow flexion)"
     ),
     sub(
       "cross-body-hammer-curl",
-      "Cross-Body Hammer Curl",
       ["elbow", "wrist"],
       "Neutral grip across the body spares the inside of the elbow"
     ),
@@ -1134,19 +946,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "close-grip-bench": [
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane and limited ROM spare the elbow"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist"],
       "Neutral-grip dumbbell press, easier on the wrist than a barbell"
     ),
     sub(
       "rope-tricep-pushdown",
-      "Rope Tricep Pushdown",
       ["wrist", "elbow"],
       "Cable isolates triceps with elbow- and wrist-friendly neutral rope"
     ),
@@ -1156,19 +965,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "skull-crushers": [
     sub(
       "rope-tricep-pushdown",
-      "Rope Tricep Pushdown",
       ["wrist", "elbow"],
       "Cable + rope keeps wrist neutral and elbow tension smoother"
     ),
     sub(
       "overhead-cable-tricep-extension",
-      "Overhead Cable Tricep Extension",
       ["elbow"],
       "Cable variant smooths loading; uses rope (neutral grip)"
     ),
     sub(
       "tricep-kickback",
-      "Tricep Kickback",
       ["wrist", "elbow"],
       "Light load, neutral grip, controllable ROM"
     ),
@@ -1179,13 +985,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "overhead-extension": [
     sub(
       "rope-tricep-pushdown",
-      "Rope Tricep Pushdown",
       ["elbow", "wrist"],
       "Cable isolates triceps with neutral-grip rope"
     ),
     sub(
       "tricep-kickback",
-      "Tricep Kickback",
       ["elbow", "wrist"],
       "Light load, easier on the elbow and wrist"
     ),
@@ -1195,13 +999,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "push-ups": [
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Removes the wrist-extended bodyweight pattern entirely"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist"],
       "Neutral-grip dumbbell press, with the wrist in line with the forearm"
     ),
@@ -1211,13 +1013,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "diamond-push-ups": [
     sub(
       "chest-press-machine",
-      "Chest Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Removes the narrow-grip wrist extension AND elbow lockout"
     ),
     sub(
       "rope-tricep-pushdown",
-      "Rope Tricep Pushdown",
       ["wrist", "elbow"],
       "Cable isolates triceps with a wrist-neutral grip"
     ),
@@ -1228,31 +1028,22 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "front-squat": [
     sub(
       "goblet-squat",
-      "Goblet Squat",
       ["knee", "wrist"],
       "Held at the chest with no rack position, so lighter and easier on the wrist"
     ),
     sub(
       "bulgarian-split",
-      "Bulgarian Split Squat",
       ["knee", "lower_back", "wrist"],
       "No front-rack requirement, unilateral knee-friendly"
     ),
     sub(
       "hip-thrust",
-      "Hip Thrust",
       ["knee", "wrist"],
       "Off-loads the knee, bar across hips not in the rack"
     ),
-    sub(
-      "hack-squat",
-      "Hack Squat",
-      ["wrist"],
-      "No rack position, shoulder-pad loading"
-    ),
+    sub("hack-squat", ["wrist"], "No rack position, shoulder-pad loading"),
     sub(
       "glute-bridge",
-      "Glute Bridge",
       ["knee", "lower_back"],
       "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
@@ -1264,13 +1055,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "tricep-dips": [
     sub(
       "rope-tricep-pushdown",
-      "Rope Tricep Pushdown",
       ["shoulder", "elbow", "wrist"],
       "Arms at the sides and a smooth cable load through the elbow"
     ),
     sub(
       "tricep-kickback",
-      "Tricep Kickback",
       ["shoulder", "elbow", "wrist"],
       "Light dumbbell triceps work with the shoulder at rest"
     ),
@@ -1281,19 +1070,16 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "db-curl": [
     sub(
       "hammer-curl",
-      "Hammer Curl",
       ["elbow", "wrist"],
       "Neutral grip takes the strain off the inside of the elbow"
     ),
     sub(
       "cable-curl",
-      "Cable Curl",
       ["elbow", "wrist"],
       "Smooth cable load through the elbow's painful arc"
     ),
     sub(
       "cross-body-hammer-curl",
-      "Cross-Body Hammer Curl",
       ["elbow", "wrist"],
       "Neutral grip across the body spares the inside of the elbow"
     ),
@@ -1302,25 +1088,21 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "handstand-push-ups": [
     sub(
       "landmine-press",
-      "Landmine Press",
       ["shoulder", "wrist"],
       "Angled path removes the impingement arc"
     ),
     sub(
       "shoulder-press-machine",
-      "Shoulder Press Machine",
       ["shoulder", "wrist", "elbow"],
       "Controlled plane and limited range"
     ),
     sub(
       "incline-db-press",
-      "Incline DB Press",
       ["shoulder", "wrist", "lower_back"],
       "Neutral-grip press below the overhead arc, with dumbbells a home gym has"
     ),
     sub(
       "push-ups",
-      "Push-Ups",
       ["shoulder"],
       "Pressing below the overhead arc, with the shoulder blades free to move"
     ),
