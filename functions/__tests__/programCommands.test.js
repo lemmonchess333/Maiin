@@ -1734,6 +1734,26 @@ describe("skipRecoveryEarly (P6 — the atomicity fix)", () => {
     expect(state.runPlan.raceGoal).toEqual(RACE);
   });
 
+  it("a goal with no race date waiting on the recovery keeps its plan (Eng3 call 3)", () => {
+    const waiting = recoveringState({
+      mode: "rolling",
+      rollingGoal: "build_10k",
+      currentWeek: 0,
+      rollingWeekKey: "2026-03-23",
+      recoveryRace: RACE,
+    });
+    const { state, effects } = apply(CMD_SRE, waiting, {});
+    expect(state.runPlan).toEqual({
+      mode: "rolling",
+      rollingGoal: "build_10k",
+      currentWeek: 0,
+      rollingWeekKey: "2026-03-23",
+      recoveryRace: RACE,
+    });
+    expect(state.runDays).toEqual(waiting.runDays);
+    expect(effects.profile.runMode).toBe("freeform");
+  });
+
   it("the exit is decided from SERVER state, not from anything the client sent", () => {
     // Same command, same programState, two different profiles — two different
     // outcomes. The command carries no payload at all, so a client that still

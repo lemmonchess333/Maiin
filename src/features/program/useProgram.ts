@@ -2727,6 +2727,15 @@ export function useProgram() {
     const outcome = await runProgramCommand(
       { kind: "skipRecoveryEarly", commandId: generateInstanceId() },
       (state) => {
+        // Eng3 call 3 (L1): a goal with no race date waiting on the
+        // recovery keeps its plan, and starts at its opening the Monday
+        // after, as the server's reducer does.
+        if (state.runPlan?.mode === "rolling") {
+          const nextRunPlan = { ...state.runPlan };
+          delete nextRunPlan.phase;
+          delete nextRunPlan.recoveryEndDate;
+          return { ...state, runPlan: nextRunPlan };
+        }
         if (exit.runMode === "freeform") {
           const next = { ...state, runDays: [] };
           delete next.runPlan;

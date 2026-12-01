@@ -17,6 +17,11 @@ import type {
 } from "./programTypes";
 import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { regenerateRollingPlan, rollingRunnerOf } from "./rollingWeek";
+import {
+  recoveryHoldsWeek,
+  recoveryRaceOf,
+  waitsOnRecovery,
+} from "./rollingAfterRecovery";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import { starterWeekFrom } from "./starterWeek";
 import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
@@ -76,12 +81,17 @@ export function layoutRunWeek(input: {
   let runDays: ScheduledRunDay[];
   let runPlan: RunPlan | undefined;
   const rollingGoal = rollingGoalOf(base, profile);
-  if (plan && isInRecoveryOn(plan, today)) {
+  // Eng3 call 3 (L1): so is a week a goal with no race date waits on its
+  // recovery for, the days after it ends included.
+  if (
+    plan &&
+    (isInRecoveryOn(plan, today) || recoveryHoldsWeek(plan, weekStart))
+  ) {
     runDays = scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, plan),
-      race: plan.raceGoal,
+      race: recoveryRaceOf(plan),
     });
     runPlan = withRecoveryWeekKey(plan, runDays, weekStart);
   } else if (
@@ -129,9 +139,11 @@ export function layoutRunWeek(input: {
       runner: rollingRunnerOf(profile, input.tuning),
       goal: rollingGoal,
       runWalk: plan?.runWalk,
-      planWeek:
-        (plan?.currentWeek ?? 0) +
-        Math.max(0, wholeWeeksBetween(from, weekStart)),
+      // One that waited on a recovery starts at its opening.
+      planWeek: waitsOnRecovery(plan)
+        ? 0
+        : (plan?.currentWeek ?? 0) +
+          Math.max(0, wholeWeeksBetween(from, weekStart)),
       weekSchedule,
       weeklyRunDays: input.weeklyRunDays,
       currentDate: today,

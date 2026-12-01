@@ -103,6 +103,13 @@ import {
   regenerateRollingPlan,
   rollingWeekAtLevel,
 } from "./rollingWeek";
+import {
+  recoveryHoldsWeek,
+  recoveryWeekKeyOf,
+  rollingPlanAfterRecovery,
+  waitsOnRecovery,
+} from "./rollingAfterRecovery";
+import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
 import {
@@ -1078,6 +1085,26 @@ function buildRunPlan(
     const goal = rollingGoalFor(input);
     if (!goal) return { runDays: [], runPlan: undefined };
     const existing = input.existingState?.runPlan;
+    // Eng3 call 3 (L1): chosen while a race's recovery runs, the goal waits
+    // for it. The recovery's runs stay as they are, and the goal starts the
+    // Monday after it ends, at its opening (`rollingAfterRecovery.ts`). A
+    // save during the wait keeps it waiting.
+    if (
+      input.preserveHistory &&
+      existing &&
+      (isInRecoveryOn(existing, input.currentDate) ||
+        recoveryHoldsWeek(existing, weekStart))
+    )
+      return {
+        runDays: input.existingState?.runDays ?? [],
+        runPlan: rollingPlanAfterRecovery(
+          goal,
+          existing,
+          recoveryWeekKeyOf(existing, input.existingState?.runDays) ?? weekStart
+        ),
+      };
+    // A goal that waited, once the recovery is over: its opening.
+    const waited = input.preserveHistory && waitsOnRecovery(existing);
     const continuing =
       input.preserveHistory &&
       existing?.mode === "rolling" &&
@@ -1117,9 +1144,10 @@ function buildRunPlan(
       runner,
       goal,
       runWalk: continuing ? existing.runWalk : undefined,
-      planWeek:
-        (continuing ? (existing.currentWeek ?? 0) : startWeek) +
-        Math.max(0, wholeWeeksBetween(weekKey, weekStart)),
+      planWeek: waited
+        ? 0
+        : (continuing ? (existing.currentWeek ?? 0) : startWeek) +
+          Math.max(0, wholeWeeksBetween(weekKey, weekStart)),
       weekSchedule,
       weeklyRunDays: input.weeklyRunDays,
       currentDate: input.currentDate,

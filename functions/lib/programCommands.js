@@ -1303,6 +1303,19 @@ function skipRecoveryEarly(state, profile, command) {
   const completedRaceGoal = runPlan.raceGoal || currentRaceGoal || null;
   const exit = resolveRecoveryExit({ currentRaceGoal, completedRaceGoal });
 
+  // Eng3 call 3 (L1): a goal with no race date chosen during the recovery
+  // waits on it, and keeps its plan when it ends early. Only the recovery's
+  // window goes; the goal starts at its opening the Monday after
+  // (`recoveryRace` marks it not begun, `rollingAfterRecovery.ts`).
+  if (runPlan.mode === "rolling") {
+    const {
+      phase: _waitedPhase,
+      recoveryEndDate: _waitedEnd,
+      ...waitingPlan
+    } = runPlan;
+    return { state: { ...state, runPlan: waitingPlan }, profile: exit };
+  }
+
   if (exit.runMode === "freeform") {
     // The race is done and no successor exists. Drop the plan wholesale —
     // `runPlan` is DELETED rather than set undefined (Firestore rejects
