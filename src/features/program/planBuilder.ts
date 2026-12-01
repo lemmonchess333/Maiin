@@ -1447,9 +1447,10 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
  * and its later workouts were dropped before a training day came round.
  * Monday to Wednesday still leaves most of a week.
  *
- * Rebuilding an existing plan (a settings save) keeps an anchor that is
+ * Rebuilding an existing plan (a settings save) keeps its anchor: one
  * already ahead, as that long first week and the manual "next week" both
- * write one, instead of pulling it back to this week.
+ * write one, instead of pulling it back to this week, and one behind, for
+ * the rollover to move on (K2).
  */
 export function firstLiftWeekKey(input: {
   currentDate: string;
@@ -1459,8 +1460,13 @@ export function firstLiftWeekKey(input: {
   const today = parseLocalDate(input.currentDate);
   const thisWeek = localWeekKey(today);
   if (input.preserveHistory && input.existingState) {
-    const kept = input.existingState.liftWeekKey;
-    return kept && kept > thisWeek ? kept : thisWeek;
+    // An anchor behind the calendar is kept too: the plan has not rolled
+    // yet (a session still on the phone holds it), and the rollover moves
+    // it on from its own week, putting that week's lifts in its history.
+    // Stamped with this week, a save in those hours made last week's done
+    // lifts this week's and held the week's number, so every lighter week
+    // after it came a week late (engine audit, 30 November 2026, K2).
+    return input.existingState.liftWeekKey ?? thisWeek;
   }
   return firstFullWeekKey(input.currentDate);
 }

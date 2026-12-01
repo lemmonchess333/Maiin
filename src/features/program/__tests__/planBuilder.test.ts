@@ -1403,7 +1403,7 @@ describe("firstLiftWeekKey — the week a fresh plan's rollover counts from", ()
     }
   });
 
-  it("keeps an anchor already ahead through a settings save, and only that", () => {
+  it("keeps the anchor a settings save finds, ahead or behind", () => {
     const save = (liftWeekKey: string) =>
       firstLiftWeekKey({
         currentDate: "2026-10-03",
@@ -1412,7 +1412,11 @@ describe("firstLiftWeekKey — the week a fresh plan's rollover counts from", ()
       });
     expect(save("2026-10-05")).toBe("2026-10-05");
     expect(save("2026-09-28")).toBe("2026-09-28");
-    expect(save("2026-09-21")).toBe("2026-09-28");
+    // Behind: the plan has not rolled yet (a session still on the phone
+    // holds the rollover), and the rollover moves it on from its own week.
+    // Stamped with this week, last week's done lifts became this week's
+    // (engine audit, 30 November 2026, K2).
+    expect(save("2026-09-21")).toBe("2026-09-21");
   });
 });
 
