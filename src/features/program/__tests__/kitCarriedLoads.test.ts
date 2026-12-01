@@ -176,6 +176,38 @@ describe("an lb lifter's added lift (S6)", () => {
   });
 });
 
+/* Audit H18 (1 December 2026): the load context carries the lifter's unit
+   only with a body weight known, and Add read last time's weight on kg
+   steps without one: an lb lifter's bench last done 135 lb x 5 came in at
+   60 kg, 132.3 lb, off their bar. */
+describe("an lb lifter's added lift with no body weight known", () => {
+  const last = sets("bench-press", lbToKg(135), 5);
+  const reps = 6;
+
+  it("lands on the lb kit, added in a session", () => {
+    const added = exerciseAddedToday("bench-press", {
+      instanceId: "x",
+      goal: "general",
+      experience: "intermediate",
+      unit: "lbs",
+      lastSets: last,
+    });
+    expect(onKit("bench-press", added.weight, "lbs"), `${added.weight}`).toBe(
+      true
+    );
+    expect(added.weight).toBeLessThanOrEqual(lbToKg(135) + 1e-9);
+  });
+
+  it("lands on the lb kit, added on Train", () => {
+    const weight = addedLiftWeight("bench-press", {
+      lastSets: last,
+      reps,
+      unit: "lbs",
+    });
+    expect(onKit("bench-press", weight, "lbs"), `${weight}`).toBe(true);
+  });
+});
+
 describe("a barbell carried from its last session (S8)", () => {
   it("stays on the bar at more reps", () => {
     expect(

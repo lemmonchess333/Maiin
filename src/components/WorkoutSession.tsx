@@ -2080,6 +2080,8 @@ export default function WorkoutSession({
           lastWeight: (last && followedWeight(last)) ?? undefined,
           ...(last ? { lastSets: last } : {}),
           loadContext: loadContextFrom(profile),
+          unit: liftUnit,
+          smallPlates,
         });
     setPrescription((current) => ({
       ...current,

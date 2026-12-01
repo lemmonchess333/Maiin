@@ -2963,6 +2963,10 @@ export function useProgram() {
         addedLiftWeight(exerciseId, {
           ...(lastSets ? { lastSets } : {}),
           ...(ctx ? { loadContext: ctx } : {}),
+          // The kit the reducer's role move rounds to (Lift18).
+          ...(programState.settings?.loadUnit
+            ? { unit: programState.settings.loadUnit }
+            : {}),
           reps: addedLiftReps(
             exerciseId,
             programState.workouts,

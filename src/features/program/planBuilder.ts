@@ -496,6 +496,7 @@ type LiftProgramInput = Pick<
   | "preserveHistory"
   | "rebuildLiftDays"
   | "loadUnit"
+  | "smallPlates"
   | "lastSets"
 >;
 
@@ -666,7 +667,8 @@ function buildLiftProgram(
     input.primaryGoal,
     toExperience(input.experience),
     input.existingState?.settings?.loadUnit ?? input.loadUnit,
-    input.injuries
+    input.injuries,
+    (input.existingState?.settings?.smallPlates ?? input.smallPlates) === true
   );
   // A plan being built carries no kit swap's note: it names a lift the
   // person was never given. A swap in the plan they have keeps its note.
