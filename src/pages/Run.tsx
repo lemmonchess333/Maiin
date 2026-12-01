@@ -210,6 +210,7 @@ import {
   heatLine,
   heatSwapLine,
   isHotDay,
+  runStartWeather,
   isQualitySession,
   HEAT_LONG_SWAP,
   HEAT_LONG_SWAP_LINE,
@@ -527,6 +528,9 @@ export default function Run() {
      when the weather answered after the start). */
   const heat = useHotDay();
   const hotNow = isHotDay(heat.weather);
+  /* Eng3 call 4: the temperature and dew point the run starts in, kept on
+     the run when the weather was read. */
+  const startWeather = runStartWeather(heat.weather);
   const startedThisVisitRef = useRef(false);
   const [heatAccepted, setHeatAccepted] = useState(false);
   /* The heart-rate ceiling's cue, spoken at most once a minute and a half
@@ -1365,6 +1369,7 @@ export default function Run() {
       planMetadata: finalisedMetadata,
       // A run started on a hot day is never judged slow afterwards.
       ...(hotNow ? { hotDay: true } : {}),
+      ...(startWeather ? { startWeather } : {}),
     };
     startedThisVisitRef.current = true;
     setRunConfig(finalConfig);
@@ -1585,12 +1590,19 @@ export default function Run() {
 
   /* The run's config as it finishes. A run started on this visit before
      the weather answered takes the hot day now, when the read the page
-     opened with says hot: the config is not changed mid-run, where its
-     steps are being played. */
-  const configAtFinish = (config: RunConfig): RunConfig =>
-    !config.hotDay && hotNow && startedThisVisitRef.current
-      ? { ...config, hotDay: true }
-      : config;
+     opened with says hot, and the weather it started in (Eng3 call 4): the
+     config is not changed mid-run, where its steps are being played. */
+  const configAtFinish = (config: RunConfig): RunConfig => {
+    if (!startedThisVisitRef.current) return config;
+    const takesHot = !config.hotDay && hotNow;
+    const takesWeather = !config.startWeather && startWeather !== null;
+    if (!takesHot && !takesWeather) return config;
+    return {
+      ...config,
+      ...(takesHot ? { hotDay: true } : {}),
+      ...(takesWeather && startWeather ? { startWeather } : {}),
+    };
+  };
 
   const keepFinishedRun = (finish: StoredRunFinish, points: GPSPoint[]) => {
     const uid = profile?.uid;

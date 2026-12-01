@@ -34,7 +34,10 @@
  * - A run started on a hot or extreme day (`hotDay`, the run screen's
  *   `RunConfig.hotDay`, saved with the run's config) is still an effort,
  *   marked as one run in the heat: it may raise a benchmark and never
- *   lowers one (Run27 (14), `heatHoldsBenchmark`).
+ *   lowers one (Run27 (14), `heatHoldsBenchmark`). A time trial among them
+ *   that kept its weather (`startWeather`) carries the slowdown the heat
+ *   model predicts for it, which first paces take off (Eng3 call 4,
+ *   `firstPacesEfforts`).
  * - So is a run in the first two weeks of running after a break of 7 to 20
  *   days (Eng3 call 5, `backFromBreak`), read from the runs handed in: the
  *   runner was not yet back. A break before the first of them is not seen.
@@ -43,6 +46,7 @@
  * (`usePaceInsight`) and the simulator all read efforts here, so they can't
  * drift apart.
  */
+import { startWeatherSlowdown, type RunStartWeather } from "./heatAdjustment";
 import {
   breakReturnWeekKeys,
   inFirstWeeksBack,
@@ -96,6 +100,9 @@ export interface EffortRun {
   templateId?: string;
   /** Run27 (14): started on a hot or extreme day (`RunConfig.hotDay`). */
   hotDay?: boolean;
+  /** Eng3 call 4: the temperature and dew point it started in
+   *  (`RunConfig.startWeather`), when they were read. */
+  startWeather?: RunStartWeather;
   /** Total elevation gain in metres; steep climbs (>= 15 m/km) hold VDOT. */
   elevationGain?: number;
   /** The run was saved as the goal race (it keeps its `racePrediction`).
@@ -130,11 +137,18 @@ export function benchmarkEffortOf(run: EffortRun): BenchmarkEffort | null {
     const work = run.workPortion;
     if (!work || !(work.meters >= MIN_RACE_METERS) || !(work.seconds > 0))
       return null;
+    // Eng3 call 4: a hot trial that kept its weather says how much the heat
+    // model expects it slowed.
+    const heatSlowdown =
+      run.hotDay === true && run.startWeather
+        ? startWeatherSlowdown(run.startWeather)
+        : null;
     return {
       kind: "race",
       distanceM: work.meters,
       timeS: work.seconds,
       ...source,
+      ...(heatSlowdown ? { heatSlowdown } : {}),
     };
   }
   if (run.activityType === "race") {
