@@ -26,6 +26,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { getExerciseById } from "@/lib/exercises";
+import { buildPlan } from "../planBuilder";
+import { normalizeProgramState, type ProgramState } from "../programTypes";
 import {
   CONTRAINDICATED,
   INJURY_SUBSTITUTIONS,
@@ -39,7 +41,6 @@ describe("findSafeSubstitute — happy path", () => {
        is trap-bar-deadlift which is safeFor lower_back. */
     const result = findSafeSubstitute("deadlift", ["lower_back"]);
     expect(result?.id).toBe("trap-bar-deadlift");
-    expect(result?.name).toBe("Trap Bar Deadlift");
     expect(result?.safeFor).toContain("lower_back");
   });
 
@@ -235,5 +236,69 @@ describe("CONTRAINDICATED — the lifts each injury's promise names (Lift4 (11))
     expect(contraindicatedFor("squat", ["knee", "shoulder"])).toEqual(["knee"]);
     expect(contraindicatedFor("squat", ["none"])).toEqual([]);
     expect(contraindicatedFor("lateral-raise", ["shoulder"])).toEqual([]);
+  });
+});
+
+/* S5 (engine audit, 30 November 2026): the swap wrote the table's own copy
+   of a substitute's name, which had drifted from the catalogue on seven
+   lifts ("Seated DB Press" for the Dumbbell Shoulder Press), and records
+   are kept by name. Every lift a plan holds is named as the catalogue
+   names it. */
+describe("a plan built around an injury", () => {
+  it("names every lift as the catalogue does", () => {
+    const off: string[] = [];
+    for (const injuries of [
+      ["lower_back"],
+      ["knee"],
+      ["shoulder"],
+      ["wrist"],
+      ["elbow"],
+      ["lower_back", "shoulder", "wrist"],
+    ])
+      for (const equipment of ["full_gym", "home_gym", "minimal"] as const)
+        for (const liftDays of [2, 3, 4, 5]) {
+          const { programState } = buildPlan({
+            primaryGoal: "strength",
+            nutritionPhase: "recomp",
+            experience: "beginner",
+            liftDays,
+            runMode: "freeform",
+            weeklyRunDays: 0,
+            equipment,
+            injuries,
+            sessionMinutes: 60,
+            bodyweightKg: 80,
+            sex: "male",
+            currentDate: "2026-05-14",
+          });
+          for (const day of programState.workouts)
+            for (const ex of day.exercises) {
+              const catalogue = getExerciseById(ex.exerciseId)?.name;
+              if (catalogue && catalogue !== ex.name)
+                off.push(`${ex.exerciseId}: ${ex.name}`);
+            }
+        }
+    expect([...new Set(off)]).toEqual([]);
+  });
+
+  it("reads a stored plan's old name as the catalogue's", () => {
+    const state = normalizeProgramState({
+      workouts: [
+        {
+          dayName: "Upper",
+          completed: false,
+          exercises: [
+            {
+              exerciseId: "db-shoulder-press",
+              name: "Seated DB Press",
+              sets: 3,
+              reps: 10,
+              weight: 12.5,
+            },
+          ],
+        },
+      ],
+    } as unknown as ProgramState);
+    expect(state.workouts[0].exercises[0].name).toBe("Dumbbell Shoulder Press");
   });
 });

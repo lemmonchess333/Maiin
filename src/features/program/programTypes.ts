@@ -4,6 +4,7 @@
 
 import type { LiftUnit } from "@/lib/liftLoad";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import { catalogueName } from "@/lib/exerciseNames";
 
 /* MovementCategory lives in lib/exerciseMovementCategory.ts (the module
    that also owns its inference) and is re-exported here for the many
@@ -1231,7 +1232,9 @@ export function normalizeExercise(
   }
 ): ProgramExercise {
   return {
-    name: ex.name,
+    // A name an injury swap once wrote is the catalogue's (S5): persisted
+    // on the first read, as the instance id below is.
+    name: catalogueName(ex.exerciseId, ex.name),
     exerciseId: ex.exerciseId,
     // #1038: assign once, keep thereafter — idempotent so the persist-if-
     // changed guard on read only writes the first time a legacy plan loads.
