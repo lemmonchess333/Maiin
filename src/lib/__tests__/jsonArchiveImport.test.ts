@@ -159,6 +159,34 @@ describe("parseFullBackupJson", () => {
   });
 });
 
+describe("restoring a hold's unit", () => {
+  it("reads a hold as seconds from a backup written before the unit was", () => {
+    const parsed = parseFullBackupJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        workouts: [
+          {
+            date: "2026-10-20",
+            exercises: [
+              { name: "Plank", sets: [{ weightKg: 0, reps: 60 }] },
+              { name: "Bench Press", sets: [{ weightKg: 80, reps: 5 }] },
+            ],
+          },
+        ],
+      }),
+      { todayKey: TODAY }
+    );
+    const exercises = parsed.workouts[0].data.exercises as {
+      exerciseId: string;
+      repUnit?: string;
+    }[];
+    expect(exercises.map((ex) => [ex.exerciseId, ex.repUnit])).toEqual([
+      ["plank", "seconds"],
+      ["bench-press", undefined],
+    ]);
+  });
+});
+
 describe("importFullBackupJson", () => {
   it("queues durable writes across all four collections and flushes when online", async () => {
     const summary = await importFullBackupJson("user-1", buildSampleArchive(), {
