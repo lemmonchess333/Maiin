@@ -187,7 +187,7 @@ export function goalCalorieOffset(
  * the cap's week runs on: this is the same learned maintenance under a new
  * goal, not a new estimate. Kept for any account with one applied, a Free
  * one or one under a manual target included, since the state is kept for
- * when it applies again (Nutr2, 2026-08-05) and has to serve the goal it
+ * when it applies again (Nutr2) and has to serve the goal it
  * will apply to.
  */
 export function learnedTargetForGoal(
