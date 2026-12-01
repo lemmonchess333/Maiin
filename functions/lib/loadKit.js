@@ -6,13 +6,15 @@
  * kettlebell sizes or the stack, in kg or lb, and the empty bar.
  *
  * A mirror of src/features/program/loadSteps.ts (`loadGridFor`,
- * `barWeight`, `lighterOnTheKit`), for the commands that move a load to new
- * reps on the server (`represcribe.js`: a training block's focus, and a lift
- * added or replaced on Train, which take their role's numbers there). Those
- * rounded to a single 2.5 kg or 5 lb step, so a lateral raise came back at
- * 7.5 kg where the rack has 7 and 8, an lb lifter's cable row at 2.5 kg
- * steps, and a barbell under the bar (engine audit, 30 November 2026, S6 to
- * S8).
+ * `barWeight`, `lighterOnTheKit`, `onTheKitOrLighter`, `loadsOnPlates`), for
+ * the commands that move a load to new reps on the server (`represcribe.js`:
+ * a training block's focus, and a lift added or replaced on Train, which
+ * take their role's numbers there). Those rounded to a single 2.5 kg or
+ * 5 lb step, so a lateral raise came back at 7.5 kg where the rack has 7 and
+ * 8, an lb lifter's cable row at 2.5 kg steps, and a barbell under the bar
+ * (engine audit, 30 November 2026, S6 to S8). And of programSettings.ts
+ * `smallPlatesPutAway`, for `setProgramSettings`: small plates put away
+ * bring the plan's barbell and belt weights onto the plates left (S13).
  *
  * The exercise catalogue can't be required from CommonJS Cloud Functions,
  * so the equipment of each loaded lift is a data mirror too, of the
@@ -22,8 +24,8 @@
  *
  * TESTED-COPY RULE: pinned by
  * `src/features/program/__tests__/loadKit.cross.test.ts`, which holds the
- * equipment map to the catalogue and every grid, the bar and the lighter
- * weight to the client's over a sweep of weights.
+ * equipment map to the catalogue and every grid, the bar, the lighter
+ * weight and the plan with small plates put away to the client's.
  */
 
 const { isBodyweightExerciseId } = require("./bodyweightExerciseIds");
@@ -264,9 +266,97 @@ function lighterOnTheKit(exerciseId, from, to, unit = "kg", smallPlates = false)
   return isBarbell ? Math.max(weight, Math.min(from, barWeight(unit))) : weight;
 }
 
+const isBarbellId = (exerciseId) =>
+  !!exerciseId && LOADED_EQUIPMENT_BY_ID[exerciseId] === "Barbell";
+
+/** Mirror of loadSteps.ts onTheKitOrLighter. */
+function onTheKitOrLighter(exerciseId, weight, unit = "kg", smallPlates = false) {
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  const nearest = grid.nearest(weight);
+  // Math.max(0, …) also turns a grid's -0 into 0.
+  const onKit = Math.max(
+    0,
+    nearest <= weight + EPSILON ? nearest : grid.below(weight)
+  );
+  return isBarbellId(exerciseId)
+    ? Math.max(onKit, Math.min(weight, barWeight(unit)))
+    : onKit;
+}
+
+/** Mirror of loadSteps.ts loadsOnPlates. */
+function loadsOnPlates(exerciseId) {
+  return (
+    isBarbellId(exerciseId) ||
+    (!(exerciseId && LOADED_EQUIPMENT_BY_ID[exerciseId]) &&
+      isBodyweightExerciseId(exerciseId))
+  );
+}
+
+const isPlainObject = (value) =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const isWeight = (value) => typeof value === "number" && Number.isFinite(value);
+
+/**
+ * Mirror of programSettings.ts smallPlatesPutAway (engine audit, 30
+ * November 2026, S13): small plates put away mid-plan, every weight a
+ * barbell or a belt is to lift moved onto the plates left, never heavier,
+ * by `setProgramSettings`. A document's odd shapes pass through as they are.
+ */
+function smallPlatesPutAway(workouts, unit = "kg") {
+  const onPlates = (exerciseId, weight) =>
+    onTheKitOrLighter(exerciseId, weight, unit, false);
+  function exerciseOnPlates(ex) {
+    if (!isPlainObject(ex) || !loadsOnPlates(ex.exerciseId)) return ex;
+    const { stretched: _line, ...rest } = ex;
+    return {
+      ...rest,
+      ...(isWeight(ex.weight)
+        ? { weight: onPlates(ex.exerciseId, ex.weight) }
+        : {}),
+      ...(isWeight(ex.preDeloadWeight)
+        ? { preDeloadWeight: onPlates(ex.exerciseId, ex.preDeloadWeight) }
+        : {}),
+      ...(isPlainObject(ex.lowered) &&
+      ex.lowered.unit === "kg" &&
+      isWeight(ex.lowered.from)
+        ? {
+            lowered: {
+              ...ex.lowered,
+              from: onPlates(ex.exerciseId, ex.lowered.from),
+            },
+          }
+        : {}),
+    };
+  }
+  return workouts.map((day) =>
+    isPlainObject(day) && Array.isArray(day.exercises)
+      ? {
+          ...day,
+          exercises: day.exercises.map((ex) => {
+            const moved = exerciseOnPlates(ex);
+            return isPlainObject(ex) &&
+              isPlainObject(ex.sessionProgression) &&
+              isPlainObject(ex.sessionProgression.baseline)
+              ? {
+                  ...moved,
+                  sessionProgression: {
+                    ...ex.sessionProgression,
+                    baseline: exerciseOnPlates(ex.sessionProgression.baseline),
+                  },
+                }
+              : moved;
+          }),
+        }
+      : day
+  );
+}
+
 module.exports = {
   LOADED_EQUIPMENT_BY_ID,
   barWeight,
   lighterOnTheKit,
   loadGridFor,
+  loadsOnPlates,
+  onTheKitOrLighter,
+  smallPlatesPutAway,
 };
