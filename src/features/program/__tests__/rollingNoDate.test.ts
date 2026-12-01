@@ -161,6 +161,40 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
     );
   });
 
+  it("runs an easy run in place of a trial in the first two weeks back from a break (Eng3 call 5)", () => {
+    // Ten days away: back this week. Week 2's 3 km trial is a 30-minute
+    // easy run; the 5 km trials after it stay on their beat.
+    const away = generateRollingPlan({
+      goal: "faster_5k",
+      weekSchedule: generateSchedule(0, 4),
+      weeklyRunDays: 4,
+      currentDate: START,
+      weekStart: START,
+      planWeek: 0,
+      recentLayoff: "none",
+      easyPaceSPerKm: null,
+      newRunnerUntil: null,
+      weeks: 24,
+      recentRuns: Array.from({ length: 10 }, (_, i) => ({
+        date: day(-10 - 2 * i),
+        distance: 8000,
+        duration: 2880,
+      })),
+      recentRunsAsOf: START,
+    });
+    const steady = plan("faster_5k", { pace: null });
+    const trialsOf = (weeks: ScheduledRunDay[][]) =>
+      weeks.flatMap((week, i) =>
+        week.filter(isTrial).map((run) => `${i + 1}:${run.templateId}`)
+      );
+    expect(trialsOf(away)).toEqual(trialsOf(steady).slice(1));
+    const trialDay = steady[1].find(isTrial)!.dayIndex;
+    expect(away[1].find((run) => run.dayIndex === trialDay)).toMatchObject({
+      templateId: "easy_30",
+      type: "easy",
+    });
+  });
+
   it("holds a detrained runner at the opening with no sessions", () => {
     const weeks = plan("build_10k", { layoff: "detrained", weeks: 8 });
     expect(weeks.flatMap(sessions)).toEqual([]);

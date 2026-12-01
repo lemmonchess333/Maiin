@@ -692,6 +692,10 @@ export interface BenchmarkEffort {
   /** Steep climb (>= 15 m/km gain), so it may raise a benchmark and never
    *  lowers one (`heatHoldsBenchmark`). */
   hillyRun?: boolean;
+  /** Eng3 call 5: run in the first two weeks of running after a break
+   *  (`inFirstWeeksBack`), so it may raise a benchmark and never lowers one
+   *  (`heatHoldsBenchmark`): the runner was not yet back. */
+  backFromBreak?: boolean;
 }
 
 /** The VDOT an effort implies: a race by its finish, a tempo by its pace. */
@@ -729,17 +733,22 @@ export function bestEffort(
  * the benchmark says the day was hot, not that the runner is less fit,
  * and the benchmark stays. A hot run over it still raises it: it was run
  * with the heat against it. Steeply hilly efforts (`hillyRun`) are held the
- * same way so climbs never lower VDOT while raw pace remains benchmark truth.
+ * same way so climbs never lower VDOT while raw pace remains benchmark truth,
+ * and so are efforts in the first two weeks back from a break (Eng3 call 5,
+ * `backFromBreak`): the runner is not yet back to what they were.
  * Every reader of the best effort asks this (the pace offer, a runner's first
- * paces, the benchmark the app derives), so a hot or hilly run lowers none of
- * them. With no benchmark (`currentVdot` 0) there is nothing to lower.
+ * paces, the benchmark the app derives), so a hot, hilly or first-weeks-back
+ * run lowers none of them. With no benchmark (`currentVdot` 0) there is
+ * nothing to lower.
  */
 export function heatHoldsBenchmark(
   best: { effort: BenchmarkEffort; vdot: number },
   currentVdot: number
 ): boolean {
   return (
-    (best.effort.hotDay === true || best.effort.hillyRun === true) &&
+    (best.effort.hotDay === true ||
+      best.effort.hillyRun === true ||
+      best.effort.backFromBreak === true) &&
     best.vdot < currentVdot
   );
 }
