@@ -179,6 +179,37 @@ describe("Monday's review", () => {
       stored(`users/${UID}/settings/pushState`).lastStreakNudgeDateKey
     ).toBeUndefined();
   });
+
+  it("grades the week that ended where the person lives (K4)", async () => {
+    // 09:00 on Monday 16 November in Sydney is 22:00 on Sunday in UTC, when
+    // the UTC week before is the week before last.
+    const sydney = {
+      timezone: "Australia/Sydney",
+      runMode: "race_prep",
+      weeklyRunDaysTarget: 3,
+    };
+    const program = `users/${UID}/programState/current`;
+    monday({
+      [`users/${UID}`]: sydney,
+      [program]: { runPlan: { mode: "race_prep" } },
+      [REMINDERS]: { streakEnabled: false, reviewEnabled: true },
+      // A run the week before last and none last week: behind last week.
+      [`users/${UID}/runs/r1`]: {
+        date: "2026-11-03",
+        distance: 5000,
+        duration: 1800,
+      },
+    });
+    const sydneyMonday9 = new Date("2026-11-15T22:00:00Z");
+    expect(await fns._maybeSendWeeklyRecap(UID, sydneyMonday9, sydney)).toBe(
+      true
+    );
+    expect(stored(program).pendingFellBehindPrompt).toMatchObject({
+      weekKey: "2026-11-09",
+      realRunCount: 0,
+      weeklyTarget: 3,
+    });
+  });
 });
 
 describe("a new badge", () => {

@@ -616,7 +616,7 @@ const EXPECTED = {
     kind: "schedule",
     maxInstances: 1,
     secrets: [],
-    schedule: "0 5 * * 1",
+    schedule: "0 * * * 0,1",
     timeoutSeconds: 540,
   },
   createGoalSpace: {

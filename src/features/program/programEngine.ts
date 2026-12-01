@@ -2503,7 +2503,8 @@ export function generateProgram(
   workouts = sizeSessionsToTime(
     workouts,
     sessionMinutes ?? Number.POSITIVE_INFINITY,
-    experience
+    experience,
+    loadCtx?.unit ?? "kg"
   );
   // The sizing gives each lift its place's sets, a hold's among them, so
   // the superman hold's cap is held again on the sized days, and the floor
@@ -3240,7 +3241,9 @@ export function resetToBaseSets(workouts: WorkoutDay[]): WorkoutDay[] {
 export function refitOutgrownSessions(
   workouts: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   // Lift22: a lift the person moved away from its partner breaks the pair,
   // and the day prices the two apart. That is their order, not weights
@@ -3252,9 +3255,10 @@ export function refitOutgrownSessions(
   }));
   return keepRefitCuts(
     workouts,
-    together.map((day) => warmupsOutgrewFit(day.exercises, minutes)),
+    together.map((day) => warmupsOutgrewFit(day.exercises, minutes, unit)),
     experience,
     minutes,
+    unit,
     together
   );
 }
@@ -3274,18 +3278,21 @@ export function refitSessionsASaveOverran(
   before: readonly WorkoutDay[],
   after: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   return keepRefitCuts(
     after,
     after.map(
       (day, d) =>
-        !sessionFits(day.exercises, minutes) &&
+        !sessionFits(day.exercises, minutes, unit) &&
         before[d] !== undefined &&
-        sessionFits(before[d].exercises, minutes)
+        sessionFits(before[d].exercises, minutes, unit)
     ),
     experience,
-    minutes
+    minutes,
+    unit
   );
 }
 
@@ -3297,11 +3304,12 @@ function keepRefitCuts(
   which: readonly boolean[],
   experience: Experience | undefined,
   minutes: number,
+  unit: LiftUnit,
   fitWeek: WorkoutDay[] = workouts
 ): WorkoutDay[] {
   const outgrown = which;
   if (!outgrown.includes(true)) return workouts;
-  const refitted = refitSessionsToTime(fitWeek, experience, minutes);
+  const refitted = refitSessionsToTime(fitWeek, experience, minutes, unit);
   return workouts.map((day, d) => {
     if (!outgrown[d]) return day;
     // The re-fit moves sets only: each lift is found by its slot, or, with
@@ -3536,7 +3544,8 @@ export function advanceWeek(
     workouts = refitOutgrownSessions(
       workouts,
       experience,
-      sessionMinutesFor(state.sessionMinutes)
+      sessionMinutesFor(state.sessionMinutes),
+      state.settings?.loadUnit ?? "kg"
     );
   }
 

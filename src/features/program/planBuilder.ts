@@ -50,6 +50,7 @@ import { planningEasyPaceSPerKm, type RunFitnessInput } from "@/lib/runPaces";
 import type {
   Equipment,
   Goal,
+  ManualCompletion,
   PreferredSplit,
   PrimaryGoal,
   ProgramExercise,
@@ -691,7 +692,8 @@ function buildLiftProgram(
     ? refitSessionsToTime(
         equipmentSafe,
         toExperience(input.experience),
-        sessionMinutesFor(input.sessionMinutes)
+        sessionMinutesFor(input.sessionMinutes),
+        liftUnit
       )
     : equipmentSafe;
   const sessionMinutes = !preserve
@@ -773,7 +775,8 @@ function buildLiftProgram(
           existing,
           workouts,
           toExperience(input.experience),
-          sessionMinutesFor(sessionMinutes)
+          sessionMinutesFor(sessionMinutes),
+          liftUnit
         )
       : workouts;
   // Eng1 call 6: moving up a level, the person said yes to the supporting
@@ -1369,6 +1372,48 @@ export function validatePlanOutput(output: PlanBuilderOutput): void {
 
 /* ─── Orchestrator ──────────────────────────────────────────────── */
 
+/**
+ * The runs marked done by hand that a save keeps (M27): every plan's, not
+ * only a race plan's. A run day the save keeps has the same id (a race
+ * plan's and one with no race date through `preserveEditedRunDays`, which
+ * holds a marked day on its date; a starter's days before today through
+ * `rebuiltWeekFromToday`), so its mark follows it. A mark whose run day the
+ * plan had and the save took out goes with it (P19, `manualCompletions` on
+ * `ProgramState`). One for a day the plan no longer held, an earlier
+ * week's, is kept as the rollover keeps it: the emails after a break read
+ * the last of them (`functions/updateEmails.js`). Entries are kept whole.
+ */
+function keptManualCompletions(
+  existing: ProgramState,
+  runDays: readonly ScheduledRunDay[]
+): Record<string, ManualCompletion> | undefined {
+  const marks = existing.manualCompletions;
+  if (!marks) return undefined;
+  const ids = (days: readonly ScheduledRunDay[]) =>
+    new Set(days.map((run) => run.id).filter(Boolean));
+  const now = ids(runDays);
+  const before = ids(existing.runDays ?? []);
+  const kept = Object.entries(marks).filter(
+    ([id]) => now.has(id) || !before.has(id)
+  );
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+/**
+ * A lighter week's or an easier week's snapshot (`deloadSnapshot`,
+ * `easeSnapshot`) while it is this week's: the week number the server's
+ * Undo checks (`revertDeloadWeek`, `revertEaseWeek`), as does its refusal
+ * of a second easier week (`applyEaseWeek`), and the rollover's count of
+ * a lighter week taken (`advanceWeek`). One from an earlier week is inert
+ * there, and is left behind.
+ */
+function thisWeeks<T extends { weekNumber?: unknown }>(
+  snapshot: T | undefined,
+  weekNumber: number
+): T | undefined {
+  return snapshot && snapshot.weekNumber === weekNumber ? snapshot : undefined;
+}
+
 export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const weekSchedule = buildWeekSchedule(input);
   // The runs first: the lift order reads where their quality sessions fall
@@ -1422,6 +1467,21 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     input.preserveHistory && input.existingState?.trainingBlock
       ? input.existingState.trainingBlock
       : undefined;
+  // M27: the week the person is in, named for the same reason. A run
+  // marked done by hand, on any plan, and this week's easier or lighter
+  // week, whose Undo the server keys to the week number: unnamed, a save
+  // reverted the mark, changed the week's counts, lost the Undo, and let a
+  // second easier week step the eased days down again.
+  const carried =
+    input.preserveHistory && input.existingState
+      ? input.existingState
+      : undefined;
+  const weekNumber = carried ? carried.weekNumber : 1;
+  const manualCompletions = carried
+    ? keptManualCompletions(carried, runDays)
+    : undefined;
+  const deloadSnapshot = thisWeeks(carried?.deloadSnapshot, weekNumber);
+  const easeSnapshot = thisWeeks(carried?.easeSnapshot, weekNumber);
 
   const programState: ProgramState = {
     goal: input.nutritionPhase,
@@ -1440,10 +1500,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
         : input.preserveHistory && input.existingState
           ? input.existingState.currentPhase
           : "progression",
-    weekNumber:
-      input.preserveHistory && input.existingState
-        ? input.existingState.weekNumber
-        : 1,
+    weekNumber,
     splitType,
     workouts: weekWorkouts,
     updatedAt: parseLocalDate(input.currentDate).getTime(),
@@ -1479,16 +1536,9 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // Lift4 (10): and one in a race's final weeks keeps which it is, as it
     // keeps the week's phase.
     ...(raceWeek ? { raceWeek } : {}),
-    ...(input.preserveHistory &&
-    input.raceGoal &&
-    continuingRacePlan(
-      input.existingState?.runPlan,
-      input.raceGoal,
-      input.currentDate
-    ) &&
-    input.existingState?.manualCompletions
-      ? { manualCompletions: input.existingState.manualCompletions }
-      : {}),
+    ...(manualCompletions ? { manualCompletions } : {}),
+    ...(deloadSnapshot ? { deloadSnapshot } : {}),
+    ...(easeSnapshot ? { easeSnapshot } : {}),
   };
 
   const output: PlanBuilderOutput = {

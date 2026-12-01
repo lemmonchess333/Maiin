@@ -23,10 +23,10 @@ the **Firestore doc** to spot-check. Run a query in
 - **Expect (in order):** `dailyRaceReconciliationSweep: starting` → `dailyRaceReconciliationSweep: done — noShow=X, recoveryCleared=Y, noShowCleared=Z`. **No** `fatal error:` line.
 - **Spot-check:** a race-prep user whose race date passed >3 days ago with no logged race → `programState.runPlan.status` (or runDay) flips to `race_no_show` within 24h. A user whose recovery ended >7 days ago with no successor race → profile flips to `runMode:"freeform"`, `raceGoal:null`; `programState.runPlan` has `phase:null`, `recoveryEndDate:null`. A user who set a NEW future race during recovery stays `race_prep` with that goal.
 
-### `weeklyFellBehindCheck` — Mondays 05:00 UTC
+### `weeklyFellBehindCheck` — 05:00 on each person's own Monday
 
 - **Filter:** text `weeklyFellBehindCheck`
-- **Expect:** `weeklyFellBehindCheck: starting` → `weeklyFellBehindCheck: evaluating week YYYY-MM-DD (Sun..Sat)` → `weeklyFellBehindCheck: done — set=X, clear=Y`. `set=N` should be a realistic small count (pre-#815 bug it was every-active-user).
+- **Expect:** a run at the top of every UTC hour of Sunday and Monday (K4: it grades each person in the hour that is 05:00 on their Monday, UTC for one with no timezone), each `weeklyFellBehindCheck: starting` → `weeklyFellBehindCheck: done — graded=G, set=X, clear=Y`. Most hours grade nobody; Monday 05:00 UTC grades the people on UK time in winter. `set=N` should be a realistic small count (pre-#815 bug it was every-active-user).
 - **Spot-check:** a user who ran <50% of their weekly target the prior week → `programState.pendingFellBehindPrompt` present. Logging in as them, `FellBehindSheet` auto-opens on Home with "X of N runs (Y%)".
 
 ### `weeklyPerformanceRollup` (Sun 23:15 UTC) / `dailyPerformanceRefresh` (02:10 UTC)

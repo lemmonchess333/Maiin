@@ -2067,15 +2067,17 @@ export default function WorkoutSession({
         ...(back ? [] : [{ index }]),
       ],
     }));
+    // Built as part of the whole session, as an added lift's are: the
+    // warm-up ramp goes to the first loaded lift for each body part, so a
+    // lift swapped in after its muscle is warm starts on its working sets
+    // (engine audit, 30 November 2026, S13).
+    const rows = buildInitialSetLogs(
+      day.exercises.map((ex, i) => (i === index ? exercise : ex)),
+      liftUnit
+    )[index];
     setSetLogs((logs) =>
-      logs.map((rows, i) =>
-        i === index
-          ? startingSetRows(
-              buildInitialSetLogs([exercise], liftUnit)[0],
-              exercise,
-              last
-            )
-          : rows
+      logs.map((current, i) =>
+        i === index ? startingSetRows(rows, exercise, last) : current
       )
     );
     setLastCompleted(null);

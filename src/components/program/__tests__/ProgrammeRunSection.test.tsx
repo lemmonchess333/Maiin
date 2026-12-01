@@ -1101,6 +1101,43 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  // Run24 (4): no pace on a time trial; the run is how it is found.
+  it.each(["time_trial_3k", "time_trial_5k"])(
+    "Run24 (4): today's %s card shows no pace",
+    (templateId) => {
+      const profile = makeProfile({
+        runFitness: {
+          benchmark: { distanceM: 5000, timeS: 25 * 60 },
+          vdot: 38.3,
+          source: "manual",
+          updatedAt: "2026-09-01T00:00:00.000Z",
+          pendingConfirmation: false,
+        },
+      } as Partial<UserProfile>);
+      renderWith(
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={profile}
+          programState={makeProgramState([
+            makeRunDay({
+              id: `runday_${templateId}`,
+              templateId,
+              status: "planned",
+              date: TODAY_KEY,
+              dayIndex: TODAY_DOW,
+            }),
+          ])}
+        />
+      );
+      const metaLine = Array.from(document.querySelectorAll("p"))
+        .map((el) => el.textContent ?? "")
+        .find((text) => /^about \d+ min\b/.test(text));
+      // On main: "about 40 min · 4:45–4:53 /km", the interval band.
+      expect(metaLine).toBeDefined();
+      expect(metaLine).not.toMatch(/\/km/);
+    }
+  );
+
   it("Run21 (2): today's long run names its race-pace finish, and says why", () => {
     // Half, 10 weeks: week 6 is the build, where a goal time gives a long
     // run of 12 km or more a race-pace finish (the launch's gate).

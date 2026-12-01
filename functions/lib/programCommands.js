@@ -77,6 +77,9 @@ const {
 // roleTable.cross.test.ts): Lift5's Replace keeps the slot's numbers within
 // a role and takes the role table's across one.
 const { exerciseRole } = require("./roleTable");
+// The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
+// move the plan's weights onto the plates left (setProgramSettings).
+const { smallPlatesPutAway } = require("./loadKit");
 // Deload-transform mirror (pinned by a parity cross-test). Used by the
 // applyDeloadWeek reducer (PROGRAM-DELOAD-01).
 const {
@@ -2460,24 +2463,39 @@ function applyProgramCommand({ state, profile, command, now }) {
       next = withoutOverride;
       break;
     }
-    case "setProgramSettings":
+    case "setProgramSettings": {
+      const settings = {
+        autoProgression: validated.settings.autoProgression,
+        smallPlates:
+          validated.settings.smallPlates ??
+          current.settings.smallPlates === true,
+        // An app from before Lift18 sends no unit; the plan keeps its own.
+        ...((validated.settings.loadUnit ?? current.settings.loadUnit)
+          ? {
+              loadUnit:
+                validated.settings.loadUnit ?? current.settings.loadUnit,
+            }
+          : {}),
+      };
+      // Small plates put away take their step with them: the plan's
+      // weights come down onto the plates left (engine audit, S13; the
+      // app's copy is programSettings.ts withProgramSettings).
+      const putAway =
+        current.settings.smallPlates === true && !settings.smallPlates;
       next = {
         ...current,
-        settings: {
-          autoProgression: validated.settings.autoProgression,
-          smallPlates:
-            validated.settings.smallPlates ??
-            current.settings.smallPlates === true,
-          // An app from before Lift18 sends no unit; the plan keeps its own.
-          ...((validated.settings.loadUnit ?? current.settings.loadUnit)
-            ? {
-                loadUnit:
-                  validated.settings.loadUnit ?? current.settings.loadUnit,
-              }
-            : {}),
-        },
+        settings,
+        ...(putAway
+          ? {
+              workouts: smallPlatesPutAway(
+                current.workouts,
+                settings.loadUnit ?? "kg"
+              ),
+            }
+          : {}),
       };
       break;
+    }
     case "setProgramGoalMirror":
       next = { ...current, goal: validated.goal };
       break;
