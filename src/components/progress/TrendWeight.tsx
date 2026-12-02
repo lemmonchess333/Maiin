@@ -315,14 +315,11 @@ export function TrendWeight() {
                       relevant.map((entry, i) => (
                         <div
                           key={i}
-                          /* The tooltip is dark in both themes: the trend
-                             keeps its line's colour, the raw reading takes
-                             the on-dark secondary. */
                           style={{
                             color:
                               entry.dataKey === "trend"
-                                ? THEME.brand
-                                : THEME.textSecondary,
+                                ? "hsl(var(--lifting-strong))"
+                                : undefined,
                           }}
                         >
                           {entry.dataKey === "trend" ? "Trend" : "Actual"}:{" "}
