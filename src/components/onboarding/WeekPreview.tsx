@@ -39,7 +39,6 @@ export default function WeekPreview({
    *  session's minutes at it. */
   intervalPaceSPerKm?: number | null;
 }) {
-  const [selected, setSelected] = useState<number | null>(null);
   // `schedule` arrives in getDay() order (Sunday first). The week the
   // user is shown starts where every other week in the app starts
   // (`WEEK_STARTS_ON`) — Home's strip flipped to Monday and this preview
@@ -48,6 +47,29 @@ export default function WeekPreview({
   const orderedDays = [...schedule].sort(
     (a, b) => weekPosition(a.day) - weekPosition(b.day)
   );
+  const [selected, setSelected] = useState<number | null>(() => {
+    const hasDetails = workouts.length > 0 || runDays.length > 0;
+    if (!hasDetails) return null;
+    const firstActive = orderedDays.find((day) => {
+      if (day.type === "rest") return false;
+      if (
+        (day.type === "lift" || day.type === "both") &&
+        workouts[liftIndexForDayOfWeek(schedule, day.day)]
+      ) {
+        return true;
+      }
+      if (
+        (day.type === "run" || day.type === "both") &&
+        runDays.some(
+          (r) => r.date && parseLocalDate(r.date).getDay() === day.day
+        )
+      ) {
+        return true;
+      }
+      return false;
+    });
+    return firstActive?.day ?? null;
+  });
   const detail = schedule.find((day) => day.day === selected);
   const lifts = schedule.filter(
     (day) => day.type === "lift" || day.type === "both"

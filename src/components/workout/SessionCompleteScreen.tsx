@@ -172,6 +172,7 @@ export default function SessionCompleteScreen({
   const reduce = useReducedMotion();
   /* When the screen opened: the end of the kicker's time range. */
   const [openedAt] = useState(() => Date.now());
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const status = completing
     ? "Saving workout…"
@@ -766,56 +767,70 @@ export default function SessionCompleteScreen({
             </Card>
           )}
 
-          <details className="group space-y-4">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+          <div className="space-y-3">
+            <button
+              type="button"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((open) => !open)}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
               Session details
               <ChevronDown
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                className={cn(
+                  "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                  detailsOpen && "rotate-180"
+                )}
                 aria-hidden="true"
               />
-            </summary>
-            {/* Exercise Breakdown. No entrance: it sits in a closed
-                <details>, so its rows played their stagger unseen. */}
-            <div className="rounded-2xl bg-card overflow-hidden dark:card-shadow">
-              <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
-                <SectionHeading size="compact">Exercises</SectionHeading>
-                {/* Working sets only, as every set count here. */}
-                <span
-                  data-session-sets
-                  className="text-sm font-mono tabular-nums text-muted-foreground"
-                >
-                  {sets.format(sets.to)} {sets.unit}
-                </span>
-              </div>
-              <div className="divide-y divide-border/30">
-                {exerciseSummary.map((ex) => (
-                  <div
-                    key={ex.name}
-                    className="flex items-center justify-between px-4 py-3"
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <p className="text-sm text-foreground truncate">
-                        {ex.name}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0 ml-3">
-                      <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
-                        {ex.bestWeight > 0
-                          ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
-                          : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
-                      </p>
-                      <p
-                        className="text-xs"
-                        style={{ color: "hsl(var(--muted-foreground))" }}
-                      >
-                        {ex.setsCompleted}/{ex.totalSets} sets
-                      </p>
-                    </div>
+            </button>
+            <div
+              aria-hidden={!detailsOpen}
+              className={cn(
+                "grid transition-[grid-template-rows,opacity] duration-200",
+                detailsOpen
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "grid-rows-[0fr] opacity-0 pointer-events-none"
+              )}
+            >
+              <div className="overflow-hidden">
+                {/* Exercise Breakdown */}
+                <div className="rounded-2xl bg-card overflow-hidden card-shadow">
+                  <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
+                    <SectionHeading size="compact">Exercises</SectionHeading>
+                    {/* Working sets only, as every set count here. */}
+                    <span
+                      data-session-sets
+                      className="text-sm font-mono tabular-nums text-muted-foreground"
+                    >
+                      {sets.format(sets.to)} {sets.unit}
+                    </span>
                   </div>
-                ))}
+                  <div className="divide-y divide-border/30">
+                    {exerciseSummary.map((ex) => (
+                      <div
+                        key={ex.name}
+                        className="flex items-center justify-between px-4 py-3"
+                      >
+                        <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+                          {ex.name}
+                        </p>
+                        <div className="text-right shrink-0 ml-3">
+                          <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
+                            {ex.bestWeight > 0
+                              ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
+                              : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ex.setsCompleted}/{ex.totalSets} sets
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          </details>
+          </div>
           {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
           {saved && completionExtras}
 
@@ -839,7 +854,7 @@ export default function SessionCompleteScreen({
             filled button, neutral (DS4 call 1a); Share is its outline, and
             opens the session's card. */}
         {saved && (
-          <div className="sticky bottom-0 z-10 -mx-5 mt-auto bg-background px-5 pt-3 pb-[calc(0.5rem+var(--safe-bottom))]">
+          <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-3 pb-[calc(0.5rem+var(--safe-bottom))]">
             <div className="flex gap-3">
               <Button
                 variant="outline"

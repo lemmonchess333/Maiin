@@ -531,20 +531,20 @@ describe("ExercisePicker row: see it vs add it", () => {
   });
 
   it("opens the sheet above the picker, not behind it", () => {
-    /* On a phone the sheet opened at its default z-50 under the picker's
-       9999: nothing showed, and the open sheet made everything else inert,
+    /* On a phone the sheet opened at its default z-50 under the picker:
+       nothing showed, and the open sheet made everything else inert,
        so the screen froze. */
     mount();
-    const picker = Array.from(document.body.querySelectorAll("div")).find(
-      (el) => el.style.zIndex === "9999"
-    );
-    expect(picker).toBeDefined();
+    const picker = screen.getByRole("dialog", { name: "Add exercise" });
+    const pickerZ = zClass(picker);
+    expect(pickerZ).toBeGreaterThanOrEqual(70);
+    expect(pickerZ).toBeLessThan(9999);
     fireEvent.click(screen.getByRole("button", { name: "Dips details" }));
     const sheet = screen.getByRole("dialog", { name: "Dips" });
-    expect(zClass(sheet)).toBeGreaterThan(9999);
+    expect(zClass(sheet)).toBeGreaterThan(pickerZ);
     expect(
       zClass(document.querySelector("[data-vaul-overlay]"))
-    ).toBeGreaterThan(9999);
+    ).toBeGreaterThan(pickerZ);
   });
 
   it("scrolls the form and keeps the action in reach under it", async () => {

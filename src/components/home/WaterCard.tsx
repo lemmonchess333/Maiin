@@ -340,7 +340,7 @@ export default function WaterCard({
 
   if (compact) {
     return (
-      <div className="@container relative overflow-hidden p-3 rounded-xl bg-card h-full flex flex-col surface-flat">
+      <div className="@container relative overflow-hidden p-3 rounded-xl bg-card h-full min-h-[144px] flex flex-col surface-flat">
         {heading}
         <m.div
           className="absolute inset-0 pointer-events-none rounded-xl"
@@ -574,7 +574,7 @@ export default function WaterCard({
     <div className="relative overflow-hidden p-4 rounded-2xl bg-card surface-flat">
       {heading}
       <m.div
-        className="absolute inset-0 pointer-events-none rounded-xl"
+        className="absolute inset-0 pointer-events-none rounded-2xl"
         style={{ background: fillBg }}
         initial={{ y: "100%" }}
         animate={{ y: `${100 - fillPercent}%` }}
@@ -589,7 +589,7 @@ export default function WaterCard({
           type="button"
           onClick={openSheet}
           aria-label={`${shownReading}. Add water, choose a container size.`}
-          className="flex items-center gap-4 flex-1 min-w-0 text-left motion-safe:active:scale-[0.99] transition-transform"
+          className="flex items-center gap-4 flex-1 min-w-0 text-left rounded-xl motion-safe:active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
         >
           <Droplets
             className="size-5 shrink-0"

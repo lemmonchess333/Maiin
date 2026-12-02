@@ -362,8 +362,8 @@ export default function ExercisePicker({
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0"
-            style={{ zIndex: 9998, backgroundColor: "rgba(0,0,0,0.4)" }}
+            className="fixed inset-0 z-[69]"
+            style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
           />
 
@@ -377,8 +377,7 @@ export default function ExercisePicker({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed inset-0 flex flex-col bg-background"
-            style={{ zIndex: 9999 }}
+            className="fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
@@ -386,14 +385,14 @@ export default function ExercisePicker({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close exercise picker"
-                className="size-11 flex items-center justify-center rounded-full bg-muted"
+                className="size-11 flex items-center justify-center rounded-full bg-muted active:scale-[0.95] motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <X className="size-5 text-muted-foreground" />
               </button>
               <p className="text-body font-semibold text-foreground">
                 {headerTitle}
               </p>
-              <div style={{ width: 32 }} />
+              <div className="size-11 shrink-0" aria-hidden="true" />
             </div>
 
             {/* Discard confirmation */}
@@ -488,7 +487,7 @@ export default function ExercisePicker({
                   className={cn(
                     "h-11 px-4 rounded-full text-small whitespace-nowrap transition-colors shrink-0",
                     selectedCategory === cat
-                      ? "font-semibold text-white bg-segment-selected"
+                      ? "font-semibold text-white dark:text-background bg-segment-selected"
                       : "font-medium bg-muted text-muted-foreground"
                   )}
                 >
@@ -631,10 +630,10 @@ export default function ExercisePicker({
             }}
             title={detail?.name ?? null}
             maxHeight="max-h-[95dvh]"
-            // Above the picker (9998/9999): at the sheet's own z-50 it
+            // Above the picker (z-[69]/z-[70]): at the sheet's own z-50 it
             // opened behind it, invisible, with the page made inert.
-            overlayClassName="z-[10000]"
-            className="z-[10001]"
+            overlayClassName="z-[80]"
+            className="z-[81]"
           >
             {detail && (
               <>
@@ -778,7 +777,7 @@ function ExerciseRow({
         "w-full flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border transition-colors min-h-[64px]",
         isSelected
           ? "bg-lifting/8 border-lifting/40"
-          : "bg-card border-border/40 dark:card-shadow dark:border-transparent"
+          : "bg-card border-border/40 card-shadow dark:border-transparent"
       )}
     >
       {/* Body → detail sheet (owner request 2026-09-02: tap to SEE it). */}

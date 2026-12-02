@@ -167,7 +167,10 @@ export default function SessionHero({
       onClick={preview.onOpen}
       aria-label={preview.label}
       className={cn(
-        "absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
+        "absolute z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
+        variant === "hero"
+          ? "-inset-2 rounded-2xl"
+          : "inset-0 rounded-[inherit]",
         sport === "run"
           ? "motion-safe:active:bg-running/5"
           : "motion-safe:active:bg-lifting/5"

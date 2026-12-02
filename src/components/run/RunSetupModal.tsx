@@ -45,6 +45,7 @@ import { paceMinSec, distanceValue, runTitle } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { deviceTemperatureUnit, temperatureLabel } from "@/lib/temperature";
 import {
+  KM_PER_MILE,
   paceUnitLabel,
   distanceUnitLabel,
   distancePresetsM,
@@ -292,6 +293,14 @@ export default function RunSetupModal({
     activityType: string;
     place?: RunPlace;
   } | null>(null);
+  const [customPaceDraft, setCustomPaceDraft] = useState<string>(() =>
+    paceMinSec(
+      (savedPreferences?.target?.type === "pace"
+        ? savedPreferences.target.value
+        : undefined) || 330,
+      unit
+    )
+  );
   const updateConfig = (partial: Partial<RunConfig>) =>
     setConfig((prev) => ({ ...prev, ...partial }));
   /* Pgm8: the treadmill is where the run is done, set by its own switch
@@ -420,7 +429,7 @@ export default function RunSetupModal({
             <button
               type="button"
               onClick={() => setShowChooser(true)}
-              className="w-full p-4 rounded-2xl bg-card border border-border flex items-center gap-3 active:scale-[0.98] transition-transform text-left dark:card-shadow dark:border-transparent"
+              className="w-full p-4 rounded-2xl bg-card border border-border flex items-center gap-3 active:scale-[0.98] transition-transform text-left card-shadow dark:border-transparent"
               aria-label={`Selected run type: ${selected.name}. Tap to change.`}
             >
               {/* Run7 Q4 — coral icon container (was purple 10%). The
@@ -462,7 +471,7 @@ export default function RunSetupModal({
             run type: the type above stays the session (a planned run's
             own), and this switch says it is run on a treadmill, with no
             GPS and the distance typed in at the end (TreadmillMode). */}
-        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border/50 bg-card dark:card-shadow dark:border-transparent">
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border/50 bg-card card-shadow dark:border-transparent">
           <div className="min-w-0">
             <p className="text-sm text-foreground">On a treadmill</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -695,7 +704,7 @@ export default function RunSetupModal({
                 onClick={() => setShowCustomise((v) => !v)}
                 aria-expanded={showCustomise}
                 aria-controls="interval-customise-panel"
-                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform dark:card-shadow dark:border-transparent"
+                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform card-shadow dark:border-transparent"
               >
                 <span>Customise</span>
                 {showCustomise ? (
@@ -713,7 +722,7 @@ export default function RunSetupModal({
                     exit={motionSafe({ opacity: 0, height: 0 })}
                     className="overflow-hidden"
                   >
-                    <div className="p-4 rounded-2xl border border-border space-y-3 bg-card dark:card-shadow dark:border-transparent">
+                    <div className="p-4 rounded-2xl border border-border space-y-3 bg-card card-shadow dark:border-transparent">
                       <div className="grid grid-cols-2 gap-3">
                         {[
                           {
@@ -849,7 +858,7 @@ export default function RunSetupModal({
         {config.target.type !== "none" &&
           config.activityType !== "intervals" &&
           !onTreadmill && (
-            <div className="p-4 rounded-2xl border border-border space-y-3 bg-card dark:card-shadow dark:border-transparent">
+            <div className="p-4 rounded-2xl border border-border space-y-3 bg-card card-shadow dark:border-transparent">
               {config.target.type === "distance" &&
                 (() => {
                   /* Preset chips — selecting a preset populates the
@@ -1100,10 +1109,12 @@ export default function RunSetupModal({
                         <button
                           type="button"
                           onClick={() => {
-                            if (!isCustom)
+                            if (!isCustom) {
+                              setCustomPaceDraft(paceMinSec(315, unit));
                               updateConfig({
                                 target: { type: "pace", value: 315 },
                               });
+                            }
                           }}
                           className={presetChipClass(isCustom)}
                         >
@@ -1116,31 +1127,38 @@ export default function RunSetupModal({
                             htmlFor="target-pace"
                             className="text-xs text-muted-foreground"
                           >
-                            Pace (/km)
+                            Pace ({paceUnitLabel(unit)})
                           </label>
                           <input
                             id="target-pace"
                             type="text"
-                            placeholder="5:30"
-                            /* `key` forces a remount when the user
-                           toggles back to Custom from a preset so
-                           defaultValue picks up the freshly-set
-                           preset value rather than the stale one
-                           from first mount. */
-                            key={`pace-${currentValueS}`}
-                            defaultValue={paceMinSec(
-                              currentValueS || 330,
-                              unit
-                            )}
+                            placeholder={paceMinSec(330, unit)}
+                            value={customPaceDraft}
                             onChange={(e) => {
-                              const [m, s] = e.target.value
-                                .split(":")
-                                .map(Number);
-                              if (Number.isFinite(m) && Number.isFinite(s)) {
-                                updateConfig({
-                                  target: { type: "pace", value: m * 60 + s },
-                                });
+                              const raw = e.target.value;
+                              setCustomPaceDraft(raw);
+                              const match = /^(\d{1,2}):(\d{2})$/.exec(
+                                raw.trim()
+                              );
+                              if (match) {
+                                const m = Number(match[1]);
+                                const s = Number(match[2]);
+                                if (s < 60 && m * 60 + s > 0) {
+                                  const displaySec = m * 60 + s;
+                                  const secPerKm =
+                                    unit === "mi"
+                                      ? Math.round(displaySec / KM_PER_MILE)
+                                      : displaySec;
+                                  updateConfig({
+                                    target: { type: "pace", value: secPerKm },
+                                  });
+                                }
                               }
+                            }}
+                            onBlur={() => {
+                              setCustomPaceDraft(
+                                paceMinSec(currentValueS || 330, unit)
+                              );
                             }}
                             className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
                           />
@@ -1259,7 +1277,7 @@ export default function RunSetupModal({
                 .map((setting) => (
                   <div
                     key={setting.key}
-                    className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-card dark:card-shadow dark:border-transparent"
+                    className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-card card-shadow dark:border-transparent"
                   >
                     <span className="text-sm">{setting.label}</span>
                     <Toggle
@@ -1287,7 +1305,7 @@ export default function RunSetupModal({
                       the user's choice. */}
                   {!requiresManualDistance(config) &&
                     config.target.type === "pace" && (
-                      <div className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-card dark:card-shadow dark:border-transparent">
+                      <div className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-card card-shadow dark:border-transparent">
                         <span className="text-sm">Pace alerts</span>
                         <Toggle
                           checked={config.paceAlerts}
@@ -1298,7 +1316,7 @@ export default function RunSetupModal({
                         />
                       </div>
                     )}
-                  <div className="p-3 rounded-xl border border-border/50 bg-card dark:card-shadow dark:border-transparent">
+                  <div className="p-3 rounded-xl border border-border/50 bg-card card-shadow dark:border-transparent">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm">Voice speed</span>
                       <span className="text-xs text-muted-foreground font-mono tabular-nums">
