@@ -107,7 +107,7 @@ export default function ShareDefaultsRow({
   }));
 
   return (
-    <div className="@container p-4 rounded-2xl bg-card space-y-4 dark:card-shadow">
+    <div className="@container p-4 rounded-2xl bg-card space-y-4 surface-flat">
       <div className="flex items-center gap-2">
         <MessageSquare className="size-4 text-primary" />
         <div>

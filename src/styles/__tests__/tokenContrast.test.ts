@@ -980,24 +980,25 @@ describe("a chip's edge and a track cut into its card (DESIGN_GUIDE §14o)", () 
   });
 });
 
-/* Owner, 29 November 2026: cards raised again, and standing out more on
-   dark. The DS3 card was 1.08:1 off the page, the step DS6 measured on his
-   phone as no edge at all; the card is now 1.26:1, a step seen at arm's
-   length. The border inside a card keeps its step over it; the tile stays
-   lighter than it, as far as the segmented control's 3:1 allows. */
-describe("a dark card stands off the page (owner, 29 November 2026)", () => {
+/* Dark surface ladder: page #0E0E11 (6%) < card #1F1F24 (13%) < nested
+   tile/muted #28282E (17%). Keeps dark cards clearly lifted off the page
+   (1.17:1 + lit top rim, well above DS3's 1.08:1) while restoring real
+   separation (1.14:1) so nested tiles inside cards no longer fade into
+   them. */
+describe("a dark card stands off the page and separates from nested tiles", () => {
   const dark = darkBlock();
   const rgb = (name: string) => hslToRgb(...readHsl(dark, name));
 
-  it("the card is 1.25:1 to 1.35:1 off the page", () => {
+  it("the card is 1.15:1 to 1.35:1 off the page", () => {
     const ratio = contrast(rgb("card"), rgb("background"));
-    expect(ratio).toBeGreaterThanOrEqual(1.25);
+    expect(ratio).toBeGreaterThanOrEqual(1.15);
     expect(ratio).toBeLessThanOrEqual(1.35);
   });
 
-  it("a border inside a card keeps its step, and a tile stays lighter than it", () => {
+  it("a border inside a card keeps its step, and a tile stands visibly lighter than it", () => {
     expect(contrast(rgb("border"), rgb("card"))).toBeGreaterThanOrEqual(1.2);
     expect(readHsl(dark, "muted")[2]).toBeGreaterThan(readHsl(dark, "card")[2]);
+    expect(contrast(rgb("muted"), rgb("card"))).toBeGreaterThanOrEqual(1.1);
   });
 
   it("what frosts keeps the DS3 card, so the glass does not move", () => {

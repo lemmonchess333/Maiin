@@ -1054,7 +1054,7 @@ export default function CirclesSection({
           retry block replaces the list/empty state so a network blip
           never funnels an existing member into the cold-start selector. */}
       {!loading && loadFailed && (
-        <div className="p-3 rounded-xl bg-card flex items-center justify-between gap-3 dark:card-shadow">
+        <div className="p-3 rounded-xl bg-card flex items-center justify-between gap-3 surface-flat">
           <p className="text-sm text-muted-foreground">
             Couldn’t load your circles.
           </p>
@@ -1076,7 +1076,7 @@ export default function CirclesSection({
           only (!loadFailed). "Join with code" sits beside Start so an
           invited user isn't funneled into creating. */}
       {!loading && !loadFailed && circles.length === 0 && (
-        <div className="rounded-2xl bg-card p-4 space-y-3 dark:card-shadow">
+        <div className="rounded-2xl bg-card p-4 space-y-3 surface-flat">
           <div className="flex items-start gap-3">
             <div className="size-9 shrink-0 rounded-xl bg-primary/10 flex items-center justify-center">
               <Users className="size-4 text-primary-strong" aria-hidden />

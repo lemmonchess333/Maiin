@@ -158,9 +158,9 @@ describe("a sheet takes the lit rim, on its solid fill", () => {
     );
   });
 
-  it("keeps the page's solid colour and takes no blur, which measured as nothing", () => {
+  it("uses the elevated solid card surface and takes no blur, which measured as nothing", () => {
     expect(SHEET).toContain(
-      '"rounded-t-2xl flex flex-col bg-background sheet-surface safe-area-pb"'
+      '"rounded-t-2xl flex flex-col bg-card sheet-surface safe-area-pb"'
     );
     expect(rim()).not.toMatch(/backdrop-filter/);
   });
@@ -193,17 +193,14 @@ describe("a sheet's grab handle can be seen", () => {
     return Number(m[1]);
   };
 
-  it("parts from the sheet more than the border grey did, in both themes", () => {
+  it("parts from the elevated sheet more than the border grey did, in both themes", () => {
     for (const theme of ["light", "dark"] as const) {
-      const sheet = hslToken(theme, "background");
+      const sheet = hslToken(theme, "card");
       const handle = over(
         hslToken(theme, "muted-foreground"),
         handleAlpha(),
         sheet
       );
-      // The border grey the handle was drawn in until 18 November 2026:
-      // on dark the DS3 #29292E, before cards were raised again and the
-      // border rose with them (29 November 2026).
       const oldBorder: Rgb =
         theme === "light"
           ? hslToken(theme, "border")
