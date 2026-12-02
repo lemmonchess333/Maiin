@@ -538,41 +538,76 @@ export default function Upgrade() {
       )}
 
       {/* ── Beat 1: the offer ─────────────────────────────────────── */}
-      {canBuy && shownBeat === "offer" && (
+      {canBuy && shownBeat === "offer" && (() => {
+        const offerCopy = (() => {
+          switch (source) {
+            case "onboarding":
+              return {
+                heading: "Your plan is ready",
+                sub: "Pro logs meals from a photo and keeps your calorie target up to date.",
+                feature: undefined,
+              };
+            case "personal_target":
+              return {
+                heading: "Your calorie target, kept up to date",
+                sub: "Pro learns your maintenance from your weight and food logs and updates your target each week.",
+                feature: "adaptive_tdee" as const,
+              };
+            case "history":
+              return {
+                heading: "See your full training history",
+                sub: "Unlock every time range, plus photo meal logging and weekly adaptive calorie targets.",
+                feature: undefined,
+              };
+            case "race_plan":
+            case "paces":
+              return {
+                heading: "Keep your fuel matched to your training",
+                sub: "Pro logs meals from a photo and adapts your calorie target as your mileage climbs.",
+                feature: "adaptive_tdee" as const,
+              };
+            case "trial_end":
+            case "trial_strip":
+              return {
+                heading: "Keep your Pro tools",
+                sub: "Keep photo meal logging and your weekly adaptive calorie target running.",
+                feature: "adaptive_tdee" as const,
+              };
+            case "food_page":
+              return {
+                heading: "Log a meal from a photo",
+                sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                feature: "ai_food_logging" as const,
+              };
+            default:
+              return {
+                heading: "Log a meal from a photo",
+                sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                feature: undefined,
+              };
+          }
+        })();
+        return (
         <section className="space-y-4" aria-labelledby="pro-offer-heading">
           <div className="text-center space-y-2 pt-2">
             <h1
               id="pro-offer-heading"
               className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance"
             >
-              {/* Straight after Start my plan the page answers what the
-                  person just did before it offers anything: a runner who
-                  never mentioned food would otherwise land on a heading
-                  about meal photos. */}
-              {fromOnboarding
-                ? "Your plan is ready"
-                : "Log a meal from a photo"}
+              {offerCopy.heading}
             </h1>
             <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-              {fromOnboarding
-                ? "Pro logs meals from a photo and keeps your calorie target up to date."
-                : "Pro logs a meal from a photo and keeps your calorie target up to date."}
+              {offerCopy.sub}
             </p>
           </div>
 
           {/* The recording of the real app when there is one to play; the
               drawn frames otherwise, and as the poster meanwhile. The
-              feature that brought the user leads the rail. Only the Food
-              entry names one today; the contextual sheet (ProModal) covers
-              the per-feature gates. */}
+              feature that brought the user leads the rail. */}
           <ProDemoVideo
             label="Sample: Tropos reading a meal photo and filling in the macros, then the calorie target on Home"
             fallback={
-              <ProPreview
-                frames={framesForFeature(
-                  source === "food_page" ? "ai_food_logging" : undefined
-                )}
-              />
+              <ProPreview frames={framesForFeature(offerCopy.feature)} />
             }
           />
 
@@ -649,7 +684,8 @@ export default function Upgrade() {
           )}
           {footer}
         </section>
-      )}
+        );
+      })()}
 
       {/* ── Beat 2: choose a plan ─────────────────────────────────── */}
       {canBuy && onSale && plans && selected && shownBeat === "plans" && (

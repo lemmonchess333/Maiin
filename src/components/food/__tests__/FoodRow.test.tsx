@@ -111,6 +111,7 @@ describe("FoodRow — inline actions (reduced-motion branch)", function () {
     );
     expect(screen.getByText("Chicken salad")).toBeInTheDocument();
     expect(screen.getByText(/420/)).toBeInTheDocument();
+    expect(screen.getByText("35g P · 25g C · 18g F")).toBeInTheDocument();
   });
 
   it("invokes onDelete when the delete button is tapped", function () {

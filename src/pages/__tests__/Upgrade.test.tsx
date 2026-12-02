@@ -866,6 +866,27 @@ describe("Upgrade — where 'not now' goes", () => {
     expect(purchaseMock.mock.calls[0][3]?.source).toBe("settings");
   });
 
+  it("tailors Beat 1 headline to the ?from= entry source", () => {
+    renderPage("/upgrade?from=personal_target");
+    expect(
+      screen.getByRole("heading", {
+        name: "Your calorie target, kept up to date",
+      })
+    ).toBeInTheDocument();
+    cleanup();
+    renderPage("/upgrade?from=history");
+    expect(
+      screen.getByRole("heading", {
+        name: "See your full training history",
+      })
+    ).toBeInTheDocument();
+    cleanup();
+    renderPage("/upgrade?from=trial_end");
+    expect(
+      screen.getByRole("heading", { name: "Keep your Pro tools" })
+    ).toBeInTheDocument();
+  });
+
   it("checkout from the Food entry is attributed to the Food page", async () => {
     purchaseMock.mockResolvedValueOnce({ kind: "bought" });
     renderPage("/upgrade?from=food");
