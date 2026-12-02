@@ -138,7 +138,7 @@ export default function CalorieBalanceChart({
   });
 
   return (
-    <div className="p-4 rounded-2xl bg-card space-y-3 card-shadow">
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <SectionLabel>Calorie balance</SectionLabel>

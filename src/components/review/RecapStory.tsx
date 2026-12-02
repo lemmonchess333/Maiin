@@ -82,7 +82,7 @@ export default function RecapStory({
       }}
     >
       <h1 className="sr-only">{title}</h1>
-      <div className="mx-auto w-full max-w-lg space-y-2.5 px-4 pt-3 pb-1">
+      <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
         {slides.length > 1 && (
           <div className="flex gap-1.5" aria-hidden="true">
             {slides.map((slide, i) => (
