@@ -76,7 +76,7 @@ export default function AccordionSection({
   }
 
   return (
-    <div className="bg-card rounded-2xl overflow-hidden card-shadow">
+    <div className="bg-card rounded-2xl overflow-hidden surface-flat">
       <button
         type="button"
         id={triggerId}

@@ -184,11 +184,11 @@ export function BottomSheet({
                   {dismissible && (
                     <button
                       type="button"
-                      aria-label="Close"
+                      aria-label="Close sheet"
                       onClick={() => onOpenChange(false)}
-                      className="size-11 -mr-2 -mt-1 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="h-[44px] w-[44px] -mr-2 -mt-1 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                      <X className="size-4" aria-hidden="true" />
+                      <X className="h-[18px] w-[18px]" aria-hidden="true" />
                     </button>
                   )}
                 </div>

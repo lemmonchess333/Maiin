@@ -179,8 +179,12 @@ function SegmentedControl<T extends string | number>({
     }
   }
 
+  const MotionSpan = m?.span;
   const animateSlide =
-    !reducedMotion && emphasis === "track" && layout !== "wrap";
+    Boolean(MotionSpan) &&
+    !reducedMotion &&
+    emphasis === "track" &&
+    layout !== "wrap";
 
   return (
     <div
@@ -269,24 +273,30 @@ function SegmentedControl<T extends string | number>({
                  md track. Equal parts end a label in "…" as there. */
               <span
                 className={cn(
-                  "relative flex h-8 w-full min-w-0 items-center justify-center rounded-[10px] px-2",
+                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-2",
                   selected && !animateSlide && "bg-segment-selected"
                 )}
               >
-                {selected && animateSlide && (
-                  <m.span
+                {selected && animateSlide && MotionSpan && (
+                  <MotionSpan
                     layoutId={`seg-thumb-${thumbId}`}
                     transition={THUMB_SPRING}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
                   />
                 )}
-                <span className="relative z-10 truncate">{opt.label}</span>
+                {animateSlide ? (
+                  <span className="relative z-10 flex w-full min-w-0 items-center justify-center truncate">
+                    {opt.label}
+                  </span>
+                ) : (
+                  opt.label
+                )}
               </span>
-            ) : animateSlide ? (
+            ) : animateSlide && MotionSpan ? (
               <>
                 {selected && (
-                  <m.span
+                  <MotionSpan
                     layoutId={`seg-thumb-${thumbId}`}
                     transition={THUMB_SPRING}
                     aria-hidden="true"
@@ -296,7 +306,7 @@ function SegmentedControl<T extends string | number>({
                 <span
                   className={cn(
                     "relative z-10",
-                    layout === "fill" && "block truncate"
+                    layout === "fill" && "block min-w-0 max-w-full truncate"
                   )}
                 >
                   {opt.label}

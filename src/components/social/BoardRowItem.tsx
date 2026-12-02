@@ -77,7 +77,7 @@ export default function BoardRowItem({
     "flex min-h-[44px] flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-2.5",
     row.self
       ? "border border-primary/25 bg-primary/10"
-      : "bg-card card-shadow"
+      : "bg-card surface-flat"
   );
   return (
     <li aria-current={row.self ? "true" : undefined}>

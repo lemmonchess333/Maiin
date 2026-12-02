@@ -125,7 +125,7 @@ describe("BottomSheet — open state", () => {
         <p>body</p>
       </BottomSheet>
     );
-    const closeBtn = screen.getByRole("button", { name: "Close" });
+    const closeBtn = screen.getByRole("button", { name: "Close sheet" });
     closeBtn.click();
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
@@ -139,7 +139,7 @@ describe("BottomSheet — open state", () => {
         <p>body</p>
       </BottomSheet>
     );
-    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close sheet" })).toBeNull();
   });
 });
 

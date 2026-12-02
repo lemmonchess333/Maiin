@@ -44,7 +44,7 @@ export function Skeleton({ className, stagger }: SkeletonProps) {
 export function CardSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
     <div
-      className="bg-card rounded-2xl p-4 space-y-3 card-shadow"
+      className="bg-card rounded-2xl p-4 space-y-3 surface-flat"
       style={{ animationDelay: `${stagger * 80}ms` }}
     >
       <Skeleton className="h-4 w-1/3" stagger={stagger} />
@@ -57,7 +57,7 @@ export function CardSkeleton({ stagger = 0 }: { stagger?: number }) {
 export function ChartSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
     <div
-      className="bg-card rounded-2xl p-4 space-y-3 card-shadow"
+      className="bg-card rounded-2xl p-4 space-y-3 surface-flat"
       style={{ animationDelay: `${stagger * 80}ms` }}
     >
       <Skeleton className="h-4 w-1/4" stagger={stagger} />
@@ -73,7 +73,7 @@ export function ChartSkeleton({ stagger = 0 }: { stagger?: number }) {
  */
 export function ActivityCardSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
-    <div className="bg-card rounded-2xl overflow-hidden card-shadow">
+    <div className="bg-card rounded-2xl overflow-hidden surface-flat">
       {/* Map / route preview area */}
       <Skeleton className="h-28 rounded-none" stagger={stagger} />
       <div className="p-4 space-y-3">
@@ -145,7 +145,7 @@ function SkelCard({
   return (
     <div
       className={cn(
-        "bg-card rounded-2xl p-4 space-y-3 card-shadow",
+        "bg-card rounded-2xl p-4 space-y-3 surface-flat",
         className
       )}
     >
@@ -252,7 +252,7 @@ export function CirclesCardSkeleton() {
       role="status"
       aria-label="Loading"
       data-skeleton="circles-card"
-      className="@container rounded-2xl bg-card p-4 space-y-3 card-shadow"
+      className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat"
     >
       <div className="flex items-start gap-3">
         <Bar className="size-9 shrink-0 rounded-xl" />
@@ -439,7 +439,7 @@ export function SocialSkeleton() {
       {[0, 1].map((i) => (
         <div
           key={i}
-          className="bg-card rounded-2xl overflow-hidden card-shadow"
+          className="bg-card rounded-2xl overflow-hidden surface-flat"
         >
           <Bar className="h-28 rounded-none" />
           <div className="p-4 space-y-3">
