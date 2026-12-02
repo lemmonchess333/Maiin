@@ -254,6 +254,17 @@ export default function ProfileInfoSection({
     }
   }
 
+  function heightPatch(nextCm: number): Partial<UserProfile> {
+    if (profile.goalWeightKg == null) return { heightCm: nextCm };
+    const { payload } = buildGoalWeightPersistPayload({
+      profile: { ...profile, heightCm: nextCm },
+      currentKg: profile.weightKg || 70,
+      targetKg: profile.goalWeightKg,
+      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
+    });
+    return { ...payload, heightCm: nextCm };
+  }
+
   /** The bounds are profileSanitizer.js's heightCm range (bodyMetrics),
    *  so the client and the Cloud-Function write path agree on what's
    *  plausible. */
@@ -276,9 +287,8 @@ export default function ProfileInfoSection({
       restore();
       return;
     }
-    const result = await saveField("height", {
-      heightCm: unchanged ? savedCm : Number(next.toFixed(1)),
-    });
+    const roundedCm = unchanged ? savedCm : Number(next.toFixed(1));
+    const result = await saveField("height", heightPatch(roundedCm));
     if (!result.ok && heightRevision.current === submitted) restore();
   }
 

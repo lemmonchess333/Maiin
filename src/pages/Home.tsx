@@ -1629,13 +1629,17 @@ export default function Home() {
       </m.div>
 
       <div className="space-y-2" role="group" aria-label="Helpful tips">
-        {/* D7 — proactive recalibration check-in at natural seams (a few weeks
-            in / after a gap). Per-seam tipKey so each seam can re-surface even
-            after an earlier one was dismissed; gentle + dismiss-once. */}
+        {/* D7 — proactive recalibration check-in at 4-week block boundaries.
+            Per-seam tipKey so each boundary can surface once even after an
+            earlier one was dismissed; gentle + dismiss-once. */}
         {(() => {
           const recal = recalibrationCheckIn({
             weekNumber: programState?.weekNumber,
           });
+          const recalHref =
+            !planKind.lifts && planKind.runs
+              ? "/settings/run-plan"
+              : "/settings/lift-plan";
           return recal ? (
             <ContextualTipBanner
               tipKey={recal.tipKey}
@@ -1643,7 +1647,7 @@ export default function Home() {
               title={recal.title}
               description={recal.description}
               ctaLabel="Edit plan"
-              ctaHref="/settings/lift-plan"
+              ctaHref={recalHref}
               visible={true}
             />
           ) : null;
