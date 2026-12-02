@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="iPhone 17e - iOS 27.0 - 370DF349-2292-450B-93AC-79676A221191" tests="1" failures="0" time="117.916" timestamp="2026-12-02T07:12:38">
+    <testcase id="Signed out" name="Signed out" classname="Signed out" file="e2e/ios/signed-out.yaml" time="117.72" timestamp="2026-12-02T07:12:38" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

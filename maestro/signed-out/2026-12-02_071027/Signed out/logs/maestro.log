@@ -1,0 +1,64 @@
+07:12:41.167 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Define variables RUNNING
+07:12:41.172 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Define variables COMPLETED
+07:12:41.173 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Apply configuration RUNNING
+07:12:41.174 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Apply configuration COMPLETED
+07:12:41.174 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Launch app "com.tropos.app" with clear state RUNNING
+07:12:41.175 [ INFO] maestro.Maestro.clearAppState$lambda$8: Clearing app state com.tropos.app
+07:13:33.983 [ INFO] maestro.Maestro.launchApp$lambda$5: Launching app com.tropos.app
+07:13:33.990 [ INFO] maestro.Maestro.launchApp$lambda$5: Stopping com.tropos.app app during launch
+07:13:37.017 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Launch app "com.tropos.app" with clear state COMPLETED
+07:13:37.043 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Get started" is visible RUNNING
+07:14:10.328 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Get started" is visible COMPLETED
+07:14:10.374 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end within 4000 ms RUNNING
+07:14:10.389 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$53: Waiting for animation to end with timeout 4000
+07:14:10.599 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:10.629 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:16.952 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:16.955 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:20.666 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end within 4000 ms COMPLETED
+07:14:20.669 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 01-welcome RUNNING
+07:14:20.742 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+07:14:20.768 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:21.208 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 01-welcome COMPLETED
+07:14:21.210 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Sign in" RUNNING
+07:14:21.783 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Sign in, title=, value=, text=, hintText=, resource-id=, bounds=[157,695][233,740], enabled=true, focused=true, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=true, checked=false, selected=false), bounds=Bounds(x=157, y=695, width=76, height=45))
+07:14:22.323 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+07:14:22.329 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (195, 717) using hierarchy based logic for wait
+07:14:22.330 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:22.331 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:24.746 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+07:14:24.747 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Sign in" COMPLETED
+07:14:24.747 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that "Welcome back" is visible RUNNING
+07:14:25.202 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that "Welcome back" is visible COMPLETED
+07:14:25.203 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end within 3000 ms RUNNING
+07:14:25.203 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$53: Waiting for animation to end with timeout 3000
+07:14:25.204 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:25.204 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:25.470 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:25.471 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:26.621 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end within 3000 ms COMPLETED
+07:14:26.622 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 02-sign-in RUNNING
+07:14:26.626 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+07:14:26.628 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:26.844 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 02-sign-in COMPLETED
+07:14:26.845 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Tap on "Get started" RUNNING
+07:14:27.164 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tapping on element:  UiElement(treeNode=TreeNode(attributes={accessibilityText=Get started, title=, value=, text=, hintText=, resource-id=, bounds=[224,704][315,749], enabled=true, focused=true, selected=false, checked=false}, children=[], clickable=null, enabled=true, focused=true, checked=false, selected=false), bounds=Bounds(x=224, y=704, width=91, height=45))
+07:14:27.538 [ INFO] maestro.Maestro.tap-HgV9Ck0: Tap aimed via trusted pre-wait hierarchy (null settle, no recent scroll)
+07:14:27.540 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Try tapping at (269, 726) using hierarchy based logic for wait
+07:14:27.541 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:27.541 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:29.996 [ INFO] maestro.Maestro.screenshotBasedTap-ogj28Uc: Something have changed in the UI judging by view hierarchy. Proceed.
+07:14:30.000 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Tap on "Get started" COMPLETED
+07:14:30.020 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Assert that ".*Build muscle.*" is visible RUNNING
+07:14:30.681 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Assert that ".*Build muscle.*" is visible COMPLETED
+07:14:30.685 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Wait for animation to end within 3000 ms RUNNING
+07:14:30.711 [ INFO] maestro.Maestro.waitForAnimationToEnd$lambda$53: Waiting for animation to end with timeout 3000
+07:14:30.711 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:30.711 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:31.105 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to byte array
+07:14:31.129 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:33.529 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Wait for animation to end within 3000 ms COMPLETED
+07:14:33.530 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandStart: Take screenshot 03-setup-goal RUNNING
+07:14:33.532 [ INFO] maestro.Maestro.takeScreenshot: Taking screenshot
+07:14:33.533 [TRACE] maestro.utils.ScreenshotUtils.takeScreenshot: Taking screenshot to output sink
+07:14:33.785 [ INFO] maestro.cli.runner.CliConsoleListener.onCommandFinished: Take screenshot 03-setup-goal COMPLETED
