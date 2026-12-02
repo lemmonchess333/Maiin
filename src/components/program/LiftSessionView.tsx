@@ -876,7 +876,7 @@ export default function LiftSessionView({
                           >
                             <div
                               data-swipe-card="true"
-                              className="p-3 rounded-xl bg-card card-shadow"
+                              className="p-3 rounded-xl bg-card surface-flat"
                             >
                               <ExerciseRowSummary
                                 exercise={ex}
@@ -1019,7 +1019,7 @@ export default function LiftSessionView({
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm card-shadow"
+                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
                   >
                     <Plus className="size-4" /> Add exercise
                   </button>
@@ -1094,7 +1094,7 @@ export default function LiftSessionView({
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 card-shadow dark:border-transparent">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
                       ? "Your recorded sets and actual totals are ready to view."

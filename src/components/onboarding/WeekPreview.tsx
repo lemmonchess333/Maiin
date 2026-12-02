@@ -154,7 +154,13 @@ export default function WeekPreview({
             variant="ghost"
             aria-pressed={selected === day}
             aria-label={`${DAY_LABELS[day]}: ${openWeek ? "open day" : type === "both" ? "lift and run" : type}`}
-            onClick={() => setSelected(selected === day ? null : day)}
+            onClick={() =>
+              setSelected((prev) =>
+                prev === day && workouts.length === 0 && runDays.length === 0
+                  ? null
+                  : day
+              )
+            }
             className={cn(
               "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-micro",
               selected === day && "bg-muted ring-1 ring-primary"
@@ -211,10 +217,12 @@ export default function WeekPreview({
                     size="sm"
                     className="@max-[16em]:hidden"
                   />
-                  <span className="min-w-0 flex-1">{exercise.name}</span>
-                  <span className="shrink-0 text-muted-foreground">
-                    <InlineNumerals>{`${exercise.sets} × ${formatRepTarget(exercise)}${exercise.repUnit === "seconds" ? "" : " reps"}`}</InlineNumerals>
-                  </span>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span className="min-w-0 max-w-full">{exercise.name}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      <InlineNumerals>{`${exercise.sets} × ${formatRepTarget(exercise)}${exercise.repUnit === "seconds" ? "" : " reps"}`}</InlineNumerals>
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>

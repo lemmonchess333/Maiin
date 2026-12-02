@@ -172,7 +172,6 @@ export default function SessionCompleteScreen({
   const reduce = useReducedMotion();
   /* When the screen opened: the end of the kicker's time range. */
   const [openedAt] = useState(() => Date.now());
-  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const status = completing
     ? "Saving workout…"
@@ -767,70 +766,51 @@ export default function SessionCompleteScreen({
             </Card>
           )}
 
-          <div className="space-y-3">
-            <button
-              type="button"
-              aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen((open) => !open)}
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
+          <details className="group space-y-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
               Session details
               <ChevronDown
-                className={cn(
-                  "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
-                  detailsOpen && "rotate-180"
-                )}
+                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
                 aria-hidden="true"
               />
-            </button>
-            <div
-              aria-hidden={!detailsOpen}
-              className={cn(
-                "grid transition-[grid-template-rows,opacity] duration-200",
-                detailsOpen
-                  ? "grid-rows-[1fr] opacity-100"
-                  : "grid-rows-[0fr] opacity-0 pointer-events-none"
-              )}
-            >
-              <div className="overflow-hidden">
-                {/* Exercise Breakdown */}
-                <div className="rounded-2xl bg-card overflow-hidden card-shadow">
-                  <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
-                    <SectionHeading size="compact">Exercises</SectionHeading>
-                    {/* Working sets only, as every set count here. */}
-                    <span
-                      data-session-sets
-                      className="text-sm font-mono tabular-nums text-muted-foreground"
-                    >
-                      {sets.format(sets.to)} {sets.unit}
-                    </span>
+            </summary>
+            {/* Exercise Breakdown. No entrance: it sits in a closed
+                <details>, so its rows played their stagger unseen. */}
+            <div className="rounded-2xl bg-card overflow-hidden surface-flat">
+              <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
+                <SectionHeading size="compact">Exercises</SectionHeading>
+                {/* Working sets only, as every set count here. */}
+                <span
+                  data-session-sets
+                  className="text-sm font-mono tabular-nums text-muted-foreground"
+                >
+                  {sets.format(sets.to)} {sets.unit}
+                </span>
+              </div>
+              <div className="divide-y divide-border/30">
+                {exerciseSummary.map((ex) => (
+                  <div
+                    key={ex.name}
+                    className="flex items-center justify-between px-4 py-3"
+                  >
+                    <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+                      {ex.name}
+                    </p>
+                    <div className="text-right shrink-0 ml-3">
+                      <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
+                        {ex.bestWeight > 0
+                          ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
+                          : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {ex.setsCompleted}/{ex.totalSets} sets
+                      </p>
+                    </div>
                   </div>
-                  <div className="divide-y divide-border/30">
-                    {exerciseSummary.map((ex) => (
-                      <div
-                        key={ex.name}
-                        className="flex items-center justify-between px-4 py-3"
-                      >
-                        <p className="min-w-0 flex-1 text-sm text-foreground break-words">
-                          {ex.name}
-                        </p>
-                        <div className="text-right shrink-0 ml-3">
-                          <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
-                            {ex.bestWeight > 0
-                              ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
-                              : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {ex.setsCompleted}/{ex.totalSets} sets
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
-          </div>
+          </details>
           {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
           {saved && completionExtras}
 
