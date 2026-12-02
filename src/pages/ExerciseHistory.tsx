@@ -584,7 +584,7 @@ export default function ExerciseHistory() {
                       {isBodyweight && pr.weightKg === 0
                         ? "BW"
                         : `${kitLoadIn(pr.weightKg, liftUnit, exercise?.id)}`}
-                      {pr.weightKg > 0 && !isBodyweight && (
+                      {pr.weightKg > 0 && (
                         <>
                           {" "}
                           <span className="text-micro font-normal text-muted-foreground">

@@ -339,19 +339,27 @@ function AppRoutes() {
   useEmailVerificationGate(user, true);
   // Packet 17 — non-prompting FCM token refresh on sign-in + foreground.
   usePushTokenRefresh();
-  useNativePushNavigation(uid, !loading && !!user);
+  const signedInClear =
+    !loading &&
+    !!user &&
+    !deletion.pending &&
+    !deletion.completed &&
+    profileLoad !== "failed";
+  const appReady =
+    signedInClear &&
+    !!profile?.onboardingComplete &&
+    hasCurrentHealthConsent(profile.healthDataConsent);
+  const inSetup = signedInClear && !profile?.onboardingComplete;
+  useNativePushNavigation(uid, appReady);
   // A tapped local notification (the Monday review) opens its page.
-  useLocalNotificationNavigation(!loading && !!user);
-  useNativeInviteNavigation(
-    !loading && !!user && !!profile?.onboardingComplete,
-    !loading && !!user && !profile?.onboardingComplete
-  );
+  useLocalNotificationNavigation(appReady);
+  useNativeInviteNavigation(appReady, inSetup);
   // A shared post's link opens the post in the app (App1 Q51).
-  useNativePostNavigation(!loading && !!user && !!profile?.onboardingComplete);
+  useNativePostNavigation(appReady);
   // The Home Screen widgets (Wid1): a tap opens the page it names, and a
   // drink the food widget's "+" queued is saved once, against the
   // person's own water target, so it waits for the profile.
-  useWidgetLinkNavigation(!loading && !!user && !!profile?.onboardingComplete);
+  useWidgetLinkNavigation(appReady);
   useWidgetDrinkReplay(profile ? uid : null, profile?.targetWaterGlasses);
   // Signed in: fetch the shell's chunks side by side, while the profile
   // loads, instead of one after another as each layer renders. A device

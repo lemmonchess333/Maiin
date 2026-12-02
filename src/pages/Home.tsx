@@ -9,7 +9,7 @@ import {
 import { lazyRetry } from "@/lib/lazyRetry";
 import TrialEndingStrip from "@/components/home/TrialEndingStrip";
 import HomeProOffer from "@/components/home/HomeProOffer";
-import { lbToKg } from "@/lib/weightUnits";
+import { lbToKg, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
@@ -462,7 +462,7 @@ export default function Home() {
     [streak]
   );
 
-  const weightUnit = profile?.preferredWeightUnit || "kg";
+  const weightUnit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
   // Today's food, from the diary Home already holds: the totals Food shows
   // for the same day, a meal logged offline included.
   const todayIntake = useMemo(
@@ -472,6 +472,8 @@ export default function Home() {
   const {
     lastWeightInfo,
     weightTrend,
+    weightSparkline,
+    weightDeltaKg,
     weightSyncStatus,
     weightAnnouncement,
     postWorkoutNudge,
@@ -1337,7 +1339,43 @@ export default function Home() {
           it costs after, with the store's own page to manage it. It sells
           nothing, so it is not the page's Pro offer (`HomeProOffer`, at
           the foot): it stays here, seen before the charge. */}
-      <TrialEndingStrip trial={profile.subscriptionTrial} />
+      {(() => {
+        const trialStart = profile.subscriptionTrial?.startedAt;
+        const trialStartKey = trialStart
+          ? localDateString(new Date(trialStart))
+          : null;
+        let activityNote: string | null = null;
+        if (trialStartKey) {
+          const trialLifts = workouts.filter(
+            (w) =>
+              w.date &&
+              w.date >= trialStartKey &&
+              (w.exercises?.length ?? 0) > 0
+          ).length;
+          const trialRuns = (recentRuns ?? []).filter((r) =>
+            Boolean(r.date && r.date >= trialStartKey)
+          ).length;
+          const trialSessions = trialLifts + trialRuns;
+          const trialMeals = meals.filter(
+            (m) => m.date >= trialStartKey
+          ).length;
+          const parts: string[] = [];
+          if (trialSessions > 0)
+            parts.push(
+              `${trialSessions} ${trialSessions === 1 ? "session" : "sessions"}`
+            );
+          if (trialMeals > 0)
+            parts.push(`${trialMeals} ${trialMeals === 1 ? "meal" : "meals"}`);
+          if (parts.length > 0)
+            activityNote = `${parts.join(" and ")} logged so far.`;
+        }
+        return (
+          <TrialEndingStrip
+            trial={profile.subscriptionTrial}
+            activityNote={activityNote}
+          />
+        );
+      })()}
       {/* Streak count stays in the header. Recovery remains available through
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
@@ -1588,18 +1626,24 @@ export default function Home() {
             loading={homeDataLoading}
             hideNumber={profile?.hideWeightNumber}
             weightTrend={weightTrend}
+            sparklinePoints={weightSparkline}
+            deltaKg={weightDeltaKg}
           />
         </SectionErrorBoundary>
       </m.div>
 
       <div className="space-y-2" role="group" aria-label="Helpful tips">
-        {/* D7 — proactive recalibration check-in at natural seams (a few weeks
-            in / after a gap). Per-seam tipKey so each seam can re-surface even
-            after an earlier one was dismissed; gentle + dismiss-once. */}
+        {/* D7 — proactive recalibration check-in at 4-week block boundaries.
+            Per-seam tipKey so each boundary can surface once even after an
+            earlier one was dismissed; gentle + dismiss-once. */}
         {(() => {
           const recal = recalibrationCheckIn({
             weekNumber: programState?.weekNumber,
           });
+          const recalHref =
+            !planKind.lifts && planKind.runs
+              ? "/settings/run-plan"
+              : "/settings/lift-plan";
           return recal ? (
             <ContextualTipBanner
               tipKey={recal.tipKey}
@@ -1607,7 +1651,7 @@ export default function Home() {
               title={recal.title}
               description={recal.description}
               ctaLabel="Edit plan"
-              ctaHref="/settings/lift-plan"
+              ctaHref={recalHref}
               visible={true}
             />
           ) : null;
@@ -1670,7 +1714,7 @@ export default function Home() {
               lastLoggedDate={lastWeightInfo?.rawDate}
               initialKg={
                 lastWeightInfo?.kg ??
-                (lastWeightInfo?.weight
+                (lastWeightInfo?.weight && weightUnit !== "st"
                   ? weightUnit === "lbs"
                     ? lbToKg(Number(lastWeightInfo.weight))
                     : Number(lastWeightInfo.weight)

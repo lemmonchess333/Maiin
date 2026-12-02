@@ -53,6 +53,8 @@ export function recentRunningContext(
     activeWeeks: windows.filter((week) => week.length > 0).length,
     averageWeeklyMinutes:
       eligible.reduce((sum, run) => sum + run.duration / 60, 0) / 4,
+    averageWeeklyKm:
+      eligible.reduce((sum, run) => sum + run.distance / 1000, 0) / 4,
     longestMinutes: Math.max(
       0,
       ...inLongWindow.map((run) => run.duration / 60)

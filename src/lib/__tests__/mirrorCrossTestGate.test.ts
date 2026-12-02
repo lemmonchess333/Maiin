@@ -239,6 +239,10 @@ const PINNED: Record<string, string> = {
   "functions/lib/feedIndex.js": "src/lib/__tests__/feedIndex.cross.test.ts",
   // A renamed run's name, cut for its post as the rename sheet cuts it.
   "functions/lib/runRename.js": "src/lib/__tests__/runRename.cross.test.ts",
+  // A corrected workout's post exercise summary, formatted in kg as initial
+  // post creation formats it (`src/lib/exerciseSummary.ts`).
+  "functions/lib/workoutCorrections.js":
+    "src/lib/__tests__/workoutCorrections.cross.test.ts",
   "functions/lib/validatePlanPayload.js":
     "src/features/program/__tests__/validatePlanPayload.cross.test.ts",
   "functions/lib/challengeTiers.js":

@@ -555,7 +555,11 @@ describe("RunPlanSettings", () => {
         group.querySelectorAll('[aria-checked="true"]')
       );
       expect(selected).toHaveLength(1);
-      expect(selected[0].className, name).toContain("bg-segment-selected");
+      expect(
+        selected[0].className.includes("bg-segment-selected") ||
+          selected[0].querySelector(".bg-segment-selected") !== null,
+        name
+      ).toBe(true);
     }
   });
 

@@ -171,6 +171,7 @@ import {
 } from "@/features/program/starterProgress";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import RaceDayPlanCard from "./RaceDayPlanCard";
+import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -2191,6 +2192,14 @@ export default function ProgrammeRunSection({
                 distance={raceGoal.distance}
                 targetTimeS={profile.raceGoal?.targetTimeS ?? null}
                 runFitness={profile.runFitness ?? null}
+                recentWeeklyKm={
+                  !runsLoading && !runsFailed
+                    ? recentRunningContext(
+                        runs,
+                        parseLocalDate(todayKeyDerivation)
+                      ).averageWeeklyKm
+                    : null
+                }
                 currentWeek={programState?.runPlan?.currentWeek ?? null}
                 totalWeeks={programState?.runPlan?.totalWeeks ?? null}
               />

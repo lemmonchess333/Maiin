@@ -2,7 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
 import { m } from "framer-motion";
-import { formatWeightInUnit, kgToLb, lbToKg } from "@/lib/weightUnits";
+import {
+  bodyWeightRateUnit,
+  formatBodyWeight,
+  formatWeightInUnit,
+  kgToLb,
+  lbToKg,
+  resolveBodyWeightUnit,
+} from "@/lib/weightUnits";
 import { AGE_YEARS, parseAgeYears } from "@/lib/bodyMetrics";
 import { profileAge } from "@/lib/age";
 import { haptic } from "@/lib/haptic";
@@ -177,19 +184,19 @@ export default function NutritionSection({
       isManualOverride: adaptiveStatus.kind === "manual",
       isAdaptiveEngaged: adaptiveStatus.kind === "adapting",
     });
-  const weightUnit = profile.preferredWeightUnit === "lbs" ? "lbs" : "kg";
-  const weightLabel = weightUnit === "lbs" ? "lb" : "kg";
+  const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
+  const rateUnit = bodyWeightRateUnit(weightUnit);
   const displayRate = (kgPerWeek: number) =>
-    (weightUnit === "lbs" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
+    (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
   const paceLabel = (kgPerWeek: number) =>
-    `${formatSigned(weightUnit === "lbs" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${weightLabel}/wk`;
+    `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit}/wk`;
   const adjustGoalWeight = (direction: -1 | 1) => {
     // Edit in the displayed unit; keep the engine and persistence in kg.
     // Round the displayed pounds only, never the converted stored kilograms.
     const nextKg =
-      weightUnit === "lbs"
-        ? lbToKg(Number(formatWeightInUnit(goalWeightKg, "lbs")) + direction)
-        : Math.round((goalWeightKg + direction * 0.5) * 10) / 10;
+      weightUnit === "kg"
+        ? Math.round((goalWeightKg + direction * 0.5) * 10) / 10
+        : lbToKg(Number(formatWeightInUnit(goalWeightKg, "lbs")) + direction);
     setGoalWeightKg(Math.min(250, Math.max(30, nextKg)));
   };
 
@@ -320,17 +327,25 @@ export default function NutritionSection({
       </AccordionSection>
 
       {/* Goal weight — owns the nutrition direction (target vs current → phase) */}
-      <div className="bg-card rounded-2xl p-4 space-y-3 dark:card-shadow">
+      <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
         <div className="flex items-center gap-3">
           <Target className="size-5 text-primary" />
           <div>
             <p className="text-sm font-medium text-foreground">Goal weight</p>
             <p className="text-xs text-muted-foreground">
               Sets your calorie target. Now{" "}
-              <span className="font-mono tabular-nums">
-                {formatWeightInUnit(currentKg, weightUnit)}
-              </span>{" "}
-              {weightLabel}
+              {weightUnit === "st" ? (
+                <span className="font-mono tabular-nums">
+                  {formatBodyWeight(currentKg, "st")}
+                </span>
+              ) : (
+                <>
+                  <span className="font-mono tabular-nums">
+                    {formatWeightInUnit(currentKg, weightUnit)}
+                  </span>{" "}
+                  {rateUnit}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -350,10 +365,14 @@ export default function NutritionSection({
           </button>
           <div className="text-center">
             <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
-              {formatWeightInUnit(goalWeightKg, weightUnit)}
+              {weightUnit === "st"
+                ? formatBodyWeight(goalWeightKg, "st")
+                : formatWeightInUnit(goalWeightKg, weightUnit)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {weightLabel} target
+              {weightUnit === "st"
+                ? "target"
+                : `${rateUnit} target`}
             </p>
           </div>
           <button
@@ -395,8 +414,8 @@ export default function NutritionSection({
                         white on the selected fill; its size and weight
                         make it the second line. */}
                     <span className="text-caption font-normal font-mono tabular-nums mt-0.5">
-                      {weightUnit === "lbs" ? displayRate(r.value) : r.value}{" "}
-                      {weightLabel}/wk
+                      {rateUnit === "lb" ? displayRate(r.value) : r.value}{" "}
+                      {rateUnit}/wk
                     </span>
                   </span>
                 ),
@@ -526,8 +545,7 @@ export default function NutritionSection({
                       "Recalculate" hyphenates (or breaks) inside the
                       button rather than running past its edge. */}
                   <span className="min-w-0 break-words hyphens-auto text-center">
-                    Recalculate for {formatWeightInUnit(currentKg, weightUnit)}{" "}
-                    {weightLabel}
+                    Recalculate for {formatBodyWeight(currentKg, weightUnit)}
                   </span>
                 </Button>
               </div>

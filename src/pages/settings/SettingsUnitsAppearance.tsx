@@ -13,11 +13,18 @@ export default function SettingsUnitsAppearance() {
       | "liftingWeightUnit"
       | "preferredHeightUnit"
       | "preferredDistanceUnit",
-    current: string
+    current: string,
+    next?: string
   ): Promise<void> {
     if (key === "preferredWeightUnit") {
+      const target =
+        next === "kg" || next === "lbs" || next === "st"
+          ? next
+          : current === "kg"
+            ? "lbs"
+            : "kg";
       await updateProfile({
-        preferredWeightUnit: current === "kg" ? "lbs" : "kg",
+        preferredWeightUnit: target,
       });
     } else if (key === "liftingWeightUnit") {
       /* Display, like its siblings: every load stays stored in kg. What

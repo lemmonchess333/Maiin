@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { logger } from "@/lib/logger";
 
@@ -22,16 +22,20 @@ export function localNotificationRoute(route: unknown): string | null {
 export function useLocalNotificationNavigation(ready: boolean): void {
   const navigate = useNavigate();
   const pending = useRef<string | null>(null);
-  const consume = useCallback(() => {
+  const consume = useEffectEvent(() => {
     if (!ready || pending.current === null) return;
     const route = pending.current;
     pending.current = null;
     void navigate(route);
-  }, [ready, navigate]);
+  });
+  const receive = useEffectEvent((route: string) => {
+    pending.current = route;
+    consume();
+  });
 
   useEffect(() => {
     consume();
-  }, [consume]);
+  }, [ready]);
   useEffect(() => {
     let cancelled = false;
     let stop = () => {};
@@ -39,9 +43,7 @@ export function useLocalNotificationNavigation(ready: boolean): void {
       .then(({ listenForNotificationRoutes }) =>
         listenForNotificationRoutes((tapped) => {
           const route = localNotificationRoute(tapped);
-          if (cancelled || !route) return;
-          pending.current = route;
-          consume();
+          if (!cancelled && route) receive(route);
         })
       )
       .then((unsubscribe) => {
@@ -56,5 +58,5 @@ export function useLocalNotificationNavigation(ready: boolean): void {
       cancelled = true;
       stop();
     };
-  }, [consume]);
+  }, []);
 }

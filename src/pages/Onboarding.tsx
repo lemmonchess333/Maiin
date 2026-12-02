@@ -503,6 +503,10 @@ export default function Onboarding() {
   const [experienceConfirmed, setExperienceConfirmed] = useState(
     draft?.experienceConfirmed ?? pastStep(2)
   );
+  const [liftDaysConfirmed, setLiftDaysConfirmed] = useState(
+    draft?.liftDaysConfirmed ??
+      Boolean(draft && draft.trainingActivity !== "running" && pastStep(1))
+  );
   /* Height and weight keep their numbers — a spin dial has to point
      somewhere, and the plan preview on the steps BEFORE this one needs a
      figure to estimate against. What changes is that the number is not
@@ -720,6 +724,7 @@ export default function Onboarding() {
       runConfirmed,
       equipmentConfirmed,
       experienceConfirmed,
+      liftDaysConfirmed,
       bodyAnswered,
       displayName,
       weightDisplayUnit,
@@ -770,6 +775,7 @@ export default function Onboarding() {
       runConfirmed,
       equipmentConfirmed,
       experienceConfirmed,
+      liftDaysConfirmed,
       bodyAnswered,
       displayName,
       weightDisplayUnit,
@@ -1141,18 +1147,29 @@ export default function Onboarding() {
     weightKg <= WEIGHT_KG.max &&
     heightCm >= HEIGHT_CM.min &&
     heightCm <= HEIGHT_CM.max;
-  const answersValid =
-    goalConfirmed &&
-    validRun &&
-    healthConsentGiven &&
-    (!hasLifting || injuries.length > 0) &&
-    validBody;
   // Eng1 call 2: the usual days are asked on the week's last screen (the
   // running one, or a lifter's days), and picked days must hold the week.
   const usualDaysOnRunStep = trainingActivity !== "lifting";
-  const fewestDays = fewestDaysFor(hasLifting ? daysPerWeek : 0, planRunDays);
+  const fewestDays = fewestDaysFor(
+    hasLifting ? daysPerWeek : 0,
+    effectiveRunDays
+  );
   const usualDaysHold =
-    trainingDays === null || trainingDays.length >= fewestDays;
+    fewestDays === 0 ||
+    trainingDays === null ||
+    trainingDays.length >= fewestDays;
+  const answersValid =
+    activityConfirmed &&
+    goalConfirmed &&
+    validRun &&
+    usualDaysHold &&
+    healthConsentGiven &&
+    (!hasLifting ||
+      (liftDaysConfirmed &&
+        equipmentConfirmed &&
+        experienceConfirmed &&
+        injuries.length > 0)) &&
+    validBody;
   const canAdvance = [
     goalConfirmed,
     usualDaysOnRunStep || usualDaysHold,
@@ -1243,6 +1260,17 @@ export default function Onboarding() {
     setStepMove(-1);
     setStep(next);
   };
+  const remainingFlow = flow.slice(flow.indexOf(step) + 1);
+  const nextReturnStep =
+    remainingFlow.find(
+      (s) =>
+        s === 7 ||
+        (s === HEALTH_CONSENT_STEP
+          ? !healthConsentGiven
+          : s === 1 && hasLifting
+            ? !liftDaysConfirmed || !canAdvance[1]
+            : !canAdvance[s])
+    ) ?? 7;
   const advance = () => {
     if (step === 7 && answersValid && !displayNameValidation.valid) {
       setNameAsked(true);
@@ -1251,6 +1279,9 @@ export default function Onboarding() {
       return;
     }
     if (!canAdvance[step] || pending.current) return;
+    if (step === 1 && hasLifting) {
+      setLiftDaysConfirmed(true);
+    }
     if (step === HEALTH_CONSENT_STEP) {
       // I agree. Nothing about the answer goes to analytics (Priv1 call
       // 1): the step's view is the one event it has.
@@ -1269,8 +1300,9 @@ export default function Onboarding() {
       return;
     }
     setStepMove(1);
-    setStep(returnToReview ? 7 : flow[flow.indexOf(step) + 1]);
-    setReturnToReview(false);
+    const nextStep = returnToReview ? nextReturnStep : remainingFlow[0];
+    setStep(nextStep);
+    if (!returnToReview || nextStep === 7) setReturnToReview(false);
   };
   const handleFinish = async () => {
     if (!user || pending.current || !canAdvance[7] || !healthConsentGiven)
@@ -1336,7 +1368,7 @@ export default function Onboarding() {
         goalWeightKg: goalWeightKgInput ?? weightKg,
         weeklyRateKg: goalPlan.effectiveRateKgPerWeek,
         preferredHeightUnit: heightUnit,
-        preferredWeightUnit: weightUnit,
+        preferredWeightUnit: weightDisplayUnit,
         liftingWeightUnit: liftUnit,
         primaryGoal,
         experience,
@@ -1928,8 +1960,13 @@ export default function Onboarding() {
                       setGoalConfirmed(true);
                       goalFromSportRef.current = true;
                     }
-                  } else if (goalFromSportRef.current) {
+                  } else if (
+                    goalFromSportRef.current ||
+                    (trainingActivity === "running" &&
+                      primaryGoal === "running")
+                  ) {
                     setGoalConfirmed(false);
+                    setPrimaryGoal("hypertrophy");
                     goalFromSportRef.current = false;
                   }
                 }}
@@ -1963,9 +2000,15 @@ export default function Onboarding() {
               {hasLifting && (
                 <LiftWeekQuestion
                   days={liftDaysPreference}
-                  onDaysChange={setDaysPerWeek}
+                  onDaysChange={(next) => {
+                    setDaysPerWeek(next);
+                    setLiftDaysConfirmed(true);
+                  }}
                   minutes={sessionMinutes}
-                  onMinutesChange={setSessionMinutes}
+                  onMinutesChange={(next) => {
+                    setSessionMinutes(next);
+                    setLiftDaysConfirmed(true);
+                  }}
                 />
               )}
               <p className="text-sm text-muted-foreground">
@@ -2352,7 +2395,7 @@ export default function Onboarding() {
                   )}
                 </div>
               )}
-              {runConfirmed && (
+              {runConfirmed && fewestDays > 0 && (
                 <UsualDaysQuestion
                   days={trainingDays}
                   onChange={setTrainingDays}
@@ -3023,7 +3066,7 @@ export default function Onboarding() {
                           "Continue"
                     : step === HEALTH_CONSENT_STEP
                       ? HEALTH_CONSENT_COPY.agree
-                      : returnToReview
+                      : returnToReview && nextReturnStep === 7
                         ? "Back to review"
                         : "Continue"}
               </Button>

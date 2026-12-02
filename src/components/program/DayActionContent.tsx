@@ -74,11 +74,7 @@ import {
   formatShortWeekdayDayMonth,
   formatWeekday,
 } from "@/utils/formatters";
-import {
-  parseLocalDate,
-  localWeekKey,
-  localDateString,
-} from "@/lib/dateHelpers";
+import { parseLocalDate, localWeekKey } from "@/lib/dateHelpers";
 import { resolveRunMoveOptions } from "@/lib/runReschedule";
 import {
   resolveTrainingDayForDate,
@@ -94,8 +90,11 @@ import type { UserProfile } from "@/lib/auth";
 import type { RollingSessionContext } from "@/features/program/rollingWeeksAhead";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
+import { Button } from "@/components/ui/Button";
+import { cardClasses } from "@/components/ui/cardClasses";
 import { Collapse } from "@/components/ui/Collapse";
 import { IconButton } from "@/components/ui/IconButton";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { goalDayName } from "@/lib/raceGoalEntry";
 
 export interface DayActionContentProps {
@@ -195,12 +194,13 @@ export default function DayActionContent({
   rollingContexts = null,
 }: DayActionContentProps) {
   const unit = useDistanceUnit();
+  const todayKey = useLocalDateKey();
   // RUN-RESCHEDULE-01: reveal the destination-day picker inline.
   const [showMovePicker, setShowMovePicker] = useState(false);
   /* One action at a time, and each once: its buttons are disabled while
-     its command is on its way, so a second tap cannot run it again or,
-     on a run's page, go back twice and past Train. The ref holds it
-     between two taps that land before the disabled state draws. */
+   * its command is on its way, so a second tap cannot run it again or,
+   * on a run's page, go back twice and past Train. The ref holds it
+   * between two taps that land before the disabled state draws. */
   const acting = useRef(false);
   const [pending, setPending] = useState(false);
   const act = async (command: () => Promise<unknown>) => {
@@ -224,10 +224,10 @@ export default function DayActionContent({
       dateKey,
       profile,
       programState,
-      currentWeekKey: localWeekKey(new Date()),
+      currentWeekKey: localWeekKey(parseLocalDate(todayKey)),
       claimMap,
     });
-  }, [dateKey, profile, programState, claimMap]);
+  }, [dateKey, profile, programState, todayKey, claimMap]);
 
   const dayLabel = useMemo(
     () => formatShortWeekdayDayMonth(parseLocalDate(dateKey)),
@@ -435,22 +435,22 @@ export default function DayActionContent({
       {hasRun && run.runDay && (
         <section
           aria-label="Run actions"
-          className="rounded-2xl p-4 space-y-4 shadow-sm"
-          style={{
-            background: `linear-gradient(135deg, ${THEME.running}12, ${THEME.running}06)`,
-            border: `1px solid ${THEME.running}30`,
-          }}
+          className={cardClasses({
+            size: "hero",
+            tone: "flat",
+            className: "space-y-4",
+          })}
         >
-          {/* Wraps under the icon when the words would get less than
-              10rem beside it (320 px at 2x text), rather than squeeze a
-              word past its line. */}
           <div className="flex flex-wrap items-start gap-3">
-            <div className="size-11 rounded-2xl flex items-center justify-center shrink-0 bg-running/10">
-              <Footprints className="size-5 text-running" />
-            </div>
             <div className="min-w-0 flex-1 basis-40">
-              <SectionLabel>Run</SectionLabel>
-              <p className="text-lg font-bold leading-tight text-foreground truncate">
+              <div className="flex items-center gap-1.5">
+                <Footprints
+                  className="size-4 text-running shrink-0"
+                  aria-hidden="true"
+                />
+                <SectionLabel>Run</SectionLabel>
+              </div>
+              <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
                 {runSessionName(selectedRunTemplate, selectedRacePace, unit)}
               </p>
               {/* Run21 (2): the session's one feel line. Its shape is
@@ -555,7 +555,7 @@ export default function DayActionContent({
             {/* Template swap — enabled only when startable AND not a
                 race. RUN-RACE-GUARD-01: a race's template is locked so
                 its identity can't be swapped away and completed as an
-                ordinary run. */}
+                ordinary run, and an ordinary run cannot swap into a race. */}
             <label className="block">
               <SectionLabel as="span">Template</SectionLabel>
               <Select
@@ -576,7 +576,10 @@ export default function DayActionContent({
                       : `${run.status} · template locked`
                 }
               >
-                {RUN_TEMPLATES.map((t) => (
+                {(isRaceTemplate
+                  ? RUN_TEMPLATES
+                  : RUN_TEMPLATES.filter((t) => t.type !== "race")
+                ).map((t) => (
                   <option key={t.id} value={t.id}>
                     {runTemplateName(t.name, unit)} ({t.type})
                   </option>
@@ -637,9 +640,11 @@ export default function DayActionContent({
                       slot. Skip stays available — see Q1 P7 (skip
                       is reversible). */}
                   {!isRaceTemplate && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      fullWidth
                       disabled={pending}
+                      leftIcon={<Check className="size-4" />}
                       onClick={() =>
                         void act(async () => {
                           if (!run.runDay?.id) return;
@@ -651,16 +656,11 @@ export default function DayActionContent({
                             : markManualComplete(run.runDay.id));
                         })
                       }
-                      className="w-full py-3 rounded-xl text-sm font-bold bg-background border border-border active:scale-[0.97] transition-transform inline-flex items-center justify-center gap-1.5 shadow-sm"
                     >
-                      <Check
-                        className="size-4"
-                        style={{ color: THEME.success }}
-                      />
                       {pairWith?.date
                         ? `Count ${formatWeekday(parseLocalDate(pairWith.date))}’s run for this`
                         : "Mark as done"}
-                    </button>
+                    </Button>
                   )}
                   {/* Skip — only on planned slots. A skipped slot
                     surfaced for the P86 reconciliation path
@@ -680,45 +680,45 @@ export default function DayActionContent({
                     Start run is the only valid completion path. */}
                   {run.isStartable && isRaceTemplate && (
                     <>
-                      <button
-                        type="button"
+                      <Button
+                        variant="destructive-tinted"
+                        fullWidth
                         disabled={pending}
                         onClick={() =>
                           void act(() =>
                             skipRunDay(run.runDay!.id ?? run.runDay!.dayIndex)
                           )
                         }
-                        className="w-full py-3 rounded-xl text-sm font-bold bg-destructive/10 text-destructive-strong active:scale-[0.97] transition-transform"
                       >
                         DNF: started but didn’t finish
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="destructive-tinted"
+                        fullWidth
                         disabled={pending}
                         onClick={() =>
                           void act(() =>
                             skipRunDay(run.runDay!.id ?? run.runDay!.dayIndex)
                           )
                         }
-                        className="w-full py-3 rounded-xl text-sm font-bold bg-destructive/10 text-destructive-strong active:scale-[0.97] transition-transform"
                       >
                         DNS: didn’t start
-                      </button>
+                      </Button>
                     </>
                   )}
                   {run.isStartable && !isRaceTemplate && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="destructive-tinted"
+                      fullWidth
                       disabled={pending}
                       onClick={() =>
                         void act(() =>
                           skipRunDay(run.runDay!.id ?? run.runDay!.dayIndex)
                         )
                       }
-                      className="w-full py-3 rounded-xl text-sm font-bold bg-destructive/10 text-destructive-strong active:scale-[0.97] transition-transform"
                     >
                       Skip this run
-                    </button>
+                    </Button>
                   )}
 
                   {/* RUN-RESCHEDULE-01: move this planned run to another
@@ -729,18 +729,16 @@ export default function DayActionContent({
                       are flagged but still selectable. */}
                   {run.isStartable && !isRaceTemplate && run.runDay && (
                     <>
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        fullWidth
+                        disabled={pending}
                         onClick={() => setShowMovePicker((v) => !v)}
                         aria-expanded={showMovePicker}
-                        className="w-full py-3 rounded-xl text-sm font-bold bg-background border border-border active:scale-[0.97] transition-transform inline-flex items-center justify-center gap-1.5 shadow-sm"
+                        leftIcon={<CalendarDays className="size-4" />}
                       >
-                        <CalendarDays
-                          className="size-4"
-                          style={{ color: THEME.chrome.text }}
-                        />
                         Move to another day
-                      </button>
+                      </Button>
                       <Collapse open={showMovePicker}>
                         {() => (
                           <div
@@ -752,7 +750,7 @@ export default function DayActionContent({
                               source: run.runDay!,
                               runDays: programState?.runDays ?? [],
                               weekSchedule: profile?.weekSchedule ?? [],
-                              todayKey: localDateString(new Date()),
+                              todayKey,
                             }).map((opt) => {
                               const label = [
                                 "Sun",
@@ -813,22 +811,19 @@ export default function DayActionContent({
                 completion. Shown on exactly the terminal-but-reversible
                 states; completed_* slots stay locked. */}
             {(run.status === "skipped" || run.status === "race_no_show") && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                fullWidth
                 disabled={pending}
+                leftIcon={<RotateCcw className="size-4" />}
                 onClick={() =>
                   void act(() =>
                     restoreRunDay(run.runDay!.id ?? run.runDay!.dayIndex)
                   )
                 }
-                className="w-full py-3 rounded-xl text-sm font-bold bg-background border border-border active:scale-[0.97] transition-transform inline-flex items-center justify-center gap-1.5 shadow-sm"
               >
-                <RotateCcw
-                  className="size-4"
-                  style={{ color: THEME.chrome.text }}
-                />
                 Restore to plan
-              </button>
+              </Button>
             )}
           </>
         </section>
@@ -838,19 +833,22 @@ export default function DayActionContent({
       {showLift && lift.workout && lift.index !== null && (
         <section
           aria-label="Lift actions"
-          className="rounded-2xl p-4 space-y-4 shadow-sm"
-          style={{
-            background: `linear-gradient(135deg, ${THEME.lifting}12, ${THEME.lifting}06)`,
-            border: `1px solid ${THEME.lifting}30`,
-          }}
+          className={cardClasses({
+            size: "hero",
+            tone: "flat",
+            className: "space-y-4",
+          })}
         >
           <div className="flex items-start gap-3">
-            <div className="size-11 rounded-2xl flex items-center justify-center shrink-0 bg-lifting/10">
-              <Dumbbell className="size-5 text-lifting" />
-            </div>
             <div className="min-w-0 flex-1">
-              <SectionLabel>Lift</SectionLabel>
-              <p className="text-lg font-bold leading-tight text-foreground truncate">
+              <div className="flex items-center gap-1.5">
+                <Dumbbell
+                  className="size-4 text-lifting shrink-0"
+                  aria-hidden="true"
+                />
+                <SectionLabel>Lift</SectionLabel>
+              </div>
+              <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
                 {liftDayNameIn(
                   (programState?.workouts ?? []).map((w) => w.dayName),
                   lift.index,
@@ -883,35 +881,29 @@ export default function DayActionContent({
           </div>
 
           {lift.isStartable && (
-            <button
-              type="button"
+            <Button
+              variant="destructive-tinted"
+              fullWidth
               disabled={pending}
               onClick={() => void act(() => skipWorkoutDay(lift.index!))}
-              className={cn(
-                "w-full py-3 rounded-xl text-sm font-bold",
-                "bg-destructive/10 text-destructive-strong active:scale-[0.97] transition-transform"
-              )}
             >
               Skip this lift
-            </button>
+            </Button>
           )}
 
           {/* SESSION-RESTORE-01: reverse a skipped lift back to
               plannable. Only on a genuinely skipped (non-completed)
               day; the writer no-ops otherwise. */}
           {lift.status === "skipped" && lift.index !== null && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              fullWidth
               disabled={pending}
+              leftIcon={<RotateCcw className="size-4" />}
               onClick={() => void act(() => restoreWorkoutDay(lift.index!))}
-              className="w-full py-3 rounded-xl text-sm font-bold bg-background border border-border active:scale-[0.97] transition-transform inline-flex items-center justify-center gap-1.5 shadow-sm"
             >
-              <RotateCcw
-                className="size-4"
-                style={{ color: THEME.chrome.text }}
-              />
               Restore to plan
-            </button>
+            </Button>
           )}
         </section>
       )}

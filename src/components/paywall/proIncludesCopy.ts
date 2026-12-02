@@ -22,8 +22,8 @@ export const PRO_INCLUDES: readonly string[] = [
   TRAINING_MACROS,
   "Running paces that follow your fitness",
   READINESS,
-  "Charts older than 3 months, and your score’s 12-week chart, average and details",
-  "Plans for a half marathon or longer, after their first week",
+  "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
+  "Half marathon, marathon and ultra plans beyond week 1",
 ];
 
 /** What Pro does from the first day, for the trial offer that ends setup

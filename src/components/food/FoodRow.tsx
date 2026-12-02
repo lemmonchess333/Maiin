@@ -259,6 +259,11 @@ export default function FoodRow({
             {subLabel}
           </p>
         )}
+        {(group.totalPro > 0 || group.totalCarb > 0 || group.totalFat > 0) && (
+          <p className="text-caption font-mono tabular-nums text-muted-foreground mt-0.5">
+            {`${Math.round(group.totalPro)}g P · ${Math.round(group.totalCarb)}g C · ${Math.round(group.totalFat)}g F`}
+          </p>
+        )}
       </div>
       <span className="ml-auto text-xs font-mono tabular-nums text-muted-foreground shrink-0">
         {formatCalories(group.totalCal)} {CALORIE_UNIT}

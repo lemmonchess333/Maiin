@@ -5,6 +5,7 @@ import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import type { BodyWeightUnit } from "@/lib/weightUnits";
 
 const MAX_GPX_BYTES = 15 * 1024 * 1024;
 const MAX_CSV_BYTES = 10 * 1024 * 1024;
@@ -16,7 +17,7 @@ interface DataImportSectionProps {
   user: User | null;
   distanceUnit?: DistanceUnit;
   liftWeightUnit?: "kg" | "lbs";
-  bodyWeightUnit?: "kg" | "lbs";
+  bodyWeightUnit?: BodyWeightUnit;
   weightKg?: number;
   maxHeartRate?: number | null;
   age?: number;

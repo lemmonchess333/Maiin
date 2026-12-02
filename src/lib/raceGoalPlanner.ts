@@ -66,13 +66,14 @@ import {
 } from "@/features/program/rollingPlan";
 import {
   goalPaceHeldBack,
+  marathonDurabilityRange,
   paceTableFromFitness,
   raceTargetBand,
   vdotFromRace,
   type RaceTargetBand,
   type RunFitnessInput,
 } from "./runPaces";
-import { paceMinSec } from "./runLabels";
+import { finishTimeLabel, paceMinSec } from "./runLabels";
 import { formatDuration } from "@/utils/formatters";
 import {
   distanceIn,
@@ -805,8 +806,11 @@ export function raceTargetVerdict(input: {
    *  is computed from VDOT and is unit-free — a goal does not become more
    *  achievable because it is read in miles. */
   unit: DistanceUnit;
+  /** Optional 4-week rolling weekly km from recorded running; surfaces a
+   *  marathon durability note when short-distance VDOT outpaces aerobic base. */
+  avgWeeklyKm?: number | null;
 }): RaceTargetVerdict | null {
-  const { distance, targetTimeS, runFitness, unit } = input;
+  const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
   if (!targetTimeS || targetTimeS <= 0) return null;
   const meters = DISTANCE_METERS[distance];
   const targetVdot = vdotFromRace(meters, targetTimeS);
@@ -836,7 +840,15 @@ export function raceTargetVerdict(input: {
     (enriches && goalPaceHeldBack(currentVdot, targetVdot, goalPaceS))
       ? " Training paces stay on your current fitness until the gap closes."
       : "";
-  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}`;
+  const durability =
+    distance === "marathon" && avgWeeklyKm != null && avgWeeklyKm > 0
+      ? marathonDurabilityRange(runFitness ?? null, avgWeeklyKm)
+      : null;
+  const durabilityNote =
+    durability && durability.slowS > targetTimeS + 600 && avgWeeklyKm != null
+      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
+      : "";
+  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
   return {
     band,
     goalPaceS,

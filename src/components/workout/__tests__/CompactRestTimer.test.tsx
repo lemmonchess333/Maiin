@@ -143,4 +143,17 @@ describe("CompactRestTimer", () => {
       screen.queryByRole("button", { name: "Remove 15 seconds of rest" })
     ).toBeNull();
   });
+
+  it("toggles quick rest presets when tapping the countdown and jumps in one tap", () => {
+    const { onExtend } = row(10, 90); // 80 s left
+    const trigger = screen.getByRole("button", {
+      name: /Rest time remaining 1:20/i,
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "3:00" }));
+    expect(onExtend).toHaveBeenCalledWith(100); // 180 - 80
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
 });

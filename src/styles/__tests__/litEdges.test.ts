@@ -291,9 +291,17 @@ describe("a secondary card is raised (owner, 29 November 2026)", () => {
   const value = (block: string, name: string) =>
     new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1].replace(/\s+/g, " ");
 
-  it("the secondary token is the raised card's, in both themes", () => {
-    expect(value(light, "--ds-shadow-flat")).toBe("var(--ds-shadow-card)");
-    expect(value(dark, "--ds-shadow-flat")).toBe("var(--ds-shadow-card)");
+  it("the secondary token stays visibly raised in both themes, stepped one notch beneath the hero card", () => {
+    const flatLight = value(light, "--ds-shadow-flat") ?? "";
+    const flatDark = value(dark, "--ds-shadow-flat") ?? "";
+    expect(flatLight).not.toBe("none");
+    expect(flatLight).toMatch(/0 1px 2px rgba\(16, 16, 24, 0\.06\)/);
+    expect(flatLight).not.toBe(value(light, "--ds-shadow-card"));
+    expect(flatDark).not.toBe("none");
+    expect(flatDark).toMatch(
+      /^inset 0 1px 0 rgba\(255, 255, 255, 0\.1\), inset 0 0 0 1px rgba\(255, 255, 255, 0\.06\)/
+    );
+    expect(flatDark).not.toBe(value(dark, "--ds-shadow-card"));
   });
 
   it("the raised card lifts on light, more than before it was flattened", () => {

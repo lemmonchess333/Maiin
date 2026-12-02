@@ -133,7 +133,8 @@ export default function SettingsAccount({
                 user={user}
                 distanceUnit={profile?.preferredDistanceUnit}
                 liftWeightUnit={
-                  profile?.liftingWeightUnit ?? profile?.preferredWeightUnit
+                  profile?.liftingWeightUnit ??
+                  (profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg")
                 }
                 bodyWeightUnit={profile?.preferredWeightUnit}
                 weightKg={profile?.weightKg}

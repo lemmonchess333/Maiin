@@ -788,7 +788,7 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
 });
 
 describe("NutritionSection — body-weight units", () => {
-  function setup(unit: "kg" | "lbs", initialKg = 76.5) {
+  function setup(unit: "kg" | "lbs" | "st", initialKg = 76.5) {
     const onGoal = vi.fn();
     const onRate = vi.fn();
     function Harness() {
@@ -822,6 +822,15 @@ describe("NutritionSection — body-weight units", () => {
     const view = render(<Harness />);
     return { ...view, onGoal, onRate };
   }
+
+  it("displays stone & pounds and steps goal weight by 1 lb", () => {
+    const { onGoal } = setup("st");
+    expect(screen.getByText("11 st 11.3 lb")).toBeInTheDocument();
+    expect(screen.getByText("12 st 0.7 lb")).toBeInTheDocument();
+    expect(screen.getByText("target")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Raise goal weight" }));
+    expect(onGoal).toHaveBeenCalled();
+  });
 
   it("displays pounds and converts a one-pound goal edit back to kilograms", () => {
     const { onGoal, onRate } = setup("lbs");
