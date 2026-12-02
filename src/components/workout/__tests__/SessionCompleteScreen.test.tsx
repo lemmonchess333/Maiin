@@ -301,8 +301,8 @@ describe("save comes before session detail", () => {
       [{ reps: 12, weight: 10, completed: true, type: "working" }],
     ]);
     expect(screen.getByRole("status")).toHaveTextContent("Not saved yet");
-    const detail = screen.getByRole("button", { name: "Session details" });
-    expect(detail).toHaveAttribute("aria-expanded", "false");
+    const detail = screen.getByText("Session details").closest("details")!;
+    expect(detail.open).toBe(false);
     expect(
       screen
         .getByRole("button", { name: "Save workout" })
