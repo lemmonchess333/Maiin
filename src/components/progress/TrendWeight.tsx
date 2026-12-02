@@ -5,7 +5,14 @@ import { useAuth } from "@/lib/auth";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
-import { formatWeightInUnit } from "@/lib/weightUnits";
+import {
+  formatBodyWeight,
+  formatBodyWeightDelta,
+  formatWeightInUnit,
+  kgToStone,
+  resolveBodyWeightUnit,
+  weightUnitLabel,
+} from "@/lib/weightUnits";
 import { THEME } from "@/lib/theme";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatBinLabel } from "@/lib/chartGranularity";
@@ -41,15 +48,17 @@ export function TrendWeight() {
     ready: data.length >= 3,
   });
 
-  const unit = profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg";
+  const unit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
+  const axisUnitLabel = weightUnitLabel(unit);
   // #984 "Hide the number" anti-anxiety mode. When on, every raw
   // weight FIGURE is suppressed (header readouts, Y-axis ticks,
   // tooltip values) and replaced with qualitative direction/progress
   // copy — but the trend line, EMA, goal ReferenceLine and projection
   // still RENDER (the shape conveys direction without a number).
   const hideNumber = !!profile?.hideWeightNumber;
-  const convert = (v: number) => {
+  const convertAxis = (v: number) => {
     if (!Number.isFinite(v)) return 0;
+    if (unit === "st") return Number(kgToStone(v).toFixed(1));
     return Number(formatWeightInUnit(v, unit));
   };
 
@@ -58,15 +67,19 @@ export function TrendWeight() {
     const entry = entries[0];
     const d = parseLocalDate(entry.date);
     return (
-      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 surface-flat">
         <SectionLabel>Weight trend</SectionLabel>
         {hideNumber ? (
           <p className="text-lg font-bold text-foreground">First weigh-in</p>
+        ) : unit === "st" ? (
+          <p className="text-lg font-bold text-foreground font-figure tabular-nums">
+            {formatBodyWeight(entry.weight, "st")}
+          </p>
         ) : (
           <p className="text-lg font-bold text-foreground font-figure tabular-nums">
-            {convert(entry.weight)}{" "}
+            {convertAxis(entry.weight)}{" "}
             <span className="font-sans text-sm font-medium text-muted-foreground">
-              {unit}
+              {axisUnitLabel}
             </span>
           </p>
         )}
@@ -87,7 +100,7 @@ export function TrendWeight() {
      SectionLabel and a real figure to show); this branch had nothing. */
   if (data.length < 3) {
     return (
-      <div className="p-4 rounded-2xl bg-card dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card surface-flat">
         <EmptyState
           compact
           icon={Scale}
@@ -105,13 +118,15 @@ export function TrendWeight() {
   const goalWeight = userGoalWeightKg(profile);
 
   const trendDisplay = Number.isFinite(currentTrend)
-    ? convert(currentTrend)
+    ? formatBodyWeight(currentTrend, unit)
     : null;
   const goalDisplay =
-    goalWeight && Number.isFinite(goalWeight) ? convert(goalWeight) : null;
+    goalWeight && Number.isFinite(goalWeight)
+      ? formatBodyWeight(goalWeight, unit, { stripTrailingZero: true })
+      : null;
   const goalDiff =
     goalWeight && Number.isFinite(currentTrend) && Number.isFinite(goalWeight)
-      ? convert(Math.abs(currentTrend - goalWeight))
+      ? formatBodyWeightDelta(Math.abs(currentTrend - goalWeight), unit, 1)
       : null;
 
   // Span the dataset covers. Used both by the projection gate
@@ -181,22 +196,22 @@ export function TrendWeight() {
   })();
 
   return (
-    <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
-      <div className="flex items-center justify-between">
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
+      <div className="flex items-center justify-between gap-2">
         <SectionLabel>Weight trend</SectionLabel>
-        <p className="text-xs text-foreground font-medium">
+        <p className="text-xs text-foreground font-medium text-right">
           {hideNumber ? (
             <span className="text-foreground font-bold">{hiddenHeadline}</span>
           ) : trendDisplay != null ? (
             <>
               Trending at{" "}
               <span className="text-foreground font-bold font-mono tabular-nums">
-                {trendDisplay} {unit}
+                {trendDisplay}
               </span>
               {goalDiff != null && (
                 <span className="text-muted-foreground">
                   {" "}
-                  · {goalDiff} {unit} to goal
+                  · {goalDiff} to goal
                 </span>
               )}
             </>
@@ -239,12 +254,12 @@ export function TrendWeight() {
               axisLine={false}
               tickLine={false}
               width={hideNumber ? 8 : 45}
-              tickFormatter={hideNumber ? () => "" : (v) => `${convert(v)}`}
+              tickFormatter={hideNumber ? () => "" : (v) => `${convertAxis(v)}`}
               label={
                 hideNumber
                   ? undefined
                   : {
-                      value: unit,
+                      value: axisUnitLabel,
                       angle: -90,
                       position: "insideLeft",
                       offset: 0,
@@ -300,18 +315,15 @@ export function TrendWeight() {
                       relevant.map((entry, i) => (
                         <div
                           key={i}
-                          /* The tooltip is dark in both themes: the trend
-                             keeps its line's colour, the raw reading takes
-                             the on-dark secondary. */
                           style={{
                             color:
                               entry.dataKey === "trend"
-                                ? THEME.brand
-                                : THEME.textSecondary,
+                                ? "hsl(var(--lifting-strong))"
+                                : undefined,
                           }}
                         >
                           {entry.dataKey === "trend" ? "Trend" : "Actual"}:{" "}
-                          {convert(Number(entry.value))} {unit}
+                          {formatBodyWeight(Number(entry.value), unit)}
                         </div>
                       ))}
                   </div>

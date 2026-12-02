@@ -31,7 +31,7 @@ import {
   type GoalReachedOffer,
 } from "@/lib/goalWeightPlan";
 import { resolveProgramGoalMirror } from "@/pages/settings/resolveProgramGoalMirror";
-import { formatWeightInUnit } from "@/lib/weightUnits";
+import { formatBodyWeight, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import type { FitnessGoal } from "@/lib/tdee";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
@@ -58,8 +58,10 @@ export default function GoalReachedSheet({
   onResolved,
 }: GoalReachedSheetProps) {
   const arrivedWord = offer.storedDirection === "lose" ? "down" : "up";
-  const weightUnit = profile.preferredWeightUnit === "lbs" ? "lbs" : "kg";
-  const goalWeightDisplay = `${formatWeightInUnit(offer.goalWeightKg, weightUnit).replace(/\.0$/, "")} ${weightUnit === "lbs" ? "lb" : "kg"}`;
+  const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
+  const goalWeightDisplay = formatBodyWeight(offer.goalWeightKg, weightUnit, {
+    stripTrailingZero: true,
+  });
 
   const switchToMaintenance = async () => {
     const payload = buildMaintenancePayload(profile);

@@ -789,6 +789,19 @@ describe("ProfileInfoSection — weight and height in the chosen units", () => {
     expect(input.value).toBe("165.3");
   });
 
+  it("shows stone and pounds, and saves whole stone with blank pounds as kg", async () => {
+    renderSection(makeProfile({ preferredWeightUnit: "st", weightKg: 75 }));
+    const stoneInput = screen.getByLabelText("Weight, stone") as HTMLInputElement;
+    const lbInput = screen.getByLabelText("Weight, pounds") as HTMLInputElement;
+    expect(stoneInput.value).toBe("11");
+    expect(lbInput.value).toBe("11.3");
+    fireEvent.change(stoneInput, { target: { value: "12" } });
+    fireEvent.change(lbInput, { target: { value: "" } });
+    fireEvent.blur(lbInput);
+    await Promise.resolve();
+    expect(queueWeightEntry.mock.calls[0][2]).toBeCloseTo(168 / 2.20462, 2);
+  });
+
   it("shows feet and inches, and saves them as cm", async () => {
     const { updateProfile } = renderSection(
       makeProfile({ preferredHeightUnit: "ft", heightCm: 175 })

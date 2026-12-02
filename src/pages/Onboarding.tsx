@@ -1368,7 +1368,7 @@ export default function Onboarding() {
         goalWeightKg: goalWeightKgInput ?? weightKg,
         weeklyRateKg: goalPlan.effectiveRateKgPerWeek,
         preferredHeightUnit: heightUnit,
-        preferredWeightUnit: weightUnit,
+        preferredWeightUnit: weightDisplayUnit,
         liftingWeightUnit: liftUnit,
         primaryGoal,
         experience,

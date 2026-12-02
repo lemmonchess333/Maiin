@@ -8,7 +8,14 @@ import type {
   UpdateProfileResult,
 } from "@/lib/auth";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { kgToLb, lbToKg } from "@/lib/weightUnits";
+import {
+  kgToLb,
+  kgToStonePounds,
+  lbToKg,
+  resolveBodyWeightUnit,
+  stonePoundsToKg,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 import { HEIGHT_CM } from "@/lib/bodyMetrics";
 import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
 import { loadWordFilter } from "@/lib/wordFilter";
@@ -51,7 +58,7 @@ function parseNumber(text: string): number {
 }
 
 /** A stored weight as the field shows it: one decimal at most. */
-function weightText(kg: number, unit: "kg" | "lbs"): string {
+function weightText(kg: number, unit: BodyWeightUnit): string {
   return String(Number((unit === "lbs" ? kgToLb(kg) : kg).toFixed(1)));
 }
 
@@ -110,7 +117,7 @@ export default function ProfileInfoSection({
     },
     []
   );
-  const weightUnit = profile.preferredWeightUnit === "lbs" ? "lbs" : "kg";
+  const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const heightUnit = profile.preferredHeightUnit === "ft" ? "ft" : "cm";
   /* The weight a change here last saved. The weigh-in queue writes the
      profile on the server, not the profile this screen was handed, so
@@ -129,6 +136,12 @@ export default function ProfileInfoSection({
   // What each field shows, in the chosen unit. Compared as text on blur, so
   // leaving a field untouched never writes back a rounded conversion.
   const [weight, setWeight] = useState(() => weightText(savedKg, weightUnit));
+  const [stone, setStone] = useState(() =>
+    String(kgToStonePounds(savedKg).stone)
+  );
+  const [stonePounds, setStonePounds] = useState(() =>
+    String(kgToStonePounds(savedKg).pounds)
+  );
   const [heightCmText, setHeightCmText] = useState(() =>
     String(Number(savedCm.toFixed(1)))
   );
@@ -248,6 +261,42 @@ export default function ProfileInfoSection({
         void flushQueuedWeights(profile.uid).then(refreshProfile, () => {});
     } catch (err) {
       setWeight(shown);
+      toast.error(
+        err instanceof Error ? err.message : "Couldn’t save your weight."
+      );
+    }
+  }
+
+  function commitStonePounds(e: FocusEvent<HTMLDivElement>) {
+    // Moving between the stone and pounds boxes is still editing one weight.
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    const saved = kgToStonePounds(savedKg);
+    const restore = () => {
+      setStone(String(saved.stone));
+      setStonePounds(String(saved.pounds));
+    };
+    if (
+      stone.trim() === String(saved.stone) &&
+      stonePounds.trim() === String(saved.pounds)
+    ) {
+      return;
+    }
+    const st = parseNumber(stone);
+    const lb = stonePounds.trim() === "" ? 0 : parseNumber(stonePounds);
+    const valid = Number.isInteger(st) && Number.isFinite(lb) && lb >= 0 && lb < 14;
+    const kg = valid ? stonePoundsToKg(st, lb) : NaN;
+    if (!Number.isFinite(kg) || kg < 20 || kg > 350) {
+      restore();
+      return;
+    }
+    try {
+      queueWeightEntry(profile.uid, localDateString(), kg);
+      setSavedHereKg(kg);
+      if (stonePounds.trim() === "") setStonePounds("0");
+      if (refreshProfile)
+        void flushQueuedWeights(profile.uid).then(refreshProfile, () => {});
+    } catch (err) {
+      restore();
       toast.error(
         err instanceof Error ? err.message : "Couldn’t save your weight."
       );
@@ -377,27 +426,61 @@ export default function ProfileInfoSection({
         )}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label
-            htmlFor="profile-weight"
-            className="text-xs text-muted-foreground"
-          >
-            Weight ({weightUnit === "lbs" ? "lb" : "kg"})
-          </label>
-          <input
-            id="profile-weight"
-            type="number"
-            inputMode="decimal"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            onBlur={() => void commitWeight()}
-            className="ds-input mt-1 text-sm font-mono tabular-nums"
-          />
-          <p className="text-xs text-muted-foreground mt-1">
-            Sets your calorie target. Log your weight on Home to keep it
-            current.
-          </p>
-        </div>
+        {weightUnit === "st" ? (
+          <div>
+            <label
+              htmlFor="profile-weight"
+              className="text-xs text-muted-foreground"
+            >
+              Weight (st, lb)
+            </label>
+            <div className="mt-1 flex gap-2" onBlur={commitStonePounds}>
+              <input
+                id="profile-weight"
+                type="number"
+                inputMode="numeric"
+                aria-label="Weight, stone"
+                value={stone}
+                onChange={(e) => setStone(e.target.value)}
+                className="ds-input min-w-0 text-sm font-mono tabular-nums"
+              />
+              <input
+                type="number"
+                inputMode="decimal"
+                aria-label="Weight, pounds"
+                value={stonePounds}
+                onChange={(e) => setStonePounds(e.target.value)}
+                className="ds-input min-w-0 text-sm font-mono tabular-nums"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Sets your calorie target. Log your weight on Home to keep it
+              current.
+            </p>
+          </div>
+        ) : (
+          <div>
+            <label
+              htmlFor="profile-weight"
+              className="text-xs text-muted-foreground"
+            >
+              Weight ({weightUnit === "lbs" ? "lb" : "kg"})
+            </label>
+            <input
+              id="profile-weight"
+              type="number"
+              inputMode="decimal"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              onBlur={() => void commitWeight()}
+              className="ds-input mt-1 text-sm font-mono tabular-nums"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Sets your calorie target. Log your weight on Home to keep it
+              current.
+            </p>
+          </div>
+        )}
         {heightUnit === "ft" ? (
           <div>
             <label
