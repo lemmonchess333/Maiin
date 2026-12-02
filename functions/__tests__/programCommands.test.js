@@ -2052,10 +2052,23 @@ describe("run-day commands", () => {
       kind: "overrideRunDay",
       commandId: CMD,
       runDayId: "run-1",
-      templateId: "hills_8x1",
+      templateId: "hills_8x60s",
     });
-    expect(state.runDays[0].templateId).toBe("hills_8x1");
-    expect(state.runDays[0].userOverride).toBe("hills_8x1");
+    expect(state.runDays[0].templateId).toBe("hills_8x60s");
+    expect(state.runDays[0].userOverride).toBe("hills_8x60s");
+  });
+
+  it("overrideRunDay rejects an unknown templateId not in RUN_TEMPLATES", () => {
+    expectHttps(
+      () =>
+        apply({
+          kind: "overrideRunDay",
+          commandId: CMD,
+          runDayId: "run-1",
+          templateId: "nonsense_template",
+        }),
+      "invalid-argument"
+    );
   });
 
   it("overrideRunDay rejects a non-editable (skipped) run", () => {
@@ -2065,7 +2078,7 @@ describe("run-day commands", () => {
           kind: "overrideRunDay",
           commandId: CMD,
           runDayId: "run-2",
-          templateId: "hills_8x1",
+          templateId: "hills_8x60s",
         }),
       "failed-precondition"
     );
