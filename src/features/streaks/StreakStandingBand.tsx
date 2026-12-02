@@ -84,7 +84,7 @@ export default function StreakStandingBand({
           </p>
           {next && (
             <div
-              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+              className="mt-1.5 h-1.5 overflow-hidden rounded-full track-cut"
               data-streak-bar
             >
               <div

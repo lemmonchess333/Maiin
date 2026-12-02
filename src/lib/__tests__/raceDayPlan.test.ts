@@ -191,3 +191,34 @@ describe("buildRaceDayPlan — the benchmark confirmation gate (RUN-EV-08)", () 
     expect(gated.planTimeS).toBe(1800);
   });
 });
+
+describe("buildRaceDayPlan — marathon weekly-volume durability (R1)", () => {
+  it("paces an untargeted marathon off mileage-adjusted durability when weekly volume is low", () => {
+    const rawRiegel = predictedRaceTimesFromFitness(fitness)!.marathon;
+    const lowVol = buildRaceDayPlan({
+      distance: "marathon",
+      runFitness: fitness,
+      recentWeeklyKm: 22,
+    })!;
+    expect(lowVol.paceSource).toBe("fitness");
+    expect(lowVol.planTimeS).toBeGreaterThan(rawRiegel);
+    expect(lowVol.goals[0].detail).toBe("What your recent running implies");
+    expect(lowVol.goals[1].detail).toBe(
+      "Adjusted for your recent weekly volume"
+    );
+  });
+
+  it("surfaces mileage-adjusted tier B and note when a marathon target outpaces recent volume", () => {
+    const vm = buildRaceDayPlan({
+      distance: "marathon",
+      targetTimeS: 3 * 3600 + 12 * 60,
+      runFitness: fitness,
+      recentWeeklyKm: 22,
+    })!;
+    expect(vm.paceSource).toBe("target");
+    expect(vm.goals[0].detail).toBe("Your goal");
+    expect(vm.goals[1].detail).toBe("Adjusted for your recent weekly volume");
+    expect(vm.note).toMatch(/recent weekly volume points closer to/);
+    expect(vm.note).not.toMatch(/guarantee|will run|safe/i);
+  });
+});

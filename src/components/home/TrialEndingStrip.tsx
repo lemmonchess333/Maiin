@@ -17,8 +17,10 @@ import {
  */
 export default function TrialEndingStrip({
   trial,
+  activityNote = null,
 }: {
   trial: SubscriptionTrial | null | undefined;
+  activityNote?: string | null;
 }) {
   const text = trialStripText(trial, new Date());
   if (!text || !trial) return null;
@@ -36,6 +38,11 @@ export default function TrialEndingStrip({
       />
       <span className="text-xs font-medium text-foreground flex-1 basis-[9em] min-w-0 text-pretty">
         {text}
+        {activityNote && (
+          <span className="block font-normal text-muted-foreground font-mono tabular-nums mt-0.5">
+            {activityNote}
+          </span>
+        )}
       </span>
       <span className="ml-auto text-micro font-semibold text-primary-foreground bg-primary-strong rounded-full px-2.5 py-1 shrink-0">
         Manage

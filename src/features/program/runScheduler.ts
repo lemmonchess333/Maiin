@@ -2094,14 +2094,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      keep the 150 minutes at the confirmed pace. */
   /** The ceiling on the kilometre ladder, which a plan in time keeps for
    *  the rolling base before its block. */
-  const kmCeiling: LongRunCeiling | null =
-    input.raceGoal.distance === "marathon" || ultra
-      ? {
-          paceSPerKm: blockPace,
-          maxMinutes: MARATHON_LONG_RUN_MAX_MINUTES,
-          floorKm: heldLongKm,
-        }
-      : null;
+  const kmCeiling: LongRunCeiling = {
+    paceSPerKm: blockPace,
+    maxMinutes:
+      input.raceGoal.distance === "marathon" || ultra
+        ? MARATHON_LONG_RUN_MAX_MINUTES
+        : LONG_RUN_MAX_MINUTES,
+    floorKm: heldLongKm,
+  };
   /* Run26 (2): a plan in time on feet sizes its long runs from the
      distance's kilometres at the block's pace, else the ladder's nominal
      one, and the race's climb (`climbEffortFactor`, ITRA's km-effort), and

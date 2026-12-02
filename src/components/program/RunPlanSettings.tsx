@@ -577,16 +577,19 @@ export default function RunPlanSettings({
   } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
-  const recentStart = useMemo(
+  const recentContext = useMemo(
     () =>
       recentLoading || recentFailed
         ? null
-        : baselineFromRecentRunning(
-            recentRunningContext(recentRuns, new Date()),
-            today,
-            startExperience
-          ),
-    [recentRuns, recentLoading, recentFailed, today, startExperience]
+        : recentRunningContext(recentRuns, new Date()),
+    [recentRuns, recentLoading, recentFailed]
+  );
+  const recentStart = useMemo(
+    () =>
+      recentContext
+        ? baselineFromRecentRunning(recentContext, today, startExperience)
+        : null,
+    [recentContext, today, startExperience]
   );
   /* The same runs, for the plan to climb from what was done and to size
      its long runs at this runner's pace. */
@@ -1421,6 +1424,10 @@ export default function RunPlanSettings({
                  against, and reading the unit from anywhere else could
                  disagree with the one being edited. */
                   unit: resolveDistanceUnit(profile.preferredDistanceUnit),
+                  avgWeeklyKm:
+                    recentContext && recentContext.count > 0
+                      ? recentContext.averageWeeklyKm
+                      : null,
                 });
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (
