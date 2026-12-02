@@ -53,15 +53,7 @@ const TIMEOUT = 60_000;
  * with it, as the time fit prices the dumbbell curl's warm-ups when the
  * plan is built and gives the day's squat a set back.
  */
-const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {
-  /* A new runner's long run is held to 40 minutes at their own pace, so
-     their quality waits a week longer and opens on the 5 km time trial.
-     The benchmark the app derives from it, unconfirmed (VDOT 32.4 against
-     a true 30.9), then judges two tempos slow over their whole run: the
-     run's verdict reads a benchmark the runner never confirmed. Its own
-     fix, after the long run's. */
-  "new-runner-marathon": ["verdict-slow"],
-};
+const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
 
 /**
  * Coaching findings each persona has today; a hybrid's lifting ones carry
@@ -125,8 +117,10 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      marathon 25 weeks out from about 3 km a run. The long run climbs a rung
      a done week from their 25 minutes, at the pace of their own runs, each
      rung past the single-run guard (`spike`, Run23's one-rung steps). The
-     marathon read whole (R1) gives a benchmark 5 VDOT under them, which
-     then calls their recovery runs too fast (`derived-low`, `easy-nag`).
+     marathon read whole (R1) gives a benchmark 5 VDOT under them
+     (`derived-low`). It waits for them to accept it, so it sets no paces,
+     and the run summary judges no run against it: it no longer calls
+     their recovery runs too fast.
      Six lift days leave a major group out of some weeks
      (`lift:acsm-coverage`). With the rolling base before its 20-week block
      (Run24 (3)) and the block's sizes kept (`RaceBlockInputs`), the build
@@ -164,7 +158,6 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      reads as one run of held weeks (`lift:stall:squat`). */
   "owner-marathon": [
     "derived-low",
-    "easy-nag",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
     "lift:stall:squat",
