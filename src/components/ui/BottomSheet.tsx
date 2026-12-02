@@ -28,6 +28,7 @@
  */
 import { Drawer } from "vaul";
 import type { ReactNode } from "react";
+import { X } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
@@ -129,8 +130,8 @@ export function BottomSheet({
              aria-describedby automatically and this spread adds nothing. */
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "fixed bottom-0 left-0 right-0 z-50",
-            "rounded-t-2xl flex flex-col bg-background sheet-surface safe-area-pb",
+            "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
+            "rounded-t-2xl flex flex-col bg-card sheet-surface safe-area-pb",
             maxHeight,
             className
           )}
@@ -169,15 +170,27 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                <div className="px-4 pb-3 border-b border-border/30">
-                  <Drawer.Title className="text-base font-semibold text-foreground">
-                    {title}
-                  </Drawer.Title>
-                  {description ? (
-                    <Drawer.Description className="text-xs text-muted-foreground mt-1">
-                      {description}
-                    </Drawer.Description>
-                  ) : null}
+                <div className="flex items-start justify-between gap-2 px-4 pb-3 border-b border-border/30">
+                  <div className="min-w-0 flex-1 pt-1">
+                    <Drawer.Title className="text-base font-semibold text-foreground">
+                      {title}
+                    </Drawer.Title>
+                    {description ? (
+                      <Drawer.Description className="text-xs text-muted-foreground mt-1">
+                        {description}
+                      </Drawer.Description>
+                    ) : null}
+                  </div>
+                  {dismissible && (
+                    <button
+                      type="button"
+                      aria-label="Close"
+                      onClick={() => onOpenChange(false)}
+                      className="size-11 -mr-2 -mt-1 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               ) : null}
             </>

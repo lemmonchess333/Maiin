@@ -270,7 +270,7 @@ describe("SegmentedControl", () => {
     expect(onChange).toHaveBeenCalledWith(5);
   });
 
-  it("fills the selected option grey under a white label, with no edge (iOS track look)", () => {
+  it("fills the selected option with crisp neutral ink and thumb, with no edge (iOS track look)", () => {
     render(
       <SegmentedControl
         options={DAYS}
@@ -279,14 +279,19 @@ describe("SegmentedControl", () => {
         ariaLabel="Lift days"
       />
     );
-    const selected = screen.getByRole("radio", { name: "4" }).className;
-    expect(selected.split(" ")).toEqual(
-      expect.arrayContaining(["bg-segment-selected", "text-white"])
-    );
+    const selectedEl = screen.getByRole("radio", { name: "4" });
+    const selected = selectedEl.className;
+    expect(selected.split(" ")).toContain("text-segment-selected-foreground");
+    expect(
+      selected.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
     expect(selected).not.toMatch(/\bborder\b|shadow-sm|bg-card/);
     // Unselected segments are transparent on the shared track.
-    const unselected = screen.getByRole("radio", { name: "3" }).className;
+    const unselectedEl = screen.getByRole("radio", { name: "3" });
+    const unselected = unselectedEl.className;
     expect(unselected).not.toMatch(/bg-segment-selected|bg-card/);
+    expect(unselectedEl.querySelector(".bg-segment-selected")).toBeNull();
     expect(unselected).toContain("text-muted-foreground");
   });
 
@@ -332,9 +337,11 @@ describe("SegmentedControl", () => {
     expect(part).not.toContain("min-w-0");
     // Unselected parts stay transparent on the shared track.
     expect(part).not.toContain("bg-muted");
-    expect(screen.getByRole("radio", { name: "4" }).className).toContain(
-      "bg-segment-selected"
-    );
+    const selectedEl = screen.getByRole("radio", { name: "4" });
+    expect(
+      selectedEl.className.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
   });
 
   it("the plain fill layout still truncates and never wraps", () => {
@@ -413,12 +420,15 @@ describe("SegmentedControl", () => {
         ariaLabel="Sport"
       />
     );
-    // Selected is grey under a white label on every control, the Lift/Run
+    // Selected stays neutral on every control, the Lift/Run
     // switch included: purple and coral mean sports, not "selected".
-    const selected = screen.getByRole("radio", { name: "Run" }).className;
-    expect(selected.split(" ")).toEqual(
-      expect.arrayContaining(["bg-segment-selected", "text-white"])
-    );
+    const selectedEl = screen.getByRole("radio", { name: "Run" });
+    const selected = selectedEl.className;
+    expect(selected.split(" ")).toContain("text-segment-selected-foreground");
+    expect(
+      selected.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
     expect(selected).not.toMatch(/\bbg-(running|lifting|primary)/);
   });
 });
@@ -456,7 +466,10 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     const { lift, run } = renderSlim();
     const pill = lift.firstElementChild as HTMLElement;
     expect(pill.className).toMatch(/\bh-8\b/);
-    expect(pill.className).toContain("bg-segment-selected");
+    expect(
+      pill.className.includes("bg-segment-selected") ||
+        pill.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
     expect(lift.className).not.toContain("bg-segment-selected");
     expect((run.firstElementChild as HTMLElement).className).not.toMatch(
       /bg-(lifting|running)-fill/

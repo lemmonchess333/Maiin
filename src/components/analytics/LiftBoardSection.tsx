@@ -68,7 +68,7 @@ export default function LiftBoardSection({
           {[0, 1, 2].map((i) => (
             <li
               key={i}
-              className="flex items-center gap-3 rounded-xl bg-card p-3 dark:card-shadow"
+              className="flex items-center gap-3 rounded-xl bg-card p-3 card-shadow"
             >
               <Skeleton className="size-6 rounded-full" />
               <Skeleton className="size-9 rounded-full" />

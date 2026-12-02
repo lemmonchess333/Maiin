@@ -55,7 +55,7 @@ export default function ElevationProfile({
   }
 
   return (
-    <div className="p-4 rounded-2xl bg-card dark:card-shadow">
+    <div className="p-4 rounded-2xl bg-card card-shadow">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-base font-bold text-foreground">Elevation</h3>
         <p className="text-xs font-mono tabular-nums text-muted-foreground">

@@ -451,8 +451,13 @@ select.ds-input:focus {
   position: relative;
   justify-content: flex-end;
   /* The stage's ground, fixed dark in both themes, behind photographs
-     that have not arrived yet and either side of them on a wide window. */
+     that have not arrived yet and either side of them on a wide window.
+     Scope primary button tokens to the dark stage so Get started stays
+     crisp white on dark photography even when the app is in light mode. */
   background: hsl(var(--stage));
+  --primary: var(--stage-foreground);
+  --primary-strong: var(--stage-foreground);
+  --primary-foreground: var(--stage);
   color-scheme: dark;
 }
 .welcome-photos {

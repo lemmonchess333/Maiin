@@ -117,6 +117,30 @@ describe("BottomSheet — open state", () => {
     // body still renders
     expect(screen.getByText("body")).toBeTruthy();
   });
+
+  it("renders a 44px close button in the header when dismissible, and hides it when non-dismissible", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <BottomSheet open onOpenChange={onOpenChange} title="Options">
+        <p>body</p>
+      </BottomSheet>
+    );
+    const closeBtn = screen.getByRole("button", { name: "Close" });
+    closeBtn.click();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(
+      <BottomSheet
+        open
+        onOpenChange={onOpenChange}
+        title="Options"
+        dismissible={false}
+      >
+        <p>body</p>
+      </BottomSheet>
+    );
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
 });
 
 describe("BottomSheet — hideHeader", () => {
