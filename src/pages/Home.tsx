@@ -1593,28 +1593,12 @@ export default function Home() {
       </m.div>
 
       <div className="space-y-2" role="group" aria-label="Helpful tips">
-        {/* D7 — proactive recalibration check-in at natural seams (a few weeks
-            in / after a gap). Per-seam tipKey so each seam can re-surface even
-            after an earlier one was dismissed; gentle + dismiss-once. */}
+        {/* D7 — proactive recalibration check-in at 4-week block boundaries.
+            Per-seam tipKey so each boundary can surface once even after an
+            earlier one was dismissed; gentle + dismiss-once. */}
         {(() => {
-          const liftsSettled = !planKind.lifts || !workoutsLoading;
-          const runsSettled =
-            !planKind.runs ||
-            (!savedRunsLoading &&
-              recentRuns != null &&
-              (recentRuns.length === 0 || runReturn.daysAway !== null));
-          const returnGaps =
-            liftsSettled && runsSettled
-              ? [
-                  planKind.lifts ? liftReturn.daysAway : null,
-                  planKind.runs ? runReturn.daysAway : null,
-                ].filter((d): d is number => typeof d === "number")
-              : [];
-          const daysSinceLastTraining =
-            returnGaps.length > 0 ? Math.min(...returnGaps) : null;
           const recal = recalibrationCheckIn({
             weekNumber: programState?.weekNumber,
-            daysSinceLastTraining,
           });
           const recalHref =
             !planKind.lifts && planKind.runs

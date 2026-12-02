@@ -2927,14 +2927,22 @@ describe("the plan revealed at setup's end", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    // Skips answered steps 1 and 3, stops at Setup (step 2)
+    // Stops at Lift sessions per week (step 1) so 4 lift days isn't assumed unread
+    const liftDaysGroup = screen.getByRole("radiogroup", {
+      name: "Lift sessions per week",
+    });
+    expect(liftDaysGroup).toBeInTheDocument();
+    fireEvent.click(within(liftDaysGroup).getByRole("radio", { name: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Setup (step 2)
     const fullGym = screen.getByRole("button", { name: /^Full gym/ });
     expect(fullGym).toBeInTheDocument();
     fireEvent.click(fullGym);
     fireEvent.click(screen.getByRole("button", { name: /^New to lifting/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    // Skips already-given health consent, stops at Limitations (step 4)
+    // Skips already-answered Running (step 3) and health consent, stops at Limitations (step 4)
     expect(screen.getByText(EXERCISE_WARNING)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: new RegExp(`^${SETUP.noInjuries}`) })
