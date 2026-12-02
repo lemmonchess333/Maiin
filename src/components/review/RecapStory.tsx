@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,21 @@ export default function RecapStory({
     [track, slides.length]
   );
 
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goTo(index + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goTo(index - 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goTo, index, slides.length]);
+
   return (
     <div
       className="fixed inset-0 flex flex-col bg-background"
@@ -67,25 +82,35 @@ export default function RecapStory({
       }}
     >
       <h1 className="sr-only">{title}</h1>
-      <div className="space-y-2 px-4 pt-3">
+      <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
         {slides.length > 1 && (
-          <div className="flex gap-1" aria-hidden="true">
+          <div className="flex gap-1.5" aria-hidden="true">
             {slides.map((slide, i) => (
               <span
                 key={slide.key}
                 data-seen={i <= index ? "" : undefined}
                 className={cn(
-                  "h-1 flex-1 rounded-full transition-colors",
-                  i <= index ? "bg-foreground" : "bg-muted"
+                  "h-[3px] flex-1 rounded-full transition-colors duration-200",
+                  i <= index ? "bg-foreground" : "bg-muted-foreground/25"
                 )}
               />
             ))}
           </div>
         )}
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground font-mono tabular-nums">
-            {eyebrow}
-          </p>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">
+              {eyebrow}
+            </p>
+            {slides.length > 1 && (
+              <span
+                aria-hidden="true"
+                className="shrink-0 text-xs text-muted-foreground font-mono tabular-nums"
+              >
+                {index + 1}/{slides.length}
+              </span>
+            )}
+          </div>
           <IconButton
             aria-label="Close"
             variant="secondary"
@@ -113,9 +138,11 @@ export default function RecapStory({
             role="group"
             aria-roledescription="slide"
             aria-label={`${slide.label}, ${i + 1} of ${slides.length}`}
-            className="flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto px-4 pb-4 pt-4"
+            className="flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto px-4 pb-5 pt-3"
           >
-            {slide.render(() => goTo(i + 1))}
+            <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
+              {slide.render(() => goTo(i + 1))}
+            </div>
           </section>
         ))}
       </div>
