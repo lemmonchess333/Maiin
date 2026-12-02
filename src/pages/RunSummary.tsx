@@ -345,7 +345,7 @@ function InvalidRunReview({
         : `We recorded ${formattedDuration} and ${formattedDistance}. This is below the minimum distance or duration for a normal summary.`;
 
   return (
-    <div className="mx-4 mt-3 mb-6 p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
+    <div className="mx-4 mt-3 mb-6 p-4 rounded-2xl bg-card space-y-3 surface-flat">
       {/* Announce the saved heading without repeating the pre-save warning. */}
       <div className="space-y-2" aria-live="polite">
         <p className="text-base font-semibold text-foreground">{heading}</p>
@@ -2220,8 +2220,9 @@ export default function RunSummary() {
                     </p>
                   </div>
                   <div className="grid grid-cols-1 gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="sport-tinted"
+                      fullWidth
                       disabled={reconciliationBusy}
                       onClick={async () => {
                         setReconciliationBusy(true);
@@ -2252,20 +2253,12 @@ export default function RunSummary() {
                           setReconciliationBusy(false);
                         }
                       }}
-                      className="w-full py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-                      /* --success-strong is the step tuned to clear
-                         4.5:1 on a tint of its own colour, which is
-                         exactly this button; the raw emerald it
-                         replaces was never contrast-checked. */
-                      style={{
-                        background: "hsl(var(--success) / 0.20)",
-                        color: "hsl(var(--success-strong))",
-                      }}
                     >
                       Mark scheduled run complete
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      fullWidth
                       disabled={reconciliationBusy}
                       onClick={async () => {
                         setReconciliationBusy(true);
@@ -2282,12 +2275,12 @@ export default function RunSummary() {
                           setReconciliationBusy(false);
                         }
                       }}
-                      className="w-full py-2.5 rounded-xl text-sm font-medium bg-muted text-foreground disabled:opacity-50"
                     >
                       Skip scheduled run
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      fullWidth
                       disabled={reconciliationBusy}
                       onClick={() => {
                         setReconciliation("dismissed");
@@ -2305,10 +2298,9 @@ export default function RunSummary() {
                           );
                         }
                       }}
-                      className="w-full py-2 text-xs text-muted-foreground disabled:opacity-50"
                     >
                       Leave open (decide later)
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -2505,7 +2497,7 @@ export default function RunSummary() {
           {/* A race plan's week. The week's runs against the plan's are
               the card's above: this row counted them a second time. */}
           {raceWeek && (
-            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs dark:card-shadow dark:border-transparent">
+            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs surface-flat dark:border-transparent">
               <span className="font-semibold text-foreground">
                 {racePlanWeekLabel(raceWeek, "long")}
               </span>
@@ -2734,7 +2726,7 @@ export default function RunSummary() {
             doneShown) && (
             <div
               data-testid="summary-footer"
-              className="sticky bottom-0 z-10 mt-4 bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              className="sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
             >
               {canShowRetrySave({ saveStatus }) ? (
                 /* A failed save keeps its answer where Save run was: the
