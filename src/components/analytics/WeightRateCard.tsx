@@ -2,7 +2,12 @@ import Card from "@/components/ui/Card";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
-import { kgToLb } from "@/lib/weightUnits";
+import {
+  bodyWeightRateUnit,
+  formatStonePounds,
+  kgToLb,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 import {
   currentWeightRate,
   RATE_WINDOW_DAYS,
@@ -11,12 +16,10 @@ import {
 } from "@/utils/weightTrend";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 
-type WeightUnit = "kg" | "lbs";
-
-/** A signed figure in the reader's unit: "−0.33", "+0.20", "0.00". The
+/** A signed figure in the reader's rate unit: "−0.33", "+0.20", "0.00". The
  *  minus is the typographic one, which a screen reader says as "minus". */
-function signed(kg: number, unit: WeightUnit, decimals: number): string {
-  const v = unit === "lbs" ? kgToLb(kg) : kg;
+function signed(kg: number, unit: BodyWeightUnit, decimals: number): string {
+  const v = unit === "kg" ? kg : kgToLb(kg);
   const text = Math.abs(v).toFixed(decimals);
   if (Number(text) === 0) return (0).toFixed(decimals);
   return `${v < 0 ? "−" : "+"}${text}`;
@@ -67,7 +70,7 @@ export default function WeightRateCard({
   today,
 }: {
   points: readonly WeightTrendPoint[];
-  unit: WeightUnit;
+  unit: BodyWeightUnit;
   /** The user's attested weekly rate, signed kg, or null. */
   targetKgPerWeek: number | null;
   hideNumber: boolean;
@@ -78,6 +81,7 @@ export default function WeightRateCard({
   const weeks = weeklyWeightAverages(points, { today });
   if (!rate && weeks.length === 0) return null;
 
+  const rateUnit = bodyWeightRateUnit(unit);
   const spanWeeks = rate
     ? Math.round(
         (parseLocalDate(rate.toDate).getTime() -
@@ -125,7 +129,7 @@ export default function WeightRateCard({
                 {signed(rate.kgPerWeek, unit, 2)}
               </span>
               <span className="block text-sm text-muted-foreground">
-                {unit} a week, {rateSpan}
+                {rateUnit} a week, {rateSpan}
               </span>
             </div>
             {targetKgPerWeek !== null && (
@@ -134,7 +138,7 @@ export default function WeightRateCard({
                   {signed(targetKgPerWeek, unit, 2)}
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {unit} a week, your target
+                  {rateUnit} a week, your target
                 </span>
               </div>
             )}
@@ -167,15 +171,23 @@ export default function WeightRateCard({
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-foreground">
-                    <span className="font-mono tabular-nums">
-                      {(unit === "lbs"
-                        ? kgToLb(w.averageKg)
-                        : w.averageKg
-                      ).toFixed(1)}
-                    </span>{" "}
-                    <span className="font-normal text-muted-foreground">
-                      {unit}
-                    </span>
+                    {unit === "st" ? (
+                      <span className="font-mono tabular-nums">
+                        {formatStonePounds(w.averageKg)}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-mono tabular-nums">
+                          {(unit === "lbs"
+                            ? kgToLb(w.averageKg)
+                            : w.averageKg
+                          ).toFixed(1)}
+                        </span>{" "}
+                        <span className="font-normal text-muted-foreground">
+                          {rateUnit}
+                        </span>
+                      </>
+                    )}
                   </span>
                   <span
                     className="w-12 shrink-0 text-right text-xs font-mono tabular-nums text-muted-foreground"

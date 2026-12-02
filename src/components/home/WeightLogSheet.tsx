@@ -12,6 +12,8 @@ import {
   kgToStonePounds,
   stonePoundsToKg,
   formatWeightInUnit,
+  formatBodyWeightDelta,
+  type BodyWeightUnit,
 } from "@/lib/weightUnits";
 import { localDateString } from "@/lib/dateHelpers";
 import {
@@ -46,12 +48,12 @@ export default function WeightLogSheet({
   onClose,
 }: {
   uid: string;
-  unit: "kg" | "lbs";
+  unit: BodyWeightUnit;
   initialKg?: number;
   lastLoggedDate?: string | null;
   onClose: () => void;
 }) {
-  type DisplayUnit = "kg" | "lbs" | "st";
+  type DisplayUnit = BodyWeightUnit;
   const [selectedUnit, setSelectedUnit] = useState<DisplayUnit>(unit);
   const initial = initialKg
     ? selectedUnit === "st"
@@ -108,10 +110,15 @@ export default function WeightLogSheet({
   const parsedKg = () => {
     if (preciseKg !== null) return preciseKg;
     if (selectedUnit !== "st") return parseWeightEntry(value, selectedUnit);
-    if (!/^\d+$/.test(value) || !/^\d+(?:[.,]\d+)?$/.test(pounds)) return null;
-    const remaining = Number(pounds.replace(",", "."));
+    const trimmedStone = value.trim();
+    const trimmedPounds = pounds.trim();
+    if (!/^\d+$/.test(trimmedStone)) return null;
+    if (trimmedPounds !== "" && !/^\d+(?:[.,]\d+)?$/.test(trimmedPounds))
+      return null;
+    const remaining =
+      trimmedPounds === "" ? 0 : Number(trimmedPounds.replace(",", "."));
     if (remaining < 0 || remaining >= 14) return null;
-    const kg = stonePoundsToKg(Number(value), remaining);
+    const kg = stonePoundsToKg(Number(trimmedStone), remaining);
     return kg >= 20 && kg <= 350 ? kg : null;
   };
   const changeUnit = (next: DisplayUnit) => {
@@ -147,16 +154,15 @@ export default function WeightLogSheet({
     if (initialKg === undefined) return "First weigh-in";
     const entered = parsedKg();
     if (entered === null) return null;
-    const shown =
-      selectedUnit === "kg" ? entered - initialKg : kgToLb(entered - initialKg);
-    const suffix = selectedUnit === "kg" ? "kg" : "lb";
+    const deltaKg = entered - initialKg;
+    const shown = selectedUnit === "kg" ? deltaKg : kgToLb(deltaKg);
     const when =
       lastLoggedDate && lastLoggedDate !== todayKey
         ? formatDayMonth(new Date(`${lastLoggedDate}T12:00:00`))
         : "your last weigh-in";
     if (Math.abs(shown) < 0.05) return `Same as ${when}`;
     // U+2212, which VoiceOver announces as "minus" rather than "dash".
-    return `${shown > 0 ? "+" : "\u2212"}${Math.abs(shown).toFixed(1)} ${suffix} vs ${when}`;
+    return `${shown > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(deltaKg, selectedUnit, 1)} vs ${when}`;
   })();
   const changeDial = (amount: number) => {
     pickerRef.current = true;
@@ -174,7 +180,7 @@ export default function WeightLogSheet({
     const kg = parsedKg();
     if (kg === null || kg === undefined) {
       setError(
-        "Enter a valid weight between 20 and 350 kg, or the equivalent in pounds."
+        "Enter a valid weight between 20 and 350 kg, or the equivalent in pounds or stone."
       );
       return;
     }

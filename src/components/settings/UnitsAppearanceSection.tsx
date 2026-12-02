@@ -24,17 +24,18 @@ interface UnitsAppearanceSectionProps {
       | "liftingWeightUnit"
       | "preferredHeightUnit"
       | "preferredDistanceUnit",
-    current: string
+    current: string,
+    next?: string
   ) => void;
   toggleDark: () => void;
   toggleHideWeightNumber: () => void;
   inline?: boolean;
 }
 
-/* Every choice here is one of two, so each is a two-way switch that shows
-   both options. They were rows whose value in capitals ("KG", "OFF")
-   flipped when the row was tapped, with nothing to say it would. */
+/* Two-way switches show both options; body weight offers three (kg, lb, st)
+   and takes a slightly wider track so each touch target stays comfortable. */
 const CONTROL = "w-[124px] shrink-0";
+const WEIGHT_CONTROL = "w-[156px] shrink-0";
 
 export default function UnitsAppearanceSection({
   profile,
@@ -60,11 +61,12 @@ export default function UnitsAppearanceSection({
             description="Weigh-ins and goal weight"
             trailing={
               <SegmentedControl
-                className={CONTROL}
+                className={WEIGHT_CONTROL}
                 ariaLabel="Body weight unit"
                 options={[
                   { value: "kg", label: "kg" },
                   { value: "lbs", label: "lb" },
+                  { value: "st", label: "st" },
                 ]}
                 value={profile.preferredWeightUnit}
                 onChange={(next) => {
@@ -76,7 +78,8 @@ export default function UnitsAppearanceSection({
                   });
                   toggleUnit(
                     "preferredWeightUnit",
-                    profile.preferredWeightUnit
+                    profile.preferredWeightUnit,
+                    next
                   );
                 }}
               />

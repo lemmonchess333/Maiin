@@ -9,7 +9,7 @@ import {
 import { lazyRetry } from "@/lib/lazyRetry";
 import TrialEndingStrip from "@/components/home/TrialEndingStrip";
 import HomeProOffer from "@/components/home/HomeProOffer";
-import { lbToKg } from "@/lib/weightUnits";
+import { lbToKg, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
@@ -462,7 +462,7 @@ export default function Home() {
     [streak]
   );
 
-  const weightUnit = profile?.preferredWeightUnit || "kg";
+  const weightUnit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
   // Today's food, from the diary Home already holds: the totals Food shows
   // for the same day, a meal logged offline included.
   const todayIntake = useMemo(
@@ -472,6 +472,8 @@ export default function Home() {
   const {
     lastWeightInfo,
     weightTrend,
+    weightSparkline,
+    weightDeltaKg,
     weightSyncStatus,
     weightAnnouncement,
     postWorkoutNudge,
@@ -1624,6 +1626,8 @@ export default function Home() {
             loading={homeDataLoading}
             hideNumber={profile?.hideWeightNumber}
             weightTrend={weightTrend}
+            sparklinePoints={weightSparkline}
+            deltaKg={weightDeltaKg}
           />
         </SectionErrorBoundary>
       </m.div>
@@ -1710,7 +1714,7 @@ export default function Home() {
               lastLoggedDate={lastWeightInfo?.rawDate}
               initialKg={
                 lastWeightInfo?.kg ??
-                (lastWeightInfo?.weight
+                (lastWeightInfo?.weight && weightUnit !== "st"
                   ? weightUnit === "lbs"
                     ? lbToKg(Number(lastWeightInfo.weight))
                     : Number(lastWeightInfo.weight)
