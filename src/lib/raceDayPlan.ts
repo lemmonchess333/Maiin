@@ -23,6 +23,7 @@
  * Pure: no React, no Firestore, no Date.now() — callers pass everything.
  */
 import {
+  marathonDurabilityRange,
   paceTableFromFitness,
   predictedRaceTimesFromFitness,
   raceTargetBand,
@@ -147,6 +148,7 @@ export function buildRaceDayPlan(input: {
   distance: RaceDistance;
   targetTimeS?: number | null;
   runFitness?: RunFitnessInput | null;
+  recentWeeklyKm?: number | null;
 }): RaceDayPlanVM | null {
   const { distance } = input;
   const km = DISTANCE_KM[distance];
@@ -167,6 +169,15 @@ export function buildRaceDayPlan(input: {
     predictedRaceTimesFromFitness(runFitness)?.[distance] ?? null;
   if (!target && !predicted) return null;
 
+  const durability =
+    distance === "marathon" &&
+    typeof input.recentWeeklyKm === "number" &&
+    Number.isFinite(input.recentWeeklyKm) &&
+    input.recentWeeklyKm > 0
+      ? marathonDurabilityRange(runFitness, input.recentWeeklyKm)
+      : null;
+  const fitnessPaceTimeS = durability ? durability.slowS : predicted;
+
   // Long-shot check — the same judgment the training gate makes
   // (runPlanMetadata.resolveRaceEnrichment), on the same band scale.
   const currentVdot = paceTableFromFitness(runFitness)?.vdot;
@@ -182,11 +193,14 @@ export function buildRaceDayPlan(input: {
   if (target && !targetIsLongShot) {
     paceSource = "target";
     planTimeS = target;
-    note =
-      "Opens about 2% easier than goal pace and closes faster: a negative split (a Tropos estimate, not a promise).";
-  } else if (target && targetIsLongShot && predicted) {
+    const durabilityCaution =
+      durability && durability.slowS > target + 600
+        ? ` Your recent weekly volume points closer to ${raceTimeLabel(durability.slowS)}, shown in tier B.`
+        : "";
+    note = `Opens about 2% easier than goal pace and closes faster: a negative split (a Tropos estimate, not a promise).${durabilityCaution}`;
+  } else if (target && targetIsLongShot && fitnessPaceTimeS) {
     paceSource = "fitness";
-    planTimeS = predicted;
+    planTimeS = fitnessPaceTimeS;
     note =
       "Your goal is well beyond your recent running, so the splits pace what that running suggests.";
   } else if (target) {
@@ -198,16 +212,39 @@ export function buildRaceDayPlan(input: {
       "Opens about 2% easier than goal pace and closes faster: a negative split (a Tropos estimate, not a promise).";
   } else {
     paceSource = "fitness";
-    planTimeS = predicted!;
-    note =
-      "Paced from your recent running. Set a goal time in the race plan to pace a target.";
+    planTimeS = fitnessPaceTimeS!;
+    note = durability
+      ? "Paced from your recent running and weekly volume. Set a goal time in the race plan to pace a target."
+      : "Paced from your recent running. Set a goal time in the race plan to pace a target.";
   }
 
   // A/B tiers: the distinct candidate times, fastest first, each labelled
   // by its source. One candidate → B is a flat +2.5% back-off.
   const candidates: { timeS: number; detail: string }[] = [];
   if (target) candidates.push({ timeS: target, detail: "Your goal" });
-  if (predicted && (!target || Math.abs(predicted - target) / target > 0.01)) {
+  if (durability && target && durability.slowS > target + 600) {
+    candidates.push({
+      timeS: durability.slowS,
+      detail: "Adjusted for your recent weekly volume",
+    });
+  } else if (
+    durability &&
+    !target &&
+    predicted &&
+    Math.abs(durability.slowS - predicted) / predicted > 0.01
+  ) {
+    candidates.push({
+      timeS: predicted,
+      detail: "What your recent running implies",
+    });
+    candidates.push({
+      timeS: durability.slowS,
+      detail: "Adjusted for your recent weekly volume",
+    });
+  } else if (
+    predicted &&
+    (!target || Math.abs(predicted - target) / target > 0.01)
+  ) {
     candidates.push({
       timeS: predicted,
       detail: "What your recent running implies",
