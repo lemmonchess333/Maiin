@@ -1840,4 +1840,28 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
     expect(select.disabled).toBe(true);
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
   });
+
+  it("an ordinary planned run omits race templates from its swap picker and uses flat DS cards", () => {
+    renderSheet(
+      makeRunDay({
+        id: "runday_easy_swap",
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey: todayWeekKey(),
+        status: "planned",
+        templateId: "easy_30",
+        type: "easy",
+      })
+    );
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((o) => o.value);
+    expect(optionValues).toContain("easy_30");
+    expect(optionValues).not.toContain("5k_race");
+    expect(optionValues).not.toContain("marathon_race");
+
+    const runCard = screen.getByRole("region", { name: "Run actions" });
+    expect(runCard.getAttribute("style") ?? "").not.toContain(
+      "linear-gradient"
+    );
+  });
 });

@@ -2052,10 +2052,23 @@ describe("run-day commands", () => {
       kind: "overrideRunDay",
       commandId: CMD,
       runDayId: "run-1",
-      templateId: "hills_8x1",
+      templateId: "hills_8x60s",
     });
-    expect(state.runDays[0].templateId).toBe("hills_8x1");
-    expect(state.runDays[0].userOverride).toBe("hills_8x1");
+    expect(state.runDays[0].templateId).toBe("hills_8x60s");
+    expect(state.runDays[0].userOverride).toBe("hills_8x60s");
+  });
+
+  it("overrideRunDay rejects an unknown templateId not in RUN_TEMPLATES", () => {
+    expectHttps(
+      () =>
+        apply({
+          kind: "overrideRunDay",
+          commandId: CMD,
+          runDayId: "run-1",
+          templateId: "nonsense_template",
+        }),
+      "invalid-argument"
+    );
   });
 
   it("overrideRunDay rejects a non-editable (skipped) run", () => {
@@ -2065,7 +2078,7 @@ describe("run-day commands", () => {
           kind: "overrideRunDay",
           commandId: CMD,
           runDayId: "run-2",
-          templateId: "hills_8x1",
+          templateId: "hills_8x60s",
         }),
       "failed-precondition"
     );
@@ -2202,6 +2215,25 @@ describe("run-day commands", () => {
       );
     });
   }
+
+  it("overrideRunDay refuses to swap an ordinary run into a race template", () => {
+    const { RACE_TEMPLATE_IDS } = require("../lib/raceTemplateIds");
+    for (const templateId of RACE_TEMPLATE_IDS) {
+      expectHttps(
+        () =>
+          apply(
+            {
+              kind: "overrideRunDay",
+              commandId: CMD,
+              runDayId: "run-1",
+              templateId,
+            },
+            baseState()
+          ),
+        "failed-precondition"
+      );
+    }
+  });
 
   it("UNMARKING a race is still allowed — it is the repair path", () => {
     // A slot ticked before the guard existed must be un-tickable, or the
@@ -3894,7 +3926,10 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
       }
     );
     // The lift week's: after "Start next week" the lifts are next week's.
-    expect(lighter.deloadSnapshot).toMatchObject({ weekNumber: 5, weekKey: W1 });
+    expect(lighter.deloadSnapshot).toMatchObject({
+      weekNumber: 5,
+      weekKey: W1,
+    });
     expect(undefinedPaths(lighter)).toEqual([]);
   });
 

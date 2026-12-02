@@ -385,9 +385,9 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
       // training load chart out of them, so the line names what is there.
-      "Charts older than 3 months, and your score’s 12-week chart, average and details",
+      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
       // Run27 (18): the ultras are Pro after week 1 too.
-      "Plans for a half marathon or longer, after their first week",
+      "Half marathon, marathon and ultra plans beyond week 1",
     ]);
     const freeKeeps = screen.getByText(
       "Free keeps your training plan, 5K and 10K race plans, run tracking, and typed and barcode food logging."
