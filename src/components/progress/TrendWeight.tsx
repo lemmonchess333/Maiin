@@ -67,7 +67,7 @@ export function TrendWeight() {
     const entry = entries[0];
     const d = parseLocalDate(entry.date);
     return (
-      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 card-shadow">
+      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 surface-flat">
         <SectionLabel>Weight trend</SectionLabel>
         {hideNumber ? (
           <p className="text-lg font-bold text-foreground">First weigh-in</p>
@@ -100,7 +100,7 @@ export function TrendWeight() {
      SectionLabel and a real figure to show); this branch had nothing. */
   if (data.length < 3) {
     return (
-      <div className="p-4 rounded-2xl bg-card card-shadow">
+      <div className="p-4 rounded-2xl bg-card surface-flat">
         <EmptyState
           compact
           icon={Scale}
@@ -196,7 +196,7 @@ export function TrendWeight() {
   })();
 
   return (
-    <div className="p-4 rounded-2xl bg-card space-y-3 card-shadow">
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
       <div className="flex items-center justify-between gap-2">
         <SectionLabel>Weight trend</SectionLabel>
         <p className="text-xs text-foreground font-medium text-right">

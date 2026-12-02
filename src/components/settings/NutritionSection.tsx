@@ -327,7 +327,7 @@ export default function NutritionSection({
       </AccordionSection>
 
       {/* Goal weight — owns the nutrition direction (target vs current → phase) */}
-      <div className="bg-card rounded-2xl p-4 space-y-3 card-shadow">
+      <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
         <div className="flex items-center gap-3">
           <Target className="size-5 text-primary" />
           <div>
