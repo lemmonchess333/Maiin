@@ -31,6 +31,7 @@ import {
   type GoalReachedOffer,
 } from "@/lib/goalWeightPlan";
 import { resolveProgramGoalMirror } from "@/pages/settings/resolveProgramGoalMirror";
+import { formatWeightInUnit } from "@/lib/weightUnits";
 import type { FitnessGoal } from "@/lib/tdee";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 
@@ -57,6 +58,8 @@ export default function GoalReachedSheet({
   onResolved,
 }: GoalReachedSheetProps) {
   const arrivedWord = offer.storedDirection === "lose" ? "down" : "up";
+  const weightUnit = profile.preferredWeightUnit === "lbs" ? "lbs" : "kg";
+  const goalWeightDisplay = `${formatWeightInUnit(offer.goalWeightKg, weightUnit).replace(/\.0$/, "")} ${weightUnit === "lbs" ? "lb" : "kg"}`;
 
   const switchToMaintenance = async () => {
     const payload = buildMaintenancePayload(profile);
@@ -116,7 +119,7 @@ export default function GoalReachedSheet({
       // goal either way, so dismissing is a decision, not a snooze.
       onClose={onResolved}
       title="You’ve reached your goal weight"
-      description={`You set ${offer.goalWeightKg.toFixed(1).replace(/\.0$/, "")} kg and you’re there. Keep pushing ${arrivedWord}, or hold steady at maintenance calories?`}
+      description={`You set ${goalWeightDisplay} and you’re there. Keep pushing ${arrivedWord}, or hold steady at maintenance calories?`}
       choices={choices}
       logTag="goalReached"
     />

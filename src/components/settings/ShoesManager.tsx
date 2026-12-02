@@ -144,24 +144,42 @@ export default function ShoesManager() {
 
   const retired = shoes.filter((s) => s.retired);
 
+  const minReplaceDisplay = Math.round(
+    distanceIn(SHOE_MAX_MIN_KM * 1000, unit)
+  );
+
+  const handleRetire = async (shoeId: string) => {
+    try {
+      await retireShoe(shoeId);
+    } catch (err) {
+      logger.error("[ShoesManager] retireShoe failed", err);
+      toast.error("Couldn’t retire the shoe. Try again.");
+    }
+  };
+
   const handleAdd = async () => {
     if (!newName.trim() || adding) return;
     /* `maxKm` is stored in kilometres, so a value typed in miles has to
        convert on the way IN — the one place in this component where the
        conversion runs toward storage. Left empty, it is the default. The
-       input's `min` does not stop typing, so the floor is held here: a
-       0 or negative limit flagged the shoe as worn out on its first run. */
+       input's `min` does not stop typing, so the floor is held here against
+       the displayed unit minimum (so 31 mi, shown as the floor, is accepted
+       rather than rejected at 49.89 km). */
     const typed = newMax.trim();
-    const maxKm =
-      typed === ""
-        ? SHOE_MAX_DEFAULT_KM
-        : distanceToMetres(Number(typed), unit) / 1000;
-    if (!Number.isFinite(maxKm) || maxKm < SHOE_MAX_MIN_KM) {
+    const typedNumber = Number(typed);
+    if (
+      typed !== "" &&
+      (!Number.isFinite(typedNumber) || typedNumber < minReplaceDisplay)
+    ) {
       toast.error(
         `Replace at needs to be at least ${storedKmLabel(SHOE_MAX_MIN_KM, unit)}.`
       );
       return;
     }
+    const maxKm =
+      typed === ""
+        ? SHOE_MAX_DEFAULT_KM
+        : Math.max(SHOE_MAX_MIN_KM, distanceToMetres(typedNumber, unit) / 1000);
     setAdding(true);
     try {
       await addShoe(newName.trim(), newBrand.trim(), maxKm);
@@ -296,7 +314,7 @@ export default function ShoesManager() {
                   id="shoe-max-km"
                   type="number"
                   inputMode="numeric"
-                  min={Math.round(distanceIn(SHOE_MAX_MIN_KM * 1000, unit))}
+                  min={minReplaceDisplay}
                   value={newMax}
                   placeholder={storedKmLabel(SHOE_MAX_DEFAULT_KM, unit, false)}
                   onChange={(e) => setNewMax(e.target.value)}
@@ -363,7 +381,7 @@ export default function ShoesManager() {
               </button>
               <button
                 type="button"
-                onClick={() => retireShoe(shoe.id)}
+                onClick={() => void handleRetire(shoe.id)}
                 className="size-11 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors"
                 title="Retire shoe"
               >

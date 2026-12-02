@@ -270,6 +270,255 @@ async function reconcileInOne(
     );
 }
 
+/** True when the stored GPS trace itself changed (eg. RunCropSheet). */
+function runRoutePointsChanged(before = {}, after = {}) {
+  return traceKey((before || {}).points) !== traceKey((after || {}).points);
+}
+
+const EARTH_RADIUS_M = 6371000;
+const DEFAULT_ZONE_RADIUS_M = 500;
+const DEFAULT_CLIP_METERS = 200;
+const MAX_CLIP_FRACTION_PER_END = 0.1;
+const ROUTE_PREVIEW_BUDGET = 20;
+
+function toRad(deg) {
+  return (deg * Math.PI) / 180;
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function isCoord(value, bound) {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    Math.abs(value) <= bound
+  );
+}
+
+function normalizeTrace(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  let gap = false;
+  for (const p of raw) {
+    if (!p || typeof p !== "object" || !isCoord(p.lat, 90) || !isCoord(p.lon, 180)) {
+      gap = true;
+      continue;
+    }
+    out.push({
+      lat: p.lat,
+      lon: p.lon,
+      ...(out.length > 0 && (gap || p.breakBefore === true)
+        ? { breakBefore: true }
+        : {}),
+    });
+    gap = false;
+  }
+  return out;
+}
+
+function normalizeZones(raw) {
+  if (!Array.isArray(raw)) return null;
+  const zones = [];
+  for (const z of raw) {
+    if (!z || !isCoord(z.lat, 90) || !isCoord(z.lon, 180)) return null;
+    const radius =
+      typeof z.radiusMeters === "number" &&
+      Number.isFinite(z.radiusMeters) &&
+      z.radiusMeters > 0
+        ? z.radiusMeters
+        : DEFAULT_ZONE_RADIUS_M;
+    zones.push({ lat: z.lat, lon: z.lon, radiusMeters: radius });
+  }
+  return zones;
+}
+
+function crossesPrivacyZone(a, b, zones) {
+  return zones.some((zone) => {
+    const scale = Math.cos(toRad(zone.lat));
+    const ax = (a.lon - zone.lon) * scale;
+    const ay = a.lat - zone.lat;
+    const bx = (b.lon - zone.lon) * scale;
+    const by = b.lat - zone.lat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t =
+      lengthSquared === 0
+        ? 0
+        : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared));
+    const metres = toRad(Math.hypot(ax + t * dx, ay + t * dy)) * EARTH_RADIUS_M;
+    return metres <= zone.radiusMeters * 1.01;
+  });
+}
+
+function cutZonesFromTrace(points, zones) {
+  if (!zones || zones.length === 0 || points.length === 0) return points;
+  const inside = points.map((p) =>
+    zones.some(
+      (z) => haversineMeters(p.lat, p.lon, z.lat, z.lon) <= z.radiusMeters
+    )
+  );
+  const breaks = points.map(
+    (p, idx) =>
+      idx > 0 &&
+      !p.breakBefore &&
+      !inside[idx - 1] &&
+      !inside[idx] &&
+      crossesPrivacyZone(points[idx - 1], p, zones)
+  );
+  if (!inside.some(Boolean) && !breaks.some(Boolean)) return points;
+
+  const drop = new Array(points.length).fill(false);
+  const margin = Math.ceil(points.length * 0.05);
+  let i = 0;
+  while (i < points.length) {
+    if (!inside[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < points.length && inside[j]) j++;
+    for (
+      let k = Math.max(0, i - margin);
+      k < Math.min(points.length, j + margin);
+      k++
+    ) {
+      drop[k] = true;
+    }
+    i = j;
+  }
+
+  const safe = [];
+  let cut = false;
+  for (let idx = 0; idx < points.length; idx++) {
+    if (drop[idx]) {
+      cut = true;
+      continue;
+    }
+    const point = points[idx];
+    safe.push(
+      (cut || breaks[idx]) && safe.length > 0
+        ? { lat: point.lat, lon: point.lon, breakBefore: true }
+        : point
+    );
+    cut = false;
+  }
+  return safe;
+}
+
+function clipEnds(points, trimMeters = DEFAULT_CLIP_METERS) {
+  if (points.length < 3 || trimMeters <= 0) return points.slice();
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += haversineMeters(
+      points[i - 1].lat,
+      points[i - 1].lon,
+      points[i].lat,
+      points[i].lon
+    );
+  }
+  const effectiveTrim = Math.min(trimMeters, total * MAX_CLIP_FRACTION_PER_END);
+  if (effectiveTrim <= 0) return points.slice();
+
+  let acc = 0;
+  let startIdx = 0;
+  for (let i = 1; i < points.length; i++) {
+    acc += haversineMeters(
+      points[i - 1].lat,
+      points[i - 1].lon,
+      points[i].lat,
+      points[i].lon
+    );
+    if (acc >= effectiveTrim) {
+      startIdx = i;
+      break;
+    }
+  }
+
+  let accEnd = 0;
+  let endIdx = points.length - 1;
+  for (let i = points.length - 1; i > 0; i--) {
+    accEnd += haversineMeters(
+      points[i].lat,
+      points[i].lon,
+      points[i - 1].lat,
+      points[i - 1].lon
+    );
+    if (accEnd >= effectiveTrim) {
+      endIdx = i - 1;
+      break;
+    }
+  }
+  if (endIdx - startIdx < 1) return points.slice();
+  return points.slice(startIdx, endIdx + 1);
+}
+
+function sampleSharedPreview(points, budget = ROUTE_PREVIEW_BUDGET) {
+  if (points.length <= budget) {
+    return points.map((p) => ({
+      lat: p.lat,
+      lon: p.lon,
+      ...(p.breakBefore ? { breakBefore: true } : {}),
+    }));
+  }
+  const segments = [];
+  for (const point of points) {
+    if (segments.length === 0 || point.breakBefore) segments.push([]);
+    segments[segments.length - 1].push(point);
+  }
+  const kept = segments
+    .filter((s) => s.length > 1)
+    .slice(0, Math.floor(budget / 2));
+  let remaining = budget;
+  return kept.flatMap((segment, index) => {
+    const reserved = (kept.length - index - 1) * 2;
+    const count = Math.min(segment.length, remaining - reserved);
+    remaining -= count;
+    const step = (segment.length - 1) / (count - 1);
+    return Array.from({ length: count }, (_, i) => {
+      const p = segment[Math.round(i * step)];
+      return {
+        lat: p.lat,
+        lon: p.lon,
+        ...(i === 0 && p.breakBefore ? { breakBefore: true } : {}),
+      };
+    });
+  });
+}
+
+function buildCroppedRoutePreview(rawPoints, zones, showEnds) {
+  if (zones === null) return [];
+  const trace = normalizeTrace(rawPoints);
+  const zoned = cutZonesFromTrace(trace, zones);
+  const shared = showEnds ? zoned : clipEnds(zoned);
+  return sampleSharedPreview(shared, ROUTE_PREVIEW_BUDGET);
+}
+
+async function readAuthorRoutePrivacy(db, uid) {
+  try {
+    const userRef = db.collection("users").doc(uid);
+    const [userSnap, zonesSnap] = await Promise.all([
+      userRef.get(),
+      userRef.collection("privacyZones").get(),
+    ]);
+    const account = (userSnap.exists && userSnap.data()) || {};
+    const zones = normalizeZones(zonesSnap.docs.map((d) => d.data() || {}));
+    return {
+      zones,
+      showEnds: account.hideSharedRouteEnds === false,
+    };
+  } catch {
+    return { zones: null, showEnds: false };
+  }
+}
+
 /** The moments a post claims from the run's track, which a changed track
  *  may no longer hold: its longest run, a first distance, a fastest
  *  effort (src/lib/postMoments.ts). The others stay. */
@@ -277,16 +526,25 @@ const TRACK_MOMENTS = new Set(["longestRun", "firstDistance", "fastestEffort"]);
 
 /**
  * The run's post takes its figures: distance, time, pace, climb and
- * calories. A post is server-owned past its visibility, so they reach it
- * here, as a corrected workout's reach its post in workoutCorrections,
- * and a moment read from the old track goes (`correctedPostMoments`'s
- * rule). The route on the post is left as the runner shared it: it was
- * cut for their privacy zones on their phone.
+ * calories. When the GPS trace itself was cropped (`trackChanged`), a post
+ * that shared a route also has its `routePreview` re-cut against the
+ * author's privacy zones and end-clip setting, and any stale uncropped
+ * `routeMap` image is removed from both the post and Storage so trimmed
+ * endpoints never stay live on the feed. A post whose route was withheld
+ * stays withheld.
  */
-async function syncSharedRunFigures(db, uid, runId, { fieldValue } = {}) {
+async function syncSharedRunFigures(
+  db,
+  uid,
+  runId,
+  { fieldValue, trackChanged = false, getBucket, logger } = {}
+) {
   const FieldValue = fieldValue || admin.firestore.FieldValue;
   const sourceRef = runRef(db, uid, runId);
-  return db.runTransaction(async (tx) => {
+  const privacy = trackChanged ? await readAuthorRoutePrivacy(db, uid) : null;
+  let cleanupMapTarget = null;
+
+  const outcome = await db.runTransaction(async (tx) => {
     const run = await tx.get(sourceRef);
     if (!run.exists) return "unchanged";
     const data = run.data() || {};
@@ -309,6 +567,28 @@ async function syncSharedRunFigures(db, uid, runId, { fieldValue } = {}) {
       if (value !== null && finiteOrNull(post[field]) !== value)
         update[field] = value;
     }
+
+    if (trackChanged) {
+      const sharedOriginally =
+        Array.isArray(post.routePreview) && post.routePreview.length > 1;
+      if (sharedOriginally && privacy) {
+        const nextPreview = buildCroppedRoutePreview(
+          data.points,
+          privacy.zones,
+          privacy.showEnds
+        );
+        if (JSON.stringify(post.routePreview) !== JSON.stringify(nextPreview)) {
+          update.routePreview = nextPreview;
+        }
+      }
+      if (post.routeMap !== undefined) {
+        update.routeMap = FieldValue.delete();
+        cleanupMapTarget = { data: post, activityId };
+      } else if (sharedOriginally) {
+        cleanupMapTarget = { data: post, activityId };
+      }
+    }
+
     if (Object.keys(update).length === 0) return "unchanged";
     if (Array.isArray(post.moments)) {
       const kept = post.moments.filter(
@@ -320,12 +600,107 @@ async function syncSharedRunFigures(db, uid, runId, { fieldValue } = {}) {
     tx.update(activityRef, update);
     return "updated";
   });
+
+  if (cleanupMapTarget && typeof getBucket === "function") {
+    const { deleteRouteMapFiles } = require("./routeMapFiles");
+    await deleteRouteMapFiles({
+      data: cleanupMapTarget.data,
+      activityId: cleanupMapTarget.activityId,
+      getBucket,
+      logger,
+    });
+  }
+  return outcome;
+}
+
+/**
+ * Re-cuts `routePreview` (and removes any stale static `routeMap` image) across
+ * the runner's shared run posts when a privacy zone is added, moved or deleted
+ * (`onPrivacyZoneWritten`). Posts whose route was withheld (`routePreview`
+ * absent or empty) stay withheld.
+ */
+async function refreshSharedRunRoutesForPrivacy(
+  db,
+  uid,
+  { fieldValue, getBucket, logger } = {}
+) {
+  const FieldValue = fieldValue || admin.firestore.FieldValue;
+  const privacy = await readAuthorRoutePrivacy(db, uid);
+  if (!privacy || privacy.zones === null) return 0;
+
+  const runsSnap = await db
+    .collection("users")
+    .doc(uid)
+    .collection("runs")
+    .get();
+  let updatedCount = 0;
+  const cleanupTargets = [];
+
+  for (const runDoc of runsSnap.docs) {
+    const initial = runDoc.data() || {};
+    if (
+      typeof initial.sharedActivityId !== "string" ||
+      !initial.sharedActivityId
+    ) {
+      continue;
+    }
+    const sourceRef = runRef(db, uid, runDoc.id);
+    await db.runTransaction(async (tx) => {
+      const run = await tx.get(sourceRef);
+      if (!run.exists) return;
+      const data = run.data() || {};
+      const activityId = data.sharedActivityId;
+      if (typeof activityId !== "string" || !activityId) return;
+      const activityRef = db.collection("activities").doc(activityId);
+      const activity = await tx.get(activityRef);
+      if (!activity.exists) return;
+      const post = activity.data() || {};
+      if (post.authorId !== uid || post.type !== "run") return;
+      if (!Array.isArray(post.routePreview) || post.routePreview.length <= 1) {
+        return;
+      }
+
+      const nextPreview = buildCroppedRoutePreview(
+        data.points,
+        privacy.zones,
+        privacy.showEnds
+      );
+      if (JSON.stringify(post.routePreview) === JSON.stringify(nextPreview)) {
+        return;
+      }
+
+      const update = { routePreview: nextPreview };
+      if (post.routeMap !== undefined) {
+        update.routeMap = FieldValue.delete();
+      }
+      cleanupTargets.push({ data: post, activityId });
+      tx.update(activityRef, update);
+      updatedCount += 1;
+    });
+  }
+
+  if (cleanupTargets.length > 0 && typeof getBucket === "function") {
+    const { deleteRouteMapFiles } = require("./routeMapFiles");
+    for (const target of cleanupTargets) {
+      await deleteRouteMapFiles({
+        data: target.data,
+        activityId: target.activityId,
+        getBucket,
+        logger,
+      });
+    }
+  }
+  return updatedCount;
 }
 
 module.exports = {
   runTrackMayHaveChanged,
+  runRoutePointsChanged,
+  buildCroppedRoutePreview,
   reconcileRunLifetimeDistance,
   reconcileRunChallenges,
   syncSharedRunFigures,
+  refreshSharedRunRoutesForPrivacy,
   lifetimeMetres,
 };
+

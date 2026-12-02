@@ -6617,8 +6617,16 @@ exports.onRunUpdated = functions
             nowMs,
           });
       });
+      const trackChanged = runCorrections.runRoutePointsChanged(
+        before,
+        change.after.data()
+      );
       await steps.run("post", () =>
-        runCorrections.syncSharedRunFigures(db, uid, runId, { fieldValue })
+        runCorrections.syncSharedRunFigures(db, uid, runId, {
+          fieldValue,
+          trackChanged,
+          getBucket: () => admin.storage().bucket(),
+        })
       );
       steps.settle();
     }
@@ -7032,9 +7040,20 @@ exports.onPrivacyZoneWritten = functions
       ))
     )
       return null;
-    await segments.refreshAllBoardEntries(db, uid, {
-      nowMs: eventTimeMs(context),
-    });
+    const steps = triggerSteps(`onPrivacyZoneWritten ${uid}`);
+    await steps.run("segments", () =>
+      segments.refreshAllBoardEntries(db, uid, {
+        nowMs: eventTimeMs(context),
+      })
+    );
+    await steps.run("post routes", () =>
+      runCorrections.refreshSharedRunRoutesForPrivacy(db, uid, {
+        fieldValue: admin.firestore.FieldValue,
+        getBucket: () => admin.storage().bucket(),
+        logger: functions.logger,
+      })
+    );
+    steps.settle();
     return null;
   });
 

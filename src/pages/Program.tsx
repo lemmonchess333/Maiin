@@ -1307,6 +1307,17 @@ function ProgramInner() {
                       const ics = buildWeekPlanIcs({
                         schedule: profile?.weekSchedule ?? [],
                         workouts: programState?.workouts ?? [],
+                        nextWorkoutOverride:
+                          programState?.nextWorkoutOverride ?? null,
+                        runDays:
+                          profile?.runMode === "freeform"
+                            ? []
+                            : (programState?.runDays ?? undefined),
+                        raceGoal:
+                          profile?.runMode === "race_prep"
+                            ? (profile?.raceGoal ?? null)
+                            : null,
+                        todayKey,
                         referenceDate: parseLocalDate(todayKey),
                       });
                       const file = icsFile(ics, `tropos-week-${todayKey}.ics`);
