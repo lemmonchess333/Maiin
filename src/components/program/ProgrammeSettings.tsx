@@ -35,7 +35,10 @@
  * ScheduleLayoutSheet, which this editor links to.
  */
 import { appErrorMessage } from "@/lib/callableErrors";
-import { rollingGoalOf } from "@/features/program/programMaintenance";
+import {
+  rollingGoalOf,
+  runModeWithPlan,
+} from "@/features/program/programMaintenance";
 import { useId, useMemo, useState } from "react";
 import { m } from "framer-motion";
 import { Dialog } from "@/components/ui/Dialog";
@@ -139,7 +142,8 @@ interface ProgrammeSettingsProps {
   readiness: ProgramReadiness;
   /** Live-saves the engine toggles (auto-progression / small plates). */
   updateSettings: (patch: Partial<ProgramSettings>) => Promise<unknown> | void;
-  /** Destructive rebuild from scratch (Week 1, clears weekHistory). */
+  /** Destructive rebuild of the lifts from scratch (Week 1, clears
+   *  weekHistory). The run plan stays where it is (`layoutRunWeek`). */
   regenerateProgram: (
     goal?: string,
     weeklyTarget?: number
@@ -217,7 +221,7 @@ function SettingsOptionCard({
         transition={{ duration: 0.18, delay: index * 0.025 }}
         className={cn(
           "w-full min-h-[68px] flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left",
-          "bg-card text-foreground shadow-sm transition-all active:scale-[0.98] dark:card-shadow",
+          "bg-card text-foreground shadow-sm transition-all active:scale-[0.98] surface-flat",
           selected
             ? "border-transparent"
             : "border-border/70 dark:border-transparent",
@@ -573,6 +577,12 @@ export default function ProgrammeSettings({
     recentRuns,
   ]);
 
+  // Reset rebuilds the lifts and leaves a run plan where it is (H9), so its
+  // words say so when there is one.
+  const keepsRunPlan =
+    !!programState?.runPlan &&
+    runModeWithPlan(profile, programState) !== "freeform";
+
   // A plan with no race date keeps its run days (Run24 (3)).
   const effectiveRunDays =
     saved.runMode === "freeform" && !rollingGoalOf(programState, profile)
@@ -667,7 +677,8 @@ export default function ProgrammeSettings({
           plan.programState.workouts,
           primaryGoal,
           experience,
-          plan.programState.settings?.loadUnit
+          plan.programState.settings?.loadUnit,
+          plan.programState.settings?.smallPlates === true
         );
       }
 
@@ -842,7 +853,9 @@ export default function ProgrammeSettings({
             </h3>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
               {confirmReset
-                ? "This rebuilds your programme from scratch with your current settings. You start again at Week 1 and past week summaries clear. Your logged workouts and runs stay in Progress."
+                ? keepsRunPlan
+                  ? "This rebuilds your lifts from scratch with your current settings. Lifting starts again at Week 1 and past week summaries clear. Your run plan stays where it is. Your logged workouts and runs stay in Progress."
+                  : "This rebuilds your programme from scratch with your current settings. You start again at Week 1 and past week summaries clear. Your logged workouts and runs stay in Progress."
                 : focusChangedSameFrequency
                   ? `New focus: ${goalLabel(primaryGoal)}. Update your sessions to re-aim working sets at ${focusRepSummary(primaryGoal, experience)} reps. Weights come down where a target rises, and ${sessionMinutesChanged ? "your exercises, history and week number stay, with your sets refitted to the new session length" : levelSets ? "your exercises, history and week number stay" : "your exercises, sets, history and week number stay"}.${levelSets ? levelSetsWithFocusNote(levelSets) : ""} Or keep your current sessions and change the focus only.`
                   : levelSets
@@ -976,7 +989,7 @@ export default function ProgrammeSettings({
                engine took ownership. Days, experience, equipment and
                injuries stay editable below, so an injury or an equipment
                change never costs the user their block. */
-            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 shadow-sm dark:card-shadow dark:border-transparent">
+            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 shadow-sm surface-flat dark:border-transparent">
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-bold leading-tight">
                   {focusLabel(activeBlockFocus)}
@@ -1293,7 +1306,13 @@ export default function ProgrammeSettings({
           that edited nothing; this editor is where the programme is set
           now (Trim1 call 2). */}
       <div className="pt-4">
-        <SettingsGroup footer="Rebuilds your programme from Week 1. Past week summaries clear; logged workouts and runs stay in Progress.">
+        <SettingsGroup
+          footer={
+            keepsRunPlan
+              ? "Rebuilds your lifts from Week 1; your run plan stays where it is. Past week summaries clear; logged workouts and runs stay in Progress."
+              : "Rebuilds your programme from Week 1. Past week summaries clear; logged workouts and runs stay in Progress."
+          }
+        >
           <SettingsRow
             tone="destructive"
             label="Reset programme"

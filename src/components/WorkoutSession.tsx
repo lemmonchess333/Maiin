@@ -1,10 +1,14 @@
 import {
+  rebasedPrescription,
   sessionExercise,
   sessionPrescription,
   type SessionPrescription,
 } from "@/features/program/sessionCompletion";
 import type { CompletedSessionData } from "@/features/program/useProgram";
-import type { ProgrammeCompletionContext } from "@/lib/workoutCompletion";
+import {
+  weekRolledOnSinceKept,
+  type ProgrammeCompletionContext,
+} from "@/lib/workoutCompletion";
 import {
   useState,
   useEffect,
@@ -477,18 +481,38 @@ export default function WorkoutSession({
   const completionCommandIdRef = useRef(
     initialDraft?.completionCommandId ?? initialCompletionId
   );
-  const [prescription, setPrescription] = useState<SessionPrescription>(
+  /* A session kept on this phone whose week rolled on untrained since
+     (audit H14) lands on the plan's week as it now is, each lift judged
+     against the plan's copy of it now. A finish waiting on the server
+     keeps the week it was finished in (C9). */
+  const [rolledOnSinceKept] = useState(
     () =>
-      initialDraft?.prescription ??
-      sessionPrescription(
+      initialDraft !== null &&
+      !initialDraft.completionPending &&
+      weekRolledOnSinceKept(initialDraft.programmeContext, programmeContext)
+  );
+  const [prescription, setPrescription] = useState<SessionPrescription>(() => {
+    if (!initialDraft?.prescription)
+      return sessionPrescription(
         initialDay,
         initialCompletionId,
         progressionBaseline,
         profile?.equipment
-      )
-  );
-  const [sessionProgrammeContext] = useState(
-    initialDraft?.programmeContext ?? programmeContext
+      );
+    return rolledOnSinceKept
+      ? rebasedPrescription(
+          initialDraft.prescription,
+          progressionBaseline,
+          initialCompletionId
+        )
+      : initialDraft.prescription;
+  });
+  /* Where in the plan the session lands: the draft's place, or Train's
+     when the week rolled on from under it. Start fresh takes Train's. */
+  const [sessionProgrammeContext, setSessionProgrammeContext] = useState(
+    rolledOnSinceKept
+      ? programmeContext
+      : (initialDraft?.programmeContext ?? programmeContext)
   );
   const day = useMemo(
     () => ({ ...initialDay, exercises: prescription.exercises }),
@@ -2056,6 +2080,8 @@ export default function WorkoutSession({
           lastWeight: (last && followedWeight(last)) ?? undefined,
           ...(last ? { lastSets: last } : {}),
           loadContext: loadContextFrom(profile),
+          unit: liftUnit,
+          smallPlates,
         });
     setPrescription((current) => ({
       ...current,
@@ -2067,15 +2093,17 @@ export default function WorkoutSession({
         ...(back ? [] : [{ index }]),
       ],
     }));
+    // Built as part of the whole session, as an added lift's are: the
+    // warm-up ramp goes to the first loaded lift for each body part, so a
+    // lift swapped in after its muscle is warm starts on its working sets
+    // (engine audit, 30 November 2026, S13).
+    const rows = buildInitialSetLogs(
+      day.exercises.map((ex, i) => (i === index ? exercise : ex)),
+      liftUnit
+    )[index];
     setSetLogs((logs) =>
-      logs.map((rows, i) =>
-        i === index
-          ? startingSetRows(
-              buildInitialSetLogs([exercise], liftUnit)[0],
-              exercise,
-              last
-            )
-          : rows
+      logs.map((current, i) =>
+        i === index ? startingSetRows(rows, exercise, last) : current
       )
     );
     setLastCompleted(null);
@@ -2104,6 +2132,8 @@ export default function WorkoutSession({
         goal: profile?.primaryGoal,
         experience,
         loadContext,
+        unit: liftUnit,
+        smallPlates,
         ...(known ? { lastSets: lastSetsByExerciseRef.current } : {}),
       })
     );
@@ -2455,6 +2485,19 @@ export default function WorkoutSession({
     const freshStart = Date.now();
     setSessionStartedAt(freshStart);
     setOriginalStartedAt(freshStart);
+    // A new session, so in the plan where Train puts the day now: the
+    // draft's place may be a calendar week the plan has rolled on from.
+    setSessionProgrammeContext(programmeContext);
+    // Its bests are its own, and with no set done yet they are the ones
+    // it opened on: the draft's sets were scored into the records as they
+    // loaded, then saved at Finish and named in the post though nobody
+    // saved them (audit H15). Records still loading are built from the
+    // fresh sets when they come.
+    firedVolumePRs.current.clear();
+    setPrMap(recordBaseline.current);
+    setPrResults(new Map());
+    setFiredPRs(new Map());
+    setVolumeBest(volumeBaseline.current);
     stopRest();
     clearDraft();
     setShowResumePrompt(false);

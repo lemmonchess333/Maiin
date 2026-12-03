@@ -326,7 +326,7 @@ function ActionCheckbox({
         "motion-safe:transition motion-safe:active:scale-[0.99]",
         checked
           ? "border-primary/30 bg-primary/5"
-          : "border-border/50 bg-card hover:bg-muted/30 dark:card-shadow dark:border-transparent"
+          : "border-border/50 bg-card hover:bg-muted/30 surface-flat dark:border-transparent"
       )}
     >
       <span

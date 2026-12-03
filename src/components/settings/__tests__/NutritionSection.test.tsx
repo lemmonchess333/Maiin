@@ -532,7 +532,11 @@ describe("NutritionSection — target drift notice", () => {
 
   const driftedTdee = { ...DEFAULT_TDEE, tdee: 2689 };
 
-  function renderDrift(over: Partial<UserProfile>, onRecalculate = vi.fn()) {
+  function renderDrift(
+    over: Partial<UserProfile>,
+    onRecalculate = vi.fn(),
+    isPro?: boolean
+  ) {
     render(
       <NutritionSection
         profile={
@@ -557,6 +561,7 @@ describe("NutritionSection — target drift notice", () => {
         tdee={driftedTdee}
         updateProfile={vi.fn(async () => ({ ok: true }) as UpdateProfileResult)}
         onRecalculate={onRecalculate}
+        isPro={isPro}
         inline
       />
     );
@@ -607,6 +612,50 @@ describe("NutritionSection — target drift notice", () => {
     expect(
       screen.queryByText(/Your body has changed since this target/)
     ).toBeNull();
+  });
+
+  it("offers the recalculation to a Free account a trial left adapted, and calls its target the formula's", () => {
+    /* A trial that cleared the gate leaves a real lastAppliedAt. Free, the
+       held value is never applied: Home and Food show the formula, so this
+       line must not say "today's target is 2,500", and the drift is the
+       Free account's to fix, as for any other. */
+    cleanup();
+    renderDrift(
+      {
+        adaptiveCapState: {
+          lastApplied: 2500,
+          lastAppliedAt: "2026-08-04T00:00:00.000Z",
+        },
+      } as Partial<UserProfile>,
+      vi.fn(),
+      false
+    );
+    expect(
+      screen.getByText(/Your body has changed since this target/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Updated .* from your meals/)).toBeNull();
+    expect(screen.queryByText(/today’s target is/)).toBeNull();
+    expect(
+      screen.getByText(/Formula estimate\. After about two weeks/)
+    ).toBeInTheDocument();
+  });
+
+  it("keeps Pro's adapting line, and no notice, with the same state", () => {
+    cleanup();
+    renderDrift(
+      {
+        adaptiveCapState: {
+          lastApplied: 2500,
+          lastAppliedAt: "2026-08-04T00:00:00.000Z",
+        },
+      } as Partial<UserProfile>,
+      vi.fn(),
+      true
+    );
+    expect(
+      screen.queryByText(/Your body has changed since this target/)
+    ).toBeNull();
+    expect(screen.getByText(/today’s target is/)).toBeInTheDocument();
   });
 
   it("says nothing when the target still matches the body", () => {
@@ -739,7 +788,7 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
 });
 
 describe("NutritionSection — body-weight units", () => {
-  function setup(unit: "kg" | "lbs", initialKg = 76.5) {
+  function setup(unit: "kg" | "lbs" | "st", initialKg = 76.5) {
     const onGoal = vi.fn();
     const onRate = vi.fn();
     function Harness() {
@@ -773,6 +822,15 @@ describe("NutritionSection — body-weight units", () => {
     const view = render(<Harness />);
     return { ...view, onGoal, onRate };
   }
+
+  it("displays stone & pounds and steps goal weight by 1 lb", () => {
+    const { onGoal } = setup("st");
+    expect(screen.getByText("11 st 11.3 lb")).toBeInTheDocument();
+    expect(screen.getByText("12 st 0.7 lb")).toBeInTheDocument();
+    expect(screen.getByText("target")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Raise goal weight" }));
+    expect(onGoal).toHaveBeenCalled();
+  });
 
   it("displays pounds and converts a one-pound goal edit back to kilograms", () => {
     const { onGoal, onRate } = setup("lbs");

@@ -19,8 +19,6 @@ import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import type { ReactNode } from "react";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { useBackDismiss } from "@/lib/backDismiss";
 import { Link, useNavigate } from "react-router-dom";
 import { usePageSearchParams } from "@/hooks/usePageSearchParams";
 import { focusLabel } from "@/features/program/trainingBlock";
@@ -33,7 +31,9 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import LiftSessionView from "@/components/program/LiftSessionView";
 import LiftSessionOverlays from "@/components/program/LiftSessionOverlays";
@@ -72,9 +72,11 @@ const ScheduleLayoutSheet = lazyRetry(
   () => import("@/components/program/ScheduleLayoutSheet")
 );
 import {
+  CalendarPlus,
   CalendarRange,
   Dumbbell,
   Feather,
+  HelpCircle,
   Settings2,
   CalendarDays,
   Footprints,
@@ -82,8 +84,6 @@ import {
   FastForward,
   ArrowUpDown,
 } from "lucide-react";
-import { m, AnimatePresence } from "framer-motion";
-import { useMotionSafe } from "@/hooks/useMotionSafe";
 import PageShell from "@/components/ui/PageShell";
 import PlanShapeStrip from "@/components/program/PlanShapeStrip";
 import { usePlanShape } from "@/features/program/usePlanShape";
@@ -121,7 +121,6 @@ export default function Program() {
 
 function ProgramInner() {
   const navigate = useNavigate();
-  const motionSafe = useMotionSafe();
   const [searchParams, setSearchParams] = usePageSearchParams();
   // The engine `/program` holds for Train and the session pages under it
   // (`ProgramEngineRoute`).
@@ -331,21 +330,8 @@ function ProgramInner() {
     }
   }, [activeTab, reorderMode]);
 
-  /* The plan's More options sheet: focus moves in and stays there, Escape
-     and the device's Back close it, and focus goes back to the button that
-     opened it (DESIGN_GUIDE §10). An exercise's menu does the same in
-     `LiftSessionView`. */
-  const overflowRef = useFocusTrap<HTMLDivElement>(showOverflow);
-  useBackDismiss(showOverflow, () => setShowOverflow(false));
-  useEffect(() => {
-    if (!showOverflow) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setShowOverflow(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [showOverflow]);
+  /* The plan's More options sheet uses BottomSheet, which manages focus
+     trapping, Escape, and native Back dismissal automatically. */
 
   /* DS3: one advice notice at a time (`programNotices`). Train owns the
      two week-level dismissals so it can hold the rest back while either
@@ -848,21 +834,6 @@ function ProgramInner() {
             the lift surface only renders when the user switches to it. */}
       {activeTab === "lift" && (
         <>
-          {/* A workout under way on another day than the one shown, or a
-              saved routine's, leads the tab, so it is the first thing
-              seen; on its own day it sits on the day card instead. A
-              routine's Resume opens the routine's page. */}
-          {liftStrip && !liftStripOnCard && (
-            <InProgressStrip
-              session={liftStrip}
-              onResume={() =>
-                resumable
-                  ? session.resume(resumable)
-                  : navigate(liftStrip.resumeTarget)
-              }
-            />
-          )}
-
           {/* Single Lift day-selector (ADR-0002 split-ordered rotation).
                 The duplicate "this week" HybridWeekRail that used to sit
                 above this was removed — one selector per tab, in the same
@@ -878,6 +849,27 @@ function ProgramInner() {
                 onSelect={(key) => handleSelect(Number(key))}
               />
             </div>
+            {/* A workout under way on another day than the one shown, or
+                a saved routine's, right under the days; on its own day it
+                sits on the day card instead. It led the tab, over the days,
+                and came and went as days were picked, so the days jumped
+                110 pt under the finger (the owner's recording, 1 December
+                2026). Under them, the days hold still and it opens in
+                place. A routine's Resume opens the routine's page. */}
+            <Collapse open={!!liftStrip && !liftStripOnCard} className="pt-3">
+              {() =>
+                liftStrip && (
+                  <InProgressStrip
+                    session={liftStrip}
+                    onResume={() =>
+                      resumable
+                        ? session.resume(resumable)
+                        : navigate(liftStrip.resumeTarget)
+                    }
+                  />
+                )
+              }
+            </Collapse>
           </TrackProgrammeSectionView>
           {/* The guide's hint on a first visit to the lift tab (FV1): the
               rotation is the one thing about Train that the screen can't
@@ -1122,203 +1114,201 @@ function ProgramInner() {
       )}
 
       {/* Overflow Menu Sheet */}
-      <AnimatePresence>
-        {showOverflow && (
-          <>
-            <m.div
-              initial={motionSafe({ opacity: 0 })}
-              animate={{ opacity: 1 }}
-              exit={motionSafe({ opacity: 0 })}
-              className="fixed inset-0 bg-black/50 z-40"
-              onClick={() => setShowOverflow(false)}
-            />
-            <m.div
-              ref={overflowRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Plan options"
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl safe-area-pb bg-background sheet-surface"
+      <BottomSheet
+        open={showOverflow}
+        onOpenChange={(open) => {
+          if (!open) setShowOverflow(false);
+        }}
+        title="Plan options"
+        maxHeight="max-h-[82dvh]"
+      >
+        <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
+          {activeTab === "lift" && liftSelectorCells.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowOverflow(false);
+                setOrderHelpRequest((request) => request + 1);
+              }}
+              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <div className="max-w-md mx-auto p-5 space-y-1">
-                <div className="w-10 h-1 rounded-full sheet-handle mx-auto mb-3" />
-                {activeTab === "lift" && liftSelectorCells.length > 1 && (
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={() => {
-                      setShowOverflow(false);
-                      setOrderHelpRequest((request) => request + 1);
-                    }}
-                  >
-                    How workout order works
-                  </Button>
-                )}
-                {/* Reorder exercises — enters the drag-to-reorder mode for
-                    today's lift session. Moved here from a permanent header
-                    icon: it's a low-frequency plan edit, so it lives with the
-                    other edit actions instead of occupying header space. Only
-                    offered where it works — Lift tab with logged workouts. */}
-                {/* Managing a RUNNING block, which no longer has a row of
-                    its own on the page. Only while one is running: the
-                    card still renders "Start a training block" when there
-                    is none and "Block complete" when one has finished,
-                    because those two say something the page does not. */}
-                {activeTab === "lift" && programState?.trainingBlock && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowOverflow(false);
-                      setBlockDetailOpen(true);
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                    style={{ minHeight: 44 }}
-                  >
-                    <CalendarRange className="size-5 text-muted-foreground" />
-                    <span className="flex-1">
-                      <span className="block text-sm font-medium text-foreground">
-                        Training block
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {focusLabel(programState.trainingBlock.focus)}
-                      </span>
-                    </span>
-                  </button>
-                )}
+              <HelpCircle className="size-5 shrink-0 text-muted-foreground" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  How workout order works
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Why your split follows a rotation
+                </span>
+              </span>
+            </button>
+          )}
+          {/* Managing a RUNNING block, which no longer has a row of
+              its own on the page. Only while one is running: the
+              card still renders "Start a training block" when there
+              is none and "Block complete" when one has finished,
+              because those two say something the page does not. */}
+          {activeTab === "lift" && programState?.trainingBlock && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowOverflow(false);
+                setBlockDetailOpen(true);
+              }}
+              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <CalendarRange className="size-5 shrink-0 text-muted-foreground" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  Training block
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {focusLabel(programState.trainingBlock.focus)}
+                </span>
+              </span>
+            </button>
+          )}
 
-                {activeTab === "lift" &&
-                  (programState?.workouts?.length ?? 0) > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowOverflow(false);
-                        setReorderMode(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                      style={{ minHeight: 44 }}
-                    >
-                      <ArrowUpDown className="size-5 text-muted-foreground" />
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          Reorder exercises
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Drag to change today’s order
-                        </span>
-                      </span>
-                    </button>
-                  )}
-                {/* A lighter week whenever the person wants one (Lift4 (9)):
-                    half the sets this week, at the same weights, one at a
-                    time and never two in a row. */}
-                {activeTab === "lift" &&
-                  !isViewingHistory &&
-                  (programState?.workouts?.length ?? 0) > 0 &&
-                  lighterWeekAllowed(programState) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowOverflow(false);
-                        void handleApplyDeload();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                      style={{ minHeight: 44 }}
-                    >
-                      <Feather className="size-5 text-muted-foreground" />
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          Take a lighter week
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Half the sets this week, at the same weights
-                        </span>
-                      </span>
-                    </button>
-                  )}
-                {/* Edit weekly layout — opens ScheduleLayoutSheet (the
-                    day-by-day Rest/Lift/Run/Both grid). Foundational, free. */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowOverflow(false);
-                    openEditLayout();
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                  style={{ minHeight: 44 }}
-                >
-                  <CalendarDays className="size-5 text-muted-foreground" />
-                  <span className="flex-1">
-                    <span className="block text-sm font-medium text-foreground">
-                      Edit weekly layout
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      Set which days are Rest, Lift, Run or Both
-                    </span>
+          {activeTab === "lift" &&
+            (programState?.workouts?.length ?? 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOverflow(false);
+                  setReorderMode(true);
+                }}
+                className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ArrowUpDown className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Reorder exercises
                   </span>
-                </button>
-                {/* One edit entry, to the editor of the tab in view. Pgm4
-                    made it a single free entry; until Trim1 call 2 the Run
-                    tab's went to a Programme page that edited nothing and
-                    linked on to Run plan. */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowOverflow(false);
-                    navigate(
-                      activeTab === "lift"
-                        ? "/settings/lift-plan"
-                        : "/settings/run-plan"
-                    );
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                  style={{ minHeight: 44 }}
-                >
-                  <Settings2 className="size-5 text-muted-foreground" />
-                  <span className="flex-1">
-                    <span className="block text-sm font-medium text-foreground">
-                      {activeTab === "lift"
-                        ? "Edit lift plan"
-                        : "Edit run plan"}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {activeTab === "lift"
-                        ? "Focus, lift days, equipment, injuries, weekly volume"
-                        : "Race or no race, run days, long runs, zones"}
-                    </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Drag to change today’s order
                   </span>
-                </button>
-                {(profile?.weekSchedule?.length ?? 0) > 0 && (
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={async () => {
-                      setShowOverflow(false);
-                      haptic();
-                      const ics = buildWeekPlanIcs({
-                        schedule: profile?.weekSchedule ?? [],
-                        workouts: programState?.workouts ?? [],
-                        referenceDate: parseLocalDate(todayKey),
-                      });
-                      const file = icsFile(ics, `tropos-week-${todayKey}.ics`);
-                      const outcome = await shareFile(file);
-                      if (outcome === "shared" || outcome === "downloaded") {
-                        toast.success("Week exported to calendar");
-                      } else if (outcome === "failed") {
-                        toast.error("Couldn’t export calendar. Try again.");
-                      }
-                    }}
-                  >
-                    Export week to calendar
-                  </Button>
-                )}
-              </div>
-            </m.div>
-          </>
-        )}
-      </AnimatePresence>
+                </span>
+              </button>
+            )}
+          {/* A lighter week whenever the person wants one (Lift4 (9)):
+              half the sets this week, at the same weights, one at a
+              time and never two in a row. */}
+          {activeTab === "lift" &&
+            !isViewingHistory &&
+            (programState?.workouts?.length ?? 0) > 0 &&
+            lighterWeekAllowed(programState) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOverflow(false);
+                  void handleApplyDeload();
+                }}
+                className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Feather className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Take a lighter week
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Half the sets this week, at the same weights
+                  </span>
+                </span>
+              </button>
+            )}
+          {/* Edit weekly layout — opens ScheduleLayoutSheet (the
+              day-by-day Rest/Lift/Run/Both grid). Foundational, free. */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowOverflow(false);
+              openEditLayout();
+            }}
+            className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-medium text-foreground">
+                Edit weekly layout
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Set which days are Rest, Lift, Run or Both
+              </span>
+            </span>
+          </button>
+          {/* One edit entry, to the editor of the tab in view. Pgm4
+              made it a single free entry; until Trim1 call 2 the Run
+              tab's went to a Programme page that edited nothing and
+              linked on to Run plan. */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowOverflow(false);
+              navigate(
+                activeTab === "lift"
+                  ? "/settings/lift-plan"
+                  : "/settings/run-plan"
+              );
+            }}
+            className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Settings2 className="size-5 shrink-0 text-muted-foreground" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-medium text-foreground">
+                {activeTab === "lift" ? "Edit lift plan" : "Edit run plan"}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {activeTab === "lift"
+                  ? "Focus, lift days, equipment, injuries, weekly volume"
+                  : "Race or no race, run days, long runs, zones"}
+              </span>
+            </span>
+          </button>
+          {(profile?.weekSchedule?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                setShowOverflow(false);
+                haptic();
+                const ics = buildWeekPlanIcs({
+                  schedule: profile?.weekSchedule ?? [],
+                  workouts: programState?.workouts ?? [],
+                  nextWorkoutOverride:
+                    programState?.nextWorkoutOverride ?? null,
+                  runDays:
+                    profile?.runMode === "freeform"
+                      ? []
+                      : (programState?.runDays ?? undefined),
+                  raceGoal:
+                    profile?.runMode === "race_prep"
+                      ? (profile?.raceGoal ?? null)
+                      : null,
+                  todayKey,
+                  referenceDate: parseLocalDate(todayKey),
+                });
+                const file = icsFile(ics, `tropos-week-${todayKey}.ics`);
+                const outcome = await shareFile(file);
+                if (outcome === "shared" || outcome === "downloaded") {
+                  toast.success("Week exported to calendar");
+                } else if (outcome === "failed") {
+                  toast.error("Couldn’t export calendar. Try again.");
+                }
+              }}
+              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <CalendarPlus className="size-5 shrink-0 text-muted-foreground" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  Export week to calendar
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Save this week’s sessions as an .ics file
+                </span>
+              </span>
+            </button>
+          )}
+        </div>
+      </BottomSheet>
     </PageShell>
   );
 }

@@ -824,7 +824,9 @@ function ActivityCard({
                  beside it grew. The name owns the flexible half, the
                  summary owns a fixed one. */
               const summaryClass = `ml-auto text-sm font-mono tabular-nums shrink-0 whitespace-nowrap ${
-                isBodyweight ? "text-muted-foreground" : "text-muted-foreground"
+                isBodyweight
+                  ? "text-muted-foreground"
+                  : "text-foreground font-semibold"
               }`;
               if (!canCompare) {
                 return (

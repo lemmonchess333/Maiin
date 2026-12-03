@@ -8,7 +8,12 @@ import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil, runWalkProgressFor } from "./newRunner";
+import {
+  cameThroughStarter,
+  keptBeginnerQualityWeek,
+  profileNewRunnerUntil,
+  runWalkProgressFor,
+} from "./newRunner";
 import type {
   ManualCompletion,
   RunPlan,
@@ -20,9 +25,12 @@ import type { RunningBaseline } from "./runningBaseline";
 import type { RunTimeLimits } from "./runTimeLimits";
 import {
   generateRollingPlan,
+  rollingQualityWaits,
   runTuningFromProfile,
   type RunTuning,
 } from "./runScheduler";
+import { isRollingStepBack } from "./runPlanTiming";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
 /** A plan with no race date (Run24 (3)) at its week `planWeek`, the week
  *  starting `weekKey`. */
@@ -48,6 +56,8 @@ export interface RollingRunner {
   runningBaseline: RunningBaseline | null;
   runTimeLimits: RunTimeLimits | null;
   newRunnerUntil: string | null;
+  /** Run24 (8): came through the starter goal (`cameThroughStarter`). */
+  cameThroughStarter?: boolean;
 }
 
 /** The runner as the profile has them; `tuning` when a save is newer than
@@ -62,6 +72,7 @@ export function rollingRunnerOf(
     runningBaseline: profile.runningBaseline ?? null,
     runTimeLimits: profile.runTimeLimits ?? null,
     newRunnerUntil: profileNewRunnerUntil(profile),
+    cameThroughStarter: cameThroughStarter(profile),
   };
 }
 
@@ -101,6 +112,8 @@ export function rollingWeeksFrom(input: {
   /** Eng1 call 14: the day a new runner's first weeks end as the plan has
    *  moved it (`planNewRunnerUntil`); absent, the calendar's. */
   newRunnerUntil?: string | null;
+  /** Run24 (8): the plan's first quality week (`RunPlan.qualityFrom`). */
+  qualityFrom?: string | null;
 }): ScheduledRunDay[][] {
   const runner = rollingRunnerOf(input.profile);
   return generateRollingPlan({
@@ -119,9 +132,85 @@ export function rollingWeeksFrom(input: {
       input.newRunnerUntil === undefined
         ? runner.newRunnerUntil
         : input.newRunnerUntil,
+    cameThroughStarter: runner.cameThroughStarter === true,
+    qualityFrom: input.qualityFrom ?? null,
     recentRuns: input.recentRuns,
     recentRunsAsOf: input.recentRunsAsOf,
   });
+}
+
+/** How far into a goal's weeks a switch looks for the runner's level: past
+ *  every goal's climb to its horizon. */
+const LEVEL_SEARCH_WEEKS = 30;
+
+/** The longest long run a week holds, in km; 0 when it holds none. */
+export function longRunKmOf(week: readonly ScheduledRunDay[]): number {
+  let longest = 0;
+  for (const day of week) {
+    if (day.type !== "long") continue;
+    const id = day.userOverride || day.templateId;
+    const km = RUN_TEMPLATES.find((t) => t.id === id)?.config?.targetDistanceKm;
+    if (typeof km === "number" && km > longest) longest = km;
+  }
+  return longest;
+}
+
+/**
+ * The week of `goal`'s plan a runner switching to it from another goal
+ * with no race date starts at (Eng2 call 1): the first of its weeks, not a
+ * lighter one, at the longest long run of its own no longer than the one
+ * the plan they leave holds, so the new goal starts where they are, not at
+ * its opening; at its own peak when the run held is past it.
+ * At week 16 every switch went back to the opening: a 12 km long run to
+ * 6 km, about 40% less a week (engine audit, 30 November 2026, running 8).
+ *
+ * Each week is read as the goal plans it, before any hold to the runs done;
+ * the plan built from the week found keeps that hold, which only lowers
+ * it. A runner back from a break, whose plan holds at its opening, starts
+ * there (0), as a runner with no long run to carry does.
+ */
+export function rollingWeekAtLevel(input: {
+  runner: RollingRunner;
+  goal: RollingGoal;
+  /** The long run the plan left holds now, in km. */
+  longKm: number;
+  weekSchedule: ScheduleDay[];
+  weeklyRunDays: number;
+  weekStart: string;
+  recentLayoff: LayoffClass;
+}): number {
+  if (!(input.longKm > 0) || input.recentLayoff === "detrained") return 0;
+  const { runner } = input;
+  let found = 0;
+  let foundKm = 0;
+  for (let week = 0; week <= LEVEL_SEARCH_WEEKS; week++) {
+    if (isRollingStepBack(week)) continue;
+    const [planned = []] = generateRollingPlan({
+      goal: input.goal,
+      weekSchedule: input.weekSchedule,
+      weeklyRunDays: input.weeklyRunDays,
+      currentDate: input.weekStart,
+      weekStart: input.weekStart,
+      planWeek: week,
+      recentLayoff: input.recentLayoff,
+      tuning: runner.tuning,
+      easyPaceSPerKm: runner.easyPaceSPerKm,
+      runningBaseline: runner.runningBaseline,
+      runTimeLimits: runner.runTimeLimits,
+      newRunnerUntil: runner.newRunnerUntil,
+      cameThroughStarter: runner.cameThroughStarter === true,
+      recentRuns: null,
+    });
+    const longKm = longRunKmOf(planned);
+    if (longKm > input.longKm) break;
+    // The first week at each level: a goal whose peak is under the long run
+    // held holds that peak week after week, and its first is where it is.
+    if (longKm > foundKm) {
+      found = week;
+      foundKm = longKm;
+    }
+  }
+  return found;
 }
 
 /**
@@ -166,6 +255,9 @@ export function regenerateRollingPlan(input: {
    *  (`RunPlan.runWalk`), moved on here by the weeks done; absent on a plan
    *  made now, which begins it at the calendar's day. */
   runWalk?: unknown;
+  /** Run24 (8): the plan's first quality week as it stands
+   *  (`RunPlan.qualityFrom`), kept unless the runs show an earlier one. */
+  qualityFrom?: unknown;
 }): {
   runDays: ScheduledRunDay[];
   runPlan: RunPlan;
@@ -186,6 +278,15 @@ export function regenerateRollingPlan(input: {
   const planWeekOf = (from: string) =>
     input.planWeek +
     (input.fresh ? 0 : wholeWeeksBetween(input.weekStart, from));
+  /* Run24 (8): the first week the plan may hold quality, kept on the plan
+     once the runs have shown it, so a read that fails, or a window of the
+     latest 20 runs whose 40-minute run has left it, doesn't take quality
+     back out or start the ladders again (engine audit, 1 December 2026,
+     H11). Read for a plan whose quality waits, below. */
+  const qualityFrom = keptBeginnerQualityWeek(
+    input.qualityFrom,
+    input.recentRuns
+  );
   const generate = (from: { currentDate: string; weekStart: string }) => ({
     weeks: generateRollingPlan({
       goal: input.goal,
@@ -200,6 +301,8 @@ export function regenerateRollingPlan(input: {
       runningBaseline: runner.runningBaseline,
       runTimeLimits: runner.runTimeLimits,
       newRunnerUntil: runWalk?.until ?? null,
+      cameThroughStarter: runner.cameThroughStarter === true,
+      qualityFrom,
       recentRuns: input.recentRuns,
       recentRunsAsOf: input.recentRunsAsOf,
     }),
@@ -236,11 +339,18 @@ export function regenerateRollingPlan(input: {
       manualCompletions = carried.manualCompletions;
     }
   }
+  const qualityWaits = rollingQualityWaits({
+    weekStart,
+    planWeek: planWeekOf(weekStart),
+    newRunnerUntil: runWalk?.until ?? null,
+    cameThroughStarter: runner.cameThroughStarter === true,
+  });
   return {
     runDays,
     runPlan: {
       ...rollingRunPlan(input.goal, planWeekOf(weekStart), weekStart),
       ...(runWalk ? { runWalk } : {}),
+      ...(qualityWaits && qualityFrom !== null ? { qualityFrom } : {}),
     },
     ...(manualCompletions ? { manualCompletions } : {}),
   };

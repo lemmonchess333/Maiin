@@ -161,6 +161,40 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
     );
   });
 
+  it("runs an easy run in place of a trial in the first two weeks back from a break (Eng3 call 5)", () => {
+    // Ten days away: back this week. Week 2's 3 km trial is a 30-minute
+    // easy run; the 5 km trials after it stay on their beat.
+    const away = generateRollingPlan({
+      goal: "faster_5k",
+      weekSchedule: generateSchedule(0, 4),
+      weeklyRunDays: 4,
+      currentDate: START,
+      weekStart: START,
+      planWeek: 0,
+      recentLayoff: "none",
+      easyPaceSPerKm: null,
+      newRunnerUntil: null,
+      weeks: 24,
+      recentRuns: Array.from({ length: 10 }, (_, i) => ({
+        date: day(-10 - 2 * i),
+        distance: 8000,
+        duration: 2880,
+      })),
+      recentRunsAsOf: START,
+    });
+    const steady = plan("faster_5k", { pace: null });
+    const trialsOf = (weeks: ScheduledRunDay[][]) =>
+      weeks.flatMap((week, i) =>
+        week.filter(isTrial).map((run) => `${i + 1}:${run.templateId}`)
+      );
+    expect(trialsOf(away)).toEqual(trialsOf(steady).slice(1));
+    const trialDay = steady[1].find(isTrial)!.dayIndex;
+    expect(away[1].find((run) => run.dayIndex === trialDay)).toMatchObject({
+      templateId: "easy_30",
+      type: "easy",
+    });
+  });
+
   it("holds a detrained runner at the opening with no sessions", () => {
     const weeks = plan("build_10k", { layoff: "detrained", weeks: 8 });
     expect(weeks.flatMap(sessions)).toEqual([]);
@@ -369,7 +403,8 @@ describe("a plan with no race date in the programme", () => {
     expect(gone.programState.runPlan).toBeUndefined();
     expect(gone.programState.runDays).toEqual([]);
     expect(gone.profileUpdates.weeklyRunDaysTarget).toBe(0);
-    // A new goal starts at its first week.
+    // Eng2 call 1: a new goal carries the plan's level. From keep_fit's
+    // opening long run, faster_5k's own opening is the week at that level.
     const changed = buildPlan(
       makeInput({
         existingState: state,
@@ -459,6 +494,76 @@ describe("a plan with no race date in the programme", () => {
    climbs at most a rung every two build weeks (its spec's top rate), and
    this week's is held a rung past the runs done after a week that was
    done, as a race block's is. */
+describe("another goal with no race date keeps the plan's level (Eng2 call 1)", () => {
+  /** A state on `goal`, its runs this week the plan's week `week`. */
+  const heldAt = (goal: RollingGoal, week: number): ProgramState => {
+    const made = buildPlan(makeInput({ rollingGoal: goal }));
+    return {
+      ...made.programState,
+      runPlan: { ...made.programState.runPlan!, currentWeek: week },
+      runDays: plan(goal, { weeks: week + 1 })[week],
+    };
+  };
+  const switchTo = (
+    state: ProgramState,
+    goal: RollingGoal,
+    over: Partial<PlanBuilderInput> = {}
+  ) =>
+    buildPlan(
+      makeInput({
+        existingState: state,
+        preserveHistory: true,
+        rollingGoal: goal,
+        ...over,
+      })
+    ).programState;
+  /** The first week of `goal`'s own plan whose long run is `km`. */
+  const firstWeekAt = (goal: RollingGoal, km: number) =>
+    plan(goal).findIndex((week, w) => w % 4 !== 3 && longKm(week) === km);
+
+  it("starts the new goal at its week whose long run is the one held", () => {
+    const from = plan("build_10k");
+    const week = from.findIndex((w) => longKm(w) === 8);
+    expect(week).toBeGreaterThan(0);
+    const out = switchTo(heldAt("build_10k", week), "faster_5k");
+    expect(longKm(out.runDays!)).toBe(8);
+    expect(out.runPlan?.currentWeek).toBe(firstWeekAt("faster_5k", 8));
+    expect(out.runPlan?.currentWeek).toBeGreaterThan(0);
+    expect(out.runPlan?.rollingGoal).toBe("faster_5k");
+  });
+
+  it("starts at the new goal's own peak when the long run held is past it", () => {
+    const from = plan("build_10k");
+    const peak = ROLLING_SPECS.keep_fit.horizon.longKm;
+    const week = from.findIndex((w) => longKm(w) > peak);
+    expect(week).toBeGreaterThan(0);
+    const out = switchTo(heldAt("build_10k", week), "keep_fit");
+    expect(longKm(out.runDays!)).toBe(peak);
+    expect(out.runPlan?.currentWeek).toBe(firstWeekAt("keep_fit", peak));
+  });
+
+  it("starts at the opening for a runner back from a long break", () => {
+    const week = plan("build_10k").findIndex((w) => longKm(w) === 8);
+    const out = switchTo(heldAt("build_10k", week), "faster_5k", {
+      recentLayoff: "detrained",
+    });
+    expect(out.runPlan?.currentWeek).toBe(0);
+  });
+
+  it("is held to a rung past the longest run done, as every rolling week is", () => {
+    const week = plan("build_10k").findIndex((w) => longKm(w) === 8);
+    const out = switchTo(heldAt("build_10k", week), "faster_5k", {
+      // Last week's four runs, none longer than 4 km.
+      recentRuns: [-7, -5, -3, -1].map((d) => ({
+        date: day(d),
+        distance: 4000,
+        duration: 4 * PACE,
+      })),
+    });
+    expect(longKm(out.runDays!)).toBe(6);
+  });
+});
+
 describe("a rolling plan's long run and the runs done (Eng1 call 13)", () => {
   /** Week 12 of build to 10K, whose calendar long run is 12 km. */
   const MONDAY = day(84);

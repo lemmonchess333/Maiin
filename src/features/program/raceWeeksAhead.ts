@@ -233,8 +233,8 @@ export function raceWeeksAhead({
   const weeks: RaceWeekAhead[] = [];
   // The rollover moves a plan on from its runs' week (`weekRolloverAnchor`).
   // A plan behind the calendar is walked through the weeks it has still to
-  // catch up; one moved on early ("Start next week") already holds its
-  // next week, which is the first week ahead.
+  // catch up; one that already holds next week's runs (a week whose run
+  // days were all gone plans next week's, Run19) has its first week ahead.
   let week = runWeekKeyOf(programState) ?? thisWeek;
   if (week > thisWeek) {
     weeks.push(

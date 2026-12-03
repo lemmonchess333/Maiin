@@ -12,7 +12,12 @@
  */
 import { db } from "@/lib/firebase";
 import { flushQueue, queueDurableWrite } from "@/lib/offlineQueue";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
 import {
   calculateSplits,
   detectBestEfforts,
@@ -46,7 +51,9 @@ export type GpxImportErrorCode =
   /** The file names a sport that is not running (`importedSport`). */
   | "GPX_NOT_A_RUN"
   /** It moves faster than anyone runs for a minute or more. */
-  | "GPX_TOO_FAST";
+  | "GPX_TOO_FAST"
+  /** A run already saved covers the same time (`sameRunSaved`). */
+  | "GPX_ALREADY_SAVED";
 
 export class GpxImportError extends Error {
   readonly code: GpxImportErrorCode;
@@ -861,10 +868,50 @@ export function parseRunFile(
   );
 }
 
+/**
+ * A saved run this file is the same run as: one whose time overlaps it by
+ * more than half the shorter of the two, other than this file's own import
+ * (importing the same file again stays idempotent). A run recorded on the
+ * phone and then imported from the watch was saved twice and counted twice
+ * everywhere: the week, the league, a challenge's distance (engine audit,
+ * 30 November 2026, C10). Strava turns such a file away as a duplicate.
+ * Null when there is none, and when the saved runs can't be read: the
+ * import then goes ahead, as it always did.
+ */
+async function sameRunSaved(
+  uid: string,
+  parsed: ParsedGpxRun
+): Promise<SavedRun | null> {
+  const day = (offset: number) =>
+    localDateString(addLocalDays(parseLocalDate(parsed.date), offset));
+  let saved: SavedRun[];
+  try {
+    saved = await fetchSavedRuns(uid, { since: day(-1), until: day(1) });
+  } catch {
+    return null;
+  }
+  const fileSpan = parsed.finishedAt - parsed.startedAt;
+  for (const run of saved) {
+    if (run.id === parsed.importId) continue;
+    const end = run.completedAt.getTime();
+    const start = run.startedAt?.getTime() ?? end - run.duration * 1000;
+    const shorter = Math.min(end - start, fileSpan);
+    const overlap =
+      Math.min(end, parsed.finishedAt) - Math.max(start, parsed.startedAt);
+    if (shorter > 0 && overlap > shorter / 2) return run;
+  }
+  return null;
+}
+
 async function persistParsedRun(
   uid: string,
   parsed: ParsedGpxRun
 ): Promise<ImportedGpxRunSummary> {
+  if (await sameRunSaved(uid, parsed))
+    throw new GpxImportError(
+      "GPX_ALREADY_SAVED",
+      "This run is already in your history."
+    );
   const finishedRun: FinishedRun = {
     points: parsed.points,
     startedAt: parsed.startedAt,

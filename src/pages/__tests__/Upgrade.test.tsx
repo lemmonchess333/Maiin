@@ -385,9 +385,9 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
       // training load chart out of them, so the line names what is there.
-      "Charts older than 3 months, and your score’s 12-week chart, average and details",
+      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
       // Run27 (18): the ultras are Pro after week 1 too.
-      "Plans for a half marathon or longer, after their first week",
+      "Half marathon, marathon and ultra plans beyond week 1",
     ]);
     const freeKeeps = screen.getByText(
       "Free keeps your training plan, 5K and 10K race plans, run tracking, and typed and barcode food logging."
@@ -864,6 +864,27 @@ describe("Upgrade — where 'not now' goes", () => {
     fireEvent.click(screen.getByRole("button", { name: /Start Pro/ }));
     await waitFor(() => expect(purchaseMock).toHaveBeenCalledTimes(1));
     expect(purchaseMock.mock.calls[0][3]?.source).toBe("settings");
+  });
+
+  it("tailors Beat 1 headline to the ?from= entry source", () => {
+    renderPage("/upgrade?from=personal_target");
+    expect(
+      screen.getByRole("heading", {
+        name: "Your calorie target, kept up to date",
+      })
+    ).toBeInTheDocument();
+    cleanup();
+    renderPage("/upgrade?from=history");
+    expect(
+      screen.getByRole("heading", {
+        name: "See your full training history",
+      })
+    ).toBeInTheDocument();
+    cleanup();
+    renderPage("/upgrade?from=trial_end");
+    expect(
+      screen.getByRole("heading", { name: "Keep your Pro tools" })
+    ).toBeInTheDocument();
   });
 
   it("checkout from the Food entry is attributed to the Food page", async () => {

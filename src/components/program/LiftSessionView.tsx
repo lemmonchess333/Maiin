@@ -620,7 +620,12 @@ export default function LiftSessionView({
   return (
     <>
       <div className="space-y-3" {...pagerProps}>
-        <m.div key={idx} {...dayEntrance}>
+        {/* Each block's key is its own: two siblings keyed `idx` both, and
+            React never took the first one away, so every day tapped left
+            the last day's card above the new one (the owner's recording,
+            1 December 2026: Pull A's card stayed on top while Push A, Pull
+            B and Legs B were picked). */}
+        <m.div key={`card-${idx}`} {...dayEntrance}>
           {selectedWorkout && (
             <div className="space-y-3">
               {/* ── Session hero — shared command-card chrome
@@ -766,8 +771,10 @@ export default function LiftSessionView({
               {/* Gives way to the week-level notice, as the level
                   suggestion does (`programNotices`): one notice under the
                   day at a time. */}
+              {/* As wide as the card above it: a notice is a card, not a
+                  line of the card's text, which the rows below indent. */}
               {showOutgrown && liftAdvice !== "deload" && (
-                <div className="px-3">
+                <div>
                   <OutgrownDayNotice
                     dayName={weekDayNames[idx] ?? selectedWorkout.dayName}
                     minutes={estimatedMinutes}
@@ -800,7 +807,7 @@ export default function LiftSessionView({
             within 260pt). Outside the day's animation, so they hold still
             while the days are swiped, and are counted once. */}
         {between}
-        <m.div key={idx} {...dayEntrance}>
+        <m.div key={`rows-${idx}`} {...dayEntrance}>
           {selectedWorkout && (
             <div className="space-y-3">
               {/* PROGRAM-ADAPT-01, post-de-interception home: the
@@ -869,7 +876,7 @@ export default function LiftSessionView({
                           >
                             <div
                               data-swipe-card="true"
-                              className="p-3 rounded-xl bg-card dark:card-shadow"
+                              className="p-3 rounded-xl bg-card surface-flat"
                             >
                               <ExerciseRowSummary
                                 exercise={ex}
@@ -1012,7 +1019,7 @@ export default function LiftSessionView({
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm dark:card-shadow"
+                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
                   >
                     <Plus className="size-4" /> Add exercise
                   </button>
@@ -1087,7 +1094,7 @@ export default function LiftSessionView({
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 dark:card-shadow dark:border-transparent">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
                       ? "Your recorded sets and actual totals are ready to view."

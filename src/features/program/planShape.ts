@@ -237,6 +237,7 @@ export function planShape(input: PlanShapeInput): PlanShape | null {
   const rest: RestContext = {
     fixedRest: input.profile.defaultRestSeconds,
     sessionMinutes: state.sessionMinutes,
+    ...(state.settings?.loadUnit ? { loadUnit: state.settings.loadUnit } : {}),
   };
   const pace = planEasyPace(input.profile, state);
   const weeks: PlanShapeWeek[] = [];

@@ -204,4 +204,24 @@ describe("ShareDefaultsRow", () => {
     expect(saves).toEqual([{ run: null }]);
     expect(selected("workouts")).toBe("Never");
   });
+
+  it("suppresses the confirmation toast when saving fails", async () => {
+    const { toast } = await import("@/lib/toast");
+    vi.mocked(toast.success).mockClear();
+    render(
+      <ShareDefaultsRow
+        uid={UID}
+        shareDefaults={undefined}
+        updateShareDefaults={async () => ({
+          ok: false,
+          error: new Error("offline"),
+        })}
+      />
+    );
+
+    pick("runs", "Never");
+    await Promise.resolve();
+
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 });

@@ -86,6 +86,7 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { nextUpIndex } from "./nextUpCursor";
+import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import { MAX_HOLD_SECONDS } from "./repUnits";
@@ -2503,7 +2504,8 @@ export function generateProgram(
   workouts = sizeSessionsToTime(
     workouts,
     sessionMinutes ?? Number.POSITIVE_INFINITY,
-    experience
+    experience,
+    loadCtx?.unit ?? "kg"
   );
   // The sizing gives each lift its place's sets, a hold's among them, so
   // the superman hold's cap is held again on the sized days, and the floor
@@ -3240,7 +3242,9 @@ export function resetToBaseSets(workouts: WorkoutDay[]): WorkoutDay[] {
 export function refitOutgrownSessions(
   workouts: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   // Lift22: a lift the person moved away from its partner breaks the pair,
   // and the day prices the two apart. That is their order, not weights
@@ -3252,9 +3256,10 @@ export function refitOutgrownSessions(
   }));
   return keepRefitCuts(
     workouts,
-    together.map((day) => warmupsOutgrewFit(day.exercises, minutes)),
+    together.map((day) => warmupsOutgrewFit(day.exercises, minutes, unit)),
     experience,
     minutes,
+    unit,
     together
   );
 }
@@ -3274,18 +3279,21 @@ export function refitSessionsASaveOverran(
   before: readonly WorkoutDay[],
   after: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   return keepRefitCuts(
     after,
     after.map(
       (day, d) =>
-        !sessionFits(day.exercises, minutes) &&
+        !sessionFits(day.exercises, minutes, unit) &&
         before[d] !== undefined &&
-        sessionFits(before[d].exercises, minutes)
+        sessionFits(before[d].exercises, minutes, unit)
     ),
     experience,
-    minutes
+    minutes,
+    unit
   );
 }
 
@@ -3297,11 +3305,12 @@ function keepRefitCuts(
   which: readonly boolean[],
   experience: Experience | undefined,
   minutes: number,
+  unit: LiftUnit,
   fitWeek: WorkoutDay[] = workouts
 ): WorkoutDay[] {
   const outgrown = which;
   if (!outgrown.includes(true)) return workouts;
-  const refitted = refitSessionsToTime(fitWeek, experience, minutes);
+  const refitted = refitSessionsToTime(fitWeek, experience, minutes, unit);
   return workouts.map((day, d) => {
     if (!outgrown[d]) return day;
     // The re-fit moves sets only: each lift is found by its slot, or, with
@@ -3393,7 +3402,7 @@ export function advanceWeek(
   /* Lift4 (10): the race's final weeks (`raceLiftWeek`). The week after
      the race ends a cycle, so the calendar's count starts again after it.
      A lighter week the person took (the `applyDeloadWeek` command's
-     snapshot of this week) ends one too, where the calendar brings lighter
+     snapshot, taken in this lift week: `deloadIsThisWeeks`) ends one too, where the calendar brings lighter
      weeks: it counts as the calendar's, so the next comes four trained
      weeks later (Lift4 (9), and the lifting handoff's lighter-week
      precedence table). An untrained one holds the number, as any week
@@ -3403,7 +3412,7 @@ export function advanceWeek(
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    state.deloadSnapshot?.weekNumber === state.weekNumber &&
+    deloadIsThisWeeks(state) &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3536,7 +3545,8 @@ export function advanceWeek(
     workouts = refitOutgrownSessions(
       workouts,
       experience,
-      sessionMinutesFor(state.sessionMinutes)
+      sessionMinutesFor(state.sessionMinutes),
+      state.settings?.loadUnit ?? "kg"
     );
   }
 
@@ -3596,13 +3606,26 @@ export function advanceWeek(
   // score, the adjustment rule's count, the plan's template and the
   // recovery session's muscles) go with this week, so the rollover never
   // writes one back. The return's weeks go once they are done.
+  //
+  // A lighter week taken from Train goes with the lift week it lightened
+  // (`reductionWeek.ts`): its Undo would put this week's sets back over the
+  // next week's. An easier week stays while its run week is the plan's,
+  // which "Start next week" leaves where it is (H21); one stored without a
+  // week, read by the number until now, goes.
   const {
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
+    deloadSnapshot: _lighterWeek,
+    easeSnapshot,
     ...kept
   } = withoutRetiredProgramKeys(state);
+  const easierWeekKept =
+    !!easeSnapshot &&
+    typeof easeSnapshot.weekKey === "string" &&
+    easeIsThisWeeks(state);
   return {
     ...kept,
+    ...(easierWeekKept ? { easeSnapshot } : {}),
     ...(easingLeft > 0 ? { easingBack: { weeksLeft: easingLeft } } : {}),
     ...(raceWeek
       ? { raceWeek }

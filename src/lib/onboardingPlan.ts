@@ -85,9 +85,10 @@ export function buildOnboardingPlan(
   // Eng1 call 2: the days that usually suit them, when they picked some;
   // "Lay it out for me" leaves the default week. Days that cannot hold the
   // week leave it too (setup asks for enough before it moves on).
-  const onTheirDays = draft.trainingDays?.length
-    ? weekScheduleOnDays(draft.daysPerWeek, weeklyRunDays, draft.trainingDays)
-    : null;
+  const onTheirDays =
+    draft.trainingDays?.length && (draft.daysPerWeek > 0 || weeklyRunDays > 0)
+      ? weekScheduleOnDays(draft.daysPerWeek, weeklyRunDays, draft.trainingDays)
+      : null;
   return buildPlan({
     primaryGoal: draft.primaryGoal,
     nutritionPhase,

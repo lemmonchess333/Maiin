@@ -40,21 +40,13 @@ function block(code: string, marker: string): string {
 }
 
 describe("the More options sheet", () => {
-  const sheet = block(program, "{showOverflow && (");
-
-  it("is named, and holds focus while open", () => {
-    expect(program).toMatch(
-      /const overflowRef = useFocusTrap<HTMLDivElement>\(showOverflow\)/
-    );
-    expect(sheet).toMatch(/ref=\{overflowRef\}/);
-    expect(sheet).toMatch(/role="dialog"/);
-    expect(sheet).toMatch(/aria-label="Plan options"/);
-  });
-
-  it("closes on Back", () => {
-    expect(program).toMatch(
-      /useBackDismiss\(showOverflow, \(\) => setShowOverflow\(false\)\)/
-    );
+  it("delegates to BottomSheet with an accessible Plan options title", () => {
+    const at = program.indexOf("<BottomSheet");
+    expect(at, "<BottomSheet").toBeGreaterThan(-1);
+    const sheet = program.slice(at, program.indexOf("</BottomSheet>", at));
+    expect(sheet).toMatch(/open=\{showOverflow\}/);
+    expect(sheet).toMatch(/title="Plan options"/);
+    expect(sheet).toMatch(/onOpenChange=/);
   });
 });
 
@@ -91,15 +83,9 @@ describe("an exercise's menu", () => {
 });
 
 describe("Escape closes either", () => {
-  it("listens for Escape while the sheet is open, and closes it", () => {
-    const at = program.indexOf("if (!showOverflow) return;");
-    expect(at).toBeGreaterThan(-1);
-    const effect = program.slice(
-      at,
-      program.indexOf("}, [showOverflow]);", at)
-    );
-    expect(effect).toMatch(/e\.key !== "Escape"/);
-    expect(effect).toMatch(/setShowOverflow\(false\)/);
+  it("delegates Plan options Escape and Back dismissal to BottomSheet", () => {
+    expect(program).toMatch(/import \{ BottomSheet \} from "@\/components\/ui\/BottomSheet"/);
+    expect(program).toMatch(/open=\{showOverflow\}[\s\S]*?setShowOverflow\(false\)/);
   });
 
   it("listens for Escape while an exercise's menu is open, and closes it", () => {

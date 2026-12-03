@@ -8,6 +8,8 @@ import {
   RefreshCw,
   Camera,
   CameraOff,
+  Flashlight,
+  FlashlightOff,
   Keyboard,
   Lock,
   PenLine,
@@ -332,6 +334,8 @@ export default function FoodCameraModal({
     tab === "label" ? SCAN_STAGES_LABEL : SCAN_STAGES_FOOD
   );
   const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [barcodeHint, setBarcodeHint] = useState<string>(BARCODE_HINT);
   /* A code was read: the frame's corners turn orange for a beat before
@@ -353,6 +357,22 @@ export default function FoodCameraModal({
      picked photo that turned out to hold no code. */
   const [barcodeRun, setBarcodeRun] = useState(0);
   const [cameraState, setCameraState] = useState<CameraState>("idle");
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    if (!track || !torchSupported) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      });
+      haptic("light");
+      setTorchOn(next);
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
+  };
 
   // Keep onClose stable across renders so effects don't tear down / rebuild
   // the camera stream every time the parent re-renders with a fresh closure.
@@ -398,6 +418,8 @@ export default function FoodCameraModal({
     if (!open) return;
     setTab(photoLockedRef.current ? "barcode" : initialTabRef.current);
     setFacing("environment");
+    setTorchSupported(false);
+    setTorchOn(false);
     setBusy(false);
     setBarcodeHint(BARCODE_HINT);
     setBarcodeFound(false);
@@ -428,6 +450,8 @@ export default function FoodCameraModal({
         stopZXingRef.current = null;
         stopStream(streamRef.current);
         streamRef.current = null;
+        setTorchSupported(false);
+        setTorchOn(false);
 
         const stream = await startStream(videoEl, facing);
         if (cancelled) {
@@ -435,6 +459,12 @@ export default function FoodCameraModal({
           return;
         }
         streamRef.current = stream;
+        const videoTrack = stream.getVideoTracks?.()[0];
+        const caps = videoTrack?.getCapabilities?.() as
+          | { torch?: boolean }
+          | undefined;
+        setTorchSupported(Boolean(caps?.torch));
+        setTorchOn(false);
         setCameraState("granted");
       } catch (e: unknown) {
         logger.error(e);
@@ -463,6 +493,8 @@ export default function FoodCameraModal({
       stopZXingRef.current = null;
       stopStream(streamRef.current);
       streamRef.current = null;
+      setTorchSupported(false);
+      setTorchOn(false);
     };
   }, [open, facing]);
 
@@ -1344,11 +1376,35 @@ export default function FoodCameraModal({
         <button
           type="button"
           onClick={onClose}
-          className="size-11 rounded-full bg-black/50 text-white flex items-center justify-center"
+          className="size-11 rounded-full bg-black/50 text-white flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.95] motion-safe:transition"
           aria-label="Close"
         >
           <X className="size-5" />
         </button>
+        {torchSupported &&
+          !overlayUp &&
+          (tab === "barcode" || tab === "label") && (
+            <button
+              type="button"
+              onClick={() => void toggleTorch()}
+              aria-label={
+                torchOn ? "Turn flashlight off" : "Turn flashlight on"
+              }
+              aria-pressed={torchOn}
+              className={cn(
+                "size-11 rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.95] motion-safe:transition",
+                torchOn
+                  ? "bg-stage-foreground text-stage"
+                  : "bg-black/50 text-white"
+              )}
+            >
+              {torchOn ? (
+                <Flashlight className="size-5" aria-hidden="true" />
+              ) : (
+                <FlashlightOff className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          )}
       </div>
 
       {/* Analysis in flight.

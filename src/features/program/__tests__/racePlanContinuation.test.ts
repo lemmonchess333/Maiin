@@ -422,3 +422,39 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     );
   });
 });
+
+/* K2 (engine audit, 30 November 2026): a plan saved before its week rolled
+   (a session still on the phone holds the rollover) kept last week's runs
+   beside this week's, and the plan's week was read from the first of
+   them, so the count stayed a week ahead for good and the lifts went into
+   taper or race week weeks early. */
+describe("a race plan saved before its week has rolled", () => {
+  const shift = (date: string | undefined, days: number) => {
+    const d = new Date(`${date}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString("sv-SE");
+  };
+
+  it("keeps none of last week's runs, and leaves the lift week for the rollover", () => {
+    const current = midBlock();
+    const stale = {
+      ...current,
+      liftWeekKey: "2026-10-05",
+      runDays: (current.runDays ?? []).map((run) => ({
+        ...run,
+        date: shift(run.date, -7),
+        weekKey: "2026-10-05",
+      })),
+    };
+    const saved = buildPlan({
+      ...base,
+      currentDate: today,
+      existingState: stale,
+      preserveHistory: true,
+    }).programState;
+    expect(saved.runDays?.every((run) => !run.date || run.date >= today)).toBe(
+      true
+    );
+    expect(saved.liftWeekKey).toBe("2026-10-05");
+  });
+});

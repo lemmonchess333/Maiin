@@ -3,7 +3,10 @@ import { isActiveMealDoc } from "@/lib/mealTotals";
 import { db } from "@/lib/firebase";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
 import { fetchSavedRuns } from "@/lib/savedRuns";
-import { workoutCircuit } from "@/features/circuit/savedCircuit";
+import {
+  workoutCircuit,
+  type SavedCircuit,
+} from "@/features/circuit/savedCircuit";
 
 /** CSV quoting protects cell boundaries; an apostrophe also keeps untrusted
  * formula prefixes as text when the export is opened in a spreadsheet. */
@@ -159,6 +162,8 @@ export interface FullDataExport {
     date: string;
     exercises: {
       name: string;
+      /** "seconds" for a timed hold, whose `reps` are its seconds. */
+      repUnit?: "reps" | "seconds";
       sets: {
         set: number;
         weightKg: number;
@@ -167,11 +172,10 @@ export interface FullDataExport {
         rpe?: number;
       }[];
     }[];
-    circuit?: {
-      name: string;
-      roundsDone: number;
-      activeSeconds: number;
-    };
+    /** A circuit as its workout stores it, whole, so a restore can save it
+     *  again (`jsonArchiveImport.ts`). Backups from before December 2026
+     *  kept only its name, rounds and seconds, and restore nothing. */
+    circuit?: SavedCircuit;
   }[];
   runs: {
     date: string;
@@ -220,6 +224,7 @@ export async function exportAllDataJSON(uid: string): Promise<string> {
   type LegacyExercise = {
     exerciseName?: string;
     name?: string;
+    repUnit?: "reps" | "seconds";
     sets?: {
       weightKg?: number;
       weight?: number;
@@ -231,21 +236,14 @@ export async function exportAllDataJSON(uid: string): Promise<string> {
 
   const workouts: FullDataExport["workouts"] = rawWorkouts.map((w) => {
     const circuit = workoutCircuit(w);
-    if (circuit) {
-      return {
-        date: w.date,
-        exercises: [],
-        circuit: {
-          name: circuit.name,
-          roundsDone: circuit.roundsDone,
-          activeSeconds: circuit.activeSeconds,
-        },
-      };
-    }
+    if (circuit) return { date: w.date, exercises: [], circuit };
     const exercises = (w.exercises as unknown as LegacyExercise[])
       .filter((ex) => Array.isArray(ex.sets))
       .map((ex) => ({
         name: ex.exerciseName || ex.name || "",
+        ...(ex.repUnit === "seconds" || ex.repUnit === "reps"
+          ? { repUnit: ex.repUnit }
+          : {}),
         sets: (ex.sets ?? []).map((set, i) => ({
           set: i + 1,
           weightKg: set.weightKg ?? set.weight ?? 0,

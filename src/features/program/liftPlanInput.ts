@@ -14,7 +14,7 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { localDateString } from "@/lib/dateHelpers";
 import { toExperience } from "./experienceModel";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { cameThroughStarter, profileNewRunnerUntil } from "./newRunner";
 import type { PlanBuilderInput } from "./planBuilder";
 import type {
   Equipment,
@@ -197,6 +197,7 @@ export function liftPlanInput({
     recentLayoff,
     recentRuns,
     newRunnerUntil: profileNewRunnerUntil(profile),
+    cameThroughStarter: cameThroughStarter(profile),
     weekSchedule: profile.weekSchedule,
     ...(saved.runMode === "race_prep" && saved.raceTargetDate
       ? {

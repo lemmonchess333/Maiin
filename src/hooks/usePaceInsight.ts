@@ -127,13 +127,13 @@ export function usePaceInsightFromRuns(
     const cutoffMs = mountedAtMs - NINETY_DAYS_MS;
     // A race, a time trial or a tempo's work (Pgm8 R1); never an easy run,
     // a long run or a run-walk, whose time includes its walks (Run20 (5)).
-    const efforts = benchmarkEfforts(
-      runs.filter(
-        (run) =>
-          run.completedAt instanceof Date &&
-          Number.isFinite(run.completedAt.getTime()) &&
-          run.completedAt.getTime() >= cutoffMs
-      )
+    // Read from every run loaded, so a break just before the window is seen
+    // (Eng3 call 5), then kept to the window.
+    const efforts = benchmarkEfforts(runs).filter(
+      (effort) =>
+        effort.completedAt instanceof Date &&
+        Number.isFinite(effort.completedAt.getTime()) &&
+        effort.completedAt.getTime() >= cutoffMs
     );
 
     const next = firstPaces

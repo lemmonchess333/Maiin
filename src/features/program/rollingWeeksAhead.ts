@@ -31,6 +31,7 @@
  * page work it out as they draw.
  */
 import type { UserProfile } from "@/lib/auth";
+import { waitsOnRecovery } from "./rollingAfterRecovery";
 import {
   addLocalDays,
   localDateString,
@@ -184,6 +185,9 @@ function walkRollingWeeks(
   const { profile, programState } = input;
   const goal = rollingGoalOf(programState, profile);
   if (!programState?.runPlan || !goal) return [];
+  // Eng3 call 3 (L1): a goal waiting on a race's recovery has no weeks of
+  // its own yet; the recovery's runs are not its opening's.
+  if (waitsOnRecovery(programState.runPlan)) return [];
   const thisWeek = localWeekKey(parseLocalDate(input.today));
   let week = runWeekKeyOf(programState) ?? thisWeek;
   const weeks = [
@@ -222,6 +226,8 @@ function walkRollingWeeks(
     recentRunsAsOf: input.today,
     // Eng1 call 14: the run-walk ladder as the plan has moved it.
     newRunnerUntil: planNewRunnerUntil(profile, state.runPlan),
+    // Run24 (8): and its first quality week as the plan keeps it.
+    qualityFrom: state.runPlan?.qualityFrom,
   });
   ahead.forEach((runDays, offset) => {
     weeks.push(

@@ -406,8 +406,17 @@ export default function RunDetail() {
       (run.startedAt as { toDate?: () => Date } | undefined)
         ?.toDate?.()
         ?.getTime() ??
+      (
+        run.recordingStartedAt as { toMillis?: () => number } | undefined
+      )?.toMillis?.() ??
       run.points?.[0]?.timestamp ??
-      (date ? date.getTime() - (run.duration ?? 0) * 1000 : Date.now());
+      (run.completedAt?.toDate
+        ? run.completedAt.toDate().getTime() - (run.duration ?? 0) * 1000
+        : date
+          ? date.getTime() +
+            12 * 3_600_000 -
+            Math.min(run.duration ?? 0, 12 * 3_600) * 1000
+          : Date.now());
     const hr = run.heartRate as
       { averageBpm?: number; maxBpm?: number } | undefined;
     await exportRunTcx({

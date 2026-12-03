@@ -181,6 +181,69 @@ describe("loadLiftRecords", () => {
     expect(records.volumeBest["Bench Press"]?.volume).toBe(87.5 * 5);
   });
 
+  /* S5 (engine audit, 30 November 2026): injury swaps wrote their own
+     names for seven lifts, so a map kept before then holds one lift under
+     two names. It is built again once, from a history that reads them as
+     one, and is kept as stored after that. */
+  const shoulder = (day: string, name: string, weightKg: number) =>
+    savedWorkoutDoc(day, {
+      exercises: [
+        {
+          exerciseId: "db-shoulder-press",
+          exerciseName: name,
+          category: "shoulders",
+          caloriesBurned: 0,
+          sets: [{ setNumber: 1, weightKg, reps: 10 }],
+        },
+      ],
+    });
+
+  it("builds a map that holds a lift under an old name again, as one lift", async () => {
+    seedFirestore({
+      [RECORDS]: {
+        map: {
+          "Seated DB Press": {
+            "10rm": { weight: 20, reps: 10, date: "2026-05-01" },
+          },
+        },
+        sessionCounts: { "Seated DB Press": 3, "Dumbbell Shoulder Press": 1 },
+        volumeBest: {},
+        revision: 3,
+      },
+      "users/u1/workouts/a": shoulder("2026-05-01", "Seated DB Press", 20),
+      "users/u1/workouts/b": shoulder("2026-05-08", "Seated DB Press", 20),
+      "users/u1/workouts/c": shoulder("2026-05-15", "Seated DB Press", 20),
+      "users/u1/workouts/d": shoulder(
+        "2026-05-22",
+        "Dumbbell Shoulder Press",
+        12.5
+      ),
+    });
+
+    const records = await loadLiftRecords("u1");
+
+    expect(records.sessionCounts).toEqual({ "Dumbbell Shoulder Press": 4 });
+    expect(Object.keys(records.map)).toEqual(["Dumbbell Shoulder Press"]);
+    expect(records.revision).toBe(3);
+  });
+
+  it("keeps a map stored since, old keys and all", async () => {
+    seedFirestore({
+      [RECORDS]: {
+        names: 1,
+        map: {},
+        sessionCounts: { "Seated DB Press": 3, "Dumbbell Shoulder Press": 5 },
+        volumeBest: {},
+        revision: 9,
+      },
+      "users/u1/workouts/a": shoulder("2026-05-01", "Seated DB Press", 20),
+    });
+
+    const records = await loadLiftRecords("u1");
+
+    expect(records.sessionCounts["Dumbbell Shoulder Press"]).toBe(5);
+  });
+
   it("rebuilds a stale map from the whole history, not the window", async () => {
     seedFirestore({
       [RECORDS]: {
@@ -320,6 +383,8 @@ describe("commitLiftRecords", () => {
     expect(readDoc(RECORDS)).toMatchObject({
       revision: 6,
       invalidated: false,
+      // Its names are the catalogue's: a later load keeps it (S5).
+      names: 1,
       map: session.map,
       // An exercise with no working sets done was not trained.
       sessionCounts: { "Bench Press": 4 },

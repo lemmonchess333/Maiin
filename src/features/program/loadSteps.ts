@@ -217,8 +217,22 @@ export function equipmentGridFor(
   smallPlates: boolean,
   unit: LiftUnit = "kg"
 ): LoadGrid | null {
+  return gridForEquipment(
+    exerciseId ? getExerciseById(exerciseId)?.equipment : undefined,
+    smallPlates,
+    unit
+  );
+}
+
+/** The grid of a piece of kit by the catalogue's name for it ("Barbell",
+ *  "Dumbbells", …), or null for one with no weights of its own. */
+export function gridForEquipment(
+  equipment: string | undefined,
+  smallPlates: boolean,
+  unit: LiftUnit = "kg"
+): LoadGrid | null {
   const kit = KIT[unit];
-  switch (exerciseId ? getExerciseById(exerciseId)?.equipment : undefined) {
+  switch (equipment) {
     case "Barbell":
       return smallPlates ? kit.smallPlates : kit.plates;
     case "Dumbbells":
@@ -374,6 +388,71 @@ export function lowerWithinKit(
   const floor = isBarbell(exerciseId) ? Math.min(from, barWeight(unit)) : 0;
   const lowered = Math.max(to, floor);
   return lowered > EPSILON && lowered < from - EPSILON ? lowered : null;
+}
+
+/**
+ * A weight moved lighter, put on the lift's own kit (Lift4 (6), Lift18):
+ * the kit's nearest to `to`, never heavier than `from`, never to nothing
+ * but on a bodyweight lift's belt, and a barbell never under the empty bar
+ * unless `from` already was (Pgm8 L15). For a load moved to more reps
+ * (`scaleLoadForReps`) or to another lift: a single 2.5 kg or 5 lb step
+ * put a lateral raise at 7.5 kg where the rack has 7 and 8, an lb lifter's
+ * cable row on kg steps, and a barbell under the bar (engine audit, 30
+ * November 2026, S6 to S8). The server's copy is
+ * `functions/lib/loadKit.js`.
+ */
+export function lighterOnTheKit(
+  exerciseId: string | undefined,
+  from: number,
+  to: number,
+  unit: LiftUnit = "kg",
+  smallPlates = false
+): number {
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  let weight = grid.nearest(to);
+  if (weight <= EPSILON && !isBodyweightExerciseId(exerciseId))
+    weight = grid.above(0);
+  if (weight > from + EPSILON) weight = from;
+  return isBarbell(exerciseId)
+    ? Math.max(weight, Math.min(from, barWeight(unit)))
+    : weight;
+}
+
+/**
+ * A weight put on the lift's own kit without moving it up: the heaviest the
+ * kit has at or under it, a barbell never under the empty bar unless it
+ * already was (Pgm8 L15), and a belt's load down to none if it must. For a
+ * kit that has lost a step, as when small plates are put away mid-plan and
+ * a 61.25 kg bench has to come down to 60 (engine audit, 30 November 2026,
+ * S13). The server's copy is `functions/lib/loadKit.js`.
+ */
+export function onTheKitOrLighter(
+  exerciseId: string | undefined,
+  weight: number,
+  unit: LiftUnit = "kg",
+  smallPlates = false
+): number {
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  const nearest = grid.nearest(weight);
+  // Math.max(0, …) also turns a grid's -0 into 0.
+  const onKit = Math.max(
+    0,
+    nearest <= weight + EPSILON ? nearest : grid.below(weight)
+  );
+  return isBarbell(exerciseId)
+    ? Math.max(onKit, Math.min(weight, barWeight(unit)))
+    : onKit;
+}
+
+/**
+ * Whether a lift's weight goes on plates, a barbell's or a belt's (Pgm8
+ * L6): the lifts whose step "I have small plates" changes (`loadGridFor`).
+ */
+export function loadsOnPlates(exerciseId: string | undefined): boolean {
+  return (
+    isBarbell(exerciseId) ||
+    (!equipmentGridFor(exerciseId, false) && isBodyweightExerciseId(exerciseId))
+  );
 }
 
 /**

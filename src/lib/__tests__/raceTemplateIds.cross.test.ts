@@ -26,11 +26,17 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 // CommonJS, and `createRequire` reaches it without a lint suppression
 // that prettier can reformat away from the line it suppresses.
 const require = createRequire(import.meta.url);
-const { RACE_TEMPLATE_IDS, isRaceTemplateId } =
-  require("../../../functions/lib/raceTemplateIds") as {
-    RACE_TEMPLATE_IDS: readonly string[];
-    isRaceTemplateId: (id: string | undefined) => boolean;
-  };
+const {
+  RACE_TEMPLATE_IDS,
+  NON_RACE_RUN_TEMPLATE_IDS,
+  isRaceTemplateId,
+  isSwappableRunTemplateId,
+} = require("../../../functions/lib/raceTemplateIds") as {
+  RACE_TEMPLATE_IDS: readonly string[];
+  NON_RACE_RUN_TEMPLATE_IDS: readonly string[];
+  isRaceTemplateId: (id: string | undefined) => boolean;
+  isSwappableRunTemplateId: (id: string | undefined) => boolean;
+};
 
 describe("race-template id mirror", () => {
   it("matches the race-TYPE entries in RUN_TEMPLATES exactly", () => {
@@ -41,20 +47,36 @@ describe("race-template id mirror", () => {
     expect(server).toEqual(client);
   });
 
+  it("matches the non-race entries in RUN_TEMPLATES exactly", () => {
+    const client = RUN_TEMPLATES.filter((t) => t.type !== "race")
+      .map((t) => t.id)
+      .sort();
+    const server = [...NON_RACE_RUN_TEMPLATE_IDS].sort();
+    expect(server).toEqual(client);
+  });
+
   it("is non-empty — an empty list would pass set-equality vacuously", () => {
     // If RUN_TEMPLATES ever lost its race entries, both sides would be []
     // and the test above would still pass while the server accepted
     // nothing. Guard the floor.
     expect(RACE_TEMPLATE_IDS.length).toBeGreaterThan(0);
+    expect(NON_RACE_RUN_TEMPLATE_IDS.length).toBeGreaterThan(0);
   });
 
   it("recognises every real id and rejects the impossible literal", () => {
     for (const id of RACE_TEMPLATE_IDS) {
       expect(isRaceTemplateId(id), `id ${id}`).toBe(true);
+      expect(isSwappableRunTemplateId(id), `race id ${id}`).toBe(false);
+    }
+    for (const id of NON_RACE_RUN_TEMPLATE_IDS) {
+      expect(isSwappableRunTemplateId(id), `non-race id ${id}`).toBe(true);
+      expect(isRaceTemplateId(id), `non-race id ${id}`).toBe(false);
     }
     // The value that shipped in the server's accept fixture for months.
     expect(isRaceTemplateId("race")).toBe(false);
     expect(isRaceTemplateId(undefined)).toBe(false);
     expect(isRaceTemplateId("easy_30")).toBe(false);
+    expect(isSwappableRunTemplateId("nonsense_template")).toBe(false);
+    expect(isSwappableRunTemplateId(undefined)).toBe(false);
   });
 });
