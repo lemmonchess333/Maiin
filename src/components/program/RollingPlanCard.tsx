@@ -9,10 +9,7 @@ import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
-import {
-  ROLLING_GOAL_PHOTO_FOCUS,
-  ROLLING_GOAL_PHOTOS,
-} from "@/lib/planPhotos";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import RollingWeeksAhead from "./RollingWeeksAhead";
 
 /**
@@ -37,6 +34,7 @@ export default function RollingPlanCard({
   /** Local "YYYY-MM-DD". */
   today: string;
 }) {
+  const cover = resolveRunCoverPhoto({ rollingGoal: goal });
   return (
     <Card
       as="section"
@@ -46,15 +44,13 @@ export default function RollingPlanCard({
     >
       <div className="relative isolate -mx-4 -mt-4 flex min-h-[96px] flex-col justify-end gap-0.5 px-4 pb-3 pt-6 text-stage-foreground">
         <img
-          src={ROLLING_GOAL_PHOTOS[goal]}
+          src={cover.src}
           alt=""
           aria-hidden="true"
           decoding="async"
           draggable={false}
           className="absolute inset-0 -z-10 size-full object-cover"
-          style={{
-            objectPosition: ROLLING_GOAL_PHOTO_FOCUS[goal] ?? "50% 28%",
-          }}
+          style={{ objectPosition: cover.focus }}
         />
         <span aria-hidden="true" className="race-band-scrim -z-10" />
         <SectionLabel
