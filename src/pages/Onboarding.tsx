@@ -330,6 +330,7 @@ const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
     label: "Running first",
     fact: "Runs only. Add lifting any time",
     photo: ACTIVITY_PHOTOS.running,
+    focus: ACTIVITY_PHOTO_FOCUS.running,
     tone: "running",
   },
   {

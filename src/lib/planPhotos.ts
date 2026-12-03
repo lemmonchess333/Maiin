@@ -106,14 +106,15 @@ export const ACTIVITY_PHOTOS: Record<OnboardingActivity, string> = {
   both: sportBoth,
 };
 
-/** As `GOAL_PHOTO_FOCUS`, for setup's first question's wide cards (DS12):
- *  Strength first keeps the bar overhead and the lifter's face, and Run +
- *  strength keeps the face. */
-export const ACTIVITY_PHOTO_FOCUS: Partial<Record<OnboardingActivity, string>> =
-  {
-    lifting: "50% 22%",
-    both: "50% 25%",
-  };
+/** As `GOAL_PHOTO_FOCUS`, for setup's first question's wide cards (DS12),
+ *  each a 100 px band the row wide (about 3.6:1): Strength first keeps the
+ *  plate and the lifter's eyes above her name, Running first keeps the
+ *  runner's head and shoulders, and Run + strength keeps the face. */
+export const ACTIVITY_PHOTO_FOCUS: Record<OnboardingActivity, string> = {
+  lifting: "50% 55%",
+  running: "50% 18%",
+  both: "50% 25%",
+};
 
 /** Mid-setup Equipment access (`LiftKitQuestion`): Full gym, Home gym,
  *  Minimal, and No equipment. Swap individual imports here as custom
