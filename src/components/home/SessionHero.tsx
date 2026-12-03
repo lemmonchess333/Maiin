@@ -13,6 +13,7 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { cn } from "@/lib/utils";
 import type { HeroLine, HeroWeek } from "@/lib/homeHero";
 import { heroMotionCycles, type HeroMotionSheet } from "@/lib/heroMotion";
+import type { CoverPhoto } from "@/lib/planPhotos";
 import HeroMotion from "./HeroMotion";
 
 export type HeroSport = "lift" | "run" | "rest";
@@ -135,6 +136,7 @@ export default function SessionHero({
   meta = [],
   description,
   picture,
+  coverPhoto = null,
   line,
   action,
   preview,
@@ -152,6 +154,10 @@ export default function SessionHero({
   /** A sentence under the title, where the day has no facts to list. */
   description?: string;
   picture?: HeroPicture | null;
+  /** Editorial session/plan photograph across the hero's top cover; when
+   *  set on a session day (`!week`), `picture` steps down into the
+   *  anatomical exercise/runner thumbnail beside `HeroLineRow`. */
+  coverPhoto?: CoverPhoto | null;
   line?: HeroLine | null;
   /** The action row: Start, Resume, or the day's status. */
   action?: ReactNode;
@@ -161,6 +167,7 @@ export default function SessionHero({
    *  picture stands smaller beside it. */
   week?: HeroWeek | null;
 }) {
+  const hasPhotoCover = Boolean(coverPhoto && variant === "hero" && !week);
   const previewButton = preview && (
     <button
       type="button"
@@ -168,7 +175,7 @@ export default function SessionHero({
       aria-label={preview.label}
       className={cn(
         "absolute z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
-        variant === "hero"
+        variant === "hero" && !hasPhotoCover
           ? "-inset-2 rounded-2xl"
           : "inset-0 rounded-[inherit]",
         sport === "run"
@@ -233,6 +240,90 @@ export default function SessionHero({
       />
     );
   const noun = week && (week.of ?? week.done) === 1 ? "session" : "sessions";
+
+  if (hasPhotoCover && coverPhoto) {
+    const hasLowerRow = Boolean(line || action);
+    return (
+      <div
+        className="@container relative overflow-hidden rounded-2xl bg-card surface-flat"
+        data-hero=""
+      >
+        {previewButton}
+        <div className="pointer-events-none relative z-10">
+          <div className="relative isolate flex min-h-[192px] @max-[20em]:min-h-[152px] flex-col justify-end px-4 pb-4 pt-12 text-stage-foreground">
+            <img
+              src={coverPhoto.src}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 -z-10 size-full object-cover"
+              style={{ objectPosition: coverPhoto.focus ?? "center" }}
+            />
+            <span aria-hidden="true" className="photo-hero-scrim -z-10" />
+            <p className="inline-flex items-center gap-1.5 text-sm font-bold text-stage-foreground/90">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 rounded-full",
+                  sport === "run" ? "bg-running" : "bg-lifting"
+                )}
+              />
+              <InlineNumerals>
+                {category || (sport === "run" ? "Run session" : "Strength")}
+              </InlineNumerals>
+            </p>
+            <h2 className="mt-1 text-hero font-extrabold leading-[1.05] tracking-tight text-stage-foreground text-balance">
+              <InlineNumerals>{title}</InlineNumerals>
+            </h2>
+            {meta.length > 0 && (
+              <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
+                {meta.map((item, i) => (
+                  <Fragment key={item}>
+                    {i > 0 && <span aria-hidden="true"> · </span>}
+                    <span
+                      className={
+                        /\d/.test(item) ? "whitespace-nowrap" : undefined
+                      }
+                    >
+                      <InlineNumerals>{item}</InlineNumerals>
+                    </span>
+                  </Fragment>
+                ))}
+              </p>
+            )}
+            {description && (
+              <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
+                {description}
+              </p>
+            )}
+          </div>
+          {hasLowerRow && (
+            <div className="space-y-3.5 p-4">
+              {line && (
+                <div className="flex items-center gap-3">
+                  {picture && (
+                    <div
+                      className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 p-1.5 @max-[14em]:hidden"
+                      data-hero-figure
+                    >
+                      {moving("max-w-none") || drawing("max-h-14")}
+                    </div>
+                  )}
+                  <HeroLineRow
+                    line={line}
+                    sport={sport}
+                    className="min-w-0 flex-1"
+                  />
+                </div>
+              )}
+              {action && <div>{action}</div>}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

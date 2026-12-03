@@ -62,7 +62,15 @@ import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
 import { useHomeWidgetSnapshot } from "@/hooks/useHomeWidgetSnapshot";
-import { runModeWithPlan } from "@/features/program/programMaintenance";
+import {
+  rollingGoalOf,
+  runModeWithPlan,
+} from "@/features/program/programMaintenance";
+import {
+  resolveLiftCoverPhoto,
+  resolveRunCoverPhoto,
+} from "@/lib/planPhotos";
+import { spaceEditorialImage } from "@/lib/editorialImages";
 import { setupSport, trainingKind } from "@/lib/trainingKind";
 import {
   freeRunHeroLine,
@@ -1422,6 +1430,24 @@ export default function Home() {
                 freeRunLine={freeRunLine}
                 lastSetsOf={lastSetsOf}
                 week={weekInHero}
+                liftCoverPhoto={resolveLiftCoverPhoto(
+                  programState?.trainingBlock?.focus ??
+                    programState?.primaryGoal ??
+                    profile?.primaryGoal
+                )}
+                runCoverPhoto={resolveRunCoverPhoto({
+                  raceSpacePhoto: profile?.raceGoal?.eventSpaceId
+                    ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
+                    : null,
+                  runMode: runModeWithPlan(profile, programState),
+                  raceDistance:
+                    profile?.raceGoal?.distance ??
+                    programState?.runPlan?.raceGoal?.distance,
+                  rollingGoal: rollingGoalOf(programState, profile),
+                  starterActive: Boolean(
+                    profile?.starterGoal && !starterDone
+                  ),
+                })}
                 navigate={function (p: string) {
                   closePeek();
                   navigate(p);

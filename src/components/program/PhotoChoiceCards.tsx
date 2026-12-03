@@ -49,6 +49,7 @@ export default function PhotoChoiceCards<T extends string>({
   tall = false,
   large = false,
   tone = "running",
+  selectionRole = "radio",
 }: {
   ariaLabel: string;
   options: PhotoChoice<T>[];
@@ -61,19 +62,25 @@ export default function PhotoChoiceCards<T extends string>({
   large?: boolean;
   /** The chosen card's colour: the running colour unless said. */
   tone?: PhotoChoiceTone;
+  /** `radio` (default) uses roving-tabindex radiogroup semantics; `button`
+   *  uses standard button group + `aria-pressed` semantics so questions
+   *  shared with AddLiftingFlow / RunPlanSettings keep button roles. */
+  selectionRole?: "radio" | "button";
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = options.findIndex((o) => o.value === value);
   const tabbable = selectedIndex >= 0 ? selectedIndex : 0;
+  const isRadio = selectionRole === "radio";
 
   function select(index: number) {
     const option = options[index];
     if (!option) return;
     refs.current[index]?.focus();
-    if (option.value !== value) onChange(option.value);
+    if (!isRadio || option.value !== value) onChange(option.value);
   }
 
   function onKeyDown(e: React.KeyboardEvent, index: number) {
+    if (!isRadio) return;
     const last = options.length - 1;
     const next =
       e.key === "ArrowRight" || e.key === "ArrowDown"
@@ -98,7 +105,7 @@ export default function PhotoChoiceCards<T extends string>({
 
   return (
     <div
-      role="radiogroup"
+      role={isRadio ? "radiogroup" : "group"}
       aria-label={ariaLabel}
       /* Two to a row, or one once larger text makes a card narrower than
          8.5rem (the minimum is in rem, so it grows with the text): a
@@ -121,13 +128,14 @@ export default function PhotoChoiceCards<T extends string>({
               refs.current[index] = el;
             }}
             type="button"
-            role="radio"
-            aria-checked={selected}
+            role={isRadio ? "radio" : undefined}
+            aria-checked={isRadio ? selected : undefined}
+            aria-pressed={isRadio ? undefined : selected}
             aria-labelledby={`${id}-label`}
             aria-describedby={`${id}-fact`}
-            tabIndex={index === tabbable ? 0 : -1}
+            tabIndex={isRadio ? (index === tabbable ? 0 : -1) : undefined}
             onClick={() => select(index)}
-            onKeyDown={(e) => onKeyDown(e, index)}
+            onKeyDown={isRadio ? (e) => onKeyDown(e, index) : undefined}
             className={cn(
               "photo-choice relative isolate flex overflow-hidden rounded-xl text-left",
               "motion-safe:transition-transform active:scale-[0.98]",

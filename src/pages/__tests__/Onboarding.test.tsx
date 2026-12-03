@@ -39,6 +39,7 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
+import { EQUIPMENT_PHOTOS } from "@/lib/planPhotos";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -1797,19 +1798,17 @@ describe("choices with drawings", () => {
     ).toHaveAccessibleDescription("Lifts only. Add runs any time");
   });
 
-  it("draws the kit each setup means, and experience as a level", () => {
+  it("draws each equipment setup as a photograph card, and experience as a level", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(artOf(/Full gym/).img).toMatch(/chest-press-machine\.webp$/);
-    // The approved incline press still pictures dumbbells and a bench
-    // while the flat bench illustration is withheld.
-    expect(artOf(/Home gym/).img).toMatch(/incline-db-press\.webp$/);
-    expect(artOf(/Minimal/).img).toMatch(/goblet-squat\.webp$/);
-    expect(artOf(/No equipment/).img).toMatch(/bodyweight-squat\.webp$/);
+    expect(artOf(/Full gym/).img).toBe(EQUIPMENT_PHOTOS.full_gym);
+    expect(artOf(/Home gym/).img).toBe(EQUIPMENT_PHOTOS.home_gym);
+    expect(artOf(/Minimal/).img).toBe(EQUIPMENT_PHOTOS.minimal);
+    expect(artOf(/No equipment/).img).toBe(EQUIPMENT_PHOTOS.no_equipment);
     for (const [name, solid] of [
       [/New to lifting/, 1],
       [/Some experience/, 2],

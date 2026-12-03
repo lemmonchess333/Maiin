@@ -32,7 +32,9 @@ import {
   ACTIVITY_PHOTOS,
   GOAL_PHOTO_FOCUS,
   GOAL_PHOTOS,
+  resolvePlanRevealCover,
 } from "@/lib/planPhotos";
+import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
@@ -1878,42 +1880,98 @@ export default function Onboarding() {
         ref={scrollRef}
         className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
-        <div
-          key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
-          className={cn("space-y-3", stepEnters)}
-        >
-          {chapterPosition && (
-            <p className="text-micro text-muted-foreground">
-              {chapterPosition}
-            </p>
-          )}
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-h1 leading-tight tracking-tight font-extrabold focus:outline-none"
-          >
-            {saveView
-              ? SAVE_PLAN_COPY.title
-              : declinedHere
-                ? HEALTH_CONSENT_DECLINED_COPY.title
-                : step === 7
-                  ? reveal.title
-                  : STEP_META[step][0]}
-          </h1>
-          <p className="text-base text-muted-foreground">
-            {saveView
-              ? SAVE_PLAN_COPY.lead
-              : declinedHere
-                ? user
-                  ? HEALTH_CONSENT_DECLINED_COPY.body
-                  : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
-                : step === 5 && !hasLifting
-                  ? "Check these starting values. They help estimate your nutrition targets."
-                  : step === 7
-                    ? reveal.detail
-                    : STEP_META[step][1]}
-          </p>
-        </div>
+        {(() => {
+          const revealCover =
+            step === 7 && !saveView
+              ? resolvePlanRevealCover({
+                  activity: trainingActivity,
+                  primaryGoal,
+                  runMode: effectiveRunMode,
+                  rollingGoal: savedRollingGoal,
+                  raceDistance,
+                  raceSpacePhoto: raceEventSpaceId
+                    ? spaceEditorialImage(raceEventSpaceId)
+                    : null,
+                })
+              : null;
+          return (
+            <div
+              key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
+              className={cn(
+                revealCover
+                  ? "relative isolate flex min-h-[172px] flex-col justify-end gap-1.5 overflow-hidden rounded-2xl bg-card p-4 pt-12 text-stage-foreground surface-flat"
+                  : "space-y-3",
+                stepEnters
+              )}
+            >
+              {revealCover && (
+                <>
+                  <img
+                    src={revealCover.src}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    draggable={false}
+                    className="absolute inset-0 -z-10 size-full object-cover"
+                    style={{ objectPosition: revealCover.focus ?? "center" }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="photo-hero-scrim -z-10"
+                  />
+                </>
+              )}
+              {chapterPosition && (
+                <p
+                  className={cn(
+                    "text-micro",
+                    revealCover
+                      ? "font-semibold text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {chapterPosition}
+                </p>
+              )}
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className={cn(
+                  "text-h1 leading-tight tracking-tight font-extrabold focus:outline-none",
+                  revealCover && "text-stage-foreground"
+                )}
+              >
+                {saveView
+                  ? SAVE_PLAN_COPY.title
+                  : declinedHere
+                    ? HEALTH_CONSENT_DECLINED_COPY.title
+                    : step === 7
+                      ? reveal.title
+                      : STEP_META[step][0]}
+              </h1>
+              <p
+                className={cn(
+                  "text-base",
+                  revealCover
+                    ? "font-medium text-stage-foreground/85"
+                    : "text-muted-foreground"
+                )}
+              >
+                {saveView
+                  ? SAVE_PLAN_COPY.lead
+                  : declinedHere
+                    ? user
+                      ? HEALTH_CONSENT_DECLINED_COPY.body
+                      : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
+                    : step === 5 && !hasLifting
+                      ? "Check these starting values. They help estimate your nutrition targets."
+                      : step === 7
+                        ? reveal.detail
+                        : STEP_META[step][1]}
+              </p>
+            </div>
+          );
+        })()}
         {saveView && (
           <div key="save-your-plan" className={stepEnters}>
             <Suspense fallback={null}>
