@@ -67,6 +67,8 @@ interface FoodComposerCardProps {
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
+  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onOpenMyFoods?: () => void;
   // ── Scan + manual log ─────────────────────────────────────────
   scanUsage: ScanUsageSnapshot;
   scanOverrides: ScanOverrides;
@@ -130,6 +132,8 @@ function FoodComposerCard({
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
+  onEditPantryPortion,
+  onOpenMyFoods,
   scanUsage,
   scanOverrides,
   onUpgrade,
@@ -339,6 +343,8 @@ function FoodComposerCard({
             onSelectSuggestion={onSelectSuggestion}
             onSelectOff={onSelectOff}
             onSelectPantry={onSelectPantry}
+            onEditPantryPortion={onEditPantryPortion}
+            onOpenMyFoods={onOpenMyFoods}
             onLogManually={() => {
               haptic();
               onManualOpen();

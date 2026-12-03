@@ -20,6 +20,8 @@ const api = vi.hoisted(() => ({
   removeFavourite: vi.fn(),
   restoreFavourite: vi.fn(),
   updateFavourite: vi.fn(),
+  saveCustomFood: vi.fn(),
+  saveRecipe: vi.fn(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 vi.mock("firebase/firestore");
@@ -33,12 +35,19 @@ vi.mock("@/hooks/useFoodFavourites", () => ({
     removeFavourite: api.removeFavourite,
     restoreFavourite: api.restoreFavourite,
     updateFavourite: api.updateFavourite,
+    saveCustomFood: api.saveCustomFood,
+    saveRecipe: api.saveRecipe,
   }),
 }));
 
 import SettingsPantry from "../SettingsPantry";
 
-function food(id: string, name: string, calories: number): FoodFavourite {
+function food(
+  id: string,
+  name: string,
+  calories: number,
+  extra: Partial<FoodFavourite> = {}
+): FoodFavourite {
   return {
     id,
     name,
@@ -51,6 +60,7 @@ function food(id: string, name: string, calories: number): FoodFavourite {
     useCount: 3,
     timeOfDay: "any",
     source: "manual",
+    ...extra,
   };
 }
 
@@ -72,6 +82,8 @@ beforeEach(() => {
   api.removeFavourite.mockResolvedValue(true);
   api.restoreFavourite.mockResolvedValue(true);
   api.updateFavourite.mockResolvedValue("saved");
+  api.saveCustomFood.mockResolvedValue("saved");
+  api.saveRecipe.mockResolvedValue("saved");
 });
 afterEach(cleanup);
 
@@ -164,5 +176,61 @@ describe("SettingsPantry", () => {
     api.favourites = [];
     renderPage();
     expect(screen.getByText("Nothing in your pantry yet")).toBeInTheDocument();
+  });
+
+  it("creates a custom food via New food", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New food" }));
+    const nameInput = await screen.findByLabelText("Name");
+    fireEvent.change(nameInput, { target: { value: "Protein oats" } });
+    fireEvent.change(screen.getByLabelText("Calories (kcal)"), {
+      target: { value: "420" },
+    });
+    fireEvent.change(screen.getByLabelText("Protein (g)"), {
+      target: { value: "35" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save food" }));
+
+    await waitFor(() =>
+      expect(api.saveCustomFood).toHaveBeenCalledWith({
+        name: "Protein oats",
+        servingSize: "1 serving",
+        calories: 420,
+        protein: 35,
+        carbs: 0,
+        fat: 0,
+      })
+    );
+  });
+
+  it("groups kept foods and recipes above logged foods and opens RecipeBuilderSheet for recipes", async () => {
+    api.favourites = [
+      food("mocha", "Mocha", 230),
+      food("chilli", "Turkey chilli", 500, {
+        servingSize: "1 serving",
+        kind: "recipe",
+        pinned: true,
+        recipe: {
+          servings: 4,
+          cookedWeightGrams: 1600,
+          ingredients: [
+            { name: "Turkey mince", calories: 1200, protein: 120, carbs: 0, fat: 40 },
+            { name: "Kidney beans", calories: 800, protein: 40, carbs: 160, fat: 8 },
+          ],
+        },
+      }),
+    ];
+    renderPage();
+
+    expect(screen.getByText("My foods & recipes")).toBeInTheDocument();
+    expect(screen.getByText("1 logged food")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Recipe · 4 servings · 1600 g pot · 500 kcal/)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Turkey chilli/ }));
+    expect(await screen.findByLabelText("Recipe name")).toHaveValue(
+      "Turkey chilli"
+    );
   });
 });
