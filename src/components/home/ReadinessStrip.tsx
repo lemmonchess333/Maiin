@@ -59,12 +59,12 @@ export default function ReadinessStrip({
       <div
         role="group"
         aria-label="How do you feel today?"
-        className="pointer-events-auto"
+        className="@container pointer-events-auto"
       >
         <p className="text-sm font-semibold text-foreground">
           How do you feel today?
         </p>
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="mt-2 grid grid-cols-3 gap-2 @max-[14em]:grid-cols-1">
           {FEELS.map(([value, label]) => (
             <Button
               key={value}
