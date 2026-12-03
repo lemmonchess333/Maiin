@@ -6,15 +6,17 @@ import { cn } from "@/lib/utils";
  * A choice drawn as photograph cards, two to a row (Run plan's running goal
  * and distance, as Runna draws them; setup's goal and its Lifting, Running
  * or Both; Lift plan's focus; DESIGN_GUIDE §14m rule 26). Each card is a
- * photograph under a scrim, its name and one fact at its foot in white, and
- * the chosen one has its tone's ring and a tick: the running colour, the
- * lifting colour, or the chrome's where a selection is neutral (DS10 call 1).
+ * photograph cut to a fixed band with only its name on it, in white at its
+ * foot, and the card's fact under the photograph in the muted text, so the
+ * words never cover the picture. The chosen one has its tone's ring and a
+ * tick: the running colour, the lifting colour, or the chrome's where a
+ * selection is neutral (DS10 call 1).
  *
  * The same radiogroup as `SegmentedControl` (role, roving tabindex, arrows,
  * Home and End): a card's name is its label alone, and its fact is its
  * description, so "Marathon" is still the radio's name. An odd last card
- * takes the whole row. With larger text the cards go one to a row, and a
- * card grows taller rather than cutting its words.
+ * takes the whole row. With larger text the cards go one to a row, and the
+ * band grows rather than cutting the name.
  */
 export interface PhotoChoice<T extends string> {
   value: T;
@@ -46,7 +48,6 @@ export default function PhotoChoiceCards<T extends string>({
   options,
   value,
   onChange,
-  tall = false,
   large = false,
   tone = "running",
   selectionRole = "radio",
@@ -55,8 +56,6 @@ export default function PhotoChoiceCards<T extends string>({
   options: PhotoChoice<T>[];
   value: T | null | undefined;
   onChange: (next: T) => void;
-  /** The taller card (the running goal), for a two-line name. */
-  tall?: boolean;
   /** One to a row and taller, for a screen that asks this alone (setup's
    *  first question, DS12): the photograph shows the person whole. */
   large?: boolean;
@@ -137,10 +136,13 @@ export default function PhotoChoiceCards<T extends string>({
             onClick={() => select(index)}
             onKeyDown={isRadio ? (e) => onKeyDown(e, index) : undefined}
             className={cn(
-              "photo-choice relative isolate flex overflow-hidden rounded-xl text-left",
+              /* Two rows of the group's grid, the band's and the fact's,
+                 shared with the card beside it (subgrid), so the two
+                 photographs of a row stay level when one name takes more
+                 lines than the other. */
+              "photo-choice relative row-span-2 grid grid-rows-subgrid gap-y-0 overflow-hidden rounded-xl bg-card text-left surface-flat",
               "motion-safe:transition-transform active:scale-[0.98]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              large ? "min-h-[136px]" : tall ? "min-h-[104px]" : "min-h-[88px]",
               // An odd last card takes the whole row.
               !large && options.length % 2 === 1 && index === options.length - 1
                 ? "col-span-full"
@@ -155,47 +157,65 @@ export default function PhotoChoiceCards<T extends string>({
               ]
             )}
           >
-            <img
-              src={option.photo}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              draggable={false}
-              className="absolute inset-0 -z-10 size-full object-cover"
-              style={{ objectPosition: option.focus ?? "center" }}
-            />
-            <span aria-hidden="true" className="photo-choice-scrim -z-10" />
-            <span className="mt-auto flex flex-col gap-0.5 p-3 text-stage-foreground">
+            {/* The photograph's band: the 1.8:1 every plan photograph is
+                cut to, held to 140 px on a card the row's width (an odd
+                last card, or one to a row at larger text) where 1.8:1
+                would be twice the height, and in rem past that so it
+                grows with the name. The spacer's padding sets the height,
+                a percentage of the band's width, so no container query
+                or aspect ratio is needed; the name shares its cell, so a
+                name longer than the band makes it taller rather than
+                running off it. The large card keeps the 136 px it had
+                when its words lay on the photograph, so the photograph is
+                still framed as it was chosen. */}
+            <span
+              className={cn(
+                "relative isolate grid w-full items-end",
+                large && "min-h-[136px]"
+              )}
+            >
+              {!large && (
+                <span
+                  aria-hidden="true"
+                  className="[grid-area:1/1] pt-[min(55.56%,max(140px,5.5rem))]"
+                />
+              )}
+              <img
+                src={option.photo}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                draggable={false}
+                className="absolute inset-0 -z-10 size-full object-cover"
+                style={{ objectPosition: option.focus ?? "center" }}
+              />
               <span
                 id={`${id}-label`}
                 className={cn(
-                  "font-bold leading-tight tracking-tight",
+                  "photo-choice-name block px-3 pb-2.5 pt-6 font-bold [grid-area:1/1] leading-tight tracking-tight text-stage-foreground",
                   large ? "text-xl" : "text-lg"
                 )}
               >
                 {option.label}
               </span>
-              <span
-                id={`${id}-fact`}
-                className={cn(
-                  "font-medium text-stage-foreground/85",
-                  large ? "text-sm" : "text-xs"
-                )}
-              >
-                {option.fact}
-              </span>
+              {selected && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute right-2 top-2 flex size-5 items-center justify-center rounded-full",
+                    toneClasses.tick
+                  )}
+                >
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
+              )}
             </span>
-            {selected && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute right-2 top-2 flex size-5 items-center justify-center rounded-full",
-                  toneClasses.tick
-                )}
-              >
-                <Check className="size-3.5" strokeWidth={3} />
-              </span>
-            )}
+            <span
+              id={`${id}-fact`}
+              className="block px-3 pb-3 pt-2 text-sm leading-snug text-muted-foreground"
+            >
+              {option.fact}
+            </span>
           </button>
         );
       })}

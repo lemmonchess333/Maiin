@@ -2041,7 +2041,6 @@ export default function Onboarding() {
             <div className="space-y-3">
               <PhotoChoiceCards<PrimaryGoal>
                 ariaLabel="Training goal"
-                tall
                 tone="lifting"
                 options={GOALS}
                 value={goalConfirmed ? primaryGoal : null}

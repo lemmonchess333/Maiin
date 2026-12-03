@@ -48,7 +48,6 @@ export default function RunLevelQuestion({
       ariaLabel="Running experience"
       selectionRole="button"
       tone="running"
-      tall
       options={LEVELS}
       value={value}
       onChange={onChange}

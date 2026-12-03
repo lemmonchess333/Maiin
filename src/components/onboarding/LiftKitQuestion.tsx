@@ -130,7 +130,6 @@ export default function LiftKitQuestion({
           ariaLabel="Equipment access"
           selectionRole="button"
           tone="lifting"
-          tall
           options={EQUIPMENT_CHOICES}
           value={equipmentConfirmed ? equipment : null}
           onChange={(next) => {

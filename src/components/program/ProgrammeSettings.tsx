@@ -1002,7 +1002,6 @@ export default function ProgrammeSettings({
           ) : (
             <PhotoChoiceCards<PrimaryGoal>
               ariaLabel="Training focus"
-              tall
               tone="neutral"
               options={FOCUS_OPTIONS}
               value={primaryGoal}

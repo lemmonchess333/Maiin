@@ -911,11 +911,30 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Run plan's photograph cards (PhotoChoiceCards) and Train's race band
-   (RaceCockpitCard): the scrim under white words on a photograph, darkest
-   at the foot where the words sit. Fixed stops, the same in both themes,
-   as the words on it are. */
-.photo-choice-scrim,
+/* The scrim under a photograph card's name (PhotoChoiceCards): the
+   name's own background, so it covers the name's strip and no more, at
+   any line count or text size, and the photograph above it stays as it
+   is. Across the name it is never under 0.58 black, so the white name
+   holds 4.5:1 even over a white photograph (white under 0.58 black is
+   #6B6B6B, 4.85:1 against --stage-foreground); above it the scrim fades
+   out over the name's 1.5rem top padding. Fixed stops, the same in both
+   themes, as the name on it is. */
+.photo-choice-name {
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.62) 0,
+    rgb(0 0 0 / 0.58) calc(100% - 1.5rem),
+    rgb(0 0 0 / 0.47) calc(100% - 1.2rem),
+    rgb(0 0 0 / 0.31) calc(100% - 0.85rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
+    rgb(0 0 0 / 0.04) calc(100% - 0.2rem),
+    rgb(0 0 0 / 0) 100%
+  );
+}
+
+/* Train's race band (RaceCockpitCard): the scrim under white words on a
+   photograph, darkest at the foot where the words sit. Fixed stops, the
+   same in both themes, as the words on it are. */
 .race-band-scrim {
   position: absolute;
   inset: 0;

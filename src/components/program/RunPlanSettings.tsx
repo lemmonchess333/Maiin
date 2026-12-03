@@ -1292,7 +1292,6 @@ export default function RunPlanSettings({
             <SectionHeading size="compact">Running goal</SectionHeading>
             <PhotoChoiceCards<RunMode>
               ariaLabel="Running goal"
-              tall
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
                 name: raceEventName.trim(),
