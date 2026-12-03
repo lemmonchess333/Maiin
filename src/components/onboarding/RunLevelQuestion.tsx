@@ -2,32 +2,38 @@
  * Setup's running question: how much the person runs now, which a plan's
  * running is built from (`runFrequency`). Nothing is chosen until they
  * choose. Setup's running step and Run plan's Add running both draw it
- * (TrainWk1 step 6).
+ * (TrainWk1 step 6), using `PhotoChoiceCards` so photography carries
+ * seamlessly from Welcome through every setup choice.
  */
-import OptionCard from "@/components/onboarding/OptionCard";
-import ChoiceArt from "@/components/onboarding/ChoiceArt";
+import PhotoChoiceCards, {
+  type PhotoChoice,
+} from "@/components/program/PhotoChoiceCards";
+import { RUN_LEVEL_PHOTO_FOCUS, RUN_LEVEL_PHOTOS } from "@/lib/planPhotos";
 import type { RunLevel } from "@/lib/sportChange";
 
-const LEVELS = [
+const LEVELS: PhotoChoice<RunLevel>[] = [
   {
-    id: "new",
+    value: "new",
     label: "New to running",
-    desc: "Starting out, or coming back after a long gap.",
-    distance: 1,
+    fact: "Starting out, or coming back after a long gap.",
+    photo: RUN_LEVEL_PHOTOS.new,
+    focus: RUN_LEVEL_PHOTO_FOCUS.new,
   },
   {
-    id: "occasional",
+    value: "occasional",
     label: "Occasional runner",
-    desc: "Usually one or two runs a week.",
-    distance: 2,
+    fact: "Usually one or two runs a week.",
+    photo: RUN_LEVEL_PHOTOS.occasional,
+    focus: RUN_LEVEL_PHOTO_FOCUS.occasional,
   },
   {
-    id: "regular",
+    value: "regular",
     label: "Regular runner",
-    desc: "Usually three or more runs a week.",
-    distance: 3,
+    fact: "Usually three or more runs a week.",
+    photo: RUN_LEVEL_PHOTOS.regular,
+    focus: RUN_LEVEL_PHOTO_FOCUS.regular,
   },
-] as const;
+];
 
 export default function RunLevelQuestion({
   value,
@@ -38,22 +44,14 @@ export default function RunLevelQuestion({
   onChange: (level: RunLevel) => void;
 }) {
   return (
-    <>
-      {LEVELS.map((option) => (
-        <OptionCard
-          key={option.id}
-          selected={value === option.id}
-          tone="running"
-          /* A route that grows with the running: one footprint icon three
-             times over said nothing about which. */
-          icon={
-            <ChoiceArt art={{ kind: "route", distance: option.distance }} />
-          }
-          label={option.label}
-          desc={option.desc}
-          onSelect={() => onChange(option.id)}
-        />
-      ))}
-    </>
+    <PhotoChoiceCards<RunLevel>
+      ariaLabel="Running experience"
+      selectionRole="button"
+      tone="running"
+      tall
+      options={LEVELS}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

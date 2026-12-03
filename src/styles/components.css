@@ -927,6 +927,21 @@ html.launching [data-brand-mark] {
   );
 }
 
+/* Tall editorial session and plan-reveal covers (SessionHero,
+   SessionCommandCard, Onboarding Plan Reveal): deeper bottom stop so both
+   the 36 px hero headline and its 14-16 px meta line hold WCAG AA over
+   any photograph in light and dark themes alike. */
+.photo-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.86) 0%,
+    rgb(0 0 0 / 0.56) 54%,
+    rgb(0 0 0 / 0.2) 100%
+  );
+}
+
 /* The ground a drawn figure stands on: a short, flat shadow under its
    feet, so the figure sits on the page instead of floating. */
 .figure-floor {

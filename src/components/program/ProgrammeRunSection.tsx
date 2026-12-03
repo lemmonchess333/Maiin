@@ -191,6 +191,7 @@ import {
   isTimeTrialTemplateId,
 } from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
 import { freeRunOffer } from "@/features/program/freeRunOffer";
@@ -1463,8 +1464,9 @@ export default function ProgrammeRunSection({
               It leads the tab (DS4): the goal's progress follows it, with
               the week's notices between, as on the Lift tab. */}
           <SessionCommandCard
-            sport="run"
             eyebrow="Start a run"
+            sport="run"
+            coverPhoto={resolveRunCoverPhoto({ runMode: "freeform" })}
             title="Pick your pace today"
             description="Easy, tempo, long or just go."
             meta={[]}
