@@ -98,6 +98,7 @@ import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/objectionableMessages";
 import { loadWordFilter } from "@/lib/wordFilter";
 import { useWordFilter } from "@/hooks/useWordFilter";
 import { CIRCLE_NAME_MAX, circleTitle } from "@/features/goalSpace/circleTitle";
+import { ownerLeaveLines } from "@/features/goalSpace/circleHeir";
 import { appInviteUrl } from "@/lib/publicLinks";
 
 /* A Circle's meet-ups (Run26 call 4) load with its sheet, not with Social:
@@ -396,6 +397,10 @@ export default function CirclesSection({
   /* Run27 call 11: the owner's new name for the open Circle, while the
      field is open (null when it is not), and whether it is being saved. */
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
+  /** The owner's Leave, opened in place: who will look after the circle,
+   *  then Leave circle to confirm. */
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [template, setTemplate] = useState<GoalSpaceType>("strength_block");
   // When the create sheet is opened with a goal already chosen (cold-start
@@ -615,6 +620,7 @@ export default function CirclesSection({
     setDetailSeenAt(Date.now());
     setMembers(null);
     setRenameDraft(null);
+    setConfirmingLeave(false);
     const detail = await loadDetail(c.space.id);
     setMembers(detail.members);
     setEvents(detail.events);
@@ -744,6 +750,19 @@ export default function CirclesSection({
     setRenameDraft(null);
     toast.success("Circle renamed.");
   };
+
+  const leave = async (spaceId: string) => {
+    setLeaving(true);
+    const ok = await leaveCircle(spaceId);
+    setLeaving(false);
+    if (ok) {
+      setConfirmingLeave(false);
+      setDetailOf(null);
+      toast.success("You left the circle.");
+    } else toast.error("Couldn’t leave. Try again.");
+  };
+  const leaveLines =
+    confirmingLeave && uid && members ? ownerLeaveLines(members, uid) : null;
 
   /* A row's check-in: the weekly focus sheet, for the Circle it is on.
      The featured Circle's own check-in is already read; any other opens
@@ -1035,7 +1054,7 @@ export default function CirclesSection({
           retry block replaces the list/empty state so a network blip
           never funnels an existing member into the cold-start selector. */}
       {!loading && loadFailed && (
-        <div className="p-3 rounded-xl bg-card flex items-center justify-between gap-3 dark:card-shadow">
+        <div className="p-3 rounded-xl bg-card flex items-center justify-between gap-3 surface-flat">
           <p className="text-sm text-muted-foreground">
             Couldn’t load your circles.
           </p>
@@ -1057,7 +1076,7 @@ export default function CirclesSection({
           only (!loadFailed). "Join with code" sits beside Start so an
           invited user isn't funneled into creating. */}
       {!loading && !loadFailed && circles.length === 0 && (
-        <div className="rounded-2xl bg-card p-4 space-y-3 dark:card-shadow">
+        <div className="rounded-2xl bg-card p-4 space-y-3 surface-flat">
           <div className="flex items-start gap-3">
             <div className="size-9 shrink-0 rounded-xl bg-primary/10 flex items-center justify-center">
               <Users className="size-4 text-primary-strong" aria-hidden />
@@ -1113,6 +1132,7 @@ export default function CirclesSection({
         <div
           className={cardClasses({
             size: "compact",
+            tone: "flat",
             padded: false,
             className: "overflow-hidden",
           })}
@@ -1785,7 +1805,7 @@ export default function CirclesSection({
                   />
                 </Suspense>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <SectionHeading size="compact" as="h3">
                     Recent
                   </SectionHeading>
@@ -1834,7 +1854,7 @@ export default function CirclesSection({
                           <span className="font-semibold">{name}</span>{" "}
                           <span className="text-muted-foreground">
                             {copy}
-                            {e.text ? ` — “${e.text}”` : ""} ·{" "}
+                            {e.text ? `: “${e.text}”` : ""} ·{" "}
                             {getTimeAgo(new Date(e.createdAt))}
                           </span>
                         </p>
@@ -1911,21 +1931,60 @@ export default function CirclesSection({
                     </div>
                   ))}
 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => {
-                    void leaveCircle(detailOf.space.id).then((ok) => {
-                      if (ok) {
-                        setDetailOf(null);
-                        toast.success("You left the circle.");
-                      } else toast.error("Couldn’t leave. Try again.");
-                    });
-                  }}
-                >
-                  Leave circle
-                </Button>
+                {/* The owner's Leave says what happens to the circle
+                    first: it passes to whoever joined earliest, which the
+                    server decides (leaveGoalSpace) and this reads the same
+                    way from the members loaded. In place, as rename is. */}
+                {leaveLines ? (
+                  <div
+                    className="space-y-2"
+                    role="group"
+                    aria-label="Leave circle"
+                  >
+                    <p className="text-sm text-foreground">{leaveLines.lead}</p>
+                    {leaveLines.detail && (
+                      <p className="text-xs text-muted-foreground">
+                        {leaveLines.detail}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmingLeave(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={leaving}
+                        onClick={() => void leave(detailOf.space.id)}
+                      >
+                        Leave circle
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => {
+                      if (
+                        detailOf.space.ownerId === uid &&
+                        detailOf.space.active
+                      ) {
+                        haptic("light");
+                        setConfirmingLeave(true);
+                        return;
+                      }
+                      void leave(detailOf.space.id);
+                    }}
+                  >
+                    Leave circle
+                  </Button>
+                )}
               </>
             )}
           </div>

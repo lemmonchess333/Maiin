@@ -139,9 +139,17 @@ const EXPECTED = {
     kind: "http",
     maxInstances: 100,
     secrets: [],
+    timeoutSeconds: 60,
   },
   // A shared post's public page behind Hosting's /activity/** rewrite
   // (App1 Q51). No key: it reads with the Admin SDK and needs no sign-in.
+  // Setup counts (owner, 23 November 2026): a day's anonymous totals,
+  // sent signed out, on the ten-instance tier (lib/setupCounts.js).
+  countSetupStep: {
+    kind: "http",
+    maxInstances: 10,
+    secrets: [],
+  },
   publicPostPage: {
     kind: "http",
     maxInstances: 100,
@@ -608,7 +616,7 @@ const EXPECTED = {
     kind: "schedule",
     maxInstances: 1,
     secrets: [],
-    schedule: "0 5 * * 1",
+    schedule: "0 * * * 0,1",
     timeoutSeconds: 540,
   },
   createGoalSpace: {
@@ -732,6 +740,22 @@ const EXPECTED = {
     eventType: "providers/cloud.firestore/eventTypes/document.write",
     resource:
       "projects/{project}/databases/(default)/documents/users/{uid}/privacyZones/{zoneId}",
+  },
+  // Lift boards (Run30 call 3, lib/liftBoards.js).
+  getLiftBoard: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  // A lift post made, deleted or seen by different people recomputes the
+  // entries of the workouts linked to it.
+  onLiftPostWritten: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.write",
+    resource:
+      "projects/{project}/databases/(default)/documents/activities/{activityId}",
   },
   weeklyLeagueTurn: {
     kind: "schedule",
@@ -1007,5 +1031,9 @@ describe("functions trigger metadata snapshot", () => {
     expect(fns.weeklyLeagueTurn.__endpoint.scheduleTrigger.timeZone).toBe(
       "Etc/UTC"
     );
+  });
+
+  it("analyzeFood allocates 512MB for base64 image handling", () => {
+    expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
   });
 });

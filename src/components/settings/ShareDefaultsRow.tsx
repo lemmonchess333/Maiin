@@ -88,12 +88,17 @@ export default function ShareDefaultsRow({
     haptic("light");
     // "ask" is the absence of an answer, so it saves null rather than a
     // fourth value — the finish screen asks whenever there is none.
-    void updateShareDefaults({ [type]: next === "ask" ? null : next });
-    trackSettingsEvent("settings_toggle_changed", {
-      toggle: next === "ask" ? "share_default_cleared" : "share_default_set",
-      value: next === "ask" ? type : `${type}:${next}`,
-    });
-    toast.success(confirmCopy(noun, next));
+    void updateShareDefaults({ [type]: next === "ask" ? null : next }).then(
+      (res) => {
+        if (!res.ok) return;
+        trackSettingsEvent("settings_toggle_changed", {
+          toggle:
+            next === "ask" ? "share_default_cleared" : "share_default_set",
+          value: next === "ask" ? type : `${type}:${next}`,
+        });
+        toast.success(confirmCopy(noun, next));
+      }
+    );
   };
 
   const choices = TYPES.map(({ type }) => ({
@@ -102,7 +107,7 @@ export default function ShareDefaultsRow({
   }));
 
   return (
-    <div className="@container p-4 rounded-2xl bg-card space-y-4 dark:card-shadow">
+    <div className="@container p-4 rounded-2xl bg-card space-y-4 surface-flat">
       <div className="flex items-center gap-2">
         <MessageSquare className="size-4 text-primary" />
         <div>

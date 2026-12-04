@@ -194,7 +194,7 @@ export default function PrivacySection({
           {privacyZones.map((z) => (
             <div
               key={z.id}
-              className="flex items-center justify-between p-2.5 rounded-lg bg-card chip-edge"
+              className="flex items-center justify-between p-3 rounded-xl bg-card chip-edge"
             >
               <div>
                 <p className="text-xs font-medium text-foreground">{z.name}</p>
@@ -347,7 +347,7 @@ export default function PrivacySection({
                 {blockedUsersList.map((bu) => (
                   <div
                     key={bu.uid}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-card chip-edge"
+                    className="flex items-center justify-between p-3 rounded-xl bg-card chip-edge"
                   >
                     <span className="text-xs font-medium text-foreground">
                       {bu.displayName ?? "Name unavailable"}
@@ -356,24 +356,28 @@ export default function PrivacySection({
                       type="button"
                       onClick={async () => {
                         if (!user) return;
-                        await unblockUser(user.uid, bu.uid);
-                        /* The shared blocked Set too, not just this list.
-                           `useBlockedUsers` exists so every consumer sees
-                           one set — Social's feed filter reads it — and a
-                           Firestore write alone leaves that set stale, so
-                           the unblocked account's posts stayed hidden
-                           until a reload. The block direction already
-                           pairs its write with `addBlocked`; this is the
-                           same pairing on the way back. */
-                        removeBlocked(bu.uid);
-                        setBlockedUsersList((prev) =>
-                          prev.filter((u) => u.uid !== bu.uid)
-                        );
-                        toast.success(
-                          bu.displayName
-                            ? `Unblocked ${bu.displayName}`
-                            : "Unblocked"
-                        );
+                        try {
+                          await unblockUser(user.uid, bu.uid);
+                          /* The shared blocked Set too, not just this list.
+                             `useBlockedUsers` exists so every consumer sees
+                             one set — Social's feed filter reads it — and a
+                             Firestore write alone leaves that set stale, so
+                             the unblocked account's posts stayed hidden
+                             until a reload. The block direction already
+                             pairs its write with `addBlocked`; this is the
+                             same pairing on the way back. */
+                          removeBlocked(bu.uid);
+                          setBlockedUsersList((prev) =>
+                            prev.filter((u) => u.uid !== bu.uid)
+                          );
+                          toast.success(
+                            bu.displayName
+                              ? `Unblocked ${bu.displayName}`
+                              : "Unblocked"
+                          );
+                        } catch {
+                          toast.error("Couldn’t unblock. Try again.");
+                        }
                       }}
                       className="px-2.5 py-1 rounded-lg text-xs font-medium bg-muted chip-edge text-foreground hover:bg-destructive/10 hover:text-destructive-strong transition-colors"
                     >

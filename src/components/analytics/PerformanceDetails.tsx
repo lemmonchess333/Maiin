@@ -81,7 +81,7 @@ function ScoreCard({
   // A change is noise until the baseline forms, and a zero is not a gain.
   const showDelta = !establishing && delta !== null && delta !== 0;
   return (
-    <Card as="section" aria-label="Your score">
+    <Card as="section" tone="flat" aria-label="Your score">
       {/* The words keep at least 9em beside the ring and go under it
           when they cannot, rather than one word to a line at larger
           text. */}
@@ -273,7 +273,7 @@ export default function PerformanceDetails({
 
   if (loading) {
     return (
-      <div className="p-4 rounded-2xl bg-card dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card surface-flat">
         <p className="text-sm text-muted-foreground">Loading performance…</p>
       </div>
     );
@@ -324,7 +324,7 @@ export default function PerformanceDetails({
       {weeks.length >= 2 && <PerformanceIndexChart weeks={weeks} />}
 
       {/* Breakdown bars */}
-      <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
         <h3 className="text-base font-bold text-foreground">Breakdown</h3>
         <ScoreBar
           label="Lift load"

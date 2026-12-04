@@ -60,6 +60,7 @@ import {
   focusRepSummary,
 } from "@/features/program/represcribe";
 import { useTrainingBlock } from "@/features/program/useTrainingBlock";
+import { resolveLiftCoverPhoto } from "@/lib/planPhotos";
 import {
   buildBlockReview,
   type BlockReview,
@@ -280,14 +281,14 @@ export default function TrainingBlockCard({
     });
     setBusy(false);
     if (!ok) {
-      toast.error("Couldn’t start the block. Nothing changed — try again.");
+      toast.error("Couldn’t start the block. Nothing changed. Try again.");
       return;
     }
     setShowCreate(false);
     haptic("light");
     toast.success(
       focus !== currentFocus
-        ? `${focusLabel(focus)} — ${duration} weeks. Your programme’s updated.`
+        ? `${focusLabel(focus)}, ${duration} weeks. Your programme’s updated.`
         : `${duration} weeks. Your programme’s unchanged.`
     );
   };
@@ -333,6 +334,7 @@ export default function TrainingBlockCard({
   const week = block ? blockWeekOf(block, today) : null;
   const finished = block ? isBlockFinished(block, today) : false;
   const endsOn = block ? blockEndDate(block) : null;
+  const blockCover = resolveLiftCoverPhoto(block?.focus ?? currentFocus);
 
   // A run-only athlete has no lift prescription for a block to own.
   if (liftDaysPerWeek === 0) return null;
@@ -346,22 +348,32 @@ export default function TrainingBlockCard({
             haptic("light");
             setShowCreate(true);
           }}
-          /* DS3: a plain row on the card surface, no tinted icon tile,
-             like the day's exercise list above it. */
-          className="w-full min-h-[44px] p-3 rounded-xl bg-card card-shadow flex items-center gap-3 text-left active:scale-[0.97] transition-transform"
+          className="w-full min-h-[44px] overflow-hidden rounded-2xl bg-card surface-flat text-left active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">
-              Start a training block
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Pick what the next few weeks are for. Your programme follows.
-            </p>
+          <div className="relative isolate flex min-h-[92px] items-end justify-between gap-3 px-4 pb-3 pt-6 text-stage-foreground">
+            <img
+              src={blockCover.src}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 -z-10 size-full object-cover"
+              style={{ objectPosition: blockCover.focus ?? "50% 25%" }}
+            />
+            <span aria-hidden="true" className="race-band-scrim -z-10" />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold leading-snug text-stage-foreground">
+                Start a training block
+              </p>
+              <p className="text-xs font-medium text-stage-foreground/85">
+                Pick what the next few weeks are for.
+              </p>
+            </div>
+            <ChevronRight
+              className="size-4 text-stage-foreground/85 shrink-0"
+              aria-hidden="true"
+            />
           </div>
-          <ChevronRight
-            className="size-4 text-muted-foreground shrink-0"
-            aria-hidden="true"
-          />
         </button>
       )}
 
@@ -377,32 +389,42 @@ export default function TrainingBlockCard({
             if (finished) void openReview(block);
             else setShowDetail(true);
           }}
-          className="w-full min-h-[44px] p-3 rounded-xl bg-card card-shadow flex items-center gap-3 text-left active:scale-[0.97] transition-transform"
+          className="w-full min-h-[44px] overflow-hidden rounded-2xl bg-card surface-flat text-left active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">
-              <InlineNumerals>
-                {(!finished && week !== null
-                  ? liftWeekLabel({ trainingBlock: block }, today)
-                  : focusLabel(block.focus)) ?? ""}
-              </InlineNumerals>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {finished
-                ? "Block complete — see what changed."
-                : !block.owned
-                  ? `Block week ${week ?? 1} of ${block.durationWeeks}.`
-                  : block.pace === "easing" && week !== null && week <= 2
-                    ? "Weights holding steady this week. Just show up."
+          <div className="relative isolate flex min-h-[92px] items-end justify-between gap-3 px-4 pb-3 pt-6 text-stage-foreground">
+            <img
+              src={blockCover.src}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 -z-10 size-full object-cover"
+              style={{ objectPosition: blockCover.focus ?? "50% 25%" }}
+            />
+            <span aria-hidden="true" className="race-band-scrim -z-10" />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold leading-snug text-stage-foreground">
+                <InlineNumerals>
+                  {(!finished && week !== null
+                    ? liftWeekLabel({ trainingBlock: block }, today)
+                    : focusLabel(block.focus)) ?? ""}
+                </InlineNumerals>
+              </p>
+              <p className="text-xs font-medium text-stage-foreground/85">
+                {finished
+                  ? "Block complete. See what changed."
+                  : !block.owned
+                    ? `Block week ${week ?? 1} of ${block.durationWeeks}.`
                     : block.pace !== "full"
                       ? "Shorter sessions for now."
                       : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`}
-            </p>
+              </p>
+            </div>
+            <ChevronRight
+              className="size-4 text-stage-foreground/85 shrink-0"
+              aria-hidden="true"
+            />
           </div>
-          <ChevronRight
-            className="size-4 text-muted-foreground shrink-0"
-            aria-hidden="true"
-          />
         </button>
       )}
 
@@ -680,7 +702,7 @@ export default function TrainingBlockCard({
                 minus sign, and "never a guilt trip" is one of this surface's
                 locked constraints. */}
             {review.anchors.some((a) => a.endE1rm) && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <SectionLabel>Main lifts</SectionLabel>
                 {review.anchors
                   .filter((a) => a.endE1rm)

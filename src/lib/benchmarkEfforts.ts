@@ -13,7 +13,8 @@
  * What a run was is read from the run as it was saved:
  * - `activityType` is what was run. A planned session switched to another
  *   type at the start keeps the plan's template id (`savedRuns.ts`), so the
- *   template can't say; the type can.
+ *   template can't say; the type can. A time trial is read as one only when
+ *   it was run as one, its type.
  * - A race is a run started as one: the plan's race, or "Race" in the run
  *   chooser ("Race effort"), which is how a time trial or a parkrun is
  *   recorded (the app has no time-trial session). It is read whole, on its
@@ -34,15 +35,27 @@
  * - A run started on a hot or extreme day (`hotDay`, the run screen's
  *   `RunConfig.hotDay`, saved with the run's config) is still an effort,
  *   marked as one run in the heat: it may raise a benchmark and never
- *   lowers one (Run27 (14), `heatHoldsBenchmark`).
+ *   lowers one (Run27 (14), `heatHoldsBenchmark`). A time trial among them
+ *   that kept its weather (`startWeather`) carries the slowdown the heat
+ *   model predicts for it, which first paces take off (Eng3 call 4,
+ *   `firstPacesEfforts`).
+ * - So is a run in the first two weeks of running after a break of 7 to 20
+ *   days (Eng3 call 5, `backFromBreak`), read from the runs handed in: the
+ *   runner was not yet back. A break before the first of them is not seen.
  *
  * The benchmark the app derives (`useRunFitnessAutoDerive`), Pace Insight
  * (`usePaceInsight`) and the simulator all read efforts here, so they can't
  * drift apart.
  */
+import { startWeatherSlowdown, type RunStartWeather } from "./heatAdjustment";
+import {
+  breakReturnWeekKeys,
+  inFirstWeeksBack,
+} from "@/features/program/layoffDetection";
+import { localDateString, localWeekKey, parseLocalDate } from "./dateHelpers";
 import type { BenchmarkEffort } from "./runPaces";
 import { raceSeconds } from "./runElapsed";
-import { isPaceEligible } from "./runStatsEligibility";
+import { isPaceEligible, isVolumeEligible } from "./runStatsEligibility";
 import { isTimeTrialTemplateId, RUN_TEMPLATES } from "./workoutTemplates";
 
 /** The shortest race read as a benchmark, metres: the 2 km floor the derive
@@ -59,6 +72,10 @@ const MIN_TEMPO_WORK_SECONDS = 600;
  *  seconds (Run24 (4)): the plan's shortest session, 8 x 400 m, at about
  *  90 seconds a repeat. A Tropos heuristic, as the tempo's is. */
 const MIN_INTERVAL_WORK_SECONDS = 720;
+
+/** Elevation gain per kilometre (m/km) above which a benchmark effort is
+ *  marked hilly, so a steep climb never lowers a runner's VDOT. */
+export const HILLY_BENCHMARK_GAIN_PER_KM = 15;
 
 /** What a saved run says about itself that decides whether it was an
  *  effort. A `SavedRun` carries all of it. */
@@ -84,34 +101,61 @@ export interface EffortRun {
   templateId?: string;
   /** Run27 (14): started on a hot or extreme day (`RunConfig.hotDay`). */
   hotDay?: boolean;
+  /** Eng3 call 4: the temperature and dew point it started in
+   *  (`RunConfig.startWeather`), when they were read. */
+  startWeather?: RunStartWeather;
+  /** Total elevation gain in metres; steep climbs (>= 15 m/km) hold VDOT. */
+  elevationGain?: number;
   /** The run was saved as the goal race (it keeps its `racePrediction`).
    *  Its time is its elapsed time (Run28 call 4). */
   goalRace?: boolean;
   /** Seconds from the clock's start to the finish (`runElapsed.ts`), for a
    *  run saved with both stamps. */
   elapsedSeconds?: number;
+  /** The local "YYYY-MM-DD" the run belongs to (`SavedRun.day`); its
+   *  completion's day when absent. */
+  day?: string;
 }
 
 /** The effort a run was, or null when it was none. */
 export function benchmarkEffortOf(run: EffortRun): BenchmarkEffort | null {
   if (!isPaceEligible(run)) return null;
+  const hillyRun =
+    typeof run.elevationGain === "number" &&
+    Number.isFinite(run.elevationGain) &&
+    run.distance > 0 &&
+    run.elevationGain / (run.distance / 1000) >= HILLY_BENCHMARK_GAIN_PER_KM;
   const source = {
     ...(run.id ? { id: run.id } : {}),
     ...(run.completedAt ? { completedAt: run.completedAt } : {}),
     ...(run.hotDay === true ? { hotDay: true } : {}),
+    ...(hillyRun ? { hillyRun: true } : {}),
   };
   // Run24 (4), deep dive D4: the plan's time trial, read by its one work
   // segment as a race over that distance; the warm-up and cool-down around
-  // it are not the effort.
-  if (isTimeTrialTemplateId(run.templateId)) {
+  // it are not the effort. Only run as the trial, its type: a trial day
+  // switched to another type at the start keeps the trial's template id,
+  // and an easy 5 km read as an all-out one (engine audit, 1 December 2026,
+  // H12).
+  if (
+    isTimeTrialTemplateId(run.templateId) &&
+    run.activityType === timeTrialTypeOf(run.templateId)
+  ) {
     const work = run.workPortion;
     if (!work || !(work.meters >= MIN_RACE_METERS) || !(work.seconds > 0))
       return null;
+    // Eng3 call 4: a hot trial that kept its weather says how much the heat
+    // model expects it slowed.
+    const heatSlowdown =
+      run.hotDay === true && run.startWeather
+        ? startWeatherSlowdown(run.startWeather)
+        : null;
     return {
       kind: "race",
       distanceM: work.meters,
       timeS: work.seconds,
       ...source,
+      ...(heatSlowdown ? { heatSlowdown } : {}),
     };
   }
   if (run.activityType === "race") {
@@ -168,14 +212,44 @@ export function benchmarkEffortOf(run: EffortRun): BenchmarkEffort | null {
   return null;
 }
 
-/** The efforts among `runs`, in their order. */
+/** The type a time trial is run as: its template's (intervals). */
+function timeTrialTypeOf(templateId: string | undefined): string | undefined {
+  return RUN_TEMPLATES.find((t) => t.id === templateId)?.type;
+}
+
+/** The local day a run belongs to, or null when it says none. */
+function runDay(run: EffortRun): string | null {
+  if (run.day) return run.day;
+  return run.completedAt instanceof Date &&
+    Number.isFinite(run.completedAt.getTime())
+    ? localDateString(run.completedAt)
+    : null;
+}
+
+/** The efforts among `runs`, in their order. One run in the first two
+ *  weeks back from a break among them is marked so (Eng3 call 5). */
 export function benchmarkEfforts(
   runs: readonly EffortRun[]
 ): BenchmarkEffort[] {
+  const days = runs
+    .filter(isVolumeEligible)
+    .map(runDay)
+    .filter((day): day is string => day !== null);
+  const latest = days.reduce<string | null>(
+    (max, day) => (max === null || day > max ? day : max),
+    null
+  );
+  const backWeeks = latest ? breakReturnWeekKeys(days, latest) : [];
   const efforts: BenchmarkEffort[] = [];
   for (const run of runs) {
     const effort = benchmarkEffortOf(run);
-    if (effort) efforts.push(effort);
+    if (!effort) continue;
+    const day = runDay(run);
+    efforts.push(
+      day && inFirstWeeksBack(backWeeks, localWeekKey(parseLocalDate(day)))
+        ? { ...effort, backFromBreak: true }
+        : effort
+    );
   }
   return efforts;
 }

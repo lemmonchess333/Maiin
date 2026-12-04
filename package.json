@@ -29,7 +29,7 @@
     "test:e2e:journeys": "playwright test --project=journeys --workers=1",
     "test:design-qa": "playwright test --project=auth-emulator e2e/design-qa",
     "score:screens": "TROPOS_SCORE=1 playwright test --project=auth-emulator e2e/design-qa/screenScore.capture.spec.ts --trace off",
-    "test:rules": "firebase emulators:exec --only firestore 'vitest run firestore.rules.test.ts firestore.spaces.rules.test.ts firestore.profile.rules.test.ts firestore.goalSpaces.rules.test.ts firestore.partnerBonds.rules.test.ts firestore.ownerSubcollections.rules.test.ts firestore.restriction.rules.test.ts firestore.followRequests.rules.test.ts firestore.friendsBoard.rules.test.ts firestore.followCounts.rules.test.ts firestore.leagues.rules.test.ts firestore.pulse.rules.test.ts firestore.segments.rules.test.ts firestore.blocks.rules.test.ts firestore.sharedCards.rules.test.ts firestore.collectionGroup.test.ts'",
+    "test:rules": "firebase emulators:exec --only firestore 'vitest run firestore.rules.test.ts firestore.spaces.rules.test.ts firestore.profile.rules.test.ts firestore.goalSpaces.rules.test.ts firestore.partnerBonds.rules.test.ts firestore.ownerSubcollections.rules.test.ts firestore.restriction.rules.test.ts firestore.followRequests.rules.test.ts firestore.friendsBoard.rules.test.ts firestore.followCounts.rules.test.ts firestore.leagues.rules.test.ts firestore.pulse.rules.test.ts firestore.segments.rules.test.ts firestore.liftBoards.rules.test.ts firestore.blocks.rules.test.ts firestore.sharedCards.rules.test.ts firestore.collectionGroup.test.ts'",
     "test:rules:storage": "firebase emulators:exec --only firestore,storage --project demo-tropos 'vitest run storage.rules.test.ts'",
     "secrets:check": "node scripts/check-required-secrets.mjs",
     "env:check:web": "node scripts/check-web-env.mjs",
@@ -77,7 +77,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@floating-ui/react": "^0.27.19",
     "@fontsource-variable/archivo": "^5.2.8",
-    "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
+    "@fontsource/barlow": "^5.3.0",
     "@revenuecat/purchases-capacitor": "^13.1.7",
     "@zxing/browser": "^0.1.5",
     "canvas-confetti": "^1.9.4",
@@ -145,6 +145,7 @@
       "@grpc/grpc-js": "1.14.5"
     },
     "find-yarn-workspace-root": "$find-yarn-workspace-root",
+    "tar": "^8.0.5",
     "uuid": "^11.1.1"
   }
 }

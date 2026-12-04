@@ -31,6 +31,7 @@ import { Button, type ButtonVariant } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { HeroLineRow } from "@/components/home/SessionHero";
 import type { HeroLine } from "@/lib/homeHero";
+import type { CoverPhoto } from "@/lib/planPhotos";
 
 interface SessionCommandCardProps {
   /** Temporal status label — "Up next", "Due today", "Tomorrow", "Pending". */
@@ -57,17 +58,12 @@ interface SessionCommandCardProps {
   primaryActionVariant?: ButtonVariant;
   onManage?: () => void;
   /** A picture of the session, drawn at the right of the title in place
-   *  of the sport icon tile. Lift passes its main lift's drawing (the
-   *  muscles the day works when no lift is drawn), run its runner.
-   *  Hidden from screen readers like the tile, since the title names the
-   *  day: the muscle figure's own label speaks of muscles trained, which
-   *  a day not yet done has not been. */
+   *  of the sport icon tile (or beside the prescription line under the
+   *  photo cover when `coverPhoto` is supplied). */
   figure?: ReactNode;
   /** Makes the picture a button that opens a guide to the session, as a
    *  lift row's drawing opens its form pictures; it is then named for
-   *  screen readers by `figureLabel`. Where the picture gives way, the
-   *  label is shown in words under the meta, so the guide stays in reach
-   *  at the largest text. Run passes the running form guide. */
+   *  screen readers by `figureLabel`. */
   onFigurePress?: () => void;
   figureLabel?: string;
   /** Drawn in the primary action's place: the day card carries the In
@@ -77,9 +73,12 @@ interface SessionCommandCardProps {
   compact?: boolean;
   /** Home's numbers line for the same session (`liftHeroLine`,
    *  `runHeroLine`): the lead lift's weight and reps against last time,
-   *  or a first session's step. Drawn as Home's hero draws it, under the
-   *  title and picture. */
+   *  or a first session's step. */
   line?: HeroLine | null;
+  /** Editorial plan/focus photograph across the card's top band; when set
+   *  on a full-size card, the anatomical `figure` steps down into the
+   *  prescription row right below it. */
+  coverPhoto?: CoverPhoto | null;
 }
 
 export default function SessionCommandCard({
@@ -99,6 +98,7 @@ export default function SessionCommandCard({
   action,
   compact = false,
   line,
+  coverPhoto = null,
 }: SessionCommandCardProps) {
   const isRun = sport === "run";
   const Icon = isRun ? Footprints : Dumbbell;
@@ -106,21 +106,146 @@ export default function SessionCommandCard({
   const surfaceClass = isRun ? "bg-running/12" : "bg-lifting/12";
   const tileClass = isRun ? "bg-running/12" : "bg-lifting/12";
   const accentText = isRun ? "text-running-strong" : "text-lifting-strong";
+  const hasPhotoCover = Boolean(coverPhoto && !compact);
+
+  const actionButton =
+    action ??
+    (primaryActionLabel && onPrimaryAction && (
+      <Button
+        /* The screen's one full-width filled button is neutral, as
+           Home's Start is (DS4, DESIGN_GUIDE §14i, §14m rule 12):
+           the sport keeps its colour on the card's wash, its eyebrow
+           and its picture, not on the button. */
+        variant={primaryActionVariant ?? "neutral"}
+        /* Home's height, 44: about 45 pt is the reference (§14m
+           rule 21), and Train's 52 was the one Start that differed. */
+        size="md"
+        className="text-base"
+        fullWidth
+        leftIcon={
+          primaryActionIcon ?? <Play className="size-4" fill="currentColor" />
+        }
+        onClick={onPrimaryAction}
+      >
+        {primaryActionLabel}
+      </Button>
+    ));
 
   return (
     <section
-      aria-label={`${eyebrow} — ${title}`}
+      aria-label={`${eyebrow}: ${title}`}
       className={cn(
-        "relative overflow-hidden rounded-xl card-shadow",
-        surfaceClass
+        "relative overflow-hidden card-shadow",
+        hasPhotoCover ? "rounded-2xl bg-card" : cn("rounded-xl", surfaceClass)
       )}
     >
-      <div
-        className={cn(
-          "@container relative",
-          compact ? "space-y-3 p-3" : "space-y-3 p-4"
-        )}
-      >
+      {hasPhotoCover && coverPhoto ? (
+        <>
+          <div className="@container relative isolate flex min-h-[152px] flex-col justify-end px-4 pb-3.5 pt-10 text-stage-foreground">
+            <img
+              src={coverPhoto.src}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 -z-10 size-full object-cover"
+              style={{ objectPosition: coverPhoto.focus ?? "center" }}
+            />
+            <span aria-hidden="true" className="photo-hero-scrim -z-10" />
+            {onManage && (
+              <IconButton
+                aria-label="Manage session"
+                variant="ghost"
+                size="sm"
+                icon={<MoreHorizontal />}
+                onClick={onManage}
+                className="absolute right-2 top-2 text-stage-foreground hover:bg-white/15"
+              />
+            )}
+            <div className="min-w-0 pr-8">
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-stage-foreground/90">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2 rounded-full",
+                    isRun ? "bg-running" : "bg-lifting"
+                  )}
+                />
+                {eyebrow}
+              </p>
+              <h3 className="mt-1 font-extrabold tracking-tight text-stage-foreground text-balance text-hero leading-[1.05]">
+                {title}
+              </h3>
+              {description && (
+                <p className="mt-1.5 text-sm font-medium text-stage-foreground/90">
+                  <InlineNumerals>{description}</InlineNumerals>
+                </p>
+              )}
+              {meta.length > 0 && (
+                <div className="mt-1.5">
+                  <MetaLine
+                    items={meta}
+                    className="font-medium text-foreground text-stage-foreground/85"
+                  />
+                </div>
+              )}
+              {figure && onFigurePress && figureLabel && (
+                <Button
+                  variant="ghost"
+                  className="mt-1 -ml-4 hidden @max-[14em]:inline-flex text-stage-foreground hover:bg-white/10"
+                  onClick={onFigurePress}
+                >
+                  {figureLabel}
+                </Button>
+              )}
+            </div>
+          </div>
+          {(figure || line || actionButton) && (
+            <div className="@container space-y-3 p-4">
+              {(figure || line) && (
+                <div className="flex items-center gap-3">
+                  {figure && onFigurePress ? (
+                    <Button
+                      variant="ghost"
+                      className="h-auto shrink-0 rounded-xl bg-muted/60 p-1.5 @max-[14em]:hidden"
+                      aria-label={figureLabel}
+                      onClick={onFigurePress}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="flex size-14 items-center justify-center overflow-hidden [&_img]:max-h-14 [&_img]:w-auto [&_svg]:max-h-14"
+                      >
+                        {figure}
+                      </span>
+                    </Button>
+                  ) : figure ? (
+                    <div
+                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 p-1.5 @max-[14em]:hidden [&_img]:max-h-14 [&_img]:w-auto [&_svg]:max-h-14"
+                      aria-hidden="true"
+                    >
+                      {figure}
+                    </div>
+                  ) : null}
+                  {line && (
+                    <HeroLineRow
+                      line={line}
+                      sport={sport}
+                      className="min-w-0 flex-1"
+                    />
+                  )}
+                </div>
+              )}
+              {actionButton}
+            </div>
+          )}
+        </>
+      ) : (
+        <div
+          className={cn(
+            "@container relative",
+            compact ? "space-y-3 p-3" : "space-y-3 p-4"
+          )}
+        >
         {/* The picture gives its room to the title under 14em of card
             (larger text on the phone), where beside it "Lat focus" ran
             past the card. */}
@@ -213,30 +338,9 @@ export default function SessionCommandCard({
 
         {line && <HeroLineRow line={line} sport={sport} onWash />}
 
-        {action ??
-          (primaryActionLabel && onPrimaryAction && (
-            <Button
-              /* The screen's one full-width filled button is neutral, as
-                 Home's Start is (DS4, DESIGN_GUIDE §14i, §14m rule 12):
-                 the sport keeps its colour on the card's wash, its eyebrow
-                 and its picture, not on the button. */
-              variant={primaryActionVariant ?? "neutral"}
-              /* Home's height, 44: about 45 pt is the reference (§14m
-                 rule 21), and Train's 52 was the one Start that differed. */
-              size="md"
-              className="text-base"
-              fullWidth
-              leftIcon={
-                primaryActionIcon ?? (
-                  <Play className="size-4" fill="currentColor" />
-                )
-              }
-              onClick={onPrimaryAction}
-            >
-              {primaryActionLabel}
-            </Button>
-          ))}
-      </div>
+        {actionButton}
+        </div>
+      )}
     </section>
   );
 }

@@ -45,8 +45,10 @@
  *     options and wrapping; Space/Enter commit the focused option
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import type { ReactNode, Ref } from "react";
+import { m } from "framer-motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string | number> {
@@ -94,11 +96,18 @@ export interface SegmentedControlProps<T extends string | number> {
 // out, so the press would snap. The default list eases it with the
 // colours, at DESIGN_GUIDE §8's 150ms curve.
 const OPTION_BASE = [
-  "min-h-[44px] rounded-lg text-sm font-semibold",
+  "relative min-h-[44px] rounded-lg text-sm font-semibold",
   "active:scale-[0.97] motion-safe:transition",
   "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
+
+const THUMB_SPRING = {
+  type: "spring" as const,
+  stiffness: 480,
+  damping: 36,
+  mass: 0.7,
+};
 
 function SegmentedControl<T extends string | number>({
   options,
@@ -115,6 +124,8 @@ function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const slim = size === "sm" && emphasis === "track" && layout === "fill";
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const thumbId = useId();
+  const reducedMotion = useReducedMotion();
 
   const isOptionEnabled = (i: number) => !disabled && !options[i]?.disabled;
   const enabled = options.map((_, i) => i).filter(isOptionEnabled);
@@ -168,6 +179,13 @@ function SegmentedControl<T extends string | number>({
     }
   }
 
+  const MotionSpan = m?.span;
+  const animateSlide =
+    Boolean(MotionSpan) &&
+    !reducedMotion &&
+    emphasis === "track" &&
+    layout !== "wrap";
+
   return (
     <div
       ref={ref}
@@ -188,7 +206,7 @@ function SegmentedControl<T extends string | number>({
                    the 10pt pill 2px inside it is concentric. */
                 "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-[12px] before:bg-muted before:content-['']"
               : cn(
-                  "gap-1 p-1 rounded-xl bg-muted",
+                  "relative isolate gap-1 p-1 rounded-xl bg-muted",
                   layout === "fill-wrap" && "flex-wrap"
                 ),
         className
@@ -235,12 +253,13 @@ function SegmentedControl<T extends string | number>({
                     "text-foreground shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
                   : "text-muted-foreground hover:text-foreground"
                 : slim
-                  ? "text-muted-foreground aria-checked:text-white"
+                  ? selected
+                    ? "text-segment-selected-foreground"
+                    : "text-muted-foreground"
                   : selected
                     ? cn(
-                        // The fill is the selected state: 3:1 or more
-                        // against the track, white 4.5:1 or more on it.
-                        "text-white bg-segment-selected"
+                        "text-segment-selected-foreground",
+                        !animateSlide && "bg-segment-selected"
                       )
                     : // Unselected: transparent on the shared track (fill), or
                       // an individual muted pill when wrapped (no track behind).
@@ -254,12 +273,45 @@ function SegmentedControl<T extends string | number>({
                  md track. Equal parts end a label in "…" as there. */
               <span
                 className={cn(
-                  "flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-2",
-                  selected && "bg-segment-selected"
+                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-2",
+                  selected && !animateSlide && "bg-segment-selected"
                 )}
               >
-                {opt.label}
+                {selected && animateSlide && MotionSpan && (
+                  <MotionSpan
+                    layoutId={`seg-thumb-${thumbId}`}
+                    transition={THUMB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
+                  />
+                )}
+                {animateSlide ? (
+                  <span className="relative z-10 flex w-full min-w-0 items-center justify-center truncate">
+                    {opt.label}
+                  </span>
+                ) : (
+                  opt.label
+                )}
               </span>
+            ) : animateSlide && MotionSpan ? (
+              <>
+                {selected && (
+                  <MotionSpan
+                    layoutId={`seg-thumb-${thumbId}`}
+                    transition={THUMB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 z-0 rounded-lg bg-segment-selected"
+                  />
+                )}
+                <span
+                  className={cn(
+                    "relative z-10",
+                    layout === "fill" && "block min-w-0 max-w-full truncate"
+                  )}
+                >
+                  {opt.label}
+                </span>
+              </>
             ) : (
               opt.label
             )}

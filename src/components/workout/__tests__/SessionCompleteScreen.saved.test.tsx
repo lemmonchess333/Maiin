@@ -12,6 +12,11 @@ import type { ProgramExercise } from "@/features/program/programTypes";
 import type { SetPR } from "@/lib/prTracking";
 import { LiftUnitContext } from "@/hooks/useLiftUnit";
 import type { ReactNode } from "react";
+import type { SessionWeekRead } from "@/hooks/useSessionWeek";
+import type { UserProfile } from "@/lib/auth";
+import { sessionWeek } from "@/lib/sessionWeek";
+import { liftSessionDay } from "@/lib/liftCompletion";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 
 const motionPref = vi.hoisted(() => ({ reduce: true }));
 vi.mock("@/hooks/useReducedMotion", () => ({
@@ -24,7 +29,6 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "u1" },
   }),
 }));
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
@@ -86,6 +90,28 @@ vi.mock("@/components/social/CircleShareSheet", () => ({
   default: ({ uid }: { uid: string }) => (
     <div data-testid="circle-sheet">{uid}</div>
   ),
+}));
+
+/* The league line reads its own group (its tests are the league's); here
+   it only has to be told where the finish is. */
+vi.mock("@/features/league/LeagueRiseLine", () => ({
+  default: ({ stage }: { stage: string }) => (
+    <span data-testid="league-line" data-stage={stage} />
+  ),
+}));
+
+/* The week the lift was done in (`useSessionWeek`), read once saved. A
+   read that failed is the screen as it was before the week moved onto it,
+   so the tests written then hold it; the week's own tests set it ready. */
+const weekRead = vi.hoisted(() => ({
+  current: { status: "failed" } as SessionWeekRead,
+  days: [] as (string | null)[],
+}));
+vi.mock("@/hooks/useSessionWeek", () => ({
+  useSessionWeek: (day: string | null) => {
+    weekRead.days.push(day);
+    return day ? weekRead.current : { status: "loading" };
+  },
 }));
 
 const confetti = vi.hoisted(() => Object.assign(vi.fn(), { reset: vi.fn() }));
@@ -174,6 +200,42 @@ it("uses the same kettlebell unit in a first-logged record", () => {
   );
 });
 
+/* Lift4 (3): "No 'Next time' list". The plan's next weights show on the
+   next session, where they are set; a second copy of the rule on the
+   finish screen said 62.5 kg where the plan set 61.25 kg, and 67.5 kg
+   after 65, 60, 60 × 8 where the plan set 62.5 kg. */
+it("lists no next-session weights on a saved plan session", () => {
+  const squat = {
+    ...bench,
+    name: "Back Squat",
+    exerciseId: "back-squat",
+    instanceId: "i-squat",
+    weight: 60,
+  } as unknown as ProgramExercise;
+  render(
+    <SessionCompleteScreen
+      {...screenProps({
+        saved: true,
+        planWeek: true,
+        exercises: [squat],
+        setLogs: [
+          [
+            { reps: 8, weight: 65, completed: true, type: "working" },
+            { reps: 8, weight: 60, completed: true, type: "working" },
+            { reps: 8, weight: 60, completed: true, type: "working" },
+          ],
+        ],
+        prResults: new Map(),
+      })}
+    />
+  );
+  expect(screen.getByText("Session details")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Next session" })
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/next time/i)).not.toBeInTheDocument();
+});
+
 function screenProps(
   props: Partial<Parameters<typeof SessionCompleteScreen>[0]> = {}
 ) {
@@ -203,6 +265,8 @@ const follows = (earlier: Node, later: Node) =>
   0;
 
 beforeEach(() => {
+  weekRead.current = { status: "failed" };
+  weekRead.days = [];
   kudos.fails = false;
   motionPref.reduce = true;
   streaks.newBadge = { id: "first-pr", name: "First PR" };
@@ -332,7 +396,7 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
     expect(screen.queryByRole("heading", { name: /saved/i })).toBeNull();
   });
 
-  it("makes a new best the reward: its lift in a gold light, and the sentence", () => {
+  it("makes a new best the reward: its lift on the flat page, and the sentence in gold", () => {
     render(
       <SessionCompleteScreen
         {...screenProps({
@@ -344,10 +408,12 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
       />
     );
     expect(register()).toBe("reward");
-    expect(document.querySelector("[data-finish-glow]")).toHaveAttribute(
-      "data-finish-glow",
-      "achievement"
-    );
+    // No light behind the object (DESIGN_GUIDE §14o): the gold is the
+    // line's figure.
+    expect(
+      document.querySelector("[data-finish-object]")!.firstElementChild
+    ).not.toHaveAttribute("aria-hidden");
+    expect(document.body.innerHTML).not.toMatch(/finish-glow|radial-gradient/);
     expect(line()).toHaveTextContent(
       "You benched 80 kg × 8, a new best by 2.5 kg."
     );
@@ -489,7 +555,8 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
       <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
     );
     expect(register()).toBe("summary");
-    expect(document.querySelector("[data-finish-glow]")).toBeNull();
+    expect(document.body.innerHTML).not.toMatch(/finish-glow|radial-gradient/);
+    expect(line()!.querySelector("[class*='-strong']")).toBeNull();
     expect(line()).toHaveTextContent("Next: Legs · Squat focus");
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(confetti).not.toHaveBeenCalled();
@@ -568,13 +635,11 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
         })}
       />
     );
-    expect(document.querySelector("[data-finish-glow]")).toHaveAttribute(
-      "data-finish-glow",
-      "lifting"
-    );
+    expect(document.body.innerHTML).not.toMatch(/finish-glow|radial-gradient/);
     expect(line()).toHaveTextContent(
       "You’ve trained 7 days in a row. 14 is next."
     );
+    expect(line()!.querySelector(".text-lifting-strong")).not.toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(confetti).not.toHaveBeenCalled();
   });
@@ -722,5 +787,151 @@ describe("SessionCompleteScreen — what a finished run gets (App1 Q30)", () => 
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() => expect(shareCard.data).not.toBeNull());
     expect(screen.queryByText("Share to circle")).toBeNull();
+  });
+});
+
+describe("the league line (Run30 call 2)", () => {
+  const stage = () =>
+    screen.getByTestId("league-line").getAttribute("data-stage");
+
+  it("is before the save on the review, so it reads the group first", () => {
+    render(<SessionCompleteScreen {...screenProps()} />);
+    expect(stage()).toBe("before");
+  });
+
+  it("is saving while saving, after a failed save and while queued", () => {
+    const { rerender } = render(
+      <SessionCompleteScreen {...screenProps({ completing: true })} />
+    );
+    expect(stage()).toBe("saving");
+    rerender(
+      <SessionCompleteScreen
+        {...screenProps({ saveStatus: "needs-attention" })}
+      />
+    );
+    expect(stage()).toBe("saving");
+    rerender(
+      <SessionCompleteScreen
+        {...screenProps({ saved: true, saveStatus: "queued" })}
+      />
+    );
+    expect(stage()).toBe("saving");
+  });
+
+  it("is on the server once the save has synced", () => {
+    render(
+      <SessionCompleteScreen
+        {...screenProps({
+          saved: true,
+          saveStatus: "synced",
+          savedWorkoutId: "w1",
+        })}
+      />
+    );
+    expect(stage()).toBe("onServer");
+  });
+});
+
+/* The week on the first screen (owner, 29 November 2026): Home's seven
+   segments under the figure and line, with what comes next as their
+   caption, in "Next: …"'s place on a routine session and under the
+   reward's line on a reward. "Your week so far" no longer repeats it. */
+describe("SessionCompleteScreen — the week on the first screen", () => {
+  /** The week holding the session, its lift saved today. */
+  function ready(): SessionWeekRead {
+    const today = liftSessionDay(undefined);
+    return {
+      status: "ready",
+      week: sessionWeek({
+        weekKey: localWeekKey(parseLocalDate(today)),
+        today,
+        profile: { uid: "u1" } as UserProfile,
+        programState: null,
+        workouts: [{ id: "w1", date: today }],
+        runs: [],
+      }),
+    };
+  }
+  const line = () => document.querySelector("[data-finish-line]");
+  const week = () => document.querySelector("[data-finish-week]");
+  const firstScreen = () =>
+    document.querySelector("[data-finish-register]") as HTMLElement;
+
+  it("reads the week only once saved, for the day the lift started", () => {
+    weekRead.current = ready();
+    const started = new Date();
+    started.setHours(0, 5, 0, 0);
+    const view = render(
+      <SessionCompleteScreen
+        {...screenProps({ startedAt: started.getTime() })}
+      />
+    );
+    expect(weekRead.days.every((d) => d === null)).toBe(true);
+    expect(week()).toBeNull();
+    view.rerender(
+      <SessionCompleteScreen
+        {...screenProps({ saved: true, startedAt: started.getTime() })}
+      />
+    );
+    expect(weekRead.days.at(-1)).toBe(liftSessionDay(started.getTime()));
+  });
+
+  it("puts the week where the next session's line was, and the line under it", () => {
+    weekRead.current = ready();
+    render(
+      <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
+    );
+    expect(firstScreen()).toHaveAttribute("data-finish-register", "summary");
+    expect(line()).toBeNull();
+    expect(firstScreen()).toContainElement(week() as HTMLElement);
+    expect(week()).toHaveAttribute("data-finish-week", "ready");
+    const next = screen.getByText("Next: Legs · Squat focus");
+    expect(week()).toContainElement(next);
+    expect(screen.getAllByText("Next: Legs · Squat focus")).toHaveLength(1);
+    expect(
+      screen.getByRole("list", { name: "This week so far" })
+    ).toHaveTextContent(/Lifts\s*1\s*of\s*3/);
+    expect(screen.queryByText("Your week so far")).toBeNull();
+  });
+
+  it("keeps a reward's line above the week, and says what comes next once", () => {
+    weekRead.current = ready();
+    render(
+      <SessionCompleteScreen
+        {...screenProps({
+          saved: true,
+          moments: [
+            { kind: "pr", exercise: "Bench Press", weightKg: 80, reps: 8 },
+          ],
+        })}
+      />
+    );
+    expect(firstScreen()).toHaveAttribute("data-finish-register", "reward");
+    expect(line()).toHaveTextContent("You benched 80 kg × 8");
+    expect(follows(line()!, week()!)).toBe(true);
+    expect(firstScreen()).toContainElement(week() as HTMLElement);
+    expect(week()).toContainElement(
+      screen.getByText("Next: Legs · Squat focus")
+    );
+    expect(screen.getAllByText("Next: Legs · Squat focus")).toHaveLength(1);
+  });
+
+  it("holds the week's place while it is read, with nothing said twice", () => {
+    weekRead.current = { status: "loading" };
+    render(
+      <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
+    );
+    expect(week()).toHaveAttribute("data-finish-week", "loading");
+    expect(line()).toBeNull();
+    expect(screen.getAllByText("Next: Legs · Squat focus")).toHaveLength(1);
+  });
+
+  it("says what comes next in the line when the week cannot be read", () => {
+    weekRead.current = { status: "failed" };
+    render(
+      <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
+    );
+    expect(week()).toBeNull();
+    expect(line()).toHaveTextContent("Next: Legs · Squat focus");
   });
 });

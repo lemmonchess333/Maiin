@@ -123,13 +123,37 @@ describe("CompactRestTimer", () => {
     ).not.toHaveTextContent("Next");
   });
 
-  it("adds fifteen seconds and ends the rest", () => {
+  it("adds or removes fifteen seconds and ends the rest", () => {
     const { onExtend, onStop } = row(10, 90);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove 15 seconds of rest" })
+    );
+    expect(onExtend).toHaveBeenCalledWith(-15);
     fireEvent.click(
       screen.getByRole("button", { name: "Add 15 seconds of rest" })
     );
     expect(onExtend).toHaveBeenCalledWith(15);
     fireEvent.click(screen.getByRole("button", { name: "End rest" }));
     expect(onStop).toHaveBeenCalled();
+  });
+
+  it("hides the remove-15-seconds button once the rest is done", () => {
+    row(90, 90);
+    expect(
+      screen.queryByRole("button", { name: "Remove 15 seconds of rest" })
+    ).toBeNull();
+  });
+
+  it("toggles quick rest presets when tapping the countdown and jumps in one tap", () => {
+    const { onExtend } = row(10, 90); // 80 s left
+    const trigger = screen.getByRole("button", {
+      name: /Rest time remaining 1:20/i,
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "3:00" }));
+    expect(onExtend).toHaveBeenCalledWith(100); // 180 - 80
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 });

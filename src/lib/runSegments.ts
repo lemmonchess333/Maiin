@@ -166,6 +166,11 @@ export interface SessionSegment {
    *  fitness-derived band (#18's band-first rule applies to template
    *  paces that a benchmark supersedes, not to a user-declared goal). */
   pacePinned?: boolean;
+  /** Run24 (4): the step is run with no pace on it, neither a target nor
+   *  the band: a time trial's distance, where the run is how the pace is
+   *  found. Its own flag rather than `pacePinned`, which promises a
+   *  `paceTarget` and which a hot day's effort-only swap strips. */
+  noPace?: boolean;
 }
 
 export interface IntervalShape {
@@ -260,7 +265,8 @@ export function stepEyebrow(seg: SessionSegment): string {
  * segment declares its bare effort (#18's band-first rule), else the built
  * label. A `pacePinned` segment keeps its built label: its pace IS the
  * prescription (the runner's own goal pace), not a template default the
- * fitness band should supersede.
+ * fitness band should supersede. A `noPace` one, a time trial, has no pace
+ * to show (Run24 (4)).
  */
 export function stepHeadline(
   seg: SessionSegment,
@@ -271,6 +277,7 @@ export function stepHeadline(
     band &&
     seg.effort &&
     !seg.pacePinned &&
+    !seg.noPace &&
     (seg.type === "hard" || seg.type === "moderate")
   ) {
     return `${seg.effort} at ${paceBandLabel(band, unit)}`;
@@ -556,9 +563,9 @@ export function segmentsFromTempo(
         : `${min(seconds)} min tempo${pace}`,
       instruction: atGoal
         ? opts?.marathonBand
-          ? "Marathon pace — hold the rhythm"
-          : "Your goal race pace — hold the rhythm"
-        : "Comfortably hard — hold the rhythm",
+          ? "Marathon pace. Hold the rhythm"
+          : "Your goal race pace. Hold the rhythm"
+        : "Comfortably hard. Hold the rhythm",
       target: { kind: "duration", seconds },
       ...(paceTarget ? { paceTarget } : {}),
       ...(atGoal ? { pacePinned: true } : {}),
@@ -579,8 +586,8 @@ export function segmentsFromTempo(
             ? "Marathon pace. Settle into your race rhythm."
             : "Goal race pace. Settle into your race rhythm."
         : shape.workSecs.length > 1
-          ? `Tempo block ${i + 1} of ${shape.workSecs.length}. Comfortably hard — settle into the rhythm.`
-          : "Tempo. Comfortably hard — settle into the rhythm.",
+          ? `Tempo block ${i + 1} of ${shape.workSecs.length}. Comfortably hard. Settle into the rhythm.`
+          : "Tempo. Comfortably hard. Settle into the rhythm.",
     });
   });
   out.push({
@@ -598,7 +605,9 @@ export function segmentsFromTempo(
  * Run24 (4), deep dive D4: a time trial, the plan's benchmark session. An
  * easy warm-up, the distance as one hard segment with no pace on it (the
  * run is how the pace is found), and an easy cool-down. Its one work
- * segment is the run's work portion, which is read as a race.
+ * segment is the run's work portion, which is read as a race. The trial
+ * says it carries no pace (`noPace`) and has no bare `effort` for the band
+ * to follow, so neither the Run screen nor the Watch adds one (audit H7).
  */
 export function segmentsFromTimeTrial(
   shape: { distanceKm: number; warmupSec: number; cooldownSec: number },
@@ -620,7 +629,7 @@ export function segmentsFromTimeTrial(
       instruction: "As hard as you can hold evenly to the end",
       eyebrow: "TIME TRIAL",
       target: { kind: "distance", meters: shape.distanceKm * 1000 },
-      effort: `${km} time trial`,
+      noPace: true,
       cue: `${km} time trial. Start a little slower than feels right, then hold it to the end.`,
     },
     {
@@ -672,7 +681,7 @@ export function segmentsFromEasyWithStrides(
       label: `Easy ${min(easySec)} min`,
       instruction: "Conversational pace",
       target: { kind: "duration", seconds: easySec },
-      cue: "Easy running. Conversational pace — strides at the end.",
+      cue: "Easy running. Conversational pace, with strides at the end.",
       eyebrow: EFFORT_EYEBROW.easy,
     },
   ];
@@ -680,7 +689,7 @@ export function segmentsFromEasyWithStrides(
     out.push({
       type: "hard",
       label: `Stride ${rep} of ${strides.reps}`,
-      instruction: "Relaxed fast — smooth, not sprinting",
+      instruction: "Relaxed fast. Smooth, not sprinting",
       target: { kind: "duration", seconds: strides.workSeconds },
       rep,
       totalReps: strides.reps,
@@ -700,68 +709,6 @@ export function segmentsFromEasyWithStrides(
     });
   }
   return out;
-}
-
-/**
- * A2 — a long run finishing at goal race pace: easy majority, then the
- * final block at the user's own goal pace (finish-fast, per Pfitzinger's
- * race-pace long runs). Both segments are DISTANCE-based, so the player
- * walks them on GPS metres. Distance is conserved: the two segments sum
- * to exactly `totalKm` (pinned in tests).
- *
- * The goal pace is user-declared (raceGoal.targetTimeS), not derived
- * from a benchmark — so the RUN-EV-08 consent gate does not apply, and
- * the pace is `pacePinned` so the in-run shell never re-suffixes it
- * with the fitness band.
- */
-export function segmentsFromLongWithRacePace(
-  totalKm: number,
-  blockKm: number,
-  goalPaceS: number,
-  unit: DistanceUnit,
-  /** Run24 (9): the pace is a marathon's band, with no goal time typed. */
-  marathonBand = false
-): SessionSegment[] {
-  const easyKm = Math.max(0, totalKm - blockKm);
-  const named = marathonBand ? "marathon pace" : "goal pace";
-  const paceLabel = paceMinSec(Math.round(goalPaceS), unit);
-  /* The block lengths are PLAN data in kilometres; only their labels move.
-     The distance TARGETS below stay in metres either way, so a converted
-     label never changes what the player actually measures. */
-  /* The old metric labels used the "7K" suffix, which has no imperial
-     analogue — "4.3M" reads as metres, or millions. Both units now name the
-     unit explicitly, and a whole number keeps its compact form ("7 km",
-     not "7.0 km"). */
-  const compact = (km: number) =>
-    distanceIn(km * 1000, unit)
-      .toFixed(1)
-      .replace(/\.0$/, "");
-  const easyLabel = compact(easyKm);
-  const blockLabel = compact(blockKm);
-  const u = distanceUnitLabel(unit);
-  return [
-    {
-      type: "easy",
-      label: `Easy ${easyLabel} ${u}`,
-      instruction: "Conversational pace — race pace comes at the end",
-      target: { kind: "distance", meters: Math.round(easyKm * 1000) },
-      cue: "Easy running. Settle in — the race-pace block comes at the end.",
-      eyebrow: EFFORT_EYEBROW.easy,
-    },
-    {
-      type: "moderate",
-      label: `${blockLabel} ${u} @ ${paceLabel} ${paceUnitLabel(unit)}`,
-      instruction: marathonBand
-        ? "Marathon pace — strong to the finish"
-        : "Your goal race pace — strong to the finish",
-      target: { kind: "distance", meters: Math.round(blockKm * 1000) },
-      paceTarget: goalPaceS,
-      pacePinned: true,
-      effort: `${blockKm}K @ ${named}`,
-      eyebrow: "RACE PACE",
-      cue: `Race-pace block. ${blockKm} kilometres at ${marathonBand ? "marathon pace" : "your goal pace"} — strong to the finish.`,
-    },
-  ];
 }
 
 /**

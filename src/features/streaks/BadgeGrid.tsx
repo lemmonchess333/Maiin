@@ -1,6 +1,6 @@
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useStreaks } from "./useStreaks";
 import {
   BADGE_ART,
@@ -31,7 +31,7 @@ function BadgeGridSkeleton() {
         {SUMMARY_LABELS.map((label) => (
           <div
             key={label}
-            className="p-3 rounded-xl bg-card border border-border/50 dark:card-shadow dark:border-transparent"
+            className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent"
           >
             <Skeleton className="mx-auto h-9 w-10" />
             <p className="text-xs text-muted-foreground mt-1">{label}</p>
@@ -119,13 +119,10 @@ export function BadgeGrid() {
     <div className="space-y-6">
       {/* Next badge — surfaced so there's always a near goal to chase. */}
       {next && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-border/50 overflow-hidden dark:card-shadow dark:border-transparent"
-          style={{
-            backgroundImage: `radial-gradient(circle at 16% 30%, ${nextColor}14, transparent 60%)`,
-          }}
+          className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-border/50 overflow-hidden surface-flat dark:border-transparent"
         >
           <div className="relative shrink-0" style={{ width: 96, height: 96 }}>
             <ProgressRing pct={next.progress.pct} color={nextColor} />
@@ -155,12 +152,12 @@ export function BadgeGrid() {
               color={nextColor}
             />
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Streak summary. */}
       <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="p-3 rounded-xl bg-card border border-border/50 dark:card-shadow dark:border-transparent">
+        <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
           {/* Gold is for bests only (DS10 call 4): the longest streak is
               the record, so it is gold, and the current one is the text
               colour. */}
@@ -169,13 +166,13 @@ export function BadgeGrid() {
           </p>
           <p className="text-xs text-muted-foreground mt-1">Current streak</p>
         </div>
-        <div className="p-3 rounded-xl bg-card border border-border/50 dark:card-shadow dark:border-transparent">
+        <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
           <p className="text-3xl font-extrabold font-figure tabular-nums text-achievement-strong">
             {Number.isFinite(longestStreak) ? longestStreak : 0}
           </p>
           <p className="text-xs text-muted-foreground mt-1">Longest streak</p>
         </div>
-        <div className="p-3 rounded-xl bg-card border border-border/50 dark:card-shadow dark:border-transparent">
+        <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
           <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
             {earnedBadges.length}
           </p>
@@ -207,7 +204,7 @@ export function BadgeGrid() {
                   : badgeProgress(badge, badgeProgressCtx);
 
                 return (
-                  <motion.div
+                  <m.div
                     key={badge.id}
                     /* The grid arrives together: a 40 ms step per badge,
                        restarting in each category, trickled thirty tiles
@@ -237,7 +234,7 @@ export function BadgeGrid() {
                        — the row's most scannable element — at three
                        different heights across peers. Growing the name block
                        instead pins every footer to the same baseline. */
-                    className="relative p-3 rounded-xl bg-card border border-border/50 text-center flex flex-col dark:card-shadow dark:border-transparent"
+                    className="relative p-3 rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent"
                     /* No card-level tier wash. It used to paint
                        `radial-gradient(circle at 50% 18%, <tier>1a, transparent 65%)`
                        on every earned card, from when the medals were pale
@@ -251,8 +248,8 @@ export function BadgeGrid() {
                        background issue"). Isolated by rendering the card CSS
                        four ways against the real asset: dropping the filter
                        keeps the box, dropping the wash removes it.
-                       Earned still reads as earned three other ways — the
-                       tier glow BadgeHex puts on the art itself, the
+                       Earned still reads as earned three other ways: the
+                       art in its full metal (locked art is greyed), the
                        foreground name colour, and the date in place of a
                        progress bar. */
                     style={{ transformStyle: "preserve-3d" }}
@@ -297,11 +294,11 @@ export function BadgeGrid() {
                         color={tierColor}
                       />
                     ) : (
-                      <p className="text-caption text-muted-foreground mt-1 line-clamp-2">
+                      <p className="text-micro text-muted-foreground mt-1 line-clamp-2">
                         {badgeDescription(badge, liftUnit)}
                       </p>
                     )}
-                  </motion.div>
+                  </m.div>
                 );
               })}
             </div>

@@ -150,6 +150,8 @@ const WEEK_READER_ALLOWLIST: Record<string, string> = {
   "src/pages/TrainingPlan.tsx":
     "reads the week's lifts to mark the plan's days done",
   "src/pages/Program.tsx": "matches a saved lift to the plan day on screen",
+  "src/hooks/useSessionWeek.ts":
+    "reads a finished lift's week for sessionWeek.ts, whose counts are layOutWeek's trainingWeek",
 };
 
 /** A name for a count of a week's sessions. */

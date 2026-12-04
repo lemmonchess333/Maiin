@@ -1,11 +1,73 @@
 import { THEME } from "@/lib/theme";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Skeleton } from "@/components/LoadingSkeleton";
-import { Scale, ArrowRight, ArrowDown, ArrowUp, Minus } from "lucide-react";
+import {
+  formatBodyWeightDelta,
+  resolveBodyWeightUnit,
+} from "@/lib/weightUnits";
+import {
+  Scale,
+  ArrowRight,
+  ArrowDown,
+  ArrowUp,
+  Minus,
+  Plus,
+} from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 
 export type WeightTrendDirection = "down" | "up" | "flat" | null;
+
+/** Compact 7-day SVG sparkline in neutral chrome (DS10). */
+function WeightSparkline({ points }: { points: readonly number[] }) {
+  const width = 52;
+  const height = 16;
+  const padY = 2.5;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min;
+  const coords = points.map((kg, idx) => {
+    const x = points.length === 1 ? width : (idx / (points.length - 1)) * width;
+    const norm = span < 0.01 ? 0.5 : (kg - min) / span;
+    const y = height - padY - norm * (height - padY * 2);
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+  });
+  const polyline = coords.map((c) => `${c.x},${c.y}`).join(" ");
+  const last = coords[coords.length - 1];
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="h-4 w-[52px] shrink-0 overflow-visible"
+      aria-hidden="true"
+      data-testid="weight-sparkline"
+    >
+      <polyline
+        fill="none"
+        stroke="hsl(var(--muted-foreground))"
+        strokeOpacity={0.65}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={polyline}
+      />
+      <circle
+        cx={last.x}
+        cy={last.y}
+        r="2.25"
+        fill="hsl(var(--foreground))"
+      />
+    </svg>
+  );
+}
+
+/** Split "12 st 7.5 lb" into styled figure + muted unit spans. */
+function parseStoneDisplay(
+  text: string
+): { stone: string; pounds: string } | null {
+  const match = /^(\d+)\s*st\s*([\d.]+)\s*lb$/i.exec(text.trim());
+  if (!match) return null;
+  return { stone: match[1], pounds: match[2] };
+}
 
 /**
  * Home's weight tile, beside the water tile. It shared its column with a
@@ -22,6 +84,8 @@ export default function WeightTile({
   saveAnnouncement,
   hideNumber = false,
   weightTrend = null,
+  sparklinePoints,
+  deltaKg = null,
   loading = false,
 }: {
   lastWeight: string | null;
@@ -37,6 +101,10 @@ export default function WeightTile({
   /* Trend direction derived from logged weight history. null = we
      have a weight but not enough history to call a direction. */
   weightTrend?: WeightTrendDirection;
+  /** Up to the last 7 chronological kg weigh-ins for the mini trend line. */
+  sparklinePoints?: readonly number[];
+  /** Net kg change across the sparkline window (latest minus oldest). */
+  deltaKg?: number | null;
   /* True while the home data that carries the last weight is still
      loading. The tile then shows a skeleton, not the "not yet logged"
      empty state — every new user sees this window, and an empty state
@@ -48,7 +116,10 @@ export default function WeightTile({
      the reader walks the visual content (icon container \u2192 "Weight"
      micro label \u2192 value or em-dash \u2192 date) which is verbose and
      loses the empty-state intent. */
+  const resolvedUnit = resolveBodyWeightUnit(weightUnit);
   const weightUnitDisplay = weightUnit === "lbs" ? "lb" : weightUnit;
+  const stoneParts =
+    resolvedUnit === "st" && lastWeight ? parseStoneDisplay(lastWeight) : null;
 
   // #984 \u2014 when hiding the number, the phrase + arrow convey the same
   // intent without ever reading the figure aloud.
@@ -72,18 +143,34 @@ export default function WeightTile({
           : Minus;
 
   const pending = loading && !lastWeight;
+  const showSparkline =
+    !pending &&
+    !hidden &&
+    !!lastWeight &&
+    !!sparklinePoints &&
+    sparklinePoints.length >= 2;
+  const deltaText =
+    showSparkline && deltaKg !== null && Number.isFinite(deltaKg)
+      ? Math.abs(deltaKg) < 0.05
+        ? "Steady"
+        : `${deltaKg > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(deltaKg, resolvedUnit, 1)}`
+      : null;
+
   /* Each label starts with the tile's words in the order they are drawn
      ("Weight 75.4 kg, Logged today"): Voice Control is spoken to with
      the words on the screen, so all of them are in the name, first
      (WCAG 2.5.3, Label in Name). A visible sync line is one of them. */
   const sync = syncStatus ? `, ${syncStatus}` : "";
+  const formattedSpokenWeight = stoneParts
+    ? lastWeight
+    : `${lastWeight} ${weightUnitDisplay}`;
   const weightAriaLabel = pending
     ? "Weight loading."
     : !lastWeight
       ? `Weight, ${lastWeightDate}${sync}. Not yet logged.`
       : hidden
         ? `Weight, ${trendPhrase}, ${lastWeightDate}${sync}. Tap to log weight.`
-        : `Weight ${lastWeight} ${weightUnitDisplay}, ${lastWeightDate}${sync}. Tap to log weight.`;
+        : `Weight ${formattedSpokenWeight}, ${lastWeightDate}${sync}. Tap to log weight.`;
   return (
     /* home-declutter pyramid: this component lives in the RIGHT column
        of the water/weight duo. h-full lets the weight tile stretch to
@@ -103,20 +190,20 @@ export default function WeightTile({
           onLogWeight();
         }}
         aria-label={weightAriaLabel}
-        className="p-3 rounded-xl text-left transition-transform motion-safe:active:scale-[0.97] bg-card card-shadow h-full flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="p-3 rounded-xl text-left transition-transform motion-safe:active:scale-[0.97] bg-card surface-flat h-full flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <div className="flex items-center gap-2 mb-1.5">
-          <div
-            className="size-8 rounded-lg flex @max-[9em]:hidden items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: THEME.iconBg }}
-          >
-            <Scale
-              className="size-3.5"
-              style={{ color: THEME.chrome.text }}
-              aria-hidden="true"
-            />
-          </div>
+          <Scale
+            className="size-3.5 shrink-0 @max-[9em]:hidden"
+            style={{ color: THEME.chrome.text }}
+            aria-hidden="true"
+          />
           <SectionLabel>Weight</SectionLabel>
+          <Plus
+            className="size-3.5 shrink-0 ml-auto"
+            style={{ color: THEME.chrome.text }}
+            aria-hidden="true"
+          />
         </div>
         {/* Spaces in the text between the tile's words, so they read as
             words, as the name does; the flex boxes draw nothing for
@@ -137,6 +224,27 @@ export default function WeightTile({
               <p className="text-lg font-bold leading-none text-foreground">
                 {trendPhrase}
               </p>
+            </div>
+          ) : stoneParts ? (
+            <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
+                {stoneParts.stone}
+              </span>{" "}
+              <span
+                className="text-sm font-medium"
+                style={{ color: "hsl(var(--muted-foreground))" }}
+              >
+                st
+              </span>{" "}
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
+                {stoneParts.pounds}
+              </span>{" "}
+              <span
+                className="text-sm font-medium"
+                style={{ color: "hsl(var(--muted-foreground))" }}
+              >
+                lb
+              </span>
             </div>
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
@@ -164,6 +272,19 @@ export default function WeightTile({
             >
               {lastWeightDate}
             </p>
+          )}
+          {showSparkline && (
+            <div className="mt-auto pt-2 flex items-center justify-between gap-2">
+              <WeightSparkline points={sparklinePoints} />
+              {deltaText && (
+                <span
+                  className="text-caption font-mono tabular-nums text-muted-foreground whitespace-nowrap"
+                  data-testid="weight-tile-delta"
+                >
+                  {deltaText}
+                </span>
+              )}
+            </div>
           )}
         </div>{" "}
         <span

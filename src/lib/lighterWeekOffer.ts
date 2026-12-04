@@ -24,14 +24,16 @@
  * A lighter week halves the sets and shortens each run left (the server's
  * `applyDeloadWeek`), so one offer covers both sports.
  *
- * The three reasons are the engine's own branches, found by asking
+ * The two reasons are the engine's own branches, found by asking
  * `shouldRecommendDeload` (the client's pinned copy of the server's) one
- * branch at a time with the other two held off, in the engine's order:
+ * branch at a time with the other held off, in the engine's order:
  *
  *   recovery   the week's reading 80 or more with recovery under 45
  *   sustained  85 or more two weeks running, not three
- *   slipping   70 or more while the plan's targets (sessions, food) are
- *              missed
+ *
+ * A third, "slipping" (70 or more while the plan's targets were missed),
+ * went with the engine's branch on 28 November 2026 (Eng1 call 7,
+ * LIFT-EV-09): food logging is no reason to deload.
  *
  * The thresholds are never copied here. The reading is `deloadIndex`, the
  * figure the engine asks in, falling back to the score on a document from
@@ -51,7 +53,7 @@ import { isCurrentWeekInRaceWindDown } from "@/features/program/runPlanTiming";
 import { shouldRecommendDeload } from "./performanceEngine";
 import { resolveDeloadRecommended } from "./performanceDocFields";
 
-export type LighterWeekTrigger = "recovery" | "sustained" | "slipping";
+export type LighterWeekTrigger = "recovery" | "sustained";
 
 /** The parts of a performance document the decision reads. Structural,
  *  so a normalised `PerformanceWeekDoc` passes as it comes. */
@@ -65,7 +67,6 @@ export interface LighterWeekDoc {
     liftLoadScore?: number;
     runLoadScore?: number;
     recoveryScore?: number;
-    adherenceScore?: number;
   };
   aggregates?: {
     liftSessions?: number;
@@ -100,8 +101,8 @@ function reading(doc: LighterWeekDoc | null | undefined): number | undefined {
 }
 
 /**
- * Which of the engine's three reasons fired for this week, or null when
- * none can be reproduced from the documents the phone holds.
+ * Which of the engine's two reasons fired for this week, or null when
+ * neither can be reproduced from the documents the phone holds.
  */
 export function lighterWeekTrigger(
   week: LighterWeekDoc,
@@ -111,14 +112,10 @@ export function lighterWeekTrigger(
   const now = reading(week);
   if (now === undefined) return null;
   const recovery = num(week.breakdown?.recoveryScore) ?? CLEAR;
-  const adherence = num(week.breakdown?.adherenceScore) ?? CLEAR;
-  if (shouldRecommendDeload(now, recovery, CLEAR)) return "recovery";
-  if (
-    shouldRecommendDeload(now, CLEAR, CLEAR, reading(previous), reading(before))
-  ) {
+  if (shouldRecommendDeload(now, recovery)) return "recovery";
+  if (shouldRecommendDeload(now, CLEAR, reading(previous), reading(before))) {
     return "sustained";
   }
-  if (shouldRecommendDeload(now, CLEAR, adherence)) return "slipping";
   return null;
 }
 
@@ -187,10 +184,6 @@ function whyLine(
         : "Your recovery score is low after a hard week.";
     case "sustained":
       return `You’ve ${HAVE_DONE[sport]} well above your usual week two weeks in a row.`;
-    case "slipping":
-      return more
-        ? `${more} while missing your plan’s targets.`
-        : `You ${DID[sport]} hard while missing your plan’s targets.`;
     default:
       return more ? `${more}.` : "Your last 7 days point to a lighter week.";
   }

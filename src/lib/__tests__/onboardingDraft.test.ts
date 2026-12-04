@@ -324,6 +324,23 @@ describe("the legs while the runs build (Lift4 (10))", () => {
   });
 });
 
+describe("the days that suit them (Eng1 call 2)", () => {
+  it("round-trips the days, and rejects anything but weekdays", () => {
+    const answered = makeDraft({ trainingDays: [1, 3, 5] });
+    saveOnboardingDraft(UID_A, answered);
+    expect(loadOnboardingDraft(UID_A, MAX_STEP)).toEqual(answered);
+    for (const bad of [[7], [1.5], ["mon"], "1,3", [0, 1, 2, 3, 4, 5, 6, 0]]) {
+      expect(
+        isValidDraft(
+          { ...makeDraft(), trainingDays: bad } as unknown as OnboardingDraft,
+          MAX_STEP
+        ),
+        JSON.stringify(bad)
+      ).toBe(false);
+    }
+  });
+});
+
 describe("a race chosen from the list", () => {
   it("round-trips the race's Space and name, and rejects anything else", () => {
     const answered = makeDraft({
@@ -437,7 +454,10 @@ describe("the health-details agreement", () => {
       "confirm",
     ]);
     expect(ONBOARDING_STEP_IDS[HEALTH_CONSENT_STEP]).toBe("health");
-    expect(MAX_STEP).toBe(HEALTH_CONSENT_STEP);
+    // DS12 call 2: the sport, asked first, numbered last for the same
+    // reason, so a draft saved before it resumes where it was.
+    expect(ONBOARDING_STEP_IDS[HEALTH_CONSENT_STEP + 1]).toBe("sport");
+    expect(MAX_STEP).toBe(HEALTH_CONSENT_STEP + 1);
   });
 
   it("resumes on the agreement's own step", () => {

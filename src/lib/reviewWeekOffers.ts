@@ -142,7 +142,7 @@ function realignOffer(input: WeekOffersInput): WeekOffer | null {
       kind: "race-check",
       sport: "run",
       title: "Your long runs and your race",
-      reason: `Your longest run in four weeks is ${km(raceCheck.longestKm, unit)}. By the taper it reaches about ${km(raceCheck.reachKm, unit)}.`,
+      reason: `Your longest run in 30 days is ${km(raceCheck.longestKm, unit)}. By the taper it reaches about ${km(raceCheck.reachKm, unit)}.`,
       change: `${race} is ${km(raceCheck.raceKm, unit)}. Moving the race gives you time to build up to it.`,
       acceptLabel: "Realign my plan",
       route: { label: "Move my race", to: RUN_PLAN_ROUTE },

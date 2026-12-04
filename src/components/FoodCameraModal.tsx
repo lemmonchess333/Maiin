@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import {
@@ -8,6 +8,8 @@ import {
   RefreshCw,
   Camera,
   CameraOff,
+  Flashlight,
+  FlashlightOff,
   Keyboard,
   Lock,
   PenLine,
@@ -332,6 +334,8 @@ export default function FoodCameraModal({
     tab === "label" ? SCAN_STAGES_LABEL : SCAN_STAGES_FOOD
   );
   const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [barcodeHint, setBarcodeHint] = useState<string>(BARCODE_HINT);
   /* A code was read: the frame's corners turn orange for a beat before
@@ -353,6 +357,22 @@ export default function FoodCameraModal({
      picked photo that turned out to hold no code. */
   const [barcodeRun, setBarcodeRun] = useState(0);
   const [cameraState, setCameraState] = useState<CameraState>("idle");
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    if (!track || !torchSupported) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      });
+      haptic("light");
+      setTorchOn(next);
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
+  };
 
   // Keep onClose stable across renders so effects don't tear down / rebuild
   // the camera stream every time the parent re-renders with a fresh closure.
@@ -398,6 +418,8 @@ export default function FoodCameraModal({
     if (!open) return;
     setTab(photoLockedRef.current ? "barcode" : initialTabRef.current);
     setFacing("environment");
+    setTorchSupported(false);
+    setTorchOn(false);
     setBusy(false);
     setBarcodeHint(BARCODE_HINT);
     setBarcodeFound(false);
@@ -428,6 +450,8 @@ export default function FoodCameraModal({
         stopZXingRef.current = null;
         stopStream(streamRef.current);
         streamRef.current = null;
+        setTorchSupported(false);
+        setTorchOn(false);
 
         const stream = await startStream(videoEl, facing);
         if (cancelled) {
@@ -435,6 +459,12 @@ export default function FoodCameraModal({
           return;
         }
         streamRef.current = stream;
+        const videoTrack = stream.getVideoTracks?.()[0];
+        const caps = videoTrack?.getCapabilities?.() as
+          | { torch?: boolean }
+          | undefined;
+        setTorchSupported(Boolean(caps?.torch));
+        setTorchOn(false);
         setCameraState("granted");
       } catch (e: unknown) {
         logger.error(e);
@@ -463,6 +493,8 @@ export default function FoodCameraModal({
       stopZXingRef.current = null;
       stopStream(streamRef.current);
       streamRef.current = null;
+      setTorchSupported(false);
+      setTorchOn(false);
     };
   }, [open, facing]);
 
@@ -969,7 +1001,7 @@ export default function FoodCameraModal({
                     stage copy keeps its contrast on bright photos. */}
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/25 to-black/60" />
               </div>
-              <motion.div
+              <m.div
                 className="relative w-full max-w-[340px] aspect-[4/5]"
                 data-testid="scan-frame"
                 initial={reducedMotion ? false : { opacity: 0, scale: 1.045 }}
@@ -1003,7 +1035,7 @@ export default function FoodCameraModal({
                   "-bottom-1 -left-1 border-b-[3px] border-l-[3px] rounded-bl-[20px]",
                   "-bottom-1 -right-1 border-b-[3px] border-r-[3px] rounded-br-[20px]",
                 ].map((corner) => (
-                  <motion.span
+                  <m.span
                     key={corner}
                     aria-hidden
                     data-testid="scan-corner"
@@ -1040,7 +1072,7 @@ export default function FoodCameraModal({
                     data-testid="scan-laser"
                     className="absolute inset-0 overflow-hidden rounded-3xl"
                   >
-                    <motion.div
+                    <m.div
                       className="absolute inset-0 will-change-transform"
                       initial={{ y: "-100%" }}
                       animate={{ y: "0%" }}
@@ -1074,10 +1106,10 @@ export default function FoodCameraModal({
                           boxShadow: `0 0 12px 2px ${THEME.semantic.nutrition}`,
                         }}
                       />
-                    </motion.div>
+                    </m.div>
                   </div>
                 )}
-              </motion.div>
+              </m.div>
               {/* Failure content replaces the stage copy: title + next
                   move + the action row. NOT aria-hidden (unlike the
                   decorative stage feed) — this is the actionable
@@ -1085,7 +1117,7 @@ export default function FoodCameraModal({
                   One-shot motion-safe entrance; reduced motion gets
                   it settled. */}
               {failure && failureCopy ? (
-                <motion.div
+                <m.div
                   data-testid="scan-failure"
                   className="flex w-full flex-col items-center gap-4 text-center"
                   initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -1106,7 +1138,7 @@ export default function FoodCameraModal({
                     onDark
                   />
                   {failureActions}
-                </motion.div>
+                </m.div>
               ) : (
                 /* Stage copy. Crossfades between lines (the hard swap
                   every 1.3s read as a glitch next to the smooth laser)
@@ -1121,7 +1153,7 @@ export default function FoodCameraModal({
                   className="relative flex h-5 items-center justify-center"
                 >
                   <AnimatePresence mode="wait" initial={false}>
-                    <motion.p
+                    <m.p
                       key={locked ? "scan-done" : stageLine}
                       initial={reducedMotion ? false : { opacity: 0, y: 7 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -1139,7 +1171,7 @@ export default function FoodCameraModal({
                             className="size-4"
                             fill="none"
                           >
-                            <motion.path
+                            <m.path
                               data-testid="scan-check"
                               d="M4.5 12.75 L9.75 18 L19.5 6.75"
                               stroke="currentColor"
@@ -1158,7 +1190,7 @@ export default function FoodCameraModal({
                       ) : (
                         stageLine
                       )}
-                    </motion.p>
+                    </m.p>
                   </AnimatePresence>
                 </div>
               )}
@@ -1344,11 +1376,35 @@ export default function FoodCameraModal({
         <button
           type="button"
           onClick={onClose}
-          className="size-11 rounded-full bg-black/50 text-white flex items-center justify-center"
+          className="size-11 rounded-full bg-black/50 text-white flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.95] motion-safe:transition"
           aria-label="Close"
         >
           <X className="size-5" />
         </button>
+        {torchSupported &&
+          !overlayUp &&
+          (tab === "barcode" || tab === "label") && (
+            <button
+              type="button"
+              onClick={() => void toggleTorch()}
+              aria-label={
+                torchOn ? "Turn flashlight off" : "Turn flashlight on"
+              }
+              aria-pressed={torchOn}
+              className={cn(
+                "size-11 rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.95] motion-safe:transition",
+                torchOn
+                  ? "bg-stage-foreground text-stage"
+                  : "bg-black/50 text-white"
+              )}
+            >
+              {torchOn ? (
+                <Flashlight className="size-5" aria-hidden="true" />
+              ) : (
+                <FlashlightOff className="size-5" aria-hidden="true" />
+              )}
+            </button>
+          )}
       </div>
 
       {/* Analysis in flight.
@@ -1412,7 +1468,7 @@ export default function FoodCameraModal({
           data-testid="scan-hint"
         >
           <AnimatePresence mode="wait" initial={false}>
-            <motion.p
+            <m.p
               key={modeHint}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1421,7 +1477,7 @@ export default function FoodCameraModal({
               className="whitespace-nowrap rounded-full bg-black/60 px-3.5 py-1.5 text-sm font-medium text-white"
             >
               {modeHint}
-            </motion.p>
+            </m.p>
           </AnimatePresence>
         </div>
         {tab === "food" ? (
@@ -1480,7 +1536,7 @@ export default function FoodCameraModal({
                     style={scanLineStyle}
                   />
                 ) : (
-                  <motion.div
+                  <m.div
                     className="absolute inset-0 will-change-transform"
                     initial={{ y: "-50%" }}
                     animate={{ y: "50%" }}
@@ -1495,7 +1551,7 @@ export default function FoodCameraModal({
                       className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full"
                       style={scanLineStyle}
                     />
-                  </motion.div>
+                  </m.div>
                 )}
               </div>
             )}

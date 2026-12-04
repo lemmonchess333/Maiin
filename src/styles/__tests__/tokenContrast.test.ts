@@ -79,6 +79,32 @@ function contrast(
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/* APCA lightness contrast, APCA-W3 0.0.98G-4g's constants (Myndex,
+   git.apcacontrast.com). Signed: positive for dark text on light,
+   negative for light text on dark. WCAG 2's ratio above treats the two
+   alike, which is why it overstates a light grey on near-black. */
+function apcaLc(
+  text: [number, number, number],
+  ground: [number, number, number]
+): number {
+  const y = ([r, g, b]: [number, number, number]) => {
+    const v =
+      0.2126729 * Math.pow(r, 2.4) +
+      0.7151522 * Math.pow(g, 2.4) +
+      0.072175 * Math.pow(b, 2.4);
+    return v < 0.022 ? v + Math.pow(0.022 - v, 1.414) : v;
+  };
+  const t = y(text);
+  const g = y(ground);
+  if (Math.abs(g - t) < 0.0005) return 0;
+  if (g > t) {
+    const s = (Math.pow(g, 0.56) - Math.pow(t, 0.57)) * 1.14;
+    return s < 0.1 ? 0 : (s - 0.027) * 100;
+  }
+  const s = (Math.pow(g, 0.65) - Math.pow(t, 0.62)) * 1.14;
+  return s > -0.1 ? 0 : (s + 0.027) * 100;
+}
+
 const AA_NORMAL = 4.5;
 const AA_LARGE = 3;
 
@@ -555,6 +581,40 @@ describe("muted secondary text — the consolidated contract", () => {
     }
   );
 
+  /* Owner, 28 November 2026: the small grey captions ("28.6 km last week",
+     "Tap + for 250 ml", the week strip's letters) read dim on dark, though
+     the grey cleared the bar above by a wide margin (6.25:1 at worst).
+     WCAG 2's ratio overstates a pair with a near-black side ("WCAG 2.x
+     contrast cannot be used for guidance designing 'dark mode'", APCA in a
+     Nutshell, git.apcacontrast.com). Measured in APCA the dark grey was
+     Lc 49 to 51 against the light theme's Lc 66 to 77, so the same caption
+     read weaker on dark. The dark grey is held to Lc 60, APCA's floor for
+     content text people are meant to read, on each surface it sits on,
+     and kept a step below the text colour so the two still rank. */
+  it("the dark grey reads at APCA Lc 60 or more on card, muted AND background", () => {
+    const b = darkBlock();
+    const fg = hslToRgb(...readHsl(b, "muted-foreground"));
+    for (const name of ["card", "muted", "background"] as const) {
+      const lc = Math.abs(apcaLc(fg, hslToRgb(...readHsl(b, name))));
+      expect(
+        lc,
+        `--muted-foreground is Lc ${lc.toFixed(1)} on --${name} in dark, ` +
+          `under the Lc 60 a caption on dark is held to.`
+      ).toBeGreaterThanOrEqual(60);
+    }
+  });
+
+  it("the dark grey stays a step below the text colour", () => {
+    const b = darkBlock();
+    const ratio = contrast(
+      hslToRgb(...readHsl(b, "foreground")),
+      hslToRgb(...readHsl(b, "muted-foreground"))
+    );
+    // Under 1.6:1 the secondary line stops reading as secondary (a
+    // Tropos heuristic: the light theme's pair is 3.66:1).
+    expect(ratio).toBeGreaterThanOrEqual(1.6);
+  });
+
   it("7.26:1 belongs to text-warning-strong/90 on the DARK page, not to muted text", () => {
     // The misattribution, made permanent so it cannot be re-derived.
     const dark = darkBlock();
@@ -798,15 +858,12 @@ describe("medal ranks — the numeral is text, the metal is a marker", () => {
   it.each([
     "src/components/social/LeaderboardRow.tsx",
     "src/components/run/PlaceDisc.tsx",
-  ])(
-    "%s never colours the rank numeral with a medal",
-    (path) => {
-      const src = readFile(path);
-      // Gold is 1.40:1 and silver 1.82:1 as text on the white card.
-      expect(src).not.toMatch(/color:\s*[^;]{0,60}RANK_COLORS/);
-      expect(src).toMatch(/inset 0 0 0 2px \$\{RANK_COLORS/);
-    }
-  );
+  ])("%s never colours the rank numeral with a medal", (path) => {
+    const src = readFile(path);
+    // Gold is 1.40:1 and silver 1.82:1 as text on the white card.
+    expect(src).not.toMatch(/color:\s*[^;]{0,60}RANK_COLORS/);
+    expect(src).toMatch(/inset 0 0 0 2px \$\{RANK_COLORS/);
+  });
 
   it.each([
     "src/features/challenges/ChallengeCard.tsx",
@@ -920,5 +977,31 @@ describe("a chip's edge and a track cut into its card (DESIGN_GUIDE §14o)", () 
       expect(block![1], name).toMatch(/@apply [^;]*shadow-\[var\(--ds-shadow-/);
       expect(block![1], name).not.toMatch(/box-shadow\s*:/);
     }
+  });
+});
+
+/* Dark surface ladder: page #0E0E11 (6%) < card #1F1F24 (13%) < nested
+   tile/muted #28282E (17%). Keeps dark cards clearly lifted off the page
+   (1.17:1 + lit top rim, well above DS3's 1.08:1) while restoring real
+   separation (1.14:1) so nested tiles inside cards no longer fade into
+   them. */
+describe("a dark card stands off the page and separates from nested tiles", () => {
+  const dark = darkBlock();
+  const rgb = (name: string) => hslToRgb(...readHsl(dark, name));
+
+  it("the card is 1.15:1 to 1.35:1 off the page", () => {
+    const ratio = contrast(rgb("card"), rgb("background"));
+    expect(ratio).toBeGreaterThanOrEqual(1.15);
+    expect(ratio).toBeLessThanOrEqual(1.35);
+  });
+
+  it("a border inside a card keeps its step, and a tile stands visibly lighter than it", () => {
+    expect(contrast(rgb("border"), rgb("card"))).toBeGreaterThanOrEqual(1.2);
+    expect(readHsl(dark, "muted")[2]).toBeGreaterThan(readHsl(dark, "card")[2]);
+    expect(contrast(rgb("muted"), rgb("card"))).toBeGreaterThanOrEqual(1.1);
+  });
+
+  it("what frosts keeps the DS3 card, so the glass does not move", () => {
+    expect(readHsl(dark, "frost")).toEqual([240, 8, 9.8]);
   });
 });

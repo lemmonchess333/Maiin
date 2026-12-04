@@ -194,7 +194,7 @@ describe("a row's drawing opens the exercise's form guide", () => {
     const body = dayBody();
     const thumb = body.indexOf("aria-label={`How to do ${ex.name}`}");
     expect(thumb).toBeGreaterThan(-1);
-    const rowButton = body.indexOf("/history/exercise/", thumb);
+    const rowButton = body.indexOf("trainExercisePath(ex.name)", thumb);
     expect(rowButton).toBeGreaterThan(thumb);
     const between = body.slice(thumb, rowButton);
     expect(between).toContain("<ExerciseThumb");
@@ -271,7 +271,7 @@ describe("an exercise row's long press", () => {
     expect(code).toMatch(/onTouchCancel=\{exercisePress\.end\}/);
     // The row's tap asks first, and goes nowhere for the press's own lift.
     expect(code).toMatch(
-      /if \(exercisePress\.swallowClick\(\)\)\s*return;\s*navigate\(\s*`\/history\/exercise\//
+      /if \(exercisePress\.swallowClick\(\)\)\s*return;\s*navigate\(\s*trainExercisePath\(ex\.name\)/
     );
     // The press that cancelled on any movement at all is gone.
     expect(code).not.toMatch(/onTouchMove=\{handleLongPressCancel\}/);

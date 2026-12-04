@@ -44,7 +44,7 @@ export function Skeleton({ className, stagger }: SkeletonProps) {
 export function CardSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
     <div
-      className="bg-card rounded-2xl p-4 space-y-3 dark:card-shadow"
+      className="bg-card rounded-2xl p-4 space-y-3 surface-flat"
       style={{ animationDelay: `${stagger * 80}ms` }}
     >
       <Skeleton className="h-4 w-1/3" stagger={stagger} />
@@ -57,7 +57,7 @@ export function CardSkeleton({ stagger = 0 }: { stagger?: number }) {
 export function ChartSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
     <div
-      className="bg-card rounded-2xl p-4 space-y-3 dark:card-shadow"
+      className="bg-card rounded-2xl p-4 space-y-3 surface-flat"
       style={{ animationDelay: `${stagger * 80}ms` }}
     >
       <Skeleton className="h-4 w-1/4" stagger={stagger} />
@@ -73,14 +73,14 @@ export function ChartSkeleton({ stagger = 0 }: { stagger?: number }) {
  */
 export function ActivityCardSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
-    <div className="bg-card rounded-2xl overflow-hidden dark:card-shadow">
+    <div className="bg-card rounded-2xl overflow-hidden surface-flat">
       {/* Map / route preview area */}
       <Skeleton className="h-28 rounded-none" stagger={stagger} />
       <div className="p-4 space-y-3">
         {/* Author row — avatar + name + time */}
         <div className="flex items-center gap-3">
           <Skeleton className="size-10 rounded-full" stagger={stagger} />
-          <div className="flex-1 space-y-1.5">
+          <div className="flex-1 space-y-2">
             <Skeleton className="h-3 w-24" stagger={stagger + 1} />
             <Skeleton className="h-2.5 w-14" stagger={stagger + 1} />
           </div>
@@ -145,7 +145,7 @@ function SkelCard({
   return (
     <div
       className={cn(
-        "bg-card rounded-2xl p-4 space-y-3 dark:card-shadow",
+        "bg-card rounded-2xl p-4 space-y-3 surface-flat",
         className
       )}
     >
@@ -219,7 +219,7 @@ export function PerformanceCardSkeleton() {
           the bar, and the line under it. */}
       <div className="space-y-4">
         {[0, 1].map((i) => (
-          <div key={i} className="space-y-1.5">
+          <div key={i} className="space-y-2">
             <div className="flex items-baseline justify-between gap-x-3">
               <LineBar
                 as="span"
@@ -252,7 +252,7 @@ export function CirclesCardSkeleton() {
       role="status"
       aria-label="Loading"
       data-skeleton="circles-card"
-      className="@container rounded-2xl bg-card p-4 space-y-3 dark:card-shadow"
+      className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat"
     >
       <div className="flex items-start gap-3">
         <Bar className="size-9 shrink-0 rounded-xl" />
@@ -284,7 +284,7 @@ export function PeriodSummarySkeleton() {
       role="status"
       aria-label="Loading"
       data-skeleton="period-summary"
-      className="bg-card card-shadow rounded-2xl p-4 space-y-4"
+      className="bg-card surface-flat rounded-2xl p-4 space-y-4"
     >
       <div>
         <LineBar text="text-h3 font-bold" className="w-32" />
@@ -345,9 +345,11 @@ function PillRowSkeleton({ count }: { count: number }) {
 /**
  * Progress while its page loads, block for block in the overview's own
  * order and rhythm (Pol1): PageShell's title, the Overview / Bests
- * switch, Performance under its heading, the range, and the range
- * card. In any other order the whole page reshuffles as it arrives. `historySkeleton
- * .test.tsx` holds the order to History's.
+ * switch, Performance under its heading, then "This period": its
+ * heading, the range and the range card, 12 pt apart under a section's
+ * extra 16 pt (owner, 28 November 2026). In any other order the whole
+ * page reshuffles as it arrives. `historySkeleton.test.tsx` holds the
+ * order to History's.
  */
 export function HistorySkeleton() {
   return (
@@ -370,11 +372,17 @@ export function HistorySkeleton() {
         {/* The "Score details" row under the card: 44 px. */}
         <div className="min-h-11" />
       </div>
-      <div data-skeleton-for="range">
+      {/* "This period", as History draws it: its heading, the range,
+          and the range card inside the same section. */}
+      <div data-skeleton-for="range" className="space-y-3 pt-4">
+        <LineBar
+          text="text-h3 font-bold tracking-tight leading-tight"
+          className="w-32"
+        />
         <TrackBar />
-      </div>
-      <div data-skeleton-for="period-summary">
-        <PeriodSummarySkeleton />
+        <div data-skeleton-for="period-summary">
+          <PeriodSummarySkeleton />
+        </div>
       </div>
     </div>
   );
@@ -431,13 +439,13 @@ export function SocialSkeleton() {
       {[0, 1].map((i) => (
         <div
           key={i}
-          className="bg-card rounded-2xl overflow-hidden dark:card-shadow"
+          className="bg-card rounded-2xl overflow-hidden surface-flat"
         >
           <Bar className="h-28 rounded-none" />
           <div className="p-4 space-y-3">
             <div className="flex items-center gap-3">
               <Bar className="size-10 rounded-full" />
-              <div className="flex-1 space-y-1.5">
+              <div className="flex-1 space-y-2">
                 <Bar className="h-3 w-24" />
                 <Bar className="h-2.5 w-14" />
               </div>

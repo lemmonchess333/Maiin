@@ -76,7 +76,6 @@ vi.mock("@/lib/restTimerNotification", () => ({
   scheduleRestEndNotification: vi.fn(),
   cancelRestEndNotification: vi.fn(),
 }));
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/PlateCalculatorSheet", () => ({
   default: () => null,
 }));
@@ -86,7 +85,15 @@ vi.mock("@/components/workout/SessionShareRow", () => ({
 
 import WorkoutSession from "@/components/WorkoutSession";
 import Routine from "@/pages/Routine";
-import { completeLift } from "@/lib/liftCompletion";
+import { completeLift, liftSessionDay } from "@/lib/liftCompletion";
+import { toSessionProgression } from "@/features/program/sessionCompletion";
+import { advanceWeek } from "@/features/program/programEngine";
+import {
+  normalizeProgramState,
+  type ProgramState,
+} from "@/features/program/programTypes";
+import { workoutCompletionDayIdentity } from "@/lib/workoutCompletion";
+import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { listWorkoutDrafts } from "@/hooks/useWorkoutDraft";
 import { resumableWorkout, routineInProgress } from "@/lib/sessionsInFlight";
 import { sessionDayContext } from "@/features/program/sessionDay";
@@ -628,6 +635,42 @@ it("keeps a note entered before completing any set", async () => {
   );
 });
 
+it("debounces rapid note typing and flushes synchronously when the tab hides", async () => {
+  const session = await open();
+  await doFirstSet();
+  const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+  const originalVisibility = Object.getOwnPropertyDescriptor(
+    document,
+    "visibilityState"
+  );
+  try {
+    const notes = screen.getByRole("textbox", { name: "Exercise notes" });
+    fireEvent.change(notes, { target: { value: "P" } });
+    fireEvent.change(notes, { target: { value: "Pi" } });
+    fireEvent.change(notes, { target: { value: "Pin 5" } });
+    // Typing alone does not write synchronously on every keystroke.
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+    expect(draft()?.exerciseNotes[0]).toBe("Pin 5");
+  } finally {
+    if (originalVisibility) {
+      Object.defineProperty(document, "visibilityState", originalVisibility);
+    } else {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    }
+    setItemSpy.mockRestore();
+    session.unmount();
+  }
+});
+
 it("keeps an added set before completing any set", async () => {
   const session = await open();
   fireEvent.click(screen.getByRole("button", { name: "Add set" }));
@@ -779,4 +822,277 @@ describe("a routine's workout, resumed from the In progress strip", () => {
       screen.getByRole("dialog", { name: "Resume workout?" })
     ).toBeInTheDocument();
   });
+});
+
+/* Audit H14 (1 December 2026): a week the rollover moved on from untrained
+   keeps its number, block and days, so a lift kept on Sunday is still that
+   day's on Monday and is offered back. Finished against Sunday's calendar
+   week, which had gone, it saved but ticked no day and stepped no weight
+   (`completionLandsOn`), resumed or started afresh alike. */
+describe("a lift kept before the week rolled on untrained", () => {
+  const thisWeek = localWeekKey();
+  const lastWeek = localWeekKey(addLocalDays(parseLocalDate(thisWeek), -7));
+  const planPath = `users/${h.user.uid}/programState/current`;
+  const asDoc = (state: ProgramState) =>
+    state as unknown as Record<string, unknown>;
+  const lastWeeksPlan = (): ProgramState =>
+    normalizeProgramState({
+      weekNumber: 2,
+      liftWeekKey: lastWeek,
+      goal: "recomp",
+      currentPhase: "progression",
+      splitType: "full_body",
+      workouts: [
+        {
+          dayName: "Full body",
+          dayType: "full_body",
+          completed: false,
+          exercises: [
+            {
+              instanceId: "audit-press-1",
+              exerciseId: "audit-press",
+              name: "Audit press",
+              movementCategory: "horizontal_push",
+              sets: 3,
+              reps: 5,
+              weight: 0,
+              restSeconds: 0,
+              progressionType: "linear",
+            },
+          ],
+        },
+      ],
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      updatedAt: 0,
+    } as unknown as ProgramState);
+
+  /** Train's session of the plan's first day (`LiftSessionOverlays`),
+   *  saved as `useProgram` saves it: the plan moves in the transaction
+   *  that saves the workout, when the session lands on it. */
+  function trainSession(
+    state: ProgramState
+  ): Partial<ComponentProps<typeof WorkoutSession>> {
+    const stored = state.workouts[0];
+    return {
+      day: stored,
+      dayIndex: 0,
+      draftScope: "programme",
+      draftEpoch: state.weekNumber,
+      progressionBaseline: stored.exercises,
+      programmeContext: {
+        weekNumber: state.weekNumber,
+        dayIndex: 0,
+        dayIdentity: workoutCompletionDayIdentity(stored) ?? "",
+        trainingBlockId: state.trainingBlock?.id,
+        ...(state.liftWeekKey ? { liftWeekKey: state.liftWeekKey } : {}),
+      },
+      onCompleteDay: vi.fn<
+        ComponentProps<typeof WorkoutSession>["onCompleteDay"]
+      >(async (_index, done) => {
+        const progression = toSessionProgression({
+          ...done,
+          date: liftSessionDay(done.startedAt),
+        });
+        return completeLift({
+          uid: h.user.uid,
+          author: {},
+          source: "programme",
+          completionId: done.completionId,
+          startedAt: done.startedAt,
+          ran: done.prescription?.exercises ?? stored.exercises,
+          setLogs: done.setLogs,
+          durationMinutes: done.durationMinutes,
+          bodyweightKg: 80,
+          title: stored.dayName,
+          notes: stored.dayName,
+          completion: done.programmeContext && {
+            ...done.programmeContext,
+            ...(progression ? { progression } : {}),
+          },
+        });
+      }),
+    };
+  }
+
+  /** A set done on Sunday, the app closed, and the week rolled on with
+   *  nothing finished: its number held, its calendar week moved. */
+  async function keptOnSunday(): Promise<ProgramState> {
+    seedFirestore({ [planPath]: asDoc(lastWeeksPlan()) });
+    const sunday = await open(trainSession(lastWeeksPlan()));
+    await doFirstSet();
+    sunday.unmount();
+    const rolled = advanceWeek(lastWeeksPlan(), "beginner", thisWeek);
+    expect(rolled).toMatchObject({ weekNumber: 2, liftWeekKey: thisWeek });
+    seedFirestore({ [planPath]: asDoc(rolled) });
+    return rolled;
+  }
+
+  async function saveEverySet() {
+    for (const button of screen.queryAllByRole("button", {
+      name: "Mark set complete",
+    }))
+      fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save workout" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Done" })).toBeVisible()
+    );
+  }
+
+  function landed(workoutId: string) {
+    const plan = readDoc(planPath) as unknown as ProgramState;
+    const day = plan.workouts[0];
+    expect(day).toMatchObject({
+      completed: true,
+      completedWorkoutId: workoutId,
+    });
+    // Its progression: the session's record on the lift.
+    expect(day.exercises[0].performanceHistory?.length).toBe(1);
+    expect(readDoc(`users/${h.user.uid}/workouts/${workoutId}`)).toHaveProperty(
+      "programmeCompletion"
+    );
+  }
+
+  it("resumed, still lands: the day is ticked and its progression applied, and it stays dated by its start", async () => {
+    await keptOnSunday();
+    const kept = draft();
+    const session = trainSession(readDoc(planPath) as unknown as ProgramState);
+    await open(session);
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await saveEverySet();
+    const done = vi.mocked(session.onCompleteDay!).mock.calls[0][1];
+    expect(done.completionId).toBe(kept.completionId);
+    expect(done.startedAt).toBe(kept.startedAt);
+    landed(`programme-${kept.completionId}`);
+    expect(
+      readDoc(`users/${h.user.uid}/workouts/programme-${kept.completionId}`)
+    ).toMatchObject({ date: liftSessionDay(kept.startedAt) });
+  });
+
+  it("finished on Sunday and waiting on the server, keeps Sunday's week (C9)", async () => {
+    const rolled = await keptOnSunday();
+    // Finished before the rollover, its save not yet acknowledged.
+    const key = Object.keys(localStorage).find((k) =>
+      k.startsWith("tropos_workout_draft:v2:")
+    )!;
+    const finished = { ...draft(), completionPending: true };
+    localStorage.setItem(key, JSON.stringify(finished));
+    const session = trainSession(rolled);
+    await open(session);
+    fireEvent.click(await screen.findByRole("button", { name: /Retry/ }));
+    await waitFor(() => expect(session.onCompleteDay).toHaveBeenCalled());
+    const done = vi.mocked(session.onCompleteDay!).mock.calls[0][1];
+    expect(done.programmeContext?.liftWeekKey).toBe(lastWeek);
+    await waitFor(() =>
+      expect(
+        readDoc(
+          `users/${h.user.uid}/workouts/programme-${finished.completionId}`
+        )
+      ).toBeDefined()
+    );
+    expect(readDoc(planPath)).toEqual(rolled);
+  });
+
+  it("started afresh, lands on the week it is done in", async () => {
+    await keptOnSunday();
+    const session = trainSession(readDoc(planPath) as unknown as ProgramState);
+    await open(session);
+    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    await saveEverySet();
+    const done = vi.mocked(session.onCompleteDay!).mock.calls[0][1];
+    expect(done.programmeContext?.liftWeekKey).toBe(thisWeek);
+    landed(`programme-${done.completionId}`);
+  });
+});
+
+/* Audit H15 (1 December 2026): the bests a resumed draft's sets set are
+   scored into the session's records as it opens. Started afresh, the
+   session kept them, so the map saved at Finish and the post's moments
+   held a set nobody saved. */
+it("started afresh, keeps no best from the draft it set aside", async () => {
+  const exercise = { ...day.exercises[0], reps: 5, sets: 2 };
+  const fiveRep = { ...day, exercises: [exercise] };
+  const write = vi.fn<ComponentProps<typeof WorkoutSession>["onCompleteDay"]>(
+    async (_index, done) =>
+      completeLift({
+        uid: h.user.uid,
+        author: {},
+        source: "routine",
+        completionId: done.completionId,
+        startedAt: done.startedAt,
+        ran: done.prescription?.exercises ?? fiveRep.exercises,
+        setLogs: done.setLogs,
+        durationMinutes: done.durationMinutes,
+        bodyweightKg: 80,
+        title: fiveRep.dayName,
+        notes: fiveRep.dayName,
+        moments: done.moments,
+      })
+  );
+  const recordsPath = `users/${h.user.uid}/stats/prMap`;
+  const stored = {
+    "Audit press": {
+      "1rm": null,
+      "3rm": null,
+      "5rm": { weight: 60, reps: 5, date: "2026-07-01" },
+      "8rm": null,
+      "10rm": null,
+    },
+  };
+  seedFirestore({
+    [recordsPath]: {
+      revision: 3,
+      map: stored,
+      sessionCounts: { "Audit press": 5 },
+      volumeBest: {},
+    },
+  });
+  // A 70 x 5 done, then the app closed.
+  const first = await open({ day: fiveRep, onCompleteDay: write });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+    target: { value: "70" },
+  });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 reps" }), {
+    target: { value: "5" },
+  });
+  await doFirstSet();
+  first.unmount();
+
+  // Opened again: the draft's 70 is scored as the records load.
+  await open({ day: fiveRep, onCompleteDay: write });
+  await waitFor(() =>
+    expect(screen.getAllByText("Best").length).toBeGreaterThan(0)
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  for (const set of [1, 2]) {
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: `Set ${set} weight` }),
+      { target: { value: "50" } }
+    );
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: `Set ${set} reps` }),
+      { target: { value: "5" } }
+    );
+  }
+  for (const button of screen.queryAllByRole("button", {
+    name: "Mark set complete",
+  }))
+    fireEvent.click(button);
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save workout" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Done" })).toBeVisible()
+  );
+  expect(write.mock.calls.at(-1)![1].moments?.prs).toEqual([]);
+  await waitFor(() =>
+    expect(readDoc(recordsPath)?.revision).toBeGreaterThan(3)
+  );
+  expect(
+    (readDoc(recordsPath)?.map as typeof stored)["Audit press"]["5rm"]
+  ).toEqual({ weight: 60, reps: 5, date: "2026-07-01" });
 });

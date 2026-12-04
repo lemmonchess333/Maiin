@@ -19,9 +19,21 @@ export function runSessionPath(dateKey: string): string {
   return `/program/run/${dateKey}`;
 }
 
-/** Train and the session pages under it: they share one programme engine
+/**
+ * An exercise's page opened from Train: `/program/exercise/Bench%20Press`.
+ * The same page as `/history/exercise/:name`, under Train's address, so
+ * Train's tab stays lit and the engine stays mounted, and Back finds the
+ * plan on screen (owner's recording, 29 November 2026: Train stood blank
+ * for about three seconds after Back while the remounted engine read the
+ * plan again).
+ */
+export function trainExercisePath(name: string): string {
+  return `/program/exercise/${encodeURIComponent(name)}`;
+}
+
+/** Train and the pages under it: they share one programme engine
  *  (`ProgramEngineRoute`), mounted once for all of them. */
-const TRAIN_ENGINE_PATH = /^\/program(?:\/(?:lift|run)\/[^/]+)?\/?$/;
+const TRAIN_ENGINE_PATH = /^\/program(?:\/(?:lift|run|exercise)\/[^/]+)?\/?$/;
 
 /**
  * The key `Layout` mounts a screen under. A new address is a new screen

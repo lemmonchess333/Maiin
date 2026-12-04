@@ -14,7 +14,7 @@ import {
   type FoodFavourite,
 } from "@/hooks/useFoodFavourites";
 import { RotateCcw, Check, Plus, Minus, Download, X } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Drawer } from "vaul";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
@@ -228,9 +228,9 @@ const SAVED_FLASH_MS = 500;
 function AnimatedCalories({ value }: { value: number }) {
   const display = useCountUp(value);
   return (
-    <motion.span className="text-xl font-extrabold font-figure tabular-nums">
+    <m.span className="text-xl font-extrabold font-figure tabular-nums">
       {display}
-    </motion.span>
+    </m.span>
   );
 }
 
@@ -936,7 +936,7 @@ export default function FoodAnalyzer({
        browser-internal string "Failed to fetch", the dishonest cousin
        of the modal's "You're offline" one tab over. */
     if (!navigator.onLine) {
-      const msg = "You’re offline — barcode lookup needs a connection.";
+      const msg = "You’re offline. Barcode lookup needs a connection.";
       setBarcodeError(msg);
       toast.error(msg, { id: "barcode-offline" });
       return "unreachable";
@@ -1102,7 +1102,7 @@ export default function FoodAnalyzer({
           empty state replaces it because there's nothing useful
           to review. */}
       {aiResultIsEmpty && !showError && !showLoading && (
-        <div className="bg-card rounded-2xl border border-border p-4 space-y-3 dark:card-shadow dark:border-transparent">
+        <div className="bg-card rounded-2xl border border-border p-4 space-y-3 surface-flat dark:border-transparent">
           <div className="space-y-1">
             <p className="text-base font-semibold text-foreground">
               Couldn’t identify food
@@ -1177,7 +1177,7 @@ export default function FoodAnalyzer({
                   <span aria-hidden="true">⚠</span>
                   <div className="text-xs leading-relaxed">
                     <span className="font-semibold">
-                      AI estimate — review carefully.
+                      AI estimate. Review carefully.
                     </span>
                     <span className="ml-1 opacity-80">
                       Some items may need correcting before you save.
@@ -1294,7 +1294,7 @@ export default function FoodAnalyzer({
                     );
                     if (item.removed) {
                       return (
-                        <motion.div
+                        <m.div
                           key={`${item.name}-${i}-removed`}
                           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
@@ -1319,11 +1319,11 @@ export default function FoodAnalyzer({
                             <RotateCcw className="size-3" />
                             Restore
                           </button>
-                        </motion.div>
+                        </m.div>
                       );
                     }
                     return (
-                      <motion.div
+                      <m.div
                         key={`${item.name}-${i}`}
                         initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -1394,7 +1394,7 @@ export default function FoodAnalyzer({
                             <X className="size-3.5" />
                           </button>
                         )}
-                      </motion.div>
+                      </m.div>
                     );
                   })}
                 </div>

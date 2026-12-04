@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { listenForNativePushActions } from "@/lib/nativePush";
 import { nativePushRoute } from "@/lib/nativePushRoute";
@@ -12,7 +12,7 @@ export function useNativePushNavigation(
 ): void {
   const navigate = useNavigate();
   const pending = useRef<unknown>(null);
-  const consume = useCallback(() => {
+  const consume = useEffectEvent(() => {
     if (!uid || !ready || pending.current === null) return;
     const data = pending.current;
     pending.current = null;
@@ -30,18 +30,20 @@ export function useNativePushNavigation(
         .catch((error) => {
           logger.warn("[push] saving the reminder's answer failed", error);
         });
-  }, [uid, ready, navigate]);
+  });
+  const receive = useEffectEvent((data: unknown) => {
+    pending.current = data;
+    consume();
+  });
 
   useEffect(() => {
     consume();
-  }, [consume]);
+  }, [uid, ready]);
   useEffect(() => {
     let cancelled = false;
     let stop = () => {};
     void listenForNativePushActions((data) => {
-      if (cancelled) return;
-      pending.current = data;
-      consume();
+      if (!cancelled) receive(data);
     })
       .then((unsubscribe) => {
         if (cancelled) unsubscribe();
@@ -55,5 +57,5 @@ export function useNativePushNavigation(
       cancelled = true;
       stop();
     };
-  }, [consume]);
+  }, []);
 }

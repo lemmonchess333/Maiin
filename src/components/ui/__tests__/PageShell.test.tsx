@@ -243,4 +243,31 @@ describe("PageShell subtitle below the title row", () => {
       action.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
+
+  it("lays a summary between the subtitle and the controls, inside the header", () => {
+    render(
+      <PageShell
+        title="Train"
+        subtitle="Week 6 of 16 · Build · 3 days/week"
+        subtitleBelow
+        summary={<a href="/program/plan">Your plan: week 6 of 16</a>}
+        controls={<button type="button">Lift</button>}
+      >
+        x
+      </PageShell>
+    );
+    const line = screen.getByText("Week 6 of 16 · Build · 3 days/week");
+    const summary = screen.getByRole("link", {
+      name: "Your plan: week 6 of 16",
+    });
+    const control = screen.getByRole("button", { name: "Lift" });
+    expect(summary.closest("header")).not.toBeNull();
+    expect(
+      line.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      summary.compareDocumentPosition(control) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
 });

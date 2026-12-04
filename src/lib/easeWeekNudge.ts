@@ -20,7 +20,10 @@
  *
  * Scope + restraint are all handled here as short-circuits (Run14d/f)
  * so the card component stays dumb:
- *   - race-prep only (freeform has no forward plan to ease)
+ *   - every plan with runs: a race plan, a plan with no race date, the
+ *     starter goal (Eng1 call 17, owner, 28 November 2026; it was race-prep
+ *     only, from before plans without a race existed). Freeform has no
+ *     forward plan to ease
  *   - suppressed during taper / race week / recovery
  *   - suppressed when the week was already eased / re-planned
  *   - suppressed while a PR-L fell-behind prompt is pending (the
@@ -90,11 +93,17 @@ export interface EaseWeekNudgeRun {
   /** A6: the persisted pace verdict tone; null/absent when the session
    *  had no judgeable target (freeform, custom, pre-A6 runs). */
   paceVerdictTone?: PaceVerdictTone | null;
+  /** The work was run at a pace the plan pinned, a goal-pace tempo's race
+   *  goal (`SavedRun.workPacePinned`): its verdict says how the goal
+   *  compares with the runner, not how fresh the runner is. */
+  workPacePinned?: boolean;
 }
 
 export interface EaseWeekNudgeInput {
-  /** An active race-prep block is in progress (Run14d scope guard). */
-  isRacePrep: boolean;
+  /** A plan with runs is in progress: a race plan before its race, a plan
+   *  with no race date, or the starter goal (Run14d's scope guard, widened
+   *  by Eng1 call 17). */
+  hasRunPlan: boolean;
   /** The block's runs (rated or not) — we filter to rated-in-window. */
   runs: EaseWeekNudgeRun[];
   /** Local YYYY-MM-DD "today". */
@@ -191,9 +200,16 @@ function recentRuns(runs: EaseWeekNudgeRun[]): EaseWeekNudgeRun[] {
     });
 }
 
+/** A tempo whose verdict says something about fatigue: judged against the
+ *  pace window the runner's own fitness sets. A goal-pace tempo is judged
+ *  against the goal pace its blocks pinned, so one run slower than the
+ *  goal is no sign the runner needs an easier week, and none of its
+ *  verdicts says the quality came back (engine audit 2026-11, running 5;
+ *  the card's words are "slower than their pace window"). */
 function judgeableTempo(run: EaseWeekNudgeRun): boolean {
   return (
     run.activityType === "tempo" &&
+    run.workPacePinned !== true &&
     ["on", "slow", "fast"].includes(run.paceVerdictTone ?? "") &&
     run.routeQuality !== "poor" &&
     run.routeQuality !== "patchy"
@@ -209,7 +225,7 @@ export function evaluateEaseWeekNudge(
   input: EaseWeekNudgeInput
 ): EaseWeekNudgeResult {
   // ── Scope + restraint short-circuits (Run14d / Run14f) ──
-  if (!input.isRacePrep) return { show: false };
+  if (!input.hasRunPlan) return { show: false };
   if (!isRunDateKey(input.today)) return { show: false };
   if (input.phaseSuppressed) return { show: false };
   if (input.weekAlreadyEased) return { show: false };

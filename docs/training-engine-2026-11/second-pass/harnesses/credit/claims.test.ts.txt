@@ -1,0 +1,148 @@
+/**
+ * How a saved run fills a planned run, swept over simulated seasons.
+ *
+ *  (a) a 3-minute, 400 m run on the day of a planned run: does it fill it?
+ *  (b) the run that filled a planned run, moved a day earlier (onto a day
+ *      with no planned run and no run): does the plan still see it, and
+ *      what do the count and the strip say?
+ *  (c) the same day-early run, then "Mark as done" on the slot (the day's
+ *      sheet offers it): what does the week count?
+ */
+import { describe, expect, it } from "vitest";
+import { RUN_PERSONAS, ULTRA_PERSONAS } from "@/test/sim/runPersonas";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { claimableRuns, claimMapFor } from "@/lib/runClaims";
+import { layOutWeek } from "@/lib/layOutWeek";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { capture, day, mondayOf, savedRun, type Snap } from "./capture";
+
+const byId = new Map(RUN_TEMPLATES.map((t) => [t.id, t]));
+const cls = (id: string) => {
+  const t = byId.get(id);
+  if (!t) return "unknown";
+  return `${t.type}:${t.config?.targetDistanceKm ? "distance" : "time"}`;
+};
+
+let SNAPS: Snap[] | null = null;
+function snaps(): Snap[] {
+  if (SNAPS) return SNAPS;
+  SNAPS = [];
+  for (const { persona, weeks } of [...RUN_PERSONAS, ...ULTRA_PERSONAS])
+    SNAPS.push(...capture(persona, weeks));
+  return SNAPS;
+}
+
+describe("claims", () => {
+  it("(a) a 3-minute 400 m run fills the day's planned run", () => {
+    const tally: Record<string, { tried: number; filled: number }> = {};
+    let example = "";
+    for (const s of snaps()) {
+      if (s.moment !== "morning") continue;
+      const rd = (s.state.runDays ?? []).find(
+        (r) => r.date === s.date && r.status !== "skipped"
+      );
+      if (!rd || !rd.id) continue;
+      if (s.claimMap.get(rd.id)?.claimedSavedRunId) continue;
+      if (rd.type === "race") continue;
+      const tpl = byId.get(rd.userOverride || rd.templateId);
+      // Started from the slot (its session type), stopped after 3 minutes.
+      const tiny = savedRun("tiny", s.date, 0.4, 3, { activityType: tpl?.type ?? "easy" });
+      const map = claimMapFor(
+        s.state.runDays ?? [],
+        claimableRuns([...s.runs, tiny]),
+        s.state.manualCompletions ?? {},
+        s.date
+      );
+      const c = cls(rd.userOverride || rd.templateId);
+      tally[c] ??= { tried: 0, filled: 0 };
+      tally[c].tried++;
+      if (map.get(rd.id)?.claimedSavedRunId === "tiny") {
+        tally[c].filled++;
+        if (!example && c === "long:time")
+          example = `${s.persona} ${s.date} ${rd.userOverride || rd.templateId} filled by 0.4 km in 3 min`;
+      }
+    }
+    console.log("(a)", tally, example);
+  }, 900_000);
+
+  it("(b)(c) the day's run done the day before", () => {
+    let tried = 0;
+    let lostClaim = 0;
+    let stripMissed = 0;
+    let countSaysAll = 0;
+    let doubleCounted = 0;
+    const examples: string[] = [];
+    for (const s of snaps()) {
+      if (s.moment !== "evening") continue;
+      const rds = s.state.runDays ?? [];
+      const rd = rds.find((r) => r.date === s.date);
+      if (!rd?.id) continue;
+      const claimed = s.claimMap.get(rd.id)?.claimedSavedRunId;
+      if (!claimed) continue;
+      const yesterday = day(s.date, -1);
+      if (mondayOf(yesterday) !== mondayOf(s.date)) continue; // same week
+      if (rds.some((r) => r.date === yesterday)) continue;
+      if (s.runs.some((r) => r.day === yesterday)) continue;
+      tried++;
+      const runs = s.runs.map((r) =>
+        r.id === claimed ? { ...r, date: yesterday, day: yesterday } : r
+      );
+      const map = claimMapFor(rds, claimableRuns(runs), s.state.manualCompletions ?? {}, s.date);
+      const stillClaimed = !!map.get(rd.id)?.claimedSavedRunId;
+      if (!stillClaimed) lostClaim++;
+      // Read the next morning, as Home would: the run's day has passed.
+      const tomorrow = day(s.date, 1);
+      if (mondayOf(tomorrow) !== mondayOf(s.date)) continue;
+      const layout = layOutWeek({
+        weekKey: mondayOf(s.date),
+        today: tomorrow,
+        profile: s.profile,
+        programState: s.state,
+        workouts: s.workouts,
+        runs,
+        claimMap: map,
+      });
+      const slot = layout.entries.find(
+        (e) => e.sport === "run" && e.plan && e.runDay?.id === rd.id
+      );
+      if (slot?.state === "missed") stripMissed++;
+      const before = trainingWeek({
+        weekKey: mondayOf(s.date),
+        profile: s.profile,
+        programState: s.state,
+        workouts: s.workouts,
+        runs: s.runs,
+        now: new Date(tomorrow + "T09:00"),
+      });
+      if (layout.count.runs.done === before.runs.done) countSaysAll++;
+      // (c) then Mark as done on the slot, as the day's sheet offers.
+      const marked = {
+        ...s.state,
+        manualCompletions: {
+          ...(s.state.manualCompletions ?? {}),
+          [rd.id]: { completedAt: new Date() },
+        },
+      };
+      const after = trainingWeek({
+        weekKey: mondayOf(s.date),
+        profile: s.profile,
+        programState: marked,
+        workouts: s.workouts,
+        runs,
+        now: new Date(tomorrow + "T09:00"),
+      });
+      if (after.runs.done === before.runs.done + 1) {
+        doubleCounted++;
+        if (examples.length < 3)
+          examples.push(
+            `${s.persona}: ${rd.userOverride || rd.templateId} planned ${s.date}, run ${yesterday}; ` +
+              `strip ${slot?.state}; count ${layout.count.runs.done} of ${layout.count.runs.planned}; ` +
+              `after Mark as done ${after.runs.done} of ${after.runs.planned} (one run)`
+          );
+      }
+    }
+    console.log("(b)(c)", { tried, lostClaim, stripMissed, countSaysAll, doubleCounted });
+    console.log(examples.join("\n"));
+    expect(tried).toBeGreaterThan(0);
+  }, 900_000);
+});

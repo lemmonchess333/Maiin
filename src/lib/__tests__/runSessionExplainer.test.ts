@@ -146,7 +146,7 @@ describe("runSessionExplainer", () => {
         templateId: "run_walk_6",
         ...ctx,
       });
-      expect(line).toMatch(/^The last run-walk — what the weeks before/);
+      expect(line).toMatch(/^The last run-walk: what the weeks before/);
       expect(line).not.toMatch(/walks between/);
     }
   });
@@ -227,9 +227,9 @@ describe("the build names the quality sessions only in a week that holds one", (
 
   it("and give a reason true of any week when it doesn't, or isn't known", () => {
     for (const holds of [false, undefined]) {
-      expect(easy(holds)).toMatch(/^Easy day — /);
+      expect(easy(holds)).toMatch(/^Easy day: /);
       expect(easy(holds)).not.toMatch(/quality|hard days/);
-      expect(long(holds)).toMatch(/^The week’s anchor run — /);
+      expect(long(holds)).toMatch(/^The week’s anchor run: /);
       expect(long(holds)).not.toMatch(/quality/);
     }
   });
@@ -367,7 +367,10 @@ describe("shared run purpose presentation", () => {
   });
 });
 
-describe("a long run that finishes at race pace (Run21 (2))", () => {
+/* Eng1 call 12 (owner, 28 November 2026): race pace in a long run is the
+   plan's race-pace blocks alone; a plain long run, which finished at race
+   pace in the build, is the week's anchor run again. */
+describe("a plain long run in the build (Eng1 call 12)", () => {
   // Half plan, 10 weeks: base w0-2, build w3-6.
   const long = {
     type: "long",
@@ -376,15 +379,7 @@ describe("a long run that finishes at race pace (Run21 (2))", () => {
     distance: "half",
   };
 
-  it("is in the build's week to rehearse race day", () => {
-    expect(
-      runSessionExplainer({ ...long, currentWeek: 5, racePace: "finish" })
-    ).toBe(
-      "It rehearses race day on tired legs: your pace, your fuelling and your focus."
-    );
-  });
-
-  it("keeps the anchor run's reason without one", () => {
+  it("keeps the anchor run's reason", () => {
     expect(runSessionExplainer({ ...long, currentWeek: 5 })).toMatch(
       /^The week’s anchor run/
     );
@@ -417,7 +412,7 @@ describe("a tempo at the goal race pace (Run21 (3))", () => {
     expect(
       runSessionExplainer({ ...tempo, currentWeek: 7, racePace: "tempo" })
     ).toBe(
-      "Taper — a short block at race pace keeps the rhythm sharp while the volume drops."
+      "Taper: a short block at race pace keeps the rhythm sharp while the volume drops."
     );
   });
 
@@ -431,7 +426,7 @@ describe("a tempo at the goal race pace (Run21 (3))", () => {
   // runs' reason, "easy and short on purpose", for a comfortably hard run.
   it("a plain tempo in the taper isn't called easy", () => {
     expect(runSessionExplainer({ ...tempo, currentWeek: 7 })).toBe(
-      "Taper — a short tempo keeps the legs used to a comfortably hard effort while the volume drops."
+      "Taper: a short tempo keeps the legs used to a comfortably hard effort while the volume drops."
     );
   });
 });
@@ -441,7 +436,7 @@ describe("physiology words stay out of the reasons (Run21 (2))", () => {
   it("gives no reason that names one, in any week", () => {
     for (const t of RUN_TEMPLATES) {
       for (let week = 0; week < 16; week++) {
-        for (const racePace of [null, "finish", "tempo"] as const) {
+        for (const racePace of [null, "blocks", "tempo"] as const) {
           const why = runSessionExplainer({
             type: t.type,
             templateId: t.id,

@@ -139,6 +139,11 @@ const PINNED: Record<string, string> = {
     "src/lib/__tests__/foodPhotoDetail.cross.test.ts",
   "functions/lib/workoutSetRecord.js":
     "src/features/program/__tests__/workoutSetRecord.cross.test.ts",
+  // The lifter's kit (engine audit S6 to S8): the server moves a load to
+  // new reps for a training block and a lift added or replaced on Train,
+  // and what it writes is what Train shows.
+  "functions/lib/loadKit.js":
+    "src/features/program/__tests__/loadKit.cross.test.ts",
   // Optimistic-concurrency merge for the programme command boundary. The
   // cross-test is not named `*.cross.test.ts` — it is the last case in
   // `trustedState.test.ts`, which requires the server module and compares
@@ -234,6 +239,10 @@ const PINNED: Record<string, string> = {
   "functions/lib/feedIndex.js": "src/lib/__tests__/feedIndex.cross.test.ts",
   // A renamed run's name, cut for its post as the rename sheet cuts it.
   "functions/lib/runRename.js": "src/lib/__tests__/runRename.cross.test.ts",
+  // A corrected workout's post exercise summary, formatted in kg as initial
+  // post creation formats it (`src/lib/exerciseSummary.ts`).
+  "functions/lib/workoutCorrections.js":
+    "src/lib/__tests__/workoutCorrections.cross.test.ts",
   "functions/lib/validatePlanPayload.js":
     "src/features/program/__tests__/validatePlanPayload.cross.test.ts",
   "functions/lib/challengeTiers.js":
@@ -278,6 +287,14 @@ const PINNED: Record<string, string> = {
   // applyDeload.
   "functions/lib/deloadEngine.js":
     "src/features/program/__tests__/deloadEngine.cross.test.ts",
+  // H19 — the calendar week an easier or lighter week's snapshot belongs
+  // to, and whether a snapshot is this week's. Both copies run: the
+  // server's holds the Undo, the refusal of a second easier week and the
+  // commands' week cursor; the app's offers the Undo, counts a lighter
+  // week taken, carries a snapshot through a plan save and drops one at
+  // the rollover. A basename pair with src/features/program/reductionWeek.ts.
+  "functions/lib/reductionWeek.js":
+    "src/features/program/__tests__/reductionWeek.cross.test.ts",
   // One-off run move — the copy inside the command transaction is the one
   // that decides where the run is actually stored.
   "functions/lib/runReschedule.js":
@@ -346,6 +363,12 @@ const PINNED: Record<string, string> = {
   // detector matched only "mirror"/"mirrors", not the gerund.
   "functions/lib/calorieTargetResolution.js":
     "src/lib/__tests__/adaptiveTargetMirror.cross.test.ts",
+  // The race taper's calorie move (Nutr4 STATUS 2026-11-28). The client's
+  // resolveTaper decides what Food shows; this copy decides what a race
+  // week is scored against (`taperedScoringTarget`). A basename pair with
+  // src/lib/taperNutrition.ts; the cross-test drives both day by day.
+  "functions/lib/taperNutrition.js":
+    "src/lib/__tests__/taperScoringTolerance.cross.test.ts",
   // Daily AI-scan limits. The cross-test predates this entry by months —
   // the mirror was declared only on the CLIENT side (subscription.ts's
   // "Mirror of functions/lib/aiScanQuota.js DAILY_LIMITS"), and a scan of
@@ -384,6 +407,11 @@ const PINNED: Record<string, string> = {
 
 // Flagged by the heuristic but NOT a TS↔JS equality mirror — reason each.
 const NOT_EQUALITY_MIRROR: Record<string, string> = {
+  "functions/lib/setupCounts.js":
+    "the two halves of one request, not two copies of a rule: the client " +
+    "module sends a step's name once a launch, the server one validates it " +
+    "and adds it to the day's totals; the step names they share are held " +
+    "by each side's own tests",
   "functions/lib/healthWorkoutLedger.js":
     "server deletion trigger only marks an existing receipt; the client module " +
     "reserves exports, checks consent and reconciles native cleanup, so they " +

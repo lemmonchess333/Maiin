@@ -6,7 +6,12 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { THEME } from "@/lib/theme";
 import { Button } from "@/components/ui/Button";
-import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
+import {
+  distanceIn,
+  distanceUnitLabel,
+  shortDistanceIn,
+  shortDistanceUnitLabel,
+} from "@/lib/distanceUnits";
 
 /**
  * The in-run step shell (Runna teardown #3), STRUCT-SESS-02 edition:
@@ -107,7 +112,7 @@ export default function IntervalStepShell({
         <p className="text-xs mt-1 text-white/70">
           {manualDistance
             ? "Finish the run and enter the distance covered to save it."
-            : "Cruise home at whatever feels good — then finish the run to save it."}
+            : "Cruise home at an easy effort, then finish the run to save it."}
         </p>
       </div>
     );
@@ -163,7 +168,7 @@ export default function IntervalStepShell({
       <div className="p-4 pt-3 space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           {flash ? (
-            <p className="text-caption font-bold text-white min-w-0 truncate">
+            <p className="text-micro font-bold text-white min-w-0 truncate">
               <span className="text-success-strong" aria-hidden="true">
                 ✓
               </span>{" "}
@@ -171,7 +176,7 @@ export default function IntervalStepShell({
             </p>
           ) : (
             <p
-              className="text-caption font-bold tracking-wider"
+              className="text-micro font-bold tracking-wider"
               style={{ color: TYPE_EYEBROW[current.type] }}
             >
               {stepEyebrow(current)}
@@ -181,18 +186,41 @@ export default function IntervalStepShell({
             className={`${manualDistance && isDistanceBased ? "text-lg" : "text-2xl"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
             {isDistanceBased ? (
-              <>
-                {manualDistance
-                  ? distanceIn(targetValue, unit).toFixed(2)
-                  : Math.max(
-                      0,
-                      Math.round(targetValue - state.phaseDistanceCovered)
-                    )}{" "}
-                {/* The unit is a word beside the figure: the text face. */}
-                <span className="font-sans text-sm font-medium">
-                  {manualDistance ? `${distanceUnitLabel(unit)} target` : "m"}
-                </span>
-              </>
+              (() => {
+                if (manualDistance) {
+                  return (
+                    <>
+                      {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                      <span className="font-sans text-sm font-medium">
+                        {`${distanceUnitLabel(unit)} target`}
+                      </span>
+                    </>
+                  );
+                }
+                const remainingMeters = Math.max(
+                  0,
+                  Math.round(targetValue - state.phaseDistanceCovered)
+                );
+                const useLargeUnit =
+                  unit === "mi"
+                    ? remainingMeters >= 400
+                    : remainingMeters >= 1000;
+                const valueText = useLargeUnit
+                  ? distanceIn(remainingMeters, unit).toFixed(2)
+                  : String(Math.round(shortDistanceIn(remainingMeters, unit)));
+                const unitText = useLargeUnit
+                  ? distanceUnitLabel(unit)
+                  : shortDistanceUnitLabel(unit);
+                return (
+                  <>
+                    {valueText}{" "}
+                    {/* The unit is a word beside the figure: the text face. */}
+                    <span className="font-sans text-sm font-medium">
+                      {unitText}
+                    </span>
+                  </>
+                );
+              })()
             ) : (
               countdownLabel(targetValue - state.phaseElapsed)
             )}
@@ -237,7 +265,7 @@ export default function IntervalStepShell({
                   </span>
                 </>
               ) : (
-                "Last step — bring it home."
+                "Last step. Bring it home."
               )}
             </p>
             <button

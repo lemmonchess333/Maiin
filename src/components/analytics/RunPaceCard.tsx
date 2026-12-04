@@ -54,13 +54,18 @@ export default function RunPaceCard({
 }) {
   if (rows.length === 0) return null;
   return (
-    <Card as="section" aria-label="Pace by run type" className="space-y-3">
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Pace by run type"
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-base font-bold text-foreground">
           Pace by run type
         </h2>
         <p className="text-sm text-muted-foreground">
-          {subtitle} against {comparedWith}, weighted by distance
+          {subtitle} against {comparedWith}
         </p>
       </div>
       <ul className="divide-y divide-border">

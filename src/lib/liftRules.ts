@@ -107,12 +107,43 @@ export function liftRulesContext(
   };
 }
 
+/**
+ * When the plan's lighter weeks come, in the rules sheet's words: the
+ * "Lighter weeks" rule without its last line (taking one from Train's
+ * menu). Your plan says it under the plan's weeks.
+ */
+export function lighterWeeksLine(ctx: LiftRulesContext): string {
+  const scheduled = lighterWeeksScheduled(ctx.experience, ctx.liftDays);
+  return !scheduled
+    ? ctx.experience === "intermediate" || ctx.experience === "advanced"
+      ? `Your plan schedules none on ${word(ctx.liftDays)} lift ${ctx.liftDays === 1 ? "day" : "days"} a week.`
+      : "Your plan schedules none while you’re new to lifting."
+    : ctx.racing
+      ? "Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
+      : `Every ${ordinal(LIGHTER_WEEK_EVERY)} week you train is lighter, with half the sets at the same weights.`;
+}
+
 /** The rules that apply to this person, in the order the sheet shows them. */
+/** The rules sheet's Adding weight, in its own first words: what setup's
+ *  plan reveal says of how a lift climbs (DS12 call 3), so the two can
+ *  never say different things. */
+export const CLIMB_FIRST_LINE =
+  "When every set hits its target, the weight goes up a step next time.";
+export const BODYWEIGHT_CLIMB_LINE =
+  "A bodyweight lift, such as pull-ups, climbs in reps instead.";
+
+/** How a plan's lifts climb, said on setup's plan reveal: the rule's first
+ *  line, and a range's reps first, or a bodyweight plan's reps alone. */
+export function climbSummary(hasLoadedLifts: boolean): string {
+  return hasLoadedLifts
+    ? `${CLIMB_FIRST_LINE} On a range, such as 8–12 reps, the reps climb to the top first.`
+    : "Every lift climbs in reps as you make them.";
+}
+
 export function liftRules(ctx: LiftRulesContext): LiftRule[] {
   const unit = ctx.unit ?? "kg";
   const steps = plateSteps(unit);
   const step = `${ctx.smallPlates ? steps.small : steps.step} ${liftUnitLabel(unit)}`;
-  const scheduled = lighterWeeksScheduled(ctx.experience, ctx.liftDays);
   const takeOne = "You can take one any time from the ⋯ menu on Train.";
   const rules: LiftRule[] = [
     {
@@ -120,7 +151,7 @@ export function liftRules(ctx: LiftRulesContext): LiftRule[] {
       title: "Adding weight",
       // Pgm8 L6: the plan follows the weight added to a bodyweight lift and
       // steps it a plate on a belt (`loadGridFor`), always taken.
-      body: `When every set hits its target, the weight goes up a step next time. Where the target is a range, such as 8–12 reps, the reps climb to the top first, then the weight goes up and the reps start again at the bottom. A bodyweight lift, such as pull-ups, climbs in reps instead. With weight added, on a belt or a vest, it goes up like any other lift, ${step} at a time.`,
+      body: `${CLIMB_FIRST_LINE} Where the target is a range, such as 8–12 reps, the reps climb to the top first, then the weight goes up and the reps start again at the bottom. ${BODYWEIGHT_CLIMB_LINE} With weight added, on a belt or a vest, it goes up like any other lift, ${step} at a time.`,
     },
     {
       id: "steps",
@@ -140,15 +171,7 @@ export function liftRules(ctx: LiftRulesContext): LiftRule[] {
     {
       id: "lighter",
       title: "Lighter weeks",
-      body: `${
-        !scheduled
-          ? ctx.experience === "intermediate" || ctx.experience === "advanced"
-            ? `Your plan schedules none on ${word(ctx.liftDays)} lift ${ctx.liftDays === 1 ? "day" : "days"} a week.`
-            : "Your plan schedules none while you’re new to lifting."
-          : ctx.racing
-            ? "Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
-            : `Every ${ordinal(LIGHTER_WEEK_EVERY)} week you train is lighter, with half the sets at the same weights.`
-      } ${takeOne}`,
+      body: `${lighterWeeksLine(ctx)} ${takeOne}`,
     },
   ];
   if (ctx.racing) {

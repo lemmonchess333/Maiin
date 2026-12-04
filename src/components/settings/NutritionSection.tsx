@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
-import { motion } from "framer-motion";
-import { formatWeightInUnit, kgToLb, lbToKg } from "@/lib/weightUnits";
+import { m } from "framer-motion";
+import {
+  bodyWeightRateUnit,
+  formatBodyWeight,
+  formatWeightInUnit,
+  kgToLb,
+  lbToKg,
+  resolveBodyWeightUnit,
+} from "@/lib/weightUnits";
 import { AGE_YEARS, parseAgeYears } from "@/lib/bodyMetrics";
 import { profileAge } from "@/lib/age";
 import { haptic } from "@/lib/haptic";
@@ -144,7 +151,7 @@ export default function NutritionSection({
      it is Pro-gated, so for a free user nothing closes the gap and nothing
      mentions it. Surfaced, never silently applied: the recalculation is the
      user's tap. */
-  const adaptiveStatus = adaptiveCalorieStatus(profile);
+  const adaptiveStatus = adaptiveCalorieStatus(profile, isPro);
 
   /* The grams shown are the ones Home shows (Nutr5): the display split at
      this plan's calories, on a rest day. The stored baseline
@@ -177,19 +184,19 @@ export default function NutritionSection({
       isManualOverride: adaptiveStatus.kind === "manual",
       isAdaptiveEngaged: adaptiveStatus.kind === "adapting",
     });
-  const weightUnit = profile.preferredWeightUnit === "lbs" ? "lbs" : "kg";
-  const weightLabel = weightUnit === "lbs" ? "lb" : "kg";
+  const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
+  const rateUnit = bodyWeightRateUnit(weightUnit);
   const displayRate = (kgPerWeek: number) =>
-    (weightUnit === "lbs" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
+    (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
   const paceLabel = (kgPerWeek: number) =>
-    `${formatSigned(weightUnit === "lbs" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${weightLabel}/wk`;
+    `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit}/wk`;
   const adjustGoalWeight = (direction: -1 | 1) => {
     // Edit in the displayed unit; keep the engine and persistence in kg.
     // Round the displayed pounds only, never the converted stored kilograms.
     const nextKg =
-      weightUnit === "lbs"
-        ? lbToKg(Number(formatWeightInUnit(goalWeightKg, "lbs")) + direction)
-        : Math.round((goalWeightKg + direction * 0.5) * 10) / 10;
+      weightUnit === "kg"
+        ? Math.round((goalWeightKg + direction * 0.5) * 10) / 10
+        : lbToKg(Number(formatWeightInUnit(goalWeightKg, "lbs")) + direction);
     setGoalWeightKg(Math.min(250, Math.max(30, nextKg)));
   };
 
@@ -320,17 +327,25 @@ export default function NutritionSection({
       </AccordionSection>
 
       {/* Goal weight — owns the nutrition direction (target vs current → phase) */}
-      <div className="bg-card rounded-2xl p-4 space-y-3 dark:card-shadow">
+      <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
         <div className="flex items-center gap-3">
           <Target className="size-5 text-primary" />
           <div>
             <p className="text-sm font-medium text-foreground">Goal weight</p>
             <p className="text-xs text-muted-foreground">
-              Sets your calorie target — current{" "}
-              <span className="font-mono tabular-nums">
-                {formatWeightInUnit(currentKg, weightUnit)}
-              </span>{" "}
-              {weightLabel}
+              Sets your calorie target. Now{" "}
+              {weightUnit === "st" ? (
+                <span className="font-mono tabular-nums">
+                  {formatBodyWeight(currentKg, "st")}
+                </span>
+              ) : (
+                <>
+                  <span className="font-mono tabular-nums">
+                    {formatWeightInUnit(currentKg, weightUnit)}
+                  </span>{" "}
+                  {rateUnit}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -350,10 +365,14 @@ export default function NutritionSection({
           </button>
           <div className="text-center">
             <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
-              {formatWeightInUnit(goalWeightKg, weightUnit)}
+              {weightUnit === "st"
+                ? formatBodyWeight(goalWeightKg, "st")
+                : formatWeightInUnit(goalWeightKg, weightUnit)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {weightLabel} target
+              {weightUnit === "st"
+                ? "target"
+                : `${rateUnit} target`}
             </p>
           </div>
           <button
@@ -371,7 +390,7 @@ export default function NutritionSection({
 
         {/* Weekly pace — only meaningful when not maintaining */}
         {goalPlan.direction !== "maintain" && (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <p className="text-xs text-muted-foreground">
               Weekly pace ({goalPlan.direction === "lose" ? "loss" : "gain"})
             </p>
@@ -395,8 +414,8 @@ export default function NutritionSection({
                         white on the selected fill; its size and weight
                         make it the second line. */}
                     <span className="text-caption font-normal font-mono tabular-nums mt-0.5">
-                      {weightUnit === "lbs" ? displayRate(r.value) : r.value}{" "}
-                      {weightLabel}/wk
+                      {rateUnit === "lb" ? displayRate(r.value) : r.value}{" "}
+                      {rateUnit}/wk
                     </span>
                   </span>
                 ),
@@ -476,7 +495,7 @@ export default function NutritionSection({
               <span className="text-xs font-medium text-foreground">
                 Daily target
               </span>
-              <motion.span
+              <m.span
                 key={tdee.targetCalories}
                 initial={{ opacity: 0.5, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -484,7 +503,7 @@ export default function NutritionSection({
                 className="text-sm font-bold text-foreground"
               >
                 {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}
-              </motion.span>
+              </m.span>
             </div>
             {/* D6 — is this target engine-adapted, manual, or formula? So the
                 user can tell what's learning vs what they own. */}
@@ -526,8 +545,7 @@ export default function NutritionSection({
                       "Recalculate" hyphenates (or breaks) inside the
                       button rather than running past its edge. */}
                   <span className="min-w-0 break-words hyphens-auto text-center">
-                    Recalculate for {formatWeightInUnit(currentKg, weightUnit)}{" "}
-                    {weightLabel}
+                    Recalculate for {formatBodyWeight(currentKg, weightUnit)}
                   </span>
                 </Button>
               </div>
@@ -535,7 +553,7 @@ export default function NutritionSection({
           </div>
 
           <div className="flex items-center justify-between pt-1">
-            <motion.div
+            <m.div
               key={`protein-${split.protein}`}
               initial={{ opacity: 0.5 }}
               animate={{ opacity: 1 }}
@@ -551,9 +569,9 @@ export default function NutritionSection({
                 <MacroSwatch color={macroAccent.protein} />
                 protein
               </p>
-            </motion.div>
+            </m.div>
             <div className="w-px h-6 bg-border/50" />
-            <motion.div
+            <m.div
               key={`carbs-${split.carbs}`}
               initial={{ opacity: 0.5 }}
               animate={{ opacity: 1 }}
@@ -569,9 +587,9 @@ export default function NutritionSection({
                 <MacroSwatch color={macroAccent.carbs} />
                 carbs
               </p>
-            </motion.div>
+            </m.div>
             <div className="w-px h-6 bg-border/50" />
-            <motion.div
+            <m.div
               key={`fat-${split.fat}`}
               initial={{ opacity: 0.5 }}
               animate={{ opacity: 1 }}
@@ -587,7 +605,7 @@ export default function NutritionSection({
                 <MacroSwatch color={macroAccent.fat} />
                 fat
               </p>
-            </motion.div>
+            </m.div>
           </div>
 
           {/* The pace picker can produce a target too small to hold bodyweight
@@ -598,8 +616,7 @@ export default function NutritionSection({
               choice rather than a shortfall. Say it, at the point the pace is
               chosen. */}
           <p className="text-micro text-muted-foreground leading-snug pt-2">
-            Protein follows your training block. Carbs and fat are a rest day’s;
-            training days move some fat to carbs.
+            Protein follows your training block.
           </p>
 
           {split.aggressive && !split.infeasible && (
@@ -613,8 +630,7 @@ export default function NutritionSection({
               <span className="font-mono tabular-nums">
                 {split.proteinUncapped} g
               </span>{" "}
-              your plan aims for — essential fat has to fit too. A slower pace
-              holds protein.
+              your plan aims for. A slower pace holds protein.
             </p>
           )}
 
@@ -680,11 +696,6 @@ export default function NutritionSection({
           <div className="text-left min-w-0">
             <p className="text-sm font-medium text-foreground">
               Activity is already in your target
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Your daily calorie target already accounts for your training, so
-              there’s no need to eat back exercise calories. Big training days
-              shift more carbs for fuel.
             </p>
           </div>
         </div>

@@ -187,10 +187,11 @@ export function getLine(
   { trainedMore = false, sessions = null }: LineEvidence = {}
 ): string {
   switch (state) {
-    /* The engine backs off for four reasons (`shouldRecommendDeload` and
-       the overreach band): recovery under 45 at 80 or more, adherence
-       under 50 at 70 or more, 85 or more two weeks running, or 85 or
-       more this week. "More than your usual week" is none of them, so it
+    /* The engine backs off for three reasons (`shouldRecommendDeload` and
+       the overreach band): recovery under 45 at 80 or more, 85 or more
+       two weeks running, or 85 or more this week. (Adherence under 50 at
+       70 or more was a fourth until Eng1 call 7 removed it, 28 November
+       2026.) "More than your usual week" is none of them, so it
        is said only on the week's own figures; otherwise the line says
        the reason the signals show. */
     case "backing-off":
@@ -203,6 +204,12 @@ export function getLine(
       return sportLine(signals) ?? STRONG_7_DAYS;
 
     case "sharpening":
+      /* A high week with food far off its targets was flagged for a
+         lighter week by the engine's adherence branch, and said so under
+         Backing off. Eng1 call 7 (28 November 2026) removed that branch:
+         food logging is no reason to deload. The week now lands here, and
+         the line still says what happened rather than "A strong 7 days". */
+      if (signals.adherenceWeak) return offPlanLine(sessions);
       return sportLine(signals) ?? (trainedMore ? TRAINED_MORE : STRONG_7_DAYS);
 
     case "cruising":
@@ -239,7 +246,7 @@ export function getLine(
 
     case "recovering":
       // Recently active recovery vs lapsed/sick gap
-      if (signals.daysSinceLastTraining > 7)
+      if (nothingInWindow(state, signals))
         return "Nothing logged in these 7 days. Log when you’re back";
       return "A light 7 days, under your usual week";
   }
@@ -259,10 +266,27 @@ export const USUAL_WEEK_FORMING = `Your usual week forms once you’ve trained i
  * extra sessions. `null` is the verdict while the baseline forms ("Early
  * read"), when there is no usual week to judge against yet.
  */
-export function takeMoreLine(state: VerbState | null): string {
+export function takeMoreLine(
+  state: VerbState | null,
+  signals?: PerformanceSignals
+): string | null {
   if (state === null) return USUAL_WEEK_FORMING;
   if (state === "backing-off") return "Ease off this week rather than add more";
+  /* Nothing in the window is nothing to ease off from: under "Nothing
+     logged in these 7 days" the card says no more (owner's recording,
+     29 November 2026). */
+  if (signals && nothingInWindow(state, signals)) return null;
   return "No sign to ease off. Carry on with your plan";
+}
+
+/** Whether the score's window holds no training: the recovering verdict
+ *  after more than seven days without a session, which the card says as
+ *  "Nothing logged in these 7 days". */
+export function nothingInWindow(
+  state: VerbState,
+  signals: PerformanceSignals
+): boolean {
+  return state === "recovering" && signals.daysSinceLastTraining > 7;
 }
 
 /**

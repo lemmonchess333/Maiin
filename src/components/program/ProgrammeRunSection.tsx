@@ -94,6 +94,7 @@ import {
   Check,
   Play,
   ChevronRight,
+  Lock,
   MoreVertical,
   Trophy,
   X,
@@ -141,8 +142,8 @@ import {
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
-import { targetZoneForRun, maxHrFromAge, zoneShortLabel } from "@/lib/hrZones";
-import { profileAge } from "@/lib/age";
+import { targetZoneForRun, zoneShortLabel } from "@/lib/hrZones";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import AdjustWeekSheet from "./AdjustWeekSheet";
 import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
 import {
@@ -157,7 +158,7 @@ import {
   getEasedWeekKey,
 } from "@/lib/easeWeekNudgeMarkers";
 import { planEasierWeek } from "@/lib/adjustWeek";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { planNewRunnerUntil } from "@/features/program/newRunner";
 import { track as trackProgram } from "@/lib/programAnalytics";
 import RaceCockpitCard from "./RaceCockpitCard";
 import StarterGoalCard from "./StarterGoalCard";
@@ -170,6 +171,7 @@ import {
 } from "@/features/program/starterProgress";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import RaceDayPlanCard from "./RaceDayPlanCard";
+import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -184,9 +186,16 @@ import {
 } from "@/lib/runSessionExplainer";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import { racePaceWorkFor } from "@/lib/racePace";
-import { isRunWalkTemplateId } from "@/lib/workoutTemplates";
+import {
+  isRunWalkTemplateId,
+  isTimeTrialTemplateId,
+} from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
+import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
+import { freeRunOffer } from "@/features/program/freeRunOffer";
+import { easeIsThisWeeks } from "@/features/program/reductionWeek";
 import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 import { RACE_PLAN_UPGRADE_PATH } from "@/lib/racePlanAccess";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -635,6 +644,16 @@ export default function ProgrammeRunSection({
   // Run24 (3): a plan with no race date, offered on free running.
   const { dismissed: rollingOfferDismissed, dismiss: dismissRollingOffer } =
     useDismissOnce("tropos-rolling-plan-offer");
+  // One offer at a time on free running, the next once it is dismissed
+  // (owner, 28 November 2026; `freeRunOffer.ts` holds the order).
+  const runOffer = freeRunOffer({
+    starterOffered,
+    starterDoneShowing,
+    raceGoalDismissed: setRaceGoalDismissed,
+    rollingDismissed: rollingOfferDismissed,
+    hasNonRaceGoal: !!profile.nonRaceGoal,
+    newToRunning: profile.runFrequency === "new" && !profile.starterGoal,
+  });
 
   // Run8 PR1c — hero state machine. Single discriminator replaces
   // the scattered `currentMode === X && raceGoal && ...` conjunctions
@@ -722,11 +741,25 @@ export default function ProgrammeRunSection({
   const coachingReady =
     !runsLoading && !runsFailed && runsEvidenceReady !== false;
   // Run20 (5): the day a new runner's first weeks end, for easing a week.
-  const newRunnerUntil = profileNewRunnerUntil(profile);
+  const newRunnerUntil = planNewRunnerUntil(profile, programState?.runPlan);
+  // Eng1 call 16: the highest long run the block has held, for an easier
+  // week's long run, a rung under it.
+  const blockInputs = programState?.runPlan?.blockInputs;
+  const heldLongKm = blockInputs?.heldLongKm;
+  const heldLongMinutes = blockInputs?.heldLongMinutes;
+  const heldLong = useMemo(
+    () => ({ km: heldLongKm, minutes: heldLongMinutes }),
+    [heldLongKm, heldLongMinutes]
+  );
+  // Eng1 call 17: every plan with runs can be eased, not only a race plan.
+  const hasRunPlan =
+    (currentMode === "race_prep" && !!raceGoal && !raceElapsed) ||
+    currentMode === "rolling" ||
+    currentMode === "starter";
   const easeNudge = useMemo(
     () =>
       evaluateEaseWeekNudge({
-        isRacePrep: currentMode === "race_prep" && !!raceGoal && !raceElapsed,
+        hasRunPlan,
         runs: coachingReady ? coachingRuns : [],
         today: todayKeyDerivation,
         // Never tell a tapering / racing / recovering runner to ease more.
@@ -738,16 +771,14 @@ export default function ProgrammeRunSection({
         // Nothing left to ease this week ⇒ already eased (or no quality
         // runs remain) — no persisted flag needed.
         weekAlreadyEased:
-          planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil).length ===
-          0,
+          planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil, heldLong)
+            .length === 0,
         fellBehindPending: contextualPrompt === "fell-behind",
         dismissedWeekKey: getDismissedWeekKey(profile.uid),
         lastShownAt: getLastShownAt(profile.uid),
       }),
     [
-      currentMode,
-      raceGoal,
-      raceElapsed,
+      hasRunPlan,
       coachingRuns,
       coachingReady,
       todayKeyDerivation,
@@ -756,6 +787,7 @@ export default function ProgrammeRunSection({
       raceCockpitVM?.phaseLabel,
       runDays,
       newRunnerUntil,
+      heldLong,
       contextualPrompt,
       profile.uid,
     ]
@@ -973,10 +1005,15 @@ export default function ProgrammeRunSection({
   // surfaced on the command card so the "made for you" pace is visible where
   // the run is started — not just in Settings. Band-first via the shared
   // sessionPaceDisplay rule (mirrors DayActionSheet). Null when there's no
-  // benchmark (the run then shows distance/type only, as before), and for
-  // run-walk, which is run by feel (Run20 (5)).
+  // benchmark (the run then shows distance/type only, as before), for
+  // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
+  // run is how its pace is found (Run24 (4)).
   const selectedPaceLabel: string | null = (() => {
-    if (!selectedTemplate || isRunWalkTemplateId(selectedTemplate.id))
+    if (
+      !selectedTemplate ||
+      isRunWalkTemplateId(selectedTemplate.id) ||
+      isTimeTrialTemplateId(selectedTemplate.id)
+    )
       return null;
     // A2: a tempo at the goal pace shows that pace, the one the run will
     // set, with or without a benchmark.
@@ -1002,8 +1039,7 @@ export default function ProgrammeRunSection({
   // neither, so the card just shows pace/type as before.
   const selectedHrItems: string[] = (() => {
     if (!selectedTemplate) return [];
-    const maxHr =
-      profile.maxHeartRate ?? maxHrFromAge(profileAge(profile) ?? 0);
+    const { maxHr } = profileMaxHr(profile);
     const band = targetZoneForRun(
       selectedTemplate.type,
       maxHr,
@@ -1428,10 +1464,11 @@ export default function ProgrammeRunSection({
               It leads the tab (DS4): the goal's progress follows it, with
               the week's notices between, as on the Lift tab. */}
           <SessionCommandCard
-            sport="run"
             eyebrow="Start a run"
+            sport="run"
+            coverPhoto={resolveRunCoverPhoto({ runMode: "freeform" })}
             title="Pick your pace today"
-            description="Easy, tempo, intervals or just go."
+            description="Easy, tempo, long or just go."
             meta={[]}
             /* Home's free run draws the easy runner; so does this card,
                as a planned run's does, where it had the icon tile. */
@@ -1464,7 +1501,7 @@ export default function ProgrammeRunSection({
               these two lines fade in once useRunningStats resolves.
               No spinner is shown over the Start CTA above. */}
           {runsLoading ? (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div
                 className="h-3.5 rounded bg-muted/60 motion-safe:animate-pulse"
                 style={{ width: "70%" }}
@@ -1481,11 +1518,11 @@ export default function ProgrammeRunSection({
           ) : freeformCadence.kind === "lapsed" ? (
             <p className="text-xs text-muted-foreground">
               Your last run was {freeformCadence.lastRunDaysAgo} day
-              {freeformCadence.lastRunDaysAgo === 1 ? "" : "s"} ago — pick it
+              {freeformCadence.lastRunDaysAgo === 1 ? "" : "s"} ago. Pick it
               back up whenever you’re ready.
             </p>
           ) : (
-            <Card className="space-y-3 rounded-xl">
+            <Card tone="flat" className="space-y-3 rounded-xl">
               {/* R2-1 descriptive cadence headline (not a target). */}
               <p className="text-sm font-semibold text-foreground">
                 You’ve run {freeformCadence.count}× in the last{" "}
@@ -1560,8 +1597,12 @@ export default function ProgrammeRunSection({
           {/* Run9: the 30-minute goal, offered to a free runner who said
               they are new to running and has not had it. Opens Run plan on
               it; dismissed once. */}
-          {starterOffered && (
-            <Card size="compact" className="flex items-center gap-3">
+          {runOffer === "starter" && (
+            <Card
+              size="compact"
+              tone="flat"
+              className="@container flex items-center gap-3"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1582,7 +1623,7 @@ export default function ProgrammeRunSection({
                     About nine weeks, from short runs with walks between.
                   </p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
               <button
                 type="button"
@@ -1599,11 +1640,16 @@ export default function ProgrammeRunSection({
           )}
 
           {/* Run24 (3), deep dive D7: a plan with no race date, offered to a
-              free runner until dismissed (per account on this device). It
-              waits while the 30-minute goal is offered, and while the
-              starter goal's Done shows, which offer their own next goal. */}
-          {!rollingOfferDismissed && !starterOffered && !starterDoneShowing && (
-            <Card size="compact" className="flex items-center gap-3">
+              free runner until dismissed (per account on this device). One
+              offer shows at a time (`runOffer`): this one waits while the
+              30-minute goal is offered and while the starter goal's Done
+              shows, which offer their own next goal. */}
+          {runOffer === "rolling" && (
+            <Card
+              size="compact"
+              tone="flat"
+              className="@container flex items-center gap-3"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1625,7 +1671,7 @@ export default function ProgrammeRunSection({
                     week every fourth.
                   </p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
               <button
                 type="button"
@@ -1644,10 +1690,14 @@ export default function ProgrammeRunSection({
           {/* #975: one-time "Set a race goal" entry. Routes to the Race Goal
               Planner (/settings/run-plan). Dismissible; once a goal is set the
               mode flips to race_prep and this freeform block stops rendering.
-              It waits while the starter goal's Done shows: that card already
-              offers the next goal. */}
-          {!setRaceGoalDismissed && !starterDoneShowing && (
-            <Card size="compact" className="flex items-center gap-3">
+              One offer at a time (`runOffer`): for someone with no race this
+              one leads, unless their plan says otherwise. */}
+          {runOffer === "race-goal" && (
+            <Card
+              size="compact"
+              tone="flat"
+              className="@container flex items-center gap-3"
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1668,10 +1718,10 @@ export default function ProgrammeRunSection({
                     Training for a race?
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Pick a distance and date — we’ll build the plan.
+                    Pick a distance and date, and we’ll build the plan.
                   </p>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
               <button
                 type="button"
@@ -1855,14 +1905,123 @@ export default function ProgrammeRunSection({
               state-overlay hero (race-today / race-recent) already owns
               today's slot AND today is selected — the selector still lets
               the user browse other days. */}
-          {!heroOwnsSelectedToday &&
-            (selectedRun.isStartable && !selectedRun.isCompleted ? (
-              <div className="space-y-2">
+          {/* Another day's card follows its height over 240 ms, so the
+              plan's card below moves with it: a run day's card is 100 px
+              taller than a lift day's, and the plan's card jumped by that
+              at every tap (the owner's recording, 1 December 2026). The
+              words change at once: a day is picked too often to wait on. */}
+          {!heroOwnsSelectedToday && (
+            <FollowHeight>
+              {selectedRun.isStartable && !selectedRun.isCompleted ? (
+                <div className="space-y-2">
+                  <SessionCommandCard
+                    sport="run"
+                    figure={
+                      <img
+                        src={runPoseUrl(runPoseFor(selectedTemplate?.type))}
+                        alt=""
+                        draggable={false}
+                        decoding="async"
+                        className="h-24 w-auto"
+                      />
+                    }
+                    onFigurePress={openRunForm}
+                    figureLabel="Running form"
+                    eyebrow={`${selectedEyebrow} · ${selectedDateLabel}`}
+                    title={selectedName}
+                    /* Run21 (2): the session's one feel line. Its shape
+                     is "What it is", in "Why this run" below. */
+                    description={
+                      selectedLocked
+                        ? "After your free week, your race plan is part of Pro. Runs you record stay free."
+                        : selectedTemplate
+                          ? runSessionAbout(selectedTemplate, {
+                              racePace: selectedRacePace,
+                            }).feel
+                          : undefined
+                    }
+                    /* No plan position ("Base · week 1 of 10"): the page
+                     header, the race card's date line and its rail say
+                     it already. */
+                    meta={selectedRunMeta}
+                    /* Today's run starts from here, straight into the run, as
+                     the Lift tab's Start begins its workout and Home's
+                     Start does (`startOnArrival`). Another day's opens the
+                     run's own card to look it over. */
+                    /* A button that opens Pro carries Pro's lock, as the
+                     pace card's does: the play mark says start, and this
+                     starts nothing (owner's recording, 29 November 2026). */
+                    primaryActionIcon={
+                      selectedLocked ? (
+                        <Lock className="size-4" aria-hidden="true" />
+                      ) : undefined
+                    }
+                    primaryActionLabel={
+                      selectedLocked
+                        ? proCtaLabel
+                        : selectedIsToday
+                          ? selectedIsRace
+                            ? "Start race"
+                            : "Start run"
+                          : selectedIsRace
+                            ? "View race"
+                            : "View run"
+                    }
+                    onPrimaryAction={() => {
+                      haptic();
+                      if (selectedLocked) {
+                        trackPaywall("paywall_cta_clicked", {
+                          source: "race_plan",
+                        });
+                        navigate(RACE_PLAN_UPGRADE_PATH);
+                        return;
+                      }
+                      // startUrl carries ?template=&scheduledRunId= so the run
+                      // fulfils this exact planned slot (claim-map binding).
+                      const url = selectedRun.startUrl ?? FREE_RUN_URL;
+                      navigate(selectedIsToday ? withStartOnArrival(url) : url);
+                    }}
+                    onManage={() => {
+                      haptic();
+                      openRunPage(selectedDateKey);
+                    }}
+                  />
+                  <RunPlanPurpose
+                    purpose={selectedPurpose.purpose}
+                    template={
+                      selectedTemplate &&
+                      withPlannedRest(
+                        selectedTemplate,
+                        plannedIntervalPaceSPerKm(profile.runFitness)
+                      )
+                    }
+                    racePace={selectedRacePace}
+                    run={selectedRun.runDay}
+                    runDays={runDays}
+                  />
+                  {/* Secondary: an ad-hoc run that does NOT fulfil the plan slot. */}
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    className="text-muted-foreground"
+                    onClick={() => {
+                      haptic();
+                      navigate(FREE_RUN_URL);
+                    }}
+                  >
+                    Start free run instead
+                  </Button>
+                </div>
+              ) : (
+                // No startable run on the selected day: done, skipped, or
+                // nothing planned. The same card as a planned run, so every
+                // day is drawn at one size, as the Lift tab's are; it always
+                // offers a free run.
                 <SessionCommandCard
                   sport="run"
                   figure={
                     <img
-                      src={runPoseUrl(runPoseFor(selectedTemplate?.type))}
+                      src={runPoseUrl("run-easy")}
                       alt=""
                       draggable={false}
                       decoding="async"
@@ -1871,161 +2030,68 @@ export default function ProgrammeRunSection({
                   }
                   onFigurePress={openRunForm}
                   figureLabel="Running form"
-                  eyebrow={`${selectedEyebrow} · ${selectedDateLabel}`}
-                  title={selectedName}
-                  /* Run21 (2): the session's one feel line. Its shape
-                     is "What it is", in "Why this run" below. */
+                  eyebrow={
+                    selectedRun.isCompleted
+                      ? `Done · ${selectedDateLabel}`
+                      : selectedRun.status === "skipped"
+                        ? `Skipped · ${selectedDateLabel}`
+                        : selectedDateLabel
+                  }
+                  title={
+                    selectedRun.isCompleted || selectedRun.status === "skipped"
+                      ? selectedName
+                      : selectedDay.scheduleType === "lift"
+                        ? // Run-scope card, but the day is not a rest day:
+                          // Home names it a lift day.
+                          "Lift day"
+                        : "Rest day"
+                  }
                   description={
-                    selectedLocked
-                      ? "After your free week, your race plan is part of Pro. Runs you record stay free."
-                      : selectedTemplate
-                        ? runSessionAbout(selectedTemplate, {
-                            racePace: selectedRacePace,
-                          }).feel
-                        : undefined
+                    selectedRun.isCompleted
+                      ? "Add another whenever you like."
+                      : selectedRun.status === "skipped"
+                        ? "You can still head out."
+                        : selectedDay.scheduleType === "lift"
+                          ? "Head out for a free run if you like."
+                          : "Head out whenever you like."
                   }
-                  /* No plan position ("Base · week 1 of 10"): the page
-                     header, the race card's date line and its rail say
-                     it already. */
-                  meta={selectedRunMeta}
-                  /* Today's run starts from here, straight into the run, as
-                     the Lift tab's Start begins its workout and Home's
-                     Start does (`startOnArrival`). Another day's opens the
-                     run's own card to look it over. */
-                  primaryActionLabel={
-                    selectedLocked
-                      ? proCtaLabel
-                      : selectedIsToday
-                        ? selectedIsRace
-                          ? "Start race"
-                          : "Start run"
-                        : selectedIsRace
-                          ? "View race"
-                          : "View run"
-                  }
+                  meta={[]}
+                  primaryActionLabel="Start free run"
                   onPrimaryAction={() => {
-                    haptic();
-                    if (selectedLocked) {
-                      trackPaywall("paywall_cta_clicked", {
-                        source: "race_plan",
-                      });
-                      navigate(RACE_PLAN_UPGRADE_PATH);
-                      return;
-                    }
-                    // startUrl carries ?template=&scheduledRunId= so the run
-                    // fulfils this exact planned slot (claim-map binding).
-                    const url = selectedRun.startUrl ?? FREE_RUN_URL;
-                    navigate(selectedIsToday ? withStartOnArrival(url) : url);
-                  }}
-                  onManage={() => {
-                    haptic();
-                    openRunPage(selectedDateKey);
-                  }}
-                />
-                <RunPlanPurpose
-                  purpose={selectedPurpose.purpose}
-                  template={
-                    selectedTemplate &&
-                    withPlannedRest(
-                      selectedTemplate,
-                      plannedIntervalPaceSPerKm(profile.runFitness)
-                    )
-                  }
-                  racePace={selectedRacePace}
-                  run={selectedRun.runDay}
-                  runDays={runDays}
-                />
-                {/* Secondary: an ad-hoc run that does NOT fulfil the plan slot. */}
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  className="text-muted-foreground"
-                  onClick={() => {
                     haptic();
                     navigate(FREE_RUN_URL);
                   }}
-                >
-                  Start free run instead
-                </Button>
-              </div>
-            ) : (
-              // No startable run on the selected day: done, skipped, or
-              // nothing planned. The same card as a planned run, so every
-              // day is drawn at one size, as the Lift tab's are; it always
-              // offers a free run.
-              <SessionCommandCard
-                sport="run"
-                figure={
-                  <img
-                    src={runPoseUrl("run-easy")}
-                    alt=""
-                    draggable={false}
-                    decoding="async"
-                    className="h-24 w-auto"
-                  />
-                }
-                onFigurePress={openRunForm}
-                figureLabel="Running form"
-                eyebrow={
-                  selectedRun.isCompleted
-                    ? `Done · ${selectedDateLabel}`
-                    : selectedRun.status === "skipped"
-                      ? `Skipped · ${selectedDateLabel}`
-                      : selectedDateLabel
-                }
-                title={
-                  selectedRun.isCompleted || selectedRun.status === "skipped"
-                    ? selectedName
-                    : selectedDay.scheduleType === "lift"
-                      ? // Run-scope card, but the day is not a rest day:
-                        // Home names it a lift day.
-                        "Lift day"
-                      : "Rest day"
-                }
-                description={
-                  selectedRun.isCompleted
-                    ? "Add another whenever you like."
-                    : selectedRun.status === "skipped"
-                      ? "You can still head out."
-                      : selectedDay.scheduleType === "lift"
-                        ? "Head out for a free run if you like."
-                        : "Head out whenever you like."
-                }
-                meta={[]}
-                primaryActionLabel="Start free run"
-                onPrimaryAction={() => {
-                  haptic();
-                  navigate(FREE_RUN_URL);
-                }}
-                action={
-                  selectedRun.isCompleted && selectedSavedRunId ? (
-                    <div className="space-y-2">
-                      <Button
-                        variant="sport"
-                        size="lg"
-                        fullWidth
-                        onClick={() => {
-                          haptic();
-                          navigate(`/run/${selectedSavedRunId}`);
-                        }}
-                      >
-                        View this run
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        fullWidth
-                        onClick={() => {
-                          haptic();
-                          navigate(FREE_RUN_URL);
-                        }}
-                      >
-                        Start free run
-                      </Button>
-                    </div>
-                  ) : undefined
-                }
-              />
-            ))}
+                  action={
+                    selectedRun.isCompleted && selectedSavedRunId ? (
+                      <div className="space-y-2">
+                        <Button
+                          variant="sport"
+                          size="lg"
+                          fullWidth
+                          onClick={() => {
+                            haptic();
+                            navigate(`/run/${selectedSavedRunId}`);
+                          }}
+                        >
+                          View this run
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          fullWidth
+                          onClick={() => {
+                            haptic();
+                            navigate(FREE_RUN_URL);
+                          }}
+                        >
+                          Start free run
+                        </Button>
+                      </div>
+                    ) : undefined
+                  }
+                />
+              )}
+            </FollowHeight>
+          )}
 
           {weekNotices}
 
@@ -2128,6 +2194,14 @@ export default function ProgrammeRunSection({
                 distance={raceGoal.distance}
                 targetTimeS={profile.raceGoal?.targetTimeS ?? null}
                 runFitness={profile.runFitness ?? null}
+                recentWeeklyKm={
+                  !runsLoading && !runsFailed
+                    ? recentRunningContext(
+                        runs,
+                        parseLocalDate(todayKeyDerivation)
+                      ).averageWeeklyKm
+                    : null
+                }
                 currentWeek={programState?.runPlan?.currentWeek ?? null}
                 totalWeeks={programState?.runPlan?.totalWeeks ?? null}
               />
@@ -2212,29 +2286,36 @@ export default function ProgrammeRunSection({
         </div>
       )}
 
-      {/* Run13 (RUN-02): proactive week-adjustment sheet. */}
-      {raceGoal && (
+      {/* Run13 (RUN-02): proactive week-adjustment sheet. Eng1 call 17:
+          a plan with no race date and the starter goal open it from the
+          ease-week nudge too, for the easier week alone. */}
+      {(raceGoal || hasRunPlan) && (
         <AdjustWeekSheet
           open={adjustOpen}
           unit={unit}
           onClose={() => setAdjustOpen(false)}
           newRunnerUntil={newRunnerUntil}
+          heldLong={heldLong}
           initialIntent={adjustInitialIntent}
           runDays={runDays}
-          raceGoal={{
-            distance: raceGoal.distance as RaceDistance,
-            targetDate: raceGoal.targetDate,
-          }}
+          raceGoal={
+            currentMode === "race_prep" && raceGoal
+              ? {
+                  distance: raceGoal.distance as RaceDistance,
+                  targetDate: raceGoal.targetDate,
+                }
+              : null
+          }
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
           // The snapshot's own week guard is the truth about whether Undo
           // will work, so the affordance is gated on the same comparison the
           // server makes rather than on mere presence — a snapshot stranded
           // by a rollover would otherwise offer an Undo that always refuses.
-          easedThisWeek={
-            programState?.easeSnapshot != null &&
-            programState.easeSnapshot.weekNumber === programState.weekNumber
-          }
+          // The run week it was taken in, not the lift week's number: a
+          // quiet week held the number and kept the old Undo, and "Start
+          // next week" moved it and lost this week's (`reductionWeek.ts`).
+          easedThisWeek={!!programState && easeIsThisWeeks(programState)}
           realignRacePlan={realignRacePlan}
           // A6's eased-week marker is the sheet's own job, keyed by uid.
           uid={profile.uid}

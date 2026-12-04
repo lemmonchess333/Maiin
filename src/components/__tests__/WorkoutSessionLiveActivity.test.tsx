@@ -5,7 +5,6 @@
  * the card away (call 4). The card itself is `liftLiveActivity.test.ts`'s.
  */
 import { resetFirestore } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));

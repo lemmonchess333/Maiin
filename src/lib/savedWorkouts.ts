@@ -27,6 +27,7 @@ import {
   type Query,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { catalogueName } from "./exerciseNames";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import { pendingDocumentWrites } from "./offlineQueue";
 import { fetchSaved, type SavedSessionSource } from "./savedSessions";
@@ -194,6 +195,17 @@ function currentExercise(exercise: unknown): unknown {
   const ex = exercise as Record<string, unknown>;
   const legacyName =
     typeof ex.exerciseName !== "string" && typeof ex.name === "string";
+  // A name an injury swap once wrote for a catalogue lift is read as the
+  // catalogue's, so the lift keeps one record (S5, `exerciseNames.ts`).
+  const stored = legacyName ? ex.name : ex.exerciseName;
+  const named =
+    typeof stored === "string"
+      ? catalogueName(
+          typeof ex.exerciseId === "string" ? ex.exerciseId : undefined,
+          stored
+        )
+      : stored;
+  const renamed = named !== stored;
   const sets = Array.isArray(ex.sets) ? ex.sets : null;
   const legacySet = (set: unknown) =>
     !!set &&
@@ -201,10 +213,10 @@ function currentExercise(exercise: unknown): unknown {
     typeof (set as Record<string, unknown>).weightKg !== "number" &&
     typeof (set as Record<string, unknown>).weight === "number";
   const legacySets = !!sets?.some(legacySet);
-  if (!legacyName && !legacySets) return exercise;
+  if (!legacyName && !legacySets && !renamed) return exercise;
   return {
     ...ex,
-    ...(legacyName && { exerciseName: ex.name }),
+    ...((legacyName || renamed) && { exerciseName: named }),
     ...(legacySets && {
       sets: sets!.map((set) =>
         legacySet(set)

@@ -350,9 +350,6 @@ function ProfileContent({
 
       {isOwnProfile ? (
         <div className="space-y-2">
-          <p className="text-small text-muted-foreground">
-            This is how your profile looks to other people.
-          </p>
           <Link
             to="/settings/profile"
             className={buttonClasses({ variant: "secondary", fullWidth: true })}
@@ -454,7 +451,7 @@ function ProfileContent({
           {/* This week, from what they shared: all a profile can read, and
           the label says so. Replaced two lifetime-looking pills that
           summed the last ten shared posts. */}
-          <Card>
+          <Card tone="flat">
             <div className="flex items-center justify-between gap-3">
               <SectionLabel>Shared this week</SectionLabel>
               {streak > 0 && (
@@ -539,7 +536,7 @@ function ProfileContent({
               <EmptyState
                 icon={Users}
                 headline="Nothing shared yet"
-                sub="Sessions you share show here and in your followers’ feeds."
+                sub="Share a session and it shows here."
                 action={{ label: "Start a workout", href: "/program" }}
               />
             ) : (

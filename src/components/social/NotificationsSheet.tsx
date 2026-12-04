@@ -62,6 +62,7 @@ const TYPE_ICON: Record<
   circle_meetup: { Icon: CalendarClock, color: THEME.chrome.text },
   circle_meetup_cancelled: { Icon: CalendarX, color: THEME.chrome.text },
   circle_meetup_reminder: { Icon: CalendarClock, color: THEME.chrome.text },
+  circle_handed_on: { Icon: Users, color: THEME.chrome.text },
   // SOC-P2g — space-post engagement, in the coral of the flame action on
   // a Space post.
   space_post_like: { Icon: Flame, color: THEME.running },
@@ -109,6 +110,9 @@ function fallbackMessage(n: NotificationItem): string {
     case "circle_meetup_reminder":
       // From the meet-up, not a person: never a name.
       return n.message || "A meet-up you’re in is coming up";
+    case "circle_handed_on":
+      // From the Circle, not a person: never a name.
+      return n.message || "Your circle’s owner left, so you look after it now";
     case "space_post_like":
       return `${who} gave your space post props`;
     case "space_post_comment":
@@ -212,17 +216,11 @@ export default function NotificationsSheet({
                     }}
                     className="flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left active:scale-[0.99] transition-transform"
                   >
-                    <div
-                      className="size-9 rounded-full flex items-center justify-center shrink-0"
-                      style={{
-                        backgroundColor:
-                          color === THEME.chrome.text
-                            ? THEME.chrome.tint
-                            : color + "1A",
-                      }}
-                    >
-                      <Icon className="size-5" style={{ color }} />
-                    </div>
+                    <Icon
+                      className="size-5 shrink-0"
+                      style={{ color }}
+                      aria-hidden="true"
+                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-foreground leading-snug">
                         {n.message || fallbackMessage(n)}

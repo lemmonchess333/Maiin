@@ -38,7 +38,7 @@ test("setup days after sign-up still opens on first-week day one", async ({
 
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Lifting",
+      activity: "Strength first",
       liftDays: "3",
       liftMinutes: "45 min",
       equipment: "Full gym",

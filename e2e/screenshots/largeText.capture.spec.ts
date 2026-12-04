@@ -492,10 +492,14 @@ test.describe("large text", () => {
       await page.goto("/");
       await openSetup(page);
       const email = `e2e-large-text-${width}-${Date.now()}@tropos.test`;
-      await measure(page, "setup-goal", width, found);
-      await page.getByRole("button", { name: /build muscle/i }).click();
+      await measure(page, "setup-sport", width, found);
+      await page
+        .getByRole("radio", { name: "Run + strength", exact: true })
+        .click();
       await next();
-      await page.getByRole("radio", { name: "Both", exact: true }).click();
+      await measure(page, "setup-goal", width, found);
+      await page.getByRole("radio", { name: /build muscle/i }).click();
+      await next();
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
@@ -654,9 +658,9 @@ test.describe("large text", () => {
       await ready(page, page.getByRole("button", { name: "Join the league" }));
       await measure(page, "league", width, found);
 
-      /* The Feed on Following, where Social opens for anyone who follows
-         someone: its posts or its empty state, then the week card under
-         them past its spinner. */
+      /* The Feed on Following, the feed's own default for anyone who
+         follows someone: its posts or its empty state, then the week card
+         under them past its spinner. */
       await page.goto("social?tab=feed&feed=following");
       await ready(
         page,
@@ -886,7 +890,7 @@ test.describe("large text", () => {
       const dialog = page.getByRole("dialog").first();
 
       await page.goto("activity/rich-feed-push");
-      const props = page.getByRole("button", { name: /props — show list$/ });
+      const props = page.getByRole("button", { name: /props, show list$/ });
       await ready(page, props);
       await props.click();
       await page.getByText("Jordan Reyes").waitFor({ timeout: 20_000 });
@@ -1275,7 +1279,7 @@ test.describe("large text", () => {
         .getByRole("checkbox", { name: "Push-Ups", exact: true })
         .first()
         .click();
-      await page.getByRole("button", { name: /Add to workout$/ }).click();
+      await page.getByRole("button", { name: /^Add \d+ exercises?$/ }).click();
       for (let i = 0; i < 4; i++) {
         const next = page.getByRole("button", { name: /^Complete / }).first();
         await next.waitFor({ timeout: 20_000 });

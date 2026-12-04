@@ -14,14 +14,18 @@
  * read "Quick add" until Trim1 call 4). This page lists all of
  * them, by name.
  */
-import { useState } from "react";
-import { Refrigerator } from "lucide-react";
+import { Suspense, useState } from "react";
+import { BookOpen, Plus, Refrigerator } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
+import { lazyRetry } from "@/lib/lazyRetry";
 import {
   useFoodFavourites,
+  type CustomFoodInput,
   type FoodFavourite,
+  type RecipeInput,
 } from "@/hooks/useFoodFavourites";
+import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Card } from "@/components/ui/Card";
@@ -36,10 +40,20 @@ import {
   formatMacro,
 } from "@/utils/formatNutrition";
 
-/** One line for a saved food: its serving and figures. Grams unspaced,
- *  the food surface's house style. */
+const CustomFoodSheet = lazyRetry(
+  () => import("@/components/food/CustomFoodSheet")
+);
+const RecipeBuilderSheet = lazyRetry(
+  () => import("@/components/food/RecipeBuilderSheet")
+);
+
+/** One line for a saved food: its serving (or recipe summary) and figures.
+ *  Grams unspaced, the food surface's house style. */
 function pantryLine(f: FoodFavourite): string {
-  return `${f.servingSize} · ${formatCalories(f.calories)} ${CALORIE_UNIT} · P ${formatMacro(f.protein)}g · C ${formatMacro(f.carbs)}g · F ${formatMacro(f.fat)}g`;
+  const lead = f.recipe
+    ? `Recipe · ${formatRecipeSummary(f.recipe)}`
+    : f.servingSize;
+  return `${lead} · ${formatCalories(f.calories)} ${CALORIE_UNIT} · P ${formatMacro(f.protein)}g · C ${formatMacro(f.carbs)}g · F ${formatMacro(f.fat)}g`;
 }
 
 const MACRO_FIELDS = [
@@ -232,8 +246,11 @@ export default function SettingsPantry() {
     removeFavourite,
     restoreFavourite,
     updateFavourite,
+    saveCustomFood,
+    saveRecipe,
   } = useFoodFavourites();
   const [editing, setEditing] = useState<FoodFavourite | null>(null);
+  const [creating, setCreating] = useState<"custom" | "recipe" | null>(null);
   /* A removed food leaves the list the moment it is removed, and comes
      back if the delete fails or is undone. */
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -242,6 +259,8 @@ export default function SettingsPantry() {
     .sort((a, b) =>
       a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" })
     );
+  const kept = shown.filter(isKeptFood);
+  const learned = shown.filter((f) => !isKeptFood(f));
 
   const showAgain = (id: string) =>
     setHidden((prev) => {
@@ -293,19 +312,97 @@ export default function SettingsPantry() {
     return true;
   };
 
+  const handleCreateCustomFood = async (
+    input: CustomFoodInput
+  ): Promise<"saved" | "taken" | "failed"> => {
+    if (!saveCustomFood) return "failed";
+    const result = await saveCustomFood(input);
+    if (result === "saved") {
+      toast.success(`Saved ${input.name}`, { id: "pantry-custom-saved" });
+    }
+    return result;
+  };
+
+  const handleCreateRecipe = async (
+    input: RecipeInput
+  ): Promise<"saved" | "taken" | "failed"> => {
+    if (!saveRecipe) return "failed";
+    const result = await saveRecipe(input);
+    if (result === "saved") {
+      toast.success(`Saved ${input.name}`, { id: "pantry-recipe-saved" });
+    }
+    return result;
+  };
+
+  const handleUpdateRecipe = async (
+    food: FoodFavourite,
+    input: RecipeInput
+  ): Promise<"saved" | "taken" | "failed"> => {
+    const result = await updateFavourite(food, {
+      name: input.name,
+      servingSize: "1 serving",
+      calories: input.perServing.calories,
+      protein: input.perServing.protein,
+      carbs: input.perServing.carbs,
+      fat: input.perServing.fat,
+      fiber: input.perServing.fiber ?? null,
+      recipe: input.recipe,
+    });
+    if (result === "saved") {
+      toast.success(`Saved ${input.name}`, { id: `pantry-saved-${food.id}` });
+    }
+    return result;
+  };
+
+  const renderRows = (items: FoodFavourite[]) =>
+    items.map((food) => (
+      <SettingsRow
+        key={food.id}
+        label={food.name}
+        description={
+          <span className="font-mono tabular-nums">{pantryLine(food)}</span>
+        }
+        onClick={() => setEditing(food)}
+      />
+    ));
+
   return (
     <SettingsSection
       title="Your pantry"
-      subtitle="Foods you’ve logged, offered under Log again on Food"
+      subtitle="Custom foods, recipes, and foods you’ve logged"
       backTo="/settings/nutrition"
       backLabel="Nutrition"
     >
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={() => {
+            haptic("light");
+            setCreating("custom");
+          }}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          New food
+        </Button>
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={() => {
+            haptic("light");
+            setCreating("recipe");
+          }}
+        >
+          <BookOpen className="size-4" aria-hidden="true" />
+          New recipe
+        </Button>
+      </div>
       {loading && shown.length === 0 ? (
         <p className="text-sm text-muted-foreground" role="status">
           Loading…
         </p>
       ) : shown.length === 0 ? (
-        <Card>
+        <Card tone="flat">
           <EmptyState
             compact
             icon={Refrigerator}
@@ -313,33 +410,71 @@ export default function SettingsPantry() {
             sub="Foods you log are kept here. Log one twice and it shows under Log again on Food."
           />
         </Card>
-      ) : (
+      ) : kept.length === 0 ? (
         <SettingsGroup
           title={`${shown.length} ${shown.length === 1 ? "food" : "foods"}`}
           footer="Log again shows the ones you log most, at the time you usually eat them."
         >
-          {shown.map((food) => (
-            <SettingsRow
-              key={food.id}
-              label={food.name}
-              description={
-                <span className="font-mono tabular-nums">
-                  {pantryLine(food)}
-                </span>
-              }
-              onClick={() => setEditing(food)}
-            />
-          ))}
+          {renderRows(shown)}
         </SettingsGroup>
+      ) : (
+        <div className="space-y-4">
+          <SettingsGroup
+            title="My foods & recipes"
+            footer="Saved by hand and kept in your pantry permanently."
+          >
+            {renderRows(kept)}
+          </SettingsGroup>
+          {learned.length > 0 && (
+            <SettingsGroup
+              title={`${learned.length} logged ${learned.length === 1 ? "food" : "foods"}`}
+              footer="Log again shows the ones you log most, at the time you usually eat them."
+            >
+              {renderRows(learned)}
+            </SettingsGroup>
+          )}
+        </div>
       )}
-      {editing && (
-        <PantryFoodSheet
-          key={editing.id}
-          food={editing}
-          onClose={() => setEditing(null)}
-          onSave={(changes) => save(editing, changes)}
-          onDelete={() => void remove(editing)}
-        />
+      {editing &&
+        (editing.recipe || editing.kind === "recipe" ? (
+          <Suspense fallback={null}>
+            <RecipeBuilderSheet
+              key={editing.id}
+              open
+              initial={editing}
+              favourites={shown}
+              onClose={() => setEditing(null)}
+              onSave={(input) => handleUpdateRecipe(editing, input)}
+              onDelete={() => void remove(editing)}
+            />
+          </Suspense>
+        ) : (
+          <PantryFoodSheet
+            key={editing.id}
+            food={editing}
+            onClose={() => setEditing(null)}
+            onSave={(changes) => save(editing, changes)}
+            onDelete={() => void remove(editing)}
+          />
+        ))}
+      {creating === "custom" && (
+        <Suspense fallback={null}>
+          <CustomFoodSheet
+            open
+            onClose={() => setCreating(null)}
+            onSave={handleCreateCustomFood}
+          />
+        </Suspense>
+      )}
+      {creating === "recipe" && (
+        <Suspense fallback={null}>
+          <RecipeBuilderSheet
+            open
+            favourites={shown}
+            onClose={() => setCreating(null)}
+            onSave={handleCreateRecipe}
+          />
+        </Suspense>
       )}
     </SettingsSection>
   );

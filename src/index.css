@@ -101,6 +101,7 @@
      a white label, iOS's dark-mode segmented control. Definitions in
      :root + .dark below. */
   --color-segment-selected: hsl(var(--segment-selected));
+  --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   /* The fill of a track that holds progress on a card (`track-cut`). */
   --color-track: hsl(var(--track));
   /* Semantic status colours — exposed to Tailwind so classes like
@@ -161,16 +162,13 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 6px);
   --radius-2xl: calc(var(--radius) + 12px);
-  /* "… Variable" is the @font-face family name fontsource declares for
-     the self-hosted variable build; the bare name is kept as a fallback
-     for any environment where the variable face fails to load. */
-  --font-display:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
+  /* "Barlow" is the @font-face family styles/barlow.css declares for the
+     self-hosted text face (owner, 23 November 2026). */
+  --font-display: "Barlow", ui-sans-serif, system-ui, sans-serif;
   /* Numbers come in two tiers (DESIGN_GUIDE §4).
      `font-mono` is a number inside a line of text: "3 sets × 8 reps ·
      52.5 kg", "about 59 min", "Last: 105 kg × 5". It is the text face,
-     Plus Jakarta Sans, so the digits share the words' x-height, cap
+     Barlow, so the digits share the words' x-height, cap
      height and weight; the rule further down gives them tabular figures.
      The `mono` name means "this is a number", not a monospace face.
      `font-figure` is a figure that stands on its own at display size:
@@ -178,16 +176,12 @@
      log's inputs. It is Archivo, the numeral face from the brand bake-off
      (docs/visual-audit/bakeoff/DECISION.md), with tabular figures too.
      Sans fallbacks (NOT monospace) for the variable-font-fails case. */
-  --font-mono:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
+  --font-mono: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-figure: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
   /* `font-sans` takes a unit or a word inside a figure back to the text
      face ("81.7 kg", "5.02 km"). Left at Tailwind's default it would be
      the system font, a third face. */
-  --font-sans:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
 
   /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.) */
   --text-display: var(--ds-text-display);
@@ -210,6 +204,16 @@
    single source of truth so a future elevation change is one line here. */
 @utility card-shadow {
   box-shadow: var(--ds-shadow-card);
+}
+
+/* A secondary card's surface (DESIGN_GUIDE §14s). The name is from the
+   flat sweep of 24 to 28 November 2026; since the owner's call of 29
+   November it draws the raised card, the lift on light and the lit edge
+   on dark, the same as `card-shadow`. One token, `--ds-shadow-flat`,
+   drawn through Tailwind's shadow variable so a focus ring on the same
+   element is drawn with it. */
+@utility surface-flat {
+  @apply shadow-[var(--ds-shadow-flat)];
 }
 
 /* A chip's or a pill button's lit edge, and a progress track cut into its
@@ -278,6 +282,11 @@
   --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
   --card-foreground: 240 10% 3.9%;
+  /* What frosts: a toast's and the workout's docks' fill (DESIGN_GUIDE
+     §14o). The card's colour in light; on dark it keeps the card's
+     colour from before cards were raised again (owner, 29 November
+     2026), so the glass and the floors measured on it do not move. */
+  --frost: 0 0% 100%;
   /* The chrome's colour is the text's (DS10 call 1): selection, links
      and text buttons, switches, focus rings,
      icon and callout tints and filled buttons are neutral, so purple
@@ -350,12 +359,12 @@
      de-emphasis is the type scale's job, not alpha's. Pinned by
      tokenContrast.test.ts across both themes. */
   --muted-foreground: 240 3.8% 43%;
-  /* The selected segment's fill, under a white label. One grey for both
-     themes, like the sport -fill steps: white on it is 4.83:1 whatever
-     the theme, and it clears 3:1 against the track in both (4.55:1 on
-     this --muted, 3.31:1 on the dark one, the tighter of the two).
-     Pinned by controlBoundaries.test.ts. */
-  --segment-selected: 240 4% 46%; /* #71717A */
+  /* The selected segment's fill & ink: crisp near-ink in light mode, crisp
+     near-white in dark mode (replacing flat mid-grey that read as disabled).
+     Clears 3:1 against every track/surface and >17:1 for its label in both
+     themes (controlBoundaries.test.ts). */
+  --segment-selected: 240 10% 10%; /* #17171C */
+  --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 88%; /* DS2: a hair stronger so hairlines register on the lighter canvas */
   --radius: 0.625rem; /* DS2: 8→10px base (premium radius curve) */
   --input-fill: 240 6% 95.5%; /* DS2: lighter than the deepened page so fields stay distinct */
@@ -400,15 +409,6 @@
      4.04:1 even on a plain card. Icons and the large PR numeral stay on
      the identity; the badge label and the "new PR" line move here. */
   --achievement-strong: 40 90% 26.5%; /* #805807 */
-  /* The light a new best stands in on the finish screen (DS4 §14m rule
-     31): the gold itself, not the deep text step above, which over a
-     light page turned the light into a beige wash. A fill, never text. */
-  --achievement-glow: 45 92% 55%;
-  /* The same light for a first or a finished plan, in its sport's hue: a
-     step deeper than the identity on a light page, where the identity's
-     light washed out to a tint that read as no colour at all. */
-  --lifting-glow: 245 75% 62%;
-  --running-glow: 348 70% 55%;
   /* Skeleton shimmer sweep. Must DARKEN in light mode: `LoadingSkeleton`
      sits on `bg-muted`, which here is hsl(240 6% 97.5%) = rgb(248,248,249),
      and the white-alpha sweep it used to hardcode inline moved that by
@@ -429,8 +429,15 @@
      without reading as a grey slab. */
   --background: 240 10% 6%; /* #0E0E11 */
   --foreground: 240 10% 96%; /* #F4F4F6 */
-  --card: 240 8% 9.8%; /* #17171B */
+  /* Balanced 3-step dark ladder: page #0E0E11 (6%) < card #1F1F24 (13%) <
+     nested tile/muted #28282E (17%). Keeps cards visibly raised above the
+     page with their lit top rim while restoring real separation (1.14:1,
+     ~10 RGB steps) so nested tiles inside cards no longer fade into them.
+     All text contrast & APCA floors on --card and --muted hold unchanged. */
+  --card: 240 7% 13%; /* #1F1F24 */
   --card-foreground: 240 10% 96%;
+  /* The DS3 card, for what frosts (see :root). */
+  --frost: 240 8% 9.8%; /* #17171B */
   /* The foreground, as in :root (DS10 call 1), with the page under it. */
   --primary: 240 10% 96%;
   --primary-foreground: 240 10% 6%;
@@ -461,15 +468,27 @@
   --nutrition-strong: 25 65% 58.5%; /* #DA8A50 — worst case 4.50:1 (chip over muted) */
   /* Dark pairing for --destructive-strong — lighter, not darker. */
   --destructive-strong: 0 84% 73%; /* #F48080 — worst case 4.58:1 (20% tint over muted) */
-  /* Raised: a chip, a track, a tile inside a card. */
-  --muted: 240 8% 14.1%; /* #212127 */
+  /* Raised: a chip, a track, a tile inside a card (#28282E, 17%), sitting
+     clearly above the #1F1F24 (13%) card beneath it. */
+  --muted: 240 7% 17%; /* #28282E */
   /* A progress track's fill, darker than the card it is cut into
      (#17171B), where `--muted` is lighter than it. */
   --track: 240 13% 4.5%; /* #0A0A0D */
-  --muted-foreground: 240 5% 65%; /* #A1A1AA */
-  /* IDENTICAL to :root — a fill under white text is theme-independent. */
-  --segment-selected: 240 4% 46%; /* #71717A */
-  --border: 240 6% 17%; /* #29292E */
+  /* 65% → 73% (owner, 28 November 2026: the small grey captions read dim
+     on dark). At 65% (#A1A1AA) the grey cleared WCAG 2's 4.5:1 with room
+     (6.25:1 on --muted to 7.52:1 on the page), but WCAG 2's ratio
+     overstates a pair with a near-black side; measured in APCA it was
+     Lc 49 to 51, where the light theme's grey is Lc 66 to 77, so the same
+     caption read weaker on dark. 73% is the smallest step that clears
+     Lc 60 on every dark surface it sits on (61.4 on --muted, 62.7 on the
+     card, 63.4 on the page; 8.03:1 to 9.66:1) and keeps it a step below
+     the text colour (1.82:1 under --foreground). tokenContrast.test.ts
+     holds both bars. */
+  --muted-foreground: 240 5% 73%; /* #B7B7BE */
+  /* Crisp high-contrast active segment on dark (matches DS10 neutral primary). */
+  --segment-selected: 240 10% 96%; /* #F4F4F6 */
+  --segment-selected-foreground: 240 10% 6%; /* #0E0E11 */
+  --border: 240 6% 22%; /* #35353B */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);
   /* The tab bar's rim on dark: the card's lit edge at the bar's size
@@ -517,9 +536,6 @@
   --achievement: 45 92% 58%;
   --achievement-bg: 42 50% 14%;
   --achievement-strong: 45 92% 58%;
-  --achievement-glow: 45 92% 58%;
-  --lifting-glow: 245 73% 68%;
-  --running-glow: 348 57% 61%;
 }
 
 /* Default border colour. Must live in @layer base so explicit
@@ -561,16 +577,25 @@
    iPhone safe-area envs are set; desktop falls back to 0. */
 :root {
   --tab-bar-gap: 8px;
-  --tab-bar-height: calc(
-    64px + var(--tab-bar-gap)
-  ); /* capsule + floating gap */
+  --tab-bar-size: calc(64px + var(--tab-bar-gap)); /* capsule + floating gap */
+  /* What the tab bar takes from the foot of the screen: the bar, or
+     nothing while the keyboard is up and Layout hides it
+     (`useOnScreenKeyboard`). A bar docked above it (a page's save bar, a
+     comment composer) sits on the keyboard then. */
+  --tab-bar-height: var(--tab-bar-size);
   --page-x: 1rem; /* horizontal gutter (matches px-4) */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Enough room below scroll content that the bottom tab bar never
      hides the final row. Bottom nav height + home-indicator inset +
      breathing room. */
-  --page-bottom-pad: calc(var(--tab-bar-height) + var(--safe-bottom) + 1rem);
+  /* The bar's size, not its footprint: the page keeps its length while the
+     keyboard is up, so nothing jumps when a field takes focus. */
+  --page-bottom-pad: calc(var(--tab-bar-size) + var(--safe-bottom) + 1rem);
+}
+
+:root[data-keyboard-up] {
+  --tab-bar-height: 0px;
 }
 
 /* Mobile Safari exposes a transparent status-bar area when the app is opened
@@ -659,9 +684,7 @@ body {
      The auth shell (.ds-auth-shell) keeps its own ambience. */
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
+  font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ds-text-body);
   line-height: 1.6;
   font-kerning: normal;
@@ -714,8 +737,8 @@ body {
     font-kerning: normal;
   }
   /* Display-size headings (page titles, hero numbers) get a touch more
-     negative tracking so they read refined rather than airy. Pairs well
-     with Plus Jakarta Sans's geometric character at 24px+. */
+     negative tracking so they read tight rather than airy. Barlow is
+     narrow already, so this is a touch, not a squeeze. */
   h1 {
     letter-spacing: -0.02em;
   }

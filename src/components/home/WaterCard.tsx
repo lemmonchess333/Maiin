@@ -1,6 +1,6 @@
 import Button from "@/components/ui/Button";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Droplets, Plus, Minus } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,9 @@ import {
   formatWaterVolume,
   splitWaterVolume,
   waterProgress,
+  waterTargetWords,
 } from "@/lib/waterUnits";
+import InlineNumerals from "@/components/ui/InlineNumerals";
 import type { WaterDrink } from "@/lib/waterActions";
 import { lazyRetry } from "@/lib/lazyRetry";
 
@@ -164,7 +166,8 @@ export default function WaterCard({
      `hydration_hero` (badges.ts) had already awarded the day on
      `ml >= target`. Two surfaces disagreeing about the same day is the
      defect, not the rounding. */
-  const met = targetMl > 0 && ml >= targetMl;
+  const against = waterTargetWords(ml, targetMl);
+  const met = against?.met ?? false;
   /* Initialised to the CURRENT value: Home remounts
      on every navigation back, so a ref seeded false would replay the
      completion haptic several times a day. */
@@ -173,17 +176,38 @@ export default function WaterCard({
   /* ONE sentence, two readers — the button's accessible name and the
      live region both take it, so they cannot drift apart. Past the
      target it carries the only thing that still varies on this card. */
-  /* Just what has been logged. The card used to read "… of 2 litres.
-     Target reached." — the same out-of-N framing the visible number
-     dropped, and a screen reader should not be told about a goal the
-     screen no longer shows. */
-  const reading = `Water ${spokenVolume(ml)} logged.`;
+  /* What has been logged against the day's target, as the screen says it
+     ("1.5 L of 2 L", "3 L · 2 L reached"; `waterTargetWords`). The card
+     dropped the target once (owner, from a device: "let people log it");
+     the owner's 23 Nov 2026 recording asked for it back, as Food's wheel
+     prints its target beside its number (Food11 call 2). Past the target
+     it says so and nothing more. */
+  const spokenTarget = against
+    ? against.met
+      ? `. ${spokenVolume(targetMl)} reached`
+      : ` of ${spokenVolume(targetMl)}`
+    : " logged";
+  const reading = `Water ${spokenVolume(ml)}${spokenTarget}.`;
   /* A body button's name is the words drawn on it, in order ("Water
      500 ml, Tap + for 250 ml"), then what a tap does: Voice Control is
      spoken to with what is on the screen (WCAG 2.5.3, Label in Name).
      The meta line is drawn only on a day with water and while it is not
      the way back. */
-  const shownReading = `Water ${formatWaterVolume(ml)}`;
+  const shownReading = `Water ${formatWaterVolume(ml)}${
+    against ? `${against.met ? "," : ""} ${against.words}` : ""
+  }`;
+  /* The target after the amount, in the unit's register: it moves to a
+     line of its own, whole, when the tile is too narrow for both. */
+  const targetWords = against && (
+    <span
+      data-water-target=""
+      className="inline-block font-sans text-sm font-medium leading-tight"
+      style={{ color: "hsl(var(--muted-foreground))" }}
+    >
+      {against.met && <span aria-hidden="true">· </span>}
+      <InlineNumerals>{against.words}</InlineNumerals>
+    </span>
+  );
   const compactShown =
     hasWater && !showUndo
       ? `${shownReading}, Tap + for ${formatWaterVolume(servingMl)}`
@@ -306,9 +330,6 @@ export default function WaterCard({
     </Suspense>
   );
 
-  const iconBoxShadow = hasWater
-    ? "var(--ds-shadow-card), inset 0 -4px 12px rgba(82, 163, 189, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.4)"
-    : "var(--ds-shadow-card)";
   const fillBg = hasWater ? waterFillBackground(fillPercent) : "transparent";
 
   /* The tile's heading, so Home's cards can be stepped through by heading.
@@ -319,12 +340,9 @@ export default function WaterCard({
 
   if (compact) {
     return (
-      <div
-        className="@container relative overflow-hidden p-3 rounded-xl bg-card h-full flex flex-col dark:card-shadow"
-        style={{ boxShadow: iconBoxShadow }}
-      >
+      <div className="@container relative overflow-hidden p-3 rounded-xl bg-card h-full min-h-[144px] flex flex-col surface-flat">
         {heading}
-        <motion.div
+        <m.div
           className="absolute inset-0 pointer-events-none rounded-xl"
           style={{ background: fillBg }}
           initial={{ y: "100%" }}
@@ -334,7 +352,7 @@ export default function WaterCard({
           {hasWater && (
             <WaterWave fillPercent={fillPercent} splash={rippleKey} />
           )}
-        </motion.div>
+        </m.div>
         {/* No bubbles on the compact tile. It is 176x134 CSS px, the
             wave is already an ambient loop on this surface (DESIGN_GUIDE
             allows one), and 3-4px decorative dots at that size read as
@@ -378,7 +396,15 @@ export default function WaterCard({
           )}
           icon={<Plus className="size-4" />}
         />
-        <div className="relative z-10 flex flex-col flex-1">
+        {/* Under 9em the plus sits at the tile's foot. With water in the
+            tile the words above it (the amount, the target, the step) can
+            run that far at larger text, so the foot is kept for the plus. */}
+        <div
+          className={cn(
+            "relative z-10 flex flex-col flex-1",
+            hasWater && "@max-[9em]:pb-11"
+          )}
+        >
           {/* Card body opens the size sheet (choose a container). */}
           {/* Focus ring + 0.97 press mirror the peer tile's button
               (WeightTile.tsx). This button had NO
@@ -393,19 +419,14 @@ export default function WaterCard({
             className="text-left rounded-lg motion-safe:active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <div className="flex items-center gap-2 mb-1.5 pr-10 @max-[9em]:pr-0">
-              {/* `bg-teal/10` / `text-teal`, not the raw
-                  rgba(82,163,189,0.10) + inline hsl() this carried.
-                  Those were theme-blind literals — the exact leak the
-                  --teal token exists to close (src/index.css:92-98) —
-                  where the peer tile uses THEME.iconBg. (The unit span's
-                  inline hsl(var(--muted-foreground)) below STAYS: that
-                  is the documented JS-context form, not a literal.) */}
-              {/* Gives its room to the label under 9em of tile, as the
-                  weight tile's does, and the plus moves to the tile's
-                  empty foot: at larger text it covered "Water". */}
-              <div className="size-8 rounded-lg flex @max-[9em]:hidden items-center justify-center flex-shrink-0 bg-teal/10">
-                <Droplets className="size-3.5 text-teal" aria-hidden="true" />
-              </div>
+              {/* The drop sits bare at the label's size, and gives its
+                  room to the label under 9em of tile, as the weight
+                  tile's does; the plus moves to the tile's empty foot:
+                  at larger text it covered "Water". */}
+              <Droplets
+                className="size-3.5 shrink-0 text-teal @max-[9em]:hidden"
+                aria-hidden="true"
+              />
               {/* SectionLabel, not a hand-rolled label: the weight tile
                   beside it uses the primitive, so this one rendered
                   "Water" in sentence case next to "WEIGHT" in the
@@ -435,7 +456,8 @@ export default function WaterCard({
               >
                 {" "}
                 {splitWaterVolume(ml).unit}
-              </span>
+              </span>{" "}
+              {targetWords}
             </p>{" "}
             {/* The meta line, where Weight keeps its date. At rest it
                 names the step: `servingMl` follows the last container
@@ -549,38 +571,31 @@ export default function WaterCard({
   }
 
   return (
-    <div
-      className="relative overflow-hidden p-4 rounded-xl bg-card dark:card-shadow"
-      style={{ boxShadow: iconBoxShadow }}
-    >
+    <div className="relative overflow-hidden p-4 rounded-2xl bg-card surface-flat">
       {heading}
-      <motion.div
-        className="absolute inset-0 pointer-events-none rounded-xl"
+      <m.div
+        className="absolute inset-0 pointer-events-none rounded-2xl"
         style={{ background: fillBg }}
         initial={{ y: "100%" }}
         animate={{ y: `${100 - fillPercent}%` }}
         transition={FILL_RISE}
       >
         {hasWater && <WaterWave fillPercent={fillPercent} splash={rippleKey} />}
-      </motion.div>
+      </m.div>
       {ml > 2 * GLASS_ML && <WaterBubbles />}
       <div className="relative z-10 flex items-center gap-4">
-        {/* Left cluster (icon + reading) opens the size sheet. */}
+        {/* Left cluster (drop + reading) opens the size sheet. */}
         <button
           type="button"
           onClick={openSheet}
           aria-label={`${shownReading}. Add water, choose a container size.`}
-          className="flex items-center gap-4 flex-1 min-w-0 text-left motion-safe:active:scale-[0.99] transition-transform"
+          className="flex items-center gap-4 flex-1 min-w-0 text-left rounded-xl motion-safe:active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
         >
-          <div
-            className="size-12 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: "rgba(82, 163, 189, 0.10)" }}
-          >
-            <Droplets
-              className="size-5"
-              style={{ color: "hsl(var(--teal))" }}
-            />
-          </div>
+          <Droplets
+            className="size-5 shrink-0"
+            style={{ color: "hsl(var(--teal))" }}
+            aria-hidden="true"
+          />
           <div className="flex-1 min-w-0">
             <SectionLabel>Water</SectionLabel>{" "}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
@@ -593,7 +608,8 @@ export default function WaterCard({
               >
                 {" "}
                 {splitWaterVolume(ml).unit}
-              </span>
+              </span>{" "}
+              {targetWords}
             </p>
           </div>
         </button>

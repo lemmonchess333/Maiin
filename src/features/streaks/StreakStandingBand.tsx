@@ -45,6 +45,7 @@ export default function StreakStandingBand({
         aria-label={`${sentence}.`}
         className={cardClasses({
           size: "compact",
+          tone: "flat",
           className:
             "flex min-w-0 items-center gap-3 @max-[12em]:flex-col @max-[12em]:items-start",
         })}
@@ -83,7 +84,7 @@ export default function StreakStandingBand({
           </p>
           {next && (
             <div
-              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+              className="mt-1.5 h-1.5 overflow-hidden rounded-full track-cut"
               data-streak-bar
             >
               <div

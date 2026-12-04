@@ -17,9 +17,9 @@ import {
   runSessionPresentation,
   weekHoldsQuality,
 } from "@/lib/runSessionExplainer";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { THEME } from "@/lib/theme";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import {
   Dumbbell,
@@ -52,6 +52,7 @@ import type { SavedRunDoc } from "@/lib/runClaims";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/IconButton";
+import FollowHeight from "@/components/ui/FollowHeight";
 import { workoutTitle } from "@/hooks/useWorkouts";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -189,6 +190,13 @@ function DiaryRowShell({
   );
 }
 
+/* Opening and closing, so the strong ease-out at a section's 200 ms
+   (`Collapse`); it opened on framer's default curve. */
+const PEEK_MOTION = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const;
+const PEEK_OPEN = { opacity: 1, height: "auto" } as const;
+/** Another day's words come in quickly: the card is already there. */
+const DAY_FADE = { duration: 0.15, ease: [0.23, 1, 0.32, 1] } as const;
+
 export default function DayPeekCard({
   dateKey,
   todayKey,
@@ -268,6 +276,9 @@ export default function DayPeekCard({
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
   const motionSafe = useMotionSafe();
+  const peek = useRef<HTMLDivElement>(null);
+  /** The tapped day's column in the week strip, Monday first. */
+  const weekdayIndex = (parseLocalDate(dateKey).getDay() + 6) % 7;
   // Q5 P71 — overflow expand-sheet state. Mirrors RunWeekStrip's
   // local handling (the parent doesn't need to know about overflow).
   const [extrasSheetOpen, setExtrasSheetOpen] = useState(false);
@@ -318,6 +329,11 @@ export default function DayPeekCard({
     movedFrom: planLift?.movedFrom ?? null,
   };
   const slidOut = day && !planLift ? day.slidOut : [];
+  /* A day before today says what happened, not how to do it (owner's
+     recording, 29 November 2026): its run's dose, feel and "Why this run"
+     and its lift's reason are for a session ahead, and a session it held
+     that was not done says "Not done", as Your plan does. */
+  const pastDay = dateKey < todayKey;
   const skippedHere = day?.skippedHere ?? [];
   const restsForRace = !!day && day.rest === "race";
   const dayLabel = formatShortWeekdayDayMonth(parseLocalDate(dateKey));
@@ -466,12 +482,22 @@ export default function DayPeekCard({
   const overflowCount = Math.max(0, extras.length - EXTRAS_VISIBLE_CAP);
   const hasExtras = extras.length > 0;
   return (
-    <motion.div
+    <m.div
+      ref={peek}
       initial={motionSafe({ opacity: 0, height: 0 })}
-      animate={{ opacity: 1, height: "auto" }}
+      animate={PEEK_OPEN}
       exit={motionSafe({ opacity: 0, height: 0 })}
-      transition={{ duration: 0.2 }}
-      className="overflow-hidden"
+      transition={PEEK_MOTION}
+      /* Clipped only while it opens or closes, as `Collapse` is: clipped
+         still, it cut the card's own shadow off, and the card read flatter
+         than the cards round it (the owner's recording, 1 December 2026). */
+      onAnimationStart={() => {
+        if (peek.current) peek.current.style.overflow = "hidden";
+      }}
+      onAnimationComplete={(definition) => {
+        if (definition === PEEK_OPEN && peek.current)
+          peek.current.style.overflow = "";
+      }}
     >
       {/*
         Padding, hierarchy and a tie back to the strip.
@@ -489,73 +515,95 @@ export default function DayPeekCard({
         an unrelated box that showed up. Pointing at the row it came from
         makes the relationship obvious without a word of copy.
       */}
-      <div className="pt-1 pb-0.5 px-1">
-        <div
-          aria-hidden="true"
-          className="mx-auto size-2.5 rotate-45 rounded-[2px] bg-card -mb-1.5"
-        />
-        <div className="relative rounded-xl bg-card px-3 py-3 space-y-2 card-shadow">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-foreground">
-                {dayLabel}
-              </span>
-              <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
-                /* The bg comes from the pair, never `typeColor + "18"` —
+      {/* As wide as the week card above it: inset 4 pt a side, it was the
+          one card on Home out of line with the rest. The caret stands under
+          the day tapped, in the week strip's own columns (the card's 16 pt
+          padding, seven columns 6 pt apart), and slides to the next one;
+          it stood at the middle whichever day was tapped. */}
+      <div className="pt-1">
+        <div aria-hidden="true" className="relative h-1">
+          <div
+            className="absolute bottom-0 left-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            style={{
+              width: "calc((100% - 2rem - 36px) / 7)",
+              transform: `translateX(calc(${String(weekdayIndex)} * (100% + 6px)))`,
+            }}
+          >
+            <div className="mx-auto size-2.5 rotate-45 rounded-[2px] bg-card -mb-1.5" />
+          </div>
+        </div>
+        {/* Another day's card follows its height over 240 ms, so the
+            cards below move with it instead of jumping, and its words come
+            in with a short fade (`FollowHeight`). */}
+        <FollowHeight>
+          <m.div
+            key={dateKey}
+            initial={motionSafe({ opacity: 0 })}
+            animate={{ opacity: 1 }}
+            transition={DAY_FADE}
+            className="relative rounded-xl bg-card px-3 py-3 space-y-2 surface-flat"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-foreground">
+                  {dayLabel}
+                </span>
+                <span
+                  className="text-xs font-medium px-2 py-0.5 rounded-full"
+                  /* The bg comes from the pair, never `typeColor + "18"` —
                    the rest branch is a var() string and hex-alpha concat
                    onto it is invalid CSS (the pill silently loses its
                    tint). Caught in self-review before the frame did. */
-                style={{ backgroundColor: typeBg, color: typeColor }}
-              >
-                {typeLabel}
-              </span>
+                  style={{ backgroundColor: typeBg, color: typeColor }}
+                >
+                  {typeLabel}
+                </span>
+              </div>
+              <IconButton
+                onClick={onClose}
+                aria-label="Close day details"
+                size="md"
+                className="-m-1 text-muted-foreground"
+                icon={<X />}
+              />
             </div>
-            <IconButton
-              onClick={onClose}
-              aria-label="Close day details"
-              size="md"
-              className="-m-1 text-muted-foreground"
-              icon={<X />}
-            />
-          </div>
-          {hasW ||
-          hasM ||
-          hasRun ||
-          hasExtras ||
-          plannedLiftName ||
-          slidOut.length > 0 ||
-          skippedHere.length > 0 ||
-          restsForRace ? (
-            <div className="space-y-1 text-xs">
-              {/* Several sessions on one day get one row EACH, mirroring how
+            {hasW ||
+            hasM ||
+            hasRun ||
+            hasExtras ||
+            plannedLiftName ||
+            slidOut.length > 0 ||
+            skippedHere.length > 0 ||
+            restsForRace ? (
+              <div className="space-y-1 text-xs">
+                {/* Several sessions on one day get one row EACH, mirroring how
                   the run extras below render per-run rather than collapsing.
                   The old "N sessions" line had no honest single destination,
                   so it wasn't tappable at all — but the answer to "which one?"
                   is to stop asking the question, not to leave both unreachable.
                   Each row is named and goes to its own workout. */}
-              {multiSession
-                ? workouts.map((w, i) => (
-                    <LiftRowShell
-                      key={w.id ?? i}
-                      workoutId={w.id ?? null}
-                      label={workoutTitle(w)}
-                    >
-                      <Dumbbell className="size-3.5 shrink-0 text-lifting" />
-                      <span className="text-foreground truncate">
-                        {workoutTitle(w)}
-                        {(w.durationMinutes ?? 0) > 0 && (
-                          <span className="text-muted-foreground font-mono tabular-nums">
-                            {" · "}
-                            {formatDuration((w.durationMinutes ?? 0) * 60)}
-                          </span>
-                        )}
-                      </span>
-                    </LiftRowShell>
-                  ))
-                : null}
-              {(plannedLiftName || hasW) && !multiSession && (
-                /* Tap-through to the saved session, matching the run rows
+                {multiSession
+                  ? workouts.map((w, i) => (
+                      <LiftRowShell
+                        key={w.id ?? i}
+                        workoutId={w.id ?? null}
+                        label={workoutTitle(w)}
+                      >
+                        <Dumbbell className="size-3.5 shrink-0 text-lifting" />
+                        <span className="text-foreground truncate">
+                          {workoutTitle(w)}
+                          {(w.durationMinutes ?? 0) > 0 && (
+                            <span className="text-muted-foreground font-mono tabular-nums">
+                              {" · "}
+                              {formatDuration((w.durationMinutes ?? 0) * 60)}
+                            </span>
+                          )}
+                        </span>
+                      </LiftRowShell>
+                    ))
+                  : null}
+                {(plannedLiftName || hasW) && !multiSession && (
+                  /* Tap-through to the saved session, matching the run rows
                    below (which have navigated to /run/:runId since Q5).
                    Lifts had no detail route until 2026-08-04, so this row
                    was informational-only — the asymmetry was the reason,
@@ -564,221 +612,231 @@ export default function DayPeekCard({
                    Still not a button when the day is PLANNED with nothing
                    saved: there is no record to open yet, and an affordance
                    that does nothing is worse than none. */
-                <LiftRowShell
-                  workoutId={
-                    workouts.length === 1 ? (workouts[0].id ?? null) : null
-                  }
-                  label={plannedLiftName ?? undefined}
-                >
-                  <Dumbbell className="size-3.5 shrink-0 text-lifting" />
-                  <span className="text-foreground">
-                    {/* Cal-A: the lift's actual name (e.g. "Push — Chest
+                  <LiftRowShell
+                    workoutId={
+                      workouts.length === 1 ? (workouts[0].id ?? null) : null
+                    }
+                    label={plannedLiftName ?? undefined}
+                  >
+                    <Dumbbell className="size-3.5 shrink-0 text-lifting" />
+                    <span className="text-foreground">
+                      {/* Cal-A: the lift's actual name (e.g. "Push — Chest
                         Focus"), not a generic "N sessions". Logged
                         min/volume append in mono when the day is done. */}
-                    {plannedLiftName ??
-                      `${workouts.length} session${workouts.length !== 1 ? "s" : ""}`}
-                    {dayLift.status === "completed" && (
-                      <Check
-                        className="inline size-3 ml-1 align-[-1px]"
-                        style={{ color: THEME.success }}
-                      />
-                    )}
-                    {dayLift.status === "planned" && dayLift.movedFrom && (
-                      <span className="text-muted-foreground">
-                        {" · moved from "}
-                        {formatWeekday(parseLocalDate(dayLift.movedFrom))}
-                      </span>
-                    )}
-                    {hasW && (totalMinutes > 0 || tonnage > 0) && (
-                      <span className="text-muted-foreground font-mono tabular-nums">
-                        {" · "}
-                        {totalMinutes > 0
-                          ? formatDuration(totalMinutes * 60)
-                          : ""}
-                        {totalMinutes > 0 && tonnage > 0 ? " · " : ""}
-                        {/* The whole figure, grouped, as the diary row
+                      {plannedLiftName ??
+                        `${workouts.length} session${workouts.length !== 1 ? "s" : ""}`}
+                      {dayLift.status === "completed" && (
+                        <Check
+                          className="inline size-3 ml-1 align-[-1px]"
+                          style={{ color: THEME.success }}
+                        />
+                      )}
+                      {dayLift.status === "planned" && dayLift.movedFrom && (
+                        <span className="text-muted-foreground">
+                          {" · moved from "}
+                          {formatWeekday(parseLocalDate(dayLift.movedFrom))}
+                        </span>
+                      )}
+                      {hasW && (totalMinutes > 0 || tonnage > 0) && (
+                        <span className="text-muted-foreground font-mono tabular-nums">
+                          {" · "}
+                          {totalMinutes > 0
+                            ? formatDuration(totalMinutes * 60)
+                            : ""}
+                          {totalMinutes > 0 && tonnage > 0 ? " · " : ""}
+                          {/* The whole figure, grouped, as the diary row
                             below writes its calories. One session's
                             volume runs to a few thousand, and "6.7k kg"
                             asks the reader to expand the k before the
                             unit. */}
-                        {tonnage > 0
-                          ? `${Math.round(liftVolumeIn(tonnage, liftUnit)).toLocaleString()} ${liftUnitLabel(liftUnit)}`
-                          : ""}
-                      </span>
-                    )}
-                  </span>
-                </LiftRowShell>
-              )}
-              {/* A passed lift day's lift that moved on: where it went,
+                          {tonnage > 0
+                            ? `${Math.round(liftVolumeIn(tonnage, liftUnit)).toLocaleString()} ${liftUnitLabel(liftUnit)}`
+                            : ""}
+                        </span>
+                      )}
+                    </span>
+                  </LiftRowShell>
+                )}
+                {/* A passed lift day's lift that moved on: where it went,
                   so the day is never read as a lift missed (TrainWk1). */}
-              {slidOut.map((gone) => (
-                <LiftNoteRow
-                  key={`gone-${gone.lift.index ?? gone.to}`}
-                  name={liftName(programState, gone.lift)}
-                  note={whereItWent(gone, todayKey)}
-                />
-              ))}
-              {/* A lift skipped from this day, today or later: it stays
+                {slidOut.map((gone) => (
+                  <LiftNoteRow
+                    key={`gone-${gone.lift.index ?? gone.to}`}
+                    name={liftName(programState, gone.lift)}
+                    note={whereItWent(gone, todayKey, pastDay)}
+                  />
+                ))}
+                {/* A lift skipped from this day, today or later: it stays
                   here, skipped, and the Manage sheet restores it. */}
-              {skippedHere.map((lift) => (
-                <LiftNoteRow
-                  key={`skipped-${lift.index}`}
-                  name={liftName(programState, lift)}
-                  note="skipped"
-                />
-              ))}
-              {restsForRace && <LiftNoteRow note="Rest before your race" />}
-              {/* The planned lift's reason, as the run row below carries
+                {skippedHere.map((lift) => (
+                  <LiftNoteRow
+                    key={`skipped-${lift.index}`}
+                    name={liftName(programState, lift)}
+                    note="skipped"
+                  />
+                ))}
+                {restsForRace && <LiftNoteRow note="Rest before your race" />}
+                {/* The planned lift's reason, as the run row below carries
                   "Why this run". Outside the row: it can be a button, and
                   a disclosure cannot sit inside one. */}
-              {plannedLiftName && !multiSession && (
-                <LiftPurpose
-                  programme={programState}
-                  day={dayLift.workout}
-                  date={dateKey}
-                  experience={profile?.experience}
-                  className="pl-5"
-                />
-              )}
-              {hasM && (
-                <DiaryRowShell
-                  to={diaryHref}
-                  label={`Open the food diary for ${dayLabel}`}
-                >
-                  <ClipboardList
-                    className="size-3.5 shrink-0"
-                    style={{ color: THEME.success }}
+                {plannedLiftName && !multiSession && !pastDay && (
+                  <LiftPurpose
+                    programme={programState}
+                    day={dayLift.workout}
+                    date={dateKey}
+                    experience={profile?.experience}
+                    className="pl-5"
                   />
-                  {/* The food diary's row, so its grams are the food
+                )}
+                {hasM && (
+                  <DiaryRowShell
+                    to={diaryHref}
+                    label={`Open the food diary for ${dayLabel}`}
+                  >
+                    <ClipboardList
+                      className="size-3.5 shrink-0"
+                      style={{ color: THEME.success }}
+                    />
+                    {/* The food diary's row, so its grams are the food
                       surface's, unspaced ("140g"), as Home's Food card
                       writes them in the tiles beside its ring. */}
-                  <span className="text-foreground font-mono tabular-nums">
-                    {dailyTotals.calories.toLocaleString()} {CALORIE_UNIT} {"·"}{" "}
-                    {Math.round(dailyTotals.protein)}g protein
-                  </span>
-                </DiaryRowShell>
-              )}
-              {/* PR-0c: run-day status row. Resolver delivers a
+                    <span className="text-foreground font-mono tabular-nums">
+                      {dailyTotals.calories.toLocaleString()} {CALORIE_UNIT}{" "}
+                      {"·"} {Math.round(dailyTotals.protein)}g protein
+                    </span>
+                  </DiaryRowShell>
+                )}
+                {/* PR-0c: run-day status row. Resolver delivers a
                   status-aware view — when no runDay matches this
                   date (freeform user, future strip day, etc.) we
                   skip the row entirely rather than render a fake
                   "Run scheduled" line for an inherited slot. */}
-              {hasRun && (
-                <div className="flex items-center gap-1.5">
-                  <Footprints className="size-3.5 shrink-0 text-running" />
-                  {/* Cal-A: lead with the run's actual name (e.g. "Easy
+                {hasRun && (
+                  <div className="flex items-center gap-1.5">
+                    <Footprints className="size-3.5 shrink-0 text-running" />
+                    {/* Cal-A: lead with the run's actual name (e.g. "Easy
                       30", "5×1K Intervals") — the status is an adornment,
                       not the whole line. A scheduled future run is just
                       its name. */}
-                  <span className="text-foreground">
-                    {runName}
-                    {resolved.run.isCompleted ? (
-                      // Q2 P24 — distinguish real vs manual ✅. Manual keeps
-                      // a "· manual" tag + dimmed check so the credit kind
-                      // is still legible now that the name leads the line.
-                      (() => {
-                        const runDayId = resolved.run.runDay?.id;
-                        const completionKind = runDayId
-                          ? getCompletionKind(runDayId, claimMap)
-                          : null;
-                        const isManual = completionKind === "manual";
-                        return (
-                          <>
-                            {isManual && (
-                              <span className="text-muted-foreground">
-                                {" "}
-                                · manual
-                              </span>
-                            )}
-                            <Check
-                              className={cn(
-                                "inline size-3 ml-1 align-[-1px]",
-                                isManual && "opacity-50"
+                    <span className="text-foreground">
+                      {runName}
+                      {resolved.run.isCompleted ? (
+                        // Q2 P24 — distinguish real vs manual ✅. Manual keeps
+                        // a "· manual" tag + dimmed check so the credit kind
+                        // is still legible now that the name leads the line.
+                        (() => {
+                          const runDayId = resolved.run.runDay?.id;
+                          const completionKind = runDayId
+                            ? getCompletionKind(runDayId, claimMap)
+                            : null;
+                          const isManual = completionKind === "manual";
+                          return (
+                            <>
+                              {isManual && (
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  · manual
+                                </span>
                               )}
-                              style={{ color: THEME.success }}
-                            />
-                          </>
-                        );
-                      })()
-                    ) : resolved.run.status === "skipped" ? (
-                      <span className="text-muted-foreground"> · skipped</span>
-                    ) : resolved.run.status === "race_no_show" ? (
-                      <span className="text-muted-foreground">
-                        {" "}
-                        · race day passed
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-              )}
-              {runTemplate && (
-                <div className="pl-5 space-y-1">
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    <span className="font-mono tabular-nums">
-                      {runTemplate.config.targetDistanceKm
-                        ? runDoseLine(
-                            runTemplate,
-                            planningEasyPaceSPerKm(profile?.runFitness)
-                          )
-                        : `${
-                            runMinutesLine(
-                              runTemplate,
-                              null,
-                              plannedIntervalPaceSPerKm(profile?.runFitness)
-                            ) ?? `${runTemplate.estimatedDuration} min`
-                          } total`}
+                              <Check
+                                className={cn(
+                                  "inline size-3 ml-1 align-[-1px]",
+                                  isManual && "opacity-50"
+                                )}
+                                style={{ color: THEME.success }}
+                              />
+                            </>
+                          );
+                        })()
+                      ) : resolved.run.status === "skipped" ? (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · skipped
+                        </span>
+                      ) : resolved.run.status === "race_no_show" ? (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · race day passed
+                        </span>
+                      ) : pastDay ? (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · Not done
+                        </span>
+                      ) : null}
                     </span>
-                    {/* Run21 (2): the session's one feel line. */}
-                    {" · "}
-                    {runAbout?.feel}
-                  </p>
-                  <RunPurpose>
-                    <RunAbout about={runAbout} why={runPurpose} />
-                  </RunPurpose>
-                  {todayRunAhead && heat.level !== "none" && heatLineToday && (
-                    <HeatPanel
-                      level={heat.level}
-                      line={heatLineToday}
-                      coolest={coolestToday}
-                      note={HEAT_PREVIEW_LINE}
-                    />
-                  )}
-                </div>
-              )}
-              {/* Q5 P69/P70/P71 — extras rows. Mirrored from
+                  </div>
+                )}
+                {runTemplate && !pastDay && (
+                  <div className="pl-5 space-y-1">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      <span className="font-mono tabular-nums">
+                        {runTemplate.config.targetDistanceKm
+                          ? runDoseLine(
+                              runTemplate,
+                              planningEasyPaceSPerKm(profile?.runFitness)
+                            )
+                          : `${
+                              runMinutesLine(
+                                runTemplate,
+                                null,
+                                plannedIntervalPaceSPerKm(profile?.runFitness)
+                              ) ?? `${runTemplate.estimatedDuration} min`
+                            } total`}
+                      </span>
+                      {/* Run21 (2): the session's one feel line. */}
+                      {" · "}
+                      {runAbout?.feel}
+                    </p>
+                    <RunPurpose>
+                      <RunAbout about={runAbout} why={runPurpose} />
+                    </RunPurpose>
+                    {todayRunAhead &&
+                      heat.level !== "none" &&
+                      heatLineToday && (
+                        <HeatPanel
+                          level={heat.level}
+                          line={heatLineToday}
+                          coolest={coolestToday}
+                          note={HEAT_PREVIEW_LINE}
+                        />
+                      )}
+                  </div>
+                )}
+                {/* Q5 P69/P70/P71 — extras rows. Mirrored from
                   RunWeekStrip: outlined Footprints icon + dimmed
                   text to differentiate from the planned-slot row
                   above. Tap → RunDetail. Overflow tap → /history. */}
-              {visibleExtras.map((extra) => (
-                <ExtraRunRow
-                  key={extra.id}
-                  extra={extra}
-                  onTap={() => navigate(`/run/${extra.id}`)}
-                />
-              ))}
-              {overflowCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setExtrasSheetOpen(true)}
-                  aria-label={`${overflowCount} more extra ${overflowCount === 1 ? "run" : "runs"} logged for this date — open all`}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97]"
-                >
-                  <Footprints className="size-3.5 shrink-0 opacity-50 text-running" />
-                  <span>
-                    +{overflowCount} more extra{" "}
-                    {overflowCount === 1 ? "run" : "runs"}
-                  </span>
-                </button>
-              )}
-            </div>
-          ) : sessionsLoading ? (
-            <Skeleton className="h-3 w-32" />
-          ) : (
-            <p className="text-xs text-muted-foreground italic">
-              No activity logged
-            </p>
-          )}
-          {/* PR-1: secondary "Manage" CTA. Only rendered when the
+                {visibleExtras.map((extra) => (
+                  <ExtraRunRow
+                    key={extra.id}
+                    extra={extra}
+                    onTap={() => navigate(`/run/${extra.id}`)}
+                  />
+                ))}
+                {overflowCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setExtrasSheetOpen(true)}
+                    aria-label={`${overflowCount} more extra ${overflowCount === 1 ? "run" : "runs"} logged for this date, open all`}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97]"
+                  >
+                    <Footprints className="size-3.5 shrink-0 opacity-50 text-running" />
+                    <span>
+                      +{overflowCount} more extra{" "}
+                      {overflowCount === 1 ? "run" : "runs"}
+                    </span>
+                  </button>
+                )}
+              </div>
+            ) : sessionsLoading ? (
+              <Skeleton className="h-3 w-32" />
+            ) : (
+              <p className="text-xs text-muted-foreground italic">
+                No activity logged
+              </p>
+            )}
+            {/* PR-1: secondary "Manage" CTA. Only rendered when the
               day has a matched lift or runDay AND a parent supplied
               onManage. Home remains glance-first: this is the only
               affordance that exposes day-level actions; the summary
@@ -791,21 +849,22 @@ export default function DayPeekCard({
               the smallest text on the card. Content first, action last
               is both the conventional card order and the one that stops
               a 44px touch target reading as an accident. */}
-          {onManage &&
-            (resolved.run.runDay !== null ||
-              manageLiftOn(day).workout !== null) && (
-              <div className="pt-1 border-t border-border/40">
-                <button
-                  type="button"
-                  onClick={() => onManage(dateKey)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground px-2 min-h-[44px] rounded-lg transition-transform active:scale-[0.97]"
-                >
-                  <Settings2 className="size-3.5" />
-                  Manage day
-                </button>
-              </div>
-            )}
-        </div>
+            {onManage &&
+              (resolved.run.runDay !== null ||
+                manageLiftOn(day).workout !== null) && (
+                <div className="pt-1 border-t border-border/40">
+                  <button
+                    type="button"
+                    onClick={() => onManage(dateKey)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground px-2 min-h-[44px] rounded-lg transition-transform active:scale-[0.97]"
+                  >
+                    <Settings2 className="size-3.5" />
+                    Manage day
+                  </button>
+                </div>
+              )}
+          </m.div>
+        </FollowHeight>
       </div>
       <Suspense fallback={null}>
         <ExtrasExpandSheet
@@ -815,7 +874,7 @@ export default function DayPeekCard({
           extras={extras}
         />
       </Suspense>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -831,12 +890,19 @@ function liftName(programState: ProgramState | null, lift: LayoutLift): string {
 }
 
 /** Where a passed lift day's lift went: to a later day, still to do this
- *  week, or skipped. */
-function whereItWent(gone: SlidOut, todayKey: string): string {
+ *  week, or skipped. On a day before today a lift still to do was not
+ *  done there, and says so as Your plan does: "Not done". */
+function whereItWent(
+  gone: SlidOut,
+  todayKey: string,
+  pastDay: boolean
+): string {
   return gone.to === "skipped"
     ? "skipped"
     : gone.to === "still-to-do"
-      ? "still to do"
+      ? pastDay
+        ? "Not done"
+        : "still to do"
       : gone.to === todayKey
         ? "moved to today"
         : `moved to ${formatWeekday(parseLocalDate(gone.to))}`;

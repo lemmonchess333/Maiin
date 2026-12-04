@@ -4,7 +4,6 @@ import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
-import { LEAGUE_LIGHT } from "@/features/league/leaguePalettes";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
@@ -80,7 +79,7 @@ export default function League() {
         {[0, 1, 2, 3].map((i) => (
           <li
             key={i}
-            className="flex items-center gap-3 rounded-xl bg-card p-3 dark:card-shadow"
+            className="flex items-center gap-3 rounded-xl bg-card p-3 surface-flat"
           >
             <Skeleton className="size-6 rounded-full" />
             <Skeleton className="size-9 rounded-full" />
@@ -223,7 +222,6 @@ function Standings({
   const shown = ranked.filter((s) => s.uid === uid || !blocked.has(s.uid));
   const firstBelowUp = shown.findIndex((s) => s.rank > up);
   const firstDown = shown.findIndex((s) => s.rank > n - down);
-  const metal = LEAGUE_LIGHT[tier];
 
   return (
     <>
@@ -233,13 +231,6 @@ function Standings({
           "relative overflow-hidden"
         )}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: `radial-gradient(circle at 50% 0%, ${metal}4D, transparent 62%)`,
-          }}
-        />
         <div className="relative flex flex-col items-center gap-2 p-4 text-center">
           <TierBadge tier={tier} size={72} />
           <h2 className="text-h2 font-extrabold leading-tight">
@@ -338,10 +329,10 @@ function StandingRow({
     <li
       aria-current={self ? "true" : undefined}
       className={cn(
-        "flex flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-2.5",
+        "flex flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-3",
         self
           ? "border border-primary/25 bg-primary/10"
-          : "bg-card dark:card-shadow"
+          : "bg-card surface-flat"
       )}
     >
       <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center text-sm font-bold font-mono tabular-nums text-foreground">
