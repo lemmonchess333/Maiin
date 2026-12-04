@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { doc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { updateDocGuarded } from "@/lib/firestoreWrite";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Button } from "@/components/ui/Button";
+import SectionLabel from "@/components/ui/SectionLabel";
+import { toast } from "@/lib/toast";
+import { logger } from "@/lib/logger";
+import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+
+export type RunRelativeEffort = "easier" | "matched" | "harder";
+
+const EFFORT_OPTIONS: ReadonlyArray<{
+  value: RunRelativeEffort;
+  label: string;
+}> = [
+  { value: "easier", label: "Easier than expected" },
+  { value: "matched", label: "About right" },
+  { value: "harder", label: "Harder than expected" },
+];
+
+const RUN_NOTES_MAX = 500;
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  uid: string;
+  runId: string;
+  initialNotes: string;
+  initialEffort: RunRelativeEffort | null;
+  onSaved: (next: {
+    notes: string | null;
+    relativeEffort: RunRelativeEffort | null;
+  }) => void;
+}
+
+/**
+ * Lets a runner add or edit how a saved run felt and their notes after the
+ * finish screen has closed. Saves directly to the run document.
+ */
+export default function RunNotesSheet({
+  open,
+  onOpenChange,
+  uid,
+  runId,
+  initialNotes,
+  initialEffort,
+  onSaved,
+}: Props) {
+  const [notes, setNotes] = useState(initialNotes);
+  const [effort, setEffort] = useState<RunRelativeEffort | null>(initialEffort);
+  const [saving, setSaving] = useState(false);
+
+  const trimmedNotes = notes.trim();
+  const initialTrimmed = initialNotes.trim();
+  const changed = trimmedNotes !== initialTrimmed || effort !== initialEffort;
+
+  const save = async () => {
+    if (saving || !changed) return;
+    setSaving(true);
+    haptic("light");
+    try {
+      const nextNotes = trimmedNotes.length > 0 ? trimmedNotes : null;
+      await updateDocGuarded(doc(db, "users", uid, "runs", runId), {
+        notes: nextNotes,
+        relativeEffort: effort,
+      });
+      onSaved({ notes: nextNotes, relativeEffort: effort });
+      toast.success("Run notes saved");
+      onOpenChange(false);
+    } catch (err) {
+      logger.error("RunNotesSheet save failed:", err);
+      toast.error("Couldn’t save your notes. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(value) => {
+        if (!saving) onOpenChange(value);
+      }}
+      title="Run reflection"
+      description="Record how the run felt and any notes for next time."
+    >
+      <form
+        className="px-4 pb-4 pt-3 space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="space-y-2">
+          <SectionLabel>How it felt</SectionLabel>
+          <div className="flex flex-wrap gap-2">
+            {EFFORT_OPTIONS.map((option) => {
+              const selected = effort === option.value;
+              return (
+                <Button
+                  key={option.value}
+                  type="button"
+                  variant={selected ? "sport" : "secondary"}
+                  size="md"
+                  aria-pressed={selected}
+                  className={cn("flex-1 min-w-[7.5rem]")}
+                  onClick={() => {
+                    haptic("selection");
+                    setEffort((prev) =>
+                      prev === option.value ? null : option.value
+                    );
+                  }}
+                >
+                  {option.label}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <SectionLabel as="label" htmlFor="run-notes-field">
+            Notes
+          </SectionLabel>
+          <textarea
+            id="run-notes-field"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            maxLength={RUN_NOTES_MAX}
+            rows={4}
+            dir="auto"
+            placeholder="Weather, route surface, how your legs felt…"
+            className="ds-input min-h-[104px] py-2.5 text-sm resize-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            className="flex-1 min-h-[44px]"
+            disabled={saving}
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="sport"
+            className="flex-1 min-h-[44px]"
+            disabled={!changed}
+            loading={saving}
+          >
+            Save
+          </Button>
+        </div>
+      </form>
+    </BottomSheet>
+  );
+}
