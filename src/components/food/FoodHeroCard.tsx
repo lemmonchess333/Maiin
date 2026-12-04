@@ -313,7 +313,7 @@ export default function FoodHeroCard({
           <div className="relative flex items-center justify-center">
             <div
               aria-hidden="true"
-              className="food-hero-glow pointer-events-none absolute -inset-12 rounded-full"
+              className="food-hero-glow pointer-events-none absolute inset-0 rounded-full"
             />
             <CalorieRing
               consumed={holdWheel ? wheelCalories : dailyTotals.calories}

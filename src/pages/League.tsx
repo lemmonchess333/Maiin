@@ -358,7 +358,11 @@ function StandingRow({
           size="md"
         />
       ) : (
-        <ProfileLink uid={standing.uid} className="shrink-0">
+        <ProfileLink
+          uid={standing.uid}
+          ariaLabel={`View ${name}’s profile`}
+          className="shrink-0"
+        >
           <BlockAwareAvatar
             uid={standing.uid}
             photoURL={standing.photo}

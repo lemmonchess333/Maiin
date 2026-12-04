@@ -10,6 +10,7 @@ export default function ProfileLink({
   uid,
   to,
   className,
+  ariaLabel,
   onClick,
   children,
 }: {
@@ -17,6 +18,8 @@ export default function ProfileLink({
   /** Optional override path (defaults to `/user/${uid}`). */
   to?: string;
   className?: string;
+  /** Accessible name when children contain no visible text (e.g. avatar-only links). */
+  ariaLabel?: string;
   onClick?: () => void;
   children: ReactNode;
 }) {
@@ -26,7 +29,12 @@ export default function ProfileLink({
     return <span className={className}>{children}</span>;
   }
   return (
-    <Link to={target} onClick={onClick} className={className}>
+    <Link
+      to={target}
+      onClick={onClick}
+      className={className}
+      aria-label={ariaLabel}
+    >
       {children}
     </Link>
   );

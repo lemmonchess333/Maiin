@@ -999,7 +999,7 @@ html.launching [data-brand-mark] {
    the nutrition hue clearly in both themes, including at 0 kcal logged. */
 .food-hero-glow {
   background: radial-gradient(
-    circle 170px at center,
+    closest-side,
     hsl(var(--nutrition) / 0.14),
     hsl(var(--nutrition) / 0.05) 58%,
     transparent
@@ -1007,7 +1007,7 @@ html.launching [data-brand-mark] {
 }
 .dark .food-hero-glow {
   background: radial-gradient(
-    circle 170px at center,
+    closest-side,
     hsl(var(--nutrition) / 0.2),
     hsl(var(--nutrition) / 0.08) 58%,
     transparent

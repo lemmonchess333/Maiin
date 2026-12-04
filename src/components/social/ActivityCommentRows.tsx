@@ -46,7 +46,11 @@ export default function ActivityCommentRows({
               transition={{ duration: 0.2 }}
               className="flex gap-2 group"
             >
-              <ProfileLink uid={c.authorId} className="shrink-0">
+              <ProfileLink
+                uid={c.authorId}
+                ariaLabel={`View ${c.authorName}’s profile`}
+                className="shrink-0"
+              >
                 <BlockAwareAvatar
                   uid={c.authorId}
                   photoURL={c.authorPhotoURL}

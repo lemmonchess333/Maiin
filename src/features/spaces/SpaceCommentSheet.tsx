@@ -243,6 +243,7 @@ export default function SpaceCommentSheet({
           <div key={c.id} className="flex items-start gap-2.5">
             <ProfileLink
               uid={c.authorId}
+              ariaLabel={`View ${c.authorName || "athlete"}’s profile`}
               onClick={() => onOpenChange(false)}
               className="shrink-0"
             >
@@ -253,11 +254,11 @@ export default function SpaceCommentSheet({
               />
             </ProfileLink>
             <div className="flex-1 min-w-0">
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-2 min-w-0">
                 <ProfileLink
                   uid={c.authorId}
                   onClick={() => onOpenChange(false)}
-                  className="text-sm font-semibold text-foreground truncate hover:underline"
+                  className="block min-w-0 text-sm font-semibold text-foreground truncate hover:underline"
                 >
                   {c.authorName || "Athlete"}
                 </ProfileLink>

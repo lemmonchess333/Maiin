@@ -270,6 +270,7 @@ export default function SpacePostCard({
         <div className="@container flex items-center gap-[10px]">
           <ProfileLink
             uid={!post.official ? post.authorId : null}
+            ariaLabel={`View ${post.authorName}’s profile`}
             className="shrink-0 @max-[10em]:hidden"
           >
             <Avatar
@@ -287,7 +288,7 @@ export default function SpacePostCard({
               ) : (
                 <ProfileLink
                   uid={post.authorId}
-                  className="max-w-full text-sm font-semibold text-foreground truncate hover:underline"
+                  className="block max-w-full text-sm font-semibold text-foreground truncate hover:underline"
                 >
                   {post.authorName}
                 </ProfileLink>
