@@ -45,12 +45,18 @@ export default function WeightLogSheet({
   unit,
   initialKg,
   lastLoggedDate,
+  previousKg,
+  previousLoggedDate,
   onClose,
 }: {
   uid: string;
   unit: BodyWeightUnit;
   initialKg?: number;
   lastLoggedDate?: string | null;
+  /** The most recent weigh-in before today, used as the comparison baseline
+   *  when editing today's entry so it does not compare against itself. */
+  previousKg?: number;
+  previousLoggedDate?: string | null;
   onClose: () => void;
 }) {
   type DisplayUnit = BodyWeightUnit;
@@ -139,7 +145,8 @@ export default function WeightLogSheet({
   /* What changed since the last weigh-in. `initialKg` and
      `lastLoggedDate` describe the SAME entry, so the comparison is
      either well-formed or absent — never a value against another day's
-     date.
+     date. When editing today's entry, compare against `previousKg` (the
+     prior weigh-in) so the sheet never compares today's weight to itself.
 
      Deliberately UNCOLOURED. Down is good for a cutter and bad for a
      lean bulker, and this sheet never reads `program.goal`; a success or
@@ -154,11 +161,21 @@ export default function WeightLogSheet({
     if (initialKg === undefined) return "First weigh-in";
     const entered = parsedKg();
     if (entered === null) return null;
-    const deltaKg = entered - initialKg;
+    const editingToday = editing && date === todayKey;
+    const baselineKg = editingToday ? previousKg : initialKg;
+    const baselineDate = editingToday ? previousLoggedDate : lastLoggedDate;
+    if (baselineKg === undefined) {
+      const diffToday = entered - initialKg;
+      const shownToday =
+        selectedUnit === "kg" ? diffToday : kgToLb(diffToday);
+      if (Math.abs(shownToday) < 0.05) return "Logged today";
+      return `${shownToday > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(diffToday, selectedUnit, 1)} vs earlier today`;
+    }
+    const deltaKg = entered - baselineKg;
     const shown = selectedUnit === "kg" ? deltaKg : kgToLb(deltaKg);
     const when =
-      lastLoggedDate && lastLoggedDate !== todayKey
-        ? formatDayMonth(new Date(`${lastLoggedDate}T12:00:00`))
+      baselineDate && baselineDate !== todayKey
+        ? formatDayMonth(new Date(`${baselineDate}T12:00:00`))
         : "your last weigh-in";
     if (Math.abs(shown) < 0.05) return `Same as ${when}`;
     // U+2212, which VoiceOver announces as "minus" rather than "dash".

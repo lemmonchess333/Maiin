@@ -479,9 +479,11 @@ export default function Home() {
   );
   const {
     lastWeightInfo,
+    previousWeightInfo,
     weightTrend,
     weightSparkline,
     weightDeltaKg,
+    weightDeltaPeriod,
     weightSyncStatus,
     weightAnnouncement,
     postWorkoutNudge,
@@ -1654,6 +1656,7 @@ export default function Home() {
             weightTrend={weightTrend}
             sparklinePoints={weightSparkline}
             deltaKg={weightDeltaKg}
+            deltaPeriod={weightDeltaPeriod}
           />
         </SectionErrorBoundary>
       </m.div>
@@ -1738,6 +1741,8 @@ export default function Home() {
               uid={user.uid}
               unit={weightUnit}
               lastLoggedDate={lastWeightInfo?.rawDate}
+              previousKg={previousWeightInfo?.kg}
+              previousLoggedDate={previousWeightInfo?.rawDate}
               initialKg={
                 lastWeightInfo?.kg ??
                 (lastWeightInfo?.weight && weightUnit !== "st"

@@ -287,14 +287,18 @@ export function BadgeGrid() {
                           year: "numeric",
                         })}
                       </p>
-                    ) : progress && progress.pct > 0 ? (
+                    ) : progress && progress.pct > 0 && progress.pct < 1 ? (
                       <ProgressBar
                         pct={progress.pct}
                         label={progress.label}
                         color={tierColor}
                       />
+                    ) : progress && progress.pct >= 1 ? (
+                      <p className="text-micro text-muted-foreground mt-1 leading-snug">
+                        Unlocks on next sync
+                      </p>
                     ) : (
-                      <p className="text-micro text-muted-foreground mt-1 line-clamp-2">
+                      <p className="text-micro text-muted-foreground mt-1 leading-snug line-clamp-3">
                         {badgeDescription(badge, liftUnit)}
                       </p>
                     )}

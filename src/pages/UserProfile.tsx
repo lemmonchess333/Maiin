@@ -465,7 +465,21 @@ function ProfileContent({
               )}
             </div>
             {postsLoading ? (
-              <Skeleton className="mt-3 h-12 w-full rounded-lg" />
+              <div
+                role="status"
+                aria-label="Loading this week’s shared sessions"
+                className="mt-3 grid grid-cols-3 divide-x divide-border"
+              >
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="flex flex-col items-center gap-1.5 px-2 py-0.5"
+                  >
+                    <Skeleton className="h-6 w-10 rounded" stagger={i} />
+                    <Skeleton className="h-3 w-14 rounded" stagger={i} />
+                  </div>
+                ))}
+              </div>
             ) : postsFailed ? (
               <p className="mt-2 text-small text-muted-foreground">
                 Couldn’t load this week’s sessions.

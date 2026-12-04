@@ -93,17 +93,16 @@ export default function StreakStandingBand({
               />
             </div>
           )}
-          <div className="mt-1 text-xs text-muted-foreground">
-            {lines.progress && (
-              <p className="font-mono tabular-nums break-words">
-                {lines.progress}
+          {(() => {
+            const meta = [lines.progress, lines.held, lines.best].filter(
+              Boolean
+            );
+            return meta.length > 0 ? (
+              <p className="mt-1.5 text-xs font-mono tabular-nums text-muted-foreground break-words">
+                {meta.join(" · ")}
               </p>
-            )}
-            {lines.held && <p className="break-words">{lines.held}</p>}
-            {lines.best && (
-              <p className="font-mono tabular-nums break-words">{lines.best}</p>
-            )}
-          </div>
+            ) : null;
+          })()}
         </div>
       </div>
     </div>

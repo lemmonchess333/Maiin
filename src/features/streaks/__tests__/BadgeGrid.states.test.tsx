@@ -75,4 +75,34 @@ describe("BadgeGrid's states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retryLoad).toHaveBeenCalledTimes(1);
   });
+
+  it("shows Unlocks on next sync instead of a 100% locked bar when unearned progress hits 100%", () => {
+    streaks({
+      badgeProgressCtx: {
+        currentStreak: 0,
+        workouts: [],
+        runs: [],
+        earlyLogDays: [
+          "2026-09-01",
+          "2026-09-02",
+          "2026-09-03",
+          "2026-09-04",
+          "2026-09-05",
+        ],
+        today: new Date("2026-09-16T12:00:00"),
+      },
+    });
+    render(<BadgeGrid />);
+    expect(screen.getByText("Unlocks on next sync")).toBeInTheDocument();
+    expect(screen.queryByText("5 / 5 early days")).toBeNull();
+  });
+
+  it("orders 3 lifts and 3 runs before 5 lifts and 5 runs in Hybrid", () => {
+    streaks({});
+    const { container } = render(<BadgeGrid />);
+    const text = container.textContent ?? "";
+    expect(text.indexOf("3 lifts and 3 runs")).toBeLessThan(
+      text.indexOf("5 lifts and 5 runs")
+    );
+  });
 });

@@ -127,8 +127,46 @@ export default function TodayEnergy({
         className: "@container rounded-xl",
       })}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-foreground">Food</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-bold text-foreground">Food</h2>
+          {!hideUnknownTotals && !caloriesPending && (
+            <div
+              role="group"
+              aria-label="Calorie view"
+              className="inline-flex items-center rounded-full bg-muted p-0.5 chip-edge dark:border-transparent"
+            >
+              {(
+                [
+                  { id: "left", label: "Left" },
+                  { id: "eaten", label: "Logged" },
+                ] as const
+              ).map((opt) => {
+                const active = mode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (mode !== opt.id) {
+                        haptic("light");
+                        setCalorieRingMode(opt.id);
+                      }
+                    }}
+                    className={
+                      active
+                        ? "relative rounded-full bg-card px-2.5 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        : "relative rounded-full px-2.5 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
         {/* The one way into the food log: nutrition-tinted, a full 44px
             target. The orange is the -strong step, not the identity: the
             identity is a fill colour and reads 2.77:1 as text here. */}

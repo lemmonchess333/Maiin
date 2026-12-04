@@ -154,6 +154,11 @@ export function heroLeadExercise<T extends HeroExercise>(
  *  min". One string, so the two places that name the same session use
  *  the same words. */
 export function aboutMinutes(minutes: number): string {
+  if (minutes >= 120) {
+    const hours = Math.floor(minutes / 60);
+    const rem = minutes % 60;
+    return rem > 0 ? `about ${hours} h ${rem} min` : `about ${hours} h`;
+  }
   return `about ${minutes} min`;
 }
 

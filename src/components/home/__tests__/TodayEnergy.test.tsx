@@ -214,6 +214,20 @@ describe("TodayEnergy — one left/logged switch, shared with Food", function ()
     expect(await screen.findByText("kcal left")).toBeInTheDocument();
     reads("protein", "80", "left");
   });
+
+  it("surfaces a Left / Logged switch in the header that flips every reading", async function () {
+    renderAt(A_DAY);
+    const leftBtn = screen.getByRole("button", { name: "Left" });
+    const loggedBtn = screen.getByRole("button", { name: "Logged" });
+    expect(leftBtn).toHaveAttribute("aria-pressed", "true");
+    expect(loggedBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(loggedBtn);
+    expect(await screen.findByText("kcal logged")).toBeInTheDocument();
+    expect(loggedBtn).toHaveAttribute("aria-pressed", "true");
+    expect(leftBtn).toHaveAttribute("aria-pressed", "false");
+    reads("protein", "80", "logged");
+  });
 });
 
 describe("TodayEnergy — always-on Log affordance (#973)", function () {
