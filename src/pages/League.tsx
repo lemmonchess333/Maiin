@@ -62,14 +62,16 @@ export default function League() {
   }, []);
 
   const leave = (
-    <Button
-      variant="destructive-tinted"
-      fullWidth
-      loading={sharing.busy === "leave"}
-      onClick={() => setConfirmLeave(true)}
-    >
-      Leave the league
-    </Button>
+    <div className="flex justify-center pt-1">
+      <Button
+        variant="ghost"
+        loading={sharing.busy === "leave"}
+        className="text-destructive-strong hover:bg-destructive/10"
+        onClick={() => setConfirmLeave(true)}
+      >
+        Leave the league
+      </Button>
+    </div>
   );
 
   let body: ReactNode;

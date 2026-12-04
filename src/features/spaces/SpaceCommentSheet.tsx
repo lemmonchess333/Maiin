@@ -94,6 +94,7 @@ export default function SpaceCommentSheet({
     } catch (err) {
       // Said in the sheet, with Try again, not as "No comments yet".
       logger.error("[SpaceComments] load failed", err);
+      loadedForRef.current = null;
       setFailed(true);
     }
   }, [spaceId, postId]);

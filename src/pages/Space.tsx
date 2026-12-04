@@ -462,6 +462,7 @@ export default function Space() {
           throw new Error("No posts cached on this device");
         if (mine !== generation.current) return;
         setPosts(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PostItem));
+        setCommentDeltas({});
         setCursor(snap.docs.at(-1) ?? null);
         setHasMore(snap.docs.length >= POSTS_PAGE_SIZE);
         setPostsFailed(false);
@@ -491,7 +492,7 @@ export default function Space() {
   /* SOC-P2c — viewer like state for the rendered posts (bounded batch
      read + optimistic toggle; counts stay server-owned). */
   const postIds = useMemo(() => visiblePosts.map((p) => p.id), [visiblePosts]);
-  const spaceLikes = useSpacePostLikes(spaceId ?? "", postIds);
+  const spaceLikes = useSpacePostLikes(spaceId ?? "", postIds, reloadNonce);
 
   const isRace = def?.kind === "race";
   const photo = useMemo(
@@ -606,7 +607,7 @@ export default function Space() {
           when its words need it (larger text, a second line under the
           name), so they never run up under Back. */}
       <div
-        className="relative flex min-h-44 flex-col justify-end overflow-hidden"
+        className="relative flex min-h-44 flex-col justify-end overflow-hidden rounded-2xl"
         style={
           photo
             ? undefined
@@ -636,7 +637,7 @@ export default function Space() {
                    (the bottom half of the hero, covering wrapped two-line
                    race titles over sunlit photos) plus a quiet top vignette
                    behind Back/Share. */
-                background: `linear-gradient(to top, ${THEME.scrim} 0%, ${THEME.scrim} 40%, ${THEME.scrim} 52%, ${THEME.scrimSoft} 74%, transparent 94%), linear-gradient(to bottom, ${THEME.scrimSoft} 0%, transparent 32%)`,
+                background: `linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, ${THEME.scrim} 44%, ${THEME.scrimSoft} 74%, transparent 94%), linear-gradient(to bottom, ${THEME.scrimSoft} 0%, transparent 32%)`,
               }}
             />
           </>
@@ -784,7 +785,7 @@ export default function Space() {
         {pinnedPosts.map(renderPost)}
 
         <section className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
             <SectionHeading>From members</SectionHeading>
             {membersView === "posts" &&
               joined === true &&

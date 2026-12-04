@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Settings as SettingsIcon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 
 /**

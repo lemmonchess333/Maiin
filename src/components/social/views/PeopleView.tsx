@@ -1,6 +1,7 @@
 import { useSuggestedPeople } from "@/hooks/useSuggestedPeople";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useSpacesDirectory } from "@/features/spaces/useSpacesDirectory";
+import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
 import { suggestionReason } from "@/components/social/suggestionReason";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import RestrictedNotice from "../RestrictedNotice";
@@ -13,6 +14,7 @@ import FollowButton from "@/components/social/FollowButton";
 import FollowRequestsSection from "@/components/social/FollowRequestsSection";
 import FollowsYouBadge from "@/components/social/FollowsYouBadge";
 import { Users, X, Search } from "lucide-react";
+import { Skeleton } from "@/components/LoadingSkeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { EmptyState as HexEmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -55,8 +57,11 @@ export default function PeopleView({
      it waits for the directory: asked before the joined spaces were
      known, it read once without them and again with them, and the list
      reshuffled under a thumb about to tap Follow. */
-  const { entries: spaceEntries, ready: spacesReady } =
-    useSpacesDirectory(true);
+  const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
+    true,
+    ALL_RACE_FILTERS,
+    { skipCounts: true }
+  );
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
     [spaceEntries]
@@ -103,6 +108,7 @@ export default function PeopleView({
 
   // Find tab state
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchedQuery, setSearchedQuery] = useState("");
   const [searchResults, setSearchResults] = useState<
     { uid: string; displayName?: string; photoURL?: string }[]
   >([]);
@@ -130,6 +136,7 @@ export default function PeopleView({
        produce useful results. Anything shorter just clears stale UI. */
       if (query.length < MIN_SEARCH_LEN) {
         setSearchResults([]);
+        setSearchedQuery("");
         setSearchError(null);
         setSearching(false);
         return;
@@ -146,9 +153,11 @@ export default function PeopleView({
           // the feed filters use, so a block from one surface flows here.
           .filter((u) => !blockedUsers.has(u.uid));
         setSearchResults(filtered);
+        setSearchedQuery(query);
       } catch {
         if (seq !== searchSeqRef.current) return;
         setSearchResults([]);
+        setSearchedQuery("");
         setSearchError("Couldn’t search right now");
       }
       if (seq === searchSeqRef.current) setSearching(false);
@@ -162,11 +171,10 @@ export default function PeopleView({
     if (value.trim().length >= MIN_SEARCH_LEN) {
       searchDebounceRef.current = setTimeout(() => handleSearch(value), 300);
     } else {
-      /* Empty input → clear results immediately. Previously the input
-         clearing left stale results on screen because the debounce
-         block only fired for non-empty values, so the previous query's
-         results stayed up indefinitely. */
+      /* Empty or 1-char input → clear results immediately without flashing
+         a false "No matches" message before a search can run. */
       setSearchResults([]);
+      setSearchedQuery("");
       setSearchError(null);
     }
   };
@@ -301,7 +309,8 @@ export default function PeopleView({
               ))}
             </div>
           )}
-          {searchQuery.trim() &&
+          {searchQuery.trim().length >= MIN_SEARCH_LEN &&
+            searchedQuery === searchQuery.trim() &&
             !searching &&
             searchResults.length === 0 &&
             !searchError && (
@@ -348,12 +357,24 @@ export default function PeopleView({
             )}
           </div>
           {suggestionsPending && suggestedPeople.length === 0 ? (
-            <div className="p-4 rounded-2xl bg-card border border-border/50 flex items-center justify-center surface-flat dark:border-transparent">
-              <Spinner
-                size="sm"
-                variant="muted"
-                label="Loading suggested people"
-              />
+            <div
+              role="status"
+              aria-label="Loading suggested people"
+              className="space-y-2"
+            >
+              {[0, 1].map((i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
+                >
+                  <Skeleton className="size-10 rounded-full shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-28 rounded" />
+                    <Skeleton className="h-3 w-20 rounded" />
+                  </div>
+                  <Skeleton className="h-9 w-20 rounded-full shrink-0" />
+                </div>
+              ))}
             </div>
           ) : suggestedPeople.length === 0 ? (
             /* Wave3 F — designed hexagon empty state, complementing
@@ -385,26 +406,31 @@ export default function PeopleView({
                   key={p.uid}
                   className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
                 >
-                  <BlockAwareAvatar
-                    uid={p.uid}
-                    photoURL={p.photoURL}
-                    displayName={p.displayName}
-                    size="md"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">
-                        {p.displayName}
-                      </p>
-                      <FollowsYouBadge uid={p.uid} />
+                  <Link
+                    to={`/user/${p.uid}`}
+                    className="flex items-center gap-3 flex-1 min-w-0"
+                  >
+                    <BlockAwareAvatar
+                      uid={p.uid}
+                      photoURL={p.photoURL}
+                      displayName={p.displayName}
+                      size="md"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {p.displayName}
+                        </p>
+                        <FollowsYouBadge uid={p.uid} />
+                      </div>
+                      {/* No reason, no line: the name sits alone. */}
+                      {suggestionReason(p) && (
+                        <p className="text-sm text-muted-foreground">
+                          {suggestionReason(p)}
+                        </p>
+                      )}
                     </div>
-                    {/* No reason, no line: the name sits alone. */}
-                    {suggestionReason(p) && (
-                      <p className="text-sm text-muted-foreground">
-                        {suggestionReason(p)}
-                      </p>
-                    )}
-                  </div>
+                  </Link>
                   <FollowButton
                     targetUid={p.uid}
                     disabled={isRestricted}

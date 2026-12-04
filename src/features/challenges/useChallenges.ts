@@ -436,47 +436,50 @@ export function useChallenges() {
     if (!uid || tracked.length === 0) return;
     let active = true;
     const load = async () => {
+      const results = await Promise.allSettled(
+        tracked.map(async (ch) => {
+          /* Sort direction depends on the challenge's metric semantics.
+             For SUM-style metrics higher is better (desc). For fastest_effort
+             lower wins (asc) and 0 entries are excluded. */
+          const isTimeBased = ch.metric === "fastest_effort";
+          const qRef = isTimeBased
+            ? query(
+                collection(db, "challenges", ch.id, "participants"),
+                where("currentValue", ">", 0),
+                orderBy("currentValue", "asc"),
+                limit(20)
+              )
+            : query(
+                collection(db, "challenges", ch.id, "participants"),
+                orderBy("currentValue", "desc"),
+                limit(20)
+              );
+          const snap = await getDocs(qRef);
+          return [
+            ch.id,
+            {
+              metric: ch.metric,
+              entries: snap.docs.map(
+                (d) => ({ uid: d.id, ...d.data() }) as ChallengeParticipant
+              ),
+            },
+          ] as const;
+        })
+      );
+      if (!active) return;
       const boards: Record<
         string,
         { metric: string; entries: ChallengeParticipant[] }
       > = {};
-      for (const ch of tracked) {
-        /* Sort direction depends on the challenge's metric semantics.
-           For SUM-style metrics (workout_count / total_volume / total_km
-           / hybrid_score / streak_days / combined_score) higher is
-           better, so the leaderboard is descending. For fastest_effort
-           the metric is time-in-seconds where lower wins, so the
-           leaderboard must sort ascending — and entries with
-           currentValue == 0 (no qualifying run yet) need to be
-           excluded entirely rather than ranked first. Without this
-           gate the slowest runner appeared at #1 on Fastest 5K. */
-        const isTimeBased = ch.metric === "fastest_effort";
-        let qRef;
-        if (isTimeBased) {
-          qRef = query(
-            collection(db, "challenges", ch.id, "participants"),
-            where("currentValue", ">", 0),
-            orderBy("currentValue", "asc"),
-            limit(20)
-          );
-        } else {
-          qRef = query(
-            collection(db, "challenges", ch.id, "participants"),
-            orderBy("currentValue", "desc"),
-            limit(20)
-          );
+      for (const res of results) {
+        if (res.status === "fulfilled") {
+          const [id, board] = res.value;
+          boards[id] = board;
         }
-        const snap = await getDocs(qRef);
-        boards[ch.id] = {
-          metric: ch.metric,
-          entries: snap.docs.map(
-            (d) => ({ uid: d.id, ...d.data() }) as ChallengeParticipant
-          ),
-        };
       }
-      if (active) setRawBoards(boards);
+      setRawBoards(boards);
     };
-    load();
+    void load();
     return () => {
       active = false;
     };
@@ -559,6 +562,34 @@ export function useChallenges() {
             joinedAt: Timestamp.now(),
           },
         }));
+        // onChallengeParticipantCreated backfills sessions already logged
+        // this week/month asynchronously. Watch this participant doc briefly
+        // so Weekly Warrior / mileage / strength counts update as soon as
+        // the server writes them, without holding persistent listeners on
+        // unjoined challenges.
+        let stopWatch = () => {};
+        const timer = setTimeout(() => stopWatch(), 15_000);
+        stopWatch = onSnapshot(
+          participantRef,
+          (snap) => {
+            if (!session.active || sessionRef.current !== session) {
+              clearTimeout(timer);
+              stopWatch();
+              return;
+            }
+            if (!snap.exists()) return;
+            const data = snap.data() as ChallengeParticipant;
+            if ((data.currentValue ?? 0) > 0) {
+              setMyProgress((prev) => ({ ...prev, [challengeId]: data }));
+              clearTimeout(timer);
+              stopWatch();
+            }
+          },
+          () => {
+            clearTimeout(timer);
+            stopWatch();
+          }
+        );
         trackSocialEvent("challenge_joined", { challengeId });
         return true;
       } catch (error) {

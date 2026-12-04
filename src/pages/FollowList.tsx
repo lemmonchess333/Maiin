@@ -54,6 +54,16 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
   const [more, setMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [removing, setRemoving] = useState<FollowListPerson | null>(null);
+  const [prevKind, setPrevKind] = useState<FollowListKind>(kind);
+
+  if (kind !== prevKind) {
+    setPrevKind(kind);
+    setPeople([]);
+    setNext(null);
+    setStatus("loading");
+    setMore(false);
+    setRemoving(null);
+  }
 
   useEffect(() => {
     if (!uid) return;

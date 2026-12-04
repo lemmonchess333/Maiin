@@ -169,6 +169,19 @@ function ActivityCard({
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [liked, setLiked] = useState(feedItem.liked ?? false);
   const [kudosCount, setKudosCount] = useState(feedItem.kudosCount ?? 0);
+  const [prevPropLiked, setPrevPropLiked] = useState(feedItem.liked);
+  const [prevPropKudosCount, setPrevPropKudosCount] = useState(
+    feedItem.kudosCount
+  );
+  if (
+    feedItem.liked !== prevPropLiked ||
+    feedItem.kudosCount !== prevPropKudosCount
+  ) {
+    setPrevPropLiked(feedItem.liked);
+    setPrevPropKudosCount(feedItem.kudosCount);
+    if (feedItem.liked !== undefined) setLiked(feedItem.liked);
+    if (feedItem.kudosCount !== undefined) setKudosCount(feedItem.kudosCount);
+  }
   const [showCommentSheet, setShowCommentSheet] = useState(openComments);
   /* Comments added or deleted from this card's sheet. The post's own
      count is written by the server and reaches the card only on the next
@@ -220,12 +233,13 @@ function ActivityCard({
     Array.isArray(rawExercises) &&
     rawExercises.length > 0 &&
     typeof (rawExercises[0] as { setCount?: unknown }).setCount === "number";
-  const canSaveRoutine = feedItem.type === "workout" && hasStructuredExercises;
   /* The exercises the card draws: one with no set done is left out of
      the routine as it is left off the card. */
-  const routineExercises: SavedRoutineExercise[] = canSaveRoutine
-    ? activityExercisesToRoutine(rawExercises.filter(liftPostRowDone))
-    : [];
+  const routineExercises: SavedRoutineExercise[] =
+    feedItem.type === "workout" && hasStructuredExercises
+      ? activityExercisesToRoutine(rawExercises.filter(liftPostRowDone))
+      : [];
+  const canSaveRoutine = routineExercises.length > 0;
 
   const rawTitle = (activity?.activityTitle ||
     activity?.workoutName ||
@@ -267,9 +281,13 @@ function ActivityCard({
       // client no longer makes a separate /notifications/* write.
       // The `fromName` sent here is ignored: the callable names the
       // sender from their public profile, server-side.
-      await giveHighFive(feedItem.activityId, user.uid, {
+      const serverLiked = await giveHighFive(feedItem.activityId, user.uid, {
         fromName: profile?.displayName || "Someone",
       });
+      if (serverLiked === false) {
+        setLiked(false);
+        setKudosCount((c) => Math.max(0, c - 2));
+      }
     } catch (err) {
       // Network / auth failure — revert the optimistic flip so the
       // UI reflects the server truth. Error haptic signals the bounce.

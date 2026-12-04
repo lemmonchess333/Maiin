@@ -126,7 +126,7 @@ export default function CircleMeetupSheet({
       title="Plan a meet-up"
       description="Only this circle sees it. Each member sees the time in their own time zone."
     >
-      <div className="px-4 space-y-3 pb-2">
+      <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-2">
         <SegmentedControl
           ariaLabel="Run or lift"
           options={MEETUP_SPORTS.map((s) => ({
