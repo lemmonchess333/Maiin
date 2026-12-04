@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import type { MutableRefObject } from "react";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import CirclesSection, {
   type CirclesSectionState,
 } from "@/components/social/CirclesSection";
@@ -51,6 +52,8 @@ export interface CommunityViewProps {
   uid: string | undefined;
   /** Bidirectional block set so Circle surfaces hide blocked co-members. */
   blockedUsers?: ReadonlySet<string>;
+  /** Reader's preferred distance unit for Circle meet-up placeholders. */
+  distanceUnit?: DistanceUnit;
   /** The shell's pull-to-refresh action for this tab (same ref
    *  pattern as FeedView). */
   refreshRef: MutableRefObject<(() => Promise<void>) | null>;
@@ -60,6 +63,7 @@ export default function CommunityView({
   active,
   uid,
   blockedUsers,
+  distanceUnit,
   refreshRef,
 }: CommunityViewProps) {
   /* Pull-to-refresh awaits the sections' real handles (circles reload
@@ -96,6 +100,7 @@ export default function CommunityView({
     <CirclesSection
       uid={uid}
       blockedUsers={blockedUsers}
+      distanceUnit={distanceUnit}
       onStateChange={onCirclesState}
       refreshRef={circlesRefreshRef}
     />

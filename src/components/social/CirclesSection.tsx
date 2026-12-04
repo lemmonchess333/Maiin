@@ -51,6 +51,8 @@ import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
+import ProfileLink from "./ProfileLink";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Spinner } from "@/components/ui/Spinner";
 import { CirclesCardSkeleton } from "@/components/LoadingSkeleton";
@@ -310,6 +312,7 @@ export type CirclesSectionState = "loading" | "none" | "solo" | "live";
 export default function CirclesSection({
   uid,
   blockedUsers,
+  distanceUnit,
   onStateChange,
   refreshRef,
 }: {
@@ -318,6 +321,8 @@ export default function CirclesSection({
    *  hide blocked co-members. Optional so isolated mounts stay decoupled
    *  from AuthProvider. */
   blockedUsers?: ReadonlySet<string>;
+  /** Reader's preferred distance unit for Circle meet-up placeholders. */
+  distanceUnit?: DistanceUnit;
   /** Reports whether the user has a LIVE (multi-member) circle, a solo
    *  1-member circle, or none. With none, this section's start-or-join
    *  card carries the page's one filled button, so the weekly challenge's
@@ -1679,9 +1684,11 @@ export default function CirclesSection({
               <>
                 <div className="flex flex-wrap gap-2">
                   {visibleMembers.map((m) => (
-                    <span
+                    <ProfileLink
                       key={m.uid}
-                      className="px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge"
+                      uid={m.uid}
+                      onClick={() => setDetailOf(null)}
+                      className="inline-flex items-center min-h-[36px] px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge hover:bg-muted/80 transition-colors"
                     >
                       {m.displayName}
                       {m.role === "owner" && (
@@ -1690,7 +1697,7 @@ export default function CirclesSection({
                           · owner
                         </span>
                       )}
-                    </span>
+                    </ProfileLink>
                   ))}
                 </div>
 
@@ -2108,6 +2115,7 @@ export default function CirclesSection({
             open={meetupSheetOpen}
             onOpenChange={setMeetupSheetOpen}
             defaultSport={defaultMeetupSport(detailOf?.space.type ?? "race")}
+            unit={distanceUnit}
             busy={meetupBusy}
             onSubmit={submitMeetup}
           />

@@ -203,6 +203,7 @@ function ActivityPostPage({
             linkToPost={false}
             onComment={() => setFocusComment((n) => n + 1)}
             commentDelta={commentDelta}
+            onDeleted={() => navigate(-1)}
           />
           {read.item.authorId === uid && (
             <OwnPostPhotos

@@ -544,7 +544,7 @@ function ProfileContent({
               />
             ) : posts.length > 0 ? (
               posts.map((item) => (
-                <ActivityCard key={item.id} feedItem={item} />
+                <ActivityCard key={item.id} feedItem={item} onDeleted={retry} />
               ))
             ) : isOwnProfile ? (
               <EmptyState

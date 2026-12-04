@@ -11,6 +11,7 @@
  * after it.
  */
 import { useState } from "react";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import { haptic } from "@/lib/haptic";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 import { Button } from "@/components/ui/Button";
@@ -45,6 +46,7 @@ export default function CircleMeetupSheet({
   open,
   onOpenChange,
   defaultSport,
+  unit = "km",
   busy,
   onSubmit,
 }: {
@@ -52,6 +54,8 @@ export default function CircleMeetupSheet({
   onOpenChange: (open: boolean) => void;
   /** The sport the sheet starts on: the Circle's goal's. */
   defaultSport: MeetupSport;
+  /** Reader's preferred distance unit for pace-group placeholder. */
+  unit?: DistanceUnit;
   busy: boolean;
   /** Sends the plan; the parent closes the sheet once it is saved. */
   onSubmit: (plan: MeetupPlan) => Promise<unknown>;
@@ -185,7 +189,11 @@ export default function CircleMeetupSheet({
             value={paceGroups}
             onChange={edit(setPaceGroups)}
             maxLength={MEETUP_PACE_GROUPS_MAX}
-            placeholder="Pace groups (optional, e.g. 5:30 and 6:15 /km)"
+            placeholder={
+              unit === "mi"
+                ? "Pace groups (optional, e.g. 8:45 and 10:00 /mi)"
+                : "Pace groups (optional, e.g. 5:30 and 6:15 /km)"
+            }
             aria-label="Pace groups"
             className="ds-input text-sm"
           />

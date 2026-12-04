@@ -317,6 +317,21 @@ function RaceEventHeader({
         </a>
       )}
 
+      {!past && (
+        <Button
+          variant="secondary"
+          fullWidth
+          className={cn("gap-2", SECONDARY_ON_CARD_EDGE)}
+          onClick={() =>
+            navigate(
+              `/social?tab=together&circleCreate=race&circleTitle=${encodeURIComponent(name)}&circleDate=${encodeURIComponent(event.dateKey)}`
+            )
+          }
+        >
+          Start a race circle
+        </Button>
+      )}
+
       <p className="text-micro text-muted-foreground">
         Community space, not affiliated with the event.
       </p>

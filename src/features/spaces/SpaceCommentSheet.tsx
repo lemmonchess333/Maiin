@@ -3,6 +3,7 @@ import { MoreHorizontal, Trash2 } from "lucide-react";
 import { describeRejection } from "@/lib/callableErrors";
 import { IconButton } from "@/components/ui/IconButton";
 import Avatar from "@/components/Avatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import CommentPanels, {
   type CommentPanel,
 } from "@/components/social/CommentPanels";
@@ -240,16 +241,26 @@ export default function SpaceCommentSheet({
         const isOwn = user?.uid === c.authorId;
         return (
           <div key={c.id} className="flex items-start gap-2.5">
-            <Avatar
-              photoURL={c.authorPhotoURL}
-              displayName={c.authorName || "Athlete"}
-              size="sm"
-            />
+            <ProfileLink
+              uid={c.authorId}
+              onClick={() => onOpenChange(false)}
+              className="shrink-0"
+            >
+              <Avatar
+                photoURL={c.authorPhotoURL}
+                displayName={c.authorName || "Athlete"}
+                size="sm"
+              />
+            </ProfileLink>
             <div className="flex-1 min-w-0">
               <div className="flex items-baseline gap-2">
-                <p className="text-sm font-semibold text-foreground truncate">
+                <ProfileLink
+                  uid={c.authorId}
+                  onClick={() => onOpenChange(false)}
+                  className="text-sm font-semibold text-foreground truncate hover:underline"
+                >
                   {c.authorName || "Athlete"}
-                </p>
+                </ProfileLink>
                 <span className="text-micro text-muted-foreground shrink-0">
                   {c.createdAt?.toDate ? getTimeAgo(c.createdAt.toDate()) : ""}
                 </span>

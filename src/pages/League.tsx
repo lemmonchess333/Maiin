@@ -7,6 +7,7 @@ import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -124,7 +125,7 @@ export default function League() {
       const locked = state.kind === "locked";
       body = (
         <>
-          <div className={cardClasses({ className: "space-y-2" })}>
+          <div className={cardClasses({ className: "space-y-3" })}>
             <div className="flex items-center gap-[12px]">
               <TierBadge
                 tier={locked ? "bronze" : state.tier}
@@ -148,6 +149,15 @@ export default function League() {
               the last 14 days. You score on the sessions you do against your
               own plan.
             </p>
+            {locked && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => navigate("/social?tab=find")}
+              >
+                Invite a friend
+              </Button>
+            )}
           </div>
           {leave}
         </>
@@ -348,20 +358,31 @@ function StandingRow({
           size="md"
         />
       ) : (
-        <BlockAwareAvatar
-          uid={standing.uid}
-          photoURL={standing.photo}
-          displayName={name}
-          size="md"
-        />
+        <ProfileLink uid={standing.uid} className="shrink-0">
+          <BlockAwareAvatar
+            uid={standing.uid}
+            photoURL={standing.photo}
+            displayName={name}
+            size="md"
+          />
+        </ProfileLink>
       )}
       <div className="min-w-[min(6em,100%)] flex-1">
-        <p
-          dir="auto"
-          className="truncate text-sm font-semibold text-foreground"
-        >
-          {name}
-        </p>
+        {self ? (
+          <p
+            dir="auto"
+            className="truncate text-sm font-semibold text-foreground"
+          >
+            {name}
+          </p>
+        ) : (
+          <ProfileLink
+            uid={standing.uid}
+            className="block truncate text-sm font-semibold text-foreground hover:underline"
+          >
+            <span dir="auto">{name}</span>
+          </ProfileLink>
+        )}
         <p className="text-xs font-mono tabular-nums text-muted-foreground">
           {sessionsLine(standing.done, standing.planned)}
         </p>

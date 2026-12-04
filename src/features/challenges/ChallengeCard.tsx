@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/Button";
 import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import PhotoCaption from "@/components/ui/PhotoCaption";
 import SectionLabel from "@/components/ui/SectionLabel";
+import ProfileLink from "@/components/social/ProfileLink";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import { useChallengePercentile } from "./useChallengePercentile";
@@ -696,20 +697,25 @@ export function ChallengeCard({
                 return (
                   <div
                     key={p.uid || i}
-                    className="flex items-center gap-2 text-xs"
+                    className="flex items-center gap-2 text-xs min-h-[44px]"
                   >
                     <span className="w-5 text-right font-medium text-muted-foreground">
                       {p.rank ?? i + 1}
                     </span>
-                    <BlockAwareAvatar
+                    <ProfileLink
                       uid={p.uid}
-                      photoURL={p.photoURL}
-                      displayName={p.displayName || "Athlete"}
-                      size="xs"
-                    />
-                    <span className="flex-1 truncate text-foreground">
-                      {p.displayName || "Athlete"}
-                    </span>
+                      className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+                    >
+                      <BlockAwareAvatar
+                        uid={p.uid}
+                        photoURL={p.photoURL}
+                        displayName={p.displayName || "Athlete"}
+                        size="xs"
+                      />
+                      <span className="flex-1 truncate text-foreground">
+                        {p.displayName || "Athlete"}
+                      </span>
+                    </ProfileLink>
                     <span className="font-medium font-mono tabular-nums">
                       {formatChallengeValue(
                         challenge.metric,

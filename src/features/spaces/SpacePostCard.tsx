@@ -28,6 +28,7 @@ import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import RouteScene from "@/components/social/RouteScene";
 import MiniMuscleFigure, {
   hasMuscleFigure,
@@ -291,18 +292,30 @@ export default function SpacePostCard({
             "Pinned" had a column too narrow for the word. The badge wraps
             under the name rather than off the card. */}
         <div className="@container flex items-center gap-[10px]">
-          <div className="shrink-0 @max-[10em]:hidden">
+          <ProfileLink
+            uid={!post.official ? post.authorId : null}
+            className="shrink-0 @max-[10em]:hidden"
+          >
             <Avatar
               photoURL={post.authorPhotoURL}
               displayName={post.authorName}
               size="md"
             />
-          </div>
+          </ProfileLink>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              <p className="max-w-full text-sm font-semibold text-foreground truncate">
-                {post.authorName}
-              </p>
+              {post.official ? (
+                <p className="max-w-full text-sm font-semibold text-foreground truncate">
+                  {post.authorName}
+                </p>
+              ) : (
+                <ProfileLink
+                  uid={post.authorId}
+                  className="max-w-full text-sm font-semibold text-foreground truncate hover:underline"
+                >
+                  {post.authorName}
+                </ProfileLink>
+              )}
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */

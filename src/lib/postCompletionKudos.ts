@@ -29,7 +29,11 @@ export interface KudosCandidate {
   authorName: string;
   authorPhotoURL?: string;
   type: "run" | "workout";
+  /** Honest recency label so the prompt never claims "today" for yesterday's session. */
+  when?: "today" | "yesterday" | "recently";
 }
+
+const KUDOS_WINDOW_MS = 48 * 3_600_000;
 
 /** Local YYYY-MM-DD (the user's "today", not UTC). */
 export function localDayKey(d: Date): string {
@@ -54,9 +58,9 @@ function toDate(v: KudosFeedItemLike["createdAt"]): Date | null {
 }
 
 /**
- * From a newest-first feed, pick the most recent activity posted TODAY by
- * someone other than the current user. Returns null when there's nothing to
- * kudos — in which case no prompt should show (no fabricated social proof).
+ * From a newest-first feed, pick the most recent activity posted within the
+ * last 48 hours by someone other than the current user. Returns null when
+ * there's nothing recent to kudos — never fabricating social proof.
  */
 export function pickKudosCandidate(
   items: KudosFeedItemLike[],
@@ -64,17 +68,25 @@ export function pickKudosCandidate(
   now: Date
 ): KudosCandidate | null {
   const today = localDayKey(now);
+  const yesterday = localDayKey(new Date(now.getTime() - 86_400_000));
+  const cutoffMs = now.getTime() - KUDOS_WINDOW_MS;
   for (const it of items) {
     if (it.authorId === myUid) continue;
     if (!it.activityId || !it.authorName) continue;
     const created = toDate(it.createdAt);
-    if (!created || localDayKey(created) !== today) continue;
+    if (!created || created.getTime() < cutoffMs || created.getTime() > now.getTime() + 300_000) {
+      continue;
+    }
+    const day = localDayKey(created);
+    const when: KudosCandidate["when"] =
+      day === today ? "today" : day === yesterday ? "yesterday" : "recently";
     return {
       activityId: it.activityId,
       authorId: it.authorId,
       authorName: it.authorName,
       authorPhotoURL: it.authorPhotoURL,
       type: it.type === "run" ? "run" : "workout",
+      when,
     };
   }
   return null;

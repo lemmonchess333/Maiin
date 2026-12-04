@@ -5,6 +5,7 @@ import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useUid } from "@/lib/auth";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useFollowingCount } from "@/hooks/useFollowingCount";
 /* SOCIAL-HOME-01 Stage A: the three tab sections are extracted into
    view components (mechanical decomposition, zero behaviour change).
@@ -44,6 +45,7 @@ export type { SocialTab, FeedSubTab };
 
 export default function Social() {
   const uid = useUid();
+  const distanceUnit = useDistanceUnit();
   const {
     count: followingCount,
     failed: followingCountFailed,
@@ -351,6 +353,7 @@ export default function Social() {
         active={tab === "together"}
         uid={uid ?? undefined}
         blockedUsers={blockedUsers}
+        distanceUnit={distanceUnit}
         refreshRef={communityRefreshRef}
       />
 
