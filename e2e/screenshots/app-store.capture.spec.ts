@@ -803,7 +803,11 @@ test.describe("App Store screenshots", () => {
       .count();
     for (let set = 1; set <= warmups + 2; set++) {
       await complete.first().click();
-      await expect(done).toHaveCount(set);
+      // Multi-set warm-ups auto-collapse into a summary row once all warm-ups
+      // finish and the cursor moves onto the first working set.
+      const expectedVisibleDone =
+        warmups >= 2 && set >= warmups ? set - warmups : set;
+      await expect(done).toHaveCount(expectedVisibleDone);
       if (await endRest.isVisible()) await endRest.click();
     }
     await expect(page.getByText(/^Set \d+ of \d+ · 2 done$/)).toBeVisible();
