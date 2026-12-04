@@ -188,9 +188,8 @@ const DEFAULT_QUICK_MEALS = [
 const NL_EXAMPLE_PROMPTS = [
   "Search a food",
   "Describe a meal",
-  "Eggs",
-  "200g chicken",
-  "2 eggs on toast",
+  "Try “eggs on toast”",
+  "Try “200g chicken”",
 ];
 
 // Meal slot ordering + labels live in components/food/mealConstants

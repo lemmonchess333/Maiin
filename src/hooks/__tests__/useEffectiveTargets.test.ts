@@ -497,4 +497,19 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
       .current;
     expect(proRest.finalTarget).toBe(1800);
   });
+
+  it("honours customCalorieTarget over a stale targetCalories so Food and Settings agree", () => {
+    h.profile = makeProfile({
+      weightKg: 82,
+      targetCalories: 3400,
+      customCalorieTarget: 3083,
+      weekSchedule: ALL_LIFT,
+    });
+    const { result } = renderHook(() => useEffectiveTargets());
+    const t = result.current;
+    expect(t.baseTarget).toBe(3083);
+    expect(t.finalTarget).toBe(3083);
+    const sum = t.protein * 4 + t.carbs * 4 + t.fat * 9;
+    expect(Math.abs(sum - 3083)).toBeLessThanOrEqual(2);
+  });
 });

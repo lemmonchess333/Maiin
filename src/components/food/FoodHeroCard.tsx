@@ -310,19 +310,25 @@ export default function FoodHeroCard({
             </p>
           </div>
         ) : (
-          <CalorieRing
-            consumed={holdWheel ? wheelCalories : dailyTotals.calories}
-            target={dailyTargets.finalTarget}
-            mode={mode}
-            onToggleMode={toggleMode}
-            trajectoryLabel={trajectoryLabel}
-            /* 350 ms and no wait of its own: on a log the page holds the
-               wheel for the flight's 250 ms first, so the wheel and the
-               macros (600 ms from the log) finish together. */
-            ringDurationMs={WHEEL_GROW_MS}
-            ringDelayMs={0}
-            drawIn={drawIn}
-          />
+          <div className="relative flex items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="food-hero-glow pointer-events-none absolute -inset-12 rounded-full"
+            />
+            <CalorieRing
+              consumed={holdWheel ? wheelCalories : dailyTotals.calories}
+              target={dailyTargets.finalTarget}
+              mode={mode}
+              onToggleMode={toggleMode}
+              trajectoryLabel={trajectoryLabel}
+              /* 350 ms and no wait of its own: on a log the page holds the
+                 wheel for the flight's 250 ms first, so the wheel and the
+                 macros (600 ms from the log) finish together. */
+              ringDurationMs={WHEEL_GROW_MS}
+              ringDelayMs={0}
+              drawIn={drawIn}
+            />
+          </div>
         )}
 
         {/* The day's fuel label (App1 Q29), one line under the wheel:

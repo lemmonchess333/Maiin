@@ -29,6 +29,7 @@ export default function WaterSizeSheet({
   targetMl,
   drinks,
   onRemoveDrink,
+  title = "Water today",
 }: {
   open: boolean;
   onClose: () => void;
@@ -41,6 +42,8 @@ export default function WaterSizeSheet({
   /** Today's drinks, newest first. Each row takes back THAT drink. */
   drinks?: WaterDrink[];
   onRemoveDrink?: (id: string) => void | boolean;
+  /** Sheet title; defaults to "Water today" on Home and today's Food view. */
+  title?: string;
 }) {
   const amountId = useId();
   const [customOpen, setCustomOpen] = useState(false);
@@ -94,7 +97,7 @@ export default function WaterSizeSheet({
           onClose();
         }
       }}
-      title="Water today"
+      title={title}
     >
       <div className="overflow-y-auto px-4 py-4 space-y-3">
         {/* The day's running total, beside the presets that change it.

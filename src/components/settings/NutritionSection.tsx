@@ -443,13 +443,19 @@ export default function NutritionSection({
                   : "Recomp"}
             </span>
           </span>
-          <span className="ml-auto text-xs font-mono tabular-nums font-medium text-foreground">
-            {withSign(
-              goalPlan.dailyOffset,
-              formatCalories(Math.abs(goalPlan.dailyOffset))
-            )}{" "}
-            {CALORIE_UNIT}/day
-          </span>
+          {profile.customCalorieTarget ? (
+            <span className="ml-auto text-xs text-muted-foreground">
+              Paused by manual target
+            </span>
+          ) : (
+            <span className="ml-auto text-xs font-mono tabular-nums font-medium text-foreground">
+              {withSign(
+                goalPlan.dailyOffset,
+                formatCalories(Math.abs(goalPlan.dailyOffset))
+              )}{" "}
+              {CALORIE_UNIT}/day
+            </span>
+          )}
         </div>
 
         {/* Calorie calculation chain — the destination of Home's

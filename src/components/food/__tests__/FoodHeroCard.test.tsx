@@ -342,9 +342,7 @@ describe("FoodHeroCard — the wheel waits for a logged food's flight", () => {
   });
 });
 
-describe("FoodHeroCard — the wheel on the flat page", () => {
-  /* DESIGN_GUIDE §14o: the wheel stands on the page with nothing drawn
-     behind it. Its arc is the screen's colour. */
+describe("FoodHeroCard — the wheel and its warm ambient glow", () => {
   const hero = () =>
     render(
       <MemoryRouter>
@@ -357,17 +355,14 @@ describe("FoodHeroCard — the wheel on the flat page", () => {
       </MemoryRouter>
     );
 
-  it("draws no light, wash or purple behind the wheel", () => {
+  it("draws the warm .food-hero-glow behind the wheel and keeps purple off it", () => {
     const { container } = hero();
     const box = container.querySelector("[data-hero]") as HTMLElement;
     expect(box, "the hero").toBeTruthy();
-    expect(container.innerHTML).not.toMatch(/glow|radial-gradient/);
+    const glow = box.querySelector(".food-hero-glow");
+    expect(glow, "ambient nutrition glow").toBeTruthy();
+    expect(glow).toHaveAttribute("aria-hidden", "true");
     expect(container.innerHTML).not.toContain("--primary");
-    // The wheel is the hero's first picture: no decorative layer sits
-    // beside it in the box.
-    expect(box.querySelectorAll(':scope > [aria-hidden="true"]')).toHaveLength(
-      0
-    );
   });
 
   it("keeps the wheel itself, with no shadow or filter on it", () => {

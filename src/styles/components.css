@@ -995,6 +995,25 @@ html.launching [data-brand-mark] {
   );
 }
 
+/* Warm ambient radial glow behind Food's calorie wheel so the hero carries
+   the nutrition hue clearly in both themes, including at 0 kcal logged. */
+.food-hero-glow {
+  background: radial-gradient(
+    circle 170px at center,
+    hsl(var(--nutrition) / 0.14),
+    hsl(var(--nutrition) / 0.05) 58%,
+    transparent
+  );
+}
+.dark .food-hero-glow {
+  background: radial-gradient(
+    circle 170px at center,
+    hsl(var(--nutrition) / 0.2),
+    hsl(var(--nutrition) / 0.08) 58%,
+    transparent
+  );
+}
+
 /* Desktop left navigation rail (>= 1024px): clears the mobile floating-pill
    chrome without touching the mobile glass rules pinned by tabBarGlass.test.ts. */
 @media (min-width: 1024px) {

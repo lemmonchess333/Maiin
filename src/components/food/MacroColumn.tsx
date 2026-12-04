@@ -245,11 +245,8 @@ export default function MacroColumn({
 
       Keep the scale pop — that is per-log feedback, not a state.
 
-      And no colour: the glyph is the secondary grey (owner, 28 November
-      2026, "a calmer macro palette"). The name beside it says which
-      macro it is, so its colour said nothing the bar under it does not,
-      and three coloured glyphs beside the ring put five accents on one
-      card. */
+      Each glyph carries its macro's colour so the Protein, Carbs and Fat
+      row stays immediately legible and vibrant even at 0g logged. */
   const icon = (
     <m.span
       className="relative inline-flex shrink-0 items-center justify-center"
@@ -257,9 +254,10 @@ export default function MacroColumn({
     >
       <Icon
         className={cn(
-          "relative text-muted-foreground",
+          "relative",
           row ? "size-4" : compact ? "size-5" : "size-6"
         )}
+        style={{ color }}
         strokeWidth={2}
         aria-hidden="true"
       />
