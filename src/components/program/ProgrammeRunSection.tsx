@@ -171,6 +171,7 @@ import {
 } from "@/features/program/starterProgress";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import RaceDayPlanCard from "./RaceDayPlanCard";
+import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -190,6 +191,7 @@ import {
   isTimeTrialTemplateId,
 } from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
 import { freeRunOffer } from "@/features/program/freeRunOffer";
@@ -1462,8 +1464,9 @@ export default function ProgrammeRunSection({
               It leads the tab (DS4): the goal's progress follows it, with
               the week's notices between, as on the Lift tab. */}
           <SessionCommandCard
-            sport="run"
             eyebrow="Start a run"
+            sport="run"
+            coverPhoto={resolveRunCoverPhoto({ runMode: "freeform" })}
             title="Pick your pace today"
             description="Easy, tempo, long or just go."
             meta={[]}
@@ -2191,6 +2194,14 @@ export default function ProgrammeRunSection({
                 distance={raceGoal.distance}
                 targetTimeS={profile.raceGoal?.targetTimeS ?? null}
                 runFitness={profile.runFitness ?? null}
+                recentWeeklyKm={
+                  !runsLoading && !runsFailed
+                    ? recentRunningContext(
+                        runs,
+                        parseLocalDate(todayKeyDerivation)
+                      ).averageWeeklyKm
+                    : null
+                }
                 currentWeek={programState?.runPlan?.currentWeek ?? null}
                 totalWeeks={programState?.runPlan?.totalWeeks ?? null}
               />

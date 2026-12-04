@@ -3,6 +3,8 @@
 const crypto = require("crypto");
 const { FieldPath } = require("firebase-admin/firestore");
 const { REACTION_KEYS } = require("./commentReactions");
+const { GoalSpaceError } = require("./goalSpaceMembership");
+const { leaveCircle } = require("./circleHandOn");
 
 const PAGE_SIZE = 150;
 const YEAR_MS = 365 * 86400000;
@@ -112,6 +114,19 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
   const group = (name, field, op = "==") =>
     firestore.collectionGroup(name).where(field, op, uid);
   const is = (doc, pattern) => pattern.test(doc.ref.path);
+  // A Circle is left as its owner leaving one in the app is: a live one
+  // they own passes to the member who joined earliest and can take it on,
+  // who is told (circleHandOn.js). Only a Circle nobody could take is still
+  // theirs for the closing below. A member row whose Circle is gone just
+  // goes.
+  async function leaveGoalSpaceRow(doc) {
+    try {
+      await leaveCircle({ firestore, uid, spaceId: doc.ref.parent.parent.id });
+    } catch (err) {
+      if (!(err instanceof GoalSpaceError && err.code === "not-found")) throw err;
+      await doc.ref.delete();
+    }
+  }
   for (const field of ["authorId", "fromUserId"]) {
     await scan(`items_${field}`, group("items", field), async (doc) => {
       if (is(doc, /^(feeds|notifications)\/[^/]+\/items\/[^/]+$/)) {
@@ -164,7 +179,9 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
     await scan(`legacy_${collection}`, firestore.collectionGroup(collection).select(), async (doc) => {
       const parts = doc.ref.path.split("/");
       if (parts.length !== 4 || doc.id !== uid) return;
-      if (collection === "members" && ["groups", "goalSpaces"].includes(parts[0])) {
+      if (collection === "members" && parts[0] === "goalSpaces") {
+        await leaveGoalSpaceRow(doc);
+      } else if (collection === "members" && parts[0] === "groups") {
         await removeCountedEdge({ firestore, ref: doc.ref, parent: doc.ref.parent.parent, counter: "memberCount" });
       } else if (collection === "members" && parts[0] === "spaces") {
         await doc.ref.delete();
@@ -199,10 +216,9 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
     }
   });
   await scan("goal_members", group("members", "uid"), async (doc) => {
-    if (is(doc, /^goalSpaces\/[^/]+\/members\/[^/]+$/)) {
-      await removeCountedEdge({ firestore, ref: doc.ref, parent: doc.ref.parent.parent, counter: "memberCount" });
-    }
+    if (is(doc, /^goalSpaces\/[^/]+\/members\/[^/]+$/)) await leaveGoalSpaceRow(doc);
   });
+  // The Circles still theirs: ended ones, and live ones nobody could take.
   await scan("owned_goals", firestore.collection("goalSpaces").where("ownerId", "==", uid), async (doc) => {
     const data = doc.data();
     if (data.inviteCode) await firestore.doc(`goalSpaceInvites/${data.inviteCode}`).delete();

@@ -53,7 +53,8 @@ export function notificationTarget(
   if (
     n.type === "circle_meetup" ||
     n.type === "circle_meetup_cancelled" ||
-    n.type === "circle_meetup_reminder"
+    n.type === "circle_meetup_reminder" ||
+    n.type === "circle_handed_on"
   )
     return { to: "/social?tab=together" };
   if (

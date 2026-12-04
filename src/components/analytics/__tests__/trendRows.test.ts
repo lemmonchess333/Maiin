@@ -46,6 +46,18 @@ describe("weightRow", () => {
     expect(row.detail).toMatch(/^Down 1\.1\u00A0lbs since /);
   });
 
+  it("formats stone and pounds without duplicating the trailing unit", () => {
+    const row = weightRow({
+      points: series,
+      sinceKey: "2026-08-29",
+      unit: "st",
+      hideNumber: false,
+    })!;
+    expect(row.value).toBe("12 st 11.9 lb");
+    expect(row.unit).toBeUndefined();
+    expect(row.detail).toMatch(/^Down 1\.1\u00A0lb since /);
+  });
+
   it("under hide-the-number, says which way and never a figure", () => {
     const row = weightRow({
       points: series,

@@ -4,7 +4,8 @@
  * cleanupGoalSpacesForUser must, for every circle the user is in:
  * delete their authored events (nobody else's), run the real
  * leaveGoalSpace semantics (member + journey gone, memberCount
- * decremented, space deactivated when the owner deletes), tolerate a
+ * decremented, the space handed to the member who joined earliest when
+ * the owner deletes, or deactivated with nobody to take it), tolerate a
  * vanished space (stale journey dropped), and never let one bad space
  * block the rest of the deletion.
  *
@@ -109,8 +110,9 @@ function makeFirestore(initialDocs = {}) {
           ),
         delete: (ref) => writes.push(() => docs.delete(ref.path)),
       };
-      await fn(tx);
+      const value = await fn(tx);
       writes.forEach((w) => w());
+      return value;
     },
   };
   return firestore;
@@ -217,7 +219,7 @@ describe("cleanupGoalSpacesForUser", () => {
     expect(event.weeklyFocus).toBe("running"); // rest untouched
   });
 
-  it("owner deletion deactivates the space (v1 policy — no transfer)", async () => {
+  it("owner deletion hands the space to the member left in it", async () => {
     const db = makeFirestore(seededCircle({ members: ["owner", "u2"] }));
     await cleanupGoalSpacesForUser({
       firestore: db,
@@ -228,11 +230,24 @@ describe("cleanupGoalSpacesForUser", () => {
     expect(db.__docs.has("goalSpaces/s1/members/owner")).toBe(false);
     expect(db.__docs.has("users/owner/journeys/s1")).toBe(false);
     const space = db.__docs.get("goalSpaces/s1");
-    expect(space.active).toBe(false);
+    expect(space.active).toBe(true);
+    expect(space.ownerId).toBe("u2");
     expect(space.memberCount).toBe(1);
-    // The surviving member's docs are untouched.
-    expect(db.__docs.has("goalSpaces/s1/members/u2")).toBe(true);
+    // The surviving member stays, now as its owner.
+    expect(db.__docs.get("goalSpaces/s1/members/u2").role).toBe("owner");
     expect(db.__docs.has("users/u2/journeys/s1")).toBe(true);
+  });
+
+  it("owner deletion deactivates a space nobody else is in", async () => {
+    const db = makeFirestore(seededCircle({ members: ["owner"] }));
+    await cleanupGoalSpacesForUser({
+      firestore: db,
+      uid: "owner",
+      logger: silent,
+    });
+    const space = db.__docs.get("goalSpaces/s1");
+    expect(space.active).toBe(false);
+    expect(space.memberCount).toBe(0);
   });
 
   it("a vanished space just drops the stale journey pointer", async () => {
@@ -318,9 +333,11 @@ describe("cleanupGoalSpacesForUser", () => {
     ]);
   });
 
-  it("meet-ups (Run26 call 4): the owner's deletion ends the Circle and takes every meet-up", async () => {
+  it("meet-ups (Run26 call 4): the owner's deletion that ends the Circle takes every meet-up", async () => {
     const db = makeFirestore({
       ...seededCircle({ members: ["owner", "u2"] }),
+      // u2 cannot take the Circle on, so it ends.
+      "globalRestrictedUids/u2": { at: 1 },
       "goalSpaces/s1/meetups/m1": {
         organiserUid: "u2",
         going: ["u2"],
@@ -334,6 +351,30 @@ describe("cleanupGoalSpacesForUser", () => {
     });
     expect(db.__docs.get("goalSpaces/s1").active).toBe(false);
     expect(db.__docs.has("goalSpaces/s1/meetups/m1")).toBe(false);
+  });
+
+  it("meet-ups (Run26 call 4): the owner's deletion that hands the Circle on takes only theirs", async () => {
+    const db = makeFirestore({
+      ...seededCircle({ members: ["owner", "u2"] }),
+      "goalSpaces/s1/meetups/m1": {
+        organiserUid: "u2",
+        going: ["u2", "owner"],
+        startsAt: 5,
+      },
+      "goalSpaces/s1/meetups/m2": {
+        organiserUid: "owner",
+        going: ["owner", "u2"],
+        startsAt: 6,
+      },
+    });
+    await cleanupGoalSpacesForUser({
+      firestore: db,
+      uid: "owner",
+      logger: silent,
+    });
+    expect(db.__docs.get("goalSpaces/s1").active).toBe(true);
+    expect(db.__docs.get("goalSpaces/s1/meetups/m1").going).toEqual(["u2"]);
+    expect(db.__docs.has("goalSpaces/s1/meetups/m2")).toBe(false);
   });
 
   it("no memberships is a clean no-op", async () => {

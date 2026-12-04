@@ -323,8 +323,10 @@ export function paceTableFromFitness(
  * writes a target pace into a run config, a plan prefill, or a scheduled
  * session. Identical to `paceTableFromFitness` except an unconfirmed
  * auto-derived benchmark yields null, so callers fall back to template
- * paces exactly as if no benchmark existed. Measurement consumers
- * (predictions, the settings pace grid, the post-run verdict) keep
+ * paces exactly as if no benchmark existed. The post-run verdict reads
+ * this tier too: it judges a run against the paces the plan set it, and
+ * its slow tone feeds the easier-week nudge (`plannedRunVerdict`).
+ * Measurement consumers (predictions, the settings pace grid) keep
  * reading `paceTableFromFitness` — the two-tier split is by consequence,
  * not by field.
  */

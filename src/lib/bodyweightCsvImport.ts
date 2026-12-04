@@ -16,7 +16,11 @@ import {
   type BulkImportProgress,
 } from "@/lib/bulkImportWrite";
 import { localDateString } from "@/lib/dateHelpers";
-import { lbToKg, stonePoundsToKg } from "@/lib/weightUnits";
+import {
+  lbToKg,
+  stonePoundsToKg,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 
 export const MAX_BODYWEIGHT_CSV_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORTED_WEIGH_INS = 1500;
@@ -37,7 +41,7 @@ export class BodyweightCsvImportError extends Error {
 
 export interface ParseBodyweightCsvOptions {
   /** Fallback unit when neither header nor value specifies kg/lb/st. */
-  defaultWeightUnit?: "kg" | "lbs";
+  defaultWeightUnit?: BodyWeightUnit;
   /** Local "YYYY-MM-DD" upper bound; future dates are ignored. */
   todayKey?: string;
   /** Optional progress callback as write batches commit. */
@@ -357,7 +361,7 @@ interface WeightColumns {
 
 function detectColumns(
   headerRow: string[],
-  defaultUnit: "kg" | "lbs"
+  defaultUnit: DetectedWeightUnit
 ): WeightColumns | null {
   const norm = headerRow.map((h) => h.trim().toLowerCase());
 
@@ -438,7 +442,11 @@ export function parseBodyweightCsv(
     );
   }
 
-  const cols = detectColumns(rows[0], options.defaultWeightUnit ?? "kg");
+  const fallbackUnit: DetectedWeightUnit =
+    options.defaultWeightUnit === "st"
+      ? "stone"
+      : (options.defaultWeightUnit ?? "kg");
+  const cols = detectColumns(rows[0], fallbackUnit);
   if (!cols) {
     throw new BodyweightCsvImportError(
       "CSV_UNRECOGNIZED_FORMAT",

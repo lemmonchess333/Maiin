@@ -451,8 +451,13 @@ select.ds-input:focus {
   position: relative;
   justify-content: flex-end;
   /* The stage's ground, fixed dark in both themes, behind photographs
-     that have not arrived yet and either side of them on a wide window. */
+     that have not arrived yet and either side of them on a wide window.
+     Scope primary button tokens to the dark stage so Get started stays
+     crisp white on dark photography even when the app is in light mode. */
   background: hsl(var(--stage));
+  --primary: var(--stage-foreground);
+  --primary-strong: var(--stage-foreground);
+  --primary-foreground: var(--stage);
   color-scheme: dark;
 }
 .welcome-photos {
@@ -906,11 +911,30 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Run plan's photograph cards (PhotoChoiceCards) and Train's race band
-   (RaceCockpitCard): the scrim under white words on a photograph, darkest
-   at the foot where the words sit. Fixed stops, the same in both themes,
-   as the words on it are. */
-.photo-choice-scrim,
+/* The scrim under a photograph card's name (PhotoChoiceCards): the
+   name's own background, so it covers the name's strip and no more, at
+   any line count or text size, and the photograph above it stays as it
+   is. Across the name it is never under 0.58 black, so the white name
+   holds 4.5:1 even over a white photograph (white under 0.58 black is
+   #6B6B6B, 4.85:1 against --stage-foreground); above it the scrim fades
+   out over the name's 1.5rem top padding. Fixed stops, the same in both
+   themes, as the name on it is. */
+.photo-choice-name {
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.62) 0,
+    rgb(0 0 0 / 0.58) calc(100% - 1.5rem),
+    rgb(0 0 0 / 0.47) calc(100% - 1.2rem),
+    rgb(0 0 0 / 0.31) calc(100% - 0.85rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
+    rgb(0 0 0 / 0.04) calc(100% - 0.2rem),
+    rgb(0 0 0 / 0) 100%
+  );
+}
+
+/* Train's race band (RaceCockpitCard): the scrim under white words on a
+   photograph, darkest at the foot where the words sit. Fixed stops, the
+   same in both themes, as the words on it are. */
 .race-band-scrim {
   position: absolute;
   inset: 0;
@@ -919,6 +943,21 @@ html.launching [data-brand-mark] {
     rgb(0 0 0 / 0.74) 0%,
     rgb(0 0 0 / 0.46) 55%,
     rgb(0 0 0 / 0.16) 100%
+  );
+}
+
+/* Tall editorial session and plan-reveal covers (SessionHero,
+   SessionCommandCard, Onboarding Plan Reveal): deeper bottom stop so both
+   the 36 px hero headline and its 14-16 px meta line hold WCAG AA over
+   any photograph in light and dark themes alike. */
+.photo-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.86) 0%,
+    rgb(0 0 0 / 0.56) 54%,
+    rgb(0 0 0 / 0.2) 100%
   );
 }
 

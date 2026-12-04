@@ -58,7 +58,10 @@ const { estimateLiftBurn } = require("./workoutBurn");
 const { projectWorkoutSets } = require("./workoutSetRecord");
 // Race-template ids (pinned set-equal to the race-TYPE RUN_TEMPLATES entries by
 // raceTemplateIds.cross.test.ts). Used by RUN-RACE-GUARD-01 below.
-const { isRaceTemplateId } = require("./raceTemplateIds");
+const {
+  isRaceTemplateId,
+  isSwappableRunTemplateId,
+} = require("./raceTemplateIds");
 // Recovery-exit resolution (Run9 3b) — already the single source of the
 // "who does exiting recovery return to?" rule on this side, and already
 // pinned to the client copy by a cross-test.
@@ -1739,6 +1742,12 @@ function overrideRunDay(state, command) {
   if (isRaceRunDay(state.runDays[idx])) {
     failedPrecondition("A race can't be swapped for another session.");
   }
+  if (isRaceTemplateId(command.templateId)) {
+    failedPrecondition("A run can't be changed to a race template.");
+  }
+  if (!isSwappableRunTemplateId(command.templateId)) {
+    invalidCommand(`Unknown run template "${command.templateId}".`);
+  }
   if (!isScheduledRunEditable(getScheduledRunStatus(state.runDays[idx]))) {
     failedPrecondition("That run can no longer be changed.");
   }
@@ -1818,6 +1827,7 @@ function applyDeloadRunSwaps(state, runSwaps) {
     const templateId = byId.get(key);
     if (templateId === undefined) return rd;
     if (isRaceRunDay(rd)) return rd;
+    if (!isSwappableRunTemplateId(templateId)) return rd;
     if (!isScheduledRunEditable(getScheduledRunStatus(rd))) return rd;
     return { ...rd, templateId, userOverride: templateId };
   });

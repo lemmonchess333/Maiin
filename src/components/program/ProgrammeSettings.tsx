@@ -221,7 +221,7 @@ function SettingsOptionCard({
         transition={{ duration: 0.18, delay: index * 0.025 }}
         className={cn(
           "w-full min-h-[68px] flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left",
-          "bg-card text-foreground shadow-sm transition-all active:scale-[0.98] dark:card-shadow",
+          "bg-card text-foreground shadow-sm transition-all active:scale-[0.98] surface-flat",
           selected
             ? "border-transparent"
             : "border-border/70 dark:border-transparent",
@@ -989,7 +989,7 @@ export default function ProgrammeSettings({
                engine took ownership. Days, experience, equipment and
                injuries stay editable below, so an injury or an equipment
                change never costs the user their block. */
-            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 shadow-sm dark:card-shadow dark:border-transparent">
+            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 shadow-sm surface-flat dark:border-transparent">
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-bold leading-tight">
                   {focusLabel(activeBlockFocus)}
@@ -1002,7 +1002,6 @@ export default function ProgrammeSettings({
           ) : (
             <PhotoChoiceCards<PrimaryGoal>
               ariaLabel="Training focus"
-              tall
               tone="neutral"
               options={FOCUS_OPTIONS}
               value={primaryGoal}

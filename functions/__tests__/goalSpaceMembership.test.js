@@ -5,7 +5,8 @@
  * AND collection refs). Pins: create writes space+owner+joined event
  * with count 1; join enforces invite code, capacity, blocked pairs
  * (both directions), inactive spaces, and is idempotent; leave
- * decrements and deactivates when the owner leaves; remove is
+ * decrements, and an owner leaving hands the Circle to the member who
+ * joined earliest (circleHandOn.test.js has the rest); remove is
  * owner-only and idempotent. memberCount is server-maintained only.
  * An invite code works for seven days, an old one is as old as its
  * Circle, and the owner's new code replaces the old one at once.
@@ -29,7 +30,10 @@ const {
 function makeStore() {
   const docs = new Map(); // path -> data
   const docRef = (path) => ({ __path: path });
-  const collectionRef = (path) => ({ __collection: path });
+  const collectionRef = (path) => ({
+    __collection: path,
+    doc: (id) => docRef(`${path}/${id}`),
+  });
   const snap = (path) => ({
     exists: docs.has(path),
     data: () => docs.get(path),
@@ -302,8 +306,25 @@ describe("leave / remove", () => {
     expect(docs.get(`goalSpaces/${spaceId}`).active).toBe(true);
   });
 
-  it("owner leaving deactivates the circle", async () => {
-    await leaveGoalSpace({ firestore, uid: "owner", spaceId });
+  it("owner leaving hands the circle to the member left in it", async () => {
+    expect(await leaveGoalSpace({ firestore, uid: "owner", spaceId })).toEqual(
+      { heirUid: "friend" }
+    );
+    expect(docs.get(`goalSpaces/${spaceId}`)).toMatchObject({
+      active: true,
+      ownerId: "friend",
+      memberCount: 1,
+    });
+    expect(docs.get(`goalSpaces/${spaceId}/members/friend`).role).toBe(
+      "owner"
+    );
+  });
+
+  it("owner leaving a circle nobody else is in ends it", async () => {
+    await leaveGoalSpace({ firestore, uid: "friend", spaceId });
+    expect(await leaveGoalSpace({ firestore, uid: "owner", spaceId })).toEqual(
+      { heirUid: null }
+    );
     expect(docs.get(`goalSpaces/${spaceId}`).active).toBe(false);
   });
 
@@ -334,8 +355,8 @@ describe("leave / remove", () => {
 
      The `memberUid === uid` half is not a type check — it is what keeps the
      owner out of their own removal path. Leaving is `leaveGoalSpace`, and
-     that sets `active = false` when the owner goes (the test two above pins
-     it). Removal does not. So an owner who removed THEMSELVES would drop
+     that hands the circle on, or ends it, when the owner goes (the tests
+     above pin both). Removal does neither. So an owner who removed THEMSELVES would drop
      their member doc and journey link and decrement the count while the
      circle stayed active with `ownerId` pointing at someone who is no longer
      in it — and since removal is owner-only, nobody could ever remove anyone
@@ -357,12 +378,14 @@ describe("leave / remove", () => {
     expect(docs.get(`goalSpaces/${spaceId}`).active).toBe(true);
   });
 
-  it("leaving IS the owner's route out, and it closes the circle", async () => {
+  it("leaving IS the owner's route out, and the circle passes on", async () => {
     // The contrast that makes the refusal above the right behaviour rather
-    // than a dead end: the owner does have a way out, and it deactivates.
+    // than a dead end: the owner does have a way out, and it leaves the
+    // circle with an owner who is in it.
     await leaveGoalSpace({ firestore, uid: "owner", spaceId });
     expect(docs.has(`goalSpaces/${spaceId}/members/owner`)).toBe(false);
-    expect(docs.get(`goalSpaces/${spaceId}`).active).toBe(false);
+    expect(docs.get(`goalSpaces/${spaceId}`).ownerId).toBe("friend");
+    expect(docs.has(`goalSpaces/${spaceId}/members/friend`)).toBe(true);
   });
 
   it("rejects a non-string memberUid without touching the circle", async () => {

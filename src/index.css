@@ -101,6 +101,7 @@
      a white label, iOS's dark-mode segmented control. Definitions in
      :root + .dark below. */
   --color-segment-selected: hsl(var(--segment-selected));
+  --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   /* The fill of a track that holds progress on a card (`track-cut`). */
   --color-track: hsl(var(--track));
   /* Semantic status colours — exposed to Tailwind so classes like
@@ -358,12 +359,12 @@
      de-emphasis is the type scale's job, not alpha's. Pinned by
      tokenContrast.test.ts across both themes. */
   --muted-foreground: 240 3.8% 43%;
-  /* The selected segment's fill, under a white label. One grey for both
-     themes, like the sport -fill steps: white on it is 4.83:1 whatever
-     the theme, and it clears 3:1 against the track in both (4.55:1 on
-     this --muted, 3.31:1 on the dark one, the tighter of the two).
-     Pinned by controlBoundaries.test.ts. */
-  --segment-selected: 240 4% 46%; /* #71717A */
+  /* The selected segment's fill & ink: crisp near-ink in light mode, crisp
+     near-white in dark mode (replacing flat mid-grey that read as disabled).
+     Clears 3:1 against every track/surface and >17:1 for its label in both
+     themes (controlBoundaries.test.ts). */
+  --segment-selected: 240 10% 10%; /* #17171C */
+  --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 88%; /* DS2: a hair stronger so hairlines register on the lighter canvas */
   --radius: 0.625rem; /* DS2: 8→10px base (premium radius curve) */
   --input-fill: 240 6% 95.5%; /* DS2: lighter than the deepened page so fields stay distinct */
@@ -428,13 +429,12 @@
      without reading as a grey slab. */
   --background: 240 10% 6%; /* #0E0E11 */
   --foreground: 240 10% 96%; /* #F4F4F6 */
-  /* Raised again, and lighter (owner, 29 November 2026: cards should
-     "stand out more"): #25252A on the #0E0E11 page is 1.26:1, where the
-     DS3 card (#17171B) was 1.08:1, the step DS6 measured on the owner's
-     phone as no edge at all. The tile and the border moved with it; the
-     text steps hold their floors on it unchanged (tokenContrast.test.ts).
-     What frosts, and Home's streak chip, keep the DS3 card (--frost). */
-  --card: 240 7% 15.5%; /* #25252A */
+  /* Balanced 3-step dark ladder: page #0E0E11 (6%) < card #1F1F24 (13%) <
+     nested tile/muted #28282E (17%). Keeps cards visibly raised above the
+     page with their lit top rim while restoring real separation (1.14:1,
+     ~10 RGB steps) so nested tiles inside cards no longer fade into them.
+     All text contrast & APCA floors on --card and --muted hold unchanged. */
+  --card: 240 7% 13%; /* #1F1F24 */
   --card-foreground: 240 10% 96%;
   /* The DS3 card, for what frosts (see :root). */
   --frost: 240 8% 9.8%; /* #17171B */
@@ -468,12 +468,8 @@
   --nutrition-strong: 25 65% 58.5%; /* #DA8A50 — worst case 4.50:1 (chip over muted) */
   /* Dark pairing for --destructive-strong — lighter, not darker. */
   --destructive-strong: 0 84% 73%; /* #F48080 — worst case 4.58:1 (20% tint over muted) */
-  /* Raised: a chip, a track, a tile inside a card. */
-  /* The raised tile, 17% (29 November 2026, was 14.1%): lighter than the
-     card under it, which rose to 15.5%, by 1.04:1, with its lit edge
-     (`chip-edge`) carrying the rest. It can go no lighter: a segmented
-     control's selected fill (--segment-selected, the sport fills) holds
-     3:1 against it as its track (controlBoundaries.test.ts). */
+  /* Raised: a chip, a track, a tile inside a card (#28282E, 17%), sitting
+     clearly above the #1F1F24 (13%) card beneath it. */
   --muted: 240 7% 17%; /* #28282E */
   /* A progress track's fill, darker than the card it is cut into
      (#17171B), where `--muted` is lighter than it. */
@@ -489,9 +485,10 @@
      the text colour (1.82:1 under --foreground). tokenContrast.test.ts
      holds both bars. */
   --muted-foreground: 240 5% 73%; /* #B7B7BE */
-  /* IDENTICAL to :root — a fill under white text is theme-independent. */
-  --segment-selected: 240 4% 46%; /* #71717A */
-  --border: 240 6% 22%; /* #35353B, 1.25:1 over the card, as #29292E was 1.24:1 over the DS3 card */
+  /* Crisp high-contrast active segment on dark (matches DS10 neutral primary). */
+  --segment-selected: 240 10% 96%; /* #F4F4F6 */
+  --segment-selected-foreground: 240 10% 6%; /* #0E0E11 */
+  --border: 240 6% 22%; /* #35353B */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);
   /* The tab bar's rim on dark: the card's lit edge at the bar's size

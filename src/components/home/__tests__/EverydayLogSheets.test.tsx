@@ -154,6 +154,21 @@ describe("everyday entry sheets", () => {
       readDoc(`users/u1/bodyweightLogs/${localDateString()}`)?.weight
     ).toBe(81.6);
   });
+  it("logs a whole-stone weight when the pounds field is left blank", async () => {
+    const close = vi.fn();
+    render(<WeightLogSheet uid="u1" unit="st" onClose={close} />);
+    fireEvent.change(screen.getByLabelText("Weight (st)"), {
+      target: { value: "12" },
+    });
+    fireEvent.change(screen.getByLabelText("Pounds"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Log" }));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(
+      readDoc(`users/u1/bodyweightLogs/${localDateString()}`)?.weight
+    ).toBeCloseTo(168 / 2.20462, 2);
+  });
   it("treats an explicitly typed rounded weight as an edit", async () => {
     const close = vi.fn();
     render(

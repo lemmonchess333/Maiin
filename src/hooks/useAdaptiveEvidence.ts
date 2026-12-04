@@ -19,6 +19,10 @@ import {
   collapseBodyweightLogs,
 } from "@/lib/bodyweightLogs";
 import { isActiveMealDoc } from "@/lib/mealTotals";
+import {
+  getIncompleteFoodDaysSnapshot,
+  subscribeIncompleteFoodDays,
+} from "@/lib/incompleteFoodDays";
 
 interface Evidence {
   intakeByDay: { dateKey: string; kcal: number }[];
@@ -35,6 +39,17 @@ interface Entry {
 // No evidence outlives its last consumer or crosses an account/date boundary.
 const entries = new Map<string, Entry>();
 
+function buildIntakeRows(
+  byDay: ReadonlyMap<string, number>,
+  excluded: ReadonlySet<string>
+): { dateKey: string; kcal: number }[] {
+  const rows: { dateKey: string; kcal: number }[] = [];
+  for (const [dateKey, kcal] of byDay) {
+    if (!excluded.has(dateKey)) rows.push({ dateKey, kcal });
+  }
+  return rows;
+}
+
 function subscribe(uid: string, today: string, notify: () => void): () => void {
   const key = `${uid}/${today}`;
   let entry = entries.get(key);
@@ -45,6 +60,7 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
     let live = true;
     let mealsReady = false;
     let weightsReady = false;
+    let rawIntakeByDay = new Map<string, number>();
     const publish = (patch: Partial<Evidence>) => {
       if (!live) return;
       owner.value = {
@@ -57,6 +73,15 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
     const start = localDateString(
       addLocalDays(parseLocalDate(today), -ADAPTIVE_TDEE_DEFAULTS.windowDays)
     );
+    const stopIncomplete = subscribeIncompleteFoodDays(uid, () => {
+      if (!mealsReady) return;
+      publish({
+        intakeByDay: buildIntakeRows(
+          rawIntakeByDay,
+          getIncompleteFoodDaysSnapshot(uid)
+        ),
+      });
+    });
     // Intake ends yesterday: today is not over. Read through today, its
     // 900 kcal by lunchtime counted as a whole day once it passed the
     // plausibility floor, pulled the learned TDEE down every afternoon
@@ -80,15 +105,17 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
               : 0;
           byDay.set(row.date, (byDay.get(row.date) ?? 0) + kcal);
         }
+        rawIntakeByDay = byDay;
         mealsReady = true;
         publish({
-          intakeByDay: Array.from(byDay, ([dateKey, kcal]) => ({
-            dateKey,
-            kcal,
-          })),
+          intakeByDay: buildIntakeRows(
+            rawIntakeByDay,
+            getIncompleteFoodDaysSnapshot(uid)
+          ),
         });
       },
       () => {
+        rawIntakeByDay = new Map();
         mealsReady = false;
         publish({ intakeByDay: [] });
       }
@@ -130,6 +157,7 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
     );
     owner.stop = () => {
       live = false;
+      stopIncomplete();
       stopMeals();
       stopWeights();
     };

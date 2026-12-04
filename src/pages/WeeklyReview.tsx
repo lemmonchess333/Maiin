@@ -34,6 +34,11 @@ import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import {
+  bodyWeightRateUnit,
+  formatWeightInUnit,
+  resolveBodyWeightUnit,
+} from "@/lib/weightUnits";
+import {
   formatLoad,
   liftUnitLabel,
   liftVolumeIn,
@@ -80,8 +85,11 @@ function YourWeek({
   /** Share the week as a card. Null when there is no training to show. */
   onShare: (() => void) | null;
 }) {
+  const { profile } = useAuth();
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
+  const weightUnit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
+  const weightRateUnit = bodyWeightRateUnit(weightUnit);
   const { training, nutrition, body, headline, firstDays } = review;
   const pictured = !!training && training.days.length === 7;
   return (
@@ -235,12 +243,17 @@ function YourWeek({
                   : body.direction === "down"
                     ? "Down"
                     : "Up"
-                : withSign(body.deltaKg, String(Math.abs(body.deltaKg)))
+                : withSign(
+                    body.deltaKg,
+                    weightRateUnit === "lb"
+                      ? formatWeightInUnit(Math.abs(body.deltaKg), "lbs")
+                      : String(Math.abs(body.deltaKg))
+                  )
             }
             caption={
               body.hidden || body.deltaKg === null
                 ? "weight trend this week"
-                : "kg, weight trend this week"
+                : `${weightRateUnit}, weight trend this week`
             }
           >
             {body.projectionDate && (
@@ -274,7 +287,7 @@ function YourWeek({
           sticky positioning keeps clear, so nothing shows beneath it. */}
       <div
         data-slide-foot
-        className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-auto space-y-3 bg-background px-4 pt-6 pb-4"
+        className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-auto space-y-3 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-4 pb-4"
       >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and

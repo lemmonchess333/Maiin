@@ -136,22 +136,22 @@ w26 2026-08-31  recovery, plan week 25 of 25  counted 6/6  plan 457 min, long 0.
   · 2026-09-06: the app derived a benchmark from a race, 42.2 km in 318:36 (VDOT 26.6, true 33.0)
 w27 2026-09-07  recovery, plan week 25 of 25  counted 1/1  plan 20 min, long 0.0 km, quality 0
   planned Sun:easy_20
-  ran     Sun easy_20 2.6 km/20 min 7:43 [easy too fast]
+  ran     Sun easy_20 2.6 km/20 min 7:43
   week    20 min · 2.6 km · easy 100% · longest ×0.06 the month's
   runner  VDOT 32.11 · fitness 157 min · easy own 7:06–7:58, prescribed none
 w28 2026-09-14  recovery, plan week 25 of 25  counted 4/4  plan 90 min, long 0.0 km, quality 0
   planned Mon:easy_20 · Wed:easy_20 · Fri:easy_20 · Sun:easy_30
-  ran     Mon easy_20 2.6 km/20 min 7:46 [easy too fast] · Wed easy_20 2.6 km/20 min 7:50 [easy too fast] · Fri easy_20 2.7 km/20 min 7:25 [easy too fast] · Sun easy_30 4.1 km/30 min 7:23 [easy too fast]
+  ran     Mon easy_20 2.6 km/20 min 7:46 · Wed easy_20 2.6 km/20 min 7:50 · Fri easy_20 2.7 km/20 min 7:25 · Sun easy_30 4.1 km/30 min 7:23
   week    90 min · 11.9 km · easy 100% · longest ×0.10 the month's
   runner  VDOT 31.79 · fitness 147 min · easy own 7:10–8:02, prescribed none
 w29 2026-09-21  recovery, plan week 25 of 25  counted 5/6  plan 190 min, long 0.0 km, quality 0
   planned Mon:easy_30 · Tue:easy_30 · Wed:easy_30 · Thu:easy_30 · Fri:easy_30 · Sun:easy_40
-  ran     Mon easy_30 4.0 km/30 min 7:28 [easy too fast] · Wed easy_30 4.0 km/30 min 7:30 [easy too fast] · Thu easy_30 4.0 km/30 min 7:35 [easy too fast] · Fri easy_30 4.0 km/30 min 7:32 [easy too fast] · Sun easy_40 5.2 km/40 min 7:39 [easy too fast]
+  ran     Mon easy_30 4.0 km/30 min 7:28 · Wed easy_30 4.0 km/30 min 7:30 · Thu easy_30 4.0 km/30 min 7:35 · Fri easy_30 4.0 km/30 min 7:32 · Sun easy_40 5.2 km/40 min 7:39
   week    160 min · 21.2 km · easy 100% · longest ×0.12 the month's
   runner  VDOT 31.86 · fitness 149 min · easy own 7:10–8:02, prescribed none
 w30 2026-09-28  recovery, plan week 25 of 25  counted 6/6  plan 240 min, long 0.0 km, quality 0
   planned Mon:easy_40 · Tue:easy_40 · Wed:easy_40 · Thu:easy_40 · Fri:easy_40 · Sun:easy_40
-  ran     Mon easy_40 5.3 km/40 min 7:32 [easy too fast] · Tue easy_40 5.2 km/40 min 7:38 [easy too fast] · Wed easy_40 5.3 km/40 min 7:32 [easy too fast] · Thu easy_40 5.3 km/40 min 7:33 [easy too fast] · Fri easy_40 5.2 km/40 min 7:41 [easy too fast] · Sun easy_40 5.3 km/40 min 7:31 [easy too fast]
+  ran     Mon easy_40 5.3 km/40 min 7:32 · Tue easy_40 5.2 km/40 min 7:38 · Wed easy_40 5.3 km/40 min 7:32 · Thu easy_40 5.3 km/40 min 7:33 · Fri easy_40 5.2 km/40 min 7:41 · Sun easy_40 5.3 km/40 min 7:31
   week    240 min · 31.7 km · easy 100% · longest ×0.13 the month's
   runner  VDOT 32.29 · fitness 162 min · easy own 7:05–7:57, prescribed none
 w31 2026-10-05  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0

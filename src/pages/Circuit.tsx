@@ -428,6 +428,7 @@ export default function Circuit() {
 
   const index = Math.max(0, Math.min(steps.length - 1, player.state.index));
   const step = steps[index];
+  const nextWorkStep = steps.slice(index + 1).find((s) => s.kind === "work");
   const secondsLeft = Math.max(
     0,
     Math.ceil(step.seconds - player.state.phaseElapsed)
@@ -443,6 +444,7 @@ export default function Circuit() {
         }
         paused={phase !== "running"}
         voice={voice}
+        upNext={nextWorkStep?.move.name ?? null}
         onPause={pause}
         onResume={resume}
         onSkip={() => player.skip(timer.elapsed, 0)}

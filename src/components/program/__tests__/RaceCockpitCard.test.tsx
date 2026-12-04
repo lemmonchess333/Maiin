@@ -305,10 +305,14 @@ describe("RaceCockpitCard", () => {
     expect(screen.getAllByText("Race plan")).toHaveLength(1);
   });
 
-  it("keeps the plain card for a race with no Space, or an interest Space", () => {
+  it("falls back to the distance photograph when a race has no Space, or an interest Space", () => {
     for (const raceSpaceId of [undefined, "not-a-real-space", "runners"]) {
       const { container } = renderCard({ raceSpaceId });
-      expect(container.querySelector("img")).toBeNull();
+      const photo = container.querySelector("img");
+      expect(photo).not.toBeNull();
+      expect(photo?.getAttribute("src")).not.toMatch(/space-/);
+      expect(photo).toHaveAttribute("alt", "");
+      expect(photo).toHaveAttribute("aria-hidden", "true");
       expect(screen.getByText("Race plan")).toBeInTheDocument();
       cleanup();
     }

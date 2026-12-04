@@ -206,6 +206,7 @@ export interface OnboardingDraft {
    *  resumed draft is never sent back through a screen it cleared. */
   equipmentConfirmed?: boolean;
   experienceConfirmed?: boolean;
+  liftDaysConfirmed?: boolean;
   /** LEGACY: whether the age range was answered. Read by nothing since the
    *  year of birth replaced it; a draft may still carry it. */
   ageConfirmed?: boolean;
@@ -332,6 +333,8 @@ export function isValidDraft(
       typeof d.equipmentConfirmed === "boolean") &&
     (d.experienceConfirmed === undefined ||
       typeof d.experienceConfirmed === "boolean") &&
+    (d.liftDaysConfirmed === undefined ||
+      typeof d.liftDaysConfirmed === "boolean") &&
     (d.ageConfirmed === undefined || typeof d.ageConfirmed === "boolean") &&
     (d.bodyAnswered === undefined || typeof d.bodyAnswered === "boolean") &&
     (d.displayName === undefined || typeof d.displayName === "string") &&

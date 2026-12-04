@@ -38,6 +38,7 @@ import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
 import { THEME } from "@/lib/theme";
 import { adherenceTone } from "@/lib/adherenceTone";
 import { buildDelta } from "@/lib/deltaFormat";
+import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { leadPlan } from "@/lib/performanceWeekBreakdown";
 import TimeRangePills from "@/components/analytics/TimeRangePills";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -1134,7 +1135,7 @@ export default function History() {
         }),
         body: bodyLine({
           kgPerWeek: currentWeightRate(bodyweight.points)?.kgPerWeek ?? null,
-          unit: profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg",
+          unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
           hideNumber: !!profile?.hideWeightNumber,
         }),
         food: foodLine({
@@ -1162,7 +1163,7 @@ export default function History() {
     const weight = weightRow({
       points: bodyweight.points,
       sinceKey: range.sinceKey,
-      unit: profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg",
+      unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
       hideNumber: !!profile?.hideWeightNumber,
     });
     if (weight) rows.push(weight);
@@ -1853,7 +1854,7 @@ export default function History() {
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
                     points={bodyweight.points}
-                    unit={profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg"}
+                    unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
                     targetKgPerWeek={attestedWeeklyRateKg(profile)}
                     hideNumber={!!profile?.hideWeightNumber}
                     today={new Date()}
@@ -1885,7 +1886,7 @@ export default function History() {
                 <SectionHeading className="text-nutrition-strong">
                   Food
                 </SectionHeading>
-                {mealsLoading ? (
+                {mealsLoading || rangeMealsLoading ? (
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
@@ -2052,7 +2053,7 @@ export default function History() {
 
                     <SectionErrorBoundary sectionName="calorie-balance">
                       <CalorieBalanceChart
-                        meals={meals}
+                        meals={rangeMeals}
                         learnedMaintenance={effectiveTargets.learnedMaintenance}
                       />
                     </SectionErrorBoundary>

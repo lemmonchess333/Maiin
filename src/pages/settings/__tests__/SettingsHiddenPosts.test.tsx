@@ -190,6 +190,7 @@ describe("SettingsHiddenPosts — the list", () => {
         expect.anything()
       )
     );
+    expect(state.toast).not.toHaveBeenCalled();
     expect(unfiredFailures()).toEqual([]);
     expect(readDoc("users/me/hiddenPosts/run-1")).toBeDefined();
   });

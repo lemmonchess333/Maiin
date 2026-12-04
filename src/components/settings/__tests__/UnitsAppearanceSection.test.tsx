@@ -141,12 +141,33 @@ describe("body weight unit scope", () => {
   it("names the body-weight scope, and leaves lifting loads alone", () => {
     const { toggleUnit } = renderSection({ preferredWeightUnit: "lbs" });
     fireEvent.click(option("Body weight unit", "kg"));
-    expect(toggleUnit).toHaveBeenCalledWith("preferredWeightUnit", "lbs");
+    expect(toggleUnit).toHaveBeenCalledWith(
+      "preferredWeightUnit",
+      "lbs",
+      "kg"
+    );
     expect(toggleUnit).not.toHaveBeenCalledWith(
       "liftingWeightUnit",
       expect.anything()
     );
     expect(screen.getByText("Weigh-ins and goal weight")).toBeInTheDocument();
+  });
+
+  it("offers stone as a third body weight option without changing lifting loads", () => {
+    const { toggleUnit } = renderSection({
+      preferredWeightUnit: "kg",
+      liftingWeightUnit: "kg",
+    });
+    fireEvent.click(option("Body weight unit", "st"));
+    expect(toggleUnit).toHaveBeenCalledWith(
+      "preferredWeightUnit",
+      "kg",
+      "st"
+    );
+    expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
+      toggle: "weight_unit",
+      value: "st",
+    });
   });
 });
 
@@ -168,8 +189,8 @@ describe("lifting load unit", () => {
   });
 
   it("is its own switch: a stone weigh-in can lift in kg", () => {
-    renderSection({ preferredWeightUnit: "lbs", liftingWeightUnit: "kg" });
-    expect(option("Body weight unit", "lb")).toHaveAttribute(
+    renderSection({ preferredWeightUnit: "st", liftingWeightUnit: "kg" });
+    expect(option("Body weight unit", "st")).toHaveAttribute(
       "aria-checked",
       "true"
     );

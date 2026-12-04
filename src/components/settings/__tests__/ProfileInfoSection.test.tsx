@@ -663,6 +663,31 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
     expect(updateProfile).toHaveBeenCalledWith({ heightCm: 180 });
   });
 
+  it("recomputes stored calorie and protein targets when height changes on a profile with a goal weight", async () => {
+    const initial = makeProfile({
+      sex: "male",
+      birthYear: 1995,
+      activityLevel: "moderate",
+      weightKg: 80,
+      heightCm: 175,
+      goalWeightKg: 75,
+      weeklyRateKg: -0.5,
+    });
+    const { updateProfile } = renderSection(initial);
+    type("Height (cm)", "185");
+    await Promise.resolve();
+    const expected = buildGoalWeightPersistPayload({
+      profile: { ...initial, heightCm: 185 },
+      currentKg: 80,
+      targetKg: 75,
+      rateKgPerWeek: 0.5,
+    }).payload;
+    expect(updateProfile).toHaveBeenCalledWith({
+      ...expected,
+      heightCm: 185,
+    });
+  });
+
   it("keeps a newer centimetre draft when an earlier height save fails", async () => {
     const { updateProfile } = renderSection(makeProfile());
     const pending = pendingProfileSave();
@@ -762,6 +787,19 @@ describe("ProfileInfoSection — weight and height in the chosen units", () => {
     expect(updateProfile).not.toHaveBeenCalled();
     expect(queueWeightEntry).not.toHaveBeenCalled();
     expect(input.value).toBe("165.3");
+  });
+
+  it("shows stone and pounds, and saves whole stone with blank pounds as kg", async () => {
+    renderSection(makeProfile({ preferredWeightUnit: "st", weightKg: 75 }));
+    const stoneInput = screen.getByLabelText("Weight, stone") as HTMLInputElement;
+    const lbInput = screen.getByLabelText("Weight, pounds") as HTMLInputElement;
+    expect(stoneInput.value).toBe("11");
+    expect(lbInput.value).toBe("11.3");
+    fireEvent.change(stoneInput, { target: { value: "12" } });
+    fireEvent.change(lbInput, { target: { value: "" } });
+    fireEvent.blur(lbInput);
+    await Promise.resolve();
+    expect(queueWeightEntry.mock.calls[0][2]).toBeCloseTo(168 / 2.20462, 2);
   });
 
   it("shows feet and inches, and saves them as cm", async () => {

@@ -187,3 +187,28 @@ describe("IntervalStepShell — manual distance", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("IntervalStepShell — live distance formatting", () => {
+  it("formats live metric steps >= 1 km in km and shorter reps in m", () => {
+    const longStep = playerAt(
+      [step("moderate", { target: { kind: "distance", meters: 5000 } })],
+      0
+    );
+    const { rerender } = render(
+      <IntervalStepShell player={longStep} onSkip={vi.fn()} />
+    );
+    const line = (text: string) =>
+      screen.queryByText(
+        (_, el) => el?.tagName === "P" && el.textContent === text
+      );
+    expect(line("5.00 km")).toBeInTheDocument();
+    expect(line("5000 m")).toBeNull();
+
+    const shortStep = playerAt(
+      [step("hard", { target: { kind: "distance", meters: 400 } })],
+      0
+    );
+    rerender(<IntervalStepShell player={shortStep} onSkip={vi.fn()} />);
+    expect(line("400 m")).toBeInTheDocument();
+  });
+});
