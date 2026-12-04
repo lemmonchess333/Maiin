@@ -116,6 +116,27 @@ describe("CompactRestTimer", () => {
     expect(group.querySelector("[data-thumb]")).not.toBeNull();
   });
 
+  it("omits the duplicate exercise drawing when resting between sets of the same lift", () => {
+    render(
+      <CompactRestTimer
+        seconds={10}
+        target={90}
+        next={{
+          exerciseId: "bench-press",
+          name: "Set 2",
+          load: "15 kg × 10",
+          sameExercise: true,
+        }}
+        onExtend={() => {}}
+        onStop={() => {}}
+      />
+    );
+    const group = screen.getByRole("group", { name: "Rest timer" });
+    expect(group).toHaveTextContent("Next · Set 2");
+    expect(group).toHaveTextContent("15 kg × 10");
+    expect(group.querySelector("[data-thumb]")).toBeNull();
+  });
+
   it("says nothing of a next set when none is left", () => {
     row(10, 90);
     expect(

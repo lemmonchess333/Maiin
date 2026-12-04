@@ -31,7 +31,7 @@ export default function WorkoutProgress({
        figure that does not fit goes to the next line rather than being
        cut. Under 17em of row (larger text sizes) each word sits beside its
        figure: stacked, the three took half a 320 px phone at double text. */
-    <div className="@container">
+    <div className="@container mt-1.5">
       <dl className="flex flex-wrap gap-x-2 gap-y-1.5 @max-[17em]:gap-x-4 @max-[17em]:gap-y-1">
         <Figure label="time">{formatClock(elapsed)}</Figure>
         <Figure label="sets">
@@ -56,7 +56,7 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
       <dt className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground @max-[17em]:mt-0">
         {label}
       </dt>
-      <dd className="whitespace-nowrap text-h2 font-extrabold font-figure leading-none tabular-nums text-foreground">
+      <dd className="whitespace-nowrap text-xl font-extrabold font-figure leading-none tabular-nums text-foreground">
         {children}
       </dd>
     </div>

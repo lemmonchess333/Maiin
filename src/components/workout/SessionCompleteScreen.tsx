@@ -21,7 +21,7 @@ import { movementCategoryLabel } from "@/lib/exerciseMovementCategory";
 import { liftDayLine } from "@/lib/liftDayLabel";
 import { liftSessionDay } from "@/lib/liftCompletion";
 import { sessionWork, setsFigure, workFigure } from "@/lib/liftFigures";
-import { ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -183,13 +183,20 @@ export default function SessionCompleteScreen({
           ? "Saved"
           : "Not saved yet";
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  const detailsOpen = detailsToggled ?? saved;
+
   /* Saving swaps the review's Save for the saved screen's Done, pinned at
-     the bottom (Pol1). The button that had focus goes with the review, so
-     a screen reader would start again from the top: focus moves to Done,
-     unless something else on the screen already holds it. */
+     the bottom (Pol1). Reset scroll to the top so the celebration hero lands
+     cleanly below the status bar, and move focus to Done unless something
+     else on the screen already holds it. */
   const doneRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!saved) return;
+    if (typeof scrollRef.current?.scrollTo === "function") {
+      scrollRef.current.scrollTo({ top: 0 });
+    }
     const active = document.activeElement;
     if (!active || active === document.body)
       doneRef.current?.focus({ preventScroll: true });
@@ -420,66 +427,71 @@ export default function SessionCompleteScreen({
   return (
     <m.div
       /* No fade under Reduce Motion: the screen is there at once, as every
-         entrance inside it already is. */
+         entrance inside it already is. Keeping `pt-[var(--safe-top)]` on
+         the outer non-scrolling shell keeps the iOS status bar / Dynamic
+         Island shielded from scrolled content underneath. */
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       role="region"
       aria-label="Session completion"
-      className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
+      className="fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top)]"
     >
-      {/* A column at least the screen's height, so the saved screen's
-          Done can sit at the bottom of a short one and stay pinned there
-          on a long one. The footer owns the safe area once it shows. */}
-      <div
-        className={cn(
-          "max-w-md md:max-w-lg mx-auto px-5 min-h-full flex flex-col",
-          !saved && "pb-[calc(2rem+var(--safe-bottom))]"
-        )}
-      >
-        {/* The first screen (DS4, §14m rule 30): the kicker, the object,
-            the session done with its figure, one line, the week with what
-            comes next (once saved), then Share and Done pinned under them:
-            six blocks at most, since what comes next is the week's caption
-            and no longer a line of its own. Saved, it fills the screen
-            above the footer (5.75rem) less 4.5rem, so the next section's heading and the top
-            of its card peek above Share and Done as the cue that there is
-            more (owner, 7 November 2026: no empty band, no seventh block).
-            The object's area takes the height the rest leaves. */}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        {/* A column at least the screen's height, so the saved screen's
+            Done can sit at the bottom of a short one and stay pinned there
+            on a long one. The footer owns the safe area once it shows. */}
         <div
           className={cn(
-            "flex flex-col pt-6",
-            saved &&
-              "min-h-[calc(100svh-var(--safe-top)-var(--safe-bottom)-10.25rem)]"
+            "max-w-md md:max-w-lg mx-auto px-5 min-h-full flex flex-col",
+            !saved && "pb-[calc(2rem+var(--safe-bottom))]"
           )}
         >
-          <FinishHero
-            fill={saved}
-            kicker={kicker}
-            tone={reward?.tone ?? null}
-            confetti={reward?.confetti ?? false}
-            picture={picture}
-            title={heading}
-            figure={{ to: work.to, format: work.format }}
-            caption={`${work.unit} in ${durationWords}`}
-            line={heroLine ?? (saved ? null : variantNote)}
-            lineIcon={
-              reward?.tone === "achievement"
-                ? "trophy"
-                : reward?.moment.kind === "streak"
-                  ? "flame"
-                  : null
-            }
-            week={
-              weekShown ? (
-                <FinishWeek
-                  read={weekRead}
-                  sessionDay={sessionDay}
-                  next={planContext?.next ?? null}
-                />
-              ) : null
-            }
-          />
-        </div>
+          {/* The first screen (DS4, §14m rule 30): the kicker, the object,
+              the session done with its figure, one line, the week with what
+              comes next (once saved), then Share and Done pinned under them:
+              six blocks at most, since what comes next is the week's caption
+              and no longer a line of its own. Saved, it fills the screen
+              above the footer (5.75rem) less 4.5rem, so the next section's heading and the top
+              of its card peek above Share and Done as the cue that there is
+              more (owner, 7 November 2026: no empty band, no seventh block).
+              The object's area takes the height the rest leaves. */}
+          <div
+            className={cn(
+              "flex flex-col",
+              saved
+                ? "pt-6 min-h-[calc(100svh-var(--safe-top)-var(--safe-bottom)-10.25rem)]"
+                : "pt-4"
+            )}
+          >
+            <FinishHero
+              fill={saved}
+              review={!saved}
+              kicker={kicker}
+              tone={reward?.tone ?? null}
+              confetti={reward?.confetti ?? false}
+              picture={picture}
+              title={heading}
+              figure={{ to: work.to, format: work.format }}
+              caption={`${work.unit} in ${durationWords}`}
+              line={heroLine ?? (saved ? null : variantNote)}
+              lineIcon={
+                reward?.tone === "achievement"
+                  ? "trophy"
+                  : reward?.moment.kind === "streak"
+                    ? "flame"
+                    : null
+              }
+              week={
+                weekShown ? (
+                  <FinishWeek
+                    read={weekRead}
+                    sessionDay={sessionDay}
+                    next={planContext?.next ?? null}
+                  />
+                ) : null
+              }
+            />
+          </div>
 
         <div className="space-y-6 pt-6 pb-6">
           {/* Before saving, the decision comes before the session's
@@ -711,23 +723,6 @@ export default function SessionCompleteScreen({
                   : "before"
             }
           />
-          {saved && (
-            <CompletionExtras share={share} badge={false} kind="lift" />
-          )}
-          {/* Someone the lifter follows trained today too: give them
-              props, as the run's finish offers (App1 Q30). Mounted once the
-              session is saved; nothing shows otherwise. */}
-          {saved && (
-            <OptionalSummaryBoundary>
-              <Suspense fallback={null}>
-                <SavedSessionKudos
-                  uid={user?.uid}
-                  fromName={profile?.displayName}
-                />
-              </Suspense>
-            </OptionalSummaryBoundary>
-          )}
-
           {hasMuscleFigure(muscleCategories) && (
             <Card tone="flat" className="@container">
               {/* The session's drawing is the first screen's, so the
@@ -766,26 +761,45 @@ export default function SessionCompleteScreen({
             </Card>
           )}
 
-          <details className="group space-y-3">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+          <details open={detailsOpen} className="group space-y-3">
+            <summary
+              onClick={(event) => {
+                event.preventDefault();
+                setDetailsToggled(!detailsOpen);
+              }}
+              className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
+            >
               Session details
               <ChevronDown
                 className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
                 aria-hidden="true"
               />
             </summary>
-            {/* Exercise Breakdown. No entrance: it sits in a closed
-                <details>, so its rows played their stagger unseen. */}
+            {/* Exercise Breakdown. Open by default once saved so the lifter's
+                sets are immediately scannable without an extra tap; collapsed
+                during pre-save review so the save decision leads. */}
             <div className="rounded-2xl bg-card overflow-hidden surface-flat">
-              <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
-                <SectionHeading size="compact">Exercises</SectionHeading>
-                {/* Working sets only, as every set count here. */}
-                <span
-                  data-session-sets
-                  className="text-sm font-mono tabular-nums text-muted-foreground"
-                >
-                  {sets.format(sets.to)} {sets.unit}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
+                <div className="flex items-baseline gap-2.5">
+                  <SectionHeading size="compact">Exercises</SectionHeading>
+                  {/* Working sets only, as every set count here. */}
+                  <span
+                    data-session-sets
+                    className="text-sm font-mono tabular-nums text-muted-foreground"
+                  >
+                    {sets.format(sets.to)} {sets.unit}
+                  </span>
+                </div>
+                {saved && onViewWorkout && (
+                  <Button
+                    variant="ghost"
+                    className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                    onClick={onViewWorkout}
+                  >
+                    View workout
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </Button>
+                )}
               </div>
               <div className="divide-y divide-border/30">
                 {exerciseSummary.map((ex) => (
@@ -811,21 +825,28 @@ export default function SessionCompleteScreen({
               </div>
             </div>
           </details>
+
+          {saved && (
+            <CompletionExtras share={share} badge={false} kind="lift" />
+          )}
+          {/* Someone the lifter follows trained today too: give them
+              props, as the run's finish offers (App1 Q30). Mounted once the
+              session is saved; nothing shows otherwise. */}
+          {saved && (
+            <OptionalSummaryBoundary>
+              <Suspense fallback={null}>
+                <SavedSessionKudos
+                  uid={user?.uid}
+                  fromName={profile?.displayName}
+                />
+              </Suspense>
+            </OptionalSummaryBoundary>
+          )}
           {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
           {saved && completionExtras}
 
-          {/* The saved workout, where it can be changed or deleted, and the
-              food log for a recovery meal, as after a run (App1 Q30). */}
-          {saved && (onViewWorkout || onLogFood) && (
-            <div className="space-y-2">
-              {onViewWorkout && (
-                <Button fullWidth variant="secondary" onClick={onViewWorkout}>
-                  View workout
-                </Button>
-              )}
-              {onLogFood && <RecoveryFoodButton onClick={onLogFood} />}
-            </div>
-          )}
+          {/* Food log for a recovery meal, as after a run (App1 Q30). */}
+          {saved && onLogFood && <RecoveryFoodButton onClick={onLogFood} />}
         </div>
 
         {/* Saved, Share and Done come last and stay in thumb reach (Pol1):
@@ -834,7 +855,7 @@ export default function SessionCompleteScreen({
             filled button, neutral (DS4 call 1a); Share is its outline, and
             opens the session's card. */}
         {saved && (
-          <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-3 pb-[calc(0.5rem+var(--safe-bottom))]">
+          <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
             <div className="flex gap-3">
               <Button
                 variant="outline"
@@ -856,12 +877,19 @@ export default function SessionCompleteScreen({
             </div>
             <p
               role="status"
-              className="mt-2 text-center text-sm text-muted-foreground"
+              className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
             >
-              {status}
+              {status === "Saved" && (
+                <Check
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
+              <span>{status}</span>
             </p>
           </div>
         )}
+      </div>
       </div>
       {shareOpen && (
         <Suspense fallback={null}>

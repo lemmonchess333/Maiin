@@ -97,6 +97,7 @@ export default function FinishHero({
   lineTone = null,
   fill = false,
   compactObject = false,
+  review = false,
 }: {
   kicker: string;
   tone: FinishTone | null;
@@ -132,6 +133,10 @@ export default function FinishHero({
    *  its line on the first screen: a finished plan's weeks and its next
    *  goals. It still grows into any height left. */
   compactObject?: boolean;
+  /** Compact pre-save review presentation: keeps the lead lift and volume
+   *  visible without repeating the full-height celebration hero before the
+   *  workout is actually saved. */
+  review?: boolean;
 }) {
   const reduce = useReducedMotion();
   const titleId = useId();
@@ -175,17 +180,19 @@ export default function FinishHero({
                most room; with the week under the line the object gives up
                a little of its floor, so on a short phone (320 by 568) the
                week's caption, what comes next, stays on the first screen. */
-            compactObject
-              ? fill
-                ? "min-h-[clamp(150px,24svh,220px)] flex-1"
-                : "h-[clamp(150px,24svh,220px)]"
-              : week
+            review
+              ? "h-[112px]"
+              : compactObject
                 ? fill
-                  ? "min-h-[clamp(200px,35svh,340px)] flex-1"
-                  : "h-[clamp(200px,35svh,340px)]"
-                : fill
-                  ? "min-h-[clamp(240px,40svh,340px)] flex-1"
-                  : "h-[clamp(240px,40svh,340px)]"
+                  ? "min-h-[clamp(150px,24svh,220px)] flex-1"
+                  : "h-[clamp(150px,24svh,220px)]"
+                : week
+                  ? fill
+                    ? "min-h-[clamp(200px,35svh,340px)] flex-1"
+                    : "h-[clamp(200px,35svh,340px)]"
+                  : fill
+                    ? "min-h-[clamp(240px,40svh,340px)] flex-1"
+                    : "h-[clamp(240px,40svh,340px)]"
           )}
         >
           <m.div
@@ -198,7 +205,7 @@ export default function FinishHero({
           </m.div>
         </div>
       )}
-      <div className="relative mt-3 w-full">
+      <div className={cn("relative w-full", review ? "mt-2" : "mt-3")}>
         {titleLevel === 1 ? (
           <h1 id={titleId} className={cn("relative", headingClass)}>
             <InlineNumerals>{title}</InlineNumerals>
@@ -210,9 +217,16 @@ export default function FinishHero({
         )}
         <p
           data-finish-figure
-          className="ds-display-figure ds-display-finish relative mt-1 text-foreground"
+          className={cn(
+            "relative mt-1 text-foreground",
+            review
+              ? "text-4xl font-extrabold font-figure leading-none tabular-nums tracking-tight"
+              : "ds-display-figure ds-display-finish"
+          )}
           style={
-            { "--display-scale": displayScale(figureText) } as CSSProperties
+            review
+              ? undefined
+              : ({ "--display-scale": displayScale(figureText) } as CSSProperties)
           }
         >
           {"value" in figure ? (
@@ -235,7 +249,7 @@ export default function FinishHero({
       {line && (
         <m.p
           data-finish-line
-          className="mt-5 flex max-w-[22rem] items-start justify-center gap-2 text-base font-semibold leading-snug text-foreground text-balance"
+          className="mt-5 max-w-[22rem] text-center text-base font-semibold leading-snug text-foreground text-balance"
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.35, duration: 0.4 }}
@@ -243,7 +257,10 @@ export default function FinishHero({
           {Icon && tone && (
             <Icon
               aria-hidden="true"
-              className={cn("mt-0.5 size-5 shrink-0", STRONG[tone])}
+              className={cn(
+                "mr-1.5 inline-block size-[1.15em] align-[-0.2em]",
+                STRONG[tone]
+              )}
             />
           )}
           <span>
