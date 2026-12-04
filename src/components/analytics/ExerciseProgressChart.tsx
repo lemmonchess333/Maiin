@@ -37,7 +37,9 @@ function formatValue(value: number, unit: string, spoken = false) {
   return `${number} ${unit === "reps" && value === 1 ? "rep" : unit}`;
 }
 
-// Custom dot factory: larger filled marker for PR sessions, small dot
+import { THEME } from "@/lib/theme";
+
+// Custom dot factory: larger gold milestone marker for PR sessions, small dot
 // for regular ones. Recharts passes cx/cy already adjusted to the chart
 // coordinate system, so the drawing code here is geometry-only.
 function dotRenderer(accent: string) {
@@ -50,17 +52,21 @@ function dotRenderer(accent: string) {
     const { cx, cy, payload } = props;
     if (cx == null || cy == null) return <g />;
     if (payload?.isPR) {
-      // Filled ring with a bright centre — reads as a "milestone" marker
-      // without needing a true star polygon (which gets noisy at small
-      // sizes). Same visual language the Weight trend chart uses.
+      // Gold milestone ring — gold means a new best across Tropos (DS3).
       return (
         <g>
-          <circle cx={cx} cy={cy} r={6} fill={accent} opacity={0.2} />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={6.5}
+            fill={THEME.achievement}
+            opacity={0.22}
+          />
           <circle
             cx={cx}
             cy={cy}
             r={4}
-            fill={accent}
+            fill={THEME.achievement}
             stroke="hsl(var(--card))"
             strokeWidth={1.5}
           />

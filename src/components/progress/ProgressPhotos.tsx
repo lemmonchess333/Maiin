@@ -51,14 +51,73 @@ const shownPhotos = (day: ProgressDay): ProgressPhoto[] =>
     return photo ? [photo] : [];
   });
 
-export default function ProgressPhotos() {
+import {
+  formatBodyWeight,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
+
+export interface ProgressWeightPoint {
+  date: string;
+  trend: number;
+  actual: number;
+}
+
+function nearestWeightKg(
+  date: string,
+  points: readonly ProgressWeightPoint[] | undefined
+): number | null {
+  if (!points || points.length === 0) return null;
+  const targetMs = parseLocalDate(date).getTime();
+  let bestKg: number | null = null;
+  let bestDiff = 8 * 86_400_000;
+  for (const p of points) {
+    const diff = Math.abs(parseLocalDate(p.date).getTime() - targetMs);
+    if (diff < bestDiff) {
+      const value =
+        Number.isFinite(p.trend) && p.trend > 0 ? p.trend : p.actual;
+      if (Number.isFinite(value) && value > 0) {
+        bestDiff = diff;
+        bestKg = value;
+      }
+    }
+  }
+  return bestKg;
+}
+
+export default function ProgressPhotos({
+  weightPoints,
+  weightUnit = "kg",
+  hideWeightNumber = false,
+}: {
+  weightPoints?: readonly ProgressWeightPoint[];
+  weightUnit?: BodyWeightUnit;
+  hideWeightNumber?: boolean;
+} = {}) {
   const uid = useUid();
   // A new account gets a new instance: nothing one account loaded can
   // survive a switch to another.
-  return uid ? <AccountProgressPhotos key={uid} uid={uid} /> : null;
+  return uid ? (
+    <AccountProgressPhotos
+      key={uid}
+      uid={uid}
+      weightPoints={weightPoints}
+      weightUnit={weightUnit}
+      hideWeightNumber={hideWeightNumber}
+    />
+  ) : null;
 }
 
-function AccountProgressPhotos({ uid }: { uid: string }) {
+function AccountProgressPhotos({
+  uid,
+  weightPoints,
+  weightUnit,
+  hideWeightNumber,
+}: {
+  uid: string;
+  weightPoints?: readonly ProgressWeightPoint[];
+  weightUnit: BodyWeightUnit;
+  hideWeightNumber: boolean;
+}) {
   const {
     loading,
     loadFailed,
@@ -207,6 +266,9 @@ function AccountProgressPhotos({ uid }: { uid: string }) {
             <ul className="space-y-2">
               {listed.map((day) => {
                 const photos = shownPhotos(day);
+                const weightKg = !hideWeightNumber
+                  ? nearestWeightKg(day.date, weightPoints)
+                  : null;
                 return (
                   <li key={day.date}>
                     <button
@@ -217,8 +279,15 @@ function AccountProgressPhotos({ uid }: { uid: string }) {
                       onClick={() => openDay(day.date)}
                       className="w-full space-y-2 rounded-lg bg-muted p-3 text-left transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary chip-edge"
                     >
-                      <span className="block font-mono text-sm font-semibold tabular-nums text-foreground">
-                        {dayLabel(day.date)}
+                      <span className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                          {dayLabel(day.date)}
+                        </span>
+                        {weightKg != null && (
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            {formatBodyWeight(weightKg, weightUnit)}
+                          </span>
+                        )}
                       </span>
                       <span className="flex gap-2">
                         {photos.map((photo) => (
@@ -284,6 +353,9 @@ function AccountProgressPhotos({ uid }: { uid: string }) {
           ensureDecrypted={ensureDecrypted}
           onClose={() => setCompare(null)}
           onShare={canShare ? shareComparison : null}
+          weightPoints={weightPoints}
+          weightUnit={weightUnit}
+          hideWeightNumber={hideWeightNumber}
         />
       )}
     </section>
