@@ -114,9 +114,7 @@ describe("FoodWaterRow", () => {
       "500 ml of 2 L"
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Water, log custom size/i })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^Water/i }));
     expect(await screen.findByText("Other amount")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Add 750 ml/i }));
     await act(async () => {

@@ -103,7 +103,9 @@ test.describe("space page screenshots", () => {
     await expect(page.getByText("No posts from members yet")).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByRole("button", { name: "Join" })).toBeVisible({
+    await expect(
+      page.getByRole("button", { name: "Join", exact: true })
+    ).toBeVisible({
       timeout: 10000,
     });
     await expect(page.getByText("Join to post here.")).toBeVisible();

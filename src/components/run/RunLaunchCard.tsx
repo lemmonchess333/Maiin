@@ -161,7 +161,7 @@ export default function RunLaunchCard({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-background text-foreground px-4">
-      <header className="flex items-center h-14 shrink-0">
+      <header className="flex flex-wrap items-center gap-x-2 min-h-14 py-1.5 shrink-0">
         <IconButton
           aria-label="Back"
           variant="ghost"

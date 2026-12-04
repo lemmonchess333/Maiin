@@ -96,7 +96,6 @@ export default function FoodWaterRow({ date }: { date: string }) {
             haptic("light");
             setSheetOpen(true);
           }}
-          aria-label="Water, log custom size or view drinks"
           className="flex min-w-0 grow basis-[8em] min-h-[44px] items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-80 transition-opacity disabled:opacity-70"
         >
           <Droplets className="size-4 shrink-0 text-teal" aria-hidden="true" />
