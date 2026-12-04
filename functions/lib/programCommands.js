@@ -58,7 +58,10 @@ const { estimateLiftBurn } = require("./workoutBurn");
 const { projectWorkoutSets } = require("./workoutSetRecord");
 // Race-template ids (pinned set-equal to the race-TYPE RUN_TEMPLATES entries by
 // raceTemplateIds.cross.test.ts). Used by RUN-RACE-GUARD-01 below.
-const { isRaceTemplateId } = require("./raceTemplateIds");
+const {
+  isRaceTemplateId,
+  isSwappableRunTemplateId,
+} = require("./raceTemplateIds");
 // Recovery-exit resolution (Run9 3b) — already the single source of the
 // "who does exiting recovery return to?" rule on this side, and already
 // pinned to the client copy by a cross-test.
@@ -77,11 +80,23 @@ const {
 // roleTable.cross.test.ts): Lift5's Replace keeps the slot's numbers within
 // a role and takes the role table's across one.
 const { exerciseRole } = require("./roleTable");
+// The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
+// move the plan's weights onto the plates left (setProgramSettings).
+const { smallPlatesPutAway } = require("./loadKit");
 // Deload-transform mirror (pinned by a parity cross-test). Used by the
 // applyDeloadWeek reducer (PROGRAM-DELOAD-01).
 const {
   applyDeloadToWorkouts,
 } = require("./deloadEngine");
+// The calendar week an easier or lighter week's snapshot belongs to
+// (pinned to the client's by programCommands.cross.test.ts).
+const {
+  deloadIsThisWeeks,
+  deloadWeekKey,
+  easeIsThisWeeks,
+  easeWeekKey,
+  weekKeyField,
+} = require("./reductionWeek");
 
 /* Extracted to lib/timedExerciseIds.js. It was a private four-id set here
    while the client's list had grown to six (l-sit, farmers-carry), and
@@ -362,6 +377,21 @@ function validatePrecondition(command, out) {
 }
 
 const PRECONDITION_KEYS = ["dayIndex", "expectedWeekNumber", "expectedDaySignature"];
+
+// The week-level commands' calendar cursor: the first day of the week the
+// client planned the change against (`reductionWeek.js`). OPTIONAL, so an
+// app from before it keeps working on the week number alone; with it, a
+// command queued offline and replayed after a rollover that held the week
+// number (a week with no lift trained) is refused rather than landing on
+// the next calendar week.
+function validateExpectedWeekKey(command, out) {
+  if ("expectedWeekKey" in command) {
+    out.expectedWeekKey = assertLocalDate(
+      command.expectedWeekKey,
+      "expectedWeekKey"
+    );
+  }
+}
 
 // D2: how a set was performed, and how hard it felt. Both are OPTIONAL so a
 // pre-D2 client keeps validating, and both are bounded like every other
@@ -795,10 +825,16 @@ const KIND_VALIDATORS = {
       command,
       "setManualRunCompletion",
       ["kind", "commandId", "runDayId", "completed"],
-      []
+      ["savedRunId"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
     out.completed = assertBoolean(command.completed, "completed");
+    // Eng2 call 2: the saved run the person counted for this planned run
+    // ("Count Monday's run for this"). Only with a mark.
+    if (command.savedRunId !== undefined) {
+      out.savedRunId = assertString(command.savedRunId, "savedRunId", MAX_ID_LEN);
+      if (!out.completed) invalidCommand("savedRunId comes only with a mark.");
+    }
   },
 
   transitionRunDay(command, out) {
@@ -873,7 +909,7 @@ const KIND_VALIDATORS = {
       command,
       "applyDeloadWeek",
       ["kind", "commandId", "expectedWeekNumber"],
-      ["runSwaps"]
+      ["runSwaps", "expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -881,6 +917,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
     // The run half of the deload, computed client-side.
     //
     // OPTIONAL on purpose, twice over. An older client that predates the
@@ -905,7 +942,7 @@ const KIND_VALIDATORS = {
       command,
       "revertDeloadWeek",
       ["kind", "commandId", "expectedWeekNumber"],
-      []
+      ["expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -913,6 +950,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
   },
 
   // RUN-EASE-01 — the easier week, as ONE command.
@@ -934,7 +972,7 @@ const KIND_VALIDATORS = {
       command,
       "applyEaseWeek",
       ["kind", "commandId", "expectedWeekNumber", "runSwaps"],
-      []
+      ["expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -942,6 +980,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
     out.runSwaps = assertRunSwaps(command.runSwaps, "applyEaseWeek");
     if (out.runSwaps.length === 0) {
       invalidCommand("applyEaseWeek.runSwaps must not be empty.");
@@ -953,7 +992,7 @@ const KIND_VALIDATORS = {
       command,
       "revertEaseWeek",
       ["kind", "commandId", "expectedWeekNumber"],
-      []
+      ["expectedWeekKey"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -961,6 +1000,7 @@ const KIND_VALIDATORS = {
       1,
       MAX_WEEK_NUMBER
     );
+    validateExpectedWeekKey(command, out);
   },
 };
 
@@ -1294,6 +1334,19 @@ function skipRecoveryEarly(state, profile, command) {
   const completedRaceGoal = runPlan.raceGoal || currentRaceGoal || null;
   const exit = resolveRecoveryExit({ currentRaceGoal, completedRaceGoal });
 
+  // Eng3 call 3 (L1): a goal with no race date chosen during the recovery
+  // waits on it, and keeps its plan when it ends early. Only the recovery's
+  // window goes; the goal starts at its opening the Monday after
+  // (`recoveryRace` marks it not begun, `rollingAfterRecovery.ts`).
+  if (runPlan.mode === "rolling") {
+    const {
+      phase: _waitedPhase,
+      recoveryEndDate: _waitedEnd,
+      ...waitingPlan
+    } = runPlan;
+    return { state: { ...state, runPlan: waitingPlan }, profile: exit };
+  }
+
   if (exit.runMode === "freeform") {
     // The race is done and no successor exists. Drop the plan wholesale —
     // `runPlan` is DELETED rather than set undefined (Firestore rejects
@@ -1469,7 +1522,13 @@ function setManualRunCompletion(state, command, now) {
     }
     return {
       ...next,
-      manualCompletions: { ...map, [command.runDayId]: { completedAt: now } },
+      manualCompletions: {
+        ...map,
+        [command.runDayId]: {
+          completedAt: now,
+          ...(command.savedRunId ? { savedRunId: command.savedRunId } : {}),
+        },
+      },
     };
   }
 
@@ -1683,6 +1742,12 @@ function overrideRunDay(state, command) {
   if (isRaceRunDay(state.runDays[idx])) {
     failedPrecondition("A race can't be swapped for another session.");
   }
+  if (isRaceTemplateId(command.templateId)) {
+    failedPrecondition("A run can't be changed to a race template.");
+  }
+  if (!isSwappableRunTemplateId(command.templateId)) {
+    invalidCommand(`Unknown run template "${command.templateId}".`);
+  }
   if (!isScheduledRunEditable(getScheduledRunStatus(state.runDays[idx]))) {
     failedPrecondition("That run can no longer be changed.");
   }
@@ -1704,16 +1769,30 @@ function overrideRunDay(state, command) {
 // second Apply (new commandId) can never halve the sets twice. The
 // pre-deload state is stashed in `deloadSnapshot` for the undo path.
 //
-// revertDeloadWeek restores the stash — valid only while the week cursor
-// still matches the snapshot's, so a stale snapshot from a previous week
-// is inert (advanceWeek doesn't know about it and doesn't need to). The
-// snapshot restore rewinds the in-programState workouts wholesale; the
-// client offers Undo only in the immediate post-apply toast window, and
-// saved workout RECORDS (users/{uid}/workouts) are never touched.
+// revertDeloadWeek restores the stash — valid only while the snapshot is
+// this week's: taken in the lift week the plan is in (`reductionWeek.js`),
+// so a stale snapshot from a previous week is inert, and the client's
+// rollover drops it. The snapshot restore rewinds the in-programState
+// workouts wholesale; saved workout RECORDS (users/{uid}/workouts) are
+// never touched.
 // ---------------------------------------------------------------------------
 
-function requireWeekCursor(state, command) {
-  if (state.weekNumber !== command.expectedWeekNumber) {
+/**
+ * The week cursor: the week number the client planned against, and, when
+ * it sent one, the calendar week (`weekKeyOf`: the lift week for a lighter
+ * week, the run week for an easier one). The number alone let a lighter
+ * week queued offline land on the next calendar week after a week with no
+ * lift trained, which holds the number (M31c). A plan with no week key to
+ * compare is held to the number, as before.
+ */
+function requireWeekCursor(state, command, weekKeyOf) {
+  const key = weekKeyOf(state);
+  if (
+    state.weekNumber !== command.expectedWeekNumber ||
+    (typeof command.expectedWeekKey === "string" &&
+      typeof key === "string" &&
+      key !== command.expectedWeekKey)
+  ) {
     failedPrecondition(
       "Your training week changed since you started. Refresh and try again."
     );
@@ -1748,13 +1827,14 @@ function applyDeloadRunSwaps(state, runSwaps) {
     const templateId = byId.get(key);
     if (templateId === undefined) return rd;
     if (isRaceRunDay(rd)) return rd;
+    if (!isSwappableRunTemplateId(templateId)) return rd;
     if (!isScheduledRunEditable(getScheduledRunStatus(rd))) return rd;
     return { ...rd, templateId, userOverride: templateId };
   });
 }
 
 function applyDeloadWeekCommand(state, profile, command, now) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, deloadWeekKey);
   if (state.currentPhase === "deload") {
     failedPrecondition("This week is already a deload week.");
   }
@@ -1781,6 +1861,9 @@ function applyDeloadWeekCommand(state, profile, command, now) {
     ...state,
     deloadSnapshot: {
       weekNumber: state.weekNumber,
+      // The week it was taken in, which its Undo is held to
+      // (`reductionWeek.js`). The number stays for an app from before.
+      ...weekKeyField(deloadWeekKey(state)),
       workouts: state.workouts,
       // The run half's only route back. `applyDeloadRunSwaps` overwrites
       // `templateId` as well as `userOverride`, so nothing on the day
@@ -1835,17 +1918,14 @@ function applyDeloadWeekCommand(state, profile, command, now) {
  * millisecond) fall through as "not blocked": indistinguishable, and
  * refusing both undos would be worse than allowing either.
  *
- * Both are scoped to THIS week — a snapshot stranded by a rollover is
- * inert and must not gate anything.
+ * Both are scoped to THIS week, each by its own week (`reductionWeek.js`)
+ * — a snapshot stranded by a rollover is inert and must not gate anything.
  */
 function mostRecentReductionIs(state, kind) {
   const ease = state.easeSnapshot;
   const deload = state.deloadSnapshot;
   if (!isPlainObject(ease) || !isPlainObject(deload)) return false;
-  if (
-    ease.weekNumber !== state.weekNumber ||
-    deload.weekNumber !== state.weekNumber
-  ) {
+  if (!easeIsThisWeeks(state) || !deloadIsThisWeeks(state)) {
     return false;
   }
   if (typeof ease.appliedAt !== "number" || typeof deload.appliedAt !== "number") {
@@ -1857,13 +1937,9 @@ function mostRecentReductionIs(state, kind) {
 }
 
 function revertDeloadWeekCommand(state, command) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, deloadWeekKey);
   const snap = state.deloadSnapshot;
-  if (
-    !isPlainObject(snap) ||
-    snap.weekNumber !== state.weekNumber ||
-    !Array.isArray(snap.workouts)
-  ) {
+  if (!deloadIsThisWeeks(state) || !Array.isArray(snap.workouts)) {
     failedPrecondition("There is no deload to undo for this week.");
   }
   // The other half of the ordering rule. This side had NO guard at all,
@@ -1912,8 +1988,8 @@ function revertDeloadWeekCommand(state, command) {
 // pair exists. `runDays` are regenerated wholesale at every week rollover
 // (useProgram's auto-rollover: `advanced.runDays = r.runDays`), so an easier
 // week is already self-limiting — next Monday the plan returns at full
-// prescription whatever the athlete does. A week-scoped snapshot with the
-// same `weekNumber` guard as `deloadSnapshot` therefore expires at exactly
+// prescription whatever the athlete does. A snapshot scoped to the run
+// week it was taken in (`reductionWeek.js`) therefore expires at exactly
 // the moment the thing it could restore stops existing. There is no
 // per-day `preEase…` stash and there should not be one: that is the shape
 // `preDeloadWeight` needs because lift weights DO carry forward and a cut
@@ -1960,21 +2036,21 @@ function restoreRunDays(current, snapshot) {
 }
 
 function applyEaseWeekCommand(state, command, now) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, easeWeekKey);
   // Semantic idempotency, mirroring applyDeloadWeek's already-deloaded
   // guard. Without it a second Apply (new commandId, so the receipt dedupe
   // does not catch it) would step the same runs down a SECOND rung and
   // overwrite the snapshot with the once-eased state — leaving the athlete
   // two rungs down and able to undo only one of them.
   //
-  // Scoped to THIS week, not to mere presence: a snapshot left behind by a
-  // previous week is inert (revert's own weekNumber guard refuses it), and
+  // Scoped to THIS run week, not to mere presence: a snapshot left behind
+  // by a previous week is inert (revert's own guard refuses it), and
   // treating it as "already eased" would lock the athlete out of easing the
-  // week they are actually in. It is overwritten below.
-  if (
-    isPlainObject(state.easeSnapshot) &&
-    state.easeSnapshot.weekNumber === state.weekNumber
-  ) {
+  // week they are actually in. It is overwritten below. By the run week,
+  // not the lift week's number: a week with no lift held the number, so
+  // after a quiet week this still refused, and a run-only plan, whose
+  // number never moves, could never ease again.
+  if (easeIsThisWeeks(state)) {
     failedPrecondition("You've already made this week easier.");
   }
   // A user with no run plan at all (lift-only, or freeform — where runDays
@@ -2003,6 +2079,9 @@ function applyEaseWeekCommand(state, command, now) {
     runDays,
     easeSnapshot: {
       weekNumber: state.weekNumber,
+      // The run week it was taken in, which its Undo and the refusal above
+      // are held to. The number stays for an app from before.
+      ...weekKeyField(easeWeekKey(state)),
       // The only route back — see applyDeloadRunSwaps' note. Includes any
       // swap the ATHLETE made before easing, which undo must restore rather
       // than clear.
@@ -2013,13 +2092,9 @@ function applyEaseWeekCommand(state, command, now) {
 }
 
 function revertEaseWeekCommand(state, command) {
-  requireWeekCursor(state, command);
+  requireWeekCursor(state, command, easeWeekKey);
   const snap = state.easeSnapshot;
-  if (
-    !isPlainObject(snap) ||
-    snap.weekNumber !== state.weekNumber ||
-    !Array.isArray(snap.runDays)
-  ) {
+  if (!easeIsThisWeeks(state) || !Array.isArray(snap.runDays)) {
     failedPrecondition("There is no easier week to undo.");
   }
   if (mostRecentReductionIs(state, "deload")) {
@@ -2406,6 +2481,29 @@ function applyProgramCommand({ state, profile, command, now }) {
     };
   }
 
+  // endTrainingBlockKeepingFocus is the third (H22): keeping the focus IS
+  // the outcome, so the block's focus becomes the person's own focus, on
+  // the profile as well as the plan. A Lift plan save builds from the
+  // profile's (`savedLiftPlan`), and with the old one left there the next
+  // save, even a kit-only one, wrote the focus from before the block back.
+  if (validated.kind === "endTrainingBlockKeepingFocus") {
+    if (!isPlainObject(current.trainingBlock)) {
+      failedPrecondition("There is no active training block.");
+    }
+    // Delete rather than set undefined, as with every other clear here.
+    const { trainingBlock: block, ...withoutBlock } = current;
+    // The block is stored state: only a focus the plan knows is copied.
+    const focus = PRIMARY_GOAL_SET.has(block.focus) ? block.focus : null;
+    return {
+      state: {
+        ...withoutBlock,
+        ...(focus ? { primaryGoal: focus } : {}),
+        updatedAt: now,
+      },
+      effects: focus ? { profile: { primaryGoal: focus } } : {},
+    };
+  }
+
   let next;
   switch (validated.kind) {
     case "skipWorkoutDay":
@@ -2442,17 +2540,6 @@ function applyProgramCommand({ state, profile, command, now }) {
       next = withoutPrompt;
       break;
     }
-    case "endTrainingBlockKeepingFocus": {
-      if (!isPlainObject(current.trainingBlock)) {
-        failedPrecondition("There is no active training block.");
-      }
-      // Delete rather than set undefined, as with every other clear here.
-      // `primaryGoal` is deliberately untouched: keeping the focus IS the
-      // outcome, so the block's focus stays the programme's focus.
-      const { trainingBlock: _ended, ...withoutBlock } = current;
-      next = withoutBlock;
-      break;
-    }
     case "clearNextWorkout": {
       // Delete rather than set undefined: Firestore rejects undefined, and the
       // readers all treat an absent field as "follow programme order".
@@ -2460,24 +2547,39 @@ function applyProgramCommand({ state, profile, command, now }) {
       next = withoutOverride;
       break;
     }
-    case "setProgramSettings":
+    case "setProgramSettings": {
+      const settings = {
+        autoProgression: validated.settings.autoProgression,
+        smallPlates:
+          validated.settings.smallPlates ??
+          current.settings.smallPlates === true,
+        // An app from before Lift18 sends no unit; the plan keeps its own.
+        ...((validated.settings.loadUnit ?? current.settings.loadUnit)
+          ? {
+              loadUnit:
+                validated.settings.loadUnit ?? current.settings.loadUnit,
+            }
+          : {}),
+      };
+      // Small plates put away take their step with them: the plan's
+      // weights come down onto the plates left (engine audit, S13; the
+      // app's copy is programSettings.ts withProgramSettings).
+      const putAway =
+        current.settings.smallPlates === true && !settings.smallPlates;
       next = {
         ...current,
-        settings: {
-          autoProgression: validated.settings.autoProgression,
-          smallPlates:
-            validated.settings.smallPlates ??
-            current.settings.smallPlates === true,
-          // An app from before Lift18 sends no unit; the plan keeps its own.
-          ...((validated.settings.loadUnit ?? current.settings.loadUnit)
-            ? {
-                loadUnit:
-                  validated.settings.loadUnit ?? current.settings.loadUnit,
-              }
-            : {}),
-        },
+        settings,
+        ...(putAway
+          ? {
+              workouts: smallPlatesPutAway(
+                current.workouts,
+                settings.loadUnit ?? "kg"
+              ),
+            }
+          : {}),
       };
       break;
+    }
     case "setProgramGoalMirror":
       next = { ...current, goal: validated.goal };
       break;
@@ -2518,7 +2620,15 @@ function applyProgramCommand({ state, profile, command, now }) {
   return { state: { ...next, updatedAt: now }, effects: {} };
 }
 
+/**
+ * The profile fields a command may write beside the plan, in the same
+ * transaction (`programCommandTransaction.js`). It lives here, in the pure
+ * module, so the client's cross tests can read it without the Functions SDK.
+ */
+const PROFILE_EFFECT_KEYS = ["runMode", "raceGoal", "primaryGoal"];
+
 module.exports = {
+  PROFILE_EFFECT_KEYS,
   legacyInstanceId,
   normalizeForReducer,
   RESTORE_WINDOW_MS,

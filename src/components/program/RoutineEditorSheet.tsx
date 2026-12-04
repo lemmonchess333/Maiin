@@ -224,7 +224,7 @@ export default function RoutineEditorSheet({
               rows.map((row, idx) => (
                 <div
                   key={row.key}
-                  className="space-y-2 rounded-xl border border-border bg-card p-3 dark:border-transparent dark:card-shadow"
+                  className="space-y-2 rounded-xl border border-border bg-card p-3 dark:border-transparent surface-flat"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">

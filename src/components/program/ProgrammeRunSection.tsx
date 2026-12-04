@@ -171,6 +171,7 @@ import {
 } from "@/features/program/starterProgress";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import RaceDayPlanCard from "./RaceDayPlanCard";
+import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -185,11 +186,16 @@ import {
 } from "@/lib/runSessionExplainer";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import { racePaceWorkFor } from "@/lib/racePace";
-import { isRunWalkTemplateId } from "@/lib/workoutTemplates";
+import {
+  isRunWalkTemplateId,
+  isTimeTrialTemplateId,
+} from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
 import { freeRunOffer } from "@/features/program/freeRunOffer";
+import { easeIsThisWeeks } from "@/features/program/reductionWeek";
 import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 import { RACE_PLAN_UPGRADE_PATH } from "@/lib/racePlanAccess";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -999,10 +1005,15 @@ export default function ProgrammeRunSection({
   // surfaced on the command card so the "made for you" pace is visible where
   // the run is started — not just in Settings. Band-first via the shared
   // sessionPaceDisplay rule (mirrors DayActionSheet). Null when there's no
-  // benchmark (the run then shows distance/type only, as before), and for
-  // run-walk, which is run by feel (Run20 (5)).
+  // benchmark (the run then shows distance/type only, as before), for
+  // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
+  // run is how its pace is found (Run24 (4)).
   const selectedPaceLabel: string | null = (() => {
-    if (!selectedTemplate || isRunWalkTemplateId(selectedTemplate.id))
+    if (
+      !selectedTemplate ||
+      isRunWalkTemplateId(selectedTemplate.id) ||
+      isTimeTrialTemplateId(selectedTemplate.id)
+    )
       return null;
     // A2: a tempo at the goal pace shows that pace, the one the run will
     // set, with or without a benchmark.
@@ -1453,8 +1464,9 @@ export default function ProgrammeRunSection({
               It leads the tab (DS4): the goal's progress follows it, with
               the week's notices between, as on the Lift tab. */}
           <SessionCommandCard
-            sport="run"
             eyebrow="Start a run"
+            sport="run"
+            coverPhoto={resolveRunCoverPhoto({ runMode: "freeform" })}
             title="Pick your pace today"
             description="Easy, tempo, long or just go."
             meta={[]}
@@ -2182,6 +2194,14 @@ export default function ProgrammeRunSection({
                 distance={raceGoal.distance}
                 targetTimeS={profile.raceGoal?.targetTimeS ?? null}
                 runFitness={profile.runFitness ?? null}
+                recentWeeklyKm={
+                  !runsLoading && !runsFailed
+                    ? recentRunningContext(
+                        runs,
+                        parseLocalDate(todayKeyDerivation)
+                      ).averageWeeklyKm
+                    : null
+                }
                 currentWeek={programState?.runPlan?.currentWeek ?? null}
                 totalWeeks={programState?.runPlan?.totalWeeks ?? null}
               />
@@ -2292,10 +2312,10 @@ export default function ProgrammeRunSection({
           // will work, so the affordance is gated on the same comparison the
           // server makes rather than on mere presence — a snapshot stranded
           // by a rollover would otherwise offer an Undo that always refuses.
-          easedThisWeek={
-            programState?.easeSnapshot != null &&
-            programState.easeSnapshot.weekNumber === programState.weekNumber
-          }
+          // The run week it was taken in, not the lift week's number: a
+          // quiet week held the number and kept the old Undo, and "Start
+          // next week" moved it and lost this week's (`reductionWeek.ts`).
+          easedThisWeek={!!programState && easeIsThisWeeks(programState)}
           realignRacePlan={realignRacePlan}
           // A6's eased-week marker is the sheet's own job, keyed by uid.
           uid={profile.uid}

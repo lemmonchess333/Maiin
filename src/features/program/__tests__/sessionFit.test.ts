@@ -8,6 +8,7 @@ import {
   sizeSessionsToTime,
 } from "../sessionFit";
 import type { ProgramExercise, WorkoutDay } from "../programTypes";
+import { buildPlan } from "../planBuilder";
 
 function ex(
   exerciseId: string,
@@ -340,5 +341,45 @@ describe("refitSessionsToTime — a plan the person has", () => {
       75
     );
     expect(out.exercises[0].sets).toBe(4);
+  });
+});
+
+/* S11 (engine audit, 30 November 2026): the fit priced every plan's
+   warm-ups in kg, so an lb plan was sized against ramps its sessions never
+   build, from a 20 kg bar where they start from the 45 lb one. Five
+   beginner home-gym days on five lift days a week, sized to fit in kg, ran
+   past their length counted on their own kit. */
+describe("an lb plan's days", () => {
+  it("fit their length counted on the lb kit", () => {
+    const over: string[] = [];
+    for (const primaryGoal of ["strength", "hypertrophy", "general"] as const)
+      for (const sessionMinutes of [30, 45]) {
+        const { programState } = buildPlan({
+          primaryGoal,
+          nutritionPhase: "recomp",
+          experience: "beginner",
+          liftDays: 5,
+          preferredSplit: "auto",
+          runMode: "freeform",
+          weeklyRunDays: 0,
+          equipment: "home_gym",
+          injuries: [],
+          sessionMinutes,
+          bodyweightKg: 80,
+          sex: "male",
+          currentDate: "2026-05-14",
+          loadUnit: "lbs",
+        });
+        programState.workouts.forEach((day, i) => {
+          if (
+            sessionFits(day.exercises, sessionMinutes, "kg") &&
+            !sessionFits(day.exercises, sessionMinutes, "lbs")
+          )
+            over.push(
+              `${primaryGoal} ${String(sessionMinutes)} min, day ${String(i + 1)}`
+            );
+        });
+      }
+    expect(over).toEqual([]);
   });
 });

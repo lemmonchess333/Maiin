@@ -83,6 +83,9 @@ const CATEGORY_BY_TYPE = Object.freeze({
   // Run27 call 10: a meet-up you're in starts in about 24 hours. The same
   // switch, so turning Circles off stops it and its push.
   circle_meetup_reminder: "circles",
+  // A Circle passed to you when its owner left. News from a Circle, so the
+  // Circles switch carries it; it stays in the tray and does not push.
+  circle_handed_on: "circles",
   space_post_like: "spaces",
   space_post_comment: "spaces",
   invite_joined: "invites",

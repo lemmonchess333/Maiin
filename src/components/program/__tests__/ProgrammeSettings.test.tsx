@@ -580,6 +580,35 @@ describe("ProgrammeSettings — the reset, at the editor's foot", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^reset$/i }));
     expect(regenerateProgram).toHaveBeenCalledTimes(1);
+    // The lifts only: a run plan stays where it is (H9).
+    expect(regenerateProgram).toHaveBeenCalledWith();
+  });
+
+  it("Reset says the run plan stays where it is, when there is one", () => {
+    const raceGoal = { distance: "half" as const, targetDate: "2099-06-07" };
+    setup({ runMode: "race_prep", raceGoal }, {
+      ...programState,
+      runPlan: { mode: "race_prep", raceGoal, currentWeek: 9, totalWeeks: 16 },
+    } as ProgramState);
+    expect(
+      screen.getByText(/your run plan stays where it is/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /reset programme/i }));
+    const dialog = within(screen.getByRole("alertdialog"));
+    expect(
+      dialog.getByText(/lifting starts again at week 1/i)
+    ).toBeInTheDocument();
+    expect(
+      dialog.getByText(/your run plan stays where it is/i)
+    ).toBeInTheDocument();
+  });
+
+  it("Reset says nothing of a run plan when there is none", () => {
+    setup({});
+    fireEvent.click(screen.getByRole("button", { name: /reset programme/i }));
+    const dialog = within(screen.getByRole("alertdialog"));
+    expect(dialog.getByText(/you start again at week 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/run plan stays/i)).toBeNull();
   });
 
   it("the confirmation is named, takes focus, and Escape cancels it", async () => {

@@ -381,7 +381,10 @@ export function weightAfterExerciseSwap(
     "weight" | "exerciseId" | "movementCategory" | "reps" | "repUnit"
   >,
   toExerciseId: string,
-  ctx?: StartingLoadContext
+  ctx?: StartingLoadContext,
+  /** The lifter's kit, where a caller knows it without a body weight
+   *  (Swap for today, audit H18). The context's, else kg. */
+  unit: LiftUnit = ctx?.unit ?? "kg"
 ): { weight: number; movementCategory: MovementCategory } {
   const catalogTarget = getExerciseById(toExerciseId);
   const targetCategory =
@@ -419,10 +422,10 @@ export function weightAfterExerciseSwap(
   // already does.
   const onKit =
     scaled > 0
-      ? loadGridFor(toExerciseId, false, ctx?.unit ?? "kg").nearest(scaled)
+      ? loadGridFor(toExerciseId, false, unit).nearest(scaled)
       : weight;
   return {
-    weight: noLighterThanTheBar(toExerciseId, onKit, ctx?.unit ?? "kg"),
+    weight: noLighterThanTheBar(toExerciseId, onKit, unit),
     movementCategory: targetCategory,
   };
 }

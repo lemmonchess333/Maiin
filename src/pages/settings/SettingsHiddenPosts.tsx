@@ -103,18 +103,20 @@ export default function SettingsHiddenPosts() {
   const showAgain = (row: Row) => {
     const id = row.hidden.activityId;
     void unhide(id).then((ok) => {
-      if (!ok)
+      if (!ok) {
         toast.error("Couldn’t unhide it. Try again.", {
           id: `hidden-post-error-${id}`,
         });
-    });
-    toast(row.post ? "Back in your feed" : "Removed from the list", {
-      id: `hidden-post-${id}`,
-      duration: 5000,
-      action: {
-        label: "Undo",
-        onClick: () => hide(id, row.hidden.authorId ?? authorOf(row.post)),
-      },
+        return;
+      }
+      toast(row.post ? "Back in your feed" : "Removed from the list", {
+        id: `hidden-post-${id}`,
+        duration: 5000,
+        action: {
+          label: "Undo",
+          onClick: () => hide(id, row.hidden.authorId ?? authorOf(row.post)),
+        },
+      });
     });
   };
 

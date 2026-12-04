@@ -419,6 +419,43 @@ export function lighterOnTheKit(
 }
 
 /**
+ * A weight put on the lift's own kit without moving it up: the heaviest the
+ * kit has at or under it, a barbell never under the empty bar unless it
+ * already was (Pgm8 L15), and a belt's load down to none if it must. For a
+ * kit that has lost a step, as when small plates are put away mid-plan and
+ * a 61.25 kg bench has to come down to 60 (engine audit, 30 November 2026,
+ * S13). The server's copy is `functions/lib/loadKit.js`.
+ */
+export function onTheKitOrLighter(
+  exerciseId: string | undefined,
+  weight: number,
+  unit: LiftUnit = "kg",
+  smallPlates = false
+): number {
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  const nearest = grid.nearest(weight);
+  // Math.max(0, …) also turns a grid's -0 into 0.
+  const onKit = Math.max(
+    0,
+    nearest <= weight + EPSILON ? nearest : grid.below(weight)
+  );
+  return isBarbell(exerciseId)
+    ? Math.max(onKit, Math.min(weight, barWeight(unit)))
+    : onKit;
+}
+
+/**
+ * Whether a lift's weight goes on plates, a barbell's or a belt's (Pgm8
+ * L6): the lifts whose step "I have small plates" changes (`loadGridFor`).
+ */
+export function loadsOnPlates(exerciseId: string | undefined): boolean {
+  return (
+    isBarbell(exerciseId) ||
+    (!equipmentGridFor(exerciseId, false) && isBodyweightExerciseId(exerciseId))
+  );
+}
+
+/**
  * A weight set fresh on a barbell lift, by a swap's ratio or an injury's
  * lighter start: never under the empty bar (Pgm8 L15), as a seed never is.
  * 0, a lift not yet weighed, stays 0.

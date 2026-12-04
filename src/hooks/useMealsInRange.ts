@@ -25,9 +25,14 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { logger } from "@/lib/logger";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "@/lib/dateHelpers";
 import { activeMealDocs } from "@/lib/mealTotals";
 import { parseMealDoc, type Meal } from "@/hooks/useMeals";
+import { useLocalDateKey } from "./useLocalDateKey";
 
 /** Stable identity so a signed-out render does not churn consumers. */
 const EMPTY: Meal[] = [];
@@ -45,19 +50,12 @@ export function useMealsInRange(
     null
   );
 
-  /* The clock is read ONCE, at mount. Reading it during render is impure
-     and would re-derive the boundary on every pass; it also means the
-     window cannot slide out from under a chart the user is reading. `days`
-     stays reactive, so switching 1M → 1Y still refetches. */
-  const [nowMs] = useState(() => Date.now());
-  /* A date KEY, not a Date: `meal.date` is a local "YYYY-MM-DD" string, and
-     ISO dates compare lexicographically, so this is a plain string range in
-     Firestore. Deriving the key this way also keeps the boundary in the
-     same local-date terms the documents were written in — the UTC-vs-local
-     mismatch this codebase has been bitten by repeatedly. */
+  const todayKey = useLocalDateKey();
+  /* `rollingWindowStart` matches `useRunningStats` and `historyFigures` across
+     DST transitions and midnight rollovers without off-by-one millisecond drift. */
   const sinceKey = useMemo(
-    () => localDateString(new Date(nowMs - days * 24 * 60 * 60 * 1000)),
-    [nowMs, days]
+    () => localDateString(rollingWindowStart(days, parseLocalDate(todayKey))),
+    [todayKey, days]
   );
 
   const key = `${uid ?? ""}:${sinceKey}`;

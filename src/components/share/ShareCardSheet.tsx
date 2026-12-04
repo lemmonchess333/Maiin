@@ -305,7 +305,10 @@ export function ShareCardSheet({
 
   const handleToggle = (key: string) => {
     // Don't let the user hide the last visible stat (card would be empty).
-    if (!hidden.has(key) && visibleStatCount(data.template, hidden) <= 1)
+    if (
+      !hidden.has(key) &&
+      visibleStatCount(data.template, hidden, toggleKeys) <= 1
+    )
       return;
     haptic();
     setHidden((h) => toggleStat(h, key));

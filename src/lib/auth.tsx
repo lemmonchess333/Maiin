@@ -370,7 +370,7 @@ export interface SubscriptionTrial {
 
 /** User preferences and settings */
 export interface UserProfilePreferences {
-  preferredWeightUnit: "kg" | "lbs";
+  preferredWeightUnit: "kg" | "lbs" | "st";
   /** The unit lifting loads are shown and typed in (Lift18); missing reads
    *  as kg. Storage stays kg — see src/lib/liftLoad.ts. Its own setting,
    *  not preferredWeightUnit: a lifter who weighs in in stone lifts in kg. */
@@ -801,7 +801,9 @@ function hydrateProfile(
     weeklyWorkoutsTarget: (data.weeklyWorkoutsTarget as number) ?? 4,
     weeklyMealsTarget: (data.weeklyMealsTarget as number) ?? 10,
     preferredWeightUnit:
-      (data.preferredWeightUnit as UserProfile["preferredWeightUnit"]) ?? "kg",
+      data.preferredWeightUnit === "lbs" || data.preferredWeightUnit === "st"
+        ? data.preferredWeightUnit
+        : "kg",
     preferredHeightUnit:
       (data.preferredHeightUnit as UserProfile["preferredHeightUnit"]) ?? "cm",
     preferredDistanceUnit:

@@ -3,7 +3,7 @@ import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   newRunnerLongestRunMinutes,
   runWalkTemplateIdForWeek,
@@ -65,13 +65,15 @@ import {
   rollingGoalForRace,
 } from "@/features/program/rollingPlan";
 import {
+  goalPaceHeldBack,
+  marathonDurabilityRange,
   paceTableFromFitness,
   raceTargetBand,
   vdotFromRace,
   type RaceTargetBand,
   type RunFitnessInput,
 } from "./runPaces";
-import { paceMinSec } from "./runLabels";
+import { finishTimeLabel, paceMinSec } from "./runLabels";
 import { formatDuration } from "@/utils/formatters";
 import {
   distanceIn,
@@ -153,10 +155,13 @@ function aboutTime(minutes: number): string {
  * Pgm8 (R14c): the line under a race date when someone new to running has
  * picked a race their plan can't build to, or null. Can't build to is a
  * Tropos heuristic: the race would take them more than twice the longest
- * run the plan reaches before race week. That run is the build's, the most
- * a new runner's run can be (`newRunnerLongestRunMinutes`): it only rises,
- * so the week before race week holds it, or this week when the race is
- * this week and no week comes before it. Each of the plan's runs is the
+ * run the plan reaches before race week. In the run-walk weeks that is the
+ * week's session's longest run; after them the most a new runner's run
+ * builds to (`newRunnerLongestRunMinutes`), which only rises, so the week
+ * before race week holds it, or this week when the race is this week and no
+ * week comes before it; or the plan's own longest run before race week
+ * where it is longer (`longestRunMinutes`), as a long run is once the
+ * window is over (`newRunnerHoldsLongRun`). Each of the plan's runs is the
  * longest of its kind within it, and a taper week's sit below it. The race
  * is timed at `NEW_RUNNER_RACE_PACE_S_PER_KM`. The line suggests
  * run-walking the race or a later date. It never holds up the plan.
@@ -172,6 +177,9 @@ export function newRunnerRaceNote(input: {
   currentDate: string;
   /** The day a new runner's first weeks end (`newRunnerUntil`). */
   newRunnerUntil?: string | null;
+  /** The longest continuous run the plan holds before race week, in
+   *  minutes (`longestRunBeforeRace`); none when not known. */
+  longestRunMinutes?: number | null;
 }): string | null {
   const { distance, targetDate, currentDate } = input;
   const until = input.newRunnerUntil;
@@ -182,14 +190,35 @@ export function newRunnerRaceNote(input: {
   );
   const thisWeek = localWeekKey(parseLocalDate(currentDate));
   const week = weekBefore > thisWeek ? weekBefore : thisWeek;
-  const longestRun = newRunnerLongestRunMinutes(week, until) ?? 0;
+  const runWalk = runWalkTemplateIdForWeek(week, until) !== null;
+  const longestRun = Math.max(
+    newRunnerLongestRunMinutes(week, until) ?? 0,
+    runWalk ? 0 : (input.longestRunMinutes ?? 0)
+  );
   const raceMinutes =
     (DISTANCE_METERS[distance] / 1000) * (NEW_RUNNER_RACE_PACE_S_PER_KM / 60);
   if (raceMinutes <= 2 * longestRun) return null;
-  const plan = runWalkTemplateIdForWeek(week, until)
+  const plan = runWalk
     ? "Your plan is still run-walk by then"
     : `Your plan builds to about ${aboutTime(longestRun)} of running by then`;
   return `${plan}, and a ${RACE_IN_A_SENTENCE[distance]} takes about ${aboutTime(raceMinutes)}. You can run-walk it, or choose a later date.`;
+}
+
+/**
+ * The longest continuous run a new runner's plan holds before race week,
+ * in minutes at `paceSPerKm`: its run-walk sessions, whose minutes are
+ * mostly walking, and the race left out. For `newRunnerRaceNote`.
+ */
+function longestRunBeforeRace(
+  weeks: readonly ScheduledRunDay[][],
+  paceSPerKm: number
+): number {
+  let longest = 0;
+  for (const week of weeks.slice(0, -1))
+    for (const run of week)
+      if (run.type !== "race" && !isRunWalkTemplateId(run.templateId))
+        longest = Math.max(longest, runMinutesOf(run, paceSPerKm));
+  return longest;
 }
 
 /** A run's minutes at the pace the plan plans with. */
@@ -722,7 +751,19 @@ export function getRaceGoalPlannerState(
     // From the six weeks, not this week's runs: a week can have none left.
     runWalkWeeks:
       runWalkTemplateIdForWeek(weekStart, input.newRunnerUntil) !== null,
-    newRunnerNote: newRunnerRaceNote(input),
+    newRunnerNote: newRunnerRaceNote({
+      ...input,
+      // The plan's own long run past the window, at the pace it is sized
+      // at, else at a new runner's race pace, as the race is timed.
+      longestRunMinutes: input.newRunnerUntil
+        ? longestRunBeforeRace(
+            plan.weeks,
+            input.easyPaceSPerKm ??
+              plan.blockInputs?.runsPaceSPerKm ??
+              NEW_RUNNER_RACE_PACE_S_PER_KM
+          )
+        : null,
+    }),
     shortOfRace,
     recoveryWeeks,
     compressed: plan.compressed,
@@ -765,8 +806,11 @@ export function raceTargetVerdict(input: {
    *  is computed from VDOT and is unit-free — a goal does not become more
    *  achievable because it is read in miles. */
   unit: DistanceUnit;
+  /** Optional 4-week rolling weekly km from recorded running; surfaces a
+   *  marathon durability note when short-distance VDOT outpaces aerobic base. */
+  avgWeeklyKm?: number | null;
 }): RaceTargetVerdict | null {
-  const { distance, targetTimeS, runFitness, unit } = input;
+  const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
   if (!targetTimeS || targetTimeS <= 0) return null;
   const meters = DISTANCE_METERS[distance];
   const targetVdot = vdotFromRace(meters, targetTimeS);
@@ -784,14 +828,27 @@ export function raceTargetVerdict(input: {
     long_shot: "well beyond what your recent running implies",
   };
   // A2 feasibility gate: on long_shot the prefill declines to prescribe
-  // the goal pace (resolveRaceEnrichment gates on the SAME band scale),
-  // so the verdict says so — the one honest line explaining why sessions
-  // keep their fitness-derived paces.
+  // the goal pace (resolveRaceEnrichment gates on the SAME band scale), and
+  // on a half or marathon stretch whose pace is past the runner's
+  // threshold (`goalPaceHeldBack`, the gate's own rule), so the verdict
+  // says so — the one honest line explaining why sessions keep their
+  // fitness-derived paces. A 5K or 10K goal never sets a training pace, so
+  // only its long shot says it.
+  const enriches = distance === "half" || distance === "marathon";
   const holdNote =
-    band === "long_shot"
+    band === "long_shot" ||
+    (enriches && goalPaceHeldBack(currentVdot, targetVdot, goalPaceS))
       ? " Training paces stay on your current fitness until the gap closes."
       : "";
-  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}`;
+  const durability =
+    distance === "marathon" && avgWeeklyKm != null && avgWeeklyKm > 0
+      ? marathonDurabilityRange(runFitness ?? null, avgWeeklyKm)
+      : null;
+  const durabilityNote =
+    durability && durability.slowS > targetTimeS + 600 && avgWeeklyKm != null
+      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
+      : "";
+  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
   return {
     band,
     goalPaceS,

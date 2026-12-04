@@ -38,7 +38,12 @@ vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: H.isPro }),
 }));
 vi.mock("@/lib/firebase", () => ({ auth: H.fbAuth }));
-vi.mock("@/lib/runStatsEligibility", () => ({ isPaceEligible: () => true }));
+// Partial: the efforts read a break from the runs' days, by the real
+// volume rule (Eng3 call 5).
+vi.mock("@/lib/runStatsEligibility", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/runStatsEligibility")>()),
+  isPaceEligible: () => true,
+}));
 vi.mock("@/lib/runPaces", () => ({
   resolvePaceInsight: (_fitness: unknown, runs: { id?: string }[]) => {
     H.engineRuns = runs;

@@ -117,7 +117,8 @@ describe("WeekPreview — a session's lifts", () => {
         ]}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Mon: lift" }));
+    const monday = screen.getByRole("button", { name: "Mon: lift" });
+    expect(monday).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Bench Press").parentElement).toHaveTextContent(
       "3 × 8–12 reps"
     );
@@ -151,7 +152,10 @@ describe("WeekPreview — a run's minutes", () => {
         easyPaceSPerKm={easyPaceSPerKm}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Sat: run" }));
+    expect(screen.getByRole("button", { name: "Sat: run" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
     return view;
   };
   // Numerals sit in their own spans; read the heading whole.
@@ -219,7 +223,16 @@ describe("WeekPreview — what the week holds (FV3)", () => {
     const { container } = render(
       <WeekPreview schedule={schedule} workouts={[day("Full body")]} />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Mon: lift" }));
+    expect(screen.getByRole("button", { name: "Mon: lift" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
     expect(container.querySelectorAll("[data-thumb]")).toHaveLength(1);
+    // Tapping a different day switches detail; tapping the open day collapses it.
+    fireEvent.click(screen.getByRole("button", { name: "Tue: run" }));
+    expect(screen.getByRole("button", { name: "Tue: run" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
   });
 });

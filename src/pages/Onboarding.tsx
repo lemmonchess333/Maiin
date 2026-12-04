@@ -32,7 +32,9 @@ import {
   ACTIVITY_PHOTOS,
   GOAL_PHOTO_FOCUS,
   GOAL_PHOTOS,
+  resolvePlanRevealCover,
 } from "@/lib/planPhotos";
+import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
@@ -328,6 +330,7 @@ const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
     label: "Running first",
     fact: "Runs only. Add lifting any time",
     photo: ACTIVITY_PHOTOS.running,
+    focus: ACTIVITY_PHOTO_FOCUS.running,
     tone: "running",
   },
   {
@@ -502,6 +505,10 @@ export default function Onboarding() {
   );
   const [experienceConfirmed, setExperienceConfirmed] = useState(
     draft?.experienceConfirmed ?? pastStep(2)
+  );
+  const [liftDaysConfirmed, setLiftDaysConfirmed] = useState(
+    draft?.liftDaysConfirmed ??
+      Boolean(draft && draft.trainingActivity !== "running" && pastStep(1))
   );
   /* Height and weight keep their numbers — a spin dial has to point
      somewhere, and the plan preview on the steps BEFORE this one needs a
@@ -720,6 +727,7 @@ export default function Onboarding() {
       runConfirmed,
       equipmentConfirmed,
       experienceConfirmed,
+      liftDaysConfirmed,
       bodyAnswered,
       displayName,
       weightDisplayUnit,
@@ -770,6 +778,7 @@ export default function Onboarding() {
       runConfirmed,
       equipmentConfirmed,
       experienceConfirmed,
+      liftDaysConfirmed,
       bodyAnswered,
       displayName,
       weightDisplayUnit,
@@ -1141,18 +1150,29 @@ export default function Onboarding() {
     weightKg <= WEIGHT_KG.max &&
     heightCm >= HEIGHT_CM.min &&
     heightCm <= HEIGHT_CM.max;
-  const answersValid =
-    goalConfirmed &&
-    validRun &&
-    healthConsentGiven &&
-    (!hasLifting || injuries.length > 0) &&
-    validBody;
   // Eng1 call 2: the usual days are asked on the week's last screen (the
   // running one, or a lifter's days), and picked days must hold the week.
   const usualDaysOnRunStep = trainingActivity !== "lifting";
-  const fewestDays = fewestDaysFor(hasLifting ? daysPerWeek : 0, planRunDays);
+  const fewestDays = fewestDaysFor(
+    hasLifting ? daysPerWeek : 0,
+    effectiveRunDays
+  );
   const usualDaysHold =
-    trainingDays === null || trainingDays.length >= fewestDays;
+    fewestDays === 0 ||
+    trainingDays === null ||
+    trainingDays.length >= fewestDays;
+  const answersValid =
+    activityConfirmed &&
+    goalConfirmed &&
+    validRun &&
+    usualDaysHold &&
+    healthConsentGiven &&
+    (!hasLifting ||
+      (liftDaysConfirmed &&
+        equipmentConfirmed &&
+        experienceConfirmed &&
+        injuries.length > 0)) &&
+    validBody;
   const canAdvance = [
     goalConfirmed,
     usualDaysOnRunStep || usualDaysHold,
@@ -1243,6 +1263,17 @@ export default function Onboarding() {
     setStepMove(-1);
     setStep(next);
   };
+  const remainingFlow = flow.slice(flow.indexOf(step) + 1);
+  const nextReturnStep =
+    remainingFlow.find(
+      (s) =>
+        s === 7 ||
+        (s === HEALTH_CONSENT_STEP
+          ? !healthConsentGiven
+          : s === 1 && hasLifting
+            ? !liftDaysConfirmed || !canAdvance[1]
+            : !canAdvance[s])
+    ) ?? 7;
   const advance = () => {
     if (step === 7 && answersValid && !displayNameValidation.valid) {
       setNameAsked(true);
@@ -1251,6 +1282,9 @@ export default function Onboarding() {
       return;
     }
     if (!canAdvance[step] || pending.current) return;
+    if (step === 1 && hasLifting) {
+      setLiftDaysConfirmed(true);
+    }
     if (step === HEALTH_CONSENT_STEP) {
       // I agree. Nothing about the answer goes to analytics (Priv1 call
       // 1): the step's view is the one event it has.
@@ -1269,8 +1303,9 @@ export default function Onboarding() {
       return;
     }
     setStepMove(1);
-    setStep(returnToReview ? 7 : flow[flow.indexOf(step) + 1]);
-    setReturnToReview(false);
+    const nextStep = returnToReview ? nextReturnStep : remainingFlow[0];
+    setStep(nextStep);
+    if (!returnToReview || nextStep === 7) setReturnToReview(false);
   };
   const handleFinish = async () => {
     if (!user || pending.current || !canAdvance[7] || !healthConsentGiven)
@@ -1336,7 +1371,7 @@ export default function Onboarding() {
         goalWeightKg: goalWeightKgInput ?? weightKg,
         weeklyRateKg: goalPlan.effectiveRateKgPerWeek,
         preferredHeightUnit: heightUnit,
-        preferredWeightUnit: weightUnit,
+        preferredWeightUnit: weightDisplayUnit,
         liftingWeightUnit: liftUnit,
         primaryGoal,
         experience,
@@ -1846,42 +1881,98 @@ export default function Onboarding() {
         ref={scrollRef}
         className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
-        <div
-          key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
-          className={cn("space-y-3", stepEnters)}
-        >
-          {chapterPosition && (
-            <p className="text-micro text-muted-foreground">
-              {chapterPosition}
-            </p>
-          )}
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-h1 leading-tight tracking-tight font-extrabold focus:outline-none"
-          >
-            {saveView
-              ? SAVE_PLAN_COPY.title
-              : declinedHere
-                ? HEALTH_CONSENT_DECLINED_COPY.title
-                : step === 7
-                  ? reveal.title
-                  : STEP_META[step][0]}
-          </h1>
-          <p className="text-base text-muted-foreground">
-            {saveView
-              ? SAVE_PLAN_COPY.lead
-              : declinedHere
-                ? user
-                  ? HEALTH_CONSENT_DECLINED_COPY.body
-                  : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
-                : step === 5 && !hasLifting
-                  ? "Check these starting values. They help estimate your nutrition targets."
-                  : step === 7
-                    ? reveal.detail
-                    : STEP_META[step][1]}
-          </p>
-        </div>
+        {(() => {
+          const revealCover =
+            step === 7 && !saveView
+              ? resolvePlanRevealCover({
+                  activity: trainingActivity,
+                  primaryGoal,
+                  runMode: effectiveRunMode,
+                  rollingGoal: savedRollingGoal,
+                  raceDistance,
+                  raceSpacePhoto: raceEventSpaceId
+                    ? spaceEditorialImage(raceEventSpaceId)
+                    : null,
+                })
+              : null;
+          return (
+            <div
+              key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
+              className={cn(
+                revealCover
+                  ? "relative isolate flex min-h-[172px] flex-col justify-end gap-1.5 overflow-hidden rounded-2xl bg-card p-4 pt-12 text-stage-foreground surface-flat"
+                  : "space-y-3",
+                stepEnters
+              )}
+            >
+              {revealCover && (
+                <>
+                  <img
+                    src={revealCover.src}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    draggable={false}
+                    className="absolute inset-0 -z-10 size-full object-cover"
+                    style={{ objectPosition: revealCover.focus ?? "center" }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="photo-hero-scrim -z-10"
+                  />
+                </>
+              )}
+              {chapterPosition && (
+                <p
+                  className={cn(
+                    "text-micro",
+                    revealCover
+                      ? "font-semibold text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {chapterPosition}
+                </p>
+              )}
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className={cn(
+                  "text-h1 leading-tight tracking-tight font-extrabold focus:outline-none",
+                  revealCover && "text-stage-foreground"
+                )}
+              >
+                {saveView
+                  ? SAVE_PLAN_COPY.title
+                  : declinedHere
+                    ? HEALTH_CONSENT_DECLINED_COPY.title
+                    : step === 7
+                      ? reveal.title
+                      : STEP_META[step][0]}
+              </h1>
+              <p
+                className={cn(
+                  "text-base",
+                  revealCover
+                    ? "font-medium text-stage-foreground/85"
+                    : "text-muted-foreground"
+                )}
+              >
+                {saveView
+                  ? SAVE_PLAN_COPY.lead
+                  : declinedHere
+                    ? user
+                      ? HEALTH_CONSENT_DECLINED_COPY.body
+                      : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
+                    : step === 5 && !hasLifting
+                      ? "Check these starting values. They help estimate your nutrition targets."
+                      : step === 7
+                        ? reveal.detail
+                        : STEP_META[step][1]}
+              </p>
+            </div>
+          );
+        })()}
         {saveView && (
           <div key="save-your-plan" className={stepEnters}>
             <Suspense fallback={null}>
@@ -1928,8 +2019,13 @@ export default function Onboarding() {
                       setGoalConfirmed(true);
                       goalFromSportRef.current = true;
                     }
-                  } else if (goalFromSportRef.current) {
+                  } else if (
+                    goalFromSportRef.current ||
+                    (trainingActivity === "running" &&
+                      primaryGoal === "running")
+                  ) {
                     setGoalConfirmed(false);
+                    setPrimaryGoal("hypertrophy");
                     goalFromSportRef.current = false;
                   }
                 }}
@@ -1946,7 +2042,6 @@ export default function Onboarding() {
             <div className="space-y-3">
               <PhotoChoiceCards<PrimaryGoal>
                 ariaLabel="Training goal"
-                tall
                 tone="lifting"
                 options={GOALS}
                 value={goalConfirmed ? primaryGoal : null}
@@ -1963,9 +2058,15 @@ export default function Onboarding() {
               {hasLifting && (
                 <LiftWeekQuestion
                   days={liftDaysPreference}
-                  onDaysChange={setDaysPerWeek}
+                  onDaysChange={(next) => {
+                    setDaysPerWeek(next);
+                    setLiftDaysConfirmed(true);
+                  }}
                   minutes={sessionMinutes}
-                  onMinutesChange={setSessionMinutes}
+                  onMinutesChange={(next) => {
+                    setSessionMinutes(next);
+                    setLiftDaysConfirmed(true);
+                  }}
                 />
               )}
               <p className="text-sm text-muted-foreground">
@@ -2352,7 +2453,7 @@ export default function Onboarding() {
                   )}
                 </div>
               )}
-              {runConfirmed && (
+              {runConfirmed && fewestDays > 0 && (
                 <UsualDaysQuestion
                   days={trainingDays}
                   onChange={setTrainingDays}
@@ -3023,7 +3124,7 @@ export default function Onboarding() {
                           "Continue"
                     : step === HEALTH_CONSENT_STEP
                       ? HEALTH_CONSENT_COPY.agree
-                      : returnToReview
+                      : returnToReview && nextReturnStep === 7
                         ? "Back to review"
                         : "Continue"}
               </Button>

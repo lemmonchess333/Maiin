@@ -307,7 +307,7 @@ describe("a race plan's coming weeks", () => {
   });
 
   it("is the same once the plan has moved on to next week early", () => {
-    // "Start next week" moves the runs on before the calendar does: the
+    // A week whose run days are all gone plans next week's (Run19): the
     // plan already holds next week's, which is the first week ahead.
     const plan = racePlan({ weeksOut: 10 });
     const before = outline(plan);

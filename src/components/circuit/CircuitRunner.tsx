@@ -28,6 +28,7 @@ export default function CircuitRunner({
   stepDone,
   paused,
   voice,
+  upNext,
   onPause,
   onResume,
   onSkip,
@@ -41,6 +42,8 @@ export default function CircuitRunner({
   stepDone: number;
   paused: boolean;
   voice: boolean;
+  /** Name of the next work move in the circuit, shown quietly during work. */
+  upNext?: string | null;
   onPause: () => void;
   onResume: () => void;
   onSkip: () => void;
@@ -121,6 +124,11 @@ export default function CircuitRunner({
         {step.move.sided && (
           <p className="-mt-[8px] text-sm text-muted-foreground">
             {CIRCUIT_SIDED_LINE}
+          </p>
+        )}
+        {work && upNext && (
+          <p className="-mt-[4px] max-w-full truncate text-xs text-muted-foreground">
+            Up next · <span className="font-medium text-foreground">{upNext}</span>
           </p>
         )}
         {/* The step as the voice says it, for a screen reader. */}

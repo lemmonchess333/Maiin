@@ -13,6 +13,30 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
+
+Auto-pause stops the run's clock on a GPS point, which the background
+watcher delivers with the screen locked while the page's one-second
+interval is held back. The pause banked the right time but drew the last
+second ticked, and on the way back the redraw did nothing while paused, so
+the finish saved that second, and a stale figure under 30 s made the End
+dialog's Discard lose the run on one tap. The pause now draws what it
+banked, the redraw works paused, and the finish, laps, cues, steps, the
+Watch's end and the too-short check read the clock (`useRunTimer`,
+`Run.tsx` `clockSeconds`). Hook and page tests pin it; only a phone shows
+a locked screen. Check 2 of `docs/run-live-activity.md`'s device list
+("Stats keep updating with screen locked") is the same run: tick both.
+
+- [ ] **A run that ends auto-paused with the screen locked saves the right
+      time.** On the TestFlight build, auto-pause on, start an outdoor run
+      and lock the phone. Run at least ten minutes, then stand still until
+      auto-pause would have stopped the clock, with the phone still
+      locked. Unlock and, without moving, tap End. Passing: the clock on
+      screen shows the ten minutes and more, not the time when the phone
+      was locked; the End dialog offers Save (Discard asks "Discard this
+      run?" first); the finish screen and the saved run show the same
+      time.
+
 ## One last time for a lift, and no best from a GPS catch-up (2026-11-23)
 
 Home's hero and Train's session card set today's lift against the saved
@@ -3583,7 +3607,7 @@ Needs a 24h + 1-week observation cycle in production to see each trigger fire at
 
 - [ ] `dailyRaceReconciliationSweep` (Pub/Sub, 04:00 UTC daily) — confirm first natural firing in Cloud Functions logs: should log `starting` → `evaluating N users` → `done — noShow=X, recoveryCleared=Y`. No `fatal error:` lines. Spot-check one race-prep user whose race date passed >3 days ago with no logged race: their `runDay.status` should flip to `race_no_show` within 24h.
 - [x] _(Proven 2026-10-17: e2e/journeys/marathon-with-lifting.auth.spec.ts saves the race run on race day with a document built as the app builds it (journeyRunDoc.ts, held field for field to runDocument by src/lib/**tests**/journeyRunDoc.test.ts). It then runs onRunCreated's real step (\_maybeWriteRecoveryEntryForRun, via e2e/helpers/serverSteps.ts) and asserts the next week is recovery. The journeys job passed on main 4fdf5a12 (Firebase Emulator Tests run 39073527575). Gate cases are in functions/**tests**/recoveryEntry.test.js. The trigger's deployed source is byte-verified in run 39063239262.)_ `onRunCreated` recovery-entry extension — log a real race-templated saved run matching the user's `raceGoal.targetDate` at ≥95% planned distance. Confirm `onRunCreated` logs include `recovery-entry written for {uid}` and the user's `programState.runPlan.phase` flips to `"recovery"` with `completedRaces[]` containing the race-day runDay id.
-- [ ] `weeklyFellBehindCheck` (Pub/Sub, Mondays 05:00 UTC) — confirm first natural firing (next Monday after deploy). Logs should read `evaluating week YYYY-MM-DD (Sun..Sat)` → `done — set=X, clear=Y`. Spot-check a user who ran <50% of their weekly target the prior week — their `programState.pendingFellBehindPrompt` should be present.
+- [ ] `weeklyFellBehindCheck` (Pub/Sub, every UTC hour of Sunday and Monday; it grades each person at 05:00 on their own Monday, K4 of the engine audit, 1 December 2026) — confirm the first natural Sunday and Monday after deploy. Each run logs `starting` → `done — graded=G, set=X, clear=Y`, with graded above 0 at Monday 05:00 UTC (UK time in winter) and, for an account on Los Angeles time, at Monday 13:00 UTC, not before. Spot-check a user who ran <50% of their weekly target the prior week — their `programState.pendingFellBehindPrompt` should be present, with the `weekKey` of their own last Monday.
 - [x] _(Proven 2026-10-17: The flow was redesigned: the buttons are now Realign / My race moved / Not now, not shift/compress/skip. On the emulator, e2e/screenshots/fellbehind-detrained.screens.capture.spec.ts (seeded by seed:fellbehind and run by the capture-specs job, green in run 39073527575) signs in a user who has pendingFellBehindPrompt set and asserts the sheet opens on Home by itself. src/components/program/**tests**/FellBehindSheet.test.tsx pins the 'real runs / target / percent' summary and each button's writer ('tapping Realign calls realignRacePlan', 'tapping Not now calls dismissFellBehindPrompt', and so on).)_ L4 client UI — once any user has `pendingFellBehindPrompt` set, log in as them, confirm the `FellBehindSheet` auto-opens on Home with the correct copy ("X of N runs (Y%)") and that all three buttons (shift / compress / skip) write the expected programState change.
 
 ## Run9 3b — server recovery-exit materialization (PR #901)
@@ -6355,7 +6379,7 @@ no phone has drawn it.
 Affects: the plan's `time_trial_3k` and `time_trial_5k` sessions (`runScheduler`'s trial weeks), their segments on the run screen (`segmentsFromTimeTrial`), and the run summary reading the trial's work as a race (`benchmarkEffortOf`). Unit tests drive each piece; no phone has run a time trial.
 
 - [ ] **Week 2 without a benchmark.** Set up a half 16 weeks out with no race time. Passing: week 2 shows "3K time trial" on the strides day, with its words (a warm-up, 3 km as hard as you can hold evenly, a cool-down, a parkrun does the same job).
-- [ ] **Running it.** Start the time trial. Passing: the run screen shows the warm-up, then "3 km time trial" with no pace bar and no pace alerts, then the cool-down; the 3 km segment ends at 3 km.
+- [ ] **Running it.** Start the time trial, once on an account with a benchmark (the 5 km trial every five weeks). Passing: Train's card shows its minutes and no pace; the run screen shows the warm-up, then "3 km time trial" (or 5 km) with no pace beside it, on the Watch too, no pace bar and no pace alerts, then the cool-down; the trial's segment ends at its distance. Before audit H7's fix a VDOT 40 runner read "5 km time trial at 4:36–4:43 /km".
 - [ ] **The new paces.** Finish it faster than the paces in use. Passing: the run summary offers the new paces, read from the 3 km only (not the warm-up and cool-down); on a Pro account one tap takes them, on a free account the card names Pro and nothing changes; with no paces before, the card reads "Your training paces, from this run".
 
 ## A shorter base for a regular runner (Run24 (2), 2026-11-13)
@@ -6718,16 +6742,28 @@ picker and Home's day peek (the heat line), Home's Start of a planned run
 bands, easy limit and heart-rate ceiling cue, and the run summary's verdict
 (tone `heat`). Hot is a T+DP sum over 130 °F, extreme over 180 °F
 (`heatLevel`). The weather is the setup strip's own read
-(`getCurrentWeather`, MET Norway through the callable), asked only once
-location permission is granted, the same way on the web and in the app.
-Unit and page tests drive it; no phone has shown it.
+(`getCurrentWeather`, MET Norway through the callable). It never asks for
+location: on the web it reads only once location is already allowed, and
+in the app it reads the native source (`nativeLocationSource.getCurrent`,
+which never prompts), using a fix no older than five minutes and waiting
+up to five seconds for a fresh one. Until 1 December 2026 the app used the
+web's check, which WKWebView answers "prompt" whatever was chosen, so no
+iPhone run had weather or any heat surface. Unit and page tests drive it;
+no phone has shown it.
 
 - [ ] **The weather in the app at all.** On an iPhone with location allowed
-      for Tropos, open a run's setup (Customise). Passing: the weather strip
-      shows the temperature and "Weather data from MET Norway". If it never
-      shows, the web view's location permission reads "prompt" in the app
-      (`navigator.permissions` in WKWebView), and no heat surface can show
-      either: file it before the rows below.
+      for Tropos (While Using), open a run's setup (Customise), on iOS 15
+      if a device has it and on the current iOS. Then do it again after
+      travelling 20 km or more with Tropos closed for a few hours, and
+      once with Settings, Tropos, Location set to Never, and once on a
+      fresh install before any run has asked for location. Passing: with
+      location allowed the weather strip shows the temperature and
+      "Weather data from MET Norway" within about five seconds, for where
+      the phone is now, not where it was (the five-minute limit on the
+      phone's last-known fix); with location Never or not yet asked, no
+      strip, no location prompt, and the setup opens without a wait. If
+      the strip never shows with location allowed, no heat surface can
+      show either: file it before the rows below.
 - [ ] **A hot-day run, no strap.** On a hot day (for example 30 °C at 60%
       humidity), with a confirmed benchmark and a planned tempo today, tap
       Start run on Home. Passing: the run page opens on the tempo's card (it
@@ -8233,3 +8269,33 @@ at the extreme. No phone has shown it.
       (section 11), and the app has no notice built for it. Before the
       first such change, decide how it is told (a Home card or a push)
       and when, and leave time to cancel Pro or delete the account.
+
+## Signing out asks nothing about push (2026-12-01)
+
+Every sign-out releases this device's push token (`unregisterDeviceToken`,
+from `auth.tsx`). With no binding stored it used to mint a token to release.
+On the web, Firebase's `getToken` showed the browser's notification prompt
+and the sign-out waited on it. On the iPhone, the plugin's `getToken` turned
+FCM auto-init on for good, overriding Info.plist's
+`FirebaseMessagingAutoInitEnabled=false`, then minted a token over the
+network and sent a claim, a release and a delete. A failed claim refused
+the sign-out with "Couldn't sign out". Now that fallback runs only where
+push is allowed, and a stored binding is released as before.
+Unit-tested (`pushNotifications.test.ts`); no browser or phone has shown it.
+
+- [ ] **An account that never turned push on signs out at once.** On the
+      iPhone, on a fresh install, make an account, never turn on a
+      streak or review reminder (so iOS never asks about notifications),
+      and sign out, once online and once in Airplane Mode. Passing: Login
+      shows at once both times, with no "Couldn't sign out", and in
+      Proxyman or Charles (or Console, filtering on `FirebaseMessaging`)
+      no request goes to `fcmregistrations.googleapis.com` or
+      `fcmtoken.googleapis.com` during the sign-out. On the web build in a
+      fresh profile, where the site has never been asked about
+      notifications, sign in and sign out. Passing: no notification prompt
+      shows, and Login follows at once.
+- [ ] **Push still lets go of the device.** On an account with the streak
+      reminder on by push (iOS asked, Allow), sign out, sign in as a
+      second account that has push off, and wait for the first account's
+      evening streak push time. Passing: no push for the first account
+      reaches the phone.

@@ -17,6 +17,7 @@ import {
   type HeroWeek,
   type LastSetsOf,
 } from "@/lib/homeHero";
+import type { CoverPhoto } from "@/lib/planPhotos";
 import type { ComponentProps } from "react";
 
 const stagger = {
@@ -54,6 +55,8 @@ export default function StackedCTACards({
   runReadiness = null,
   lastSetsOf,
   week = null,
+  liftCoverPhoto = null,
+  runCoverPhoto = null,
 }: {
   /** Today's session, as `todaySession` decided it. */
   session: TodaySession;
@@ -77,6 +80,10 @@ export default function StackedCTACards({
   /** On a day with no session, the week the hero leads with
    *  (`heroWeek`): a rest day's, or a free run's. Null on any other day. */
   week?: HeroWeek | null;
+  /** Editorial session cover photo for a primary lift hero. */
+  liftCoverPhoto?: CoverPhoto | null;
+  /** Editorial session cover photo for a primary run hero. */
+  runCoverPhoto?: CoverPhoto | null;
 }) {
   const { lift, run, rest } = session;
   // On a day with both, the run leads when running is the person's aim,
@@ -100,6 +107,7 @@ export default function StackedCTACards({
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
         week={runLeads ? week : null}
+        coverPhoto={runLeads ? runCoverPhoto : null}
       />
     </m.div>
   );
@@ -120,6 +128,7 @@ export default function StackedCTACards({
         variant={runLeads ? "compact" : "hero"}
         readiness={runLeads ? null : liftReadiness}
         lastSetsOf={lastSetsOf}
+        coverPhoto={runLeads ? null : liftCoverPhoto}
       />
     </m.div>
   ) : lift ? (
@@ -201,6 +210,7 @@ export default function StackedCTACards({
               inProgress={rest.inProgress}
               unit={liftUnit}
               lastSetsOf={lastSetsOf}
+              coverPhoto={liftCoverPhoto}
             />
           ) : rest.kind === "free-run" ? (
             <RunCTACard

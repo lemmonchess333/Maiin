@@ -29,6 +29,7 @@ import {
   liftWeekDayNames,
 } from "@/lib/liftDayLabel";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
+import { resolveLiftCoverPhoto } from "@/lib/planPhotos";
 import LiftPurpose from "@/components/program/LiftPurpose";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
 import {
@@ -637,6 +638,11 @@ export default function LiftSessionView({
                     editable exercise list stays its own body below. */}
               <SessionCommandCard
                 sport="lift"
+                coverPhoto={resolveLiftCoverPhoto(
+                  programState?.trainingBlock?.focus ??
+                    programState?.primaryGoal ??
+                    profile?.primaryGoal
+                )}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -876,7 +882,7 @@ export default function LiftSessionView({
                           >
                             <div
                               data-swipe-card="true"
-                              className="p-3 rounded-xl bg-card dark:card-shadow"
+                              className="p-3 rounded-xl bg-card surface-flat"
                             >
                               <ExerciseRowSummary
                                 exercise={ex}
@@ -1019,7 +1025,7 @@ export default function LiftSessionView({
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm dark:card-shadow"
+                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
                   >
                     <Plus className="size-4" /> Add exercise
                   </button>
@@ -1094,7 +1100,7 @@ export default function LiftSessionView({
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 dark:card-shadow dark:border-transparent">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
                       ? "Your recorded sets and actual totals are ready to view."

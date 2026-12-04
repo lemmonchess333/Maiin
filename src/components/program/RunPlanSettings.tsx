@@ -39,6 +39,7 @@ import {
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
+import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 /**
  * RunPlanSettings — the focused, run-ONLY plan editor (Run-Split, 2026-07).
  *
@@ -557,6 +558,13 @@ export default function RunPlanSettings({
     [programState, lifts, profile]
   );
   const today = useLocalDateKey();
+  // Eng3 call 3 (L1): a goal with no race date chosen during a race's
+  // recovery starts the Monday after it, said under the goal.
+  const rollingStart = rollingStartLine(
+    rollingGoal,
+    programState?.runPlan,
+    today
+  );
 
   /* R5: a race plan set up or changed with no starting point starts from
      the person's own running: the runs recorded here in the last four
@@ -569,16 +577,19 @@ export default function RunPlanSettings({
   } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
-  const recentStart = useMemo(
+  const recentContext = useMemo(
     () =>
       recentLoading || recentFailed
         ? null
-        : baselineFromRecentRunning(
-            recentRunningContext(recentRuns, new Date()),
-            today,
-            startExperience
-          ),
-    [recentRuns, recentLoading, recentFailed, today, startExperience]
+        : recentRunningContext(recentRuns, new Date()),
+    [recentRuns, recentLoading, recentFailed]
+  );
+  const recentStart = useMemo(
+    () =>
+      recentContext
+        ? baselineFromRecentRunning(recentContext, today, startExperience)
+        : null,
+    [recentContext, today, startExperience]
   );
   /* The same runs, for the plan to climb from what was done and to size
      its long runs at this runner's pace. */
@@ -1281,7 +1292,6 @@ export default function RunPlanSettings({
             <SectionHeading size="compact">Running goal</SectionHeading>
             <PhotoChoiceCards<RunMode>
               ariaLabel="Running goal"
-              tall
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
                 name: raceEventName.trim(),
@@ -1342,6 +1352,11 @@ export default function RunPlanSettings({
                   setRollingGoal(next);
                 }}
               />
+              {/* Eng3 call 3 (L1): chosen during a race's recovery, the
+                  goal waits for it. */}
+              {rollingStart && (
+                <p className="text-sm text-muted-foreground">{rollingStart}</p>
+              )}
             </div>
           )}
 
@@ -1408,6 +1423,10 @@ export default function RunPlanSettings({
                  against, and reading the unit from anywhere else could
                  disagree with the one being edited. */
                   unit: resolveDistanceUnit(profile.preferredDistanceUnit),
+                  avgWeeklyKm:
+                    recentContext && recentContext.count > 0
+                      ? recentContext.averageWeeklyKm
+                      : null,
                 });
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (

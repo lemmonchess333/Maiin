@@ -169,6 +169,23 @@ describe("NotificationsSheet", () => {
     expect(navigateMock).toHaveBeenCalledWith("/league");
   });
 
+  it("a Circle handed on says it is yours now and opens Together, naming nobody", () => {
+    const { onOpenChange } = renderSheet([
+      item({
+        id: "circle_handed_on_c1",
+        type: "circle_handed_on",
+        fromUserId: "",
+        fromName: undefined,
+        message: undefined,
+      }),
+    ]);
+    fireEvent.click(
+      screen.getByText("Your circle’s owner left, so you look after it now")
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(navigateMock).toHaveBeenCalledWith("/social?tab=together");
+  });
+
   it("an accepted follow request names who said yes and opens their profile", () => {
     renderSheet([
       item({

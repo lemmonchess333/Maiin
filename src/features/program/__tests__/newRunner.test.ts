@@ -12,6 +12,7 @@ import {
 } from "../newRunner";
 import {
   generateRacePlanV2,
+  generateRollingPlan,
   scheduleRecoveryWeekV2,
   TAPER_WEEKS_BY_DISTANCE,
   type RacePlanV2Input,
@@ -275,14 +276,31 @@ describe("a new runner's runs after the run-walk weeks", () => {
 
   it("grow from the last session's 20 minutes, five minutes a week", () => {
     for (const [distance, weeks] of races) {
+      let longestKm = 0;
       plan(distance, weeks, until).weeks.forEach((week, i) => {
         if (i < NEW_RUNNER_WEEKS) return;
         const most = 20 + 5 * (i - NEW_RUNNER_WEEKS + 1);
-        for (const run of week.filter((r) => r.type !== "race"))
-          expect(
-            minutes(run),
-            `${distance} in ${weeks} weeks, week ${i + 1}: ${run.templateId}`
-          ).toBeLessThanOrEqual(most);
+        for (const run of week.filter((r) => r.type !== "race")) {
+          const at = `${distance} in ${weeks} weeks, week ${i + 1}: ${run.templateId}`;
+          // Past the window, 40 minutes in one go, the long run is the
+          // plan's own, climbing a rung (2 km) at a time.
+          if (run.type === "long" && most > 40) {
+            const km =
+              RUN_TEMPLATES.find((t) => t.id === run.templateId)!.config
+                .targetDistanceKm ?? 0;
+            if (longestKm > 0)
+              expect(km, at).toBeLessThanOrEqual(longestKm + 2);
+            longestKm = Math.max(longestKm, km);
+            continue;
+          }
+          expect(minutes(run), at).toBeLessThanOrEqual(most);
+          if (run.type === "long")
+            longestKm = Math.max(
+              longestKm,
+              RUN_TEMPLATES.find((t) => t.id === run.templateId)!.config
+                .targetDistanceKm ?? 0
+            );
+        }
       });
     }
   });
@@ -301,8 +319,10 @@ describe("a new runner's runs after the run-walk weeks", () => {
       "easy_40",
       "tempo_20",
     ]);
+    // At the 6:00 /km of the runs read, the shortest long run, 6 km, takes
+    // 36 minutes: past the week's 35, so an easy run in its place.
     expect(fresh.weeks[8].map((r) => r.templateId)).toEqual([
-      "long_6k",
+      "easy_30",
       "easy_30",
       "tempo_20",
     ]);
@@ -476,6 +496,145 @@ describe("a new runner's runs after the run-walk weeks", () => {
       "easy_50",
       "time_trial_5k",
     ]);
+  });
+});
+
+/* The new-runner cap is time on feet, read at the runner's own pace, and
+   it holds only the window: the run-walk weeks and the build to 40 minutes
+   in one go. A slow new runner's marathon had its long run held to the
+   window's five minutes a week for the whole block, so it peaked at 8 km
+   (62 minutes at 7:50 /km); read at the template's minutes instead, a
+   runner at 8:00 /km with no confirmed pace was given a 48-minute 6 km in a
+   week capped at 40. Past the window the long run climbs the block's own
+   ladder a rung a week from where the window left it. */
+describe("a slow new runner's marathon long run", () => {
+  const start = "2026-09-07";
+  const until = newRunnerUntil("new", start)!;
+  const SLOW = 480; // 8:00 /km
+  /** Runs read before the plan, all at 8:00 /km and none of 40 minutes. */
+  const slowRuns = {
+    recentRuns: [1, 3, 5, 8, 10, 12].map((daysBefore) => ({
+      date: localDateString(addLocalDays(parseLocalDate(start), -daysBefore)),
+      duration: 25 * 60,
+      distance: ((25 * 60) / SLOW) * 1000,
+    })),
+    recentRunsAsOf: start,
+  };
+  const plan = (more: Partial<RacePlanV2Input>) =>
+    generateRacePlanV2({
+      recentLayoff: "none",
+      weekSchedule: generateSchedule(0, 3),
+      weeklyRunDays: 3,
+      raceGoal: {
+        distance: "marathon",
+        targetDate: localDateString(
+          addLocalDays(parseLocalDate(start), 20 * 7 - 1)
+        ),
+      },
+      currentDate: start,
+      weekStart: start,
+      newRunnerUntil: until,
+      ...more,
+    });
+  const templateOf = (run: ScheduledRunDay) =>
+    RUN_TEMPLATES.find((t) => t.id === run.templateId)!;
+  const atPace = (run: ScheduledRunDay) =>
+    plannedRunMinutes(templateOf(run), SLOW);
+  const longKm = (run: ScheduledRunDay | undefined) =>
+    run?.type === "long" ? (templateOf(run).config.targetDistanceKm ?? 0) : 0;
+  const firstTaper = 20 - 1 - TAPER_WEEKS_BY_DISTANCE.marathon;
+
+  for (const [reads, more] of [
+    ["the runs' pace, unconfirmed", slowRuns],
+    ["a confirmed easy pace", { easyPaceSPerKm: SLOW }],
+  ] as const) {
+    it(`holds every run to the window's minutes at ${reads}`, () => {
+      plan(more).weeks.forEach((week, i) => {
+        const most = newRunnerBuildMinutes(week[0]?.weekKey ?? "", until);
+        if (most === null || most > 40) return;
+        for (const run of week.filter((r) => r.type !== "race"))
+          expect(
+            atPace(run),
+            `week ${i + 1}: ${run.templateId}`
+          ).toBeLessThanOrEqual(most);
+      });
+    });
+
+    it(`grows the long run past the window a rung a week at ${reads}`, () => {
+      const weeks = plan(more).weeks.slice(0, firstTaper);
+      let longest = 0;
+      weeks.forEach((week, i) => {
+        const km = longKm(week.find((r) => r.type === "long"));
+        // Never more than a rung (2 km) past the longest before it.
+        if (longest > 0)
+          expect(km, `week ${i + 1}`).toBeLessThanOrEqual(longest + 2);
+        longest = Math.max(longest, km);
+      });
+      // The window's last week holds 40 minutes, 5 km at 8:00 /km. The
+      // build's own ladder takes the long run well past it: the window's
+      // five minutes a week held it to 8 km, 64 minutes, for good.
+      expect(longest).toBeGreaterThanOrEqual(12);
+    });
+  }
+
+  /** Every long run held to the window's minutes inside it, and past it a
+   *  rung (2 km) at most over the longest before it. */
+  const climbsFromTheWindow = (weeks: ScheduledRunDay[][], label: string) => {
+    let longest = 0;
+    weeks.forEach((week, i) => {
+      const most = newRunnerBuildMinutes(week[0]?.weekKey ?? "", until);
+      for (const run of week.filter((r) => r.type === "long")) {
+        if (most !== null && most <= 40)
+          expect(atPace(run), `${label} week ${i + 1}`).toBeLessThanOrEqual(
+            most
+          );
+        const km = longKm(run);
+        if (longest > 0)
+          expect(km, `${label} week ${i + 1}`).toBeLessThanOrEqual(longest + 2);
+        longest = Math.max(longest, km);
+      }
+    });
+    return longest;
+  };
+
+  it("climbs from the window in a marathon far enough off for a rolling base", () => {
+    // 33 weeks: the window falls in the rolling base before the 20-week
+    // block, whose first week opened on the plan's base long run.
+    const far = generateRacePlanV2({
+      recentLayoff: "none",
+      weekSchedule: generateSchedule(0, 3),
+      weeklyRunDays: 3,
+      raceGoal: {
+        distance: "marathon",
+        targetDate: localDateString(
+          addLocalDays(parseLocalDate(start), 33 * 7 - 1)
+        ),
+      },
+      currentDate: start,
+      weekStart: start,
+      newRunnerUntil: until,
+      easyPaceSPerKm: SLOW,
+    });
+    expect(climbsFromTheWindow(far.weeks.slice(0, -4), "33 weeks")).toBe(22);
+  });
+
+  it("climbs from the window in a plan with no race date", () => {
+    for (const goal of ["build_5k", "build_10k", "keep_fit"] as const)
+      climbsFromTheWindow(
+        generateRollingPlan({
+          goal,
+          weekSchedule: generateSchedule(0, 3),
+          weeklyRunDays: 3,
+          currentDate: start,
+          weekStart: start,
+          planWeek: 0,
+          recentLayoff: "none",
+          easyPaceSPerKm: SLOW,
+          newRunnerUntil: until,
+          weeks: 24,
+        }),
+        goal
+      );
   });
 });
 

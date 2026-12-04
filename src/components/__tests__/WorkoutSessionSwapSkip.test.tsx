@@ -87,6 +87,9 @@ vi.mock("@/components/program/ExercisePicker", () => ({
   ),
 }));
 import WorkoutSession from "../WorkoutSession";
+import { LiftUnitContext } from "@/hooks/useLiftUnit";
+import type { LiftUnit } from "@/lib/liftLoad";
+import { lbToKg } from "@/lib/weightUnits";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -113,36 +116,38 @@ const lift = (over: Partial<ProgramExercise>) =>
 
 /** The session, its bench planned at `benchKg`: where a plan that follows
  *  what was lifted stands after last time's sets. */
-function openSession(benchKg = 15) {
+function openSession(benchKg = 15, unit: LiftUnit = "kg") {
   const complete = vi.fn<CompleteDay>(async () => receipt());
   render(
-    <WorkoutSession
-      day={{
-        dayName: "Push",
-        dayType: "upper",
-        completed: false,
-        exercises: [
-          lift({
-            exerciseId: "bench-press",
-            name: "Bench Press",
-            instanceId: "bench-1",
-            weight: benchKg,
-          }),
-          lift({
-            exerciseId: "cable-fly",
-            name: "Cable Fly",
-            instanceId: "fly-1",
-          }),
-        ],
-      }}
-      planLifts={[
-        { exerciseId: "bench-press", instanceId: "bench-1" },
-        { exerciseId: "bench-press", instanceId: "bench-light" },
-      ]}
-      dayIndex={0}
-      onCompleteDay={complete}
-      onClose={vi.fn()}
-    />
+    <LiftUnitContext value={unit}>
+      <WorkoutSession
+        day={{
+          dayName: "Push",
+          dayType: "upper",
+          completed: false,
+          exercises: [
+            lift({
+              exerciseId: "bench-press",
+              name: "Bench Press",
+              instanceId: "bench-1",
+              weight: benchKg,
+            }),
+            lift({
+              exerciseId: "cable-fly",
+              name: "Cable Fly",
+              instanceId: "fly-1",
+            }),
+          ],
+        }}
+        planLifts={[
+          { exerciseId: "bench-press", instanceId: "bench-1" },
+          { exerciseId: "bench-press", instanceId: "bench-light" },
+        ]}
+        dayIndex={0}
+        onCompleteDay={complete}
+        onClose={vi.fn()}
+      />
+    </LiftUnitContext>
   );
   return complete;
 }
@@ -398,6 +403,90 @@ describe("Swap for today", () => {
     // Back on the planned lift, its rows still start from last time.
     expect(screen.getByLabelText("Set 2 weight")).toHaveValue(35);
     expect(readsAt("users/read-once/workouts")).toHaveLength(before);
+  });
+
+  /* Engine audit, 30 November 2026, S13: a swapped-in lift was given the
+     ramp of a day's first lift for its muscle, wherever it stood. */
+  describe("warms up as the session's place for it does", () => {
+    function openWithDumbbellHistory() {
+      h.user = { uid: "warm-user" };
+      seedFirestore({
+        "users/warm-user/workouts/last": {
+          completionId: "last",
+          date: "2026-09-01",
+          createdAt: { seconds: 1, nanoseconds: 0 },
+          exercises: [
+            {
+              exerciseId: "db-bench",
+              exerciseName: "Dumbbell Bench Press",
+              sets: [
+                { weightKg: 30, reps: 8 },
+                { weightKg: 30, reps: 8 },
+              ],
+            },
+          ],
+        },
+      });
+      openSession(60);
+    }
+    const setLine = () =>
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && /^(Warm-up|Set) \d/.test(el.textContent ?? "")
+      ).textContent;
+    async function swap(name: string) {
+      await vi.waitFor(() =>
+        expect(readsAt("users/warm-user/workouts").length).toBeGreaterThan(0)
+      );
+      await menu(name);
+      fireEvent.click(screen.getByRole("button", { name: /^Swap for today/ }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Pick Dumbbell Bench Press" })
+      );
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(heading()).toBe("Dumbbell Bench Press");
+    }
+
+    it("in the day's first place for the chest, with a ramp", async () => {
+      openWithDumbbellHistory();
+      await swap("Bench Press");
+      expect(setLine()).toMatch(/^Warm-up 1 of/);
+    });
+
+    it("after the chest is warm, straight onto its working sets", async () => {
+      openWithDumbbellHistory();
+      fireEvent.click(screen.getByRole("button", { name: "Cable Fly" }));
+      await swap("Cable Fly");
+      expect(setLine()).toMatch(/^Set 1 of 2/);
+    });
+  });
+
+  /* Audit H18: the swapped-in lift's weight, moved to the slot's reps,
+     lands on the lifter's own kit. An lb lifter with no body weight on
+     their profile had it on kg steps: 40 lb x 5 for 8 reps came in at
+     17.5 kg, 38.6 lb, a dumbbell no rack has. */
+  it("lands an lb lifter's swapped-in dumbbells on their rack", async () => {
+    h.user = { uid: "lb-user" };
+    seedFirestore({
+      "users/lb-user/workouts/last": {
+        completionId: "last",
+        date: "2026-09-01",
+        createdAt: { seconds: 1, nanoseconds: 0 },
+        exercises: [
+          {
+            exerciseId: "db-bench",
+            exerciseName: "Dumbbell Bench Press",
+            sets: [1, 2, 3].map(() => ({ weightKg: lbToKg(40), reps: 5 })),
+          },
+        ],
+      },
+    });
+    openSession(lbToKg(135), "lbs");
+    await vi.waitFor(() =>
+      expect(readsAt("users/lb-user/workouts").length).toBeGreaterThan(0)
+    );
+    await swapBench();
+    expect(screen.getByLabelText("Set 1 weight")).toHaveValue(35);
   });
 
   it("is offered only before a set of the exercise is done", async () => {

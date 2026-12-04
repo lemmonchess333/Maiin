@@ -13,6 +13,15 @@
  * has one, otherwise its single pace. `resolvePaceVerdict` decides the tone
  * and the words.
  *
+ * That fitness is the prescriptive tier (`prescriptivePaceTableFromFitness`),
+ * the one the plan set the session's paces from: a benchmark the app
+ * derived and the runner has not accepted (RUN-EV-08) set none, so the
+ * plan gave the session its effort words (Run20 (1): no pace target and
+ * no pace verdict until a pace exists). A run is judged only against what
+ * it was asked to run, so such a run gets no verdict, as a run with no
+ * benchmark gets none: a measurement nobody accepted never makes a run
+ * slow, and never feeds the "Take this week easier?" nudge.
+ *
  * A tempo is judged by its work segments, the tempo blocks, when the run
  * recorded them (`workPortion`): the whole run's average carries the
  * warm-up and cool-down, so a tempo held at its pace read slow, and the
@@ -47,7 +56,7 @@
 import type { DistanceUnit } from "./distanceUnits";
 import { resolvePaceVerdict, type PaceVerdict } from "./paceVerdict";
 import {
-  paceTableFromFitness,
+  prescriptivePaceTableFromFitness,
   raceDistanceKeyFromKm,
   resolveSessionPaces,
 } from "./runPaces";
@@ -97,7 +106,8 @@ export function plannedRunVerdict(args: {
   pinnedPaceSeconds?: number | null;
   /** Metres. */
   distance: number;
-  runFitness: Parameters<typeof paceTableFromFitness>[0];
+  /** The runner's fitness: judged by its prescriptive tier only. */
+  runFitness: Parameters<typeof prescriptivePaceTableFromFitness>[0];
   unit: DistanceUnit;
   /** The run started on a hot day (`RunConfig.hotDay`): never slow. */
   hotDay?: boolean;
@@ -126,7 +136,9 @@ export function plannedRunVerdict(args: {
   const heat = args.heatAdjustment ?? null;
   if (heat?.effortOnly)
     return { tone: "heat", line: HEAT_FEEL_VERDICT_LINE, speaks: false };
-  const fitnessTable = paceTableFromFitness(args.runFitness ?? null);
+  const fitnessTable = prescriptivePaceTableFromFitness(
+    args.runFitness ?? null
+  );
   const table = heat ? heatEasedPaceTable(fitnessTable, heat) : fitnessTable;
   if (!table) return null;
   const paces = resolveSessionPaces(tmpl.type, table, {

@@ -39,6 +39,7 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
+import { EQUIPMENT_PHOTOS } from "@/lib/planPhotos";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -1797,19 +1798,17 @@ describe("choices with drawings", () => {
     ).toHaveAccessibleDescription("Lifts only. Add runs any time");
   });
 
-  it("draws the kit each setup means, and experience as a level", () => {
+  it("draws each equipment setup as a photograph card, and experience as a level", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(artOf(/Full gym/).img).toMatch(/chest-press-machine\.webp$/);
-    // The approved incline press still pictures dumbbells and a bench
-    // while the flat bench illustration is withheld.
-    expect(artOf(/Home gym/).img).toMatch(/incline-db-press\.webp$/);
-    expect(artOf(/Minimal/).img).toMatch(/goblet-squat\.webp$/);
-    expect(artOf(/No equipment/).img).toMatch(/bodyweight-squat\.webp$/);
+    expect(artOf(/Full gym/).img).toBe(EQUIPMENT_PHOTOS.full_gym);
+    expect(artOf(/Home gym/).img).toBe(EQUIPMENT_PHOTOS.home_gym);
+    expect(artOf(/Minimal/).img).toBe(EQUIPMENT_PHOTOS.minimal);
+    expect(artOf(/No equipment/).img).toBe(EQUIPMENT_PHOTOS.no_equipment);
     for (const [name, solid] of [
       [/New to lifting/, 1],
       [/Some experience/, 2],
@@ -2867,5 +2866,89 @@ describe("the plan revealed at setup's end", () => {
     open();
     expect(screen.queryByRole("region", { name: "Your lifting" })).toBeNull();
     expect(screen.queryByText(/^Your recent /)).toBeNull();
+  });
+
+  it("hides usual-days selection on freeform running-only and ignores stale trainingDays in buildOnboardingPlan", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 3,
+      daysPerWeek: 0,
+      trainingActivity: "running",
+      primaryGoal: "running",
+      runFrequency: "regular",
+      runMode: "freeform",
+      runConfirmed: true,
+      trainingDays: [1],
+    });
+    open();
+    expect(screen.queryByText(USUAL_DAYS_COPY.title)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+
+    const built = planning.buildOnboardingPlan(
+      {
+        ...draft,
+        daysPerWeek: 0,
+        runFrequency: "regular",
+        runMode: "freeform",
+        weeklyRunDays: 3,
+        trainingDays: [1],
+      },
+      "recomp",
+      localDateString(new Date())
+    );
+    expect(built.profileUpdates.weeklyRunDaysTarget).toBe(0);
+  });
+
+  it("walks through newly required lifting steps when switching from Running to Both at Review", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 7,
+      daysPerWeek: 0,
+      trainingActivity: "running",
+      activityConfirmed: true,
+      primaryGoal: "running",
+      goalConfirmed: true,
+      equipmentConfirmed: false,
+      experienceConfirmed: false,
+      injuries: [],
+    });
+    open();
+    fireEvent.click(screen.getByText("Your answers"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit training" }));
+
+    fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Training goal (step 0) because goal came from Running
+    expect(
+      screen.getByRole("radiogroup", { name: "Training goal" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Lift sessions per week (step 1) so 4 lift days isn't assumed unread
+    const liftDaysGroup = screen.getByRole("radiogroup", {
+      name: "Lift sessions per week",
+    });
+    expect(liftDaysGroup).toBeInTheDocument();
+    fireEvent.click(within(liftDaysGroup).getByRole("radio", { name: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Setup (step 2)
+    const fullGym = screen.getByRole("button", { name: /^Full gym/ });
+    expect(fullGym).toBeInTheDocument();
+    fireEvent.click(fullGym);
+    fireEvent.click(screen.getByRole("button", { name: /^New to lifting/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Skips already-answered Running (step 3) and health consent, stops at Limitations (step 4)
+    expect(screen.getByText(EXERCISE_WARNING)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(`^${SETUP.noInjuries}`) })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
+
+    // Lands back on Review with Start my plan enabled
+    expect(screen.getByRole("button", { name: "Start my plan" })).toBeEnabled();
   });
 });

@@ -12,6 +12,7 @@
  * (`swappedFrom`), and lifting a limitation never undoes it.
  */
 import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
+import type { LiftUnit } from "@/lib/liftLoad";
 import { normalizeExercise, type ProgramExercise } from "./programTypes";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
@@ -47,25 +48,36 @@ export function swappedForToday(
      *  30 November 2026, S2). */
     lastSets?: readonly { weight: number; reps: number }[];
     loadContext?: StartingLoadContext;
+    /** The lifter's kit (Lift18), whose steps the weight lands on. The
+     *  load context carries it only with a body weight known, so an lb
+     *  lifter with none came back on kg steps (audit H18). */
+    unit?: LiftUnit;
+    /** The plan's small plates (`settings.smallPlates`). */
+    smallPlates?: boolean;
   } = {}
 ): ProgramExercise {
   const repUnit = repUnitForExerciseId(replacementId);
+  const unit = from.unit ?? from.loadContext?.unit ?? "kg";
   const unitChanged =
     (planned.repUnit === "seconds") !== (repUnit === "seconds");
   const reps = unitChanged ? (repUnit === "seconds" ? 30 : 10) : planned.reps;
   const seeded = weightAfterExerciseSwap(
     planned,
     replacementId,
-    from.loadContext
+    from.loadContext,
+    unit
   );
   // At the slot's reps, from the fewest reps done at the weight followed,
-  // as `lastLoadFor` reads it; never more load. Not for a bodyweight lift
-  // or a hold, whose last weight stands as it was.
+  // as `lastLoadFor` reads it; never more load; on the new lift's own kit
+  // and never under the bar, as every other load moved to new reps is
+  // (audit H18). A hold's slot takes reps from a lift in reps, so its last
+  // weight is moved from its own last reps to those: kept as it was, a
+  // deadlift last done 140 kg x 5 came in at 140 kg x 10. Not for a
+  // bodyweight lift or a hold, whose last weight stands as it was.
   const followed = from.lastSets?.length ? followedWeight(from.lastSets) : null;
   const moved =
     followed !== null &&
     followed > 0 &&
-    !unitChanged &&
     repUnit !== "seconds" &&
     !isBodyweightExerciseId(replacementId)
       ? scaleLoadForReps(
@@ -75,8 +87,9 @@ export function swappedForToday(
               .lastSets!.filter((set) => sameWeight(set.weight, followed))
               .map((set) => set.reps)
           ),
-          planned.baseReps ?? reps,
-          from.loadContext?.unit ?? "kg"
+          unitChanged ? reps : (planned.baseReps ?? reps),
+          unit,
+          { exerciseId: replacementId, smallPlates: from.smallPlates }
         )
       : null;
   return normalizeExercise({

@@ -835,7 +835,7 @@ describe("a rebuild the person asks for waits for the layoff read", () => {
       expect(strides(week)).toBe(0);
     }));
 
-  it("Start next week: a returner's next week is a re-entry week", () =>
+  it("Start next week: waits for the read, and leaves the runs where they are", () =>
     onMonday(async () => {
       // Every lift session done, so the week can be advanced.
       const allDone = (doc: Record<string, unknown>) => ({
@@ -845,13 +845,25 @@ describe("a rebuild the person asks for waits for the layoff read", () => {
           completed: true,
         })),
       });
-      const week = await weekAfter(
-        70,
-        (hook) => hook.result.current.advanceToNextWeek(),
-        allDone
+      const hook = await midBlockWithTheReadHeld(70, allDone);
+      const before = readDoc(PROGRAM) as {
+        runDays?: unknown[];
+        weekNumber?: number;
+      };
+      expect(before.runDays?.length).toBeGreaterThan(0);
+      const tapped = await tapWhileHeld(() =>
+        hook.result.current.advanceToNextWeek()
       );
-      expect(week.length).toBeGreaterThan(0);
-      expect(hardCount(week)).toBe(0);
-      expect(longestKm(week)).toBeLessThanOrEqual(14);
+      // The lifts read next week's runs (where the race block lands, which
+      // days hold quality runs), so the tap waits for the read as the
+      // rollover does; the runs themselves move on Monday (H21).
+      expect(tapped.early).toEqual({ settled: false, writes: 0 });
+      expect(tapped.writes).toBeGreaterThan(0);
+      const after = readDoc(PROGRAM) as typeof before & {
+        runPlan?: { currentWeek?: number };
+      };
+      expect(after.weekNumber).toBe((before.weekNumber ?? 0) + 1);
+      expect(after.runDays).toEqual(before.runDays);
+      expect(after.runPlan?.currentWeek).toBe(9);
     }));
 });

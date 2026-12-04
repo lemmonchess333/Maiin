@@ -21,7 +21,7 @@ import HeatPanel, {
  * an effect would be silent. "Customize" swaps to the full modal for the rare
  * case that needs it. See scratchpad spec `spec-run-fast-launch.md` §4.
  */
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, HelpCircle, Play } from "lucide-react";
 import RunTemplateIcon from "./RunTemplateIcon";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
@@ -168,13 +168,20 @@ export default function RunLaunchCard({
           icon={<ArrowLeft className="size-5" />}
           onClick={onBack}
         />
-        {gpsSignal && <div className="ml-auto">{gpsSignal}</div>}
+        {(gpsSignal || onHelp) && (
+          <div className="ml-auto flex items-center gap-1">
+            {gpsSignal}
+            {onHelp && (
+              <IconButton
+                aria-label="How runs work"
+                variant="ghost"
+                icon={<HelpCircle className="size-5" />}
+                onClick={onHelp}
+              />
+            )}
+          </div>
+        )}
       </header>
-      {onHelp && (
-        <Button variant="ghost" onClick={onHelp}>
-          How runs work
-        </Button>
-      )}
 
       <div className="flex-1 flex flex-col justify-center gap-4 min-h-0 overflow-y-auto">
         <div className="rounded-2xl bg-running/8 p-5">
@@ -195,7 +202,7 @@ export default function RunLaunchCard({
                 </h1>
                 {distanceKm != null && (
                   <span className="text-xl font-bold font-mono tabular-nums text-running">
-                    {distanceKm} km
+                    {compactDistance(distanceKm)}
                   </span>
                 )}
                 {distanceKm == null && timeMin != null && (

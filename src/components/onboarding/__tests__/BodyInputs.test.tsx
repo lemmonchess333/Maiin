@@ -213,6 +213,21 @@ describe("unit correction recovery", () => {
     }
   );
 
+  it("accepts whole stone and whole feet when the pounds and inches boxes stay blank", () => {
+    const { valid, answeredSpy, changed } = setup(false);
+    fireEvent.click(screen.getByRole("radio", { name: "st" }));
+    fireEvent.click(screen.getByRole("radio", { name: "ft / in" }));
+    fireEvent.change(screen.getByLabelText("Weight (st)"), {
+      target: { value: "12" },
+    });
+    fireEvent.change(screen.getByLabelText("Height (ft)"), {
+      target: { value: "6" },
+    });
+    expect(changed).toHaveBeenLastCalledWith(lbToKg(12 * 14));
+    expect(answeredSpy).toHaveBeenLastCalledWith(true);
+    expect(valid).toHaveBeenLastCalledWith(true);
+  });
+
   it("associates compound measurement errors with both fields", () => {
     setup();
     fireEvent.click(screen.getByRole("radio", { name: "st" }));

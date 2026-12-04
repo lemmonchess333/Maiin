@@ -81,6 +81,43 @@ export function completionLandsOn(
 }
 
 /**
+ * Whether a session kept on this phone (`kept`, the plan place its draft
+ * was saved with) has had its week rolled on from under it untrained: the
+ * place Train gives the day now (`current`) is the same week number, block
+ * and day, a calendar week later.
+ *
+ * A session lands on the plan week it is finished in. A week the rollover
+ * moved on from untrained keeps its number, block and days, so a lift kept
+ * on Sunday is still that day's on Monday and is offered back. Finished
+ * against Sunday's calendar week, which has gone, it saved but ticked no
+ * day and stepped no weight (audit H14), resumed or started afresh. Opened
+ * again, it takes the plan's week as it now is: still the workout it began
+ * as, dated by its start (Lift3). Anything else changed (the week's number,
+ * the block, the day) means the plan was rebuilt under the session, and
+ * the kept place stands, as `completionLandsOn` then refuses it.
+ *
+ * Only for a session still under way: a finish waiting on the server keeps
+ * the week it was finished in (C9).
+ */
+export function weekRolledOnSinceKept(
+  kept: ProgrammeCompletionContext | undefined,
+  current: ProgrammeCompletionContext | undefined
+): boolean {
+  return (
+    !!kept &&
+    !!current &&
+    kept.liftWeekKey !== undefined &&
+    current.liftWeekKey !== undefined &&
+    // "YYYY-MM-DD" compares in date order.
+    kept.liftWeekKey < current.liftWeekKey &&
+    kept.weekNumber === current.weekNumber &&
+    kept.dayIndex === current.dayIndex &&
+    kept.dayIdentity === current.dayIdentity &&
+    kept.trainingBlockId === current.trainingBlockId
+  );
+}
+
+/**
  * Where a saved session's progression still stands in the plan: the plan's
  * policy, week, block and day are the ones it was saved against, the day is
  * still the one it marked done, and `eligible` holds the lifts it stepped

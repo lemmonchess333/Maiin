@@ -6,7 +6,12 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { THEME } from "@/lib/theme";
 import { Button } from "@/components/ui/Button";
-import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
+import {
+  distanceIn,
+  distanceUnitLabel,
+  shortDistanceIn,
+  shortDistanceUnitLabel,
+} from "@/lib/distanceUnits";
 
 /**
  * The in-run step shell (Runna teardown #3), STRUCT-SESS-02 edition:
@@ -181,18 +186,41 @@ export default function IntervalStepShell({
             className={`${manualDistance && isDistanceBased ? "text-lg" : "text-2xl"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
             {isDistanceBased ? (
-              <>
-                {manualDistance
-                  ? distanceIn(targetValue, unit).toFixed(2)
-                  : Math.max(
-                      0,
-                      Math.round(targetValue - state.phaseDistanceCovered)
-                    )}{" "}
-                {/* The unit is a word beside the figure: the text face. */}
-                <span className="font-sans text-sm font-medium">
-                  {manualDistance ? `${distanceUnitLabel(unit)} target` : "m"}
-                </span>
-              </>
+              (() => {
+                if (manualDistance) {
+                  return (
+                    <>
+                      {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                      <span className="font-sans text-sm font-medium">
+                        {`${distanceUnitLabel(unit)} target`}
+                      </span>
+                    </>
+                  );
+                }
+                const remainingMeters = Math.max(
+                  0,
+                  Math.round(targetValue - state.phaseDistanceCovered)
+                );
+                const useLargeUnit =
+                  unit === "mi"
+                    ? remainingMeters >= 400
+                    : remainingMeters >= 1000;
+                const valueText = useLargeUnit
+                  ? distanceIn(remainingMeters, unit).toFixed(2)
+                  : String(Math.round(shortDistanceIn(remainingMeters, unit)));
+                const unitText = useLargeUnit
+                  ? distanceUnitLabel(unit)
+                  : shortDistanceUnitLabel(unit);
+                return (
+                  <>
+                    {valueText}{" "}
+                    {/* The unit is a word beside the figure: the text face. */}
+                    <span className="font-sans text-sm font-medium">
+                      {unitText}
+                    </span>
+                  </>
+                );
+              })()
             ) : (
               countdownLabel(targetValue - state.phaseElapsed)
             )}

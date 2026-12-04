@@ -22,6 +22,12 @@ import {
   type WorkoutSet,
 } from "@/lib/savedWorkouts";
 import { runDocument, type FinishedRun } from "@/lib/runCompletion";
+import { isTimedExerciseId } from "@/features/program/repUnits";
+import {
+  CIRCUIT_FORMAT,
+  workoutCircuit,
+} from "@/features/circuit/savedCircuit";
+import { circuitBurn } from "@/features/circuit/circuitRules";
 
 export const MAX_ARCHIVE_JSON_BYTES = 25 * 1024 * 1024;
 const MAX_ITEMS_PER_DOMAIN = 2000;
@@ -149,9 +155,13 @@ function parseWorkouts(
     if (!item || typeof item !== "object") continue;
     const rec = item as Record<string, unknown>;
     const day = parseValidDayKey(rec.date);
-    if (!day || !Array.isArray(rec.exercises) || rec.exercises.length === 0) {
+    if (!day) continue;
+    const circuit = restoreCircuit(rec, day, bodyweightKg, explicitWeight);
+    if (circuit) {
+      out.push(circuit);
       continue;
     }
+    if (!Array.isArray(rec.exercises) || rec.exercises.length === 0) continue;
 
     const preliminary: WorkoutExercise[] = [];
     let totalSets = 0;
@@ -189,10 +199,19 @@ function parseWorkouts(
 
       if (sets.length === 0) continue;
       totalSets += sets.length;
+      // A hold's unit, or for a backup from before it was written, the
+      // catalogue's: its `reps` are seconds either way.
+      const repUnit =
+        exRec.repUnit === "seconds" || exRec.repUnit === "reps"
+          ? exRec.repUnit
+          : isTimedExerciseId(matched.exerciseId)
+            ? ("seconds" as const)
+            : undefined;
       preliminary.push({
         exerciseId: matched.exerciseId,
         exerciseName: matched.exerciseName,
         category: matched.category,
+        ...(repUnit ? { repUnit } : {}),
         sets,
         caloriesBurned: 0,
       });
@@ -243,6 +262,55 @@ function parseWorkouts(
   }
 
   return out;
+}
+
+/**
+ * A backed-up circuit, saved again as `completeCircuit` saves one (Circ1):
+ * `format: "circuit"`, the circuit whole under `circuit` and no exercises,
+ * so it moves no plan and makes no lifting best. Only a circuit
+ * `workoutCircuit` can read is restored; a backup from before the export
+ * kept it whole has too little to save, and is skipped.
+ */
+function restoreCircuit(
+  rec: Record<string, unknown>,
+  day: { date: string; noonMs: number },
+  bodyweightKg: number,
+  explicitWeight: boolean
+): RestoredWorkoutRecord | null {
+  const circuit = workoutCircuit({
+    format: CIRCUIT_FORMAT,
+    circuit: rec.circuit,
+  });
+  if (!circuit) return null;
+  const fingerprint = [
+    "circuit",
+    day.date,
+    circuit.circuitId,
+    circuit.level,
+    circuit.intervalsDone,
+    circuit.activeSeconds,
+  ].join("|");
+  return {
+    docId: `json-${fnv1a32(fingerprint)}`,
+    date: day.date,
+    data: {
+      date: day.date,
+      exercises: [],
+      totalCalories: circuitBurn({
+        activeSeconds: circuit.activeSeconds,
+        bodyweightKg,
+        effort: circuit.effort,
+      }),
+      burnContext: { bodyweightKg, inferred: !explicitWeight },
+      durationMinutes: Math.max(1, Math.round(circuit.activeSeconds / 60)),
+      totalVolume: 0,
+      notes: circuit.name,
+      source: "free",
+      format: CIRCUIT_FORMAT,
+      circuit,
+      createdAt: Timestamp.fromMillis(day.noonMs),
+    },
+  };
 }
 
 function parseRuns(

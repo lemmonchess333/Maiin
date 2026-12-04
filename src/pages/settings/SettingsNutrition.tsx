@@ -157,7 +157,7 @@ export default function SettingsNutrition() {
         <SettingsRow
           icon={Refrigerator}
           label="Your pantry"
-          description="Edit or remove the foods you’ve logged"
+          description="Custom foods, recipes, and foods you’ve logged"
           onClick={() => navigate("/settings/pantry")}
         />
       </SettingsGroup>
