@@ -16,6 +16,7 @@
 import {
   ArrowLeft,
   Footprints,
+  HelpCircle,
   PersonStanding,
   RotateCcw,
   Zap,
@@ -108,13 +109,20 @@ export default function RunTilePicker({
         <h1 className="ml-1 text-h1 leading-tight tracking-tight font-extrabold">
           Start a run
         </h1>
-        {gpsSignal && <div className="ml-auto">{gpsSignal}</div>}
+        {(gpsSignal || onHelp) && (
+          <div className="ml-auto flex items-center gap-1">
+            {gpsSignal}
+            {onHelp && (
+              <IconButton
+                aria-label="How runs work"
+                variant="ghost"
+                icon={<HelpCircle className="size-5" />}
+                onClick={onHelp}
+              />
+            )}
+          </div>
+        )}
       </header>
-      {onHelp && (
-        <Button variant="ghost" onClick={onHelp}>
-          How runs work
-        </Button>
-      )}
 
       {/* From the top, under the heading: centred, the tiles left a blank
           third of the screen above them on a tall phone. */}

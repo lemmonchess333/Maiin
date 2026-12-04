@@ -978,7 +978,7 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       screen
         .getByRole("button", { name: "Start run" })
         .closest("section")!
-        .querySelector("img")
+        .querySelector('img[src*="/form-art/"]')
         ?.getAttribute("src");
     const props = commonProps();
     renderWith(
@@ -2496,9 +2496,10 @@ describe("ProgrammeRunSection — the selector is a CALENDAR week", () => {
     expect(
       screen.getByRole("region", { name: /^Up next · Sat\s12\sSep: Easy 30$/ })
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "View run" })
-    ).toBeInTheDocument();
+    const viewBtn = screen.getByRole("button", { name: "View run" });
+    expect(viewBtn).toBeInTheDocument();
+    expect(viewBtn.querySelector("svg.lucide-eye")).not.toBeNull();
+    expect(viewBtn.querySelector("svg.lucide-play")).toBeNull();
   });
 
   it("falls back to today when ?rday points outside the week", () => {

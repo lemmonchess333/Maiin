@@ -257,7 +257,7 @@ export default function Layout() {
            the status-bar zone on scroll. Stays BELOW sheets/drawers (z-50),
            which must cover the full screen including the safe area. */
         className="fixed top-0 left-0 right-0 z-40 ds-safe-top-occluder"
-        style={{ height: "var(--safe-top)" }}
+        style={{ height: "calc(var(--safe-top) + 12px)" }}
       />
       {/* Sprint 5: removed the React-rendered skip link from this
           component. The canonical skip link lives in index.html (line
