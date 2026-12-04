@@ -3233,7 +3233,7 @@ export default function WorkoutSession({
                             >
                               <span className="inline-flex items-center gap-1.5">
                                 <Check
-                                  className="size-3.5 text-success"
+                                  className="size-3.5 text-lifting-strong"
                                   aria-hidden="true"
                                 />
                                 <span>

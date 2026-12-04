@@ -880,7 +880,10 @@ export default function SessionCompleteScreen({
               className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
             >
               {status === "Saved" && (
-                <Check className="size-3.5 text-success" aria-hidden="true" />
+                <Check
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
               )}
               <span>{status}</span>
             </p>
