@@ -220,10 +220,22 @@ async function removeActivityFromFeeds({ firestore, activityId }) {
       await batch.commit();
       removed += copies.length;
     }
-    if (page.docs.length < REMOVE_PAGE_SIZE) return { removed };
+    if (page.docs.length < REMOVE_PAGE_SIZE) break;
     // Paged by path, so a page of non-copies cannot be read again forever.
     cursor = page.docs[page.docs.length - 1].ref;
   }
+  // Clean up orphaned kudos and comments subcollections left behind by
+  // deleting the parent activity document.
+  if (
+    typeof firestore.recursiveDelete === "function" &&
+    typeof firestore.doc === "function"
+  ) {
+    await Promise.all([
+      firestore.recursiveDelete(firestore.doc(`kudos/${activityId}`)),
+      firestore.recursiveDelete(firestore.doc(`comments/${activityId}`)),
+    ]);
+  }
+  return { removed };
 }
 
 const VALID_NOTIFICATION_TYPES = [

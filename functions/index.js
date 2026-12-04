@@ -7752,13 +7752,6 @@ exports.onActivityDeleted = functions
           activityId,
           cards,
         });
-      // Clean up orphaned kudos and comments subcollections left behind by
-      // deleting the parent activity document.
-      const fs = admin.firestore();
-      await Promise.all([
-        fs.recursiveDelete(fs.doc(`kudos/${activityId}`)),
-        fs.recursiveDelete(fs.doc(`comments/${activityId}`)),
-      ]);
     } catch (err) {
       functions.logger.error("onActivityDeleted.error", {
         activityId,
