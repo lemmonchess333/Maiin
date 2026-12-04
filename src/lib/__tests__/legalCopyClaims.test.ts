@@ -80,6 +80,16 @@ const collapsed = (rel: string) => read(rel).replace(/\s+/g, " ");
 const FIRESTORE_RULES = collapsed("../../../firestore.rules");
 const STORAGE_RULES = collapsed("../../../storage.rules");
 const FUNCTIONS = (name: string) => collapsed(`../../../functions/lib/${name}`);
+/** Where the App Privacy label's answers are written. They are in
+ *  `listing.md`; the submission pack (#3418) moves them, row for row, to
+ *  `submission-pack.md` and leaves `listing.md` pointing there. Read the
+ *  pack once it exists, so the label's claims hold whichever of the two
+ *  is merged first. */
+const APP_PRIVACY_LABEL = existsSync(
+  resolve(here, "../../../docs/app-store/submission-pack.md")
+)
+  ? "../../../docs/app-store/submission-pack.md"
+  : "../../../docs/app-store/listing.md";
 
 /** The policy's text between two headings. */
 function policySection(from: string, to: string): string {
@@ -1481,7 +1491,7 @@ describe("Google Analytics as the owner set it up, and why the law allows it", (
   it("names what Google Analytics works out, as the App Store label declares it", () => {
     // The label and the privacy manifest declare coarse location for
     // analytics, from the IP address.
-    expect(collapsed("../../../docs/app-store/listing.md")).toMatch(
+    expect(collapsed(APP_PRIVACY_LABEL)).toMatch(
       /\| Location \| Coarse location \| Analytics \| The city and country Google Analytics works out from the IP address \|/
     );
     const manifest = collapsed("../../../ios/App/App/PrivacyInfo.xcprivacy");
