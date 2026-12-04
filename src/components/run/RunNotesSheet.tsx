@@ -108,7 +108,7 @@ export default function RunNotesSheet({
                   aria-pressed={selected}
                   className={cn("flex-1 min-w-[7.5rem]")}
                   onClick={() => {
-                    haptic("selection");
+                    haptic("light");
                     setEffort((prev) =>
                       prev === option.value ? null : option.value
                     );
@@ -122,9 +122,9 @@ export default function RunNotesSheet({
         </div>
 
         <div className="space-y-2">
-          <SectionLabel as="label" htmlFor="run-notes-field">
-            Notes
-          </SectionLabel>
+          <label htmlFor="run-notes-field" className="block">
+            <SectionLabel as="span">Notes</SectionLabel>
+          </label>
           <textarea
             id="run-notes-field"
             value={notes}

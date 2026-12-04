@@ -217,10 +217,10 @@ export default function ProgressPhotoCompareSheet({
               </div>
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow"
+                className="pointer-events-none absolute inset-y-0 w-0.5 bg-card shadow"
                 style={{ left: `${splitPct}%` }}
               >
-                <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 size-8 rounded-full bg-white text-black shadow flex items-center justify-center text-xs font-bold">
+                <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 size-8 rounded-full bg-card text-foreground border border-border shadow flex items-center justify-center text-xs font-bold">
                   ↔
                 </div>
               </div>

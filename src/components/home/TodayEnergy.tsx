@@ -285,7 +285,13 @@ export default function TodayEnergy({
           long run. Then what a session just done asks for. */}
       {!mealsError && (targets.fuelLabel || nudgeText) && (
         <div className="mt-3 space-y-1 text-xs font-medium text-nutrition-strong">
-          {targets.fuelLabel && <p>{targets.fuelLabel}</p>}
+          {targets.fuelLabel && (
+            <p>
+              <span className="inline-flex items-center rounded-full bg-nutrition/10 px-2.5 py-0.5 text-xs font-semibold text-nutrition-strong">
+                {targets.fuelLabel}
+              </span>
+            </p>
+          )}
           {nudgeText && <p>{nudgeText}</p>}
         </div>
       )}

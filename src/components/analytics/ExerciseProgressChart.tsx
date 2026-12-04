@@ -37,8 +37,6 @@ function formatValue(value: number, unit: string, spoken = false) {
   return `${number} ${unit === "reps" && value === 1 ? "rep" : unit}`;
 }
 
-import { THEME } from "@/lib/theme";
-
 // Custom dot factory: larger gold milestone marker for PR sessions, small dot
 // for regular ones. Recharts passes cx/cy already adjusted to the chart
 // coordinate system, so the drawing code here is geometry-only.
@@ -59,14 +57,14 @@ function dotRenderer(accent: string) {
             cx={cx}
             cy={cy}
             r={6.5}
-            fill={THEME.achievement}
+            fill="hsl(var(--achievement))"
             opacity={0.22}
           />
           <circle
             cx={cx}
             cy={cy}
             r={4}
-            fill={THEME.achievement}
+            fill="hsl(var(--achievement))"
             stroke="hsl(var(--card))"
             strokeWidth={1.5}
           />

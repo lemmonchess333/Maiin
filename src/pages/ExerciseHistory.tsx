@@ -608,7 +608,7 @@ export default function ExerciseHistory() {
                 fullWidth
                 aria-expanded={showLoads}
                 onClick={() => {
-                  haptic("selection");
+                  haptic("light");
                   setShowLoads((open) => !open);
                 }}
                 className="justify-between rounded-none px-4 py-3 text-sm font-semibold text-foreground"

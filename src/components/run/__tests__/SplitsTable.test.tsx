@@ -254,3 +254,31 @@ describe("SplitsTable — bars shaded as the route is", () => {
     }
   });
 });
+
+describe("SplitsTable — half-run pacing insight", () => {
+  it("reports a negative split when the second half is faster", () => {
+    render(
+      <SplitsTable
+        splits={[split(1, 330), split(2, 324), split(3, 310), split(4, 304)]}
+        lapUnit="km"
+        unit="km"
+      />
+    );
+    expect(screen.getByText(/Negative split/)).toHaveTextContent(
+      "Negative split · first half 5:27 · second half 5:07 /km"
+    );
+  });
+
+  it("reports an even split when both halves are within 3 s/km", () => {
+    render(
+      <SplitsTable
+        splits={[split(1, 310), split(2, 312)]}
+        lapUnit="km"
+        unit="km"
+      />
+    );
+    expect(screen.getByText(/Even split/)).toHaveTextContent(
+      "Even split · first half 5:10 · second half 5:12 /km"
+    );
+  });
+});

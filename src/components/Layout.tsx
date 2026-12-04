@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import BottomNavigation from "@/components/BottomNavigation";
+import ActiveSessionMiniBar from "@/components/ActiveSessionMiniBar";
 import { cn } from "@/lib/utils";
 import { WifiOff, Check, CloudUpload } from "lucide-react";
 import {
@@ -392,15 +393,18 @@ export default function Layout() {
         </div>
       </main>
 
-      {/* Bottom tab bar */}
+      {/* Global active-session mini-bar + Bottom tab bar */}
       {!hideNav && !keyboardUp && (
-        <BottomNavigation
-          tabs={tabs}
-          pathname={location.pathname}
-          search={location.search}
-          from={(location.state as { from?: string } | null)?.from ?? null}
-          socialNewActivity={unreadActivity > 0}
-        />
+        <>
+          <ActiveSessionMiniBar uid={uid} pathname={location.pathname} />
+          <BottomNavigation
+            tabs={tabs}
+            pathname={location.pathname}
+            search={location.search}
+            from={(location.state as { from?: string } | null)?.from ?? null}
+            socialNewActivity={unreadActivity > 0}
+          />
+        </>
       )}
     </div>
   );

@@ -829,6 +829,64 @@ function ProgramInner() {
         />
       }
     >
+      {/* Cross-sport awareness: on days with both a lift and a run on the
+          plan, surface the other sport in one calm line with a 1-tap switch. */}
+      {(() => {
+        if (!programState || isViewingHistory) return null;
+        const todayRun = (programState.runDays ?? []).find(
+          (r) =>
+            r.date === todayKey &&
+            !r.completed &&
+            (r.status === undefined || r.status === "planned")
+        );
+        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        const schedDay = profile?.weekSchedule?.find(
+          (d) => d.day === todayWeekdayIdx
+        );
+        const liftScheduledToday =
+          schedDay?.type === "both" ||
+          (schedDay?.type === "lift" && Boolean(todayRun));
+        const nextIncompleteLift = displayWorkouts.find((w) => !w.completed);
+        if (!todayRun || !liftScheduledToday || !nextIncompleteLift) return null;
+        const otherIsRun = activeTab === "lift";
+        const runLabel = todayRun.type
+          ? `${todayRun.type.charAt(0).toUpperCase()}${todayRun.type.slice(1).replace(/_/g, " ")} run`
+          : "Scheduled run";
+        const otherTitle = otherIsRun ? runLabel : nextIncompleteLift.dayName;
+        return (
+          <div className="pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              size="sm"
+              onClick={() => {
+                haptic("light");
+                selectTab(otherIsRun ? "run" : "lift");
+              }}
+              className="justify-between rounded-xl px-3 py-2 text-xs"
+            >
+              <span className="flex min-w-0 items-center gap-2 truncate">
+                <span
+                  aria-hidden="true"
+                  className={
+                    otherIsRun
+                      ? "size-2 shrink-0 rounded-full bg-running"
+                      : "size-2 shrink-0 rounded-full bg-lifting"
+                  }
+                />
+                <span className="truncate">
+                  Also today: <strong className="font-semibold text-foreground">{otherTitle}</strong>
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold text-foreground">
+                {otherIsRun ? "View run" : "View lift"}
+              </span>
+            </Button>
+          </div>
+        );
+      })()}
+
       {/* ── LIFT tab — WeekPhaseRow + ProgrammeWeekSelector (split-ordered
             rotation cursor) + Session content. Wrapped in a conditional so
             the lift surface only renders when the user switches to it. */}
@@ -1247,7 +1305,8 @@ function ProgramInner() {
               navigate(
                 activeTab === "lift"
                   ? "/settings/lift-plan"
-                  : "/settings/run-plan"
+                  : "/settings/run-plan",
+                { state: { backTo: "/program", backLabel: "Train" } }
               );
             }}
             className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
