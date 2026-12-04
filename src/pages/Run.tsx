@@ -2955,9 +2955,11 @@ export default function Run() {
                       : undefined
                   }
                   heat={setupHeat}
+                  onShoeChange={setLaunchShoeId}
                   savedPreferences={{
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
+                    shoeId: launchShoeId ?? undefined,
                     // Plan-derived prefill: activityType, target, intervals.
                     // Empty object on freeform / rest_day / completed_day /
                     // elapsed-plan / missing-template paths.

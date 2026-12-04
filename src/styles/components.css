@@ -651,23 +651,29 @@ select.ds-input:focus {
    clock. Implemented as a soft gradient scrim (see below) so it never
    reads as a hard frosted bar at the top of the page. */
 .ds-safe-top-occluder {
-  /* Soft top SCRIM, not a flat bar. Opaque behind the status-bar clock,
-     fading to transparent at its lower edge — so there is NO hard
-     horizontal seam at the top of the page or over content scrolling
-     underneath. The earlier flat `hsl(bg / 0.47)` fill left a
-     visible frosted "bar" with a hard bottom edge, worst once scrolled.
-     The backdrop blur is masked to fade out together with the scrim so
-     the blur rect doesn't reintroduce an edge. */
+  /* Soft top SCRIM, not a flat bar. Solid through the full --safe-top band
+     (clock, Dynamic Island, signal/battery) and fading to transparent across
+     the extra 12px below it (Layout.tsx), so bright scrolled pills never bleed
+     behind the status bar and there is still no hard horizontal seam. The
+     backdrop blur is masked to fade out together with the scrim. */
   background: linear-gradient(
     to bottom,
     hsl(var(--background)) 0%,
-    hsl(var(--background)) 58%,
+    hsl(var(--background)) calc(100% - 12px),
     hsl(var(--background) / 0) 100%
   );
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  -webkit-mask-image: linear-gradient(to bottom, black 56%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 56%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 12px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 12px),
+    transparent 100%
+  );
   /* The occluder is decoration over live content, so it must not eat
      taps. It spans the full viewport width at z-40 — above the
      page-chrome tier — so without this every control that scrolls into

@@ -298,6 +298,9 @@ describe("Space page", () => {
     await screen.findByText("No posts from members yet");
     expect(screen.getByText("Join to post here.")).toBeInTheDocument();
     expect(
+      screen.getByRole("button", { name: "Join space" })
+    ).toBeInTheDocument();
+    expect(
       screen.queryByRole("button", { name: "Share your last session" })
     ).toBeNull();
     expect(screen.getByText("New space")).toBeInTheDocument();

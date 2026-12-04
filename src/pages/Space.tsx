@@ -633,9 +633,10 @@ export default function Space() {
               className="absolute inset-0"
               style={{
                 /* Full scrim through the band the name and caption sit in
-                   (the bottom 40% of the 176px hero), so white words hold
-                   4.5:1 over even a white photo; it thins only above them. */
-                background: `linear-gradient(to top, ${THEME.scrim} 0%, ${THEME.scrim} 40%, ${THEME.scrimSoft} 62%, transparent 80%)`,
+                   (the bottom half of the hero, covering wrapped two-line
+                   race titles over sunlit photos) plus a quiet top vignette
+                   behind Back/Share. */
+                background: `linear-gradient(to top, ${THEME.scrim} 0%, ${THEME.scrim} 40%, ${THEME.scrim} 52%, ${THEME.scrimSoft} 74%, transparent 94%), linear-gradient(to bottom, ${THEME.scrimSoft} 0%, transparent 32%)`,
               }}
             />
           </>
@@ -847,17 +848,22 @@ export default function Space() {
               accent={accent}
               compact
               action={
-                joined !== true
-                  ? undefined
-                  : sessions.length > 0
-                    ? {
-                        label: "Share your last session",
-                        onClick: () => openComposer(true),
-                      }
-                    : {
-                        label: "Write a post",
-                        onClick: () => openComposer(false),
-                      }
+                joined === false && !restricted
+                  ? {
+                      label: "Join space",
+                      onClick: () => void join(),
+                    }
+                  : joined !== true
+                    ? undefined
+                    : sessions.length > 0
+                      ? {
+                          label: "Share your last session",
+                          onClick: () => openComposer(true),
+                        }
+                      : {
+                          label: "Write a post",
+                          onClick: () => openComposer(false),
+                        }
               }
             />
           ) : (

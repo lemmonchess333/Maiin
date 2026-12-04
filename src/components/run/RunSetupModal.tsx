@@ -30,6 +30,7 @@ import {
 import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { fetchSavedRuns } from "@/lib/savedRuns";
 import { useAuth } from "@/lib/auth";
@@ -80,10 +81,10 @@ import { formatDayMonthYear, formatClock } from "@/utils/formatters";
    closed palette. */
 function presetChipClass(selected: boolean): string {
   return cn(
-    "min-h-11 px-4 rounded-full text-xs font-medium border transition active:scale-[0.97]",
+    "min-h-11 px-2.5 rounded-xl text-xs font-medium border text-center transition active:scale-[0.97]",
     selected
       ? "bg-running/12 text-running-strong border-running/30"
-      : "bg-muted text-muted-foreground border-border/50"
+      : "bg-muted text-muted-foreground border-border/50 chip-edge dark:border-transparent"
   );
 }
 import {
@@ -165,6 +166,9 @@ interface RunSetupModalProps {
    *  worked out by the run page): adjust it for heat, or swap it. Null on
    *  any other day and for a run with no plan. */
   heat?: RunSetupHeat | null;
+  /** Syncs a shoe change back to Run.tsx's launchShoeId so going Back to
+   *  RunTilePicker keeps the chosen pair. */
+  onShoeChange?: (shoeId: string) => void;
 }
 
 /** What a hot day offers the planned run the setup opened on. */
@@ -251,6 +255,7 @@ export default function RunSetupModal({
   routeSection,
   sessionName,
   heat = null,
+  onShoeChange,
 }: RunSetupModalProps) {
   const { user, profile } = useAuth();
   const unit = useDistanceUnit();
@@ -279,6 +284,7 @@ export default function RunSetupModal({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showChooser, setShowChooser] = useState(false);
   const [showCustomise, setShowCustomise] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
   /* Last-run snapshot for the empty-state context card. Single
@@ -381,7 +387,12 @@ export default function RunSetupModal({
           inside the scroll container and disappeared when users
           scrolled past it (seen on the empty/short-content layout
           where the sticky CTA pulls upward). */}
-      <header className="px-5 pt-4 pb-2">
+      <header
+        className={cn(
+          "shrink-0 px-5 pt-4 pb-2 border-b transition-colors",
+          scrolled ? "border-border/50 bg-background/95" : "border-transparent"
+        )}
+      >
         <button
           type="button"
           onClick={onCancel}
@@ -392,7 +403,11 @@ export default function RunSetupModal({
         </button>
       </header>
       <div
-        className="flex-1 overflow-y-auto px-5 pt-2 pb-40 space-y-5 min-h-0"
+        onScroll={(e) => {
+          const next = e.currentTarget.scrollTop > 4;
+          if (next !== scrolled) setScrolled(next);
+        }}
+        className="flex-1 overflow-y-auto px-5 pt-2 pb-40 space-y-4 min-h-0"
         style={{ overscrollBehavior: "none" }}
       >
         {/* Page header. Subhead removed — the selected-run card
@@ -467,135 +482,145 @@ export default function RunSetupModal({
           );
         })()}
 
-        {/* Where the run is done (Pgm8). The treadmill is a place, not a
-            run type: the type above stays the session (a planned run's
-            own), and this switch says it is run on a treadmill, with no
-            GPS and the distance typed in at the end (TreadmillMode). */}
-        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent">
-          <div className="min-w-0">
-            <p className="text-sm text-foreground">On a treadmill</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              No GPS. Enter the distance from the treadmill at the end.
-            </p>
+        {/* Grouped run setup: treadmill place switch + shoe row in one card
+            instead of two separate full-width boxes. */}
+        <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
+          {/* Where the run is done (Pgm8). The treadmill is a place, not a
+              run type: the type above stays the session (a planned run's
+              own), and this switch says it is run on a treadmill, with no
+              GPS and the distance typed in at the end (TreadmillMode). */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-sm text-foreground">On a treadmill</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                No GPS. Enter the distance from the treadmill at the end.
+              </p>
+            </div>
+            <Toggle
+              checked={onTreadmill}
+              label="On a treadmill"
+              onChange={() =>
+                updateConfig({ place: onTreadmill ? undefined : "treadmill" })
+              }
+            />
           </div>
-          <Toggle
-            checked={onTreadmill}
-            label="On a treadmill"
-            onChange={() =>
-              updateConfig({ place: onTreadmill ? undefined : "treadmill" })
-            }
+
+          <ShoeSelector
+            variant="row"
+            selectedShoeId={config.shoeId ?? null}
+            onSelect={(id) => {
+              updateConfig({ shoeId: id });
+              onShoeChange?.(id);
+            }}
           />
         </div>
 
-        {/* Last-run card — small empty-state context. Renders only
-            when an eligible last run exists; nothing otherwise.
-            Intentionally narrow surface (label + distance + duration
-            + type) so it doesn't compete with the selected-run card
-            visually. Read-only — tapping it doesn't navigate
-            anywhere from the launcher. */}
-        {lastRun &&
-          (() => {
-            const labelMap: Record<string, string> = {
-              freerun: "Free run",
-              easy: "Easy run",
-              tempo: "Tempo",
-              intervals: "Intervals",
-              long: "Long run",
-              longrun: "Long run",
-              race: "Race",
-              manual: "Manual run",
-              guided: "Guided",
-            };
-            const km = distanceValue(lastRun.distanceM, unit, 2);
-            const time = formatClock(Math.floor(lastRun.durationS));
-            // A treadmill run says so, old or new (Pgm8): "Treadmill",
-            // or its type with the treadmill, "Easy run · Treadmill".
-            const type = isTreadmillRun(lastRun)
-              ? runTitle(lastRun)
-              : labelMap[lastRun.activityType] || "Run";
-            return (
-              <div className="px-4 py-2.5 rounded-xl bg-muted/40 border border-border/50">
-                <SectionLabel>Last run</SectionLabel>
-                <p className="text-sm font-mono tabular-nums text-foreground mt-0.5">
-                  {km}
-                  {distanceUnitLabel(unit)} · {time} ·{" "}
-                  <span className="font-sans text-muted-foreground">
-                    {type}
-                  </span>
-                </p>
-              </div>
-            );
-          })()}
+        {/* Context strip — Last run + Weather grouped in one tokenised muted
+            surface (light- and dark-mode safe) instead of two separate cards. */}
+        {(lastRun || (!weatherLoading && weather)) && (
+          <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-muted/40">
+            {lastRun &&
+              (() => {
+                const labelMap: Record<string, string> = {
+                  freerun: "Free run",
+                  easy: "Easy run",
+                  tempo: "Tempo",
+                  intervals: "Intervals",
+                  long: "Long run",
+                  longrun: "Long run",
+                  race: "Race",
+                  manual: "Manual run",
+                  guided: "Guided",
+                };
+                const km = distanceValue(lastRun.distanceM, unit, 2);
+                const time = formatClock(Math.floor(lastRun.durationS));
+                // A treadmill run says so, old or new (Pgm8): "Treadmill",
+                // or its type with the treadmill, "Easy run · Treadmill".
+                const type = isTreadmillRun(lastRun)
+                  ? runTitle(lastRun)
+                  : labelMap[lastRun.activityType] || "Run";
+                return (
+                  <div className="px-4 py-2.5">
+                    <SectionLabel>Last run</SectionLabel>
+                    <p className="text-sm font-mono tabular-nums text-foreground mt-0.5">
+                      {km}
+                      {distanceUnitLabel(unit)} · {time} ·{" "}
+                      <span className="font-sans text-muted-foreground">
+                        {type}
+                      </span>
+                    </p>
+                  </div>
+                );
+              })()}
 
-        {/* Weather strip */}
-        {!weatherLoading && weather && (
-          <m.div
-            initial={motionSafe({ opacity: 0, y: -4 })}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center gap-3 p-3 rounded-xl"
-            style={{
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.08)",
-            }}
-          >
-            {(() => {
-              const WIcon =
-                WEATHER_ICON[getWeatherIcon(weather.weatherCode)] ?? Cloud;
-              return (
-                <WIcon className="size-6 shrink-0 text-muted-foreground" />
-              );
-            })()}
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground">
-                {/* °C, or °F where the device's region reads it
-                    (temperature.ts, Run26 (5)), as the heat panel's
-                    coolest hour is. */}
-                {temperatureLabel(weather.temperature, temperatureUnit)}
-                {weather.feelsLike !== weather.temperature && (
-                  <span className="text-xs text-muted-foreground ml-1">
-                    (feels{" "}
-                    {temperatureLabel(weather.feelsLike, temperatureUnit)})
-                  </span>
-                )}
-                <span className="text-xs text-muted-foreground ml-1.5">
-                  · {weather.description}
-                </span>
-              </p>
-              {(() => {
-                // Null when conditions warrant no advice — the card then
-                // shows its headline and (if it fires) the heat line, with
-                // no filler line restating the temperature between them.
-                const tip = getRunningTip(weather, config.activityType);
-                if (!tip) return null;
-                return (
-                  <m.p
-                    key={config.activityType}
-                    initial={motionSafe({ opacity: 0 })}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.2 }}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {tip}
-                  </m.p>
-                );
-              })()}
-              {/* On a hot day the heat line (heatAdjustment.ts); the tip above
-                  leaves heat to it. A planned run's offer, which says it
-                  too, sits under the strip in its place. */}
-              {(() => {
-                const line = heat ? null : heatLine(weather);
-                if (!line) return null;
-                return (
-                  <p className="text-xs text-muted-foreground mt-0.5">{line}</p>
-                );
-              })()}
-              {/* MET Norway's licence (CC BY 4.0) asks for this wherever
-                  its weather is shown. */}
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {WEATHER_CREDIT}
-              </p>
-            </div>
-          </m.div>
+            {!weatherLoading && weather && (
+              <m.div
+                initial={motionSafe({ opacity: 0, y: -4 })}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-start gap-3 px-4 py-2.5"
+              >
+                {(() => {
+                  const WIcon =
+                    WEATHER_ICON[getWeatherIcon(weather.weatherCode)] ?? Cloud;
+                  return (
+                    <WIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                  );
+                })()}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    {/* °C, or °F where the device's region reads it
+                        (temperature.ts, Run26 (5)), as the heat panel's
+                        coolest hour is. */}
+                    {temperatureLabel(weather.temperature, temperatureUnit)}
+                    {weather.feelsLike !== weather.temperature && (
+                      <span className="text-xs text-muted-foreground ml-1">
+                        (feels{" "}
+                        {temperatureLabel(weather.feelsLike, temperatureUnit)})
+                      </span>
+                    )}
+                    <span className="text-xs text-muted-foreground ml-1.5">
+                      · {weather.description}
+                    </span>
+                  </p>
+                  {(() => {
+                    // Null when conditions warrant no advice — the card then
+                    // shows its headline and (if it fires) the heat line, with
+                    // no filler line restating the temperature between them.
+                    const tip = getRunningTip(weather, config.activityType);
+                    if (!tip) return null;
+                    return (
+                      <m.p
+                        key={config.activityType}
+                        initial={motionSafe({ opacity: 0 })}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.2 }}
+                        className="text-xs text-muted-foreground"
+                      >
+                        {tip}
+                      </m.p>
+                    );
+                  })()}
+                  {/* On a hot day the heat line (heatAdjustment.ts); the tip above
+                      leaves heat to it. A planned run's offer, which says it
+                      too, sits under the strip in its place. */}
+                  {(() => {
+                    const line = heat ? null : heatLine(weather);
+                    if (!line) return null;
+                    return (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {line}
+                      </p>
+                    );
+                  })()}
+                  {/* MET Norway's licence (CC BY 4.0) asks for this wherever
+                      its weather is shown. */}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {WEATHER_CREDIT}
+                  </p>
+                </div>
+              </m.div>
+            )}
+          </div>
         )}
 
         {/* A hot day's offer for the planned run, while the run is still
@@ -662,12 +687,6 @@ export default function RunSetupModal({
             }
           />
         )}
-
-        {/* Shoe selector */}
-        <ShoeSelector
-          selectedShoeId={config.shoeId ?? null}
-          onSelect={(id) => updateConfig({ shoeId: id })}
-        />
 
         {/* STRUCT-SESS-01: prefilled structure for non-interval sessions
             (tempo warmup/blocks/cooldown, easy + strides). The interval
@@ -877,7 +896,7 @@ export default function RunSetupModal({
                       <p className="text-xs text-muted-foreground mb-2">
                         Distance
                       </p>
-                      <div className="flex flex-wrap gap-2 mb-3">
+                      <div className="grid grid-cols-3 gap-2 mb-3">
                         {presets.map((m) => {
                           const active = currentValueM === m;
                           return (
@@ -904,7 +923,10 @@ export default function RunSetupModal({
                                 target: { type: "distance", value: 7500 },
                               });
                           }}
-                          className={presetChipClass(isCustom)}
+                          className={cn(
+                            presetChipClass(isCustom),
+                            presets.length === 4 && "col-span-2"
+                          )}
                         >
                           Custom
                         </button>
@@ -986,7 +1008,7 @@ export default function RunSetupModal({
                       <p className="text-xs text-muted-foreground mb-2">
                         Duration
                       </p>
-                      <div className="flex flex-wrap gap-2 mb-3">
+                      <div className="grid grid-cols-3 gap-2 mb-3">
                         {timePresetsS.map((s) => {
                           const active = currentValueS === s;
                           return (
@@ -1088,7 +1110,7 @@ export default function RunSetupModal({
                   return (
                     <div>
                       <p className="text-xs text-muted-foreground mb-2">Pace</p>
-                      <div className="flex flex-wrap gap-2 mb-3">
+                      <div className="grid grid-cols-2 gap-2 mb-3">
                         {pacePresetsS.map((s) => {
                           const active = currentValueS === s;
                           return (
@@ -1253,89 +1275,78 @@ export default function RunSetupModal({
               initial={motionSafe({ opacity: 0, height: 0 })}
               animate={{ opacity: 1, height: "auto" }}
               exit={motionSafe({ opacity: 0, height: 0 })}
-              className="overflow-hidden space-y-2"
+              className="overflow-hidden"
             >
-              {/* Auto-pause hides for manual-distance modes —
-                  treadmill/manual run on a fixed surface or have no
-                  GPS, so the GPS-derived auto-pause logic is a
-                  visible no-op. State is preserved (we don't reset
-                  config.autoPause) so switching the treadmill off
-                  restores the user's choice. */}
-              {[
-                {
-                  label: "Auto-pause",
-                  key: "autoPause" as const,
-                  hidden: requiresManualDistance(config),
-                },
-                {
-                  label: "Voice cues",
-                  key: "audioCues" as const,
-                  hidden: false,
-                },
-              ]
-                .filter((s) => !s.hidden)
-                .map((setting) => (
-                  <div
-                    key={setting.key}
-                    className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent"
-                  >
-                    <span className="text-sm">{setting.label}</span>
-                    <Toggle
-                      checked={config[setting.key]}
-                      label={setting.label}
-                      onChange={() =>
-                        updateConfig({ [setting.key]: !config[setting.key] })
-                      }
-                    />
-                  </div>
-                ))}
-              {config.audioCues && (
-                <>
-                  {/* Pace alerts hidden when irrelevant. Three
-                      conditions must hold: outdoor (the alert is
-                      GPS-derived via audioCues.checkPaceAlert in
-                      Run.tsx), audioCues on (no voice = no alert),
-                      and Goal type === 'pace' (the alert reads
-                      against the pace target — without one it has
-                      nothing to compare to and previously surfaced
-                      as a misleading "Pace alerts on" in the
-                      collapsed Run controls summary).
-                      State (config.paceAlerts) is preserved when
-                      hidden so toggling Goal back to Pace restores
-                      the user's choice. */}
-                  {!requiresManualDistance(config) &&
-                    config.target.type === "pace" && (
-                      <div className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent">
-                        <span className="text-sm">Pace alerts</span>
-                        <Toggle
-                          checked={config.paceAlerts}
-                          label="Pace alerts"
-                          onChange={() =>
-                            updateConfig({ paceAlerts: !config.paceAlerts })
-                          }
-                        />
-                      </div>
-                    )}
-                  <div className="p-3 rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm">Voice speed</span>
-                      <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                        {config.voiceRate.toFixed(1)}×
-                      </span>
+              {/* Single iOS-grouped card with hairline dividers instead of
+                  four separate stacked boxes. Auto-pause hides for
+                  manual-distance modes; state is preserved. */}
+              <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
+                {[
+                  {
+                    label: "Auto-pause",
+                    key: "autoPause" as const,
+                    hidden: requiresManualDistance(config),
+                  },
+                  {
+                    label: "Voice cues",
+                    key: "audioCues" as const,
+                    hidden: false,
+                  },
+                ]
+                  .filter((s) => !s.hidden)
+                  .map((setting) => (
+                    <div
+                      key={setting.key}
+                      className="flex items-center justify-between px-4 py-3"
+                    >
+                      <span className="text-sm">{setting.label}</span>
+                      <Toggle
+                        checked={config[setting.key]}
+                        label={setting.label}
+                        onChange={() =>
+                          updateConfig({ [setting.key]: !config[setting.key] })
+                        }
+                      />
                     </div>
-                    <RangeInput
-                      aria-label="Voice speed"
-                      min={0.6}
-                      max={1.4}
-                      step="0.1"
-                      value={config.voiceRate}
-                      onChange={(e) =>
-                        updateConfig({ voiceRate: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                </>
-              )}
+                  ))}
+                {config.audioCues && (
+                  <>
+                    {/* Pace alerts hidden when irrelevant (outdoor + audioCues +
+                        pace goal). State is preserved when hidden. */}
+                    {!requiresManualDistance(config) &&
+                      config.target.type === "pace" && (
+                        <div className="flex items-center justify-between px-4 py-3">
+                          <span className="text-sm">Pace alerts</span>
+                          <Toggle
+                            checked={config.paceAlerts}
+                            label="Pace alerts"
+                            onChange={() =>
+                              updateConfig({ paceAlerts: !config.paceAlerts })
+                            }
+                          />
+                        </div>
+                      )}
+                    <div className="px-4 py-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm">Voice speed</span>
+                        <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                          {config.voiceRate.toFixed(1)}×
+                        </span>
+                      </div>
+                      <RangeInput
+                        aria-label="Voice speed"
+                        min={0.6}
+                        max={1.4}
+                        step="0.1"
+                        value={config.voiceRate}
+                        onChange={(e) =>
+                          updateConfig({ voiceRate: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
             </m.div>
           )}
         </AnimatePresence>
@@ -1381,8 +1392,12 @@ export default function RunSetupModal({
             JSON.stringify(config.intervals) ===
               JSON.stringify(planned?.intervals);
           return (
-            <button
-              type="button"
+            <Button
+              variant="sport"
+              size="lg"
+              fullWidth
+              leftIcon={<Icon className="size-5" aria-hidden="true" />}
+              className="text-base"
               onClick={() => {
                 if (!targetError)
                   onStart(
@@ -1392,20 +1407,11 @@ export default function RunSetupModal({
                   );
               }}
               disabled={!!targetError}
-              // Run7 Q4 — Sport-primary CTA. Was an orange→pink gradient
-              // with orange-glow shadow which read as "nutrition" given
-              // the codebase's semantic palette. Now: flat coral solid
-              // (THEME.running) — matches the Programme Run section's
-              // Next · Pending Start button + Pgm3 Start CTA discipline.
-              // No pulse: its endless box-shadow repainted every frame and
-              // glowed food orange on the coral button (§14h, §0 rule 2).
-              className="w-full py-5 rounded-2xl text-white font-semibold text-lg transition-transform active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100 disabled:cursor-not-allowed bg-running-fill"
             >
-              <Icon className="inline size-5 mr-1" />{" "}
               {onTreadmill
                 ? "Start on the treadmill"
                 : `Start ${isPlannedSession ? sessionName : selected.name.toLowerCase()}`}
-            </button>
+            </Button>
           );
         })()}
       </div>
