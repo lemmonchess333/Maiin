@@ -2837,7 +2837,8 @@ service cloud.firestore {
       // weeklyFocus/supporterIds are server-written fields and stay
       // OUT of the client field allowlist below either way.
       allow create: if isGoalSpaceMember(spaceId)
-        && get(/databases/$(database)/documents/goalSpaces/$(spaceId)).data.active == true
+        && exists(/databases/$(database)/documents/goalSpaces/$(spaceId))
+        && get(/databases/$(database)/documents/goalSpaces/$(spaceId)).data.get('active', false) == true
         && !isWriteFrozen(request.auth.uid)
         && !isRestricted()
         && request.resource.data.uid == request.auth.uid

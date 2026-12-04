@@ -96,6 +96,10 @@ suite("firestore.rules — a restricted account", () => {
       await setDoc(doc(admin, "users", OTHER), { approveFollowers: false });
       // Both accounts already belong to the Space and the Circle, so a
       // post or an event is refused for the restriction alone.
+      await setDoc(doc(admin, `goalSpaces/${CIRCLE}`), {
+        name: "Test circle",
+        active: true,
+      });
       for (const uid of [RESTRICTED, CLEAR]) {
         await setDoc(doc(admin, `spaces/${SPACE}/members/${uid}`), {
           joinedAt: new Date(),

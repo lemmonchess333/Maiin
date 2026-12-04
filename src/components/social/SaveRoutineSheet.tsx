@@ -227,7 +227,7 @@ export default function SaveRoutineSheet({
               onClick={onClose}
               className="flex-1 min-h-[44px] py-3 rounded-xl bg-primary-strong text-primary-foreground text-sm font-semibold transition-transform active:scale-[0.98] flex items-center justify-center"
             >
-              Open in Train
+              Open programme
             </ProfileLink>
           ) : (
             <button

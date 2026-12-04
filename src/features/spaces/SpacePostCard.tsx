@@ -168,7 +168,7 @@ export default function SpacePostCard({
             <div className="flex items-end gap-3 px-3.5">
               {(activity.distance ?? 0) > 0 && (
                 <div className="min-w-0">
-                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
+                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-running-strong">
                     {distanceValue(activity.distance ?? 0, unit, 2)}
                   </p>
                   <SectionLabel className="mt-0.5">
@@ -253,7 +253,7 @@ export default function SpacePostCard({
             <div className="flex items-end gap-3 px-3.5">
               {(activity.totalVolume ?? 0) > 0 && (
                 <div className="min-w-0">
-                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
+                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting-strong">
                     {Math.round(
                       liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
                     ).toLocaleString()}

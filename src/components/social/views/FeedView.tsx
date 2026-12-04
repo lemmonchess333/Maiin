@@ -456,8 +456,8 @@ export default function FeedView({
                 is quiet right now", Soc5) would contradict it. */}
             {!exploreQuiet && <PulseLine />}
 
-            {/* A thin follow graph gets one line and a route to People on Following. */}
-            {feedSubTab === "following" &&
+            {/* A thin follow graph gets one line and a route to People. */}
+            {feedSubTab !== "communities" &&
               followingCount !== null &&
               followingCount > 0 &&
               !followingFeedUnlocked && (

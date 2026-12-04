@@ -652,7 +652,7 @@ export default function Space() {
                    (the bottom half of the hero, covering wrapped two-line
                    race titles over sunlit photos) plus a quiet top vignette
                    behind Back/Share. */
-                background: `linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, ${THEME.scrim} 44%, ${THEME.scrimSoft} 74%, transparent 94%), linear-gradient(to bottom, ${THEME.scrimSoft} 0%, transparent 32%)`,
+                background: `linear-gradient(to top, ${THEME.scrim} 0%, ${THEME.scrim} 40%, ${THEME.scrimSoft} 72%, transparent 94%), linear-gradient(to bottom, ${THEME.scrimSoft} 0%, transparent 32%)`,
               }}
             />
           </>

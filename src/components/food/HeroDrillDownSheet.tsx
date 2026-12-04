@@ -160,7 +160,7 @@ function MicroRow({
         <span className="inline-flex items-baseline gap-1">
           <SectionLabel as="span">{label}</SectionLabel>
           {isLimit && (
-            <span className="text-caption font-medium text-muted-foreground">
+            <span className="text-micro font-medium text-muted-foreground">
               (limit)
             </span>
           )}

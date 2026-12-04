@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import type { MutableRefObject } from "react";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import CirclesSection, {
   type CirclesSectionState,
@@ -66,6 +67,8 @@ export default function CommunityView({
   distanceUnit,
   refreshRef,
 }: CommunityViewProps) {
+  const preferredDistanceUnit = useDistanceUnit();
+  const resolvedDistanceUnit = distanceUnit ?? preferredDistanceUnit;
   /* Pull-to-refresh awaits the sections' real handles (circles reload
      with its generation guard; challenge progress refetch, which cascades
      the leaderboards). Challenge DOCS and space membership are live
@@ -100,7 +103,7 @@ export default function CommunityView({
     <CirclesSection
       uid={uid}
       blockedUsers={blockedUsers}
-      distanceUnit={distanceUnit}
+      distanceUnit={resolvedDistanceUnit}
       onStateChange={onCirclesState}
       refreshRef={circlesRefreshRef}
     />

@@ -368,7 +368,7 @@ export default function PeopleView({
                   className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
                 >
                   <Skeleton className="size-10 rounded-full shrink-0" />
-                  <div className="flex-1 space-y-1.5">
+                  <div className="flex-1 space-y-2">
                     <Skeleton className="h-3.5 w-28 rounded" />
                     <Skeleton className="h-3 w-20 rounded" />
                   </div>

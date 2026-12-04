@@ -578,22 +578,15 @@ describe("FeedView — how many people you follow", () => {
     expect(openPeople).toHaveBeenCalled();
   });
 
-  it("says people for more than one on Following and hides the line on Explore", () => {
+  it("says people for more than one", () => {
     setup({
-      feedSubTab: "following",
+      feedSubTab: "explore",
       followingCount: 2,
       followingFeedUnlocked: false,
     });
     expect(screen.getByText(/^You follow/).closest("p")).toHaveTextContent(
       "You follow 2 people"
     );
-    cleanup();
-    setup({
-      feedSubTab: "explore",
-      followingCount: 2,
-      followingFeedUnlocked: false,
-    });
-    expect(screen.queryByText(/^You follow/)).toBeNull();
   });
 
   it("goes once you follow three", () => {
