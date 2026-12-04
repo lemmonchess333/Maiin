@@ -1315,6 +1315,65 @@ describe("RunPlanSettings", () => {
       expect(configureSpy).not.toHaveBeenCalled();
     });
 
+    /* A plan with no race date lives on the programme alone (the profile
+       says free running), so until the programme arrives the editor cannot
+       tell it from No race. It used to choose its card once, on that first
+       paint, and opened every such plan on No race, also from Train's Edit
+       run plan; the choice then read as an unsaved change and was kept as
+       a draft, so the next visit opened on No race too. */
+    const ROLLING = {
+      ...LOADED,
+      runPlan: {
+        mode: "rolling",
+        rollingGoal: "build_10k",
+        currentWeek: 2,
+        rollingWeekKey: localWeekKey(),
+      },
+    } as unknown as ProgramState;
+
+    it("a plan with no race date opens on it once the programme arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-slow" },
+        "/settings/run-plan",
+        { readiness: "pending" }
+      );
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(
+        screen.getByRole("radio", { name: "Plan, no race" })
+      ).toHaveAttribute("aria-checked", "true");
+      expect(
+        screen.getByRole("button", { name: /Build to 10K/ })
+      ).toHaveAttribute("aria-pressed", "true");
+      // Nothing was changed, so nothing waits to be saved or restored.
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("a card chosen while the programme loads is kept when it arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-chosen" },
+        "/settings/run-plan",
+        { readiness: "pending" }
+      );
+      pickRacePrep();
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(
+        screen.getByRole("radio", { name: /Training for a race/i })
+      ).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("a weekly goal asked for by link stays on No race when a plan arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-weekly-link" },
+        "/settings/run-plan?goal=weekly",
+        { readiness: "pending" }
+      );
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(screen.getByRole("radio", { name: "No race" })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      );
+    });
+
     it("an invalid field still points the way while it loads", () => {
       /* The tap that reveals the field sends nothing, so it needs no
          programme. Its label and focus move are the behaviour the long

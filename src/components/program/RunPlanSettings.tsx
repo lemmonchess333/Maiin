@@ -436,6 +436,47 @@ export default function RunPlanSettings({
   const [weeklyRunDays, setWeeklyRunDays] = useState<number>(() =>
     Math.max(minRunDays, storedDraft?.weeklyRunDays ?? saved.weeklyRunDays)
   );
+  /* A plan with no race date is the programme's alone (`rollingGoalOf`):
+     the profile says free running. `useProgram` can hand the programme
+     over after this editor first draws, so the cards above were chosen
+     from no plan, and read as No race. When the saved plan's card changes,
+     the editor moves to it unless the person has already chosen: a link
+     that asked for a card, or a card, goal or run-day count other than the
+     one it opened on. A draft that only repeats what the editor opened on
+     is no choice, as `dirty` reads it. */
+  const [opened, setOpened] = useState({
+    savedMode: saved.runMode,
+    savedRollingGoal,
+    runMode,
+    rollingGoal,
+    weeklyRunDays,
+  });
+  if (
+    opened.savedMode !== saved.runMode ||
+    opened.savedRollingGoal !== savedRollingGoal
+  ) {
+    const untouched =
+      !deepLink &&
+      !goalLink &&
+      runMode === opened.runMode &&
+      rollingGoal === opened.rollingGoal &&
+      weeklyRunDays === opened.weeklyRunDays;
+    const next = untouched
+      ? {
+          runMode: saved.runMode,
+          rollingGoal: savedRollingGoal ?? rollingGoal,
+          weeklyRunDays: Math.max(minRunDays, saved.weeklyRunDays),
+        }
+      : { runMode, rollingGoal, weeklyRunDays };
+    setOpened({
+      savedMode: saved.runMode,
+      savedRollingGoal,
+      ...next,
+    });
+    setRunMode(next.runMode);
+    setRollingGoal(next.rollingGoal);
+    setWeeklyRunDays(next.weeklyRunDays);
+  }
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     deepLink?.distance ??
       (goalLink === "5k" ? "5k" : undefined) ??
