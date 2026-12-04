@@ -108,6 +108,20 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
           await checkpoint();
           await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
           lastCommittedCursor = cursor;
+        } else {
+          // Skipped record: run the in-memory timeout/lease check with zero
+          // Firestore writes, flushing the cursor once only if yielding mid-page.
+          try {
+            await checkpoint();
+          } catch (err) {
+            if (cursor && cursor !== lastCommittedCursor) {
+              await workRef.set(
+                { [name]: { cursor, done: false } },
+                { merge: true }
+              );
+            }
+            throw err;
+          }
         }
       }
       if (snap.size < PAGE_SIZE) {

@@ -5792,7 +5792,6 @@ exports.onChallengeParticipantCreated = functions
   .runWith({ ...TRIGGER_CAP, failurePolicy: true })
   .firestore.document("challenges/{challengeId}/participants/{uid}")
   .onCreate(async (_snap, context) => {
-    if (pastRetryWindow(context)) return null;
     await recomputeParticipantCount(
       context.params.challengeId,
       context.timestamp
@@ -7870,10 +7869,6 @@ exports.onSpacePostWritten = functions
         after,
         logger: functions.logger,
       });
-      // A deleted post leaves its likes and comments subcollections behind.
-      if (!after) {
-        await admin.firestore().recursiveDelete(change.before.ref);
-      }
       // A deleted post's photo goes with it (lib/spacePostPhoto.js). Only
       // a file under the author's own prefix in this bucket is deleted.
       await spacePostPhoto.deleteOrphanedPhoto({
@@ -7882,6 +7877,14 @@ exports.onSpacePostWritten = functions
         getBucket: () => admin.storage().bucket(),
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (
+        !after &&
+        change.before.ref &&
+        typeof change.before.ref.listCollections === "function"
+      ) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
     } catch (err) {
       functions.logger.error("onSpacePostWritten.error", {
         spaceId,

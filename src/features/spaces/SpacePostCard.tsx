@@ -123,105 +123,72 @@ export default function SpacePostCard({
     <article className="rounded-2xl bg-card surface-flat overflow-hidden">
       {/* Attached-session art: a full-bleed top panel on the card's own
           flat surface, ActivityCard's hero grammar. */}
-      {isRunAttach && activity && (
-        <div
-          className={cn(
-            "relative border-b border-border/50",
-            hasRunRoute ? "h-24" : "py-3"
-          )}
-        >
-          {hasRunRoute ? (
-            /* The numbers in a row under the route, not over it, as on
-                the feed's card: laid over it, a route starting at a corner
-                drew its start ring on one. */
-            <RouteScene
-              preview={activity.routePreview!}
-              footer={
-                ((activity.distance ?? 0) > 0 ||
-                  (activity.avgPace ?? 0) > 0) && (
-                  <div className="flex shrink-0 items-end gap-3 px-3.5 pb-2.5">
-                    {(activity.distance ?? 0) > 0 && (
-                      <div className="min-w-0">
-                        <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
-                          {distanceValue(activity.distance ?? 0, unit, 2)}
-                        </p>
-                        <SectionLabel className="mt-0.5">
-                          {distanceUnitLabel(unit)}
-                        </SectionLabel>
-                      </div>
-                    )}
-                    {(activity.avgPace ?? 0) > 0 && (
-                      <div className="ml-auto min-w-0 text-right">
-                        <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                          {paceMinSec(activity.avgPace!, unit)}
-                        </p>
-                        <SectionLabel className="mt-0.5">
-                          {paceUnitLabel(unit)}
-                        </SectionLabel>
-                      </div>
-                    )}
+      {isRunAttach &&
+        activity &&
+        (() => {
+          const runStats =
+            (activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0 ? (
+              <div
+                className={cn(
+                  "flex items-end gap-3 px-3.5",
+                  hasRunRoute && "shrink-0 pb-2.5"
+                )}
+              >
+                {(activity.distance ?? 0) > 0 && (
+                  <div className="min-w-0">
+                    <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
+                      {distanceValue(activity.distance ?? 0, unit, 2)}
+                    </p>
+                    <SectionLabel className="mt-0.5">
+                      {distanceUnitLabel(unit)}
+                    </SectionLabel>
                   </div>
-                )
-              }
-            />
-          ) : (
-            <div className="flex items-end gap-3 px-3.5">
-              {(activity.distance ?? 0) > 0 && (
-                <div className="min-w-0">
-                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-running-strong">
-                    {distanceValue(activity.distance ?? 0, unit, 2)}
-                  </p>
-                  <SectionLabel className="mt-0.5">
-                    {distanceUnitLabel(unit)}
-                  </SectionLabel>
-                </div>
+                )}
+                {(activity.avgPace ?? 0) > 0 && (
+                  <div className="ml-auto min-w-0 text-right">
+                    <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                      {paceMinSec(activity.avgPace!, unit)}
+                    </p>
+                    <SectionLabel className="mt-0.5">
+                      {paceUnitLabel(unit)}
+                    </SectionLabel>
+                  </div>
+                )}
+              </div>
+            ) : null;
+          return (
+            <div
+              className={cn(
+                "relative border-b border-border/50",
+                hasRunRoute ? "h-24" : "py-3"
               )}
-              {(activity.avgPace ?? 0) > 0 && (
-                <div className="ml-auto min-w-0 text-right">
-                  <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                    {paceMinSec(activity.avgPace!, unit)}
-                  </p>
-                  <SectionLabel className="mt-0.5">
-                    {paceUnitLabel(unit)}
-                  </SectionLabel>
-                </div>
+            >
+              {hasRunRoute ? (
+                /* The numbers in a row under the route, not over it, as on
+                    the feed's card: laid over it, a route starting at a corner
+                    drew its start ring on one. */
+                <RouteScene
+                  preview={activity.routePreview!}
+                  footer={runStats}
+                />
+              ) : (
+                runStats
               )}
             </div>
-          )}
-        </div>
-      )}
-      {isLiftAttach && activity && (
-        <div
-          className={cn(
-            "relative border-b border-border/50 overflow-hidden",
-            leadArt || hasMuscleArt ? "h-24" : "py-3"
-          )}
-        >
-          {/* Centred: the volume holds the left corner and the exercise
-              count the right, which a drawing at the right covered. */}
-          {leadArt ? (
-            <img
-              src={formArtCutoutUrl(leadArt)}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              decoding="async"
-              loading="lazy"
-              data-lead-drawing=""
-              className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
-            />
-          ) : hasMuscleArt ? (
-            <div className="absolute inset-0 flex items-center justify-center py-1.5">
-              <MiniMuscleFigure
-                categories={activity.muscleGroups ?? []}
-                className="h-full w-auto"
-              />
-            </div>
-          ) : null}
-          {leadArt || hasMuscleArt ? (
+          );
+        })()}
+      {isLiftAttach &&
+        activity &&
+        (() => {
+          const hasArt = Boolean(leadArt || hasMuscleArt);
+          const liftStats = (
             <>
               {(activity.totalVolume ?? 0) > 0 && (
-                <div className="absolute bottom-2.5 left-3.5">
+                <div
+                  className={
+                    hasArt ? "absolute bottom-2.5 left-3.5" : "min-w-0"
+                  }
+                >
                   <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
                     {Math.round(
                       liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
@@ -233,7 +200,13 @@ export default function SpacePostCard({
                 </div>
               )}
               {(activity.exerciseCount ?? 0) > 0 && (
-                <div className="absolute bottom-2.5 right-3.5 text-right">
+                <div
+                  className={
+                    hasArt
+                      ? "absolute bottom-2.5 right-3.5 text-right"
+                      : "ml-auto min-w-0 text-right"
+                  }
+                >
                   <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
                     {activity.exerciseCount}
                   </p>
@@ -249,40 +222,43 @@ export default function SpacePostCard({
                 </div>
               )}
             </>
-          ) : (
-            <div className="flex items-end gap-3 px-3.5">
-              {(activity.totalVolume ?? 0) > 0 && (
-                <div className="min-w-0">
-                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting-strong">
-                    {Math.round(
-                      liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
-                    ).toLocaleString()}
-                  </p>
-                  <SectionLabel className="mt-0.5">
-                    {liftUnitLabel(liftUnit)} volume
-                  </SectionLabel>
-                </div>
+          );
+          return (
+            <div
+              className={cn(
+                "relative border-b border-border/50 overflow-hidden",
+                hasArt ? "h-24" : "py-3"
               )}
-              {(activity.exerciseCount ?? 0) > 0 && (
-                <div className="ml-auto min-w-0 text-right">
-                  <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                    {activity.exerciseCount}
-                  </p>
-                  <SectionLabel className="mt-0.5">
-                    {activity.circuit
-                      ? activity.exerciseCount === 1
-                        ? "move"
-                        : "moves"
-                      : activity.exerciseCount === 1
-                        ? "exercise"
-                        : "exercises"}
-                  </SectionLabel>
+            >
+              {/* Centred: the volume holds the left corner and the exercise
+                  count the right, which a drawing at the right covered. */}
+              {leadArt ? (
+                <img
+                  src={formArtCutoutUrl(leadArt)}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  decoding="async"
+                  loading="lazy"
+                  data-lead-drawing=""
+                  className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
+                />
+              ) : hasMuscleArt ? (
+                <div className="absolute inset-0 flex items-center justify-center py-1.5">
+                  <MiniMuscleFigure
+                    categories={activity.muscleGroups ?? []}
+                    className="h-full w-auto"
+                  />
                 </div>
+              ) : null}
+              {hasArt ? (
+                liftStats
+              ) : (
+                <div className="flex items-end gap-3 px-3.5">{liftStats}</div>
               )}
             </div>
-          )}
-        </div>
-      )}
+          );
+        })()}
 
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
