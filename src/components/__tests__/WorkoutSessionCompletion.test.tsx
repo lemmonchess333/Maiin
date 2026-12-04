@@ -1997,6 +1997,32 @@ describe("WorkoutSession — warm-ups are optional", () => {
     expect(headerFigure("sets")).toBe("1/3");
   });
 
+  it("shows warm-up rest duration on warm-up sets and collapses completed warm-ups once working sets start", () => {
+    openSession(writer(), vi.fn(), squat);
+    expect(
+      screen.getByRole("button", { name: "Rest timer for Barbell Squat: 45s" })
+    ).toBeInTheDocument();
+    // Tick all three warm-ups in order.
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(
+        screen.getAllByRole("button", { name: "Mark set complete" })[0]
+      );
+    }
+    // Now on Working Set 1: rest chip reflects the lift's working rest,
+    // and the 3 completed warm-ups collapse into a single toggle row.
+    expect(
+      screen.getByRole("button", {
+        name: "Rest timer for Barbell Squat: 2:30",
+      })
+    ).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /3 warm-ups done/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText("Warm-up 1 weight")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Warm-up 1 weight")).toBeInTheDocument();
+  });
+
   it("finishes the exercise when the working sets are done", async () => {
     openSession(writer(), vi.fn(), squat);
     for (let i = 0; i < 3; i++) {

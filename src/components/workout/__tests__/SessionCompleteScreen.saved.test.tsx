@@ -326,6 +326,32 @@ describe("SessionCompleteScreen — saved (Pol1)", () => {
     expect(summary.tagName).toBe("SUMMARY");
     expect(summary).toHaveClass("list-none");
     expect(summary.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+    expect(summary.closest("details")?.open).toBe(true);
+  });
+
+  it("places Muscles worked and open Exercises ahead of post-save prompts", async () => {
+    render(<SessionCompleteScreen {...screenProps({ saved: true })} />);
+    const muscles = screen.getByRole("heading", { name: "Muscles worked" });
+    const exercises = screen.getByRole("heading", { name: "Exercises" });
+    const reminder = await screen.findByText(
+      "Remind you before your next session?",
+      {},
+      { timeout: 5_000 }
+    );
+    expect(follows(muscles, exercises)).toBe(true);
+    expect(follows(exercises, reminder)).toBe(true);
+  });
+
+  it("keeps the review hero compact before save, then promotes to the full display hero once saved", () => {
+    const view = render(<SessionCompleteScreen {...screenProps()} />);
+    expect(document.querySelector("[data-finish-figure]")).not.toHaveClass(
+      "ds-display-finish"
+    );
+    view.rerender(<SessionCompleteScreen {...screenProps({ saved: true })} />);
+    expect(document.querySelector("[data-finish-figure]")).toHaveClass(
+      "ds-display-figure",
+      "ds-display-finish"
+    );
   });
 
   it("keeps the review's order: the decision before the session's detail", () => {

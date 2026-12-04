@@ -50,6 +50,7 @@ import {
   Plus,
   MoreHorizontal,
   SkipForward,
+  ChevronDown,
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
@@ -1311,11 +1312,17 @@ export default function WorkoutSession({
     if (!at || !exercise || !sets || !set) return undefined;
     return { exercise, sets, set, setIndex: at.setIndex };
   })();
+  const [expandedWarmups, setExpandedWarmups] = useState<
+    Record<number, boolean>
+  >({});
+
   const restNext = cursorSet
     ? {
         exerciseId: cursorSet.exercise.exerciseId,
         name: setName(cursorSet.sets, cursorSet.setIndex),
         load: nextSetLoad(cursorSet.set, cursorSet.exercise, liftUnit),
+        sameExercise:
+          cursorSet.exercise.exerciseId === currentExercise?.exerciseId,
       }
     : undefined;
 
@@ -2905,34 +2912,21 @@ export default function WorkoutSession({
           ref={contentRef}
           data-workout-list
           onScroll={releaseRoom}
-          className="flex-1 overflow-y-auto px-4 pb-[var(--dock-pad,1rem)] scroll-pb-[var(--dock-h,0px)] space-y-4 motion-safe:scroll-smooth short:space-y-3"
+          className="flex-1 overflow-y-auto px-4 pb-[var(--dock-pad,1rem)] scroll-pt-3 scroll-pb-[var(--dock-h,0px)] space-y-4 motion-safe:scroll-smooth short:space-y-3"
         >
           {/* Exercise name + set counter, at the head of the list (an
             owner call, DESIGN_GUIDE §8): fixed above it, they took about
             110 px of a phone from the sets for the whole session. They scroll away as the
             sets below are reached, and an exercise change brings them
-            back. DS3: the exercise's drawing beside its name, where a bare
-            dumbbell icon sat. Under 19em of row (a 320px phone, or larger
-            text on the phone), the drawing gives its room to the name, which beside it pushed
-            the form guide's button off the screen. The name's two buttons
-            drop under it only under 16em, where beside it they would
-            squeeze a word ("Bench" at 2x on a 320px phone) out of its box:
-            on a 320px phone at the designed size they keep its line, and
-            the row they took is an exercise's fourth set (DS4 pass).
-            Wide-first. */}
+            back. The active exercise's drawing is already ringed in the
+            navigation strip directly above, so the heading keeps full
+            width for the title, guide, menu, and rest chip. */}
           <div
             ref={headerRef}
             data-guide-anchor={setHelpRequest > 0 ? "first-set" : undefined}
             tabIndex={-1}
-            className="@container flex items-start gap-3 pt-3 short:pt-2"
+            className="@container scroll-mt-3 flex items-start gap-3 pt-3 short:pt-2"
           >
-            {currentExercise && (
-              <ExerciseThumb
-                exerciseId={currentExercise.exerciseId}
-                size="lg"
-                className="@max-[19em]:hidden"
-              />
-            )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1 @max-[16em]:flex-wrap">
                 <h2 className="min-w-0 text-h3 font-bold leading-tight tracking-tight text-foreground text-balance">
@@ -2977,16 +2971,28 @@ export default function WorkoutSession({
                    then "Set 1 of 3", not "Set 4 of 6". */
                   const counts = setCounts(currentSets, currentSetIndex);
                   const warm = currentSets[currentSetIndex].type === "warmup";
+                  const customRestSec = currentExercise
+                    ? restOverrides[currentExercise.exerciseId]
+                    : undefined;
                   const defaultRestSec = currentExercise
                     ? restSecondsFor(currentExercise, {
                         fixedRest,
                         sessionMinutes,
                       })
                     : DEFAULT_REST_SECONDS;
-                  const activeRestSec = currentExercise
-                    ? (restOverrides[currentExercise.exerciseId] ??
-                      defaultRestSec)
-                    : defaultRestSec;
+                  const activeRestSec =
+                    customRestSec && customRestSec > 0
+                      ? customRestSec
+                      : defaultRestSec;
+                  const warmupRestSec = currentExercise
+                    ? customRestSec && customRestSec > 0
+                      ? Math.min(WARMUP_REST_SECONDS, customRestSec)
+                      : warmupRestSecondsFor(currentExercise, {
+                          fixedRest,
+                          sessionMinutes,
+                        })
+                    : WARMUP_REST_SECONDS;
+                  const displayedRestSec = warm ? warmupRestSec : activeRestSec;
                   return (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm text-muted-foreground">
@@ -3008,7 +3014,7 @@ export default function WorkoutSession({
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(activeRestSec)}`}
+                          aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(displayedRestSec)}`}
                           onClick={() => {
                             haptic("light");
                             setRestSheetOpen(true);
@@ -3017,7 +3023,7 @@ export default function WorkoutSession({
                         >
                           <Timer className="size-3.5" aria-hidden="true" />
                           <span className="font-mono tabular-nums">
-                            {formatRestChipLabel(activeRestSec)}
+                            {formatRestChipLabel(displayedRestSec)}
                           </span>
                         </Button>
                       )}
@@ -3196,9 +3202,66 @@ export default function WorkoutSession({
                     </div>
                     <div className="sr-only">Done</div>
                   </div>
-                  {currentSets.map((set, setIdx) => {
-                    const type = asSetType(set.type);
-                    const name = setName(currentSets, setIdx);
+                  {(() => {
+                    const warmupIndices = currentSets
+                      .map((s, idx) =>
+                        asSetType(s.type) === "warmup" ? idx : -1
+                      )
+                      .filter((idx) => idx >= 0);
+                    const allWarmupsDone =
+                      warmupIndices.length >= 2 &&
+                      warmupIndices.every((idx) => currentSets[idx]?.completed) &&
+                      currentSets[currentSetIndex]?.type !== "warmup";
+                    const warmupsCollapsed =
+                      allWarmupsDone && !expandedWarmups[currentExIndex];
+                    return (
+                      <>
+                        {allWarmupsDone && (
+                          <div className="border-t border-border/40 px-3 py-0.5">
+                            <Button
+                              variant="ghost"
+                              fullWidth
+                              aria-expanded={!warmupsCollapsed}
+                              onClick={() => {
+                                haptic("light");
+                                setExpandedWarmups((prev) => ({
+                                  ...prev,
+                                  [currentExIndex]: !prev[currentExIndex],
+                                }));
+                              }}
+                              className="justify-between px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <Check
+                                  className="size-3.5 text-success"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  <span className="font-mono tabular-nums">
+                                    {warmupIndices.length}
+                                  </span>{" "}
+                                  warm-ups done
+                                </span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                {warmupsCollapsed ? "Show" : "Hide"}
+                                <ChevronDown
+                                  className={cn(
+                                    "size-3.5 transition-transform duration-150",
+                                    !warmupsCollapsed && "rotate-180"
+                                  )}
+                                  aria-hidden="true"
+                                />
+                              </span>
+                            </Button>
+                          </div>
+                        )}
+                        {currentSets.map((set, setIdx) => {
+                          const type = asSetType(set.type);
+                          if (warmupsCollapsed && type === "warmup") {
+                            return null;
+                          }
+                          const name = setName(currentSets, setIdx);
                     /* PREVIOUS is the same counted set last session. A warm-up
                      has none: captioned with a working set, each ramp row
                      invited loading the top set as the first warm-up. With
@@ -3451,6 +3514,9 @@ export default function WorkoutSession({
                       </div>
                     );
                   })}
+                      </>
+                    );
+                  })()}
                 </>
               );
             })()}
@@ -3669,6 +3735,7 @@ export default function WorkoutSession({
         >
           <NewBestMoment
             moment={newBest}
+            compact={Boolean(rest)}
             onUndo={
               newBest &&
               lastCompleted &&
@@ -3677,7 +3744,10 @@ export default function WorkoutSession({
                 ? handleUndo
                 : undefined
             }
-            className="pointer-events-auto mx-4 mb-3 dock-glass"
+            className={cn(
+              "pointer-events-auto mx-4 dock-glass",
+              rest ? "mb-2" : "mb-3"
+            )}
           />
 
           {/* The rest timer docks here too, under the new best when a set
