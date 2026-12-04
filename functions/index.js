@@ -5685,6 +5685,7 @@ async function backfillChallengeProgressForParticipant(
       `backfillChallengeProgress: error for ${uid}/${challengeId}:`,
       err.message
     );
+    throw err;
   }
 }
 
@@ -5791,6 +5792,7 @@ exports.onChallengeParticipantCreated = functions
   .runWith({ ...TRIGGER_CAP, failurePolicy: true })
   .firestore.document("challenges/{challengeId}/participants/{uid}")
   .onCreate(async (_snap, context) => {
+    if (pastRetryWindow(context)) return null;
     await recomputeParticipantCount(
       context.params.challengeId,
       context.timestamp
@@ -7751,6 +7753,13 @@ exports.onActivityDeleted = functions
           activityId,
           cards,
         });
+      // Clean up orphaned kudos and comments subcollections left behind by
+      // deleting the parent activity document.
+      const fs = admin.firestore();
+      await Promise.all([
+        fs.recursiveDelete(fs.doc(`kudos/${activityId}`)),
+        fs.recursiveDelete(fs.doc(`comments/${activityId}`)),
+      ]);
     } catch (err) {
       functions.logger.error("onActivityDeleted.error", {
         activityId,
@@ -7861,6 +7870,10 @@ exports.onSpacePostWritten = functions
         after,
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (!after) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
       // A deleted post's photo goes with it (lib/spacePostPhoto.js). Only
       // a file under the author's own prefix in this bucket is deleted.
       await spacePostPhoto.deleteOrphanedPhoto({
@@ -10110,6 +10123,8 @@ exports.removeGoalSpaceMember = functions
         uid,
         spaceId,
         memberUid: data?.memberUid,
+        now: Date.now(),
+        makeCode: goalSpaceInviteCode,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);

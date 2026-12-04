@@ -527,8 +527,17 @@ async function leaveGoalSpace({ firestore, uid, spaceId }) {
   });
 }
 
-/** Owner-only member removal. */
-async function removeGoalSpaceMember({ firestore, uid, spaceId, memberUid }) {
+/** Owner-only member removal. Rotates the Circle's invite code atomically
+ *  while the Circle is active so a removed member cannot immediately re-join
+ *  using the code they already hold. */
+async function removeGoalSpaceMember({
+  firestore,
+  uid,
+  spaceId,
+  memberUid,
+  now = Date.now(),
+  makeCode,
+}) {
   if (!isDocumentId(spaceId)) {
     throw new GoalSpaceError("invalid-argument", "spaceId required");
   }
@@ -550,9 +559,31 @@ async function removeGoalSpaceMember({ firestore, uid, spaceId, memberUid }) {
     );
     const memberSnap = await tx.get(memberRef);
     if (!memberSnap.exists) return; // idempotent
+    const update = { memberCount: Math.max(0, space.memberCount - 1) };
+    if (space.active === true && typeof makeCode === "function") {
+      let nextCode = null;
+      for (let i = 0; i < CODE_ATTEMPTS && nextCode === null; i++) {
+        const candidate = normalizeInviteCode(makeCode());
+        if (!candidate || candidate === space.inviteCode) continue;
+        const taken = await tx.get(
+          firestore.doc(`goalSpaceInvites/${candidate}`)
+        );
+        if (!taken.exists) nextCode = candidate;
+      }
+      if (nextCode !== null) {
+        const inviteCodeExpiresAt = now + INVITE_CODE_TTL_MS;
+        tx.set(firestore.doc(`goalSpaceInvites/${nextCode}`), {
+          spaceId,
+          createdAt: now,
+          expiresAt: inviteCodeExpiresAt,
+        });
+        update.inviteCode = nextCode;
+        update.inviteCodeExpiresAt = inviteCodeExpiresAt;
+      }
+    }
     tx.delete(memberRef);
     tx.delete(firestore.doc(`users/${memberUid}/journeys/${spaceId}`));
-    tx.update(spaceRef, { memberCount: Math.max(0, space.memberCount - 1) });
+    tx.update(spaceRef, update);
   });
 }
 
