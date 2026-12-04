@@ -5,7 +5,7 @@ import {
   STARTER_GOAL_NAME,
   type StarterProgress,
 } from "@/features/program/starterProgress";
-import { PLAN_GOAL_PHOTOS } from "@/lib/planPhotos";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 
 /**
  * Run9's starter goal on Train: opens on the starter goal's editorial
@@ -20,17 +20,18 @@ export default function StarterGoalCard({
 }) {
   const completed = progress.runsThisStage ?? progress.runsThisWeek;
   const weekDone = completed >= progress.runsForTheWeek;
+  const cover = resolveRunCoverPhoto({ starterActive: true });
   return (
     <Card tone="flat" className="overflow-hidden space-y-3">
       <div className="relative isolate -mx-4 -mt-4 flex min-h-[96px] flex-col justify-end gap-0.5 px-4 pb-3 pt-6 text-stage-foreground">
         <img
-          src={PLAN_GOAL_PHOTOS.starter}
+          src={cover.src}
           alt=""
           aria-hidden="true"
           decoding="async"
           draggable={false}
           className="absolute inset-0 -z-10 size-full object-cover"
-          style={{ objectPosition: "50% 28%" }}
+          style={{ objectPosition: cover.focus }}
         />
         <span aria-hidden="true" className="race-band-scrim -z-10" />
         <SectionLabel

@@ -61,3 +61,58 @@ How these were chosen, for the next one:
   3x brightness, and record what was found, even when nothing was.
 - **Where a card cuts the band further** (the odd fifth card is the row's
   width), set its focus in `GOAL_PHOTO_FOCUS` / `ACTIVITY_PHOTO_FOCUS`.
+
+## Setup's kit and running level, two run goals, and the covers (2026-12-03)
+
+Round 3's picks (owner, "Go", 3 December 2026): each card that had borrowed
+another card's photograph now has its own, and every photograph a cover
+draws at the screen's full width has a sharper cut.
+
+| File                        | Card                                      | Source                        |
+| --------------------------- | ----------------------------------------- | ----------------------------- |
+| `kit-full-gym.webp`         | Full gym (setup's Equipment access)       | Getty Images (Unsplash+)      |
+| `kit-home-gym.webp`         | Home gym (setup's Equipment access)       | Stephanie Berbec (Unsplash+)  |
+| `kit-minimal.webp`          | Minimal (setup's Equipment access)        | Frank Flores (Unsplash+)      |
+| `kit-no-equipment.webp`     | No equipment (setup's Equipment access)   | Getty Images (Unsplash+)      |
+| `run-level-new.webp`        | New to running (setup's Running level)    | Getty Images (Unsplash+)      |
+| `run-level-occasional.webp` | Occasional runner (setup's Running level) | Curated Lifestyle (Unsplash+) |
+| `run-level-regular.webp`    | Regular runner (setup's Running level)    | Getty Images (Unsplash+)      |
+| `goal-keep-fit.webp`        | Keep fit (Run plan's goal)                | Getty Images (Unsplash+)      |
+| `goal-faster-5k.webp`       | Get faster at 5K (Run plan's goal)        | Getty Images (Unsplash+)      |
+
+Regular runner is the odd third card, a band the row wide (about 2.6:1),
+so its focus in `RUN_LEVEL_PHOTO_FOCUS` draws it from the band's middle.
+
+**Covers.** A card is about 176 pt wide; a cover is the screen's full
+width, about 1,100 device pixels on a phone, where a 640 px cut looks soft.
+So each photograph a cover draws has a second cut, `*-cover.webp`, 1200 x
+667 from the same 1.8:1 band, and the focus in `planPhotos.ts` holds for
+both. The cover resolvers (`resolveLiftCoverPhoto`, `resolveRunCoverPhoto`,
+`resolveRaceDistancePhoto`, `resolvePlanRevealCover`) return these; the
+choice cards keep the 640 px cuts.
+
+| Cover                                                   | Where it shows                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------ |
+| `lift-*-cover.webp` (the five goals)                    | Home's lift hero, Train's lift card and block band, setup's reveal |
+| `plan-starter-cover.webp`                               | Home's and Train's runs and band while the starter goal runs       |
+| `plan-no-race-cover.webp`                               | A free run's card on Train, and a run with no plan goal            |
+| `plan-race-cover.webp`                                  | A race plan before its race is chosen, and an ultra                |
+| `plan-5k-cover.webp`, `plan-10k-cover.webp`             | A 5K or 10K race plan, and Build to 5K or Build to 10K             |
+| `plan-half-cover.webp`, `plan-marathon-cover.webp`      | A half or marathon race plan                                       |
+| `goal-keep-fit-cover.webp`, `goal-faster-5k-cover.webp` | A Keep fit or Faster 5K plan's runs and band                       |
+
+A race bound to a Space shows the Space's own cover instead, as before.
+Covers are kept under about 120 KB; the 5K's park foliage stays large at
+any quality, so it is cut at quality 55 (183 KB).
+
+`sources-2026-12-03.json` records each new card and each cover. A cover of
+a photograph already in the app names its first manifest in `firstUsedIn`
+and was downloaded again at full size through the API to cut it; Unsplash
+re-encodes the file it delivers, so its source hash differs from the first
+download's while the photograph and its size are the same.
+
+How the new ones were checked, beyond the rules above: at native size and
+at 3x brightness, every shoe, shirt, bottle, machine and wall. Nothing
+carries a brand's logo. Faster 5K's trainers have a recognisable sports
+shoe's shape but no logo on either side, and the track wall behind her
+carries a painted distance marker, "210". Each finding is in its entry.
