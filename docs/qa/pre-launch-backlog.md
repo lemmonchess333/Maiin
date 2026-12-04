@@ -2946,6 +2946,19 @@ What is genuinely left, and it is narrower than the row implied:
 Do this before an App Store reviewer or a data-subject request reads
 section 7. The claim is probably true; "probably" is the problem.
 
+## The Privacy Policy's promise to tell people about a change (2026-11-21)
+
+Section 10 of `src/pages/PrivacyPolicy.tsx` says "We will notify you of
+significant changes through the app." Nothing in the app tells anyone
+about a change to the policy. The Terms make the same promise in their
+section 11, with a row of their own ("The Terms' first material change
+after launch"); one notice can serve both.
+
+- [ ] **The policy's first significant change after launch.** Before it is
+      published, decide how the app tells people (a Home card or a push)
+      and build it. Passing: an account that opens the app after the
+      change is told once, in the app, what changed and where to read it.
+
 ## Meal photos moved to the device (Food9, 2026-08-18)
 
 Affects: `src/lib/foodPhotoStore.ts` (new), `src/lib/foodPhotoUpload.ts`
@@ -8192,15 +8205,22 @@ and accounts made by `onAuthUserCreated`.
 
 - [x] **GA4 set up as the owner chose (23 November 2026).** In Google
       Analytics › Admin for the Tropos property: Account settings › Data
-      sharing settings has Google products and services off, and Modelling
-      contributions and business insights, Technical support and
-      Recommendations on (the owner's call: Modelling shares aggregated,
-      de-identified data for benchmarks, which the Privacy Policy names);
+      sharing settings has Google products and services off, Modelling
+      contributions and business insights off (on at first; the owner turned
+      it off on 29 November 2026, since pooling the data for Google's own
+      benchmarks falls outside PECR's statistical exception), and Technical
+      support and Recommendations on;
       Data collection, ads personalisation off for every region (0 of 307);
       Data retention, event data 2 months and user data 14 months; Product
       links, no Google Ads link; the web stream's enhanced measurement off;
       `account_created` a key event. The owner sent a screenshot of each page
       in the session on 23 November.
+- [ ] **Modelling contributions off (owner, 29 November 2026).** In Google
+      Analytics › Admin › Account settings › Data sharing settings, turn off
+      Modelling contributions and business insights. Passing: the switch reads
+      off, and a screenshot is in the session. The Privacy Policy says Google
+      uses the data only to give Tropos the analytics, which is true only once
+      this is off.
 - [ ] **Google signals stays off.** Admin › Data collection › Google signals
       data collection reads off. It is off unless someone turns it on, and
       the App Privacy label's "Tracking: No" depends on it. Passing: a
