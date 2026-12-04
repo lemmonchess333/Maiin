@@ -707,4 +707,22 @@ describe("renewGoalSpaceInviteCode", () => {
       renew(firestore, "", { now: NOW, codes: ["X2345678"] })
     ).rejects.toThrow("spaceId required");
   });
+
+  it("rotates the invite code when removing a member so they cannot immediately re-join", async () => {
+    const { firestore, docs, spaceId } = await circle();
+    await join(firestore, "OLDC0DE2", "removed-u", NOW);
+    await removeGoalSpaceMember({
+      firestore,
+      uid: "owner",
+      spaceId,
+      memberUid: "removed-u",
+      now: NOW + 1000,
+      makeCode: () => "NEWC0DE9",
+    });
+    expect(docs.get(`goalSpaces/${spaceId}`).inviteCode).toBe("NEWC0DE9");
+    expect(docs.has(`goalSpaces/${spaceId}/members/removed-u`)).toBe(false);
+    await expect(
+      join(firestore, "OLDC0DE2", "removed-u", NOW + 2000)
+    ).rejects.toThrow(/expired|invalid/i);
+  });
 });

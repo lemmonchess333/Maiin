@@ -5685,6 +5685,7 @@ async function backfillChallengeProgressForParticipant(
       `backfillChallengeProgress: error for ${uid}/${challengeId}:`,
       err.message
     );
+    throw err;
   }
 }
 
@@ -7869,6 +7870,14 @@ exports.onSpacePostWritten = functions
         getBucket: () => admin.storage().bucket(),
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (
+        !after &&
+        change.before.ref &&
+        typeof change.before.ref.listCollections === "function"
+      ) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
     } catch (err) {
       functions.logger.error("onSpacePostWritten.error", {
         spaceId,
@@ -10110,6 +10119,8 @@ exports.removeGoalSpaceMember = functions
         uid,
         spaceId,
         memberUid: data?.memberUid,
+        now: Date.now(),
+        makeCode: goalSpaceInviteCode,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);

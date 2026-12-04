@@ -161,8 +161,9 @@ function SpaceCard({
             photo ? "text-white" : "text-foreground"
           }`}
         >
-          {def.name} <span className="sr-only">space</span>
+          {def.name}
         </p>
+        <span className="sr-only"> space</span>
         {(event || people) && (
           <p
             className={`text-micro font-medium mt-0.5 flex items-center gap-1 ${

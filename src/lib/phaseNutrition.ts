@@ -76,7 +76,8 @@ export function getAdjustedTargets(
   program?: ProgramState,
   intensity?: DayIntensity
 ): AdjustedTargets {
-  const calories = profile.targetCalories || 2200;
+  const calories =
+    profile.customCalorieTarget || profile.targetCalories || 2200;
   const weightKg = profile.weightKg || 70;
 
   // Lift phase (Prompt A translator) → protein multiplier. Falls back to the
@@ -171,6 +172,7 @@ export function restDaySplit(
   return getAdjustedTargets(
     {
       ...profile,
+      customCalorieTarget: undefined,
       targetCalories: draft.targetCalories,
       weightKg: draft.weightKg,
       program: {

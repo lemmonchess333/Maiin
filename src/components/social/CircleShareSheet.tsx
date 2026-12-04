@@ -121,7 +121,7 @@ export default function CircleShareSheet({
       className="z-[70]"
       overlayClassName="z-[60]"
     >
-      <div className="px-4 pt-3 pb-6 space-y-3">
+      <div className="overflow-y-auto min-h-0 px-4 pt-3 pb-6 space-y-3">
         {loading && (
           <div className="flex justify-center py-8">
             <Spinner size="md" label="Loading circles" />

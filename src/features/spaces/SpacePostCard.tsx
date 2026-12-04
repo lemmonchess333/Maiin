@@ -26,7 +26,9 @@ import { getTimeAgo } from "@/lib/timeAgo";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import RouteScene from "@/components/social/RouteScene";
 import MiniMuscleFigure, {
   hasMuscleFigure,
@@ -83,17 +85,29 @@ export default function SpacePostCard({
 
   const isAuthor = uid === post.authorId;
   const activity = post.activity;
-  const isRunAttach =
+  const hasRunRoute =
     activity?.type === "run" &&
     !!activity.routePreview &&
     activity.routePreview.length > 1;
+  const isRunAttach =
+    activity?.type === "run" &&
+    (hasRunRoute ||
+      (activity.distance ?? 0) > 0 ||
+      (activity.avgPace ?? 0) > 0 ||
+      (activity.duration ?? 0) > 0);
   const leadArt =
     activity?.type === "workout" && activity.leadExerciseId
       ? getFormArtCutout(activity.leadExerciseId)
       : null;
+  const hasMuscleArt =
+    activity?.type === "workout" &&
+    hasMuscleFigure(activity.muscleGroups ?? []);
   const isLiftAttach =
     activity?.type === "workout" &&
-    (!!leadArt || hasMuscleFigure(activity.muscleGroups ?? []));
+    (!!leadArt ||
+      hasMuscleArt ||
+      (activity.totalVolume ?? 0) > 0 ||
+      (activity.exerciseCount ?? 0) > 0);
 
   const removePost = async () => {
     try {
@@ -109,95 +123,142 @@ export default function SpacePostCard({
     <article className="rounded-2xl bg-card surface-flat overflow-hidden">
       {/* Attached-session art: a full-bleed top panel on the card's own
           flat surface, ActivityCard's hero grammar. */}
-      {isRunAttach && activity && (
-        <div className="relative h-24 border-b border-border/50">
-          {/* The numbers in a row under the route, not over it, as on
-              the feed's card: laid over it, a route starting at a corner
-              drew its start ring on one. */}
-          <RouteScene
-            preview={activity.routePreview!}
-            footer={
-              ((activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0) && (
-                <div className="flex shrink-0 items-end gap-3 px-3.5 pb-2.5">
-                  {(activity.distance ?? 0) > 0 && (
-                    <div className="min-w-0">
-                      <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
-                        {distanceValue(activity.distance ?? 0, unit, 2)}
-                      </p>
-                      <SectionLabel className="mt-0.5">
-                        {distanceUnitLabel(unit)}
-                      </SectionLabel>
-                    </div>
-                  )}
-                  {(activity.avgPace ?? 0) > 0 && (
-                    <div className="ml-auto min-w-0 text-right">
-                      <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                        {paceMinSec(activity.avgPace!, unit)}
-                      </p>
-                      <SectionLabel className="mt-0.5">
-                        {paceUnitLabel(unit)}
-                      </SectionLabel>
-                    </div>
-                  )}
+      {isRunAttach &&
+        activity &&
+        (() => {
+          const runStats =
+            (activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0 ? (
+              <div
+                className={cn(
+                  "flex items-end gap-3 px-3.5",
+                  hasRunRoute && "shrink-0 pb-2.5"
+                )}
+              >
+                {(activity.distance ?? 0) > 0 && (
+                  <div className="min-w-0">
+                    <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
+                      {distanceValue(activity.distance ?? 0, unit, 2)}
+                    </p>
+                    <SectionLabel className="mt-0.5">
+                      {distanceUnitLabel(unit)}
+                    </SectionLabel>
+                  </div>
+                )}
+                {(activity.avgPace ?? 0) > 0 && (
+                  <div className="ml-auto min-w-0 text-right">
+                    <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                      {paceMinSec(activity.avgPace!, unit)}
+                    </p>
+                    <SectionLabel className="mt-0.5">
+                      {paceUnitLabel(unit)}
+                    </SectionLabel>
+                  </div>
+                )}
+              </div>
+            ) : null;
+          return (
+            <div
+              className={cn(
+                "relative border-b border-border/50",
+                hasRunRoute ? "h-24" : "py-3"
+              )}
+            >
+              {hasRunRoute ? (
+                /* The numbers in a row under the route, not over it, as on
+                    the feed's card: laid over it, a route starting at a corner
+                    drew its start ring on one. */
+                <RouteScene
+                  preview={activity.routePreview!}
+                  footer={runStats}
+                />
+              ) : (
+                runStats
+              )}
+            </div>
+          );
+        })()}
+      {isLiftAttach &&
+        activity &&
+        (() => {
+          const hasArt = Boolean(leadArt || hasMuscleArt);
+          const liftStats = (
+            <>
+              {(activity.totalVolume ?? 0) > 0 && (
+                <div
+                  className={
+                    hasArt ? "absolute bottom-2.5 left-3.5" : "min-w-0"
+                  }
+                >
+                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
+                    {Math.round(
+                      liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
+                    ).toLocaleString()}
+                  </p>
+                  <SectionLabel className="mt-0.5">
+                    {liftUnitLabel(liftUnit)} volume
+                  </SectionLabel>
                 </div>
-              )
-            }
-          />
-        </div>
-      )}
-      {isLiftAttach && activity && (
-        <div className="relative h-24 border-b border-border/50 overflow-hidden">
-          {/* Centred: the volume holds the left corner and the exercise
-              count the right, which a drawing at the right covered. */}
-          {leadArt ? (
-            <img
-              src={formArtCutoutUrl(leadArt)}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              decoding="async"
-              loading="lazy"
-              data-lead-drawing=""
-              className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center py-1.5">
-              <MiniMuscleFigure
-                categories={activity.muscleGroups ?? []}
-                className="h-full w-auto"
-              />
+              )}
+              {(activity.exerciseCount ?? 0) > 0 && (
+                <div
+                  className={
+                    hasArt
+                      ? "absolute bottom-2.5 right-3.5 text-right"
+                      : "ml-auto min-w-0 text-right"
+                  }
+                >
+                  <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                    {activity.exerciseCount}
+                  </p>
+                  <SectionLabel className="mt-0.5">
+                    {activity.circuit
+                      ? activity.exerciseCount === 1
+                        ? "move"
+                        : "moves"
+                      : activity.exerciseCount === 1
+                        ? "exercise"
+                        : "exercises"}
+                  </SectionLabel>
+                </div>
+              )}
+            </>
+          );
+          return (
+            <div
+              className={cn(
+                "relative border-b border-border/50 overflow-hidden",
+                hasArt ? "h-24" : "py-3"
+              )}
+            >
+              {/* Centred: the volume holds the left corner and the exercise
+                  count the right, which a drawing at the right covered. */}
+              {leadArt ? (
+                <img
+                  src={formArtCutoutUrl(leadArt)}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  decoding="async"
+                  loading="lazy"
+                  data-lead-drawing=""
+                  className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
+                />
+              ) : hasMuscleArt ? (
+                <div className="absolute inset-0 flex items-center justify-center py-1.5">
+                  <MiniMuscleFigure
+                    categories={activity.muscleGroups ?? []}
+                    className="h-full w-auto"
+                  />
+                </div>
+              ) : null}
+              {hasArt ? (
+                liftStats
+              ) : (
+                <div className="flex items-end gap-3 px-3.5">{liftStats}</div>
+              )}
             </div>
-          )}
-          {(activity.totalVolume ?? 0) > 0 && (
-            <div className="absolute bottom-2.5 left-3.5">
-              <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
-                {Math.round(
-                  liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
-                ).toLocaleString()}
-              </p>
-              <SectionLabel className="mt-0.5">
-                {liftUnitLabel(liftUnit)} volume
-              </SectionLabel>
-            </div>
-          )}
-          {(activity.exerciseCount ?? 0) > 0 && (
-            <div className="absolute bottom-2.5 right-3.5 text-right">
-              <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                {activity.exerciseCount}
-              </p>
-              <SectionLabel className="mt-0.5">
-                {activity.circuit
-                  ? activity.exerciseCount === 1
-                    ? "move"
-                    : "moves"
-                  : activity.exerciseCount === 1
-                    ? "exercise"
-                    : "exercises"}
-              </SectionLabel>
-            </div>
-          )}
-        </div>
-      )}
+          );
+        })()}
 
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
@@ -207,18 +268,31 @@ export default function SpacePostCard({
             "Pinned" had a column too narrow for the word. The badge wraps
             under the name rather than off the card. */}
         <div className="@container flex items-center gap-[10px]">
-          <div className="shrink-0 @max-[10em]:hidden">
+          <ProfileLink
+            uid={!post.official ? post.authorId : null}
+            ariaLabel={`View ${post.authorName}’s profile`}
+            className="shrink-0 @max-[10em]:hidden"
+          >
             <Avatar
               photoURL={post.authorPhotoURL}
               displayName={post.authorName}
               size="md"
             />
-          </div>
+          </ProfileLink>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              <p className="max-w-full text-sm font-semibold text-foreground truncate">
-                {post.authorName}
-              </p>
+              {post.official ? (
+                <p className="max-w-full text-sm font-semibold text-foreground truncate">
+                  {post.authorName}
+                </p>
+              ) : (
+                <ProfileLink
+                  uid={post.authorId}
+                  className="block max-w-full text-sm font-semibold text-foreground truncate hover:underline"
+                >
+                  {post.authorName}
+                </ProfileLink>
+              )}
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */

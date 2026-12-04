@@ -749,18 +749,23 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
     );
   }
 
-  it("labels the gap 'Manual target' when an override is set", () => {
+  it("labels the gap 'Manual target' when an override is set and pauses the pace offset badge", () => {
     renderWith(
       { customCalorieTarget: 100 },
       { ...DEFAULT_TDEE, targetCalories: 100, deficit: -2300 }
     );
     expect(screen.getByText("Manual target")).toBeInTheDocument();
+    expect(screen.getByText("Paused by manual target")).toBeInTheDocument();
+    expect(screen.queryByText(/\/day$/)).toBeNull();
     expect(screen.queryByText(/offset$/)).toBeNull();
+    const reset = screen.getByRole("button", { name: "Reset to calculated" });
+    expect(reset).toHaveClass("rounded-full");
   });
 
   it("keeps the goal's offset label when no override is set", () => {
     renderWith({}, { ...DEFAULT_TDEE, deficit: 550 });
     expect(screen.getByText("Lean Bulk offset")).toBeInTheDocument();
+    expect(screen.queryByText("Paused by manual target")).toBeNull();
   });
 
   it("renders the shared sentence when the target cannot fund essential fat", () => {

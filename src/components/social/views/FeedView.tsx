@@ -13,6 +13,7 @@ import {
   useCommunitiesFeed,
 } from "@/features/spaces/useCommunitiesFeed";
 import { useSpacesDirectory } from "@/features/spaces/useSpacesDirectory";
+import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import SpaceFeedPost from "./SpaceFeedPost";
 import ActivityCard from "@/components/social/ActivityCard";
@@ -113,16 +114,18 @@ export default function FeedView({
     hiddenActivityIds
   );
   const exploreFeed = useDiscoverFeed(
-    feedSubTab === "explore" && blockedReady,
+    active && feedSubTab === "explore" && blockedReady,
     blockedUsers,
     hiddenActivityIds
   );
   /* SOC-P3a — the Spaces source: posts from joined spaces as a third
-     source. The directory hook resolves joined ids (bounded reads,
-     only meaningful once the user opens the Feed tab); the feed hook
-     fires only while this sub-tab is active. */
-  const { entries: spaceEntries, ready: spacesReady } =
-    useSpacesDirectory(true);
+     source. Pass ALL_RACE_FILTERS so international races are never dropped,
+     and skip member counts that this view never renders. */
+  const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
+    true,
+    ALL_RACE_FILTERS,
+    { skipCounts: true }
+  );
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
     [spaceEntries]

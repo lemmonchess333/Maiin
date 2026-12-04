@@ -5,6 +5,7 @@ import { LEAGUE_LIGHT } from "@/features/league/leaguePalettes";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { Button } from "@/components/ui/Button";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   endsLine,
@@ -108,6 +109,7 @@ export default function LeagueCard({ uid }: { uid: string }) {
     return (
       <Link
         to="/league"
+        onClick={() => toast.dismiss()}
         className={cardClasses({
           tone: "flat",
           className:
@@ -154,6 +156,7 @@ export default function LeagueCard({ uid }: { uid: string }) {
   return (
     <Link
       to="/league"
+      onClick={() => toast.dismiss()}
       aria-label={`${tierName(tier)} league: ${ordinal(me.rank)} of ${ranked.length}, ${pointsLine(me.points)}, ${sessionsLine(me.done, me.planned)}. ${endsLine(weekKey)}. See the league`}
       className={cn(
         cardClasses({ tone: "flat", padded: false }),

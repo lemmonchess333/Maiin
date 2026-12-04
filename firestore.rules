@@ -1893,6 +1893,10 @@ service cloud.firestore {
             !('tierAchieved' in request.resource.data)
             || request.resource.data.tierAchieved == null
           )
+          && (
+            !('joinedAt' in request.resource.data)
+            || request.resource.data.joinedAt is timestamp
+          )
           // uid body field (if mirrored) must match the path.
           && (
             !('uid' in request.resource.data)
@@ -2833,6 +2837,8 @@ service cloud.firestore {
       // weeklyFocus/supporterIds are server-written fields and stay
       // OUT of the client field allowlist below either way.
       allow create: if isGoalSpaceMember(spaceId)
+        && exists(/databases/$(database)/documents/goalSpaces/$(spaceId))
+        && get(/databases/$(database)/documents/goalSpaces/$(spaceId)).data.get('active', false) == true
         && !isWriteFrozen(request.auth.uid)
         && !isRestricted()
         && request.resource.data.uid == request.auth.uid

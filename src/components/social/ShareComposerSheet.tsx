@@ -184,7 +184,7 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Activity preview */}
         <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <p className="text-sm font-semibold text-foreground truncate">

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Settings as SettingsIcon } from "lucide-react";
+import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 
 /**
@@ -21,8 +22,12 @@ export default function FoodTargetsLink() {
   return (
     <Link
       to="/settings/nutrition"
+      state={{ backTo: "/food", backLabel: "Food" }}
       aria-label="Adjust nutrition targets"
-      onClick={() => haptic("light")}
+      onClick={() => {
+        haptic("light");
+        toast.dismiss();
+      }}
       /* The negative margin sets the glyph on the page gutter, as the
          date switcher's does at the row's other end. Box and margin are
          px, not rem: at 2x text a rem box was 88px and the row no longer

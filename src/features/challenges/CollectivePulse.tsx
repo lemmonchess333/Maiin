@@ -4,7 +4,7 @@ import {
   distanceUnitLabel,
   spokenDistanceUnit,
 } from "@/lib/distanceUnits";
-import { Footprints } from "lucide-react";
+import { ChevronRight, Footprints } from "lucide-react";
 import { THEME } from "@/lib/theme";
 import type { Challenge } from "./useChallenges";
 import {
@@ -34,8 +34,10 @@ import {
  */
 export default function CollectivePulse({
   challenge,
+  onOpen,
 }: {
   challenge: Challenge;
+  onOpen?: () => void;
 }) {
   // The reader's distance unit; the goal is set in kilometres.
   const unit = useDistanceUnit();
@@ -53,8 +55,8 @@ export default function CollectivePulse({
   });
   const targetText = Math.round(shown(target)).toLocaleString();
 
-  return (
-    <div className="p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent">
+  const inner = (
+    <>
       <div className="flex items-center gap-3">
         <div
           className="size-8 rounded-lg flex items-center justify-center shrink-0"
@@ -83,6 +85,12 @@ export default function CollectivePulse({
             )}
           </p>
         </div>
+        {onOpen && (
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </div>
       <div
         className="mt-2.5 h-1.5 rounded-full track-cut overflow-hidden"
@@ -97,6 +105,24 @@ export default function CollectivePulse({
           style={{ width: `${pct}%`, background: THEME.running }}
         />
       </div>
+    </>
+  );
+
+  if (onOpen) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="w-full min-h-[44px] text-left p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent active:scale-[0.99] transition-transform"
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return (
+    <div className="p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent">
+      {inner}
     </div>
   );
 }

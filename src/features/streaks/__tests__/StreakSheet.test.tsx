@@ -196,9 +196,8 @@ describe("StreakSheet", () => {
       expect(
         within(sheet).getByText("2 days to a 14-day streak")
       ).toBeInTheDocument();
-      expect(within(sheet).getByText("12 of 14 days")).toBeInTheDocument();
       expect(
-        within(sheet).getByText("Longest 21 days, 10 days to pass it")
+        within(sheet).getByText("12 of 14 days · Longest 21 days")
       ).toBeInTheDocument();
       const art = sheet.querySelector("[data-next-tier]");
       expect(art?.getAttribute("data-next-tier")).toBe("locked");
@@ -209,7 +208,7 @@ describe("StreakSheet", () => {
       open();
       const sheet = screen.getByRole("dialog", { name: "12-day streak" });
       expect(
-        within(sheet).getByText("This is your longest")
+        within(sheet).getByText("12 of 14 days · This is your longest")
       ).toBeInTheDocument();
       expect(sheet.textContent).not.toMatch(/to pass it/);
     });
@@ -223,33 +222,23 @@ describe("StreakSheet", () => {
       expect(band.innerHTML).not.toMatch(/font-extrabold/);
     });
 
-    it("draws a tier already held as earned, says so, and points at the length", () => {
-      // Longest 40, five days into a new streak: 7 days in a row is two days
-      // off and was earned on the long one.
-      h.streak = 5;
-      h.longest = 40;
-      h.earned = ["first_step", "three_day", "week_warrior", "two_week"];
-      h.active = new Set(
-        Array.from({ length: 5 }, (_, i) => `2026-10-${String(23 + i)}`)
-      );
+    it("skips an already-earned tier and points at the next unearned streak goal", () => {
+      h.streak = 1;
+      h.longest = 4;
+      h.earned = ["first_step", "three_day"];
+      h.active = new Set(["2026-10-27"]);
       h.bridged = [];
       open();
-      const sheet = screen.getByRole("dialog", { name: "5-day streak" });
+      const sheet = screen.getByRole("dialog", { name: "1-day streak" });
       expect(
-        within(sheet).getByText("2 days to a 7-day streak")
-      ).toBeInTheDocument();
-      expect(within(sheet).getByText("5 of 7 days")).toBeInTheDocument();
-      expect(
-        within(sheet).getByText("7 days in a row already earned")
+        within(sheet).getByText("6 days to a 7-day streak")
       ).toBeInTheDocument();
       expect(
-        within(sheet).getByText("Longest 40 days, 36 days to pass it")
+        within(sheet).getByText("1 of 7 days · Longest 4 days")
       ).toBeInTheDocument();
-      // Never "7 days in a row in 2 days", which reads as not yet earned.
-      expect(sheet.textContent).not.toMatch(/7 days in a row in/);
+      expect(sheet.textContent).not.toMatch(/already earned/i);
       const art = sheet.querySelector("[data-next-tier]");
-      expect(art?.getAttribute("data-next-tier")).toBe("earned");
-      expect(art?.querySelector("svg circle")).toBeNull();
+      expect(art?.getAttribute("data-next-tier")).toBe("locked");
     });
 
     it("past the last tier, shows that badge and the longest, with no bar", () => {
@@ -259,9 +248,8 @@ describe("StreakSheet", () => {
       open();
       const sheet = screen.getByRole("dialog", { name: "400-day streak" });
       expect(within(sheet).getByText("Year of Tropos")).toBeInTheDocument();
-      expect(within(sheet).getByText("Already earned")).toBeInTheDocument();
       expect(
-        within(sheet).getByText("This is your longest")
+        within(sheet).getByText("Already earned · This is your longest")
       ).toBeInTheDocument();
       expect(sheet.querySelector("[data-streak-bar]")).toBeNull();
       expect(sheet.textContent).not.toMatch(/tier/i);
@@ -308,19 +296,28 @@ describe("StreakSheet", () => {
       open();
       expect(
         screen.getByRole("group", {
-          name: "2 days to a 14-day streak. 12 of 14 days. Longest 21 days, 10 days to pass it.",
+          name: "2 days to a 14-day streak. 12 of 14 days. Longest 21 days.",
         })
       ).toBeInTheDocument();
     });
 
-    it("reads a held badge as words, with no symbol in the sentence", () => {
+    it("reads a held badge as words only when every higher tier is already earned", () => {
       h.streak = 5;
-      h.longest = 40;
-      h.earned = ["first_step", "three_day", "week_warrior"];
+      h.longest = 400;
+      h.earned = [
+        "first_step",
+        "three_day",
+        "week_warrior",
+        "two_week",
+        "month_master",
+        "two_month",
+        "century_club",
+        "year_long",
+      ];
       open();
       expect(
         screen.getByRole("group", {
-          name: "2 days to a 7-day streak. 5 of 7 days. 7 days in a row already earned. Longest 40 days, 36 days to pass it.",
+          name: "2 days to a 7-day streak. 5 of 7 days. 7 days in a row already earned. Longest 400 days.",
         })
       ).toBeInTheDocument();
     });

@@ -157,14 +157,14 @@ function MicroRow({
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <SectionLabel as="span">
-          {label}
+        <span className="inline-flex items-baseline gap-1">
+          <SectionLabel as="span">{label}</SectionLabel>
           {isLimit && (
-            <span className="ml-1.5 normal-case tracking-normal text-muted-foreground">
-              limit
+            <span className="text-micro font-medium text-muted-foreground">
+              (limit)
             </span>
           )}
-        </SectionLabel>
+        </span>
         <span className="font-mono tabular-nums text-sm">
           <span
             className={cn(
@@ -312,8 +312,35 @@ export default function HeroDrillDownSheet({
             </p>
           </section>
 
+          {/* Macros */}
+          <section className="space-y-4">
+            <SectionLabel tier="section">Macros</SectionLabel>
+            <MacroRow
+              label="Protein"
+              consumed={dailyTotals.protein}
+              target={dailyTargets.protein}
+              color={macroAccent.protein}
+              mode={mode}
+            />
+            <MacroRow
+              label="Carbs"
+              consumed={dailyTotals.carbs}
+              target={dailyTargets.carbs}
+              color={macroAccent.carbs}
+              mode={mode}
+            />
+            <MacroRow
+              label="Fat"
+              consumed={dailyTotals.fat}
+              target={dailyTargets.fat}
+              color={macroAccent.fat}
+              mode={mode}
+            />
+          </section>
+
           {/* Training-aware fuel — explains WHY today's grams differ. Only when
-            a real training/taper context exists. Pro shows the exact applied
+            a real training/taper context exists. Placed after Macros so the
+            user's own numbers lead the sheet. Pro shows the exact applied
             delta at steady calories; free gets an honest capability gate that
             never claims an unapplied change. */}
           {fuel.eligible && (
@@ -391,7 +418,6 @@ export default function HeroDrillDownSheet({
                   <Button
                     variant="ghost"
                     fullWidth
-                    leftIcon={<Lock className="size-4" aria-hidden="true" />}
                     onClick={() => {
                       setMacroPaywallQueued(true);
                       onOpenChange(false);
@@ -403,32 +429,6 @@ export default function HeroDrillDownSheet({
               )}
             </section>
           )}
-
-          {/* Macros */}
-          <section className="space-y-4">
-            <SectionLabel tier="section">Macros</SectionLabel>
-            <MacroRow
-              label="Protein"
-              consumed={dailyTotals.protein}
-              target={dailyTargets.protein}
-              color={macroAccent.protein}
-              mode={mode}
-            />
-            <MacroRow
-              label="Carbs"
-              consumed={dailyTotals.carbs}
-              target={dailyTargets.carbs}
-              color={macroAccent.carbs}
-              mode={mode}
-            />
-            <MacroRow
-              label="Fat"
-              consumed={dailyTotals.fat}
-              target={dailyTargets.fat}
-              color={macroAccent.fat}
-              mode={mode}
-            />
-          </section>
 
           {/* Other nutrients — fiber (a goal), sugar + sodium (limits).
               Totals are already aggregated per-meal by mealTotals; the
@@ -462,7 +462,14 @@ export default function HeroDrillDownSheet({
                 {dailyTargets.actualLiftBurn > 0 && (
                   <div className="flex justify-between">
                     <span className="text-foreground">Lifting</span>
-                    <span className="font-mono tabular-nums text-muted-foreground">
+                    <span
+                      className={cn(
+                        "font-mono tabular-nums",
+                        dailyTargets.actualRunBurn > 0
+                          ? "text-muted-foreground"
+                          : "font-semibold text-foreground"
+                      )}
+                    >
                       {formatCalories(dailyTargets.actualLiftBurn)}{" "}
                       {CALORIE_UNIT}
                     </span>
@@ -471,18 +478,39 @@ export default function HeroDrillDownSheet({
                 {dailyTargets.actualRunBurn > 0 && (
                   <div className="flex justify-between">
                     <span className="text-foreground">Running</span>
-                    <span className="font-mono tabular-nums text-muted-foreground">
+                    <span
+                      className={cn(
+                        "font-mono tabular-nums",
+                        dailyTargets.actualLiftBurn > 0
+                          ? "text-muted-foreground"
+                          : "font-semibold text-foreground"
+                      )}
+                    >
                       {formatCalories(dailyTargets.actualRunBurn)}{" "}
                       {CALORIE_UNIT}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between pt-1.5 border-t border-border/40">
-                  <span className="font-semibold text-foreground">Burned</span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {formatCalories(dailyTargets.actualBurn)} {CALORIE_UNIT}
-                  </span>
-                </div>
+                {((dailyTargets.actualLiftBurn > 0 &&
+                  dailyTargets.actualRunBurn > 0) ||
+                  (dailyTargets.actualLiftBurn === 0 &&
+                    dailyTargets.actualRunBurn === 0)) && (
+                  <div
+                    className={cn(
+                      "flex justify-between",
+                      dailyTargets.actualLiftBurn > 0 &&
+                        dailyTargets.actualRunBurn > 0 &&
+                        "pt-1.5 border-t border-border/40"
+                    )}
+                  >
+                    <span className="font-semibold text-foreground">
+                      Burned
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-foreground">
+                      {formatCalories(dailyTargets.actualBurn)} {CALORIE_UNIT}
+                    </span>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground leading-relaxed pt-1">
                   Already counted in your target. No need to eat it back.
                 </p>

@@ -464,8 +464,13 @@ async function sweepMemberMeetups({ firestore, spaceId, uid }) {
   const plannedIds = new Set(planned.docs.map((d) => d.id));
   for (const d of joined.docs) {
     if (plannedIds.has(d.id)) continue;
-    const going = (d.data().going || []).filter((s) => s !== uid);
-    await d.ref.update({ going });
+    await firestore.runTransaction(async (tx) => {
+      const fresh = await tx.get(d.ref);
+      if (!fresh.exists) return;
+      const current = Array.isArray(fresh.data().going) ? fresh.data().going : [];
+      if (!current.includes(uid)) return;
+      tx.update(d.ref, { going: current.filter((s) => s !== uid) });
+    });
   }
 }
 
@@ -585,6 +590,7 @@ function meetupReminderNotifier({ firestore, createNotification, serverTimestamp
     createNotification({
       firestore,
       fromUid: MEETUP_SENDER,
+      anonymous: true,
       toUid,
       notificationId,
       keepExisting: true,

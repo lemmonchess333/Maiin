@@ -253,7 +253,12 @@ export function ChallengeList({
                   </div>
                 )}
                 {/* The community goal: drawn once someone has added to it. */}
-                {collectiveCh && <CollectivePulse challenge={collectiveCh} />}
+                {collectiveCh && (
+                  <CollectivePulse
+                    challenge={collectiveCh}
+                    onOpen={() => setOpenId(collectiveCh.id)}
+                  />
+                )}
                 {discover.length > 0 && (
                   <ul aria-label="Challenges to join" className={LIST_CARD}>
                     {discover.map((ch) => (
@@ -280,7 +285,7 @@ export function ChallengeList({
         title={opened?.name ?? ""}
       >
         {opened && (
-          <div className="px-4 pb-2">
+          <div className="overflow-y-auto min-h-0 px-4 pb-2">
             <Suspense
               fallback={
                 <div className="flex justify-center py-6">

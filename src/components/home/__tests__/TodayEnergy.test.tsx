@@ -214,6 +214,20 @@ describe("TodayEnergy — one left/logged switch, shared with Food", function ()
     expect(await screen.findByText("kcal left")).toBeInTheDocument();
     reads("protein", "80", "left");
   });
+
+  it("surfaces a Left / Logged switch in the header that flips every reading", async function () {
+    renderAt(A_DAY);
+    const leftBtn = screen.getByRole("button", { name: "Left" });
+    const loggedBtn = screen.getByRole("button", { name: "Logged" });
+    expect(leftBtn).toHaveAttribute("aria-pressed", "true");
+    expect(loggedBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(loggedBtn);
+    expect(await screen.findByText("kcal logged")).toBeInTheDocument();
+    expect(loggedBtn).toHaveAttribute("aria-pressed", "true");
+    expect(leftBtn).toHaveAttribute("aria-pressed", "false");
+    reads("protein", "80", "logged");
+  });
 });
 
 describe("TodayEnergy — always-on Log affordance (#973)", function () {
@@ -326,18 +340,18 @@ describe("TodayEnergy — HOME-TARGET-01 truthful targets/copy", () => {
 });
 
 describe("TodayEnergy — the tiles take the Food page's colours", function () {
-  it("draws each icon in the secondary grey and its bar in the macro's own colour, as Food does", function () {
+  it("draws each icon and bar in the macro's own colour, as Food does", function () {
     renderAt(A_DAY);
-    /* The name under the tile says which macro it is, so the glyph is
-       the grey and the colour is the bar's (owner, 28 November 2026). */
     const icon = tile("protein").querySelector("svg")!;
-    expect(icon).toHaveClass("text-muted-foreground");
-    expect(icon.getAttribute("style") ?? "").not.toMatch(/color/i);
+    expect(icon).not.toHaveClass("text-muted-foreground");
+    expect(icon.getAttribute("style") ?? "").toMatch(
+      /color:\s*(#A21CAF|rgb\(162, 28, 175\))/i
+    );
     const fill = tile("protein").querySelector(
       "[data-macro-bar] > div"
     ) as HTMLElement;
     expect(fill.getAttribute("style")).toMatch(
-      /background: (#825686|rgb\(130, 86, 134\))/i
+      /background: (#A21CAF|rgb\(162, 28, 175\))/i
     );
   });
 });

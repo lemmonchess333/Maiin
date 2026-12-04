@@ -38,7 +38,10 @@ export default function PeopleToFollowRow({
       >
         People to follow
       </SectionHeading>
-      <ul className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pb-1 snap-x snap-mandatory">
+      <ul
+        data-no-page-swipe
+        className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] scroll-pl-[16px] pb-1 snap-x snap-mandatory"
+      >
         {people.map((person) => {
           const reason = suggestionReason(person);
           return (

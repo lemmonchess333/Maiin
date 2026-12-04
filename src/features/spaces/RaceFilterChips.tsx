@@ -133,7 +133,7 @@ export default function RaceFilterChips({
         title="Country"
       >
         <div
-          className="px-5 pb-6 pt-2 space-y-2"
+          className="overflow-y-auto min-h-0 px-5 pb-6 pt-2 space-y-2"
           role="radiogroup"
           aria-label="Country"
         >

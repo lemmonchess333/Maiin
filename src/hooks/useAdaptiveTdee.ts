@@ -36,8 +36,10 @@ export function useAdaptiveTdee(): AdaptiveTdeeView {
   const { user, profile, updateProfile } = useAuth();
   const { isPro } = useSubscription(); // isPro is true during trial too
 
-  // Formula target = the stored base (already customCalorieTarget || formula).
-  const formulaTarget = profile?.targetCalories ?? 2200;
+  // Formula target = the stored base (customCalorieTarget wins over a stale
+  // targetCalories copy when both exist on the profile).
+  const formulaTarget =
+    profile?.customCalorieTarget || profile?.targetCalories || 2200;
   // Offset baked into formulaTarget, re-applied to the learned maintenance
   // estimate so the adaptive target preserves the deficit/surplus.
   const goalOffset = goalCalorieOffset(profile);

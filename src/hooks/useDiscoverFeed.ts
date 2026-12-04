@@ -89,24 +89,53 @@ export function useDiscoverFeed(
       setInFlight(refresh ? "refresh" : "more");
       setError(null);
       try {
-        const result = await getDiscoverFeed(
-          20,
-          refresh ? undefined : lastDocRef.current
-        );
-        if (!isCurrent()) return;
-        const rawItems = result.items as ({ id: string } & Record<
-          string,
-          unknown
-        >)[];
+        let cursor = refresh ? undefined : lastDocRef.current;
+        let collected: FeedItem[] = [];
+        let moreAvailable = false;
 
-        // Convert activity docs to FeedItem shape (shared with the
-        // profile page, so a profile's sessions are the feed's cards).
-        let feedItems: FeedItem[] = rawItems.map((item) =>
-          activityToFeedItem(item.id, item)
-        );
+        // If a page of 20 public posts contains only own/blocked/hidden items,
+        // advance up to 3 pages before settling on empty so Explore never strands
+        // users on a false "quiet right now" screen when older posts exist.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const result = await getDiscoverFeed(20, cursor);
+          if (!isCurrent()) return;
+          const rawItems = result.items as ({ id: string } & Record<
+            string,
+            unknown
+          >)[];
 
-        // Batch get kudos status for current user — immutable map (#22)
-        if (uid) {
+          let pageItems: FeedItem[] = rawItems.map((item) =>
+            activityToFeedItem(item.id, item)
+          );
+
+          // Explore is for finding other people: the person's own posts
+          // are on their profile and in Following, not here.
+          if (uid) pageItems = pageItems.filter((item) => item.authorId !== uid);
+
+          // Filter out blocked users before paying for kudos reads.
+          if (blockedUsers && blockedUsers.size > 0) {
+            pageItems = pageItems.filter(
+              (item) => !blockedUsers.has(item.authorId)
+            );
+          }
+
+          // A post hidden from the feed (the report sheet's Hide from feed)
+          // is hidden here too, keyed by activity as in useSocialFeed.
+          if (hiddenActivityIds && hiddenActivityIds.size > 0) {
+            pageItems = pageItems.filter(
+              (item) => !hiddenActivityIds.has(item.activityId)
+            );
+          }
+
+          cursor = result.lastDoc;
+          moreAvailable = rawItems.length === 20;
+          collected = [...collected, ...pageItems];
+          if (collected.length > 0 || !moreAvailable) break;
+        }
+
+        // Batch get kudos status only for items that actually survive filtering.
+        let feedItems = collected;
+        if (uid && feedItems.length > 0) {
           const kudosMap = await batchGetKudos(
             feedItems.map((i) => i.activityId),
             uid
@@ -115,25 +144,6 @@ export function useDiscoverFeed(
             ...item,
             liked: kudosMap[item.activityId] || false,
           }));
-        }
-
-        // Explore is for finding other people: the person's own posts
-        // are on their profile and in Following, not here.
-        if (uid) feedItems = feedItems.filter((item) => item.authorId !== uid);
-
-        // Filter out blocked users
-        if (blockedUsers && blockedUsers.size > 0) {
-          feedItems = feedItems.filter(
-            (item) => !blockedUsers.has(item.authorId)
-          );
-        }
-
-        // A post hidden from the feed (the report sheet's Hide from feed)
-        // is hidden here too, keyed by activity as in useSocialFeed.
-        if (hiddenActivityIds && hiddenActivityIds.size > 0) {
-          feedItems = feedItems.filter(
-            (item) => !hiddenActivityIds.has(item.activityId)
-          );
         }
 
         // Re-check ownership after the kudos batch (a second await).
@@ -150,8 +160,8 @@ export function useDiscoverFeed(
               : [...prev, ...fresh];
           });
         }
-        lastDocRef.current = result.lastDoc;
-        setHasMore(rawItems.length === 20);
+        lastDocRef.current = cursor;
+        setHasMore(moreAvailable);
         setLoaded(true);
       } catch (e) {
         if (!isCurrent()) return;

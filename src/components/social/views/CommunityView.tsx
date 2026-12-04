@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import type { MutableRefObject } from "react";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import CirclesSection, {
   type CirclesSectionState,
 } from "@/components/social/CirclesSection";
@@ -49,6 +51,10 @@ export interface CommunityViewProps {
    *  so its state survives exactly as it did pre-extraction. */
   active: boolean;
   uid: string | undefined;
+  /** Bidirectional block set so Circle surfaces hide blocked co-members. */
+  blockedUsers?: ReadonlySet<string>;
+  /** Reader's preferred distance unit for Circle meet-up placeholders. */
+  distanceUnit?: DistanceUnit;
   /** The shell's pull-to-refresh action for this tab (same ref
    *  pattern as FeedView). */
   refreshRef: MutableRefObject<(() => Promise<void>) | null>;
@@ -57,8 +63,12 @@ export interface CommunityViewProps {
 export default function CommunityView({
   active,
   uid,
+  blockedUsers,
+  distanceUnit,
   refreshRef,
 }: CommunityViewProps) {
+  const preferredDistanceUnit = useDistanceUnit();
+  const resolvedDistanceUnit = distanceUnit ?? preferredDistanceUnit;
   /* Pull-to-refresh awaits the sections' real handles (circles reload
      with its generation guard; challenge progress refetch, which cascades
      the leaderboards). Challenge DOCS and space membership are live
@@ -92,6 +102,8 @@ export default function CommunityView({
   const circles = uid ? (
     <CirclesSection
       uid={uid}
+      blockedUsers={blockedUsers}
+      distanceUnit={resolvedDistanceUnit}
       onStateChange={onCirclesState}
       refreshRef={circlesRefreshRef}
     />

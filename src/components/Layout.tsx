@@ -397,6 +397,8 @@ export default function Layout() {
         <BottomNavigation
           tabs={tabs}
           pathname={location.pathname}
+          search={location.search}
+          from={(location.state as { from?: string } | null)?.from ?? null}
           socialNewActivity={unreadActivity > 0}
         />
       )}

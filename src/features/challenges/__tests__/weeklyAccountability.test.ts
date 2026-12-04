@@ -76,9 +76,9 @@ describe("getWeeklyAccountability", () => {
     }
   });
 
-  it("goal met says the count, singular when it is one", () => {
+  it("goal met says target reached when equal to target, and the count once past it", () => {
     expect(getWeeklyAccountability({ myWeeklyCount: 1, target: 1 }).sub).toBe(
-      "1 session this week."
+      "Target reached for the week."
     );
     expect(getWeeklyAccountability({ myWeeklyCount: 3, target: 2 }).sub).toBe(
       "3 sessions this week."

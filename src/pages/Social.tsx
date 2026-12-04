@@ -350,6 +350,7 @@ export default function Social() {
       <CommunityView
         active={tab === "together"}
         uid={uid ?? undefined}
+        blockedUsers={blockedUsers}
         refreshRef={communityRefreshRef}
       />
 

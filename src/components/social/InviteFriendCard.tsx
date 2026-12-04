@@ -47,27 +47,33 @@ export default function InviteFriendCard({
   const [code, setCode] = useState<string | null>(() =>
     normaliseInviteCode(profile?.inviteCode)
   );
+  const [fetchSettled, setFetchSettled] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [renewing, setRenewing] = useState(false);
 
-  /* The code shows as soon as People opens, from the profile, and the
-     server's answer replaces it: a block may have renewed it since the
-     profile was read. Made on the first open after setup. A failure keeps
-     the profile's; Share asks again when there is none. */
+  /* Ask the server for the current code when People opens (a block may have
+     renewed it since sign-in). While waiting on a first-ever code, show a
+     compact skeleton instead of leaving the card blank. */
   useEffect(() => {
     if (!active || disabled) return;
     let live = true;
     fetchMyInviteCode()
       .then((next) => {
-        if (live) setCode(next);
+        if (live) {
+          setCode(next);
+          setFetchSettled(true);
+        }
       })
       .catch(() => {
         /* Share asks again and says so if it fails. */
+        if (live) setFetchSettled(true);
       });
     return () => {
       live = false;
     };
   }, [active, disabled]);
+
+  const loadingCode = active && !disabled && !code && !fetchSettled;
 
   const ensureCode = async (): Promise<string | null> => {
     if (code) return code;
@@ -159,6 +165,12 @@ export default function InviteFriendCard({
           </p>
         </div>
       </div>
+      {!disabled && loadingCode && !code && (
+        <div
+          className="h-11 w-36 rounded-xl bg-muted motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
+      )}
       {code && !disabled && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex-1 min-w-[min(100%,10em)]">
@@ -186,10 +198,12 @@ export default function InviteFriendCard({
           </Button>
         </div>
       )}
-      <p className="text-small text-muted-foreground">
-        If your friend needs to install Tropos, ask them to copy the code first
-        and paste it into “Invited by a friend?” during setup.
-      </p>
+      {code && !disabled && (
+        <p className="text-small text-muted-foreground">
+          If your friend needs to install Tropos, ask them to copy the code
+          first and paste it into “Invited by a friend?” during setup.
+        </p>
+      )}
       <Button
         fullWidth
         onClick={() => void share()}

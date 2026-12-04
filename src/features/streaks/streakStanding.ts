@@ -54,7 +54,10 @@ export function streakStanding(
 ): StreakStanding {
   const current = days(currentStreak);
   const longest = Math.max(current, days(longestStreak));
-  const tier = STREAK_TIERS.find((t) => (t.threshold ?? 0) > current);
+  const tier =
+    STREAK_TIERS.find(
+      (t) => (t.threshold ?? 0) > current && !earnedBadgeIds.has(t.id)
+    ) ?? STREAK_TIERS.find((t) => (t.threshold ?? 0) > current);
   const last = STREAK_TIERS[STREAK_TIERS.length - 1];
   return {
     longest,
@@ -85,7 +88,7 @@ export interface StandingLines {
   progress: string | null;
   /** The badge ahead is already held: "7 days in a row already earned". */
   held: string | null;
-  /** The longest, and how far off passing it. */
+  /** The longest streak summary. */
   best: string | null;
 }
 
@@ -97,7 +100,7 @@ export function standingLines(
   const best = isLongest
     ? "This is your longest"
     : longest > 0
-      ? `Longest ${daysOf(longest)}, ${daysOf(longest - current + 1)} to pass it`
+      ? `Longest ${daysOf(longest)}`
       : null;
   if (next && !next.earned)
     return {
@@ -107,8 +110,6 @@ export function standingLines(
       best,
     };
   if (next)
-    // Held from a longer streak: the badge is not what lies ahead, the
-    // length is.
     return {
       title: `${daysOf(next.toGo)} to a ${next.days}-day streak`,
       progress: `${current} of ${daysOf(next.days)}`,
