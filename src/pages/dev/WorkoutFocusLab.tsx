@@ -486,7 +486,7 @@ export default function WorkoutFocusLab() {
                     className={cn(
                       "flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-3 font-mono text-small font-semibold tabular-nums",
                       s.done
-                        ? "bg-lifting/15 text-lifting-strong dark:text-lifting"
+                        ? "bg-lifting/12 text-lifting-strong"
                         : i === current
                           ? "bg-foreground text-background"
                           : "bg-muted text-muted-foreground"
@@ -579,7 +579,7 @@ export default function WorkoutFocusLab() {
                       }
                       animate={{ opacity: 1, scale: 1 }}
                       exit={reduceMotion ? undefined : { opacity: 0 }}
-                      className="mb-5 rounded-full bg-achievement-bg px-4 py-2 text-base font-bold text-achievement-strong dark:bg-achievement/15 dark:text-achievement"
+                      className="mb-5 rounded-full bg-achievement-bg px-4 py-2 text-base font-bold text-achievement-strong dark:bg-achievement/15"
                     >
                       New best ·{" "}
                       <span className="font-mono tabular-nums">{best}</span>
