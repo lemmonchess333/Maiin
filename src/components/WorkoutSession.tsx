@@ -1121,7 +1121,6 @@ export default function WorkoutSession({
     target: number;
   } | null>(null);
   const restSequence = useRef(0);
-  const isResting = rest !== null;
   const reduceMotion = useReducedMotion();
   /* The 3-2-1 before the first set (owner, 5 December 2026), as a run
      starts with one: over the first exercise, a tick to feel each second
@@ -1479,20 +1478,22 @@ export default function WorkoutSession({
     []
   );
 
-  /* The set being logged stays on screen. Ticking a set moves the current
-     one down the table while the rest card (and a new best) dock under
-     it, so on a phone the next set went below the fold: after a squat's
-     four warm-ups, 393 × 715 showed the four done rows and not "Set 2 of
-     4". The list scrolls only as far as the row needs, and not at all
-     while it is in view; the row's scroll margin keeps a little of the
-     list around it, and set 1 brings the table's head. Instant on the
-     first render (Pol1: what is there on arrival does not move); after
-     that no `behavior`, so it takes the list's `scroll-behavior`, smooth
-     unless Reduce Motion, as the exercise strip's scroll does. Another
-     exercise starts at its head, its name and set count in the list
-     above its sets, at once: the whole list has changed under it. */
+  /* Logging a set moves nothing where the screen fits (owner, 5 December
+     2026). Each move of the set in hand puts the exercise's head (its
+     drawing or rest, its place and name) at the top of the list, and
+     scrolls past it only as far as the set's weight and reps need to
+     clear the dock (a new best's card, Undo): those are what a lifter
+     changes, and the screen's button already names the set. When the
+     card goes, the head comes back. Worked out here rather than asked of
+     scrollIntoView: "nearest" on the whole set block scrolled every set
+     on a 393 × 852 phone, which hid the head's How to do and More.
+     Instant on the first render (Pol1: what is there on arrival does not
+     move) and on another exercise (the whole list has changed under it);
+     otherwise no `behavior`, so it takes the list's `scroll-behavior`,
+     smooth unless Reduce Motion. */
   const contentRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
+  const figuresRef = useRef<HTMLDivElement>(null);
   const placedOnce = useRef(false);
   const shownExercise = useRef(currentExIndex);
   const bestDocked = newBest?.setKey ?? null;
@@ -1617,24 +1618,48 @@ export default function WorkoutSession({
     writeDock();
   });
   useLayoutEffect(() => {
-    const row = contentRef.current?.querySelector<HTMLElement>(
-      `[data-set-row="${currentSetIndex}"]`
-    );
-    if (!row) return;
-    if (shownExercise.current !== currentExIndex) {
-      shownExercise.current = currentExIndex;
-      headerRef.current?.scrollIntoView({
-        block: "start",
-        behavior: "instant",
-      });
+    const list = contentRef.current;
+    const head = headerRef.current;
+    if (!list || !head || typeof list.scrollTo !== "function") return;
+    const anotherExercise = shownExercise.current !== currentExIndex;
+    shownExercise.current = currentExIndex;
+    const box = list.getBoundingClientRect();
+    const inList = (y: number) => y - box.top + list.scrollTop;
+    // The dock's height at the foot, which the effect above has just
+    // written, while a new best's card is docked. Once it has gone the
+    // room is Undo's alone, from its top to the dock's foot: the card is
+    // still in the dock as it fades out, and the head would stay pushed
+    // up by it. (Nothing reads a computed style here: in a test's DOM that
+    // walks every style sheet on each set.)
+    const undo =
+      dockRef.current?.querySelector<HTMLElement>("[data-dock-undo]");
+    const dockH = bestDocked
+      ? parseFloat(list.style.getPropertyValue("--dock-h")) || 0
+      : undo && dockRef.current
+        ? dockRef.current.offsetHeight - undo.offsetTop
+        : 0;
+    let top = inList(head.getBoundingClientRect().top);
+    const figures = figuresRef.current?.getBoundingClientRect();
+    // Only a list that is laid out has room to measure.
+    if (figures && list.clientHeight > 0) {
+      // A little of the list under the figures, as a scroll margin would.
+      const bottom = inList(figures.bottom) + 8;
+      top = Math.max(top, bottom - (list.clientHeight - dockH));
+      // Last time's line under them is whole above the bar, so a set never
+      // waits with it cut through. Undo may float over it for its 4 s.
+      const cue = list
+        .querySelector<HTMLElement>("[data-set-cue]")
+        ?.getBoundingClientRect();
+      if (cue) top = Math.max(top, inList(cue.bottom) - list.clientHeight);
     }
-    row.scrollIntoView(
-      placedOnce.current
-        ? { block: "nearest" }
-        : { block: "nearest", behavior: "instant" }
+    top = Math.max(0, Math.round(top));
+    list.scrollTo(
+      placedOnce.current && !anotherExercise
+        ? { top }
+        : { top, behavior: "instant" }
     );
     placedOnce.current = true;
-  }, [currentExIndex, currentSetIndex, isResting, bestDocked]);
+  }, [currentExIndex, currentSetIndex, bestDocked]);
 
   /* A set's type can change after it is done, as in Hevy: a set logged as
      working and meant as a warm-up is corrected here rather than by undoing
@@ -2968,15 +2993,17 @@ export default function WorkoutSession({
               2026): its drawing as large as the phone allows, the rest's
               ring in its place while one runs, then its name. The box is
               one height in both, so nothing under it moves when a rest
-              starts or ends. An exercise change brings it back to the top
-              of the list. */}
+              starts or ends: 22% of the screen, so on a 393 × 852 phone the
+              set's weight and reps end above the dock's Undo, and a tap on
+              their plus cannot land on it. An exercise change brings it
+              back to the top of the list. */}
             <div
               ref={headerRef}
               data-guide-anchor={setHelpRequest > 0 ? "first-set" : undefined}
               tabIndex={-1}
               className="scroll-mt-3 pt-1"
             >
-              <div className="relative h-[clamp(9rem,25dvh,14rem)] short:h-[7.5rem]">
+              <div className="relative h-[clamp(9rem,22dvh,14rem)] short:h-[7.5rem]">
                 <AnimatePresence initial={false}>
                   {rest ? (
                     <m.div
@@ -3192,7 +3219,11 @@ export default function WorkoutSession({
                 {/* Weight and reps as the screen's largest figures, each
                   typed into or stepped a plate or a rep at a time. A done
                   set's figures stay at full strength: they are its record. */}
-                <div className="grid grid-cols-2 gap-3">
+                <div
+                  ref={figuresRef}
+                  data-set-figures
+                  className="grid grid-cols-2 gap-3"
+                >
                   <LoadStepper
                     caption="Weight"
                     unit={
@@ -3296,6 +3327,7 @@ export default function WorkoutSession({
                 {focusPriorLabel !== null && (
                   <button
                     type="button"
+                    data-set-cue
                     aria-label={`Last time ${focusPriorLabel}. Use it for ${lowerFirst(focusName)}`}
                     disabled={!focusOpen || !focusPrior}
                     onClick={() => {
@@ -3641,7 +3673,7 @@ export default function WorkoutSession({
             {/* No entrance: it comes back after every set and clears after
               4 s, and a fade there only delayed the one tap it offers. */}
             {lastCompleted && !newBestUndo && (
-              <div className="mb-3 flex justify-center">
+              <div data-dock-undo className="mb-3 flex justify-center">
                 <Button
                   variant="secondary"
                   size="sm"

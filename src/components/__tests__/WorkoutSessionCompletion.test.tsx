@@ -196,6 +196,31 @@ function sessionTally(): string {
   );
 }
 
+/** The list's scrollTo, which jsdom lacks: the session leaves the list
+ *  where it is without one. Each call records the list's dock height as
+ *  it was asked. */
+function stubListScroll() {
+  const calls: {
+    options: ScrollToOptions;
+    dockH: string;
+    onList: boolean;
+  }[] = [];
+  const proto = HTMLElement.prototype as { scrollTo?: unknown };
+  proto.scrollTo = function (this: HTMLElement, options: ScrollToOptions) {
+    calls.push({
+      options,
+      dockH: this.style.getPropertyValue("--dock-h"),
+      onList: this.hasAttribute("data-workout-list"),
+    });
+  };
+  return {
+    calls,
+    restore: () => {
+      delete proto.scrollTo;
+    },
+  };
+}
+
 /** The done chips that carry a new best: a trophy, described as "Best". */
 const bestChips = () =>
   screen.queryAllByRole("button", { description: "Best" });
@@ -336,26 +361,23 @@ describe("set completion through row controls", () => {
     expect(setField("Set 2", "reps")).toBeEnabled();
   });
 
-  /* The set being logged stays on screen: each move of the current set
-     asks its row into view, only as far as it needs (nearest). The
-     first placement is instant (Pol1); later ones pass no behavior, so
-     the list's scroll-behavior decides, as Reduce Motion needs. */
-  it("brings the set being logged into view, instantly on arrival", async () => {
-    const scroll = vi.mocked(Element.prototype.scrollIntoView);
-    openSession();
-    const rowCalls = () =>
-      scroll.mock.contexts.flatMap((el, i) =>
-        el instanceof Element && el.hasAttribute("data-set-row")
-          ? [[el.getAttribute("data-set-row"), scroll.mock.calls[i][0]]]
-          : []
+  /* Each move of the set in hand places the list again: instant on the
+     first render (Pol1); later ones pass no behavior, so the list's
+     scroll-behavior decides, as Reduce Motion needs. */
+  it("places the set in hand, instantly on arrival", async () => {
+    const scroll = stubListScroll();
+    try {
+      openSession();
+      expect(scroll.calls.map((call) => call.options)).toEqual([
+        { top: 0, behavior: "instant" },
+      ]);
+      fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
+      await vi.waitFor(() =>
+        expect(scroll.calls.at(-1)?.options).toEqual({ top: 0 })
       );
-    expect(rowCalls()).toEqual([
-      ["0", { block: "nearest", behavior: "instant" }],
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
-    await vi.waitFor(() =>
-      expect(rowCalls().at(-1)).toEqual(["1", { block: "nearest" }])
-    );
+    } finally {
+      scroll.restore();
+    }
   });
 
   /* Finish sits in the top bar by Close (owner, 2026-10-12), offered once
@@ -387,54 +409,54 @@ describe("set completion through row controls", () => {
     expect(finish()).toBeVisible();
   });
 
-  /* The exercise's name and set count head the list rather than sit fixed
-     above it, so another exercise starts at its head. */
-  it("brings another exercise's head into view when it opens", () => {
-    const scroll = vi.mocked(Element.prototype.scrollIntoView);
-    render(
-      <WorkoutSession
-        day={{
-          dayName: "Test lift",
-          dayType: "upper",
-          completed: false,
-          exercises: [
-            {
-              exerciseId: "test",
-              name: "First lift",
-              sets: 2,
-              reps: 8,
-              weight: 0,
-              restSeconds: 0,
-            } as ProgramExercise,
-            {
-              exerciseId: "test-2",
-              name: "Second lift",
-              sets: 2,
-              reps: 8,
-              weight: 0,
-              restSeconds: 0,
-            } as ProgramExercise,
-          ],
-        }}
-        dayIndex={0}
-        onCompleteDay={writer()}
-        onClose={vi.fn()}
-      />
-    );
-    scroll.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Second lift" }));
-    // The exercise's head: its drawing, its place in the session and its
-    // name, the box an exercise change brings to the top of the list.
-    const header = screen
-      .getByRole("heading", { level: 2, name: "Second lift" })
-      .closest("[tabindex='-1']");
-    expect(header).not.toBeNull();
-    const call = scroll.mock.contexts.findIndex((el) => el === header);
-    expect(call).toBeGreaterThanOrEqual(0);
-    expect(scroll.mock.calls[call][0]).toEqual({
-      block: "start",
-      behavior: "instant",
-    });
+  /* The exercise's head (its drawing, place and name) leads the list, so
+     another exercise starts there, at once: the whole list has changed. */
+  it("brings another exercise's head to the top when it opens", () => {
+    const scroll = stubListScroll();
+    try {
+      render(
+        <WorkoutSession
+          day={{
+            dayName: "Test lift",
+            dayType: "upper",
+            completed: false,
+            exercises: [
+              {
+                exerciseId: "test",
+                name: "First lift",
+                sets: 2,
+                reps: 8,
+                weight: 0,
+                restSeconds: 0,
+              } as ProgramExercise,
+              {
+                exerciseId: "test-2",
+                name: "Second lift",
+                sets: 2,
+                reps: 8,
+                weight: 0,
+                restSeconds: 0,
+              } as ProgramExercise,
+            ],
+          }}
+          dayIndex={0}
+          onCompleteDay={writer()}
+          onClose={vi.fn()}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
+      scroll.calls.length = 0;
+      fireEvent.click(screen.getByRole("button", { name: "Second lift" }));
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Second lift" })
+      ).toBeInTheDocument();
+      expect(scroll.calls.at(-1)).toMatchObject({
+        onList: true,
+        options: { top: 0, behavior: "instant" },
+      });
+    } finally {
+      scroll.restore();
+    }
   });
 
   it("keeps completed exercises in the draft until the workout is saved", async () => {
@@ -593,8 +615,48 @@ describe("the new-best moment (DS3)", () => {
     );
   });
 
+  it("keeps Last time's line whole above the bar", () => {
+    // A 500 px list whose figures end 450 px down and whose Last time line
+    // ends at 540 px: the figures fit, the line would be cut by 40 px.
+    const client = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-workout-list") ? 500 : 0;
+      });
+    const rects = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const bottom = this.hasAttribute("data-set-figures")
+          ? 450
+          : this.hasAttribute("data-set-cue")
+            ? 540
+            : 0;
+        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: bottom });
+      });
+    const scroll = stubListScroll();
+    try {
+      openSession(writer(), vi.fn(), {
+        weight: 60,
+        lastPerformance: { sets: 3, reps: 8, weight: 60, completed: true },
+      });
+      expect(
+        screen.getByRole("button", { name: /^Last time / })
+      ).toHaveAttribute("data-set-cue");
+      expect(scroll.calls.at(-1)?.options).toEqual({
+        top: 40,
+        behavior: "instant",
+      });
+    } finally {
+      client.mockRestore();
+      rects.mockRestore();
+      scroll.restore();
+    }
+  });
+
   it("keeps the dock's height as room under the list before the set is placed", async () => {
-    // jsdom lays nothing out; give the dock a height when it holds a card.
+    // jsdom lays nothing out: a 500 px list holding 1200 px, a 236 px dock
+    // while it holds a card, and the set's weight and reps ending 600 px
+    // down the list.
     const height = vi
       .spyOn(HTMLElement.prototype, "offsetHeight", "get")
       .mockImplementation(function (this: HTMLElement) {
@@ -604,16 +666,24 @@ describe("the new-best moment (DS3)", () => {
           ? 236
           : 0;
       });
-    const scroll = vi.mocked(Element.prototype.scrollIntoView);
-    const seen: string[] = [];
-    scroll.mockImplementation(function (this: Element) {
-      if (this.hasAttribute("data-set-row"))
-        seen.push(
-          (
-            document.querySelector("[data-workout-list]") as HTMLElement
-          ).style.getPropertyValue("--dock-h")
-        );
-    });
+    const client = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-workout-list") ? 500 : 0;
+      });
+    // Content past the list's foot, so none of its end is in view.
+    const content = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-workout-list") ? 1200 : 0;
+      });
+    const rects = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const bottom = this.hasAttribute("data-set-figures") ? 600 : 0;
+        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: bottom });
+      });
+    const scroll = stubListScroll();
     try {
       seedBest();
       await act(async () => {
@@ -628,15 +698,23 @@ describe("the new-best moment (DS3)", () => {
       expect(dock.style.getPropertyValue("--dock-h")).toBe("236px");
       // Its ceiling is the list's own box.
       expect(dock.style.getPropertyValue("--dock-room")).toBe("500px");
-      // The row asked into view after the tick already saw the room.
-      expect(seen.at(-1)).toBe("236px");
+      // The place asked for after the set already saw the room: just far
+      // enough that the figures, and 8 px under them, clear the card:
+      // 600 + 8 - (500 - 236).
+      expect(scroll.calls.at(-1)).toMatchObject({
+        dockH: "236px",
+        options: { top: 344 },
+      });
       expect(list.className).toContain("pb-[var(--dock-pad,1rem)]");
       // The room at the end: the dock's height and a margin.
       expect(list.style.getPropertyValue("--dock-pad")).toBe("252px");
       expect(list.className).toContain("scroll-pb-[var(--dock-h,0px)]");
     } finally {
       height.mockRestore();
-      scroll.mockImplementation(() => {});
+      client.mockRestore();
+      content.mockRestore();
+      rects.mockRestore();
+      scroll.restore();
     }
   });
 

@@ -71,58 +71,63 @@ export default function RestRing({
       aria-label="Rest timer"
       className="flex size-full flex-col items-center justify-center gap-2"
     >
-      <div className="@container relative aspect-square min-h-0 w-auto flex-1">
-        <svg
-          viewBox="0 0 240 240"
-          className="size-full -rotate-90"
-          aria-hidden="true"
-        >
-          {/* The track is ProgressRing's groove, as on Home's rings:
+      {/* The room left under the box once the controls are in: a size
+          container, so the ring is a square of its smaller side and never
+          grows past the drawing's box, whatever the box's height. */}
+      <div className="relative min-h-0 w-full flex-1 [container-type:size]">
+        <div className="@container absolute inset-0 m-auto size-[min(100cqw,100cqh)]">
+          <svg
+            viewBox="0 0 240 240"
+            className="size-full -rotate-90"
+            aria-hidden="true"
+          >
+            {/* The track is ProgressRing's groove, as on Home's rings:
               `stroke-muted` is near-white in the light theme, lighter
               than the page, so the emptied part would not show. */}
-          <circle
-            cx="120"
-            cy="120"
-            r={R}
-            fill="none"
-            strokeWidth="10"
-            stroke="hsl(var(--muted-foreground) / 0.22)"
-          />
-          <circle
-            cx="120"
-            cy="120"
-            r={R}
-            fill="none"
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeDasharray={RING}
-            strokeDashoffset={done ? 0 : RING * elapsed}
-            className={cn(
-              "transition-[stroke-dashoffset] duration-1000 ease-linear",
-              done ? "stroke-success" : "stroke-lifting"
-            )}
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span
-            className={cn(
-              "text-small",
-              done ? "font-semibold text-foreground" : "text-muted-foreground"
-            )}
-          >
-            {done ? "Rest done" : "Rest"}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPresetsOpen((open) => !open)}
-            aria-expanded={presetsOpen}
-            aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
-            className="rounded-xl px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition"
-          >
-            <span className="ds-display-figure ds-display-ring whitespace-nowrap text-foreground">
-              {clock(remaining)}
+            <circle
+              cx="120"
+              cy="120"
+              r={R}
+              fill="none"
+              strokeWidth="10"
+              stroke="hsl(var(--muted-foreground) / 0.22)"
+            />
+            <circle
+              cx="120"
+              cy="120"
+              r={R}
+              fill="none"
+              strokeWidth="10"
+              strokeLinecap="round"
+              strokeDasharray={RING}
+              strokeDashoffset={done ? 0 : RING * elapsed}
+              className={cn(
+                "transition-[stroke-dashoffset] duration-1000 ease-linear",
+                done ? "stroke-success" : "stroke-lifting"
+              )}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span
+              className={cn(
+                "text-small",
+                done ? "font-semibold text-foreground" : "text-muted-foreground"
+              )}
+            >
+              {done ? "Rest done" : "Rest"}
             </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setPresetsOpen((open) => !open)}
+              aria-expanded={presetsOpen}
+              aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
+              className="rounded-xl px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition"
+            >
+              <span className="ds-display-figure ds-display-ring whitespace-nowrap text-foreground">
+                {clock(remaining)}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
       {presetsOpen ? (
