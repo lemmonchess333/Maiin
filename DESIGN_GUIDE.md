@@ -3,7 +3,8 @@
 > **Who this is for.** You're contributing UI/code to Tropos but you haven't
 > absorbed how the design system actually works. This file is the fast path.
 > Read it before you touch anything visual. If your change conflicts with
-> something here, the rule here wins — or you ask first.
+> something here, change the guide in the same change and say why: only the
+> floors are never traded ("How this guide works", below).
 >
 > **The single most important sentence:** Tropos is a _warm, iOS-style
 > fitness app, dark by default with a fully supported warm light theme, five
@@ -17,9 +18,38 @@
 
 ---
 
-## 0. The non-negotiables (memorise these first)
+## How this guide works (owner, 5 December 2026)
 
-If you only remember thirteen things:
+The guide is here so Tropos looks, moves and feels like one app: one set
+of colours, type, components, motion and haptics, not a different style on
+each screen. It was never meant to stop the app getting better, and read
+as a wall, it did (§14t).
+
+- **The floors are fixed.** §10's accessibility floors (44 px targets, AA
+  contrast, readable text, a still version under Reduce Motion and a solid
+  one under Reduce Transparency), both themes working (rule 8) and a design
+  that holds for the whole user base (rule 10). They are about people being
+  able to use the app, not about taste.
+- **Everything else is the house style as it stands today.** The colour
+  budget's percentages, a hero's proportions, which screens get the display
+  face, glow, gradients, glass, the counts in §14m and §14n. Follow it when
+  there is no reason not to. It is the default, not a gate.
+- **To do something new, change the style, not one screen.** When a better
+  look, motion, 3D, video or haptic would improve the app, build it, then
+  write it here in the same change and say where else it applies, so the
+  next screen picks it up. A test that pins the old rule changes in the
+  same change, and its message says why. What is not allowed is a one-off:
+  a look on one screen that nothing here describes.
+- **Show it first.** A visual change still goes to the owner as captures or
+  a recording before it ships (rule 13), and the owner's dated calls in §14
+  stand until the owner changes them.
+
+---
+
+## 0. The house style in thirteen rules (memorise these first)
+
+If you only remember thirteen things (5, 8 and 10 are floors; the rest is
+the style as it stands, which a change moves by changing it here):
 
 1. **Five colours, one meaning each, and colour goes on the person's data
    (DS4, DS10).** Purple is lifting, coral running, orange food, teal
@@ -1675,3 +1705,21 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Rule 1, as built (flat sweep, 28 November 2026).** One raised card a screen, its hero; every other card is a flat plane. Flat is one token, `--ds-shadow-flat` through `surface-flat` (`tone="flat"` on `Card` and in `cardClasses()`): the card's step with a hairline drawn as an inset shadow and no lift, so a card that goes flat keeps its size to the pixel; on dark the hairline is at border/40 and there is no lit top edge, which only the hero keeps (owner, 28 November 2026; §14o). The heroes that stay raised: Train's next session (the Lift and Run tabs, and the plan page's next lift), the workout's set table for the exercise in hand, Progress's Performance card, the League page's standing, Together's race hero, a segment's best time, a shared post's route and a shared card. The workout's rest and new-best docks float over the page as glass (§14o) and keep the raised card under their frost. Home's session, Food's wheel and the finishes' figure and headline stand on the page with no card, and setup's screens raise none: each leads with its question. A card that holds only a heading and a sentence went onto the page (§14r), and the exercise page's three total tiles became one line of figures. `designSystemInvariants.test.ts` counts every raised card outside the named heroes (Card, `cardClasses()` and a hand-drawn `card-shadow`); the website keeps its own design doc. Before and after captures are on the pull requests.
 - **Secondary cards are raised again (owner, 29 November 2026).** Watching the flat cards on his phone, the owner said: "the cards flattening I don't think was a good idea. I think they looked better before they got flattened." Rule 1 no longer holds for cards: every card is raised, the hero and the rest alike, with the soft lift on light and on dark the lit edge (light along the top, a faint outline all round, a contact and an ambient shadow; §14o). It is one token: `--ds-shadow-flat` is `var(--ds-shadow-card)` in both themes, so `surface-flat` and `tone="flat"` draw the raised card. They keep their names as the seam that decides how every card that is not a hero looks, so the call stays one line if it moves again. What the sweep did beyond the token stands: Home's session, Food's wheel and the finishes still stand on the page with no card, the frosted surfaces are as §14o has them, a card that held only a heading and a sentence stays on the page and the exercise page's totals stay one line of figures (§14r), and the Water tile keeps no tint of its own (rule 2). The caret over Home's day peek drops the hairline it took to match a flat card. `litEdges.test.ts` holds the token; `designSystemInvariants.test.ts` still names each screen's hero, and a card that is not one still asks for the secondary token.
 - **Cards stand out more (owner, 29 November 2026, later the same day).** Raised again was not enough: the owner asked for cards that "stand out more" than before they were flattened. On dark the card is lighter, `#25252A` on the `#0E0E11` page, 1.26:1 where the DS3 card was 1.08:1, and its lit rim is clearer, light along the top at 14% and an outline at 8% (the tab bar's rim), 2.51:1 at the rim in a WebKit capture. The border rose with it (`#35353B`, the same step over the card as before), and the raised tile to `#28282E`, which stays lighter than the card but no further, since a segmented control's selected fill must hold 3:1 against it. On light the card's lift is half as strong again. The text colours hold their floors unchanged. What frosts (toasts and the workout's docks) and Home's streak chip keep the DS3 card through `--frost`, so the glass, its measured floors and Home's header do not move. `tokenContrast.test.ts` holds the step (1.25:1 to 1.35:1).
+
+### 14t. One style, and the style can move (owner, 5 December 2026)
+
+- **Why.** Watching another app's motion, haptics and 3D, the owner said
+  the guide is there to keep the app's flow together, so that different
+  kinds of design and style do not creep in on one another, but as written
+  it was too strict and held development back.
+- **The call.** The floors stay hard and the rest is the current style
+  ("How this guide works", at the top). A change that would make the app
+  better moves the style here in the same change, rather than being refused
+  or squeezed under the old rule, and the owner sees it before it ships.
+- **What it opens first.**
+  - Haptics with a shape for each moment (`src/lib/hapticPatterns.ts`,
+    played by `TroposHapticsPlugin.swift`).
+  - A bigger, simpler workout screen.
+  - The mark forming at launch.
+  - Video and 3D as Tropos's own art, made with Flow, Colab and Blender
+    beside the drawn figures and the photographs.
