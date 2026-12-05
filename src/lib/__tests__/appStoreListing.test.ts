@@ -250,15 +250,16 @@ describe("App Store listing: claims the code can contradict", () => {
       /shift with each day's training/,
       /paces that move with/,
       /Readiness from your sleep and heart rate/,
-      /older than 3 months, and your score's 12-week chart, average and details/,
+      /beyond 3 months, plus your score's 12-week trend and breakdown/,
       /half marathon or longer, after their first week/,
       /Typed meals read by AI/,
     ])
       expect(pro).toMatch(gate);
     expect(read("../dailyAiLimits.ts")).toMatch(/pro:\s*\{\s*text_ai:/);
     // The charts line in the paywall's own words, so the two say one thing.
+    // #3750 reworded the paywall's line; the description follows it.
     expect(copy).toContain(
-      "Charts older than 3 months, and your score’s 12-week chart, average and details"
+      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown"
     );
   });
 

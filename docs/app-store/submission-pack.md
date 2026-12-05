@@ -118,7 +118,7 @@ Tropos Pro
 • Protein, carbs and fat that shift with each day's training.
 • Running paces that move with your recent races and sessions.
 • Readiness from your sleep and heart rate in Apple Health.
-• Charts older than 3 months, and your score's 12-week chart, average and details.
+• Charts beyond 3 months, plus your score's 12-week trend and breakdown.
 • Race plans for a half marathon or longer, after their first week.
 
 Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
