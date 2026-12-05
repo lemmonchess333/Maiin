@@ -26,7 +26,11 @@ import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
 import { profileAge } from "@/lib/age";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { FOOD_DAY_KCAL, isFoodDay } from "@/lib/foodDay";
-import { formatDayMonthYear, withSign } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatDayMonthYear,
+  withSign,
+} from "@/utils/formatters";
 import { computeDataConfidence, T5_BARS_MIN_COUNT } from "@/lib/dataConfidence";
 import { AnimatePresence, m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -136,7 +140,7 @@ export default function CalorieBalanceChart({
       const consumed = consumedByDay.get(dateStr) ?? 0;
       const point = calcDayBalance(
         dateStr,
-        windowDays > 14 ? format(date, "d MMM") : format(date, "EEE"),
+        windowDays > 14 ? formatDayMonth(date) : format(date, "EEE"),
         consumed,
         maintenance
       );
@@ -163,7 +167,7 @@ export default function CalorieBalanceChart({
       const anchorDate = new Date(anchor.date + "T12:00:00");
       weeks.push({
         ...anchor,
-        day: format(anchorDate, "d MMM"),
+        day: formatDayMonth(anchorDate),
         balance: avgBalance,
       });
     }

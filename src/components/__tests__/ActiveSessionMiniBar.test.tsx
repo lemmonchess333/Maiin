@@ -33,7 +33,7 @@ describe("ActiveSessionMiniBar", () => {
     );
     const link = screen.getByRole("link", { name: /Run in progress/i });
     expect(link).toHaveAttribute("href", "/run?resume=1");
-    expect(screen.getByText("13m")).toBeInTheDocument();
+    expect(screen.getByText("13 min")).toBeInTheDocument();
   });
 
   it("stays hidden on Home and Train where the full in-progress strip renders", () => {
@@ -76,6 +76,6 @@ describe("ActiveSessionMiniBar", () => {
     );
     const link = screen.getByRole("link", { name: /Upper A/i });
     expect(link).toHaveAttribute("href", "/program?day=1&resume=1");
-    expect(screen.getByText("2 sets · 20m")).toBeInTheDocument();
+    expect(screen.getByText("2 sets · 20 min")).toBeInTheDocument();
   });
 });

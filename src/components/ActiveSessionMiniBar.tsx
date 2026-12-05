@@ -5,14 +5,7 @@ import { emptyWorkoutDraftSession } from "@/features/program/emptyWorkout";
 import { draftRoutineId } from "@/features/program/routineSession";
 import { RESUME_PARAM } from "@/lib/resumeParam";
 import { haptic } from "@/lib/haptic";
-
-function formatElapsed(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds || 0));
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  if (h > 0) return `${h}h ${m}m`;
-  return m > 0 ? `${m}m` : "<1m";
-}
+import { formatDuration } from "@/utils/formatters";
 
 function isHiddenPath(pathname: string): boolean {
   return (
@@ -54,7 +47,7 @@ export default function ActiveSessionMiniBar({
     target = {
       sport: "run",
       label: reviewPending ? "Finish saving run" : "Run in progress",
-      detail: formatElapsed(inFlight.run.accumulatedSeconds),
+      detail: formatDuration(inFlight.run.accumulatedSeconds),
       to: reviewPending ? "/run-summary" : `/run?${RESUME_PARAM}=1`,
     };
   } else {
@@ -69,10 +62,11 @@ export default function ActiveSessionMiniBar({
           exSets.filter((s) => s.completed && s.type !== "warmup").length,
         0
       );
+      const elapsed = formatDuration(activeDraft.elapsedSeconds);
       const detail =
         setsDone > 0
-          ? `${setsDone} ${setsDone === 1 ? "set" : "sets"} · ${formatElapsed(activeDraft.elapsedSeconds)}`
-          : formatElapsed(activeDraft.elapsedSeconds);
+          ? `${setsDone} ${setsDone === 1 ? "set" : "sets"} · ${elapsed}`
+          : elapsed;
       const emptySessionId = emptyWorkoutDraftSession(activeDraft);
       const routineId = draftRoutineId(activeDraft);
 
@@ -120,7 +114,7 @@ export default function ActiveSessionMiniBar({
         <Link
           to={target.to}
           onClick={() => haptic("light")}
-          className="pointer-events-auto flex min-h-[44px] items-center gap-2.5 rounded-xl bg-card px-3.5 py-2 border border-border/70 shadow-sm active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pointer-events-auto flex min-h-[44px] items-center gap-2.5 rounded-xl bg-card px-3.5 py-2 surface-flat active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
             aria-hidden="true"

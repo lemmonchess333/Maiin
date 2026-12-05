@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Share2 } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import RangeInput from "@/components/ui/RangeInput";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import SectionLabel from "@/components/ui/SectionLabel";
 import Select from "@/components/ui/Select";
@@ -199,14 +200,32 @@ export default function ProgressPhotoCompareSheet({
           </p>
         ) : viewMode === "slider" && leftUrl && rightUrl ? (
           <div className="space-y-2">
-            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-muted select-none">
+            <div
+              className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-muted select-none touch-none cursor-ew-resize"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (rect.width > 0) {
+                  const pct = ((e.clientX - rect.left) / rect.width) * 100;
+                  setSplitPct(Math.round(Math.min(95, Math.max(5, pct))));
+                }
+              }}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (rect.width > 0) {
+                  const pct = ((e.clientX - rect.left) / rect.width) * 100;
+                  setSplitPct(Math.round(Math.min(95, Math.max(5, pct))));
+                }
+              }}
+            >
               <img
                 src={rightUrl}
                 alt={`After, ${dayLabel(after)}`}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover pointer-events-none"
               />
               <div
-                className="absolute inset-0 overflow-hidden"
+                className="absolute inset-0 overflow-hidden pointer-events-none"
                 style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
               >
                 <img
@@ -224,16 +243,14 @@ export default function ProgressPhotoCompareSheet({
                   ↔
                 </div>
               </div>
-              <input
-                type="range"
-                min={5}
-                max={95}
-                value={splitPct}
-                aria-label="Compare before and after slider"
-                onChange={(e) => setSplitPct(Number(e.target.value))}
-                className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
-              />
             </div>
+            <RangeInput
+              min={5}
+              max={95}
+              value={splitPct}
+              aria-label="Compare before and after slider"
+              onChange={(e) => setSplitPct(Number(e.target.value))}
+            />
             <div className="flex items-center justify-between text-xs font-mono tabular-nums text-muted-foreground">
               <span>
                 {dayLabel(before)}

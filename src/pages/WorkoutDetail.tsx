@@ -471,15 +471,16 @@ function WorkoutDetailContent() {
 
         {/* Header (DS3), as RunDetail's: the sport, the session's name,
             when, plus the trained-muscles silhouette when exercises map. */}
-        <div>
+        <div className="@container">
           {/* Share drops under the title when the two no longer fit
               (larger text) rather than squeezing it: with `min-w-0` and
               nothing to make it grow, the title column shrank to a letter
-              a line beside the button. */}
+              a line beside the button. The silhouette hides under 14rem so
+              h1 words never break mid-word at 200% text on a 320px phone. */}
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="flex min-w-[min(100%,10rem)] flex-1 items-start gap-3">
               {!circuit && hasMuscleFigure(muscleCategories) && (
-                <div className="shrink-0 rounded-2xl bg-muted/50 px-2.5 py-2">
+                <div className="shrink-0 rounded-2xl bg-muted/50 px-2.5 py-2 @max-[14rem]:hidden">
                   <MiniMuscleFigure
                     categories={muscleCategories}
                     className="h-16 w-auto"

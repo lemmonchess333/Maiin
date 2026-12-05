@@ -418,36 +418,41 @@ export default function ExerciseHistory() {
       transition={{ duration: 0.2 }}
     >
       {/* ── Header ───────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label="Back"
-          className="size-11 shrink-0 flex items-center justify-center rounded-full bg-card active:scale-90 transition-transform card-shadow"
-        >
-          <ChevronLeft className="size-5 text-foreground" />
-        </button>
-        <ExerciseThumb
-          exerciseId={exercise?.id ?? decodedName}
-          size="sm"
-          className="shrink-0"
-        />
-        <div className="flex-1 min-w-0">
-          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground truncate">
-            {decodedName}
-          </h1>
-          {exercise && (
-            /* Wraps at larger text: "Barbell" ran past the screen at double
-               size on a 320px phone. */
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-              <SectionLabel as="span" className="font-bold text-lifting-strong">
-                {exercise.muscleGroup}
-              </SectionLabel>
-              <span className="text-xs text-muted-foreground">
-                {exercise.equipment}
-              </span>
-            </div>
-          )}
+      <div className="@container">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            className="size-11 shrink-0 flex items-center justify-center rounded-full bg-card active:scale-90 transition-transform card-shadow"
+          >
+            <ChevronLeft className="size-5 text-foreground" />
+          </button>
+          <ExerciseThumb
+            exerciseId={exercise?.id ?? decodedName}
+            size="sm"
+            className="shrink-0 @max-[14rem]:hidden"
+          />
+          <div className="flex-1 min-w-0">
+            <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground truncate">
+              {decodedName}
+            </h1>
+            {exercise && (
+              /* Wraps at larger text: "Barbell" ran past the screen at double
+                 size on a 320px phone. */
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                <SectionLabel
+                  as="span"
+                  className="font-bold text-lifting-strong"
+                >
+                  {exercise.muscleGroup}
+                </SectionLabel>
+                <span className="text-xs text-muted-foreground">
+                  {exercise.equipment}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
