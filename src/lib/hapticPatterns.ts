@@ -2,14 +2,13 @@
  * What each haptic feels like, as data: the shapes the phone plays and
  * which one wins when two are asked for at once.
  *
- * Every haptic used to be one of three things: a light tap, a plain
- * notification, or Capacitor's `vibrate`, which on iPhone starts a new
- * haptic engine and plays a full-strength buzz for as long as asked. A
- * pattern of taps (the rest timer's `[200, 100, 200]`) became one 400 ms
- * buzz. Logging a set, a new best and finishing a session all felt the
- * same. Here each moment that matters has its own shape, built from the
- * two things Core Haptics plays: a tap (a transient, felt as a click or a
- * knock) and a buzz (a continuous vibration, which can swell or fade).
+ * Capacitor's `vibrate` starts a new haptic engine on iPhone and plays a
+ * full-strength buzz for as long as asked, so a pattern of taps (the rest
+ * timer's `[200, 100, 200]`) is one 400 ms buzz, and logging a set, a new
+ * best and finishing a session would all feel the same. Here each moment
+ * that matters has its own shape, built from the two things Core Haptics
+ * plays: a tap (a transient, felt as a click or a knock) and a buzz (a
+ * continuous vibration, which can swell or fade).
  * Sharpness runs from a dull thump (0) to a crisp click (1).
  *
  * `ios/App/App/TroposHapticsPlugin.swift` plays these shapes as they are
