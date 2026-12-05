@@ -25,7 +25,7 @@ the same moment. The unit tests pin what is asked for; only a phone shows
 how it feels. Needs a TestFlight build from this change onwards, with
 System Haptics on (Settings → Sounds & Haptics).
 
-- [ ] **Each moment feels different.** In a workout: tick a set (a dull
+- [ ] **Each moment feels different.** In a workout: log a set (a dull
       clunk and its rebound), get a new best (three rising taps and a
       shimmer), let a rest run out with the phone in a pocket (two firm
       pulses), finish and save (a heavy landing that rolls off). On a run:
@@ -38,10 +38,39 @@ System Haptics on (Settings → Sounds & Haptics).
       control (Progress's range), pick an exercise's chip and an RPE in a
       workout. Passing: a small click each, never a buzz.
 - [ ] **Still felt after the app sleeps.** Leave the app in the background
-      for five minutes, come back and tick a set. Passing: the clunk is
+      for five minutes, come back and log a set. Passing: the clunk is
       felt on the first tap (the engine restarts itself).
 - [ ] **Silent where it should be.** System Haptics off. Passing: nothing
       is felt, and nothing else changes.
+
+## The workout, one set in hand (DESIGN_GUIDE §14u, 5 December 2026)
+
+A lift shows one exercise at a time: its drawing, its sets as chips, the
+set in hand's weight and reps between minus and plus, and one Log set
+button at the foot. A session opened from Start counts 3, 2, 1 over the
+first set; the rest timer takes the drawing's place. Unit tests and the
+emulator journeys log whole sessions through it; only a phone shows the
+sizes under a thumb, the count-in's haptic and the keyboard over the
+steppers. Needs a TestFlight build from this change onwards.
+
+- [ ] **Start counts in, once.** From Train, Start a lift. Passing: 3, 2,
+      1 over the screen, a knock on Go, then the first set in hand; a tap
+      on the count goes at once. Close the app mid-session and open it
+      again: the draft resumes with no count. Open a saved routine: it
+      counts in too.
+- [ ] **A whole lift with one thumb.** Log every set of a programme day,
+      changing the weight with plus and minus on one set and typing it on
+      another. Passing: the button reads the set and its load ("Log set 2
+      · 60 kg × 8"), the keyboard never covers the figure being typed,
+      each logged chip pops its check, the rest ring replaces the drawing
+      and Next exercise and Finish workout follow in turn.
+- [ ] **Out of order and corrected.** Tap set 3's chip and log it before
+      set 2; tap a done chip, change its reps and its type (Change set
+      type). Passing: each lands on the set chosen, and Undo takes back
+      the last one logged.
+- [ ] **Large text.** Settings → Accessibility → Larger Text at the
+      largest standard size. Passing: the name, the steppers and the Log
+      button fit at 320 pt wide (an iPhone SE) without clipping.
 
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
@@ -8133,7 +8162,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

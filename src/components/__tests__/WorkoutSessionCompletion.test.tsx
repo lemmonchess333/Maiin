@@ -101,6 +101,14 @@ vi.mock("@/lib/restTimerNotification", () => ({
 }));
 import WorkoutSession from "../WorkoutSession";
 import { WORKOUT } from "@/test/journeyScreens";
+import {
+  chooseSet,
+  doneChip,
+  logButton,
+  logOutstandingSet,
+  outstandingChips,
+  setField,
+} from "@/test/workoutScreen";
 
 /**
  * What a writer hands back (`completeLift`): saved now, or, given the
@@ -159,17 +167,30 @@ function openSession(
   return onCompleteDay;
 }
 
-/** A figure in the workout's header, by the word under it ("time",
- *  "sets", "kg lifted"), as it is drawn. */
-function headerFigure(word: string): string {
-  const figure = screen.getByText(word, { selector: "dt" })
-    .nextElementSibling as HTMLElement;
+/** The session's clock in the top bar, as it is drawn: "5:02" (a screen
+ *  reader hears "Time 5:02"). */
+function sessionClock(): string {
   return (
-    figure.querySelector('[aria-hidden="true"]')?.textContent ??
-    figure.textContent ??
-    ""
+    screen.getByText("Time", { selector: ".sr-only" }).nextElementSibling
+      ?.textContent ?? ""
   );
 }
+
+/** The session so far, under the screen's button: "1 of 3 sets · 800 kg
+ *  lifted". */
+function sessionTally(): string {
+  return (
+    screen.getByText(
+      (_, element) =>
+        element?.tagName === "P" &&
+        /^\d+ of \d+ sets · /.test(element.textContent ?? "")
+    ).textContent ?? ""
+  );
+}
+
+/** The done chips that carry a new best: a trophy, described as "Best". */
+const bestChips = () =>
+  screen.queryAllByRole("button", { description: "Best" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -201,9 +222,7 @@ it("finishes a session by the names the journeys use", async () => {
   const log = openSession();
   expect(screen.getByRole("button", { name: WORKOUT.close })).toBeVisible();
   for (let set = 0; set < 3; set++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: WORKOUT.markSet })[0]
-    );
+    fireEvent.click(screen.getByRole("button", { name: WORKOUT.logSet }));
   await vi.waitFor(() =>
     expect(screen.getByRole("button", { name: WORKOUT.save })).toBeVisible()
   );
@@ -219,23 +238,19 @@ it("gives the session screen its heading, the day it names at the top", () => {
   // a screen of its own, and a screen reader finds it by this heading.
   openSession(writer(), vi.fn(), {}, { dayLabel: "Pull B" });
   const title = screen.getByRole("heading", { level: 1, name: "Pull B" });
-  expect(title).toHaveClass("text-base", "font-bold");
+  expect(title).toHaveClass("text-small", "font-semibold");
   expect(screen.getAllByRole("heading", { level: 1 })).toEqual([title]);
 });
 
 describe("set completion through row controls", () => {
   it("rejects an invalid later set and keeps it editable", () => {
     openSession();
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Set 2 reps" }), {
+    fireEvent.change(setField("Set 2", "reps"), {
       target: { value: "-1" },
     });
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[1]
-    );
+    logOutstandingSet(1);
     expect(h.error).toHaveBeenCalledWith("Reps can’t be negative.");
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 2 reps" })
-    ).toBeEnabled();
+    expect(setField("Set 2", "reps")).toBeEnabled();
   });
 
   it("completes a hold timed past 100 seconds (Lift4 (14))", () => {
@@ -245,41 +260,34 @@ describe("set completion through row controls", () => {
       reps: 60,
       repUnit: "seconds",
     });
-    fireEvent.change(
-      screen.getByRole("spinbutton", { name: "Set 1 seconds" }),
-      { target: { value: "120" } }
-    );
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    fireEvent.change(setField("Set 1", "seconds"), {
+      target: { value: "120" },
+    });
+    logOutstandingSet(0);
     expect(h.error).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 seconds" })
-    ).toBeDisabled();
+    expect(doneChip("Set 1")).toHaveTextContent(/^120 s$/);
   });
 
-  /* Quieter colours (owner, 2026-10-12): a done row keeps the card's
-     colour and says done with its green tick; the row being logged is the
-     table's one tinted row. */
-  it("tints only the row being logged, not the done ones", async () => {
+  /* The set being logged is the one chip filled and marked as the step
+     in hand; a done one says done with its tick. */
+  it("sets apart only the set being logged, not the done ones", async () => {
     openSession();
-    const row = (index: number) =>
-      document.querySelector(`[data-set-row="${index}"] > div`)!;
-    fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
+    const inHand = () => screen.getByRole("button", { name: /^Set 2, / });
     await vi.waitFor(() =>
-      expect(row(1).className.split(" ")).toContain("bg-lifting/10")
+      expect(inHand()).toHaveAttribute("aria-current", "step")
     );
-    expect(row(0).className).not.toMatch(/\bbg-(success|primary|lifting)\//);
-    expect(
-      screen.getByRole("button", { name: "Edit completed set 1" })
-    ).toBeInTheDocument();
+    expect(inHand().className.split(" ")).toContain("bg-foreground");
+    const done = screen.getByRole("button", { name: "Edit completed set 1" });
+    expect(done).not.toHaveAttribute("aria-current");
+    expect(done.className.split(" ")).not.toContain("bg-foreground");
   });
 
   it("completes a set on the neutral full-width button (DS4 call 1a)", () => {
     // White on dark, ink on light, as Home's and Train's Start: in purple
     // it was nearly all of the screen's colour.
     openSession();
-    const complete = screen.getByRole("button", { name: "Complete set 1" });
+    const complete = screen.getByRole("button", { name: /^Log set 1\b/ });
     expect(complete).toHaveClass("bg-foreground", "text-background", "w-full");
     expect(complete).not.toHaveClass("bg-primary-strong");
   });
@@ -295,27 +303,20 @@ describe("set completion through row controls", () => {
       expect(cell.className.split(" ")).toContain("text-muted-foreground");
       expect(cell.className).not.toMatch(/text-lifting/);
     }
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 reps" }), {
+    fireEvent.change(setField("Set 1", "reps"), {
       target: { value: "5" },
     });
     fireEvent.click(cells[0]);
-    expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(
-      8
-    );
+    expect(setField("Set 1", "reps")).toHaveValue(8);
   });
 
   it("offers undo for a valid out-of-order set", () => {
     openSession();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[1]
-    );
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 2 reps" })
-    ).toBeDisabled();
+    logOutstandingSet(1);
+    expect(doneChip("Set 2")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 2 reps" })
-    ).toBeEnabled();
+    expect(doneChip("Set 2")).toBeNull();
+    expect(setField("Set 2", "reps")).toBeEnabled();
   });
 
   /* The set being logged stays on screen: each move of the current set
@@ -334,7 +335,7 @@ describe("set completion through row controls", () => {
     expect(rowCalls()).toEqual([
       ["0", { block: "nearest", behavior: "instant" }],
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
     await vi.waitFor(() =>
       expect(rowCalls().at(-1)).toEqual(["1", { block: "nearest" }])
     );
@@ -351,14 +352,16 @@ describe("set completion through row controls", () => {
     const finish = () =>
       screen.queryByRole("button", { name: "Finish workout" });
     expect(finish()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
     await vi.waitFor(() => expect(finish()).toBeVisible());
     expect(finish()).toHaveTextContent("Finish");
     expect(screen.queryByRole("button", { name: "Finish early" })).toBeNull();
     fireEvent.click(finish()!);
     expect(screen.queryByRole("alertdialog")).toBeNull();
+    // The finish screen is lazy-loaded: await it when this is the first
+    // test to finish a workout.
     expect(
-      screen.getByRole("heading", { name: "Review workout" })
+      await screen.findByRole("heading", { name: "Review workout" })
     ).toBeInTheDocument();
     expect(
       screen.getByText(/sets? you haven’t ticked won’t be saved\./)
@@ -403,9 +406,12 @@ describe("set completion through row controls", () => {
     );
     scroll.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Second lift" }));
+    // The exercise's head: its drawing, its place in the session and its
+    // name, the box an exercise change brings to the top of the list.
     const header = screen
       .getByRole("heading", { level: 2, name: "Second lift" })
-      .closest("[class*='@container']");
+      .closest("[tabindex='-1']");
+    expect(header).not.toBeNull();
     const call = scroll.mock.contexts.findIndex((el) => el === header);
     expect(call).toBeGreaterThanOrEqual(0);
     expect(scroll.mock.calls[call][0]).toEqual({
@@ -417,15 +423,11 @@ describe("set completion through row controls", () => {
   it("keeps completed exercises in the draft until the workout is saved", async () => {
     const log = openSession();
     // Cursor remains at set 1; completing set 3 must not finish the exercise.
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[2]
-    );
+    logOutstandingSet(2);
     expect(log).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[1]
-    );
+    logOutstandingSet(1);
     expect(log).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Mark set complete" }));
+    logOutstandingSet(0);
     await vi.waitFor(() =>
       expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()
     );
@@ -453,18 +455,18 @@ it("a supported PR appears only on its row and Undo removes it", async () => {
   await act(async () => {
     openSession();
   });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "62.5" },
   });
-  fireEvent.click(
-    screen.getAllByRole("button", { name: "Mark set complete" })[0]
-  );
-  expect(screen.getByText("Best")).toBeInTheDocument();
+  logOutstandingSet(0);
+  expect(bestChips()).toHaveLength(1);
+  expect(doneChip("Set 1")).toHaveAccessibleDescription("Best");
   expect(h.success).not.toHaveBeenCalled();
   expect(h.message).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
-  expect(screen.queryByText("Best")).not.toBeInTheDocument();
+  // The best names the set just done, so its card carries the Undo.
+  fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
+  expect(bestChips()).toHaveLength(0);
 });
 
 /** Whether `later` comes after `earlier` in the document: the order the
@@ -499,12 +501,10 @@ describe("the new-best moment (DS3)", () => {
     });
   };
   const liftFirstSet = (weight: string) => {
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+    fireEvent.change(setField("Set 1", "weight"), {
       target: { value: weight },
     });
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
   };
   const spoken = () => screen.queryByText(/^New best on /);
 
@@ -524,7 +524,10 @@ describe("the new-best moment (DS3)", () => {
     );
   });
 
-  it("stacks above the rest timer when the set that earned it starts a rest (Pol1)", async () => {
+  /* The rest takes the drawing's place at the head of the list; the
+     best docks by the button that logged the set, so both are on screen
+     at once. */
+  it("shows with the rest timer when the set that earned it starts a rest", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -532,10 +535,8 @@ describe("the new-best moment (DS3)", () => {
     liftFirstSet("62.5");
     const card = screen.getByTestId("new-best-moment");
     const timer = screen.getByRole("group", { name: "Rest timer" });
-    expect(follows(card, timer)).toBe(true);
-    expect(
-      follows(timer, screen.getByRole("button", { name: /^Complete set/ }))
-    ).toBe(true);
+    expect(follows(timer, card)).toBe(true);
+    expect(follows(card, logButton())).toBe(true);
   });
 
   /* DS6 step 5: the dock floats over the foot of the list, frosted, and
@@ -548,26 +549,23 @@ describe("the new-best moment (DS3)", () => {
     });
     liftFirstSet("62.5");
     const card = screen.getByTestId("new-best-moment");
-    const timer = screen.getByRole("group", { name: "Rest timer" });
     const dock = card.closest("[data-workout-dock]") as HTMLElement;
     const list = document.querySelector("[data-workout-list]") as HTMLElement;
     expect(dock).not.toBeNull();
-    expect(timer.closest("[data-workout-dock]")).toBe(dock);
     // The dock follows the list and pulls itself up over its foot by its
     // own height, so it floats there rather than taking the list's room.
     expect(dock.parentElement).toBe(list.parentElement);
     expect(dock.previousElementSibling).toBe(list);
-    expect(list.className).toMatch(/\bflex-1 overflow-y-auto\b/);
+    expect(list).toHaveClass("flex-1", "overflow-y-auto");
     expect(dock.className).toContain("-mt-[var(--dock-h,0px)]");
     expect(dock.className).toMatch(/\brelative z-10\b/);
-    // Held to the list's own box: the exercise strip stays clear.
+    // Held to the list's own box: the exercises' bars stay clear.
     expect(dock.className).toContain("max-h-[var(--dock-room,100%)]");
     expect(dock.className).toMatch(/\bpointer-events-none\b/);
     expect(card.className).toMatch(/\bpointer-events-auto\b/);
-    expect(timer.parentElement?.className).toMatch(/\bpointer-events-auto\b/);
   });
 
-  it("frosts each docked card on the element that fades it", async () => {
+  it("frosts the new best's card on the element that fades it", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -576,11 +574,6 @@ describe("the new-best moment (DS3)", () => {
     expect(screen.getByTestId("new-best-moment").className).toMatch(
       /\bdock-glass\b/
     );
-    // The rest band draws no surface: its fading parent is the card.
-    const timer = screen.getByRole("group", { name: "Rest timer" });
-    expect(timer.className).not.toMatch(/\bbg-card\b/);
-    expect(timer.parentElement?.className).toMatch(/\bdock-glass\b/);
-    expect(timer.parentElement?.className).toMatch(/\bcard-shadow\b/);
   });
 
   it("keeps the dock's height as room under the list before the set is placed", async () => {
@@ -590,7 +583,7 @@ describe("the new-best moment (DS3)", () => {
       .mockImplementation(function (this: HTMLElement) {
         if (this.hasAttribute("data-workout-list")) return 500;
         return this.hasAttribute("data-workout-dock") &&
-          this.querySelector('[role="group"]')
+          this.querySelector('[data-testid="new-best-moment"]')
           ? 236
           : 0;
       });
@@ -782,7 +775,7 @@ describe("the new-best moment (DS3)", () => {
     });
     liftFirstSet("62.5");
     expect(screen.getByTestId("new-best-moment")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
     expect(spoken()).toBeNull();
     await vi.waitFor(() =>
       expect(screen.queryByTestId("new-best-moment")).toBeNull()
@@ -797,10 +790,8 @@ describe("the new-best moment (DS3)", () => {
     liftFirstSet("62.5");
     fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
     // The set is open again, and the best went with it.
-    expect(
-      screen.getAllByRole("button", { name: "Mark set complete" })
-    ).toHaveLength(3);
-    expect(screen.queryByText("Best")).toBeNull();
+    expect(outstandingChips()).toHaveLength(3);
+    expect(bestChips()).toHaveLength(0);
     expect(spoken()).toBeNull();
   });
 
@@ -860,13 +851,10 @@ describe("the new-best moment (DS3)", () => {
       openSession();
     });
     const lift = (set: number, weight: string) => {
-      fireEvent.change(
-        screen.getByRole("spinbutton", { name: `Set ${set} weight` }),
-        { target: { value: weight } }
-      );
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" })[0]
-      );
+      fireEvent.change(setField(`Set ${set}`, "weight"), {
+        target: { value: weight },
+      });
+      logOutstandingSet(0);
     };
     lift(1, "62.5");
     lift(2, "65");
@@ -917,17 +905,13 @@ it("rebuilds corrected records from full history without dropping an older valid
   await act(async () => {
     openSession();
   });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "125" },
   });
-  fireEvent.click(
-    screen.getAllByRole("button", { name: "Mark set complete" })[0]
-  );
-  expect(screen.getByText("Best")).toBeInTheDocument();
-  for (let i = 0; i < 2; i++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+  logOutstandingSet(0);
+  expect(bestChips()).toHaveLength(1);
+  expect(doneChip("Set 1")).toHaveAccessibleDescription("Best");
+  for (let i = 0; i < 2; i++) logOutstandingSet(0);
   fireEvent.click(await screen.findByRole("button", { name: "Save workout" }));
   await vi.waitFor(() => expect(readDoc(path)?.invalidated).toBe(false));
   expect(readDoc(path)).toMatchObject({
@@ -967,13 +951,10 @@ it("a workout saved offline leaves the records for the next session to rebuild",
     // A sync that never comes while the app is open.
     openSession(writer(new Promise<"synced" | "failed">(() => {})));
   });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "70" },
   });
-  for (let i = 0; i < 3; i++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+  for (let i = 0; i < 3; i++) logOutstandingSet(0);
   fireEvent.click(await screen.findByRole("button", { name: "Save workout" }));
   await vi.waitFor(() =>
     expect(readDoc(path)).toMatchObject({ invalidated: true, revision: 4 })
@@ -1010,13 +991,10 @@ it("dates a session's records by the day it started, as its workout is", async (
     openSession();
   });
   vi.setSystemTime(new Date(2026, 9, 20, 0, 5));
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "70" },
   });
-  for (let i = 0; i < 3; i++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+  for (let i = 0; i < 3; i++) logOutstandingSet(0);
   fireEvent.click(await screen.findByRole("button", { name: "Save workout" }));
   await vi.waitFor(() => expect(readDoc(path)?.revision).toBe(4));
   const saved = readDoc(path) as {
@@ -1044,10 +1022,7 @@ it("an open session cannot replace records invalidated by a newer correction", a
     openSession();
   });
   seedFirestore({ [path]: { revision: 4, invalidated: true, map: {} } });
-  for (let i = 0; i < 3; i++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+  for (let i = 0; i < 3; i++) logOutstandingSet(0);
   fireEvent.click(await screen.findByRole("button", { name: "Save workout" }));
   await vi.waitFor(() => expect(readDoc(path)?.revision).toBe(5));
   expect(readDoc(path)).toMatchObject({ invalidated: true, map: {} });
@@ -1067,10 +1042,7 @@ describe("workout save acknowledgement", () => {
       );
     const close = vi.fn();
     openSession(complete, close);
-    for (let i = 0; i < 3; i++)
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" })[0]
-      );
+    for (let i = 0; i < 3; i++) logOutstandingSet(0);
     await vi.waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Save workout" })
@@ -1116,9 +1088,7 @@ async function finishAndSave(
 ) {
   openSession(complete, vi.fn(), {}, extra);
   for (let i = 0; i < 3; i++) {
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
   }
   await vi.waitFor(() =>
     expect(
@@ -1295,9 +1265,7 @@ it.each([0, 20_000])(
     vi.setSystemTime(new Date(2026, 9, 28, 12));
     const complete = openSession(writer(), vi.fn(), { sets: 1 });
     vi.setSystemTime(Date.now() + elapsedMs);
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
     fireEvent.click(
       await screen.findByRole("button", { name: "Save workout" })
     );
@@ -1459,9 +1427,7 @@ describe("completed-set corrections", () => {
     // them strands Motion's shared frame loop on CI, including later tests.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     openSession();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
     await act(async () => vi.advanceTimersByTime(4100));
     vi.useRealTimers();
     await vi.waitFor(() =>
@@ -1478,28 +1444,15 @@ describe("completed-set corrections", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 weight" })
-    ).toHaveValue(12.5);
-    expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(
-      6
-    );
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 reps" })
-    ).toBeDisabled();
-    expect(screen.getByRole("spinbutton", { name: "Set 2 reps" })).toHaveValue(
-      8
-    );
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 2 reps" })
-    ).toBeEnabled();
+    // Set 1 stays done, at its corrected figures; set 2 is untouched.
+    expect(doneChip("Set 1")).toHaveTextContent(/^12\.5×6$/);
+    expect(setField("Set 2", "reps")).toHaveValue(8);
+    expect(setField("Set 2", "reps")).toBeEnabled();
   });
 
   it("keeps an invalid correction in the sheet and Cancel preserves the set", async () => {
     openSession();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
     fireEvent.click(
       screen.getByRole("button", { name: "Edit completed set 1" })
     );
@@ -1513,18 +1466,13 @@ describe("completed-set corrections", () => {
       )
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(
-      8
-    );
+    expect(doneChip("Set 1")).toHaveTextContent(/^8$/);
   });
 
   it("replaces the final progression result and saves the corrected workout", async () => {
     const complete = writer();
     const log = openSession(complete);
-    for (let i = 0; i < 3; i++)
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" })[0]
-      );
+    for (let i = 0; i < 3; i++) logOutstandingSet(0);
     await vi.waitFor(() =>
       expect(screen.getByRole("button", { name: "Edit workout" })).toBeVisible()
     );
@@ -1554,10 +1502,7 @@ describe("WorkoutSession — the record of a hard run before it (Lift4 (14))", (
   async function finished(hardRunBefore?: (startedAt: number) => boolean) {
     const complete = writer();
     openSession(complete, vi.fn(), {}, hardRunBefore ? { hardRunBefore } : {});
-    for (let i = 0; i < 3; i++)
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" })[0]
-      );
+    for (let i = 0; i < 3; i++) logOutstandingSet(0);
     fireEvent.click(
       await screen.findByRole("button", { name: "Save workout" })
     );
@@ -1587,10 +1532,13 @@ describe("WorkoutSession — an accidental extra set can be removed", () => {
   /* "Add set" had no inverse, so a mis-tap left an uncompleted set the
      session counted as outstanding: finishing the three sets the programme
      prescribed still routed the lifter through "Finish early". */
-  const rows = () => screen.getAllByLabelText(/^Set \d+ reps$/);
+  const rows = () =>
+    within(screen.getByRole("list", { name: "Sets" }))
+      .getAllByRole("button")
+      .filter((chip) => chip.hasAttribute("data-chip"));
 
   /* The set type sheet is the menu each set already has; its trigger is
-     the numbered badge at the head of the row. */
+     the numbered badge of the set in hand. */
   it("removes the extra through the set's own menu", () => {
     openSession();
     expect(rows()).toHaveLength(3);
@@ -1599,6 +1547,7 @@ describe("WorkoutSession — an accidental extra set can be removed", () => {
     expect(rows()).toHaveLength(4);
 
     // Open set 4's menu and remove it.
+    chooseSet("Set 4");
     fireEvent.click(
       screen.getByRole("button", { name: "Set 4. Change set type" })
     );
@@ -1610,9 +1559,13 @@ describe("WorkoutSession — an accidental extra set can be removed", () => {
     /* The boundary. Removing one of the three the programme asked for is a
        change to the prescription, not a correction of a mis-tap. */
     openSession();
+    chooseSet("Set 3");
     fireEvent.click(
       screen.getByRole("button", { name: "Set 3. Change set type" })
     );
+    expect(
+      screen.getByRole("dialog", { name: "Set type" })
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove set/i })).toBeNull();
   });
 
@@ -1621,9 +1574,13 @@ describe("WorkoutSession — an accidental extra set can be removed", () => {
     // completion cursor under the lifter.
     openSession();
     fireEvent.click(screen.getByRole("button", { name: "Add set" }));
+    chooseSet("Set 2");
     fireEvent.click(
       screen.getByRole("button", { name: "Set 2. Change set type" })
     );
+    expect(
+      screen.getByRole("dialog", { name: "Set type" })
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove set/i })).toBeNull();
   });
 });
@@ -1632,8 +1589,17 @@ describe("WorkoutSession — a set's type is picked from its badge", () => {
   /* As in Hevy and MacroFactor: tap the set's badge, pick a type. Each
      type says what it does, because a W on its own told nobody why the
      row was there. */
-  const badge = (name: string) =>
-    screen.getByRole("button", { name: `${name}. Change set type` });
+  /* The badge is the set in hand's: the set is chosen by its chip first
+     when it is not the one in hand. */
+  const badge = (name: string) => {
+    const label = `${name}. Change set type`;
+    if (!screen.queryByRole("button", { name: label }))
+      chooseSet(name.split(",")[0]);
+    return screen.getByRole("button", { name: label });
+  };
+  /** The badge's mark: its number, or its type's letter. */
+  const mark = (name: string) =>
+    badge(name).querySelector("[data-set-type]")?.textContent;
 
   it("opens a sheet naming the set, with every type explained", () => {
     openSession();
@@ -1654,25 +1620,25 @@ describe("WorkoutSession — a set's type is picked from its badge", () => {
     openSession();
     fireEvent.click(badge("Set 1"));
     fireEvent.click(screen.getByRole("button", { name: /^W?Warm-up/ }));
-    expect(badge("Warm-up 1")).toHaveTextContent("W");
-    expect(badge("Set 1")).toHaveTextContent("1");
-    expect(badge("Set 2")).toHaveTextContent("2");
-    expect(screen.getByLabelText("Warm-up 1 weight")).toBeInTheDocument();
+    expect(mark("Warm-up 1")).toBe("W");
+    expect(mark("Set 1")).toBe("1");
+    expect(mark("Set 2")).toBe("2");
+    expect(setField("Warm-up 1", "weight")).toBeInTheDocument();
   });
 
   it("marks a drop set with its letter, and keeps its number in its name", () => {
     openSession();
     fireEvent.click(badge("Set 3"));
     fireEvent.click(screen.getByRole("button", { name: /^D?Drop set/ }));
-    expect(badge("Set 3, drop set")).toHaveTextContent("D");
+    expect(mark("Set 3, drop set")).toBe("D");
   });
 
   it("corrects a done set's type, and its edit names it", () => {
     openSession();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
-    fireEvent.click(badge("Set 1"));
+    logOutstandingSet(0);
+    // A done set's type is reached through its edit.
+    fireEvent.click(doneChip("Set 1")!);
+    fireEvent.click(screen.getByRole("button", { name: "Change set type" }));
     fireEvent.click(screen.getByRole("button", { name: /^W?Warm-up/ }));
     expect(
       screen.getByRole("button", { name: "Edit completed warm-up 1" })
@@ -1702,22 +1668,28 @@ describe("WorkoutSession — a done set's type can be corrected", () => {
     await act(async () => {
       openSession();
     });
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+    fireEvent.change(setField("Set 1", "weight"), {
       target: { value: "62.5" },
     });
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
-    expect(screen.getByText("Best")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Set 1. Change set type" })
-    );
+    logOutstandingSet(0);
+    expect(doneChip("Set 1")).toHaveAccessibleDescription("Best");
+    fireEvent.click(doneChip("Set 1")!);
+    fireEvent.click(screen.getByRole("button", { name: "Change set type" }));
     fireEvent.click(screen.getByRole("button", { name: /^W?Warm-up/ }));
-    expect(screen.queryByText("Best")).not.toBeInTheDocument();
+    expect(doneChip("Warm-up 1")).toBeInTheDocument();
+    expect(bestChips()).toHaveLength(0);
   });
 });
 
 describe("WorkoutSession — Previous shows the same set last time", () => {
+  /** The set in hand's "Last time" button, the set chosen first. */
+  const lastTimeFor = (set: string, label: string) => {
+    chooseSet(set);
+    return screen.getByRole("button", {
+      name: `Last time ${label}. Use it for ${set.toLowerCase()}`,
+    });
+  };
+
   it("captions each set with last session's set of the same number", async () => {
     h.user = { uid: "prev-user" };
     seedFirestore({
@@ -1738,15 +1710,11 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     });
     await act(async () => openSession());
     for (const [set, label] of [
-      ["set 1", "60 × 8"],
-      ["set 2", "62.5 × 6"],
-      ["set 3", "65 × 4"],
+      ["Set 1", "60 × 8"],
+      ["Set 2", "62.5 × 6"],
+      ["Set 3", "65 × 4"],
     ]) {
-      expect(
-        screen.getByRole("button", {
-          name: `Last time ${label}. Use it for ${set}`,
-        })
-      ).toBeInTheDocument();
+      expect(lastTimeFor(set, label)).toBeInTheDocument();
     }
   });
 
@@ -1776,16 +1744,8 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
         weight: 10,
       })
     );
-    expect(
-      screen.getByRole("button", {
-        name: "Last time +10 × 8. Use it for set 1",
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", {
-        name: "Last time BW × 12. Use it for set 2",
-      })
-    ).toBeInTheDocument();
+    expect(lastTimeFor("Set 1", "+10 × 8")).toBeInTheDocument();
+    expect(lastTimeFor("Set 2", "BW × 12")).toBeInTheDocument();
   });
 
   it("fills a set from last time on a tap, until the set is done", async () => {
@@ -1806,8 +1766,8 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
       },
     });
     await act(async () => openSession());
-    const weight = screen.getByLabelText("Set 2 weight");
-    const reps = screen.getByLabelText("Set 2 reps");
+    const weight = setField("Set 2", "weight");
+    const reps = setField("Set 2", "reps");
     fireEvent.change(weight, { target: { value: "50" } });
     fireEvent.change(reps, { target: { value: "3" } });
     expect(weight).toHaveValue(50);
@@ -1820,11 +1780,12 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     expect(reps).toHaveValue(6);
 
     // A done set is the record of what was lifted: last time no longer
-    // writes over it.
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[1]
-    );
-    expect(lastTime()).toBeDisabled();
+    // offers to write over it, and it keeps its figures.
+    logOutstandingSet(1);
+    expect(doneChip("Set 2")).toHaveTextContent(/^62\.5×6$/);
+    expect(
+      screen.queryByRole("button", { name: /^Last time .*Use it for set 2$/ })
+    ).toBeNull();
   });
 
   it("on a programme day, starts each lift from the last session in its slot", async () => {
@@ -1882,17 +1843,13 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
         }
       )
     );
-    expect(
-      screen.getByRole("button", {
-        name: "Last time 85 × 5. Use it for set 2",
-      })
-    ).toBeInTheDocument();
+    expect(lastTimeFor("Set 2", "85 × 5")).toBeInTheDocument();
     // The plan's step for the sets lifted at 85, the lighter last set as
     // lifted: never the light day's 65 × 9.
-    expect(screen.getByLabelText("Set 2 weight")).toHaveValue(87.5);
-    expect(screen.getByLabelText("Set 2 reps")).toHaveValue(5);
-    expect(screen.getByLabelText("Set 3 weight")).toHaveValue(80);
-    expect(screen.getByLabelText("Set 3 reps")).toHaveValue(5);
+    expect(setField("Set 2", "weight")).toHaveValue(87.5);
+    expect(setField("Set 2", "reps")).toHaveValue(5);
+    expect(setField("Set 3", "weight")).toHaveValue(80);
+    expect(setField("Set 3", "reps")).toHaveValue(5);
   });
 
   it("gives a warm-up no previous figure", async () => {
@@ -1923,16 +1880,18 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
       })
     );
     // The working sets carry last time's figure...
-    expect(
-      screen.getByRole("button", {
-        name: "Last time 100 × 5. Use it for set 1",
-      })
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Warm-up 1 weight")).toHaveValue(20);
+    expect(lastTimeFor("Set 1", "100 × 5")).toBeInTheDocument();
+    expect(setField("Warm-up 1", "weight")).toHaveValue(20);
     // ...and the three warm-ups carry none.
-    expect(
-      screen.queryAllByRole("button", { name: /Use it for warm-up/ })
-    ).toHaveLength(0);
+    for (const warmup of ["Warm-up 1", "Warm-up 2", "Warm-up 3"]) {
+      chooseSet(warmup);
+      expect(
+        screen.getByRole("button", { name: `${warmup}. Change set type` })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryAllByRole("button", { name: /^Last time / })
+      ).toHaveLength(0);
+    }
   });
 });
 
@@ -1945,56 +1904,57 @@ describe("WorkoutSession — warm-ups are optional", () => {
     name: "Barbell Squat",
     weight: 100,
   } satisfies Partial<ProgramExercise>;
-  /** The line under the exercise's name, read as one string. */
-  const setLine = (pattern: RegExp) =>
-    screen.getByText(
-      (_, element) =>
-        element?.tagName === "P" && pattern.test(element.textContent ?? "")
-    );
+  /** The set in hand's badge, which says it within its kind: "Warm-up 1
+   *  of 3", "Set 2 of 3". */
+  const inHand = () =>
+    screen.getByRole("button", { name: /\. Change set type$/ });
+  /** The sets done on the exercise in hand. */
+  const doneChips = () =>
+    screen.queryAllByRole("button", { name: /^Edit completed / });
 
   it("numbers the working sets from 1, after a lettered ramp", () => {
     openSession(writer(), vi.fn(), squat);
+    expect(inHand()).toHaveTextContent(/Warm-up 1 of 3$/);
+    expect(doneChips()).toHaveLength(0);
     expect(
-      screen
-        .getAllByRole("button", { name: /\. Change set type$/ })
-        .map((button) => button.textContent)
-    ).toEqual(["W", "W", "W", "1", "2", "3"]);
-    expect(screen.getByLabelText("Set 1 weight")).toHaveValue(100);
-    expect(screen.getByLabelText("Warm-up 1 weight")).toHaveValue(20);
-    expect(setLine(/^Warm-up 1 of 3 · 0 done$/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Complete warm-up 1" })
+      screen.getByRole("button", { name: /^Log warm-up 1\b/ })
     ).toBeInTheDocument();
     // The session's progress counts the sets that count.
-    expect(headerFigure("sets")).toBe("0/3");
+    expect(sessionTally()).toMatch(/^0 of 3 sets · /);
+    // Each set's badge, chosen in turn.
+    expect(
+      outstandingChips()
+        .map((chip) => chip.getAttribute("aria-label")!.split(",")[0])
+        .map((name) => {
+          chooseSet(name);
+          return inHand().querySelector("[data-set-type]")?.textContent;
+        })
+    ).toEqual(["W", "W", "W", "1", "2", "3"]);
+    expect(setField("Set 1", "weight")).toHaveValue(100);
+    expect(setField("Warm-up 1", "weight")).toHaveValue(20);
   });
 
   it("moves on from a skipped ramp instead of going back to it", () => {
     openSession(writer(), vi.fn(), squat);
     // Straight to the first working set.
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[3]
-    );
+    logOutstandingSet(3);
     expect(
-      screen.getByRole("button", { name: "Complete set 2" })
+      screen.getByRole("button", { name: /^Log set 2\b/ })
     ).toBeInTheDocument();
-    expect(setLine(/^Set 2 of 3 · 1 done$/)).toBeInTheDocument();
+    expect(inHand()).toHaveTextContent(/Set 2 of 3$/);
+    expect(doneChips()).toHaveLength(1);
+    expect(doneChip("Set 1")).toBeInTheDocument();
   });
 
   it("adds each working set to the header's kg lifted, and no warm-up", () => {
     // The finish screen's sum (`sessionWork`), growing set by set.
     openSession(writer(), vi.fn(), squat);
-    expect(headerFigure("kg lifted")).toBe("0");
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
-    expect(headerFigure("kg lifted")).toBe("0");
+    expect(sessionTally()).toBe("0 of 3 sets · 0 kg lifted");
+    logOutstandingSet(0);
+    expect(sessionTally()).toBe("0 of 3 sets · 0 kg lifted");
     // Left unticked: warm-ups 2 and 3, then set 1 at 100 kg × 8.
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[2]
-    );
-    expect(headerFigure("kg lifted")).toBe("800");
-    expect(headerFigure("sets")).toBe("1/3");
+    logOutstandingSet(2);
+    expect(sessionTally()).toBe("1 of 3 sets · 800 kg lifted");
   });
 
   it("shows warm-up rest duration on warm-up sets and collapses completed warm-ups once working sets start", () => {
@@ -2004,9 +1964,7 @@ describe("WorkoutSession — warm-ups are optional", () => {
     ).toBeInTheDocument();
     // Tick all three warm-ups in order.
     for (let i = 0; i < 3; i++) {
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" })[0]
-      );
+      logOutstandingSet(0);
     }
     // Now on Working Set 1: rest chip reflects the lift's working rest,
     // and the 3 completed warm-ups collapse into a single toggle row.
@@ -2017,18 +1975,16 @@ describe("WorkoutSession — warm-ups are optional", () => {
     ).toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: /3 warm-ups done/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByLabelText("Warm-up 1 weight")).toBeNull();
+    expect(doneChip("Warm-up 1")).toBeNull();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("Warm-up 1 weight")).toBeInTheDocument();
+    expect(doneChip("Warm-up 1")).toBeInTheDocument();
   });
 
   it("finishes the exercise when the working sets are done", async () => {
     openSession(writer(), vi.fn(), squat);
     for (let i = 0; i < 3; i++) {
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" }).at(-1)!
-      );
+      logOutstandingSet(-1);
     }
     // Three warm-ups left unticked do not hold the workout open: it is
     // the only exercise, so its last working set finishes the session.
@@ -2049,7 +2005,7 @@ describe("WorkoutSession — rest timer", () => {
 
   function startFirstRest() {
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
   }
 
   it("rests as the plan suggests when none is fixed (Lift4 (5))", () => {
@@ -2060,10 +2016,13 @@ describe("WorkoutSession — rest timer", () => {
       reps: 5,
       weight: 20,
     });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     expect(restLabel()).toContain("3:00");
   });
 
+  /* On the same exercise the set the rest leads to is the one in hand,
+     which the screen's button names; the ring names only a set on another
+     exercise. */
   it("names the set the rest leads to, as planned (DS4)", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
@@ -2071,9 +2030,10 @@ describe("WorkoutSession — rest timer", () => {
       reps: 5,
       weight: 20,
     });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
-    expect(restLabel()).toContain("Next · Set 2");
-    expect(restLabel()).toContain("20 kg × 5");
+    logOutstandingSet(0);
+    expect(restLabel()).toContain("3:00");
+    expect(logButton()).toHaveAccessibleName("Log set 2 · 20 kg × 5");
+    expect(restLabel()).not.toContain("Next ·");
   });
 
   it("+15 s extends the rest in progress", () => {
@@ -2094,31 +2054,35 @@ describe("WorkoutSession — rest timer", () => {
 
     // End this rest and complete the next set: a fresh rest, fresh target.
     fireEvent.click(screen.getByRole("button", { name: "End rest" }));
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     expect(restLabel()).toContain("1:30");
   });
 
-  it("docks between the set table and the bottom bar, so ticking moves nothing above it (Pol1)", () => {
-    // In the header it pushed the exercise strip and the set table down
-    // 61 px under the thumb that had just ticked the set.
+  it("takes the drawing's place over the sets, so logging moves nothing under it", () => {
+    // The ring is drawn in the exercise drawing's own box, by its corner
+    // buttons, so the sets and the steppers stay where they were.
     startFirstRest();
     const timer = screen.getByRole("group", { name: "Rest timer" });
-    const lastRow = screen.getByRole("spinbutton", { name: "Set 3 reps" });
-    expect(follows(lastRow, timer)).toBe(true);
-    expect(
-      follows(timer, screen.getByRole("button", { name: /^Complete set/ }))
-    ).toBe(true);
+    const howTo = screen.getByRole("button", {
+      name: "How to do Test exercise",
+    });
+    expect(howTo.parentElement!.contains(timer)).toBe(true);
+    expect(follows(timer, screen.getByRole("list", { name: "Sets" }))).toBe(
+      true
+    );
   });
 
-  it("with auto-start off, offers the rest where the timer docks and starts it there (Pol1)", () => {
+  it("with auto-start off, offers the rest under the sets and starts it on a tap", () => {
     h.profile = { autoRestTimer: false };
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     const start = screen.getByRole("button", { name: "Start rest timer" });
     expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull();
-    expect(
-      follows(screen.getByRole("spinbutton", { name: "Set 3 reps" }), start)
-    ).toBe(true);
+    // Under the sets, over the screen's button.
+    expect(follows(screen.getByRole("list", { name: "Sets" }), start)).toBe(
+      true
+    );
+    expect(follows(start, logButton())).toBe(true);
     fireEvent.click(start);
     expect(restLabel()).toContain("1:30");
     expect(
@@ -2136,13 +2100,13 @@ describe("WorkoutSession — rest timer", () => {
   });
 });
 
-describe("the tick (Pol1)", () => {
-  /* framer writes a mark's starting values inline as it mounts: a box
+describe("the done chip (Pol1)", () => {
+  /* framer writes a mark's starting values inline as it mounts: a check
      that pops starts at 0.72. */
   const pops = (mark: HTMLElement) =>
     (mark.getAttribute("style") ?? "").includes("0.72");
 
-  it("pops a set ticked on screen, and not again on a return to its exercise", () => {
+  it("pops a set logged on screen, and not again on a return to its exercise", () => {
     const exercise = (exerciseId: string, name: string) =>
       ({
         exerciseId,
@@ -2168,14 +2132,14 @@ describe("the tick (Pol1)", () => {
         onClose={vi.fn()}
       />
     );
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    expect(screen.queryByTestId("set-check-mark")).toBeNull();
+    fireEvent.click(logButton());
     expect(pops(screen.getByTestId("set-check-mark"))).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Second exercise" }));
     expect(screen.queryByTestId("set-check-mark")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Test exercise" }));
-    const mark = screen.getByTestId("set-check-mark");
-    expect(pops(mark)).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /^Test exercise\b/ }));
+    expect(pops(screen.getByTestId("set-check-mark"))).toBe(false);
   });
 });
 
@@ -2225,7 +2189,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
        interval ticks and `handleFinish` read the wall-clock anchor. */
     openSession();
     await background(5 * 60_000);
-    expect(headerFigure("time")).toMatch(/^5:0\d$/);
+    expect(sessionClock()).toMatch(/^5:0\d$/);
   });
 
   it("still advances second by second in the foreground", async () => {
@@ -2235,12 +2199,12 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     await act(async () => {
       vi.advanceTimersByTime(3000);
     });
-    expect(headerFigure("time")).toMatch(/^0:0[23]$/);
+    expect(sessionClock()).toMatch(/^0:0[23]$/);
   });
 
   it("ticks both displays without re-rendering the set editor or saving drafts", async () => {
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     // Let mount work settle, then observe real editor renders via its auth read.
     await act(async () => {});
     h.authReads.mockClear();
@@ -2248,15 +2212,15 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     await act(async () => {
       vi.advanceTimersByTime(3000);
     });
-    expect(headerFigure("sets")).toBe("1/3");
-    expect(headerFigure("time")).toBe("0:03");
+    expect(sessionTally()).toMatch(/^1 of 3 sets · /);
+    expect(sessionClock()).toBe("0:03");
     expect(screen.getByRole("group", { name: "Rest timer" })).toHaveTextContent(
       "1:27"
     );
     expect(h.authReads).not.toHaveBeenCalled();
     expect(h.save).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Set 2 reps" }), {
+    fireEvent.change(setField("Set 2", "reps"), {
       target: { value: "10" },
     });
     expect(h.authReads).toHaveBeenCalled();
@@ -2272,7 +2236,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
 
   it("stops paint pulses while hidden and catches up on foreground immediately", async () => {
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     await act(async () => {});
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     act(() => {
@@ -2282,13 +2246,13 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     await act(async () => {
       vi.advanceTimersByTime(60_000);
     });
-    expect(headerFigure("time")).toBe("0:00");
+    expect(sessionClock()).toBe("0:00");
     expect(h.authReads).not.toHaveBeenCalled();
     hidden.mockReturnValue(false);
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(headerFigure("time")).toBe("1:00");
+    expect(sessionClock()).toBe("1:00");
     expect(screen.getByRole("group", { name: "Rest timer" })).toHaveTextContent(
       "0:30"
     );
@@ -2302,7 +2266,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
        words already in it is often not read. */
     openSession(writer(), vi.fn(), { restSeconds: 90 });
     const regions = screen.getAllByRole("status");
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     await act(async () => {});
     const region = screen.getByText("Rest, 1:30").closest('[role="status"]');
     expect(regions).toContain(region);
@@ -2329,7 +2293,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
        its own clock: the screen stops repainting while hidden. */
     document.title = "Tropos";
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     await act(async () => {});
     expect(document.title).toBe("1:30 rest");
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -2360,7 +2324,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
        app does not chime it a second time. */
     const { haptic } = await import("@/lib/haptic");
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     await act(async () => {});
     const region = screen.getByText("Rest, 1:30").closest('[role="status"]');
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -2389,7 +2353,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
        in silence — a timer running with no alert at the end of it. */
     const { haptic } = await import("@/lib/haptic");
     openSession(writer(), vi.fn(), { restSeconds: 90 });
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
 
     // Run past the 90s target: the alert fires once.
     await background(95_000);
@@ -2407,10 +2371,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
 it("Undo followed by finishing early saves only the final completed work", async () => {
   const complete = writer();
   openSession(complete);
-  for (let i = 0; i < 3; i++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+  for (let i = 0; i < 3; i++) logOutstandingSet(0);
   await vi.waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Edit workout" })
@@ -2450,15 +2411,12 @@ describe("a saved workout carries the sets the server's One plate scores", () =>
       openSession(onCompleteDay, vi.fn(), exercise);
     });
     for (const n of [1, 2, 3]) {
-      fireEvent.change(
-        screen.getByRole("spinbutton", { name: `Set ${n} weight` }),
-        { target: { value: kg } }
-      );
+      fireEvent.change(setField(`Set ${n}`, "weight"), {
+        target: { value: kg },
+      });
     }
     for (let i = 0; i < 3; i++) {
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Mark set complete" })[0]
-      );
+      logOutstandingSet(0);
     }
     /* Presence, not visibility — and this one is a preference, not a
        workaround. The award is what is under test; `fireEvent` does not
@@ -2598,7 +2556,7 @@ describe("wayfinding between exercises", () => {
     expect(upNext()).toHaveTextContent("Pull-Ups");
 
     fireEvent.click(screen.getByRole("button", { name: "Pull-Ups" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mark set complete" }));
+    logOutstandingSet(0);
     fireEvent.click(screen.getByRole("button", { name: "Barbell Row" }));
     expect(
       screen.getByRole("button", { name: "Pull-Ups, done" })
@@ -2693,8 +2651,13 @@ describe("the plate hint (Lift4 (6))", () => {
 });
 
 describe("a loaded lift needs a weight to be ticked", () => {
-  const tick = () =>
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+  const tick = () => logOutstandingSet(0);
+  /** The sets still to do; none once the session has gone to its
+   *  review. */
+  const setsToDo = () =>
+    screen.queryByRole("list", { name: "Sets" })
+      ? outstandingChips().length
+      : 0;
 
   it("refuses a barbell set at 0 kg, and its empty weight reads –", () => {
     openSession(writer(), vi.fn(), {
@@ -2703,15 +2666,15 @@ describe("a loaded lift needs a weight to be ticked", () => {
       weight: 0,
       sets: 1,
     });
-    const weight = screen.getByRole("spinbutton", { name: "Set 1 weight" });
+    const weight = setField("Set 1", "weight");
     expect(weight).toHaveAttribute("placeholder", "–");
     tick();
     expect(h.error).toHaveBeenCalledWith("Enter a weight.");
-    expect(screen.getAllByLabelText("Mark set complete")).toHaveLength(1);
+    expect(setsToDo()).toBe(1);
     // With a weight, the same set ticks.
     fireEvent.change(weight, { target: { value: "40" } });
     tick();
-    expect(screen.queryAllByLabelText("Mark set complete")).toHaveLength(0);
+    expect(setsToDo()).toBe(0);
   });
 
   it("ticks a bodyweight set at 0 kg, whatever the records hold", () => {
@@ -2721,12 +2684,10 @@ describe("a loaded lift needs a weight to be ticked", () => {
       weight: 0,
       sets: 1,
     });
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 weight" })
-    ).toHaveAttribute("placeholder", "BW");
+    expect(setField("Set 1", "weight")).toHaveAttribute("placeholder", "BW");
     tick();
     expect(h.error).not.toHaveBeenCalled();
-    expect(screen.queryAllByLabelText("Mark set complete")).toHaveLength(0);
+    expect(setsToDo()).toBe(0);
   });
 
   it("ticks a timed hold at 0 kg", () => {
@@ -2740,7 +2701,7 @@ describe("a loaded lift needs a weight to be ticked", () => {
     });
     tick();
     expect(h.error).not.toHaveBeenCalled();
-    expect(screen.queryAllByLabelText("Mark set complete")).toHaveLength(0);
+    expect(setsToDo()).toBe(0);
   });
 
   it("ticks a lift with no load to enter (an ab wheel, a custom lift) at 0", () => {
@@ -2749,16 +2710,22 @@ describe("a loaded lift needs a weight to be ticked", () => {
       ["my-band-pull-apart", "Band Pull-Apart"],
     ]) {
       openSession(writer(), vi.fn(), { exerciseId, name, weight: 0, sets: 1 });
-      expect(
-        screen.getByRole("spinbutton", { name: "Set 1 weight" })
-      ).toHaveAttribute("placeholder", "0");
+      expect(setField("Set 1", "weight")).toHaveAttribute("placeholder", "0");
       tick();
-      expect(screen.queryAllByLabelText("Mark set complete")).toHaveLength(0);
+      expect(setsToDo()).toBe(0);
       cleanup();
     }
     expect(h.error).not.toHaveBeenCalled();
   });
 });
+
+/** The set's effort row, the set chosen first: only the set in hand
+ *  offers one. */
+function rpeRow(set: string): HTMLElement {
+  const name = `RPE for ${set.toLowerCase()}`;
+  if (!screen.queryByRole("radiogroup", { name })) chooseSet(set);
+  return screen.getByRole("radiogroup", { name });
+}
 
 describe("the RPE row", () => {
   it("offers all nine effort ratings as one optional selection", () => {
@@ -2769,7 +2736,7 @@ describe("the RPE row", () => {
       sets: 1,
     });
     fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
-    const row = screen.getByRole("radiogroup", { name: "RPE for set 1" });
+    const row = rpeRow("Set 1");
     const chips = within(row).getAllByRole("radio");
     expect(chips.map((chip) => chip.textContent)).toEqual([
       "6",
@@ -2800,7 +2767,7 @@ describe("the RPE row", () => {
       sets: 1,
     });
     fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
-    const row = screen.getByRole("radiogroup", { name: "RPE for set 1" });
+    const row = rpeRow("Set 1");
     const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
     fireEvent.keyDown(first, { key: "End" });
@@ -2818,9 +2785,7 @@ describe("the RPE row", () => {
         .getAllByRole("radio")
         .every((chip) => chip.getAttribute("aria-checked") === "false")
     ).toBe(true);
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" }).at(-1)!
-    );
+    logOutstandingSet(-1);
     await screen.findByRole("button", { name: "Save workout" });
     fireEvent.click(screen.getByRole("button", { name: "Save workout" }));
     await vi.waitFor(() => expect(log).toHaveBeenCalledTimes(1));
@@ -2835,14 +2800,12 @@ describe("the RPE row", () => {
       sets: 1,
     });
     fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
-    const row = screen.getByRole("radiogroup", { name: "RPE for set 1" });
+    const row = rpeRow("Set 1");
     const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowRight" });
     expect(within(row).getByRole("radio", { name: "6.5" })).toHaveFocus();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" }).at(-1)!
-    );
+    logOutstandingSet(-1);
     await screen.findByRole("button", { name: "Save workout" });
     fireEvent.click(screen.getByRole("button", { name: "Save workout" }));
     await vi.waitFor(() => expect(log).toHaveBeenCalledTimes(1));
@@ -2864,7 +2827,7 @@ describe("an effort rating names the reps left and no weight", () => {
       sets: 3,
     });
     fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
-    const row = screen.getByRole("radiogroup", { name: "RPE for set 1" });
+    const row = rpeRow("Set 1");
     fireEvent.click(within(row).getByRole("radio", { name: "6" }));
     expect(screen.getByText(/4\+ to spare/)).toBeInTheDocument();
     expect(
@@ -2881,13 +2844,17 @@ describe("an effort rating names the reps left and no weight", () => {
       sets: 3,
     });
     fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
+    // Each rating says what it leaves, under the set in hand.
     for (const set of [1, 3]) {
-      const row = screen.getByRole("radiogroup", {
-        name: `RPE for set ${set}`,
-      });
+      const row = rpeRow(`Set ${set}`);
       fireEvent.click(within(row).getByRole("radio", { name: "10" }));
+      expect(screen.getAllByText(/nothing left/)).toHaveLength(1);
     }
-    expect(screen.getAllByText(/nothing left/)).toHaveLength(2);
+    // Set 1 keeps its rating once another set is in hand.
+    expect(
+      within(rpeRow("Set 1")).getByRole("radio", { name: "10" })
+    ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByText(/nothing left/)).toHaveLength(1);
     expect(
       screen.queryByRole("button", { name: /next set/i })
     ).not.toBeInTheDocument();
@@ -2909,12 +2876,7 @@ describe("the plate sheet's warm-ups are the session's", () => {
       sets: 3,
     });
     const sessionRamp = [1, 2, 3].map(
-      (n) =>
-        (
-          screen.getByRole("spinbutton", {
-            name: `Warm-up ${n} weight`,
-          }) as HTMLInputElement
-        ).value
+      (n) => setField(`Warm-up ${n}`, "weight").value
     );
     expect(sessionRamp).toEqual(["20", "50", "70"]);
     plateSheet.props = null;
@@ -2934,9 +2896,8 @@ describe("the plate sheet's warm-ups are the session's", () => {
 
 describe("the plan's lines caption the set table", () => {
   /* Centred at the bottom of the list, under Up next, the target and the
-     plates read as loose notes. They sit right under the table, in one
-     block, before the note field, and the RPE switch is in the table's
-     own foot beside Add set. */
+     plates read as loose notes. They sit under the sets, in one block,
+     before the note field, with the RPE switch beside them. */
   it("puts the target and plates under the table, before the note", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
@@ -2950,9 +2911,11 @@ describe("the plan's lines caption the set table", () => {
     expect(
       target.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    const addSet = screen.getByRole("button", { name: "Add set" });
+    expect(follows(screen.getByRole("list", { name: "Sets" }), target)).toBe(
+      true
+    );
     expect(screen.getByRole("button", { name: "Show RPE" }).parentElement).toBe(
-      addSet.parentElement
+      target.parentElement!.parentElement
     );
     expect(note).toHaveAttribute("placeholder", "Add a note for next time");
   });
@@ -3001,11 +2964,11 @@ describe("WorkoutSession — the rest after a warm-up", () => {
       screen.getByRole("button", { name: "Set 1. Change set type" })
     );
     fireEvent.click(screen.getByRole("button", { name: /^W?Warm-up/ }));
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     expect(restLabel()).toContain("0:45");
 
     fireEvent.click(screen.getByRole("button", { name: "End rest" }));
-    fireEvent.click(screen.getAllByLabelText("Mark set complete")[0]);
+    logOutstandingSet(0);
     expect(restLabel()).toContain("3:00");
   });
 });
@@ -3036,15 +2999,12 @@ describe("records across resume and delayed history", () => {
     });
   }
   function setWeight(set: number, weight: number) {
-    fireEvent.change(
-      screen.getByRole("spinbutton", { name: `Set ${set} weight` }),
-      { target: { value: String(weight) } }
-    );
+    fireEvent.change(setField(`Set ${set}`, "weight"), {
+      target: { value: String(weight) },
+    });
   }
   function completeNextSet() {
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
   }
   async function releaseHistory() {
     expect(pendingReads().length).toBeGreaterThan(0);
@@ -3111,13 +3071,13 @@ describe("records across resume and delayed history", () => {
         openSession(complete, vi.fn(), {}, { resumeDraft: true });
       });
       if (completed > 0) {
-        expect(screen.getAllByText("Best").length).toBeGreaterThan(0);
+        expect(bestChips().length).toBeGreaterThan(0);
       }
       for (let index = completed; index < weights.length; index++) {
         setWeight(index + 1, weights[index]);
         completeNextSet();
         if (index < weights.length - 1) {
-          expect(screen.getAllByText("Best").length).toBeGreaterThan(0);
+          expect(bestChips().length).toBeGreaterThan(0);
         }
       }
       expect(
@@ -3146,10 +3106,11 @@ describe("records across resume and delayed history", () => {
     openSession();
     setWeight(1, 120);
     completeNextSet();
-    expect(screen.queryByText("Best")).not.toBeInTheDocument();
+    expect(doneChip("Set 1")).toBeInTheDocument();
+    expect(bestChips()).toHaveLength(0);
     await releaseHistory();
     await vi.waitFor(() =>
-      expect(screen.getByText("Best")).toBeInTheDocument()
+      expect(doneChip("Set 1")).toHaveAccessibleDescription("Best")
     );
   });
 

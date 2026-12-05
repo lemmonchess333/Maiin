@@ -887,6 +887,22 @@ html.launching [data-brand-mark] {
   font-size: clamp(96px, 32vw, 120px);
 }
 
+/* The set in hand's weight and reps (`LoadStepper`), the live lift's
+   largest figures. Sized to the stepper's card (a size container) and to
+   the characters it holds (`--chars`), up to 64 px: "37.5" in a 170 px
+   card is about 60 px, and "137.5" still fits a 320 px phone's card,
+   whatever the text size. */
+.ds-display-figure.ds-display-stepper {
+  font-size: min(64px, calc(84cqi / (var(--chars, 2) * 0.72)));
+  line-height: 1.1;
+}
+
+/* The rest's time in the middle of its ring (`RestRing`), sized to the
+   ring (a size container): "2:00" sits inside it at any ring size. */
+.ds-display-figure.ds-display-ring {
+  font-size: min(72px, 24cqi);
+}
+
 /* Reduced-motion safety net for the shared primitives. The
    Framer Motion components in Layout.tsx already gate via the
    useReducedMotion hook; this CSS belt-and-braces the primitives

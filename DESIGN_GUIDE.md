@@ -478,7 +478,8 @@ burned down. It is not: of 269 sized uses, 113 are `text-sm` and 105 are
 consistently; the guard now protects the boundary rather than the count.
 
 **Headings and labels (DS3, 2026-09-27).** Everything is written in
-sentence case; capitals are kept for table column headers. Two primitives,
+sentence case (since 5 December 2026 with no exception: the one there was,
+the set table's column headers, went with the table, §14u). Two primitives,
 picked by role:
 
 - **`SectionHeading`** opens a group of sibling cards or rows. It is a real
@@ -518,11 +519,11 @@ has one treatment across the app, so a screen reads as one system:
 
 **Capitals.** Text is written in sentence case, units in their symbols'
 own case ("km", "kcal", never "KM"). Spaced capitals (`uppercase` with a
-wide `tracking-*`) appear in one place, and nowhere else: **table column
-headers**, the workout's set table, "SET · PREVIOUS · KG · REPS". A column
-header labels a column of numbers rather than reading as a sentence, and
-the lifting apps the set table follows (Hevy, Strong) set theirs the same
-way.
+wide `tracking-*`) appear nowhere in the app. Their one place was the
+workout's set table, "SET · PREVIOUS · KG · REPS", and the table went
+when the workout became one set in hand (owner, 5 December 2026, §14u).
+A new place is a design decision: it goes here and into
+`designSystemInvariants.test.ts`'s `CAPS_REGISTER` together.
 
 The brand name is not a second place. Beside the mark on the welcome and
 sign-in screens it is "Tropos" in title case, set as a logo in Archivo at
@@ -789,9 +790,9 @@ behaviour.
   them. `chartEntranceCoverage.test.ts` holds every Recharts chart to one
   or the other.
 - **Numbers and records:** no flash class. A figure counts up (above), a
-  set ticked on screen pops its check (`SetCheck`, under Pol1 below) and a
-  new best is the gold card docked above the workout's bottom bar
-  (`NewBestMoment`).
+  set logged on screen pops its chip's check (`SetChips`, under Pol1
+  below) and a new best is the gold card docked above the workout's
+  bottom bar (`NewBestMoment`).
 - **Focus ring:** `focus-visible` only (mouse clicks shouldn't draw it) —
   `ring-2 ring-primary ring-offset-2`, solid in the text colour so it
   clears 3:1 on every surface. The primitives already do this.
@@ -804,23 +805,25 @@ behaviour.
   fades wraps its targets in `useMotionSafe`, which takes the opacity out
   (`Collapse`, `DayPeekCard`).
 - **A change seen on screen moves; the same state arriving by mount does
-  not** (Pol1, 2026-10-11). A set ticked on screen pops its check
-  (`SetCheck`); a done set on a resumed session or a return to its
+  not** (Pol1, 2026-10-11). A set logged on screen pops its chip's check
+  (`SetChips`); a done set on a resumed session or a return to its
   exercise just shows. Content replacing its placeholder fades in where
   the placeholder was (`ArrivalFade` with `useArrivedAfterLoading`);
   content that was ready, or comes back on a tab or view switch, just
   shows. The Feed's sources keep what they read for the session and read
   again behind it (`feedSnapshots`): a placeholder is for a first read
   only.
-- **Transient workout cards dock above the bottom bar** (Pol1): the rest
-  timer and the new-best moment take their room from the bottom of the
-  list, so nothing above them moves under the thumb that ticked the set.
-- **The workout screen fixes only its top bar and exercise strip** (owner,
-  2026-10-12). Finish sits by Close in the top bar, as Hevy and Strong put
-  it, and the exercise's name, set count and effort cue head the list and
-  scroll away with it; another exercise opens at its head. Fixed, they
-  took about 290 px of a 715 px phone, and the set being logged went out
-  of sight.
+- **Transient workout cards dock above the bottom bar** (Pol1): the
+  new-best moment and Undo take their room from the bottom of the list,
+  so nothing above them moves under the thumb that logged the set. The
+  rest is not one of them: it takes the drawing's place (§14u).
+- **The workout screen fixes its top bar, its exercise bars and its one
+  button** (owner, 5 December 2026, §14u; revising 2026-10-12, which
+  fixed the top bar and the drawings strip). Finish sits by Close in the
+  top bar, as Hevy and Strong put it. The exercise in hand, its drawing,
+  name, set chips and the set in hand's steppers, heads the list and
+  scrolls; another exercise opens at its head, and the set in hand is
+  kept in view.
 
 ---
 
@@ -998,7 +1001,7 @@ inventing._
 
 **Daily logging simplification (user direction, 2026-09-09):** Keep decorative food photos out of the calorie summary; retain meal photos on meal entries. Home session cards show the session and dose; rationale lives behind “Why this run” in day details. Water and weight saves update the tile, with editing available by reopening; persistent sync errors remain visible.
 
-**Set types and the set table (owner direction, 2026-10-04):** A set's type is picked from its badge, as Hevy and MacroFactor do it: tap the number (or W, D or F) and a sheet lists Working set, Warm-up, Drop set and To failure, each with one line on what it does in Tropos. The words live in `setLabels.ts` beside the numbering, and the sheet works on a done set too, working the session's bests out again. Warm-ups are lettered, not numbered: the sets that count are "Set 1 of 3" however long the ramp, and a warm-up is optional, so starting the working sets passes over the ramp and never holds the exercise open (`isSetOutstanding`). Previous shows the same counted set last session. A done row turns green with the filled tick; the row being logged keeps the lifting tint. (Revised 2026-10-12, owner: "tone down colours". A done row keeps the card's colour and says done with its filled green tick alone, the row being logged is the table's one tinted row, the warm-up badge is grey, not amber (amber is a status colour, and every exercise opens on three or four warm-ups), and Previous is grey, not purple, still a tap to fill.)
+**Set types and the set table (owner direction, 2026-10-04):** A set's type is picked from its badge, as Hevy and MacroFactor do it: tap the number (or W, D or F) and a sheet lists Working set, Warm-up, Drop set and To failure, each with one line on what it does in Tropos. The words live in `setLabels.ts` beside the numbering, and the sheet works on a done set too, working the session's bests out again. Warm-ups are lettered, not numbered: the sets that count are "Set 1 of 3" however long the ramp, and a warm-up is optional, so starting the working sets passes over the ramp and never holds the exercise open (`isSetOutstanding`). Previous shows the same counted set last session. A done row turns green with the filled tick; the row being logged keeps the lifting tint. (Revised 2026-10-12, owner: "tone down colours". A done row keeps the card's colour and says done with its filled green tick alone, the row being logged is the table's one tinted row, the warm-up badge is grey, not amber (amber is a status colour, and every exercise opens on three or four warm-ups), and Previous is grey, not purple, still a tap to fill.) (Revised 5 December 2026, owner, §14u: the table went. A set is a chip, done, in hand or to come; the set in hand's type is picked from the button above its steppers, a done set's from its edit sheet's Change set type, and last time's set is one line under the steppers, still a tap to fill.)
 
 **Lift reasons (owner choice, 2026-10-03):** A lift day's details carry the same closed disclosure, “Why this session”: under the session card on Train's lift tab (on a day still to train this week), in the day sheet's lift block, and under the planned lift in Home's day details. One control draws both (`PurposeDisclosure`). The words come from `liftSessionPurpose.ts`, which states only what the plan stores — the training focus, a lighter week, the last full week before one, and weights holding in an easing block's first weeks — and says nothing without a programme. Home's Today cards stay free of reasons.
 
@@ -1358,7 +1361,9 @@ reduced-motion` always gets the settled static state — no entrance, no
   remove-animations skills:
   - A page arrives at once: no route fade, and the tab bar's pill moves
     with the tab, as a native tab bar's does.
-  - The rest card fades in over 150 ms after a set, with no rise.
+  - The rest card fades in over 150 ms after a set, with no rise. (Since
+    5 December 2026 the rest's ring takes the drawing's place with the
+    same 150 ms fade, §14u.)
   - Train's day change: the old day goes at once and the new one comes in
     16 px from its side over 180 ms; taps are never held.
   - The live run map takes pans and pinches; a tap on it raises the panel.
@@ -1455,9 +1460,11 @@ the `neutral` variant (`bg-foreground text-background`), and
 screens' one full-width neutral button (`NEUTRAL_MAIN_ACTIONS`: Home's
 Start workout and Start run). A day's second session, on its compact card
 under the hero, keeps its sport's filled Start at its own size. The live
-workout's bar (Complete set, Next exercise, Finish workout) is the same
-neutral button at Start's 44 pt (8 November 2026); its purple is on the
-progress bar, the current exercise's ring and the rest's arc.
+workout's bar (Log set, Next exercise, Finish workout) is the same
+neutral button, at 64 pt since the owner made it the screen's one big
+button (5 December 2026, §14u; it was Start's 44 pt from 8 November
+2026); its purple is on the exercise bars, the done sets' chips and the
+rest's arc.
 
 | The action                          | Filled      | Tinted             |
 | ----------------------------------- | ----------- | ------------------ |
@@ -1702,7 +1709,7 @@ Benchmarked against Runna, Hevy, and Strava:
 4. **Unified desktop container.** Use one consistent desktop container width across standard tabs, Active Workout, and `/run`.
 5. **Platform-neutral copy & gated upsells.** Keep web copy platform-neutral (`"saved on this device"` instead of `"saved on this phone"`) and gate Pro upsell banners behind one shared availability flag.
 
-- **Rule 1, as built (flat sweep, 28 November 2026).** One raised card a screen, its hero; every other card is a flat plane. Flat is one token, `--ds-shadow-flat` through `surface-flat` (`tone="flat"` on `Card` and in `cardClasses()`): the card's step with a hairline drawn as an inset shadow and no lift, so a card that goes flat keeps its size to the pixel; on dark the hairline is at border/40 and there is no lit top edge, which only the hero keeps (owner, 28 November 2026; §14o). The heroes that stay raised: Train's next session (the Lift and Run tabs, and the plan page's next lift), the workout's set table for the exercise in hand, Progress's Performance card, the League page's standing, Together's race hero, a segment's best time, a shared post's route and a shared card. The workout's rest and new-best docks float over the page as glass (§14o) and keep the raised card under their frost. Home's session, Food's wheel and the finishes' figure and headline stand on the page with no card, and setup's screens raise none: each leads with its question. A card that holds only a heading and a sentence went onto the page (§14r), and the exercise page's three total tiles became one line of figures. `designSystemInvariants.test.ts` counts every raised card outside the named heroes (Card, `cardClasses()` and a hand-drawn `card-shadow`); the website keeps its own design doc. Before and after captures are on the pull requests.
+- **Rule 1, as built (flat sweep, 28 November 2026).** One raised card a screen, its hero; every other card is a flat plane. Flat is one token, `--ds-shadow-flat` through `surface-flat` (`tone="flat"` on `Card` and in `cardClasses()`): the card's step with a hairline drawn as an inset shadow and no lift, so a card that goes flat keeps its size to the pixel; on dark the hairline is at border/40 and there is no lit top edge, which only the hero keeps (owner, 28 November 2026; §14o). The heroes that stay raised: Train's next session (the Lift and Run tabs, and the plan page's next lift), the workout's set table for the exercise in hand, Progress's Performance card, the League page's standing, Together's race hero, a segment's best time, a shared post's route and a shared card. The workout's rest and new-best docks float over the page as glass (§14o) and keep the raised card under their frost. Home's session, Food's wheel and the finishes' figure and headline stand on the page with no card, and setup's screens raise none: each leads with its question. A card that holds only a heading and a sentence went onto the page (§14r), and the exercise page's three total tiles became one line of figures. `designSystemInvariants.test.ts` counts every raised card outside the named heroes (Card, `cardClasses()` and a hand-drawn `card-shadow`); the website keeps its own design doc. Before and after captures are on the pull requests. Since 5 December 2026 the workout's hero is the set in hand's two steppers, and only the new best and Undo float as glass; the rest is in the drawing's place (§14u).
 - **Secondary cards are raised again (owner, 29 November 2026).** Watching the flat cards on his phone, the owner said: "the cards flattening I don't think was a good idea. I think they looked better before they got flattened." Rule 1 no longer holds for cards: every card is raised, the hero and the rest alike, with the soft lift on light and on dark the lit edge (light along the top, a faint outline all round, a contact and an ambient shadow; §14o). It is one token: `--ds-shadow-flat` is `var(--ds-shadow-card)` in both themes, so `surface-flat` and `tone="flat"` draw the raised card. They keep their names as the seam that decides how every card that is not a hero looks, so the call stays one line if it moves again. What the sweep did beyond the token stands: Home's session, Food's wheel and the finishes still stand on the page with no card, the frosted surfaces are as §14o has them, a card that held only a heading and a sentence stays on the page and the exercise page's totals stay one line of figures (§14r), and the Water tile keeps no tint of its own (rule 2). The caret over Home's day peek drops the hairline it took to match a flat card. `litEdges.test.ts` holds the token; `designSystemInvariants.test.ts` still names each screen's hero, and a card that is not one still asks for the secondary token.
 - **Cards stand out more (owner, 29 November 2026, later the same day).** Raised again was not enough: the owner asked for cards that "stand out more" than before they were flattened. On dark the card is lighter, `#25252A` on the `#0E0E11` page, 1.26:1 where the DS3 card was 1.08:1, and its lit rim is clearer, light along the top at 14% and an outline at 8% (the tab bar's rim), 2.51:1 at the rim in a WebKit capture. The border rose with it (`#35353B`, the same step over the card as before), and the raised tile to `#28282E`, which stays lighter than the card but no further, since a segmented control's selected fill must hold 3:1 against it. On light the card's lift is half as strong again. The text colours hold their floors unchanged. What frosts (toasts and the workout's docks) and Home's streak chip keep the DS3 card through `--frost`, so the glass, its measured floors and Home's header do not move. `tokenContrast.test.ts` holds the step (1.25:1 to 1.35:1).
 
@@ -1723,3 +1730,37 @@ Benchmarked against Runna, Hevy, and Strava:
   - The mark forming at launch.
   - Video and 3D as Tropos's own art, made with Flow, Colab and Blender
     beside the drawn figures and the photographs.
+
+### 14u. The workout, one set in hand (owner, 5 December 2026)
+
+- **Why.** The owner watched another lifting app run a session ("bigger,
+  simpler, one big button, a 3-2-1, a finish that feels like a win") and
+  asked for Tropos's workout to work that way, keeping everything the old
+  screen could do. The lab version (`/dev/workout-focus`) was shown first.
+- **The screen, top to bottom.** The top bar: Close, the day's name over
+  the session's clock, Finish once a working set is done. The exercises
+  as one bar each (`ExerciseSegments`), filling set by set; a tap goes
+  there. The exercise in hand: its drawing as large as the phone allows,
+  "2 of 5 · Back", its name. Its sets as chips (`SetChips`): done ones
+  tinted with a tick (a trophy for a new best) and a tap to correct, the
+  set in hand filled, the rest grey, Add set last; done warm-ups fold into
+  one chip. The set in hand: its type and its rest on one row, then weight
+  and reps as two steppers (`LoadStepper`), the screen's largest figures
+  and its one raised card, typed into or stepped a plate or a rep at a
+  time, then last time's set as a tap to fill. Below the fold: the last
+  note, the target, Show RPE, today's note, Up next and Add exercise.
+- **One button.** The bar is one 64 pt neutral button that says what a
+  tap does with its figures, "Log set 2 · 60 kg × 8", then Next exercise
+  and Finish workout. Under it, the session so far: "7 of 18 sets ·
+  2,340 kg lifted".
+- **The rest takes the drawing's place.** A ring that empties, the time
+  in the display figures, ±15 s and End rest, and the next set named only
+  when it is on another exercise; the steppers under it stay, so the next
+  set can be set up while resting, and Log set ends the rest.
+- **The 3-2-1.** A session opened from Start counts in over the first
+  exercise, a tick to feel each second and a knock at Go; a tap goes at
+  once. A resumed draft never counts, and nothing waits on it.
+- **What went.** The set table, its tick per row, its Previous column and
+  its column headers (the last spaced capitals in the app, §4), the three
+  figures under the title (the clock and the bar's line say them), the
+  progress bar and the drawings strip.

@@ -13,6 +13,7 @@ import {
   addLocalDays,
 } from "../src/lib/dateHelpers";
 import { seededHealthConsent } from "./helpers/healthConsent";
+import { logSetButton, setsToDo } from "./helpers/workoutScreen";
 
 test.use({ viewport: { width: 393, height: 852 }, timezoneId: "UTC" });
 test("training advice, saved correction and the next session agree", async ({
@@ -221,12 +222,12 @@ test("training advice, saved correction and the next session agree", async ({
 
     await start.click();
     await expect(page.getByLabel("Close workout")).toBeVisible();
-    const uncompleted = page.getByLabel("Mark set complete", { exact: true });
+    const uncompleted = setsToDo(page);
     const setCount = await uncompleted.count();
     expect(setCount).toBeGreaterThanOrEqual(3);
     // Keep the real warm-up ramp; only working sets enter the saved receipt.
     for (let i = 0; i < setCount; i++) {
-      await uncompleted.first().click();
+      await logSetButton(page).click();
       await expect(uncompleted).toHaveCount(setCount - i - 1);
     }
     // Completing the last set opens the review automatically.

@@ -11,7 +11,7 @@ import {
 } from "@/lib/restTimerNotification";
 import { formatClock } from "@/utils/formatters";
 import { showRestOutside } from "@/lib/restOutside";
-import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
+import RestRing, { type RestNextSet } from "./RestRing";
 
 function playChime() {
   try {
@@ -116,18 +116,19 @@ export default function WorkoutRestTimer({
     }
   }, [seconds, target]);
 
+  const extend = (extra: number) => {
+    const elapsed = elapsedSecondsSince(startedAt);
+    // Re-arm an expired rest, without carrying its extension to the next.
+    if (extra > 0 && elapsed >= target) chimeFired.current = false;
+    setTarget((value) => Math.max(elapsed, value + extra));
+  };
   return (
-    <CompactRestTimer
+    <RestRing
       seconds={seconds}
       target={target}
       next={next}
       onStop={onStop}
-      onExtend={(extra) => {
-        const elapsed = elapsedSecondsSince(startedAt);
-        // Re-arm an expired rest, without carrying its extension to the next.
-        if (extra > 0 && elapsed >= target) chimeFired.current = false;
-        setTarget((value) => Math.max(elapsed, value + extra));
-      }}
+      onExtend={extend}
     />
   );
 }
