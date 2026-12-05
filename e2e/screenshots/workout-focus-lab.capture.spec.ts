@@ -7,6 +7,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { signInAsTestUser } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
+
+/** The Auth emulator's own warning strip sits over the foot of the screen,
+ *  where the button is. */
+async function hideEmulatorBanner(page: import("@playwright/test").Page) {
+  await page.addStyleTag({
+    content: ".firebase-emulator-warning { display: none !important; }",
+  });
+}
 import { settleImages } from "../helpers/settleImages";
 
 test.use({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
@@ -25,6 +33,10 @@ async function open(page: Page, at: string) {
   await expect(page.getByRole("tablist", { name: "Exercises" })).toBeVisible({
     timeout: 20_000,
   });
+  await hideEmulatorBanner(page);
+  // The account's own theme is applied once its profile loads; a theme set
+  // before then is undone.
+  await page.waitForTimeout(1500);
 }
 
 test.describe("workout focus lab", () => {

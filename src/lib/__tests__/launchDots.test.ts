@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  FORM_SCALE,
   FUSE_MS,
   GATHER_MS,
   TOTAL_MS,
+  sizeAt,
   dotAt,
   fuseAt,
   sampleMark,
@@ -66,6 +68,12 @@ describe("the timeline", () => {
     expect(fuseAt(GATHER_MS)).toBeCloseTo(0, 9);
     expect(fuseAt(GATHER_MS + FUSE_MS / 2)).toBeCloseTo(0.5, 6);
     expect(fuseAt(TOTAL_MS)).toBe(1);
+  });
+
+  it("forms large and settles to the launch image's size", () => {
+    expect(sizeAt(0)).toBe(FORM_SCALE);
+    expect(sizeAt(GATHER_MS)).toBe(FORM_SCALE);
+    expect(sizeAt(TOTAL_MS)).toBe(1);
   });
 
   it("draws from a seed, so a rendered clip matches the lab", () => {

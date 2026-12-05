@@ -421,7 +421,7 @@ export default function WorkoutFocusLab() {
               >
                 <span
                   className={cn(
-                    "relative h-1.5 w-full overflow-hidden rounded-full bg-muted",
+                    "relative h-1.5 w-full overflow-hidden rounded-full bg-foreground/10",
                     i === exIdx && "h-2"
                   )}
                 >
@@ -757,7 +757,7 @@ function RestRing({ left, total }: { left: number; total: number }) {
           r={r}
           fill="none"
           strokeWidth="10"
-          className="stroke-muted"
+          className="stroke-foreground/10"
         />
         <circle
           cx="120"

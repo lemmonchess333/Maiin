@@ -9,6 +9,14 @@ import { test, expect } from "@playwright/test";
 import { signInAsTestUser } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
 
+/** The Auth emulator's own warning strip sits over the foot of the screen,
+ *  where the button is. */
+async function hideEmulatorBanner(page: import("@playwright/test").Page) {
+  await page.addStyleTag({
+    content: ".firebase-emulator-warning { display: none !important; }",
+  });
+}
+
 /** What the lab hangs on the window (`LaunchDotsLab.tsx`). */
 type LabWindow = Window & {
   __launchDots?: { seek: (ms: number) => void; total: number };
@@ -21,6 +29,7 @@ test("launch dots, frame by frame", async ({ page }) => {
   test.setTimeout(240_000);
   await signInAsTestUser(page);
   await page.goto("dev/launch-dots?still=1");
+  await hideEmulatorBanner(page);
   await page.waitForFunction(() => Boolean((window as LabWindow).__launchDots));
   const total = await page.evaluate(
     () => (window as LabWindow).__launchDots!.total

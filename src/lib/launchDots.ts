@@ -45,7 +45,16 @@ export const MARK_CENTRE = { x: 512, y: 515 } as const;
 /** The timeline, in ms. */
 export const GATHER_MS = 1500;
 export const FUSE_MS = 320;
-export const TOTAL_MS = GATHER_MS + FUSE_MS;
+/** Once solid, the mark settles from the size it formed at to the launch
+ *  image's, where the launch's own animation takes it from. */
+export const SETTLE_FROM_MS = GATHER_MS + 200;
+export const SETTLE_MS = 450;
+export const TOTAL_MS = SETTLE_FROM_MS + SETTLE_MS;
+
+/** How much larger than the launch image the mark forms: at the launch
+ *  image's size (about 95 pt tall) a dot is under a pixel and the depth
+ *  does not read. */
+export const FORM_SCALE = 2.4;
 
 /** A small seeded generator, so every run (and every rendered frame) draws
  *  the same cloud. */
@@ -67,7 +76,7 @@ export function seeded(seed: number): () => number {
  */
 export function sampleMark(
   inside: (x: number, y: number) => 0 | 1 | null,
-  spacing = 13,
+  spacing = 15,
   seed = 7
 ): DotPoint[] {
   const rand = seeded(seed);
@@ -111,6 +120,14 @@ export function sampleMark(
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+const easeInOutCubic = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+
+/** The mark's size at `ms`, as a multiple of the launch image's. */
+export function sizeAt(ms: number): number {
+  const t = easeInOutCubic(clamp01((ms - SETTLE_FROM_MS) / SETTLE_MS));
+  return FORM_SCALE + (1 - FORM_SCALE) * t;
+}
 
 /** How far the whole cloud has turned at `ms`: side-on, then face-on. */
 export function turnAt(ms: number): { yaw: number; pitch: number } {
@@ -154,7 +171,8 @@ export function dotAt(p: DotPoint, ms: number, focal = 1400): DotFrame {
   z = z2;
 
   const scale = focal / (focal + z);
-  const appear = clamp01((ms / GATHER_MS - p.delay * 0.5) * 4);
+  // Faint from the first frame, so the cloud is there before it moves.
+  const appear = 0.3 + 0.7 * clamp01((ms / GATHER_MS - p.delay * 0.5) * 4);
   return {
     x: x * scale,
     y: y2 * scale,

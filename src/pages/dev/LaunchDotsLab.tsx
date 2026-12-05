@@ -3,11 +3,13 @@ import { Button } from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import {
+  FORM_SCALE,
   MARK_CENTRE,
   TOTAL_MS,
   dotAt,
   fuseAt,
   sampleMark,
+  sizeAt,
   type DotPoint,
 } from "@/lib/launchDots";
 import { THEME } from "@/lib/theme";
@@ -33,6 +35,9 @@ declare global {
 /** The mark's height as a share of the screen's longer side, as on the
  *  launch image (brandMark.ts LAUNCH_MARK_SHARE, at 22% of a 2732 square). */
 const MARK_SHARE = (0.22 * 518) / 1024;
+
+/** A dot's radius, in points, while the mark forms. */
+const DOT_PT = 1.7;
 
 export default function LaunchDotsLab() {
   const reduce = useReducedMotion();
@@ -70,17 +75,22 @@ export default function LaunchDotsLab() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = THEME.bg;
       ctx.fillRect(0, 0, w, h);
-      const unit = (Math.max(w, h) * MARK_SHARE) / 518;
+      const launchUnit = (Math.max(w, h) * MARK_SHARE) / 518;
+      const unit = launchUnit * (reduce ? 1 : sizeAt(ms));
       const cx = w / 2;
       const cy = h / 2;
       const fuse = reduce ? 1 : fuseAt(ms);
 
       if (fuse < 1) {
-        ctx.fillStyle = THEME.brand;
         for (const p of points) {
           const d = dotAt(p, ms);
-          const r = 3.1 * unit * d.scale * p.size;
-          ctx.globalAlpha = d.alpha * (1 - fuse);
+          // A dot's size is in points, at the size the mark forms at;
+          // nearer dots are larger and lighter, so the depth reads.
+          const r =
+            DOT_PT * (unit / (launchUnit * FORM_SCALE)) * d.scale * p.size;
+          ctx.fillStyle = d.scale > 1.04 ? THEME.brandLight : THEME.brand;
+          ctx.globalAlpha =
+            d.alpha * (1 - fuse) * Math.min(1, 0.55 + 0.45 * d.scale);
           ctx.beginPath();
           ctx.arc(cx + d.x * unit, cy + d.y * unit, r, 0, Math.PI * 2);
           ctx.fill();
@@ -140,11 +150,13 @@ export default function LaunchDotsLab() {
         aria-hidden="true"
         className="absolute inset-0 size-full"
       />
-      <div className="absolute inset-x-0 bottom-0 flex justify-center pb-[calc(var(--safe-bottom,0px)+24px)]">
-        <Button variant="secondary" onClick={() => setRun((n) => n + 1)}>
-          Replay
-        </Button>
-      </div>
+      {!still && (
+        <div className="absolute inset-x-0 bottom-0 flex justify-center pb-[calc(var(--safe-bottom,0px)+24px)]">
+          <Button variant="secondary" onClick={() => setRun((n) => n + 1)}>
+            Replay
+          </Button>
+        </div>
+      )}
     </main>
   );
 }
