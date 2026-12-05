@@ -130,18 +130,23 @@ export async function finishLiftViaUi(
   // next exercise, or opens the review.
   const bar = page.locator("[data-workout-bar]").getByRole("button");
   const exercise = page.getByRole("heading", { level: 2 }).first();
+  // Read without waiting: the last set opens the review, which takes the
+  // bar and the heading away, and a read that waited for them would
+  // outlast the poll.
+  const words = async () => (await bar.allTextContents()).join();
+  const name = async () => (await exercise.allTextContents()).join();
   for (let taps = 0; taps < 200 && !(await save.isVisible()); taps++) {
     await expect(save.or(bar)).toBeVisible();
     if (await save.isVisible()) break;
-    const said = await bar.textContent();
-    const on = await exercise.textContent();
+    const said = await words();
+    const on = await name();
     await bar.click();
     await expect
       .poll(
         async () =>
           (await save.isVisible()) ||
-          (await bar.textContent()) !== said ||
-          (await exercise.textContent()) !== on
+          (await words()) !== said ||
+          (await name()) !== on
       )
       .toBe(true);
   }

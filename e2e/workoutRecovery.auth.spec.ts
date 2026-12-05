@@ -8,7 +8,7 @@ import { settleFullPageHeight } from "./helpers/settleHeight";
 import { settleImages } from "./helpers/settleImages";
 import { WORKOUT } from "../src/test/journeyScreens";
 import type { WorkoutExercise } from "../src/lib/savedWorkouts";
-import { logSetButton } from "./helpers/workoutScreen";
+import { doneChip, logSetButton } from "./helpers/workoutScreen";
 
 test.skip(!emulatorActive, "Requires the local Auth/Firestore emulators");
 test.setTimeout(150_000);
@@ -274,12 +274,8 @@ test("control: a corrected completed set survives leaving and resuming and saves
       .poll(async () => (await draft(page, owner.user.uid))?.setLogs[0][0].reps)
       .toBe(6);
     await leaveAndResume(page, owner.routineId);
-    await expect(
-      page.getByRole("spinbutton", { name: "Set 1 reps", exact: true })
-    ).toBeDisabled();
-    await expect(
-      page.getByRole("spinbutton", { name: "Set 1 reps", exact: true })
-    ).toHaveValue("6");
+    // Resumed, the set is still done, at the corrected reps.
+    await expect(doneChip(page, "Set 1")).toContainText("×6");
     await completeRemainingTwo(page, owner.user.uid);
     const saved = await save(page, owner);
     await evidence(info, "corrected-set-recovery-server-record", {

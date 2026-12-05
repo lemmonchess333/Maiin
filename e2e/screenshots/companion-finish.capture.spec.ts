@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { signInAsTestUser, TEST_USER } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
 import { settleImages } from "../helpers/settleImages";
+import { doneChip } from "../helpers/workoutScreen";
 
 const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
 const FIRESTORE = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
@@ -234,12 +235,7 @@ for (const budget of [null, 30] as const) {
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
     await expect(correction).toHaveCount(0);
-    await expect(
-      page.getByRole("spinbutton", {
-        name: "Set 1 reps",
-        exact: true,
-      })
-    ).toHaveValue("6");
+    await expect(doneChip(page, "Set 1")).toContainText("×6");
     await page
       .getByRole("button", { name: "Finish workout", exact: true })
       .click();

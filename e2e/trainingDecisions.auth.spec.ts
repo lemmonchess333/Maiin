@@ -13,7 +13,7 @@ import {
   addLocalDays,
 } from "../src/lib/dateHelpers";
 import { seededHealthConsent } from "./helpers/healthConsent";
-import { logSetButton, setsToDo } from "./helpers/workoutScreen";
+import { chooseSet, logSetButton, setsToDo } from "./helpers/workoutScreen";
 
 test.use({ viewport: { width: 393, height: 852 }, timezoneId: "UTC" });
 test("training advice, saved correction and the next session agree", async ({
@@ -289,16 +289,18 @@ test("training advice, saved correction and the next session agree", async ({
     await expect(
       page.getByText("Target: 3×8 @ 100 kg", { exact: true })
     ).toBeVisible();
-    // Previous is the same set last time, so the corrected third set reads
-    // as corrected and the two before it as they were lifted.
+    // Last time is the same set last time, so the corrected third set reads
+    // as corrected and the two before it as they were lifted. Each set
+    // shows its own once it is chosen.
     for (const [set, last] of [
-      ["set 1", "100 × 8"],
-      ["set 2", "100 × 8"],
-      ["set 3", "100 × 6"],
+      ["Set 1", "100 × 8"],
+      ["Set 2", "100 × 8"],
+      ["Set 3", "100 × 6"],
     ]) {
+      await chooseSet(page, set);
       await expect(
         page.getByRole("button", {
-          name: `Last time ${last}. Use it for ${set}`,
+          name: `Last time ${last}. Use it for ${set.toLowerCase()}`,
           exact: true,
         })
       ).toBeVisible();
