@@ -30,7 +30,15 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
 import type { LiftCompletionReceipt } from "@/lib/liftCompletion";
@@ -191,6 +199,15 @@ function sessionTally(): string {
 /** The done chips that carry a new best: a trophy, described as "Best". */
 const bestChips = () =>
   screen.queryAllByRole("button", { description: "Best" });
+
+/* The finish screen and Finish's swap question are lazy chunks the
+   session starts fetching as it loads. Waiting for them here keeps the
+   first test to reach Finish, in any order, from racing a cold import:
+   on CI one took longer than waitFor's second (unit, 5 December 2026). */
+beforeAll(async () => {
+  await import("@/components/workout/SessionCompleteScreen");
+  await import("@/components/workout/KeepSwapSheet");
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
