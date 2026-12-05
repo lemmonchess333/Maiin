@@ -135,7 +135,6 @@ const ROUTE_WORDS = new Set([
   "finish",
   "form-motion-lab",
   "launch-dots",
-  "workout-focus",
   "weight-picker",
   "diagnostics",
   "empty-workout",

@@ -293,13 +293,6 @@ const FinishLab =
     ? lazyRetry(() => import("@/pages/dev/FinishLab"))
     : null;
 
-// Dev-only workout focus lab: the live lift as one exercise to a screen,
-// with fixtures (owner, 5 December 2026). Same build-time stripping.
-const WorkoutFocusLab =
-  import.meta.env.MODE !== "production"
-    ? lazyRetry(() => import("@/pages/dev/WorkoutFocusLab"))
-    : null;
-
 // Dev-only launch lab: the mark forming from dots, for the owner to judge
 // before it goes near the real launch. Same build-time stripping.
 const LaunchDotsLab =
@@ -1198,16 +1191,6 @@ function SignedInRoutes({
                           element={
                             <RouteErrorBoundary>
                               <LaunchDotsLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {WorkoutFocusLab && (
-                        <Route
-                          path="/dev/workout-focus"
-                          element={
-                            <RouteErrorBoundary>
-                              <WorkoutFocusLab />
                             </RouteErrorBoundary>
                           }
                         />

@@ -1736,7 +1736,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Why.** The owner watched another lifting app run a session ("bigger,
   simpler, one big button, a 3-2-1, a finish that feels like a win") and
   asked for Tropos's workout to work that way, keeping everything the old
-  screen could do. The lab version (`/dev/workout-focus`) was shown first.
+  screen could do. A mockup was shown to the owner first.
 - **The screen, top to bottom.** The top bar: Close, the day's name over
   the session's clock, Finish once a working set is done. The exercises
   as one bar each (`ExerciseSegments`), filling set by set; a tap goes
