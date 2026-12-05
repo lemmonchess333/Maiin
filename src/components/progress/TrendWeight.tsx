@@ -14,7 +14,11 @@ import {
   weightUnitLabel,
 } from "@/lib/weightUnits";
 import { THEME } from "@/lib/theme";
-import { parseLocalDate } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "@/lib/dateHelpers";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import {
   computeDataConfidence,
@@ -35,12 +39,27 @@ import {
   Tooltip,
 } from "recharts";
 
-export function TrendWeight() {
+const WEIGHT_RANGE_DAYS: Record<string, number> = {
+  "1W": 7,
+  "1M": 30,
+  "3M": 90,
+  "6M": 180,
+  "1Y": 365,
+};
+
+export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
   const { profile } = useAuth();
   /* One reading per day, invalid weights dropped, then the EMA — shared
      with the Analytics overview's Body weight row, so the row quotes the
      figure this chart draws. */
   const { entries, points: data } = useBodyweightTrend();
+  const chartData = (() => {
+    const days = timeRange ? WEIGHT_RANGE_DAYS[timeRange] : undefined;
+    if (!days || data.length < 3) return data;
+    const cutoff = localDateString(rollingWindowStart(days));
+    const windowed = data.filter((p) => p.date >= cutoff);
+    return windowed.length >= 3 ? windowed : data;
+  })();
   /* The weigh-ins land one after another, then the trend draws through
      them, once a visit. Recharts' own entrance stays off on both series
      (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
@@ -229,7 +248,7 @@ export function TrendWeight() {
                card, and a label naming one would leak it straight back
                out through the screen reader. */
             aria-label="Weight trend over time"
-            data={data}
+            data={chartData}
             margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
           >
             <XAxis

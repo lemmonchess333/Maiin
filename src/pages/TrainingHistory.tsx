@@ -59,6 +59,66 @@ import { workoutsWithBests } from "@/lib/workoutBests";
 import { formatDayMonthYear, formatMonthYear } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
+import { THEME } from "@/lib/theme";
+import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import MiniMuscleFigure, {
+  hasMuscleFigure,
+} from "@/components/social/MiniMuscleFigure";
+
+function MiniRouteThumb({
+  points,
+}: {
+  points: ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>;
+}) {
+  const path = useMemo(() => {
+    if (points.length < 2) return null;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    for (const p of points) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    const latSpan = maxLat - minLat;
+    const lonSpan = maxLon - minLon;
+    if (latSpan === 0 && lonSpan === 0) return null;
+    const pad = 5;
+    const box = 36 - pad * 2;
+    const scale = Math.max(latSpan, lonSpan);
+    const xOffset = pad + (box - (lonSpan / scale) * box) / 2;
+    const yOffset = pad + (box - (latSpan / scale) * box) / 2;
+    const segments: string[] = [];
+    points.forEach((p, idx) => {
+      const x = xOffset + ((p.lon - minLon) / scale) * box;
+      const y = yOffset + ((maxLat - p.lat) / scale) * box;
+      const cmd = idx === 0 || p.breakBefore ? "M" : "L";
+      segments.push(`${cmd}${x.toFixed(1)} ${y.toFixed(1)}`);
+    });
+    return segments.join(" ");
+  }, [points]);
+
+  if (!path) return null;
+  return (
+    <svg
+      viewBox="0 0 36 36"
+      className="size-9"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d={path}
+        fill="none"
+        stroke={THEME.running}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /** A click the browser takes elsewhere (a new tab or window), which the
  *  page leaves alone. */
@@ -177,6 +237,34 @@ export default function TrainingHistory() {
     position.count < sessions.length ||
     (!searching &&
       sources.some((source) => source.items.length >= position.count));
+  const liftCategoriesById = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const w of lifts.items) {
+      const cats = Array.from(
+        new Set(
+          (w.exercises ?? []).map((ex) =>
+            inferMovementCategory(ex.exerciseName, ex.exerciseId)
+          )
+        )
+      );
+      if (hasMuscleFigure(cats)) map.set(w.id, cats);
+    }
+    return map;
+  }, [lifts.items]);
+
+  const runRouteById = useMemo(() => {
+    const map = new Map<
+      string,
+      ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>
+    >();
+    for (const r of runs.items) {
+      if (Array.isArray(r.routePreview) && r.routePreview.length >= 2) {
+        map.set(r.id, r.routePreview);
+      }
+    }
+    return map;
+  }, [runs.items]);
+
   const groups = new Map<string, HistorySession[]>();
   for (const session of visible) {
     const month = session.day.slice(0, 7);
@@ -421,19 +509,36 @@ export default function TrainingHistory() {
                           >
                             <span
                               className={cn(
-                                "size-9 rounded-lg shrink-0 inline-flex items-center justify-center @max-[12rem]:hidden",
+                                "size-10 rounded-lg shrink-0 inline-flex items-center justify-center overflow-hidden @max-[12rem]:hidden",
                                 session.kind === "lift"
-                                  ? "bg-lifting/12 text-lifting-strong"
-                                  : "bg-running/12 text-running-strong"
+                                  ? liftCategoriesById.has(session.id)
+                                    ? "bg-muted/70"
+                                    : "bg-lifting/12 text-lifting-strong"
+                                  : runRouteById.has(session.id)
+                                    ? "bg-running/10"
+                                    : "bg-running/12 text-running-strong"
                               )}
                               aria-label={
                                 session.kind === "lift" ? "Lift" : "Run"
                               }
                             >
                               {session.kind === "lift" ? (
-                                <Dumbbell
-                                  className="size-5"
-                                  aria-hidden="true"
+                                liftCategoriesById.has(session.id) ? (
+                                  <MiniMuscleFigure
+                                    categories={
+                                      liftCategoriesById.get(session.id)!
+                                    }
+                                    className="h-9 w-auto"
+                                  />
+                                ) : (
+                                  <Dumbbell
+                                    className="size-5"
+                                    aria-hidden="true"
+                                  />
+                                )
+                              ) : runRouteById.has(session.id) ? (
+                                <MiniRouteThumb
+                                  points={runRouteById.get(session.id)!}
                                 />
                               ) : (
                                 <Footprints
@@ -473,7 +578,7 @@ export default function TrainingHistory() {
                                     className="size-3.5 shrink-0"
                                     aria-hidden="true"
                                   />
-                                  Saved on this phone · Waiting to sync
+                                  Saved on this device · Waiting to sync
                                 </span>
                               )}
                             </div>

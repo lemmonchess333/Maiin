@@ -110,7 +110,7 @@ export default function RunTilePicker({
           Start a run
         </h1>
         {(gpsSignal || onHelp) && (
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 max-w-full">
             {gpsSignal}
             {onHelp && (
               <IconButton

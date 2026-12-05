@@ -414,6 +414,11 @@ interface Props {
   /** Opened from a Resume tap (the In progress strip): a draft found for
    *  this session carries on without asking "Resume workout?" again. */
   resumeDraft?: boolean;
+  /** Optional prefilled exercises (e.g. Repeat workout from WorkoutDetail)
+   *  used only when no draft exists yet, keeping the caller's draft identity
+   *  stable so resuming from SessionsInFlight continues the session cleanly. */
+  initialExercises?: ProgramExercise[];
+  initialDayName?: string;
   /** Optional host-specific post-save slot (e.g. routine template sync). */
   completionExtras?: ReactNode;
 }
@@ -439,6 +444,8 @@ export default function WorkoutSession({
   firstWorkout = false,
   hardRunBefore,
   resumeDraft = false,
+  initialExercises,
+  initialDayName,
   completionExtras,
 }: Props) {
   const { user, profile } = useAuth();
@@ -493,13 +500,23 @@ export default function WorkoutSession({
       weekRolledOnSinceKept(initialDraft.programmeContext, programmeContext)
   );
   const [prescription, setPrescription] = useState<SessionPrescription>(() => {
-    if (!initialDraft?.prescription)
-      return sessionPrescription(
-        initialDay,
+    if (!initialDraft?.prescription) {
+      const seedDay =
+        initialExercises || initialDayName
+          ? {
+              ...initialDay,
+              dayName: initialDayName ?? initialDay.dayName,
+              exercises: initialExercises ?? initialDay.exercises,
+            }
+          : initialDay;
+      const base = sessionPrescription(
+        seedDay,
         initialCompletionId,
         progressionBaseline,
         profile?.equipment
       );
+      return initialDayName ? { ...base, dayName: initialDayName } : base;
+    }
     return rolledOnSinceKept
       ? rebasedPrescription(
           initialDraft.prescription,
@@ -571,7 +588,7 @@ export default function WorkoutSession({
     new Set<string>(
       initialDraft?.setLogs
         ? []
-        : initialDay.exercises.map((ex, i) => rowKey(ex, i))
+        : prescription.exercises.map((ex, i) => rowKey(ex, i))
     )
   );
   /* Exercises added before last time was read: their first weight was a

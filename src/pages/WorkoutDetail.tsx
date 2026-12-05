@@ -33,11 +33,13 @@ import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Bookmark,
   Share2,
   Users,
   Check,
   Dumbbell,
+  RotateCcw,
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
@@ -55,6 +57,8 @@ import {
   setBadge,
   setName,
 } from "@/features/program/setLabels";
+import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { IconButton } from "@/components/ui/IconButton";
@@ -66,6 +70,9 @@ import CircuitRecord from "@/components/circuit/CircuitRecord";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import SupersetTag from "@/components/workout/SupersetTag";
+import MiniMuscleFigure, {
+  hasMuscleFigure,
+} from "@/components/social/MiniMuscleFigure";
 
 import SessionLoadState from "@/components/session/SessionLoadState";
 import { useSessionDoc } from "@/hooks/useSessionDoc";
@@ -109,6 +116,10 @@ function workingSets(ex: Workout["exercises"][number]) {
     .map((s) => ({ ...s, type: s.type ?? "working" }));
 }
 
+function warmupSets(ex: Workout["exercises"][number]) {
+  return (ex.sets ?? []).filter((s) => s.type === "warmup");
+}
+
 /** What a set did, as the workout screen writes it: "60 kg × 8", a hold's
  *  seconds, or a bodyweight set's reps. */
 function setResult(
@@ -142,6 +153,8 @@ function ExerciseRecord({
   bests?: ReadonlySet<number>;
 }) {
   const sets = workingSets(exercise);
+  const warmups = warmupSets(exercise);
+  const [showWarmups, setShowWarmups] = useState(false);
   const timed = exercise.repUnit === "seconds";
   const liftUnit = useLiftUnit();
   return (
@@ -176,6 +189,57 @@ function ExerciseRecord({
           className="size-4 shrink-0 text-muted-foreground"
         />
       </Link>
+      {warmups.length > 0 && (
+        <div className="border-t border-border/40 px-3 py-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={showWarmups}
+            onClick={() => setShowWarmups((open) => !open)}
+            className="-ml-2 min-h-[36px] px-2 text-xs text-muted-foreground"
+            rightIcon={
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-3.5 transition-transform ${showWarmups ? "rotate-180" : ""}`}
+              />
+            }
+          >
+            {showWarmups
+              ? "Hide warm-ups"
+              : `Show ${warmups.length} ${warmups.length === 1 ? "warm-up" : "warm-ups"}`}
+          </Button>
+          {showWarmups && (
+            <ol className="mt-1 space-y-1 pb-1.5">
+              {warmups.map((set, i) => {
+                const result = setResult(
+                  set,
+                  timed,
+                  liftUnit,
+                  exercise.exerciseId
+                );
+                return (
+                  <li
+                    key={i}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-muted-foreground"
+                  >
+                    <SetTypeChip type="warmup" label="W" />
+                    <span
+                      aria-hidden="true"
+                      className="text-sm font-medium font-mono tabular-nums"
+                    >
+                      {result.shown}
+                    </span>
+                    <span className="sr-only">
+                      {`Warm-up ${i + 1}: ${result.spoken}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      )}
       {sets.length > 0 && (
         <ol className="border-t border-border/40">
           {sets.map((set, i) => {
@@ -364,6 +428,19 @@ function WorkoutDetailContent() {
 
   const title = workoutTitle(workout);
   const routineExercises = workoutExercisesToRoutine(exercises);
+  const muscleCategories = circuit
+    ? []
+    : Array.from(
+        new Set(
+          exercises.map((ex) =>
+            inferMovementCategory(ex.exerciseName, ex.exerciseId)
+          )
+        )
+      );
+  const totalBestSets =
+    bests?.doc === workout
+      ? Array.from(bests.sets.values()).reduce((sum, s) => sum + s.size, 0)
+      : 0;
 
   /* The day it started (Lift3), the day every count holds it on. The
      save's own time is no date for it: a session that ran past midnight,
@@ -393,20 +470,38 @@ function WorkoutDetailContent() {
         />
 
         {/* Header (DS3), as RunDetail's: the sport, the session's name,
-            when. Share makes the picture card. */}
+            when, plus the trained-muscles silhouette when exercises map. */}
         <div>
           {/* Share drops under the title when the two no longer fit
               (larger text) rather than squeezing it: with `min-w-0` and
               nothing to make it grow, the title column shrank to a letter
               a line beside the button. */}
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div className="min-w-[min(100%,8rem)] flex-1">
-              <p className="text-sm font-bold text-lifting-strong">
-                {circuit ? "Circuit" : "Lift"}
-              </p>
-              <h1 className="mt-1 text-h1 font-extrabold leading-tight text-foreground text-balance break-words hyphens-auto">
-                {title}
-              </h1>
+            <div className="flex min-w-[min(100%,10rem)] flex-1 items-start gap-3">
+              {!circuit && hasMuscleFigure(muscleCategories) && (
+                <div className="shrink-0 rounded-2xl bg-muted/50 px-2.5 py-2">
+                  <MiniMuscleFigure
+                    categories={muscleCategories}
+                    className="h-16 w-auto"
+                  />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-bold text-lifting-strong">
+                    {circuit ? "Circuit" : "Lift"}
+                  </p>
+                  {totalBestSets > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-achievement/15 px-2 py-0.5 text-micro font-semibold font-mono tabular-nums text-achievement-strong">
+                      {totalBestSets}{" "}
+                      {totalBestSets === 1 ? "new best" : "new bests"}
+                    </span>
+                  )}
+                </div>
+                <h1 className="mt-1 text-h1 font-extrabold leading-tight text-foreground text-balance break-words hyphens-auto">
+                  {title}
+                </h1>
+              </div>
             </div>
             {!circuit && (
               <Button
@@ -462,64 +557,86 @@ function WorkoutDetailContent() {
           </section>
         )}
 
-        {/* Secondary share destinations. The image card is the header
-            action (it's the one that leaves the app); these two publish
-            INSIDE Tropos and read as distinct decisions, so they stay
-            named rather than hidden behind a generic picker. */}
+        {/* Primary repeat CTA + compact paired secondary actions. Keeping
+            every destination named and directly reachable while cutting the
+            vertical button stack in half. */}
         <div className="space-y-2 pt-1">
-          {user && !circuit && (
+          {user && !circuit && routineExercises.length > 0 && (
             <Button
               fullWidth
-              variant="secondary"
-              onClick={() => setEditOpen(true)}
+              size="lg"
+              variant="neutral"
+              leftIcon={<RotateCcw className="size-4 shrink-0" />}
+              onClick={() =>
+                navigate(EMPTY_WORKOUT_PATH, {
+                  state: {
+                    repeatWorkout: {
+                      name: title,
+                      exercises: routineExercises,
+                    },
+                  },
+                })
+              }
             >
-              Correct workout
+              Repeat workout
             </Button>
           )}
-          {/* Keep this session to run again. A person who never posts had
-              no way to save their own workout as a routine: the only one
-              was a post's menu. */}
-          {user && routineExercises.length > 0 && (
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => setRoutineOpen(true)}
-              leftIcon={<Bookmark className="size-4 shrink-0" />}
-            >
-              Save as routine
-            </Button>
-          )}
-          {sharedActivityId ? (
-            // Already posted — the completion flow's composer or an earlier
-            // visit here. Re-posting would create a second activity doc for
-            // one session, so this is a state, not a disabled button.
-            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-muted text-muted-foreground chip-edge">
-              <Check
-                className="size-4 shrink-0"
-                style={{ color: THEME.success }}
-              />
-              <span className="text-sm font-medium">Shared to your feed</span>
+          {user && (!circuit || routineExercises.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {!circuit && (
+                <Button
+                  variant="secondary"
+                  className="flex-1 min-w-[9rem]"
+                  onClick={() => setEditOpen(true)}
+                >
+                  Correct workout
+                </Button>
+              )}
+              {routineExercises.length > 0 && (
+                <Button
+                  variant="secondary"
+                  className="flex-1 min-w-[9rem]"
+                  onClick={() => setRoutineOpen(true)}
+                  leftIcon={<Bookmark className="size-4 shrink-0" />}
+                >
+                  Save as routine
+                </Button>
+              )}
             </div>
-          ) : (
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => setFeedOpen(true)}
-              leftIcon={<Share2 className="size-4 shrink-0" />}
-            >
-              Share to feed
-            </Button>
           )}
-          {user && (
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => setCircleOpen(true)}
-              leftIcon={<Users className="size-4 shrink-0" />}
-            >
-              Share to circle
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {sharedActivityId ? (
+              // Already posted — the completion flow's composer or an earlier
+              // visit here. Re-posting would create a second activity doc for
+              // one session, so this is a state, not a disabled button.
+              <div className="flex flex-1 min-w-[9rem] items-center justify-center gap-2 px-4 py-3 rounded-xl bg-muted text-muted-foreground chip-edge">
+                <Check
+                  className="size-4 shrink-0"
+                  style={{ color: THEME.success }}
+                />
+                <span className="text-sm font-medium">Shared to your feed</span>
+              </div>
+            ) : (
+              <Button
+                variant="secondary"
+                className="flex-1 min-w-[9rem]"
+                onClick={() => setFeedOpen(true)}
+                leftIcon={<Share2 className="size-4 shrink-0" />}
+              >
+                Share to feed
+              </Button>
+            )}
+            {user && (
+              <Button
+                variant="secondary"
+                className="flex-1 min-w-[9rem]"
+                onClick={() => setCircleOpen(true)}
+                leftIcon={<Users className="size-4 shrink-0" />}
+              >
+                Share to circle
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* ADR-0012. Last on the page and behind a confirm: a records

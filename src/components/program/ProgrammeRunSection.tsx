@@ -1216,7 +1216,7 @@ export default function ProgrammeRunSection({
               fullWidth
               onClick={() => {
                 haptic();
-                navigate("/settings/run-plan");
+                navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
               }}
             >
               Edit run plan
@@ -1265,7 +1265,7 @@ export default function ProgrammeRunSection({
                   className={ACTION_PAIR}
                   onClick={() => {
                     haptic();
-                    navigate("/settings/run-plan");
+                    navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
                   }}
                 >
                   Set next race
@@ -1275,7 +1275,7 @@ export default function ProgrammeRunSection({
                   className={ACTION_PAIR}
                   onClick={() => {
                     haptic();
-                    navigate("/settings/run-plan");
+                    navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
                   }}
                 >
                   Manage plan
@@ -1306,7 +1306,7 @@ export default function ProgrammeRunSection({
               fullWidth
               onClick={() => {
                 haptic();
-                navigate("/settings/run-plan");
+                navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
               }}
             >
               Configure plan
@@ -1347,7 +1347,7 @@ export default function ProgrammeRunSection({
                 className={ACTION_PAIR}
                 onClick={() => {
                   haptic();
-                  navigate("/settings/run-plan");
+                  navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
                 }}
               >
                 Set next race
@@ -1388,7 +1388,7 @@ export default function ProgrammeRunSection({
                 onClick={() => {
                   haptic();
                   void dismissFellBehindPrompt();
-                  navigate("/settings/run-plan");
+                  navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
                 }}
               >
                 My race moved →
@@ -1703,7 +1703,7 @@ export default function ProgrammeRunSection({
                 type="button"
                 onClick={() => {
                   haptic();
-                  navigate("/settings/run-plan");
+                  navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
                 }}
                 className="flex-1 flex items-center gap-3 text-left min-w-0"
                 style={{ minHeight: 44 }}
@@ -1759,19 +1759,17 @@ export default function ProgrammeRunSection({
           paths do) + an overflow that opens the race day's own page
           for the DNF / DNS edge cases. */}
       {heroState === "race-today" && raceGoal && (
-        <div className="w-full rounded-xl p-4 space-y-3 bg-running/8 border border-running/25">
-          <div className="flex items-center gap-3">
-            <div className="size-10 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-              <Trophy className="size-5 text-running" />
+        <div className="w-full rounded-2xl p-5 space-y-4 bg-running/10 border border-running/25">
+          <div className="flex items-start gap-3">
+            <div className="size-12 rounded-xl flex items-center justify-center shrink-0 bg-running/15">
+              <Trophy className="size-6 text-running" aria-hidden="true" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold mb-0.5 text-running-strong">
-                {goalDay}
-              </p>
-              <p className="text-sm font-bold text-foreground">
+              <p className="text-xs font-bold text-running-strong">{goalDay}</p>
+              <h2 className="mt-1 text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
                 {raceDistanceLabel(raceGoal.distance)} · Today
-              </p>
-              <p className="text-micro text-muted-foreground">
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
                 This is the one you’ve been training for. Good luck out there.
               </p>
             </div>
@@ -1788,13 +1786,14 @@ export default function ProgrammeRunSection({
                   : "More options for race day"
               }
               icon={<MoreVertical aria-hidden="true" />}
-              className="shrink-0 -mr-1"
+              className="shrink-0 -mr-2 -mt-1"
             />
           </div>
           <Button
             variant="sport"
+            size="lg"
             fullWidth
-            leftIcon={<Play className="size-3.5" fill="currentColor" />}
+            leftIcon={<Play className="size-4" fill="currentColor" />}
             onClick={() => {
               haptic();
               navigate(
@@ -2201,7 +2200,7 @@ export default function ProgrammeRunSection({
               }
               onEdit={() => {
                 haptic();
-                navigate("/settings/run-plan");
+                navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
               }}
             />
           )}
@@ -2306,7 +2305,7 @@ export default function ProgrammeRunSection({
             type="button"
             onClick={() => {
               haptic();
-              navigate("/settings/run-plan");
+              navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
             }}
             className="inline-flex items-center gap-0.5 min-h-[44px] px-2 -my-1 -mr-1 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:active:scale-[0.97] transition-transform rounded-md"
           >
