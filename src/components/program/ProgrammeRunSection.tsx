@@ -1534,7 +1534,7 @@ export default function ProgrammeRunSection({
               {thisWeek && (
                 <div>
                   <SectionLabel>This week</SectionLabel>
-                  <div className="mt-2 grid grid-cols-3 divide-x divide-border">
+                  <div className="mt-2 grid grid-cols-3 divide-x  divide-border/60">
                     {/* `storedKmLabel` takes KILOMETRES into the reader's
                         unit. A bare `km` once showed a miles reader the
                         metric figure beside a converted pace. */}
