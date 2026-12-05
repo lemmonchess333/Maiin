@@ -119,6 +119,48 @@ export default function SplitsTable({
       </p>
     ) : null;
 
+  const pacingInsight = (() => {
+    if (timed.length < 2) return null;
+    const mid = Math.floor(timed.length / 2);
+    const firstHalf = timed.slice(0, mid);
+    const secondHalf = timed.slice(timed.length - mid);
+    const avg = (group: readonly Split[]) =>
+      group.reduce((sum, s) => sum + (paceOf(s) as number), 0) / group.length;
+    const firstPace = avg(firstHalf);
+    const secondPace = avg(secondHalf);
+    const diffSec = secondPace - firstPace;
+    // Within 3 s/km reads as even pacing; faster second half is a negative split.
+    const verdict =
+      diffSec <= -3
+        ? "Negative split"
+        : diffSec >= 3
+          ? "Positive split"
+          : "Even split";
+    return { firstPace, secondPace, verdict };
+  })();
+
+  const pacingInsightLine = pacingInsight ? (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {pacingInsight.verdict} · first half{" "}
+      <span className="font-mono tabular-nums text-foreground">
+        {paceMinSec(Math.round(pacingInsight.firstPace), unit)}
+      </span>{" "}
+      · second half{" "}
+      <span className="font-mono tabular-nums text-foreground">
+        {paceMinSec(Math.round(pacingInsight.secondPace), unit)}
+      </span>{" "}
+      {paceUnit}
+    </p>
+  ) : null;
+
+  const distanceHeaderLines =
+    fastestDistanceLine || pacingInsightLine ? (
+      <>
+        {fastestDistanceLine}
+        {pacingInsightLine}
+      </>
+    ) : null;
+
   const distanceTable = (
     <table
       aria-labelledby={headingId}
@@ -228,7 +270,7 @@ export default function SplitsTable({
         <SectionHeading id={headingId} size="compact">
           Splits
         </SectionHeading>
-        {fastestDistanceLine}
+        {distanceHeaderLines}
       </div>
       {distanceTable}
     </>
@@ -249,7 +291,7 @@ export default function SplitsTable({
             lapUnit={lapUnit}
             unit={unit}
             hasDistanceSplits={hasDistanceSplits}
-            fastestDistanceLine={fastestDistanceLine}
+            fastestDistanceLine={distanceHeaderLines}
             distanceTable={distanceTable}
           />
         </Suspense>

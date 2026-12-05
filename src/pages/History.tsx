@@ -1331,16 +1331,13 @@ export default function History() {
             {filter === "analytics" && view !== "overview" && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <AnalyticsBackRow onBack={() => setView("overview")} />
-                {/* The Body page's weight chart keeps its own range. */}
-                {view !== "body" && (
-                  <div className="min-w-[min(100%,15em)] flex-1">
-                    <TimeRangePills
-                      selected={timeRange}
-                      onChange={setTimeRange}
-                      locked={lockedTimeRanges}
-                    />
-                  </div>
-                )}
+                <div className="min-w-[min(100%,15em)] flex-1">
+                  <TimeRangePills
+                    selected={timeRange}
+                    onChange={setTimeRange}
+                    locked={lockedTimeRanges}
+                  />
+                </div>
               </div>
             )}
 
@@ -1849,7 +1846,7 @@ export default function History() {
               >
                 <SectionHeading>Body</SectionHeading>
                 <SectionErrorBoundary sectionName="trend-weight">
-                  <TrendWeight />
+                  <TrendWeight timeRange={timeRange} />
                 </SectionErrorBoundary>
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
@@ -1867,7 +1864,13 @@ export default function History() {
                 under it. The section carries its own heading. */}
             {filter === "analytics" && view === "body" && (
               <SectionErrorBoundary sectionName="progress-photos">
-                <ProgressPhotos />
+                <ProgressPhotos
+                  weightPoints={bodyweight.points}
+                  weightUnit={resolveBodyWeightUnit(
+                    profile?.preferredWeightUnit
+                  )}
+                  hideWeightNumber={!!profile?.hideWeightNumber}
+                />
               </SectionErrorBoundary>
             )}
 
@@ -2054,6 +2057,7 @@ export default function History() {
                     <SectionErrorBoundary sectionName="calorie-balance">
                       <CalorieBalanceChart
                         meals={rangeMeals}
+                        timeRange={timeRange}
                         learnedMaintenance={effectiveTargets.learnedMaintenance}
                       />
                     </SectionErrorBoundary>
@@ -2084,12 +2088,12 @@ export default function History() {
                     <dl className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-x-4 gap-y-3">
                       <div>
                         <dt className="sr-only">Distance run</dt>
-                        <dd className="text-lg font-extrabold font-mono tabular-nums text-foreground leading-tight">
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {/* In the reader's unit. */}
                           {abbreviateK(
                             distanceIn(lifetimeTotals.runKm * 1000, unit)
                           )}{" "}
-                          <span className="text-xs font-medium text-muted-foreground">
+                          <span className="font-sans text-xs font-medium text-muted-foreground">
                             {distanceUnitLabel(unit)}
                           </span>
                         </dd>
@@ -2100,11 +2104,11 @@ export default function History() {
                       </div>
                       <div>
                         <dt className="sr-only">Weight lifted</dt>
-                        <dd className="text-lg font-extrabold font-mono tabular-nums text-foreground leading-tight">
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {lifetimeVolume.value}
                           {lifetimeVolume.unit && " "}
                           {lifetimeVolume.unit && (
-                            <span className="text-xs font-medium text-muted-foreground">
+                            <span className="font-sans text-xs font-medium text-muted-foreground">
                               {lifetimeVolume.unit}
                             </span>
                           )}
@@ -2118,9 +2122,9 @@ export default function History() {
                       </div>
                       <div>
                         <dt className="sr-only">Food</dt>
-                        <dd className="text-lg font-extrabold font-mono tabular-nums text-foreground leading-tight">
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {lifetimeTotals.daysLogged.toLocaleString()}{" "}
-                          <span className="text-xs font-medium text-muted-foreground">
+                          <span className="font-sans text-xs font-medium text-muted-foreground">
                             {lifetimeTotals.daysLogged === 1 ? "day" : "days"}
                           </span>
                         </dd>

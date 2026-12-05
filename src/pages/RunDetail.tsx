@@ -94,6 +94,9 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 const RenameRunSheet = lazyRetry(
   () => import("@/components/run/RenameRunSheet")
 );
+const RunNotesSheet = lazyRetry(
+  () => import("@/components/run/RunNotesSheet")
+);
 const RunCropSheet = lazyRetry(() => import("@/components/run/RunCropSheet"));
 /* Loaded on the first tap of "Make a segment", not with the page. */
 const SegmentMaker = lazyRetry(() => import("@/components/run/SegmentMaker"));
@@ -123,6 +126,14 @@ function effortLine(relativeEffort: unknown): string | null {
     default:
       return null;
   }
+}
+
+function asRelativeEffort(
+  value: unknown
+): "easier" | "matched" | "harder" | null {
+  return value === "easier" || value === "matched" || value === "harder"
+    ? value
+    : null;
 }
 
 /** A saved best effort that can be shown: a named distance and a time. */
@@ -163,6 +174,13 @@ export default function RunDetail() {
   const [renameOpen, setRenameOpen] = useState(false);
   /* The sheet loads on the first tap of the pencil, not with the page. */
   const [renameWanted, setRenameWanted] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesWanted, setNotesWanted] = useState(false);
+  const [reflectionOverride, setReflectionOverride] = useState<{
+    doc: Record<string, unknown>;
+    notes: string | null;
+    relativeEffort: "easier" | "matched" | "harder" | null;
+  } | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [cropWanted, setCropWanted] = useState(false);
   /* The name just saved, shown before the page reads the run again. */
@@ -332,8 +350,18 @@ export default function RunDetail() {
       })
     : null;
   const splitsEmptyReason = noSplitsReason(hasGpsTrace, run.distance, lapUnit);
-  const feltLine = effortLine(run.relativeEffort);
-  const notes = typeof run.notes === "string" ? run.notes.trim() : "";
+  const currentRelativeEffort =
+    reflectionOverride?.doc === run
+      ? reflectionOverride.relativeEffort
+      : asRelativeEffort(run.relativeEffort);
+  const currentNotes =
+    reflectionOverride?.doc === run
+      ? (reflectionOverride.notes ?? "")
+      : typeof run.notes === "string"
+        ? run.notes.trim()
+        : "";
+  const feltLine = effortLine(currentRelativeEffort);
+  const notes = currentNotes;
 
   const formatTime = (secs: number): string => {
     const h = Math.floor(secs / 3600);
@@ -728,27 +756,69 @@ export default function RunDetail() {
         )}
 
         {/* What the runner said about it on the finish screen: how it
-            felt against what they expected, and their notes. Shown only
-            when they said something. */}
-        {(feltLine || notes) && (
+            felt against what they expected, and their notes — now editable
+            later from the run page too. */}
+        {feltLine || notes ? (
           <Card tone="flat" className="space-y-3">
-            {feltLine && (
-              <div>
-                <SectionLabel>How it felt</SectionLabel>
-                <p className="mt-1 text-sm font-semibold text-foreground">
-                  {feltLine}
-                </p>
-              </div>
-            )}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              {feltLine ? (
+                <div className="min-w-0 flex-1">
+                  <SectionLabel>How it felt</SectionLabel>
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    {feltLine}
+                  </p>
+                </div>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <SectionLabel>Notes</SectionLabel>
+                </div>
+              )}
+              {user && runId && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-mr-2 -mt-1 shrink-0 text-xs text-muted-foreground"
+                  onClick={() => {
+                    setNotesWanted(true);
+                    setNotesOpen(true);
+                  }}
+                >
+                  Edit
+                </Button>
+              )}
+            </div>
             {notes && (
               <div>
-                <SectionLabel>Notes</SectionLabel>
-                <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground">
+                {feltLine && <SectionLabel>Notes</SectionLabel>}
+                <p
+                  className={
+                    feltLine
+                      ? "mt-1 whitespace-pre-line break-words text-sm text-foreground"
+                      : "whitespace-pre-line break-words text-sm text-foreground"
+                  }
+                >
                   {notes}
                 </p>
               </div>
             )}
           </Card>
+        ) : (
+          user &&
+          runId && (
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              leftIcon={<Pencil className="size-4 shrink-0" />}
+              onClick={() => {
+                setNotesWanted(true);
+                setNotesOpen(true);
+              }}
+            >
+              Add notes or effort
+            </Button>
+          )
         )}
 
         {/* Shoe attribution: view or edit the running shoe for this session,
@@ -928,6 +998,27 @@ export default function RunDetail() {
             currentName={heading}
             shared={typeof run.sharedActivityId === "string"}
             onRenamed={setRenamed}
+          />
+        </Suspense>
+      )}
+
+      {user && runId && notesWanted && (
+        <Suspense fallback={null}>
+          <RunNotesSheet
+            key={notesOpen ? "open" : "closed"}
+            open={notesOpen}
+            onOpenChange={setNotesOpen}
+            uid={user.uid}
+            runId={runId}
+            initialNotes={notes}
+            initialEffort={currentRelativeEffort}
+            onSaved={(next) =>
+              setReflectionOverride({
+                doc: run,
+                notes: next.notes,
+                relativeEffort: next.relativeEffort,
+              })
+            }
           />
         </Suspense>
       )}

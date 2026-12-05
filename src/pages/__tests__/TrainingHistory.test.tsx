@@ -387,7 +387,7 @@ describe("Training history", () => {
       savedRunDoc("2026-10-29", { activityType: "long", savedAnyway: true })
     );
     open("?sport=runs");
-    await screen.findByText("Saved on this phone · Waiting to sync");
+    await screen.findByText("Saved on this device · Waiting to sync");
     expect(screen.getByText("Saved · Not counted")).toBeInTheDocument();
     await screen.findByText("2 runs shown");
     expect(
