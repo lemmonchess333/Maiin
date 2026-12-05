@@ -52,6 +52,7 @@ test.describe("workout focus lab", () => {
         await settleImages(page);
         await page.waitForTimeout(700);
         await page.screenshot({
+          animations: "disabled",
           path: `screenshots/workout-focus-${at || "start"}-${dark ? "dark" : "light"}.png`,
         });
       }

@@ -8,6 +8,7 @@
 import { test, expect } from "@playwright/test";
 import { signInAsTestUser } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
+import { settleImages } from "../helpers/settleImages";
 
 /** The Auth emulator's own warning strip sits over the foot of the screen,
  *  where the button is. */
@@ -38,12 +39,14 @@ test("launch dots, frame by frame", async ({ page }) => {
   const frames = Math.ceil(((total + hold) / 1000) * 60);
   const canvas = page.locator("canvas");
   await expect(canvas).toBeVisible();
+  await settleImages(page);
   for (let i = 0; i <= frames; i++) {
     await page.evaluate(
       (ms) => (window as LabWindow).__launchDots!.seek(ms),
       (i * 1000) / 60
     );
     await canvas.screenshot({
+      animations: "disabled",
       path: `screenshots/launch-dots/frame-${String(i).padStart(4, "0")}.png`,
     });
   }

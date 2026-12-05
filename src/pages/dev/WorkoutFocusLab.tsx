@@ -675,6 +675,7 @@ export default function WorkoutFocusLab() {
         <div className="px-4 pb-3 pt-2">
           <m.button
             type="button"
+            data-motion-driven
             onClick={action.onClick}
             whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             className="flex h-16 w-full items-center justify-center rounded-2xl bg-foreground text-lg font-bold text-background shadow-[var(--ds-shadow-card)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
