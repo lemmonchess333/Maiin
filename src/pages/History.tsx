@@ -1392,11 +1392,13 @@ export default function History() {
                 {!(filter === "analytics" && isAnalyticsColdStart) && (
                   <SectionHeading>This period</SectionHeading>
                 )}
+                {!isAnalyticsColdStart && (
                 <TimeRangePills
                   selected={timeRange}
                   onChange={setTimeRange}
                   locked={lockedTimeRanges}
                 />
+                )}
                 {/* The range card's own shape (Pol1), so the chart
                     arriving moves nothing under it. */}
                 {filter === "analytics" && dataLoading && (
