@@ -241,10 +241,10 @@ export default function ProgressDayOne() {
           {/* Day one is a starting line (DS4 words rules): the first
               step, and what fills. The rules' rewrite of "No analytics
               yet". */}
-          <p className="text-h3 font-bold text-foreground break-words">
+          <p className="text-h3 font-bold text-foreground break-words tracking-tight text-balance">
             Your first week starts here
           </p>
-          <p className="text-small text-muted-foreground max-w-[260px] mx-auto leading-relaxed">
+          <p className="text-small text-muted-foreground max-w-[260px] mx-auto leading-relaxed text-pretty">
             Finish your first workout and this page draws your sessions, kg
             lifted and km run.
           </p>
