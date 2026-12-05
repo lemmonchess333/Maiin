@@ -154,8 +154,11 @@ test.describe("the workout screen", () => {
     await prepare(page);
     await signInAsTestUser(page);
     await startFromTrain(page);
-    // The 3, 2, 1, then the first set.
-    await expect(log(page)).toBeVisible({ timeout: 6_000 });
+    // The 3, 2, 1, then the first set. (A tap while the 3-2-1 covers the
+    // screen has Playwright scroll the list looking for a clear spot.)
+    await expect(page.getByRole("button", { name: "Go now" })).toBeHidden({
+      timeout: 6_000,
+    });
     await page.waitForTimeout(800);
     await page
       .getByRole("button", { name: /^(More weight|More reps)$/ })
