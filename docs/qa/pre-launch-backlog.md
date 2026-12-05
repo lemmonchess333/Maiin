@@ -13,6 +13,36 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## A haptic for each moment (5 December 2026)
+
+Every haptic used to reach the iPhone as Capacitor's `vibrate`, which
+starts a new haptic engine each time and buzzes at full strength for the
+length asked: a 10 ms tick was a hard buzz, and the rest timer's two
+pulses one long one. `TroposHapticsPlugin.swift` now plays each moment's
+own shape on one Core Haptics engine (`src/lib/hapticPatterns.ts`), presses
+through UIKit's prepared generators, and plays one haptic for calls made in
+the same moment. The unit tests pin what is asked for; only a phone shows
+how it feels. Needs a TestFlight build from this change onwards, with
+System Haptics on (Settings → Sounds & Haptics).
+
+- [ ] **Each moment feels different.** In a workout: tick a set (a dull
+      clunk and its rebound), get a new best (three rising taps and a
+      shimmer), let a rest run out with the phone in a pocket (two firm
+      pulses), finish and save (a heavy landing that rolls off). On a run:
+      the 3, 2, 1 (crisp clicks), Go (a knock and a short rumble), a hard
+      interval (three hard knocks) and a recovery (a soft swell), then hold
+      End (a buzz that swells under the finger until the run ends).
+      Passing: each is felt, none is the old long buzz, and no moment
+      plays twice.
+- [ ] **Presses are light.** Switch a Settings toggle, change a segmented
+      control (Progress's range), pick an exercise's chip and an RPE in a
+      workout. Passing: a small click each, never a buzz.
+- [ ] **Still felt after the app sleeps.** Leave the app in the background
+      for five minutes, come back and tick a set. Passing: the clunk is
+      felt on the first tap (the engine restarts itself).
+- [ ] **Silent where it should be.** System Haptics off. Passing: nothing
+      is felt, and nothing else changes.
+
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
 Auto-pause stops the run's clock on a GPS point, which the background
@@ -1839,6 +1869,8 @@ TestFlight script names each one.
 - [ ] **Haptics on a real iPhone.** Tick a set in a workout, then follow
       someone. Passing: a tap is felt each time. `src/lib/haptic.ts`
       calls `@capacitor/haptics` on native, which no test can feel.
+      Since 5 December 2026 it goes through Tropos's own plugin first:
+      the checks under "A haptic for each moment" cover this row too.
 - [ ] **Change the password and the email.** Settings → Account → Sign-in &
       security, on an email account. Change the password, sign out and sign
       in with the new one. Then change the email and tap the link sent to the
@@ -8101,7 +8133,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

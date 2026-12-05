@@ -1787,7 +1787,7 @@ export default function WorkoutSession({
       return updated;
     });
 
-    haptic(100);
+    haptic("setLogged");
 
     // PR detection: a set past the validator's warn reaches here only
     // once the person has said its weight is right.
@@ -1834,7 +1834,7 @@ export default function WorkoutSession({
                 ...new Set([...(previous.get(exName) ?? []), prBucket]),
               ])
             );
-            haptic(50);
+            haptic("newBest");
             showNewBest({
               setKey: `${currentExIndex}:${setIdx}`,
               exerciseId: currentExercise.exerciseId,
@@ -2389,6 +2389,8 @@ export default function WorkoutSession({
       // A callback from an outgoing account must never recreate its draft
       // after sign-out or mark the next user's session saved.
       if (completionUid && auth.currentUser?.uid !== completionUid) return;
+      // The workout is saved: the landing, as the finish screen comes up.
+      haptic("finish");
       setFinishMoments(receipt.moments ?? null);
       setFinishFirstOfSport(isFirstOfSport(earlierSessionRef.current, "lift"));
       const queuedReceipt =
@@ -2844,7 +2846,7 @@ export default function WorkoutSession({
                   }
                   aria-current={active ? "step" : undefined}
                   onClick={() => {
-                    haptic(10);
+                    haptic("select");
                     setCurrentExIndex(i);
                     const nextIncomplete = setsForEx.findIndex((_, si) =>
                       isSetOutstanding(setsForEx, si)
@@ -3227,7 +3229,9 @@ export default function WorkoutSession({
                       .filter((idx) => idx >= 0);
                     const allWarmupsDone =
                       warmupIndices.length >= 2 &&
-                      warmupIndices.every((idx) => currentSets[idx]?.completed) &&
+                      warmupIndices.every(
+                        (idx) => currentSets[idx]?.completed
+                      ) &&
                       currentSets[currentSetIndex]?.type !== "warmup";
                     const warmupsCollapsed =
                       allWarmupsDone && !expandedWarmups[currentExIndex];
@@ -3279,258 +3283,272 @@ export default function WorkoutSession({
                             return null;
                           }
                           const name = setName(currentSets, setIdx);
-                    /* PREVIOUS is the same counted set last session. A warm-up
+                          /* PREVIOUS is the same counted set last session. A warm-up
                      has none: captioned with a working set, each ramp row
                      invited loading the top set as the first warm-up. With
                      no saved session yet, the programme's last figure
                      stands in for every working row. */
-                    const prior =
-                      type === "warmup"
-                        ? undefined
-                        : lastSets
-                          ? lastSets[setOrdinal(currentSets, setIdx) - 1]
-                          : (lastPerformance ?? undefined);
-                    const priorLabel = previousLabel(
-                      prior,
-                      isTimedExercise,
-                      isBWExercise,
-                      liftUnit,
-                      currentExercise.exerciseId
-                    );
-                    const canFill = prior != null && priorLabel != null;
-                    const isBest = [...prResults.values()].some(
-                      (result) =>
-                        result.kind === "best" &&
-                        result.setKey === `${currentExIndex}:${setIdx}`
-                    );
-                    return (
-                      <div
-                        key={setIdx}
-                        data-set-row={setIdx}
-                        className={
-                          setIdx === 0
-                            ? "scroll-mt-12 scroll-mb-4"
-                            : "scroll-my-4"
-                        }
-                      >
-                        <div
-                          className={cn(
-                            columns,
-                            "border-t border-border/40 px-3 py-1.5 transition-colors short:py-0.5",
-                            !set.completed &&
-                              setIdx === currentSetIndex &&
-                              "bg-lifting/10"
-                          )}
-                        >
-                          <button
-                            type="button"
-                            aria-label={`${name}${
-                              type === "dropset" || type === "failure"
-                                ? `, ${lowerFirst(SET_TYPE_COPY[type].name)}`
-                                : ""
-                            }. Change set type`}
-                            aria-haspopup="dialog"
-                            onClick={() => {
-                              haptic(10);
-                              setTypeSheet(setIdx);
-                            }}
-                            className="mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
-                          >
-                            <SetTypeChip
-                              type={type}
-                              label={setBadge(currentSets, setIdx)}
-                              className="h-[32px] w-auto min-w-[32px] px-1"
-                            />
-                          </button>
-                          {priorLabel === null ? (
-                            <span
-                              className="block text-center text-small text-muted-foreground @max-[19em]:hidden"
-                              aria-hidden="true"
+                          const prior =
+                            type === "warmup"
+                              ? undefined
+                              : lastSets
+                                ? lastSets[setOrdinal(currentSets, setIdx) - 1]
+                                : (lastPerformance ?? undefined);
+                          const priorLabel = previousLabel(
+                            prior,
+                            isTimedExercise,
+                            isBWExercise,
+                            liftUnit,
+                            currentExercise.exerciseId
+                          );
+                          const canFill = prior != null && priorLabel != null;
+                          const isBest = [...prResults.values()].some(
+                            (result) =>
+                              result.kind === "best" &&
+                              result.setKey === `${currentExIndex}:${setIdx}`
+                          );
+                          return (
+                            <div
+                              key={setIdx}
+                              data-set-row={setIdx}
+                              className={
+                                setIdx === 0
+                                  ? "scroll-mt-12 scroll-mb-4"
+                                  : "scroll-my-4"
+                              }
                             >
-                              —
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              aria-label={`Last time ${priorLabel}. Use it for ${lowerFirst(name)}`}
-                              onClick={() => {
-                                if (!canFill || set.completed || !prior) return;
-                                haptic(10);
-                                if (!isTimedExercise && prior.weight > 0) {
-                                  updateSetLog(
-                                    currentExIndex,
-                                    setIdx,
-                                    "weight",
-                                    prior.weight
-                                  );
-                                }
-                                updateSetLog(
-                                  currentExIndex,
-                                  setIdx,
-                                  "reps",
-                                  prior.reps
-                                );
-                              }}
-                              disabled={set.completed || !canFill}
-                              className={cn(
-                                "min-h-[44px] w-full truncate text-center text-small font-mono tabular-nums",
-                                // Its own line under the weight and reps.
-                                "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:text-left",
-                                // Grey like the rest of the row's history, not
-                                // a column of purple: still a tap to fill.
-                                "text-muted-foreground",
-                                canFill && !set.completed && "active:opacity-70"
-                              )}
-                            >
-                              <span className="hidden @max-[19em]:inline font-sans">
-                                Last{" "}
-                              </span>
-                              {priorLabel}
-                            </button>
-                          )}
-                          {/* A done set's numbers stay at full strength: they
+                              <div
+                                className={cn(
+                                  columns,
+                                  "border-t border-border/40 px-3 py-1.5 transition-colors short:py-0.5",
+                                  !set.completed &&
+                                    setIdx === currentSetIndex &&
+                                    "bg-lifting/10"
+                                )}
+                              >
+                                <button
+                                  type="button"
+                                  aria-label={`${name}${
+                                    type === "dropset" || type === "failure"
+                                      ? `, ${lowerFirst(SET_TYPE_COPY[type].name)}`
+                                      : ""
+                                  }. Change set type`}
+                                  aria-haspopup="dialog"
+                                  onClick={() => {
+                                    haptic(10);
+                                    setTypeSheet(setIdx);
+                                  }}
+                                  className="mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+                                >
+                                  <SetTypeChip
+                                    type={type}
+                                    label={setBadge(currentSets, setIdx)}
+                                    className="h-[32px] w-auto min-w-[32px] px-1"
+                                  />
+                                </button>
+                                {priorLabel === null ? (
+                                  <span
+                                    className="block text-center text-small text-muted-foreground @max-[19em]:hidden"
+                                    aria-hidden="true"
+                                  >
+                                    —
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    aria-label={`Last time ${priorLabel}. Use it for ${lowerFirst(name)}`}
+                                    onClick={() => {
+                                      if (!canFill || set.completed || !prior)
+                                        return;
+                                      haptic(10);
+                                      if (
+                                        !isTimedExercise &&
+                                        prior.weight > 0
+                                      ) {
+                                        updateSetLog(
+                                          currentExIndex,
+                                          setIdx,
+                                          "weight",
+                                          prior.weight
+                                        );
+                                      }
+                                      updateSetLog(
+                                        currentExIndex,
+                                        setIdx,
+                                        "reps",
+                                        prior.reps
+                                      );
+                                    }}
+                                    disabled={set.completed || !canFill}
+                                    className={cn(
+                                      "min-h-[44px] w-full truncate text-center text-small font-mono tabular-nums",
+                                      // Its own line under the weight and reps.
+                                      "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:text-left",
+                                      // Grey like the rest of the row's history, not
+                                      // a column of purple: still a tap to fill.
+                                      "text-muted-foreground",
+                                      canFill &&
+                                        !set.completed &&
+                                        "active:opacity-70"
+                                    )}
+                                  >
+                                    <span className="hidden @max-[19em]:inline font-sans">
+                                      Last{" "}
+                                    </span>
+                                    {priorLabel}
+                                  </button>
+                                )}
+                                {/* A done set's numbers stay at full strength: they
                             are the record of the set. The global rule dims
                             every disabled input to half (the trailing `!`
                             outranks it, since it sits outside the layers)
                             and iOS greys disabled text, so both are undone
                             on these two inputs. */}
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            value={
-                              kitLoadIn(
-                                set.weight,
-                                liftUnit,
-                                currentExercise.exerciseId
-                              ) || ""
-                            }
-                            placeholder={set.weight === 0 ? emptyWeight : ""}
-                            aria-label={`${name} weight`}
-                            onChange={(e) =>
-                              updateSetLog(
-                                currentExIndex,
-                                setIdx,
-                                "weight",
-                                kitLoadToKg(
-                                  Number(e.target.value) || 0,
-                                  liftUnit,
-                                  currentExercise.exerciseId
-                                )
-                              )
-                            }
-                            disabled={set.completed}
-                            className={cn(
-                              FIELD_EDGE,
-                              "min-h-[44px] w-full rounded-lg bg-muted px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            )}
-                          />
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            value={set.reps || ""}
-                            aria-label={`${name} ${
-                              isTimedExercise ? "seconds" : "reps"
-                            }`}
-                            onChange={(e) =>
-                              updateSetLog(
-                                currentExIndex,
-                                setIdx,
-                                "reps",
-                                Number(e.target.value) || 0
-                              )
-                            }
-                            disabled={set.completed}
-                            className={cn(
-                              FIELD_EDGE,
-                              "min-h-[44px] w-full rounded-lg bg-muted px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            )}
-                          />
-                          {/* Keyed by exercise as well as set: a return to an
-                            earlier exercise remounts its checks, so only a
-                            set ticked on screen pops (Pol1). */}
-                          <SetCheck
-                            key={`${currentExIndex}:${setIdx}`}
-                            completed={set.completed}
-                            editLabel={`Edit completed ${lowerFirst(name)}`}
-                            best={isBest}
-                            guideAnchor={
-                              setHelpRequest === 0 &&
-                              firstWorkout &&
-                              currentExIndex === 0 &&
-                              setIdx === currentSetIndex
-                                ? "first-set"
-                                : undefined
-                            }
-                            onComplete={() => void completeSet(setIdx)}
-                            onEdit={() => {
-                              haptic();
-                              setEditingSet({
-                                exIdx: currentExIndex,
-                                setIdx,
-                              });
-                            }}
-                          />
-                        </div>
-                        {/* Pick effort before completion so it reaches the
-                          progression call made when the final set is logged. */}
-                        {showRPE && !set.completed && set.type !== "warmup" && (
-                          /* Ratings keep full touch targets and wrap as text
-                           grows. Revealing them records no effort until
-                           the lifter chooses one. */
-                          <div
-                            data-rpe-row
-                            className="space-y-1 border-t border-border/30 bg-muted/30 px-3 py-1.5"
-                          >
-                            <SegmentedControl
-                              ariaLabel={`RPE for ${lowerFirst(name)}`}
-                              value={set.rpe ?? null}
-                              layout="wrap"
-                              options={RPE_OPTIONS.map((rpe) => ({
-                                value: rpe,
-                                label: rpe,
-                              }))}
-                              onChange={(rpe) => {
-                                haptic(10);
-                                updateSetRPE(currentExIndex, setIdx, rpe);
-                              }}
-                              className="grid grid-cols-5 gap-1 @max-[14rem]:grid-cols-3 [&_button]:min-w-[44px] [&_button]:px-1 [&_button]:text-xs [&_button]:font-mono [&_button]:tabular-nums"
-                            />
-                            {typeof set.rpe === "number" && (
-                              <div className="flex flex-wrap items-center justify-between gap-x-2">
-                                <span className="pl-1 text-xs text-muted-foreground">
-                                  <span className="font-mono tabular-nums">
-                                    {set.rpe}
-                                  </span>{" "}
-                                  · {rpeReserveWords(set.rpe)}
-                                </span>{" "}
-                                <Button
-                                  variant="ghost"
-                                  className="px-2 text-xs text-muted-foreground"
-                                  aria-label={`Clear RPE for ${lowerFirst(name)}`}
-                                  onClick={(event) => {
-                                    haptic(10);
-                                    event.currentTarget
-                                      .closest("[data-rpe-row]")
-                                      ?.querySelector<HTMLButtonElement>(
-                                        '[role="radio"]'
-                                      )
-                                      ?.focus();
-                                    updateSetRPE(
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  value={
+                                    kitLoadIn(
+                                      set.weight,
+                                      liftUnit,
+                                      currentExercise.exerciseId
+                                    ) || ""
+                                  }
+                                  placeholder={
+                                    set.weight === 0 ? emptyWeight : ""
+                                  }
+                                  aria-label={`${name} weight`}
+                                  onChange={(e) =>
+                                    updateSetLog(
                                       currentExIndex,
                                       setIdx,
-                                      undefined
-                                    );
+                                      "weight",
+                                      kitLoadToKg(
+                                        Number(e.target.value) || 0,
+                                        liftUnit,
+                                        currentExercise.exerciseId
+                                      )
+                                    )
+                                  }
+                                  disabled={set.completed}
+                                  className={cn(
+                                    FIELD_EDGE,
+                                    "min-h-[44px] w-full rounded-lg bg-muted px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                  )}
+                                />
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  value={set.reps || ""}
+                                  aria-label={`${name} ${
+                                    isTimedExercise ? "seconds" : "reps"
+                                  }`}
+                                  onChange={(e) =>
+                                    updateSetLog(
+                                      currentExIndex,
+                                      setIdx,
+                                      "reps",
+                                      Number(e.target.value) || 0
+                                    )
+                                  }
+                                  disabled={set.completed}
+                                  className={cn(
+                                    FIELD_EDGE,
+                                    "min-h-[44px] w-full rounded-lg bg-muted px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                  )}
+                                />
+                                {/* Keyed by exercise as well as set: a return to an
+                            earlier exercise remounts its checks, so only a
+                            set ticked on screen pops (Pol1). */}
+                                <SetCheck
+                                  key={`${currentExIndex}:${setIdx}`}
+                                  completed={set.completed}
+                                  editLabel={`Edit completed ${lowerFirst(name)}`}
+                                  best={isBest}
+                                  guideAnchor={
+                                    setHelpRequest === 0 &&
+                                    firstWorkout &&
+                                    currentExIndex === 0 &&
+                                    setIdx === currentSetIndex
+                                      ? "first-set"
+                                      : undefined
+                                  }
+                                  onComplete={() => void completeSet(setIdx)}
+                                  onEdit={() => {
+                                    haptic();
+                                    setEditingSet({
+                                      exIdx: currentExIndex,
+                                      setIdx,
+                                    });
                                   }}
-                                >
-                                  Clear
-                                </Button>
+                                />
                               </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                              {/* Pick effort before completion so it reaches the
+                          progression call made when the final set is logged. */}
+                              {showRPE &&
+                                !set.completed &&
+                                set.type !== "warmup" && (
+                                  /* Ratings keep full touch targets and wrap as text
+                           grows. Revealing them records no effort until
+                           the lifter chooses one. */
+                                  <div
+                                    data-rpe-row
+                                    className="space-y-1 border-t border-border/30 bg-muted/30 px-3 py-1.5"
+                                  >
+                                    <SegmentedControl
+                                      ariaLabel={`RPE for ${lowerFirst(name)}`}
+                                      value={set.rpe ?? null}
+                                      layout="wrap"
+                                      options={RPE_OPTIONS.map((rpe) => ({
+                                        value: rpe,
+                                        label: rpe,
+                                      }))}
+                                      onChange={(rpe) => {
+                                        haptic("select");
+                                        updateSetRPE(
+                                          currentExIndex,
+                                          setIdx,
+                                          rpe
+                                        );
+                                      }}
+                                      className="grid grid-cols-5 gap-1 @max-[14rem]:grid-cols-3 [&_button]:min-w-[44px] [&_button]:px-1 [&_button]:text-xs [&_button]:font-mono [&_button]:tabular-nums"
+                                    />
+                                    {typeof set.rpe === "number" && (
+                                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                        <span className="pl-1 text-xs text-muted-foreground">
+                                          <span className="font-mono tabular-nums">
+                                            {set.rpe}
+                                          </span>{" "}
+                                          · {rpeReserveWords(set.rpe)}
+                                        </span>{" "}
+                                        <Button
+                                          variant="ghost"
+                                          className="px-2 text-xs text-muted-foreground"
+                                          aria-label={`Clear RPE for ${lowerFirst(name)}`}
+                                          onClick={(event) => {
+                                            haptic(10);
+                                            event.currentTarget
+                                              .closest("[data-rpe-row]")
+                                              ?.querySelector<HTMLButtonElement>(
+                                                '[role="radio"]'
+                                              )
+                                              ?.focus();
+                                            updateSetRPE(
+                                              currentExIndex,
+                                              setIdx,
+                                              undefined
+                                            );
+                                          }}
+                                        >
+                                          Clear
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                            </div>
+                          );
+                        })}
                       </>
                     );
                   })()}
@@ -3638,7 +3656,7 @@ export default function WorkoutSession({
                       onClick={() => {
                         changeSetType(currentExIndex, typeSheet, type);
                         setTypeSheet(null);
-                        haptic(10);
+                        haptic("select");
                       }}
                       className={cn(
                         "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted",

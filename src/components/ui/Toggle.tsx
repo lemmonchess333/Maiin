@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 
 interface ToggleProps {
   /** Current on/off state. */
@@ -96,6 +97,8 @@ export function Toggle({
           "(prefers-reduced-motion: reduce)"
         ).matches;
         tap.current = x === null || still ? null : { x, at: performance.now() };
+        // A switch's click. A caller that also taps plays once (haptic.ts).
+        haptic("rigid");
         onChange();
       }}
       className={cn(

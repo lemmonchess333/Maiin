@@ -110,7 +110,7 @@ export default function WorkoutRestTimer({
   useEffect(() => {
     if (seconds >= target && !chimeFired.current) {
       chimeFired.current = true;
-      haptic([200, 100, 200]);
+      haptic("restOver");
       playChime();
       announce("Rest over");
     }

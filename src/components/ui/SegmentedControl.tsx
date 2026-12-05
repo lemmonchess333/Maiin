@@ -50,6 +50,7 @@ import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -139,8 +140,12 @@ function SegmentedControl<T extends string | number>({
     const opt = options[targetIndex];
     if (!opt || !isOptionEnabled(targetIndex)) return;
     btnRefs.current[targetIndex]?.focus();
-    if (opt.value !== value) onChange(opt.value);
-    else if (activate) onReselect?.(opt.value);
+    if (opt.value !== value) {
+      // The tick of a value moving, as a native segmented control gives.
+      // A caller that also taps in its onChange plays once (haptic.ts).
+      haptic("select");
+      onChange(opt.value);
+    } else if (activate) onReselect?.(opt.value);
   }
 
   function step(direction: 1 | -1, fromIndex: number) {

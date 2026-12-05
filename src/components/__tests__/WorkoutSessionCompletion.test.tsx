@@ -2380,7 +2380,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
       "0:00"
     );
     expect(region).toHaveTextContent(/^Rest over$/);
-    expect(haptic).not.toHaveBeenCalledWith([200, 100, 200]);
+    expect(haptic).not.toHaveBeenCalledWith("restOver");
   });
 
   it("re-arms the completion alert when an expired rest is extended", async () => {
@@ -2393,7 +2393,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
 
     // Run past the 90s target: the alert fires once.
     await background(95_000);
-    const chime = [200, 100, 200];
+    const chime = "restOver";
     expect(haptic).toHaveBeenCalledWith(chime);
     (haptic as unknown as { mockClear: () => void }).mockClear();
 

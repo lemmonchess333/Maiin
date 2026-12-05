@@ -240,8 +240,8 @@ export default function Circuit() {
       spokenIndexRef.current = index;
       const segment = player.current;
       if (segment?.cue) audio.speak(segment.cue);
-      if (segment?.type === "hard" || segment?.type === "recovery")
-        haptic("medium");
+      if (segment?.type === "hard") haptic("intervalHard");
+      else if (segment?.type === "recovery") haptic("intervalEasy");
       return;
     }
     const switchAt = steps[index] ? circuitSwitchAt(steps[index]) : null;
@@ -262,7 +262,7 @@ export default function Circuit() {
     if (phase !== "running" && phase !== "paused" && phase !== "ending") return;
     timer.pause();
     audio.speak(CIRCUIT_DONE_CUE);
-    haptic("medium");
+    haptic("finish");
     void wakeLock.release();
     dispatch({ type: "complete" });
   }, [player.isComplete, phase, timer, audio, wakeLock]);
