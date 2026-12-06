@@ -47,11 +47,16 @@ own and are not listed.
   improve-animations, mobile-native, pick-ui-library, prototype (here
   `prototype-emil`), remove-animations, review-animations, write-swift
 - **Source:** [emilkowalski/skills](https://github.com/emilkowalski/skills),
-  updated 2026-11-09 to commit `715c180` (four new skills:
-  animation-performance, choreograph, gestures, remove-animations); first
-  installed 2026-10-05 with `npx skills@latest add emilkowalski/skills
---agent claude-code --copy`. `skills-lock.json` records each skill's
-  source and hash.
+  updated 2026-12-06 to commit `f2a50de` (every skill here, text only: no
+  skill added or removed); before that 2026-11-09 to commit `715c180` (four
+  new skills: animation-performance, choreograph, gestures,
+  remove-animations); first installed 2026-10-05 with
+  `npx skills@latest add emilkowalski/skills --agent claude-code --copy`.
+  `skills-lock.json` records each skill's source, hash and, since the
+  2026-12-06 update, the commit it was copied at.
+- **Not copied:** ask-emil, fix-layout-shift and learn-taste, new upstream
+  since `715c180`. The CLI names them on an update and adds them only with
+  `--discover`. No skill here calls one of them.
 - **Local changes:** his `prototype` is renamed `prototype-emil` (folder and
   `name:`), because Matt's `prototype` already holds that name. Its entry is
   left out of `skills-lock.json`, so the CLI won't write it back over Matt's.
@@ -109,7 +114,10 @@ own and are not listed.
   upstream's `prototype` over `prototype-emil` by hand and set its `name:`
   again. Check `git status` afterwards: the CLI installs any skill it finds
   under its own name, so a new upstream skill that shares a name with one
-  here will overwrite it.
+  here will overwrite it. It also writes a second copy of every skill to
+  `.agents/skills/`, which this repo does not keep: delete `.agents/`. Then
+  check that each skill a copy points to is here:
+  `grep -rhoE '\.\./[a-z-]+/SKILL\.md' .claude/skills | sort -u`.
 - **graphify:** updating means re-running its installer, which rewrites the
   hooks in `.claude/settings.json` and the CLAUDE.md graphify section. Diff
   both before committing, and re-apply the `SKILL.md` change above.
