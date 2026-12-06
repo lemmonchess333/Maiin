@@ -72,6 +72,41 @@ steppers. Needs a TestFlight build from this change onwards.
       largest standard size. Passing: the name, the steppers and the Log
       button fit at 320 pt wide (an iPhone SE) without clipping.
 
+## The design pass: how things move (DESIGN_GUIDE §8 and §14v, 6 December 2026)
+
+Everything that moves takes one of three curves and two springs
+(`src/lib/motion.ts`), a session's line on Home and Train carries its
+mark as a glyph in the words, and the recap's figures take their job's
+colour. Unit tests hold the curves and the markup, and the emulator
+frames show the still screens; only a phone shows how a press, a sheet
+and a reward feel in the hand. Needs a TestFlight build from this change
+onwards.
+
+- [ ] **A press answers at once.** Tap Start workout, a tab, a day on
+      Home's week and a row in Settings. Passing: each dips the moment
+      the finger lands and comes back without a wobble; nothing feels
+      like it waits before it moves.
+- [ ] **Sheets and selections.** Open and drag down a sheet (a day's
+      sheet on Train, Food's serving sheet), switch Lift and Run on
+      Train, and toggle a switch in Settings → Notifications. Passing:
+      the sheet rises quickly and settles with no bounce, a sheet let go
+      halfway settles from where it was, and the selected pill and the
+      switch's thumb glide across.
+- [ ] **Only rewards bounce.** Finish a lift with a new best, and open a
+      waiting badge from Home. Passing: the badge and the new best land
+      with one small bounce; no button, card or sheet on the way there
+      bounces.
+- [ ] **The session's line.** Home and Train on a lift day and a run
+      day, in both themes, on an iPhone SE and a large phone. Passing:
+      the small drawing stands on the card with no box behind it, the
+      line under the lift's name starts with a small arrow or equals
+      sign, and the name and load fit one line at the default text size.
+- [ ] **The review's colours.** Open the Weekly review after a week with
+      lifts, runs and food. Passing: kg lifted reads in lifting's
+      purple, the distance in running's coral, the food days in food's
+      orange, the session count in the text colour, each easy to read in
+      both themes outdoors.
+
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
 Auto-pause stops the run's clock on a GPS point, which the background
@@ -8162,7 +8197,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
