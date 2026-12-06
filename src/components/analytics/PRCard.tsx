@@ -96,7 +96,7 @@ export default function PRCard({
               </div>
               <div className="flex items-center gap-2 flex-shrink-0 ml-3">
                 <div className="text-right">
-                  <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+                  <p className="text-sm font-bold font-mono tabular-nums tracking-tight text-foreground">
                     {pr.value}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -123,7 +123,7 @@ export default function PRCard({
               key={pr.label}
               to={`/run/${pr.runId}`}
               aria-label={`${pr.label}, ${pr.value}, ${pr.date}. View this run.`}
-              className={`${rowClass} active:bg-muted/40 transition-colors`}
+              className={`${rowClass} hover:bg-muted/40 active:bg-muted transition-colors`}
             >
               {content}
             </Link>
@@ -141,7 +141,7 @@ export default function PRCard({
                   key={up.place}
                   to={`/run/${up.runId}`}
                   aria-label={`${up.label}, ${placeLabel(up.place)}, ${up.value}, ${up.date}. View this run.`}
-                  className="flex min-h-[44px] items-center justify-between py-2 pl-6 pr-4 active:bg-muted/40 transition-colors"
+                  className="flex min-h-[44px] items-center justify-between py-2 pl-6 pr-4 hover:bg-muted/40 active:bg-muted transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <PlaceDisc place={up.place} decorative />
@@ -151,7 +151,7 @@ export default function PRCard({
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0 ml-3">
                     <div className="text-right">
-                      <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                      <p className="text-sm font-semibold font-mono tabular-nums tracking-tight text-foreground">
                         {up.value}
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
