@@ -151,7 +151,7 @@ export default function PRCard({
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0 ml-3">
                     <div className="text-right">
-                      <p className="text-sm font-semibold font-mono tabular-nums tracking-tight  text-foreground">
+                      <p className="text-sm font-semibold font-mono tabular-nums tracking-tight text-foreground">
                         {up.value}
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
