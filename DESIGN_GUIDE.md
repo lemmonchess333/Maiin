@@ -747,8 +747,34 @@ behaviour.
 
 ## 8. Interaction & motion
 
-- **Tap feedback:** `scale(0.97)` on `:active`, 150ms `cubic-bezier(0.4,0,0.2,1)`.
-  Use `.pressable` or the primitives (which bake it in).
+- **Tap feedback:** `scale(0.97)` on `:active`, 150 ms on the arriving
+  curve (`--ease-out`), so the press answers at once. Use `.pressable` or
+  the primitives (which bake it in).
+- **Three curves and two springs, and no others** (§14v, 6 December
+  2026). Everything that moves takes one of them, so a sheet, a card and
+  a number move with one hand; they were 11 curves and 14 springs, each
+  chosen where it was written. `src/lib/motion.ts` holds them for framer
+  and the Web Animations API, `src/index.css` holds the same curves for
+  CSS and Tailwind (`ease-out` is also Tailwind's default here), and
+  `motionCurves.test.ts` keeps the two equal and fails on a curve or a
+  spring written anywhere else.
+  - `EASE_OUT` / `ease-out` (`0.23, 1, 0.32, 1`): something arriving, or
+    a control answering a touch. Fast at the start, then it settles.
+  - `EASE_MOVE` / `ease-move` (`0.77, 0, 0.175, 1`): something already on
+    screen going to another place (a switch's thumb, a food to the wheel).
+  - `EASE_DRAWER` / `ease-drawer` (`0.32, 0.72, 0, 1`): a sheet or a
+    panel coming up from an edge, as iOS draws it.
+  - `EASE_OVERSHOOT` (`0.34, 1.56, 0.64, 1`) and `SPRING_POP`: a reward
+    landing, with one small bounce. Rewards only; a control never bounces.
+  - `SPRING_SNAP`: something the hand moved, settling with no bounce (a
+    dragged row, a sheet let go, a selected pill gliding).
+    Outside them on purpose: `linear` for a fill that moves at the speed of
+    what it measures, the plain `ease-in-out` for a loop that breathes or a
+    dissolve between two pictures, the launch mark's own rise, and the
+    water's slow spring. Nothing eases in: a move that starts slowly reads
+    as the app waiting. Name the property that changes (`transition`,
+    `transition-[width]`, `transition-colors`); `transition-all` is refused
+    by the same test, since it also animates layout nobody meant to move.
 - **Haptics:** call the `haptic()` utility on button/card taps (Capacitor).
 - **Count-up:** the moments' numbers count up as they appear, through
   `AnimatedNumber` (`StatFigure`'s `count` draws one; `useCountUp` is for
@@ -774,7 +800,7 @@ behaviour.
   (700 ms), a horizontal bar fills from its start (700 ms, 130 ms apart)
   and the usual week lands on it as it settles, a scatter's points and a
   donut's slices fade in one after another, and an outline or an average
-  fades in after the bars, all on `cubic-bezier(0.2, 0.8, 0.2, 1)`. A
+  fades in after the bars, all on the arriving curve (`EASE_OUT`). A
   chart plays it the first time it has something to draw and is on the
   screen, so one below the fold comes in as it scrolls into view; a
   re-render, a data refresh, a range or metric switch and a view switch
@@ -1337,7 +1363,7 @@ Constraints these primitives must keep:
 
 ### 14g. Interactive Patterns
 
-- **Tap feedback:** scale(0.97) on active, 150ms cubic-bezier transition
+- **Tap feedback:** scale(0.97) on active, 150 ms on the arriving curve (§8)
 - **Haptic:** Called on all button/card taps via haptic() utility
 - **Count-up animation:** the moments' numbers count up as they appear: Home's streak and performance score (`useCountUp`, once a session), the Food ring and macros (on Food and on Home's food card, which draws the same ring and tiles), the workout finish screen's three figures and the weekly recap's first card (`AnimatedNumber`, which is plain text from the first paint under Reduce Motion)
 - **Water card:** Fill-from-bottom gradient animation, wave SVG, bubble particles, ripple on add
@@ -1764,3 +1790,36 @@ Benchmarked against Runna, Hevy, and Strava:
   its column headers (the last spaced capitals in the app, §4), the three
   figures under the title (the clock and the bar's line say them), the
   progress bar and the drawings strip.
+
+### 14v. The design pass of 6 December 2026: one hand, and colour on the figure
+
+- **Why.** The owner asked for the app's look, feel and motion to be
+  improved, and for a designer's account of what works, what does not and
+  what reads as machine-made. Every main screen was captured in both
+  themes and scored against §14m; nearly every measured rule passed, so
+  what was wrong was not on that list. It was sameness: one curve for
+  everything, the same ringed icon and boxed thumbnail on every card, and
+  colour drawn beside the person's numbers as a stripe, not on them.
+- **One hand in the motion.** §8's three curves and two springs. Presses
+  and arrivals start fast; nothing eases in; only rewards bounce.
+- **The hero's line.** The line under a session's title (Home's hero,
+  Train's session card) carries its mark as a small glyph in the words,
+  in the sport's colour when the number went up. It was a ringed circle
+  the size of a button, which read as something to tap. The session's
+  small drawing beside it stands on the card with no tile behind it: a
+  drawing is the app's own art (§0), and a grey box made it a thumbnail.
+- **The recap's figures carry their own colour.** `StatRow` draws a
+  figure that belongs to one job in that job's text colour (kg lifted,
+  km run, food days, new bests) and one that counts across jobs
+  (sessions, weight) in the foreground. The coloured rule down each
+  row's left edge is gone: it gave the rows a second margin, and a
+  stripe beside a number is the commonest mark of a generated layout.
+- **Left for the owner to call, with frames to compare.** Each of these
+  revises a dated call of the owner's, so none is built: the dark card's
+  outline (29 November), the selected segment's inverted fill
+  (2 December), and one tinted box for every notice (`Banner`).
+- **Frames for a pass.** `npm run design:frames` shoots the main screens
+  at 393 and 320 px in both themes into `screenshots/design-pass/<name>`
+  (`TROPOS_DESIGN_PASS=<name>`), and `TROPOS_DESIGN_CSS=<file>` adds a
+  trial stylesheet to every page, so a token can be tried on every screen
+  before it is written into the app.

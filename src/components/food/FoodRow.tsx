@@ -1,3 +1,4 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   animate,
@@ -81,7 +82,7 @@ const OPEN_OFFSET = -96;
 const OPEN_THRESHOLD = -52;
 const FULL_SWIPE_THRESHOLD = -200;
 /** How the row settles, open or closed. */
-const SETTLE = { type: "spring", stiffness: 400, damping: 35 } as const;
+const SETTLE = SPRING_SNAP;
 
 /**
  * Quantity label formatter (change #5).

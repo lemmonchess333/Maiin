@@ -1,3 +1,4 @@
+import { SPRING_POP } from "@/lib/motion";
 import { m, AnimatePresence } from "framer-motion";
 import type { EarnedBadge } from "./badges";
 import {
@@ -78,7 +79,7 @@ export function BadgeEarnedContent({
         initial={{ scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.5, opacity: 0 }}
-        transition={{ type: "spring", damping: 16, stiffness: 280 }}
+        transition={SPRING_POP}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xs rounded-3xl p-8 text-center space-y-4 shadow-2xl relative overflow-hidden"
         style={{

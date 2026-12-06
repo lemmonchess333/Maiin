@@ -1,3 +1,4 @@
+import { EASE_MOVE, EASE_OUT } from "@/lib/motion";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { m, type Easing, type Transition } from "framer-motion";
 import {
@@ -191,7 +192,8 @@ const FLIGHT_END = arcEndPoint(
   DAY.target,
   "left"
 );
-const FLIGHT_EASE = [0.4, 0, 0.2, 1] as const;
+/* The page's own flight (`FoodLogFlight`) moves on this curve. */
+const FLIGHT_EASE = EASE_MOVE;
 /** What flies: our drawing of the dish, as the page reads it from the
  *  meal's names. */
 const FLIGHT_ART = foodArtUrl(
@@ -821,7 +823,7 @@ function ResultSheet({ live }: { live: boolean }) {
                     },
                     scale: {
                       ...LOOP,
-                      ease: "easeOut",
+                      ease: EASE_OUT,
                       times: times(0, TAP - 0.1, TAP, TAP + 0.35, LOOP_S),
                     },
                   }}

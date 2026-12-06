@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import {
   rebasedPrescription,
   sessionExercise,
@@ -3011,7 +3012,7 @@ export default function WorkoutSession({
                       initial={reduceMotion ? false : { opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={reduceMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: 0.15, ease: "easeOut" }}
+                      transition={{ duration: 0.15, ease: EASE_OUT }}
                       className="absolute inset-0"
                     >
                       {/* One mount a rest: a set logged during one swaps
@@ -3033,7 +3034,7 @@ export default function WorkoutSession({
                       initial={reduceMotion ? false : { opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={reduceMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: 0.15, ease: "easeOut" }}
+                      transition={{ duration: 0.15, ease: EASE_OUT }}
                       aria-hidden="true"
                       className="absolute inset-0 flex items-end justify-center"
                     >

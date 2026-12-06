@@ -45,6 +45,7 @@
  *     options and wrapping; Space/Enter commit the focused option
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
+import { SPRING_SNAP } from "@/lib/motion";
 import { useId, useRef } from "react";
 import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
@@ -102,13 +103,6 @@ const OPTION_BASE = [
   "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
-
-const THUMB_SPRING = {
-  type: "spring" as const,
-  stiffness: 480,
-  damping: 36,
-  mass: 0.7,
-};
 
 function SegmentedControl<T extends string | number>({
   options,
@@ -285,7 +279,7 @@ function SegmentedControl<T extends string | number>({
                 {selected && animateSlide && MotionSpan && (
                   <MotionSpan
                     layoutId={`seg-thumb-${thumbId}`}
-                    transition={THUMB_SPRING}
+                    transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
                   />
@@ -303,7 +297,7 @@ function SegmentedControl<T extends string | number>({
                 {selected && (
                   <MotionSpan
                     layoutId={`seg-thumb-${thumbId}`}
-                    transition={THUMB_SPRING}
+                    transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-lg bg-segment-selected"
                   />

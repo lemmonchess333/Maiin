@@ -18,6 +18,7 @@
  * person's own movement), but nothing slides or springs on its own: a
  * turn or a close is immediate.
  */
+import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import {
   useEffect,
   useEffectEvent,
@@ -58,7 +59,7 @@ import {
 
 /** The dark gap between two photos while one slides in, in px. */
 const GAP_PX = 16;
-const SPRING = { type: "spring", stiffness: 420, damping: 40 } as const;
+const SPRING = SPRING_SNAP;
 
 const STAGE_BUTTON =
   "text-stage-foreground hover:bg-stage-raised focus-visible:ring-offset-stage";
@@ -222,7 +223,7 @@ export default function PostPhotoViewer({
     const height = stageSize.current.height || window.innerHeight;
     animate(pullY, height, {
       duration: 0.2,
-      ease: "easeOut",
+      ease: EASE_OUT,
       velocity: velocity * 1000,
     }).then(onClose);
   };

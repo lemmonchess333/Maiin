@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -461,8 +462,7 @@ export default function FoodCameraModal({
         streamRef.current = stream;
         const videoTrack = stream.getVideoTracks?.()[0];
         const caps = videoTrack?.getCapabilities?.() as
-          | { torch?: boolean }
-          | undefined;
+          { torch?: boolean } | undefined;
         setTorchSupported(Boolean(caps?.torch));
         setTorchOn(false);
         setCameraState("granted");
@@ -1010,7 +1010,7 @@ export default function FoodCameraModal({
                     ? undefined
                     : { opacity: 1, scale: locked ? 0.965 : 1 }
                 }
-                transition={{ duration: 0.28, ease: "easeOut" }}
+                transition={{ duration: 0.28, ease: EASE_OUT }}
               >
                 {/* Hairline ring + lift shadow seat the card against the
                     ambient backdrop — without them a dark photo's edge
@@ -1053,7 +1053,7 @@ export default function FoodCameraModal({
                       reducedMotion ? false : { opacity: 0, scale: 1.12 }
                     }
                     animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.3, ease: "easeOut" }}
+                    transition={{ duration: 0.3, ease: EASE_OUT }}
                   />
                 ))}
 
@@ -1122,7 +1122,7 @@ export default function FoodCameraModal({
                   className="flex w-full flex-col items-center gap-4 text-center"
                   initial={reducedMotion ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  transition={{ duration: 0.22, ease: EASE_OUT }}
                 >
                   <div className="space-y-1">
                     <p className="text-base font-semibold text-white">
@@ -1158,7 +1158,7 @@ export default function FoodCameraModal({
                       initial={reducedMotion ? false : { opacity: 0, y: 7 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={reducedMotion ? undefined : { opacity: 0, y: -7 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
+                      transition={{ duration: 0.18, ease: EASE_OUT }}
                       className="text-base font-semibold text-white"
                     >
                       {locked ? (
@@ -1182,7 +1182,7 @@ export default function FoodCameraModal({
                                 reducedMotion ? false : { pathLength: 0 }
                               }
                               animate={{ pathLength: 1 }}
-                              transition={{ duration: 0.32, ease: "easeOut" }}
+                              transition={{ duration: 0.32, ease: EASE_OUT }}
                             />
                           </svg>
                           Done

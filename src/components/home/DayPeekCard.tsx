@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -192,10 +193,10 @@ function DiaryRowShell({
 
 /* Opening and closing, so the strong ease-out at a section's 200 ms
    (`Collapse`); it opened on framer's default curve. */
-const PEEK_MOTION = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const;
+const PEEK_MOTION = { duration: 0.2, ease: EASE_OUT } as const;
 const PEEK_OPEN = { opacity: 1, height: "auto" } as const;
 /** Another day's words come in quickly: the card is already there. */
-const DAY_FADE = { duration: 0.15, ease: [0.23, 1, 0.32, 1] } as const;
+const DAY_FADE = { duration: 0.15, ease: EASE_OUT } as const;
 
 export default function DayPeekCard({
   dateKey,
@@ -523,7 +524,7 @@ export default function DayPeekCard({
       <div className="pt-1">
         <div aria-hidden="true" className="relative h-1">
           <div
-            className="absolute bottom-0 left-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            className="absolute bottom-0 left-4 transition-transform duration-200 ease-out motion-reduce:transition-none"
             style={{
               width: "calc((100% - 2rem - 36px) / 7)",
               transform: `translateX(calc(${String(weekdayIndex)} * (100% + 6px)))`,

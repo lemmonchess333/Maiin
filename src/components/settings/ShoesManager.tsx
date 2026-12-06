@@ -39,7 +39,7 @@ function MileageBar({ shoe }: { shoe: Shoe }) {
       </div>
       <div className="h-2 rounded-full track-cut overflow-hidden">
         <div
-          className={cn("h-full rounded-full transition-all", wearClass)}
+          className={cn("h-full rounded-full transition-[width]", wearClass)}
           style={{ width: `${pct}%` }}
         />
       </div>

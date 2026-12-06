@@ -1,3 +1,4 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import {
   useEffect,
   useMemo,
@@ -109,7 +110,7 @@ interface RunBottomSheetProps {
 // "splits appear after each km" line before the first lap — which is
 // also what makes the state filmable on the capture rig's 150m walk.
 const SNAPS: [number, number, number] = [0.13, 0.42, 0.91];
-const SHEET_SPRING = { type: "spring" as const, stiffness: 520, damping: 44 };
+const SHEET_SPRING = SPRING_SNAP;
 /** A release this long after the last move carries no speed. */
 const STALE_VELOCITY_MS = 60;
 

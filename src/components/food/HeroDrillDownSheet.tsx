@@ -101,7 +101,7 @@ function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
       </div>
       <div className="h-1.5 rounded-full overflow-hidden bg-muted">
         <div
-          className="h-full rounded-full transition-all"
+          className="h-full rounded-full transition-[width]"
           style={{ width: `${pct}%`, background: color }}
         />
       </div>
@@ -182,7 +182,7 @@ function MicroRow({
       </div>
       <div className="h-1.5 rounded-full overflow-hidden bg-muted">
         <div
-          className="h-full rounded-full transition-all"
+          className="h-full rounded-full transition-[width]"
           style={{ width: `${pct}%`, background: barColor }}
         />
       </div>
@@ -291,7 +291,7 @@ export default function HeroDrillDownSheet({
             </div>
             <div className="h-2 rounded-full overflow-hidden bg-muted">
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full rounded-full transition-[width]"
                 style={{
                   width: `${calorieBarPct}%`,
                   /* The calorie ring's colours: orange, and its deeper

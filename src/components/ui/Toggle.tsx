@@ -1,3 +1,4 @@
+import { EASE_MOVE_CSS } from "@/lib/motion";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -34,10 +35,10 @@ interface ToggleProps {
  */
 
 /* The knob's travel when the switch is tapped: a move between two places
-   on screen, so the strong ease-in-out, inside a control's 200ms. */
+   on screen, so the moving curve, inside a control's 200ms. */
 const KNOB_SLIDE: KeyframeAnimationOptions = {
   duration: 200,
-  easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+  easing: EASE_MOVE_CSS,
 };
 
 /** How long after a tap a change of `checked` is still that tap's. A switch

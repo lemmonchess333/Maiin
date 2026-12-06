@@ -1,3 +1,4 @@
+import { EASE_OVERSHOOT } from "@/lib/motion";
 import { useEffect, useId, type CSSProperties, type ReactNode } from "react";
 import { m } from "framer-motion";
 import { Flame, Trophy } from "lucide-react";
@@ -199,7 +200,7 @@ export default function FinishHero({
             className="absolute inset-0 flex items-center justify-center"
             initial={reduce ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, ease: [0.34, 1.4, 0.64, 1] }}
+            transition={{ duration: 0.5, ease: EASE_OVERSHOOT }}
           >
             {picture}
           </m.div>
@@ -226,7 +227,9 @@ export default function FinishHero({
           style={
             review
               ? undefined
-              : ({ "--display-scale": displayScale(figureText) } as CSSProperties)
+              : ({
+                  "--display-scale": displayScale(figureText),
+                } as CSSProperties)
           }
         >
           {"value" in figure ? (

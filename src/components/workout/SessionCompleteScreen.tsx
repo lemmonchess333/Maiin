@@ -1,3 +1,4 @@
+import { EASE_OVERSHOOT } from "@/lib/motion";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
@@ -493,403 +494,413 @@ export default function SessionCompleteScreen({
             />
           </div>
 
-        <div className="space-y-6 pt-6 pb-6">
-          {/* Before saving, the decision comes before the session's
+          <div className="space-y-6 pt-6 pb-6">
+            {/* Before saving, the decision comes before the session's
               detail. First what the save says about the session that can
               still be changed: when it started, and an empty workout's
               name. */}
-          {!saved && (onChangeStart || onRename) && (
-            <Card padded={false} tone="flat" className="divide-y divide-border">
-              {onRename && (
-                <DetailRow
-                  label="Name"
-                  value={dayLabel}
-                  action="Rename"
-                  disabled={completing}
-                  onClick={() => setChanging("name")}
-                />
-              )}
-              {onChangeStart && startedAt !== undefined && (
-                <DetailRow
-                  label="Started"
-                  value={startLabel(startedAt, today)}
-                  action="Change"
-                  numeric
-                  disabled={completing}
-                  onClick={() => setChanging("start")}
-                />
-              )}
-            </Card>
-          )}
-          {changing === "start" && onChangeStart && startedAt !== undefined && (
-            <StartTimeSheet
-              startedAt={startedAt}
-              accountStart={accountStart}
-              planWeek={planWeek}
-              onSave={(at) => {
-                onChangeStart(at);
-                setChanging(null);
-              }}
-              onClose={() => setChanging(null)}
-            />
-          )}
-          {changing === "name" && onRename && (
-            <RenameWorkoutSheet
-              name={dayName}
-              onSave={(name) => {
-                onRename(name);
-                setChanging(null);
-              }}
-              onClose={() => setChanging(null)}
-            />
-          )}
-          {!saved && (
-            <div className="space-y-2">
-              <p
-                role="status"
-                className="text-center text-sm text-muted-foreground"
-              >
-                {status}
-              </p>
-              {onEdit && unticked > 0 && (
-                <p className="text-center text-sm text-muted-foreground">
-                  <InlineNumerals>
-                    {`${unticked} ${unticked === 1 ? "set" : "sets"} you haven’t ticked won’t be saved.`}
-                  </InlineNumerals>
-                </p>
-              )}
-              <Button
-                fullWidth
-                variant="neutral"
-                aria-label={
-                  saveStatus === "needs-attention"
-                    ? "Retry sync"
-                    : "Save workout"
-                }
-                onClick={onFinish}
-                loading={completing}
-              >
-                {saveStatus === "needs-attention"
-                  ? "Retry sync"
-                  : "Save workout"}
-              </Button>
-              {onEdit && (
-                <Button
-                  fullWidth
-                  variant="secondary"
-                  onClick={onEdit}
-                  disabled={completing}
-                >
-                  Edit workout
-                </Button>
-              )}
-              <Button
-                fullWidth
-                variant="ghost"
-                onClick={onClose}
-                disabled={completing}
-              >
-                {saveStatus === "needs-attention"
-                  ? "Close"
-                  : "Close without saving"}
-              </Button>
-            </div>
-          )}
-
-          {/* Below the first screen: the session's new bests in full, the
-              badge it earned, sharing, and the muscles it worked. The week
-              is on the first screen, so "Your week so far" no longer
-              repeats it here. The bests land a beat after the screen, a
-              little large and settling, and their trophy after them
-              (Pol1). */}
-          {listedBests.length > 0 && (
-            <m.section
-              aria-labelledby="session-new-bests"
-              className="space-y-2 origin-top"
-              initial={reduce ? false : { opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{
-                delay: 0.45,
-                duration: 0.46,
-                ease: [0.34, 1.56, 0.64, 1],
-              }}
-            >
-              <SectionHeading
-                size="compact"
-                id="session-new-bests"
-                className="flex items-center gap-2"
-              >
-                New bests
-                <span className="rounded-full bg-achievement/15 px-2 text-sm font-bold font-mono tabular-nums text-achievement-strong">
-                  {listedBests.length}
-                </span>
-              </SectionHeading>
+            {!saved && (onChangeStart || onRename) && (
               <Card
                 padded={false}
                 tone="flat"
                 className="divide-y divide-border"
               >
-                {listedBests.map(({ key, name, exerciseId, result }) => (
-                  <div key={key} className="flex items-center gap-3 p-3">
-                    <ExerciseThumb exerciseId={exerciseId ?? ""} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {name}
-                      </p>
-                      <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
-                        {formatKitLoad(result.weight, liftUnit, exerciseId)} ×{" "}
-                        {result.reps}
-                      </p>
-                      {result.bestBeforeSession && (
-                        <p className="text-xs text-muted-foreground">
-                          Was{" "}
-                          <span className="font-mono tabular-nums">
-                            {formatKitLoad(
-                              result.bestBeforeSession.weight,
-                              liftUnit,
-                              exerciseId
-                            )}{" "}
-                            × {result.bestBeforeSession.reps}
-                          </span>
+                {onRename && (
+                  <DetailRow
+                    label="Name"
+                    value={dayLabel}
+                    action="Rename"
+                    disabled={completing}
+                    onClick={() => setChanging("name")}
+                  />
+                )}
+                {onChangeStart && startedAt !== undefined && (
+                  <DetailRow
+                    label="Started"
+                    value={startLabel(startedAt, today)}
+                    action="Change"
+                    numeric
+                    disabled={completing}
+                    onClick={() => setChanging("start")}
+                  />
+                )}
+              </Card>
+            )}
+            {changing === "start" &&
+              onChangeStart &&
+              startedAt !== undefined && (
+                <StartTimeSheet
+                  startedAt={startedAt}
+                  accountStart={accountStart}
+                  planWeek={planWeek}
+                  onSave={(at) => {
+                    onChangeStart(at);
+                    setChanging(null);
+                  }}
+                  onClose={() => setChanging(null)}
+                />
+              )}
+            {changing === "name" && onRename && (
+              <RenameWorkoutSheet
+                name={dayName}
+                onSave={(name) => {
+                  onRename(name);
+                  setChanging(null);
+                }}
+                onClose={() => setChanging(null)}
+              />
+            )}
+            {!saved && (
+              <div className="space-y-2">
+                <p
+                  role="status"
+                  className="text-center text-sm text-muted-foreground"
+                >
+                  {status}
+                </p>
+                {onEdit && unticked > 0 && (
+                  <p className="text-center text-sm text-muted-foreground">
+                    <InlineNumerals>
+                      {`${unticked} ${unticked === 1 ? "set" : "sets"} you haven’t ticked won’t be saved.`}
+                    </InlineNumerals>
+                  </p>
+                )}
+                <Button
+                  fullWidth
+                  variant="neutral"
+                  aria-label={
+                    saveStatus === "needs-attention"
+                      ? "Retry sync"
+                      : "Save workout"
+                  }
+                  onClick={onFinish}
+                  loading={completing}
+                >
+                  {saveStatus === "needs-attention"
+                    ? "Retry sync"
+                    : "Save workout"}
+                </Button>
+                {onEdit && (
+                  <Button
+                    fullWidth
+                    variant="secondary"
+                    onClick={onEdit}
+                    disabled={completing}
+                  >
+                    Edit workout
+                  </Button>
+                )}
+                <Button
+                  fullWidth
+                  variant="ghost"
+                  onClick={onClose}
+                  disabled={completing}
+                >
+                  {saveStatus === "needs-attention"
+                    ? "Close"
+                    : "Close without saving"}
+                </Button>
+              </div>
+            )}
+
+            {/* Below the first screen: the session's new bests in full, the
+              badge it earned, sharing, and the muscles it worked. The week
+              is on the first screen, so "Your week so far" no longer
+              repeats it here. The bests land a beat after the screen, a
+              little large and settling, and their trophy after them
+              (Pol1). */}
+            {listedBests.length > 0 && (
+              <m.section
+                aria-labelledby="session-new-bests"
+                className="space-y-2 origin-top"
+                initial={reduce ? false : { opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{
+                  delay: 0.45,
+                  duration: 0.46,
+                  ease: EASE_OVERSHOOT,
+                }}
+              >
+                <SectionHeading
+                  size="compact"
+                  id="session-new-bests"
+                  className="flex items-center gap-2"
+                >
+                  New bests
+                  <span className="rounded-full bg-achievement/15 px-2 text-sm font-bold font-mono tabular-nums text-achievement-strong">
+                    {listedBests.length}
+                  </span>
+                </SectionHeading>
+                <Card
+                  padded={false}
+                  tone="flat"
+                  className="divide-y divide-border"
+                >
+                  {listedBests.map(({ key, name, exerciseId, result }) => (
+                    <div key={key} className="flex items-center gap-3 p-3">
+                      <ExerciseThumb exerciseId={exerciseId ?? ""} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {name}
                         </p>
-                      )}
+                        <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
+                          {formatKitLoad(result.weight, liftUnit, exerciseId)} ×{" "}
+                          {result.reps}
+                        </p>
+                        {result.bestBeforeSession && (
+                          <p className="text-xs text-muted-foreground">
+                            Was{" "}
+                            <span className="font-mono tabular-nums">
+                              {formatKitLoad(
+                                result.bestBeforeSession.weight,
+                                liftUnit,
+                                exerciseId
+                              )}{" "}
+                              × {result.bestBeforeSession.reps}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                      <m.span
+                        className="shrink-0"
+                        initial={
+                          reduce
+                            ? false
+                            : { opacity: 0, scale: 0.4, rotate: -18 }
+                        }
+                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                        transition={{
+                          delay: 0.7,
+                          duration: 0.52,
+                          ease: EASE_OVERSHOOT,
+                        }}
+                      >
+                        <Trophy
+                          className="size-5 text-achievement"
+                          aria-hidden="true"
+                        />
+                      </m.span>
                     </div>
-                    <m.span
-                      className="shrink-0"
-                      initial={
-                        reduce ? false : { opacity: 0, scale: 0.4, rotate: -18 }
-                      }
-                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                      transition={{
-                        delay: 0.7,
-                        duration: 0.52,
-                        ease: [0.34, 1.56, 0.64, 1],
-                      }}
-                    >
-                      <Trophy
-                        className="size-5 text-achievement"
-                        aria-hidden="true"
-                      />
-                    </m.span>
-                  </div>
+                  ))}
+                </Card>
+              </m.section>
+            )}
+
+            {/* The badge this session earned sits with its new bests, the
+              first thing under the first screen (Pol1, DS4). */}
+            {saved && <SessionBadge />}
+
+            {firsts.length > 0 && (
+              <Card size="compact" tone="muted" className="space-y-1">
+                {firsts.map(({ key, name, exerciseId, result }) => (
+                  <p key={key} className="text-sm text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      {name}
+                    </span>
+                    {" · "}
+                    <InlineNumerals>
+                      {setPRDescription(result, liftUnit, exerciseId)}
+                    </InlineNumerals>
+                  </p>
                 ))}
               </Card>
-            </m.section>
-          )}
+            )}
 
-          {/* The badge this session earned sits with its new bests, the
-              first thing under the first screen (Pol1, DS4). */}
-          {saved && <SessionBadge />}
-
-          {firsts.length > 0 && (
-            <Card size="compact" tone="muted" className="space-y-1">
-              {firsts.map(({ key, name, exerciseId, result }) => (
-                <p key={key} className="text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">{name}</span>
-                  {" · "}
-                  <InlineNumerals>
-                    {setPRDescription(result, liftUnit, exerciseId)}
-                  </InlineNumerals>
-                </p>
-              ))}
-            </Card>
-          )}
-
-          {/* What comes next, when neither the week nor the first
+            {/* What comes next, when neither the week nor the first
               screen's line said it; and a shorter session's note, said
               once. */}
-          {saved &&
-            planContext &&
-            !weekShown &&
-            heroLine !== planContext.next && (
-              <p className="text-sm text-muted-foreground">
-                <InlineNumerals>{planContext.next}</InlineNumerals>
-              </p>
+            {saved &&
+              planContext &&
+              !weekShown &&
+              heroLine !== planContext.next && (
+                <p className="text-sm text-muted-foreground">
+                  <InlineNumerals>{planContext.next}</InlineNumerals>
+                </p>
+              )}
+            {saved && variantNote && (
+              <p className="text-sm text-muted-foreground">{variantNote}</p>
             )}
-          {saved && variantNote && (
-            <p className="text-sm text-muted-foreground">{variantNote}</p>
-          )}
-          {/* The league line (Run30 call 2): mounted from the review, so it
+            {/* The league line (Run30 call 2): mounted from the review, so it
               reads the group before the save, and drawn only when the
               saved session raised your place. */}
-          <LeagueRiseLine
-            stage={
-              saved
-                ? saveStatus === "synced"
-                  ? "onServer"
-                  : "saving"
-                : completing || saveStatus !== undefined
-                  ? "saving"
-                  : "before"
-            }
-          />
-          {hasMuscleFigure(muscleCategories) && (
-            <Card tone="flat" className="@container">
-              {/* The session's drawing is the first screen's, so the
+            <LeagueRiseLine
+              stage={
+                saved
+                  ? saveStatus === "synced"
+                    ? "onServer"
+                    : "saving"
+                  : completing || saveStatus !== undefined
+                    ? "saving"
+                    : "before"
+              }
+            />
+            {hasMuscleFigure(muscleCategories) && (
+              <Card tone="flat" className="@container">
+                {/* The session's drawing is the first screen's, so the
                   muscles figure stands here, unless it already stands up
                   there. At larger text sizes it goes above the list, so it
                   cannot squeeze the names or set counts out. */}
-              <div className="flex items-center gap-4 @max-[16em]:flex-col @max-[16em]:items-stretch">
-                {object && (
-                  <MiniMuscleFigure
-                    categories={muscleCategories}
-                    className="h-32 w-auto shrink-0 self-center"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <SectionHeading size="compact" as="h3">
-                    Muscles worked
-                  </SectionHeading>
-                  <ul className="mt-2 space-y-1">
-                    {muscleRows.slice(0, 4).map(([category, count]) => (
-                      <li
-                        key={category}
-                        className="flex items-baseline justify-between gap-3 text-sm"
-                      >
-                        <span className="min-w-0 break-words text-foreground">
-                          {CATEGORY_DISPLAY[category] ??
-                            movementCategoryLabel(category)}
-                        </span>
-                        <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                          {count} {count === 1 ? "set" : "sets"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="flex items-center gap-4 @max-[16em]:flex-col @max-[16em]:items-stretch">
+                  {object && (
+                    <MiniMuscleFigure
+                      categories={muscleCategories}
+                      className="h-32 w-auto shrink-0 self-center"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <SectionHeading size="compact" as="h3">
+                      Muscles worked
+                    </SectionHeading>
+                    <ul className="mt-2 space-y-1">
+                      {muscleRows.slice(0, 4).map(([category, count]) => (
+                        <li
+                          key={category}
+                          className="flex items-baseline justify-between gap-3 text-sm"
+                        >
+                          <span className="min-w-0 break-words text-foreground">
+                            {CATEGORY_DISPLAY[category] ??
+                              movementCategoryLabel(category)}
+                          </span>
+                          <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
+                            {count} {count === 1 ? "set" : "sets"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          )}
+              </Card>
+            )}
 
-          <details open={detailsOpen} className="group space-y-3">
-            <summary
-              onClick={(event) => {
-                event.preventDefault();
-                setDetailsToggled(!detailsOpen);
-              }}
-              className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
-            >
-              Session details
-              <ChevronDown
-                className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-            {/* Exercise Breakdown. Open by default once saved so the lifter's
+            <details open={detailsOpen} className="group space-y-3">
+              <summary
+                onClick={(event) => {
+                  event.preventDefault();
+                  setDetailsToggled(!detailsOpen);
+                }}
+                className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
+              >
+                Session details
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              {/* Exercise Breakdown. Open by default once saved so the lifter's
                 sets are immediately scannable without an extra tap; collapsed
                 during pre-save review so the save decision leads. */}
-            <div className="rounded-2xl bg-card overflow-hidden surface-flat">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
-                <div className="flex items-baseline gap-2.5">
-                  <SectionHeading size="compact">Exercises</SectionHeading>
-                  {/* Working sets only, as every set count here. */}
-                  <span
-                    data-session-sets
-                    className="text-sm font-mono tabular-nums text-muted-foreground"
-                  >
-                    {sets.format(sets.to)} {sets.unit}
-                  </span>
-                </div>
-                {saved && onViewWorkout && (
-                  <Button
-                    variant="ghost"
-                    className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                    onClick={onViewWorkout}
-                  >
-                    View workout
-                    <ChevronRight className="size-3.5" aria-hidden="true" />
-                  </Button>
-                )}
-              </div>
-              <div className="divide-y divide-border/30">
-                {exerciseSummary.map((ex) => (
-                  <div
-                    key={ex.name}
-                    className="flex items-center justify-between px-4 py-3"
-                  >
-                    <p className="min-w-0 flex-1 text-sm text-foreground break-words">
-                      {ex.name}
-                    </p>
-                    <div className="text-right shrink-0 ml-3">
-                      <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
-                        {ex.bestWeight > 0
-                          ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
-                          : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {ex.setsCompleted}/{ex.totalSets} sets
-                      </p>
-                    </div>
+              <div className="rounded-2xl bg-card overflow-hidden surface-flat">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
+                  <div className="flex items-baseline gap-2.5">
+                    <SectionHeading size="compact">Exercises</SectionHeading>
+                    {/* Working sets only, as every set count here. */}
+                    <span
+                      data-session-sets
+                      className="text-sm font-mono tabular-nums text-muted-foreground"
+                    >
+                      {sets.format(sets.to)} {sets.unit}
+                    </span>
                   </div>
-                ))}
+                  {saved && onViewWorkout && (
+                    <Button
+                      variant="ghost"
+                      className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                      onClick={onViewWorkout}
+                    >
+                      View workout
+                      <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+                <div className="divide-y divide-border/30">
+                  {exerciseSummary.map((ex) => (
+                    <div
+                      key={ex.name}
+                      className="flex items-center justify-between px-4 py-3"
+                    >
+                      <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+                        {ex.name}
+                      </p>
+                      <div className="text-right shrink-0 ml-3">
+                        <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
+                          {ex.bestWeight > 0
+                            ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
+                            : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {ex.setsCompleted}/{ex.totalSets} sets
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          </details>
+            </details>
 
-          {saved && (
-            <CompletionExtras share={share} badge={false} kind="lift" />
-          )}
-          {/* Someone the lifter follows trained today too: give them
+            {saved && (
+              <CompletionExtras share={share} badge={false} kind="lift" />
+            )}
+            {/* Someone the lifter follows trained today too: give them
               props, as the run's finish offers (App1 Q30). Mounted once the
               session is saved; nothing shows otherwise. */}
-          {saved && (
-            <OptionalSummaryBoundary>
-              <Suspense fallback={null}>
-                <SavedSessionKudos
-                  uid={user?.uid}
-                  fromName={profile?.displayName}
-                />
-              </Suspense>
-            </OptionalSummaryBoundary>
-          )}
-          {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
-          {saved && completionExtras}
+            {saved && (
+              <OptionalSummaryBoundary>
+                <Suspense fallback={null}>
+                  <SavedSessionKudos
+                    uid={user?.uid}
+                    fromName={profile?.displayName}
+                  />
+                </Suspense>
+              </OptionalSummaryBoundary>
+            )}
+            {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
+            {saved && completionExtras}
 
-          {/* Food log for a recovery meal, as after a run (App1 Q30). */}
-          {saved && onLogFood && <RecoveryFoodButton onClick={onLogFood} />}
-        </div>
+            {/* Food log for a recovery meal, as after a run (App1 Q30). */}
+            {saved && onLogFood && <RecoveryFoodButton onClick={onLogFood} />}
+          </div>
 
-        {/* Saved, Share and Done come last and stay in thumb reach (Pol1):
+          {/* Saved, Share and Done come last and stay in thumb reach (Pol1):
             at the bottom of a short screen, pinned to the bottom of a long
             one, with the save's state under them. Done is the screen's one
             filled button, neutral (DS4 call 1a); Share is its outline, and
             opens the session's card. */}
-        {saved && (
-          <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setShareOpen(true)}
-                leftIcon={<Share className="size-4" aria-hidden="true" />}
+          {saved && (
+            <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setShareOpen(true)}
+                  leftIcon={<Share className="size-4" aria-hidden="true" />}
+                >
+                  Share
+                </Button>
+                <Button
+                  ref={doneRef}
+                  variant="neutral"
+                  className="flex-[1.4]"
+                  aria-label="Done"
+                  onClick={onClose}
+                >
+                  Done
+                </Button>
+              </div>
+              <p
+                role="status"
+                className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
               >
-                Share
-              </Button>
-              <Button
-                ref={doneRef}
-                variant="neutral"
-                className="flex-[1.4]"
-                aria-label="Done"
-                onClick={onClose}
-              >
-                Done
-              </Button>
+                {status === "Saved" && (
+                  <Check
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{status}</span>
+              </p>
             </div>
-            <p
-              role="status"
-              className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
-            >
-              {status === "Saved" && (
-                <Check
-                  className="size-3.5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              )}
-              <span>{status}</span>
-            </p>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
       </div>
       {shareOpen && (
         <Suspense fallback={null}>

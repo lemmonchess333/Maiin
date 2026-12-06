@@ -1,3 +1,4 @@
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useId } from "react";
 import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -112,11 +113,7 @@ export function StreakFlame({
       key={streak}
       initial={bounce ? { scale: 1.15 } : undefined}
       animate={celebrate ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={
-        celebrate
-          ? { duration: 0.3, ease: "easeOut" }
-          : { type: "spring", stiffness: 300 }
-      }
+      transition={celebrate ? { duration: 0.3, ease: EASE_OUT } : SPRING_POP}
       // A neutral edge, with no tier colour in it, so the only warm thing
       // on the chip is the flame. Light: a soft drop and a faint outline.
       // Dark: the chip's fill is 1.06:1 against the page it sits on and a

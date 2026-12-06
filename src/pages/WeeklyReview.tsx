@@ -128,7 +128,6 @@ function YourWeek({
         {training && (training.lifts || training.runs) && (
           <StatRow
             compact={pictured}
-            rule="bg-lifting"
             /* The week's three counts count up as the recap opens (DS3):
                the moment the numbers are the news. Plain text under
                Reduce Motion, from the first paint. */
@@ -163,7 +162,7 @@ function YourWeek({
         {training?.lifts && (
           <StatRow
             compact={pictured}
-            rule="bg-lifting"
+            job="lifting"
             value={
               <AnimatedNumber
                 value={liftVolumeIn(training.lifts.tonnageKg, liftUnit)}
@@ -176,7 +175,7 @@ function YourWeek({
         {training?.runs && (
           <StatRow
             compact={pictured}
-            rule="bg-running"
+            job="running"
             /* Stored KILOMETRES, shown in the reader's unit at every
                step of the count. */
             value={
@@ -197,7 +196,7 @@ function YourWeek({
         {nutrition && (
           <StatRow
             compact={pictured}
-            rule="bg-nutrition"
+            job="nutrition"
             value={`${nutrition.daysLogged} of ${firstDays?.count ?? 7}`}
             caption={`${plural(nutrition.daysLogged, "day", "days")} with food logged`}
           >
@@ -233,7 +232,6 @@ function YourWeek({
         {body && (
           <StatRow
             compact={pictured}
-            rule="bg-muted-foreground"
             numeral={!body.hidden}
             /* Hide-the-number: the direction in words, never a figure. */
             value={

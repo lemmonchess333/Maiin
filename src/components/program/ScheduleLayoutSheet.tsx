@@ -382,7 +382,7 @@ function ScheduleLayoutSheetBody({
                     disabled={saving || (guided && sourceChanged)}
                     aria-label={`${DAY_LABELS[s.day]}: ${label}. Tap to change.`}
                     className={cn(
-                      "min-h-[86px] flex flex-col items-center justify-between rounded-2xl border px-1.5 py-2.5 text-center shadow-sm transition-all active:scale-[0.98]",
+                      "min-h-[86px] flex flex-col items-center justify-between rounded-2xl border px-1.5 py-2.5 text-center shadow-sm transition active:scale-[0.98]",
                       s.type !== "rest"
                         ? "bg-card"
                         : "border-border/60 bg-muted/30 text-muted-foreground"

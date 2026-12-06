@@ -1,3 +1,4 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject, TouchEvent as ReactTouchEvent } from "react";
 import { animate, useMotionValue, type MotionValue } from "framer-motion";
@@ -109,7 +110,7 @@ export function pullDistance(diff: number): number {
   return PULL_MAX * (1 - Math.exp(-(diff * 0.5) / PULL_MAX));
 }
 
-const SPRING = { type: "spring", stiffness: 420, damping: 38 } as const;
+const SPRING = SPRING_SNAP;
 
 export function usePullToRefresh({
   onRefresh,
