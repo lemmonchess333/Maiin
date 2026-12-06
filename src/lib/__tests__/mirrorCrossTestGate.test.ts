@@ -691,7 +691,37 @@ describe("mirror cross-test gate", () => {
 });
 
 describe("reachability gate — a pinned module must be the RUNNING module", () => {
-  const sources = productionSources();
+  /* Every source is read through once, here, and never again per module.
+     `isReachable` asked each of a few hundred modules against every
+     source, stripping that source's comments and running a regex over it
+     each time, so its cost was modules × sources and grew with the
+     codebase: 21 s alone, and past its 30 s ceiling on a loaded runner
+     (the scheduled runs of 5 and 6 December 2026). The comments are now
+     stripped once, and what each source names is indexed: for every
+     quoted path, the segment after its last slash ("@/lib/foo" names
+     foo). A module is reachable when a source other than itself names
+     its basename, which is the question the regex asked. */
+  const QUOTE = /["'`]/;
+  const sources = productionSources().map((s) => ({
+    path: s.path,
+    text: stripComments(s.text),
+  }));
+  const namedBy = new Map<string, string[]>();
+  for (const s of sources) {
+    const firstQuote = s.text.search(QUOTE);
+    if (firstQuote < 0) continue;
+    const named = new Set<string>();
+    for (const m of s.text.matchAll(/\/([^"'`/]+)["'`]/g)) {
+      // The regex wants a quote somewhere before the slash, with none
+      // between: the nearest one before it, if the file has one there.
+      if (m.index > firstQuote) named.add(m[1]);
+    }
+    for (const name of named) {
+      const users = namedBy.get(name);
+      if (users) users.push(s.path);
+      else namedBy.set(name, [s.path]);
+    }
+  }
 
   /**
    * Is this module's specifier referenced by any non-test source file?
@@ -708,12 +738,20 @@ describe("reachability gate — a pinned module must be the RUNNING module", () 
    */
   function isReachable(absPath: string): boolean {
     const base = basename(absPath).replace(/\.[cm]?[jt]sx?$/, "");
+    // A plain name is answered from the index. It gives the regex's own
+    // answer: a quote, no quote after it up to a slash, the name, a quote.
+    if (/^[\w-]+$/.test(base)) {
+      return (namedBy.get(base) ?? []).some((path) => path !== absPath);
+    }
+    // A name with a dot in it (`runPoses.data`) keeps the regex, where
+    // the dot matches any character: the same answer as before, for the
+    // few modules named that way.
     // Match an import/require specifier ending in this basename:
     //   "@/lib/foo"  "./foo"  "../../lib/foo"  require("./lib/foo")
     const spec = new RegExp(`["'\`][^"'\`]*[/]${base}["'\`]`);
     for (const s of sources) {
       if (s.path === absPath) continue;
-      if (spec.test(stripComments(s.text))) return true;
+      if (spec.test(s.text)) return true;
     }
     return false;
   }
@@ -740,6 +778,11 @@ describe("reachability gate — a pinned module must be the RUNNING module", () 
    * gate is I/O-bound and correct, and a flaky gate gets deleted long
    * before a slow one does. If it ever approaches 30s, make it
    * incremental instead of loosening this again.
+   *
+   * It did, on 6 December 2026 (21 s alone, timing out on loaded
+   * runners), and it was made incremental: `namedBy` above reads every
+   * source once. The whole file now runs in under a second, and the
+   * ceiling stays where it was.
    */
   it(
     "every domain module is reachable from production, or marked @oracle / @unwired:",

@@ -117,6 +117,16 @@ describe("Login — after deleting the account", () => {
 });
 
 describe("Login — who sees which screen", () => {
+  /* The welcome is a dark photograph in either theme, so its button is
+     filled in the stage's colours. The theme's fill is near-black in
+     light: a dark button on a dark photograph, on the first screen. */
+  it("fills Get started in the stage's colours, not the theme's", () => {
+    show();
+    const getStarted = screen.getByRole("button", { name: "Get started" });
+    expect(getStarted).toHaveClass("bg-stage-foreground", "text-stage");
+    expect(getStarted).not.toHaveClass("bg-foreground");
+  });
+
   it("a first visit opens on the welcome screen, not on Welcome back", () => {
     show();
     expect(
@@ -163,9 +173,9 @@ describe("Login — who sees which screen", () => {
   it("counts the welcome on Tropos's server and sends Google nothing of it", () => {
     show();
     expect(vi.mocked(countSetupStep)).toHaveBeenCalledWith("welcome_viewed");
-    expect(
-      vi.mocked(track).mock.calls.map(([e]) => e as string)
-    ).not.toContain("welcome_viewed");
+    expect(vi.mocked(track).mock.calls.map(([e]) => e as string)).not.toContain(
+      "welcome_viewed"
+    );
   });
 
   it("Sign in opens the sign-in form", () => {
@@ -502,6 +512,20 @@ function BackLink() {
    account, so the screen says the same either way. What it can refuse is
    the request itself, and its "Too many" line says when to try again. */
 describe("Login — Forgot password", () => {
+  /* The message heads the form, above the email field: "above" pointed
+     the wrong way. */
+  it("asks for the address in the field, with no address typed", async () => {
+    showSignIn();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    });
+    expect(
+      screen.getByText("Enter your email, then tap Forgot password")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toHaveFocus();
+    expect(h.resetPassword).not.toHaveBeenCalled();
+  });
+
   async function askForReset() {
     showSignIn();
     fireEvent.change(screen.getByLabelText("Email address"), {

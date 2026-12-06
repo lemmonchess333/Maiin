@@ -13,6 +13,165 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## A haptic for each moment (5 December 2026)
+
+Every haptic used to reach the iPhone as Capacitor's `vibrate`, which
+starts a new haptic engine each time and buzzes at full strength for the
+length asked: a 10 ms tick was a hard buzz, and the rest timer's two
+pulses one long one. `TroposHapticsPlugin.swift` now plays each moment's
+own shape on one Core Haptics engine (`src/lib/hapticPatterns.ts`), presses
+through UIKit's prepared generators, and plays one haptic for calls made in
+the same moment. The unit tests pin what is asked for; only a phone shows
+how it feels. Needs a TestFlight build from this change onwards, with
+System Haptics on (Settings → Sounds & Haptics).
+
+- [ ] **Each moment feels different.** In a workout: log a set (a dull
+      clunk and its rebound), get a new best (three rising taps and a
+      shimmer), let a rest run out with the phone in a pocket (two firm
+      pulses), finish and save (a heavy landing that rolls off). On a run:
+      the 3, 2, 1 (crisp clicks), Go (a knock and a short rumble), a hard
+      interval (three hard knocks) and a recovery (a soft swell), then hold
+      End (a buzz that swells under the finger until the run ends).
+      Passing: each is felt, none is the old long buzz, and no moment
+      plays twice.
+- [ ] **Presses are light.** Switch a Settings toggle, change a segmented
+      control (Progress's range), pick an exercise's chip and an RPE in a
+      workout. Passing: a small click each, never a buzz.
+- [ ] **Still felt after the app sleeps.** Leave the app in the background
+      for five minutes, come back and log a set. Passing: the clunk is
+      felt on the first tap (the engine restarts itself).
+- [ ] **Silent where it should be.** System Haptics off. Passing: nothing
+      is felt, and nothing else changes.
+
+## The workout, one set in hand (DESIGN_GUIDE §14u, 5 December 2026)
+
+A lift shows one exercise at a time: its drawing, its sets as chips, the
+set in hand's weight and reps between minus and plus, and one Log set
+button at the foot. A session opened from Start counts 3, 2, 1 over the
+first set; the rest timer takes the drawing's place. Unit tests and the
+emulator journeys log whole sessions through it; only a phone shows the
+sizes under a thumb, the count-in's haptic and the keyboard over the
+steppers. Needs a TestFlight build from this change onwards.
+
+- [ ] **Start counts in, once.** From Train, Start a lift. Passing: 3, 2,
+      1 over the screen, a knock on Go, then the first set in hand; a tap
+      on the count goes at once. Close the app mid-session and open it
+      again: the draft resumes with no count. Open a saved routine: it
+      counts in too.
+- [ ] **A whole lift with one thumb.** Log every set of a programme day,
+      changing the weight with plus and minus on one set and typing it on
+      another. Passing: the button reads the set and its load ("Log set 2
+      · 60 kg × 8"), the keyboard never covers the figure being typed,
+      each logged chip pops its check, the rest ring replaces the drawing
+      and Next exercise and Finish workout follow in turn.
+- [ ] **Out of order and corrected.** Tap set 3's chip and log it before
+      set 2; tap a done chip, change its reps and its type (Change set
+      type). Passing: each lands on the set chosen, and Undo takes back
+      the last one logged.
+- [ ] **Large text.** Settings → Accessibility → Larger Text at the
+      largest standard size. Passing: the name, the steppers and the Log
+      button fit at 320 pt wide (an iPhone SE) without clipping.
+
+## The design pass: how things move (DESIGN_GUIDE §8 and §14v, 6 December 2026)
+
+Everything that moves takes one of three curves and two springs
+(`src/lib/motion.ts`), a session's line on Home and Train carries its
+mark as a glyph in the words, and the recap's figures take their job's
+colour. Unit tests hold the curves and the markup, and the emulator
+frames show the still screens; only a phone shows how a press, a sheet
+and a reward feel in the hand. Needs a TestFlight build from this change
+onwards.
+
+- [ ] **A press answers at once.** Tap Start workout, a tab, a day on
+      Home's week and a row in Settings. Passing: each dips the moment
+      the finger lands and comes back without a wobble; nothing feels
+      like it waits before it moves.
+- [ ] **Sheets and selections.** Open and drag down a sheet (a day's
+      sheet on Train, Food's serving sheet), switch Lift and Run on
+      Train, and toggle a switch in Settings → Notifications. Passing:
+      the sheet rises quickly and settles with no bounce, a sheet let go
+      halfway settles from where it was, and the selected pill and the
+      switch's thumb glide across.
+- [ ] **Only rewards bounce.** Finish a lift with a new best, and open a
+      waiting badge from Home. Passing: the badge and the new best land
+      with one small bounce; no button, card or sheet on the way there
+      bounces.
+- [ ] **The session's line.** Home and Train on a lift day and a run
+      day, in both themes, on an iPhone SE and a large phone. Passing:
+      the small drawing stands on the card with no box behind it, the
+      line under the lift's name starts with a small arrow or equals
+      sign, and the name and load fit one line at the default text size.
+- [ ] **The review's colours.** Open the Weekly review after a week with
+      lifts, runs and food. Passing: kg lifted reads in lifting's
+      purple, the distance in running's coral, the food days in food's
+      orange, the session count in the text colour, each easy to read in
+      both themes outdoors.
+- [ ] **The welcome in light mode.** Set the phone to light, sign out
+      and open the app. Passing: Get started is a light pill with dark
+      words on every photograph as they change, never a dark pill that
+      is lost on one.
+- [ ] **Save your plan with the keyboard up.** Go through setup signed
+      out on an iPhone SE and a large phone. Passing: Save your plan
+      opens under the review's photograph with its title on it; tapping
+      Email and then Password brings each field above the keyboard, and
+      Create account can be reached without closing the keyboard first.
+- [ ] **The chosen plan on the trial offer.** Reach the trial offer at
+      the end of setup in light mode, and tap each plan. Passing: the
+      chosen plan has a dark outline on a white card and the other a
+      faint one; neither looks greyed out.
+
+## The first run and the selected tab, as called (DESIGN_GUIDE §14w, 6 December 2026)
+
+Seven calls the owner made from the first-run frames: the selected tab is
+grey, sign-in holds one filled button, setup says where you are on its
+bar alone, the health agreement's Not now is at the foot, Train's switch
+leads its header, Progress before the first session draws the person's
+own week, and the trial offer shows a meal photo being read. Unit tests
+hold each and the emulator frames show them at 393 and 320 px in both
+themes, in Chromium. A phone shows WebKit, daylight and the loop moving.
+Needs a TestFlight build from this change onwards.
+
+- [ ] **The selected tab outdoors.** Train (Lift and Run), Progress
+      (Overview and Bests, and the range), Social (Together and Feed) and
+      the exercise picker's chips, in both themes, in daylight. Passing:
+      the chosen one is plainly the chosen one at a glance, and on Train
+      Start workout is the only white or black pill.
+- [ ] **Sign-in and Save your plan lead with Apple.** Signed out, open
+      Sign in, then go through setup to Save your plan. Passing: Continue
+      with Apple is the one filled button on each, Google's and the email
+      form's own are outlined, and each still reads as a button to press.
+- [ ] **Setup's bar.** Go through setup as a lifter and as a runner.
+      Passing: the bar's segment for the chapter in hand grows with each
+      Continue and shrinks with each Back, the header shows the chapter's
+      name alone, and with VoiceOver on the bar reads "About you, step 2
+      of 3".
+- [ ] **Not now on the health agreement.** Reach the agreement in setup
+      on an iPhone SE and a large phone, at the default and the largest
+      text size. Passing: Not now is the last thing on the screen, under
+      Back and I agree, in reach of a thumb, and tapping it shows what
+      declining means, as before.
+- [ ] **Train's Run tab for a free runner.** On an account that lifts to
+      a plan and runs free, open Train and switch to Run and back.
+      Passing: the switch stays where it is, the line under it changes
+      with the tab, the plan's bars show on Lift and not on Run, and
+      nothing below jumps more than the bars' own height.
+- [ ] **Progress on day one, early and late in the week.** Make an
+      account on a Monday or Tuesday and open Progress; make another on
+      a Saturday or Sunday (or move the phone's date) and open it.
+      Passing: the first shows this week with today's letter marked and a
+      bar on each day Home's week shows a session; the second says "Next
+      week" over the days from Monday, with no letter marked; the bars
+      and the count match Home's week card each time, and the bars rise
+      once, from Monday on (still under Reduce Motion).
+- [ ] **The trial offer's meal photo.** Reach the trial offer at the end
+      of setup on an iPhone SE, a standard and a large phone. Passing: a
+      line passes down the photograph and "720 kcal" shows, about every
+      seven seconds, without a stutter while the page scrolls; under
+      Reduce Motion the photograph and its figures stand still; at the
+      largest text size the photograph gives way and the list takes the
+      width; and Start free trial, its price line and Not now are on
+      screen without scrolling on each phone.
+
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
 Auto-pause stops the run's clock on a GPS point, which the background
@@ -1839,6 +1998,8 @@ TestFlight script names each one.
 - [ ] **Haptics on a real iPhone.** Tick a set in a workout, then follow
       someone. Passing: a tap is felt each time. `src/lib/haptic.ts`
       calls `@capacitor/haptics` on native, which no test can feel.
+      Since 5 December 2026 it goes through Tropos's own plugin first:
+      the checks under "A haptic for each moment" cover this row too.
 - [ ] **Change the password and the email.** Settings → Account → Sign-in &
       security, on an email account. Change the password, sign out and sign
       in with the new one. Then change the email and tap the link sent to the
@@ -8101,7 +8262,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

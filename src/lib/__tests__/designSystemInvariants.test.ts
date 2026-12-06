@@ -409,7 +409,12 @@ describe("DS ratchets — surface-level drift", () => {
   // whose 44 px target is padding the line takes back (AnalyticsNotice).
   // 293 → 285: locked in after PRsTab, WorkoutDetail, ExerciseHistory and
   // prior Button/IconButton migrations removed eight hand-rolled <button>s.
-  const RAW_BUTTON_BASELINE = 285;
+  // 285 → 287: the workout screen with one set in hand (§14u, 5 December
+  // 2026). Its set chips (3), its exercise segments (1), the rest ring's
+  // time (1) and the 3-2-1's whole-screen tap (1) are chips and surfaces,
+  // which stay bare; the set table's two ticks, the old rest timer's time
+  // and one of the screen's own went, so the screen is two up.
+  const RAW_BUTTON_BASELINE = 287;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -671,9 +676,9 @@ describe("DS ratchets — surface-level drift", () => {
       uses: 1,
       why: "Train's Lift and Run tabs and the Plan page: the next session",
     },
-    "src/components/WorkoutSession.tsx": {
-      uses: 2,
-      why: "A workout: the current exercise's set table; and the rest timer's dock, glass floating over the page (§14o), not a plane in it",
+    "src/components/workout/LoadStepper.tsx": {
+      uses: 1,
+      why: "A workout: the set in hand's weight and reps, the screen's one hero (owner, 5 December 2026)",
     },
     "src/components/workout/NewBestMoment.tsx": {
       uses: 1,
@@ -821,12 +826,12 @@ describe("DS ratchets — surface-level drift", () => {
     expectRatchet("shadow-card trap", total, SHADOW_TRAP_BASELINE, byFile);
   });
 
-  /* Capitals with letter-spacing are one register with one place, named
-     in DESIGN_GUIDE §4: a table's column headers (the workout's set
-     table, "SET  PREVIOUS  KG  REPS", as Hevy and Strong set theirs). The
-     brand name is not one: it is title case beside the mark (DS8). Every
-     other label, caption, eyebrow, pill and control caption is written
-     in sentence case, the run screen's included.
+  /* Capitals with letter-spacing have no place in the app (DESIGN_GUIDE
+     §4): the one they had, the workout's set table's column headers,
+     went with the table (owner, 5 December 2026). The brand name is not
+     one: it is title case beside the mark (DS8). Every label, caption,
+     eyebrow, pill and control caption is written in sentence case, the
+     run screen's included.
      An exact list, not a ratchet: a new site is a design decision, and it
      goes into the guide and this list together. Counted: any string
      literal carrying `uppercase` and a wide `tracking-*` utility (so a
@@ -834,9 +839,7 @@ describe("DS ratchets — surface-level drift", () => {
      `textTransform: "uppercase"`. The share card is rasterised and keeps
      its own register; `pages/dev/*` is outside the scan as usual. */
   const LABEL_PRIMITIVE = "src/components/ui/SectionLabel.tsx";
-  const CAPS_REGISTER: Record<string, number> = {
-    "src/components/WorkoutSession.tsx": 1,
-  };
+  const CAPS_REGISTER: Record<string, number> = {};
   const CAPS_EXEMPT = new Set(["src/components/share/ShareCardRenderer.tsx"]);
   it("capitals with letter-spacing appear only in the one documented place", () => {
     const caps = (lit: string) =>
@@ -1256,9 +1259,9 @@ describe("form controls share the field primitive", () => {
      list rather than lingering with a stale reason, and nothing new goes
      on without its reason written beside it. */
   const INPUTS_OFF_FIELD: Record<string, { count: number; why: string }> = {
-    "src/components/WorkoutSession.tsx": {
-      count: 2,
-      why: "the set row's weight and reps: compact 44px cells on FIELD_EDGE",
+    "src/components/workout/LoadStepper.tsx": {
+      count: 1,
+      why: "the set in hand's weight or reps, typed into as the workout's largest figure, between its minus and plus",
     },
     "src/components/food/EditServingsSheet.tsx": {
       count: 2,

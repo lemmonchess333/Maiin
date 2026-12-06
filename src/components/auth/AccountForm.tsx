@@ -107,7 +107,10 @@ export default function AccountForm({
     setError("");
     setNotice("");
     if (!email.trim()) {
-      setError("Enter your email above, then tap Forgot password");
+      // The message heads the form, above the field it asks for, so it
+      // names no direction, and the field takes the cursor.
+      setError("Enter your email, then tap Forgot password");
+      document.getElementById("login-email")?.focus();
       return;
     }
     setLoadingAction("reset");
@@ -395,8 +398,13 @@ export default function AccountForm({
           )}
         </div>
 
+        {/* Outlined, as Google's is: the screen's one filled button is
+            Continue with Apple, the first way in (A6). Filled as well, the
+            two stood at one weight and neither led (owner, 6 December
+            2026, DESIGN_GUIDE §14w). */}
         <Button
           type="submit"
+          variant="outline"
           loading={loadingAction === "email"}
           disabled={isLoading && loadingAction !== "email"}
           fullWidth

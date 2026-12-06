@@ -24,7 +24,13 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
  */
 
 import type { ReactNode } from "react";
-import { MoreHorizontal, Play, Footprints, Dumbbell } from "lucide-react";
+import {
+  ChevronRight,
+  MoreHorizontal,
+  Play,
+  Footprints,
+  Dumbbell,
+} from "lucide-react";
 import MetaLine from "@/components/ui/MetaLine";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonVariant } from "@/components/ui/Button";
@@ -202,25 +208,51 @@ export default function SessionCommandCard({
           </div>
           {(figure || line || actionButton) && (
             <div className="@container space-y-3 p-4">
-              {(figure || line) && (
+              {/* Under a photograph the small drawing rides beside the
+                  line. A drawing that opens a guide and has no line to
+                  ride beside (a run's card) says what it opens, across
+                  the row: alone, it read as a picture left behind and
+                  nothing showed it could be tapped. One that opens
+                  nothing and has no line is left out, since the
+                  photograph is the card's picture. */}
+              {(line || (figure && onFigurePress)) && (
                 <div className="flex items-center gap-3">
                   {figure && onFigurePress ? (
                     <Button
                       variant="ghost"
-                      className="h-auto shrink-0 rounded-xl bg-muted/60 p-1.5 @max-[14em]:hidden"
+                      className={cn(
+                        "h-auto rounded-xl p-0 @max-[14em]:hidden",
+                        line
+                          ? "shrink-0"
+                          : "min-w-0 flex-1 justify-start gap-3 text-left"
+                      )}
                       aria-label={figureLabel}
                       onClick={onFigurePress}
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-14 items-center justify-center overflow-hidden [&_img]:max-h-14 [&_img]:w-auto [&_svg]:max-h-14"
+                        className="flex size-16 shrink-0 items-center justify-center overflow-hidden [&_img]:max-h-16 [&_img]:w-auto [&_svg]:max-h-16"
                       >
                         {figure}
                       </span>
+                      {!line && figureLabel && (
+                        <>
+                          <span
+                            data-figure-label=""
+                            className="min-w-0 flex-1 text-base font-bold text-foreground"
+                          >
+                            {figureLabel}
+                          </span>
+                          <ChevronRight
+                            className="mr-1 size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </>
+                      )}
                     </Button>
                   ) : figure ? (
                     <div
-                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 p-1.5 @max-[14em]:hidden [&_img]:max-h-14 [&_img]:w-auto [&_svg]:max-h-14"
+                      className="flex size-16 shrink-0 items-center justify-center overflow-hidden @max-[14em]:hidden [&_img]:max-h-16 [&_img]:w-auto [&_svg]:max-h-16"
                       aria-hidden="true"
                     >
                       {figure}
@@ -246,99 +278,99 @@ export default function SessionCommandCard({
             compact ? "space-y-3 p-3" : "space-y-3 p-4"
           )}
         >
-        {/* The picture gives its room to the title under 14em of card
+          {/* The picture gives its room to the title under 14em of card
             (larger text on the phone), where beside it "Lat focus" ran
             past the card. */}
-        <div className="flex items-start gap-3">
-          {/* The description and the dose sit under the title, beside the
+          <div className="flex items-start gap-3">
+            {/* The description and the dose sit under the title, beside the
               picture: below it, a lift day's figure (taller than two lines
               of heading) left an empty band between the title and
               "~57 min". */}
-          <div className="flex-1 min-w-0">
-            <p className={cn("text-sm font-bold", accentText)}>{eyebrow}</p>
-            {/* The name at Home's hero size, 36px (DS4 §14m rule 2: the
+            <div className="flex-1 min-w-0">
+              <p className={cn("text-sm font-bold", accentText)}>{eyebrow}</p>
+              {/* The name at Home's hero size, 36px (DS4 §14m rule 2: the
                 hero holds the screen's largest text), so one session has
                 one size on Home and on Train. The plan page's compact
                 card keeps the H2 step. */}
-            <h3
-              className={cn(
-                "mt-1 font-extrabold tracking-tight text-foreground text-balance",
-                compact ? "text-h2 leading-tight" : "text-hero leading-[1.05]"
-              )}
-            >
-              {title}
-            </h3>
-            {/* The description and the dose take the foreground: on the
+              <h3
+                className={cn(
+                  "mt-1 font-extrabold tracking-tight text-foreground text-balance",
+                  compact ? "text-h2 leading-tight" : "text-hero leading-[1.05]"
+                )}
+              >
+                {title}
+              </h3>
+              {/* The description and the dose take the foreground: on the
                 sport wash the grey misses AA. */}
-            {description && (
-              <p className="mt-2 text-sm font-medium text-foreground">
-                <InlineNumerals>{description}</InlineNumerals>
-              </p>
-            )}
-            {meta.length > 0 && (
-              <div className="mt-2">
-                <MetaLine
-                  items={meta}
-                  className="font-medium text-foreground"
-                />
-              </div>
-            )}
-            {figure && onFigurePress && figureLabel && (
+              {description && (
+                <p className="mt-2 text-sm font-medium text-foreground">
+                  <InlineNumerals>{description}</InlineNumerals>
+                </p>
+              )}
+              {meta.length > 0 && (
+                <div className="mt-2">
+                  <MetaLine
+                    items={meta}
+                    className="font-medium text-foreground"
+                  />
+                </div>
+              )}
+              {figure && onFigurePress && figureLabel && (
+                <Button
+                  variant="ghost"
+                  className={cn(
+                    "mt-1 -ml-4 hidden @max-[14em]:inline-flex",
+                    accentText
+                  )}
+                  onClick={onFigurePress}
+                >
+                  {figureLabel}
+                </Button>
+              )}
+            </div>
+            {figure && onFigurePress ? (
               <Button
                 variant="ghost"
-                className={cn(
-                  "mt-1 -ml-4 hidden @max-[14em]:inline-flex",
-                  accentText
-                )}
+                className="h-auto shrink-0 -my-1 p-0 @max-[14em]:hidden"
+                aria-label={figureLabel}
                 onClick={onFigurePress}
               >
-                {figureLabel}
+                <span aria-hidden="true">{figure}</span>
               </Button>
+            ) : figure ? (
+              <div
+                className="shrink-0 -my-1 @max-[14em]:hidden"
+                aria-hidden="true"
+              >
+                {figure}
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  compact
+                    ? "size-10 rounded-xl flex @max-[14em]:hidden items-center justify-center shrink-0"
+                    : "size-12 rounded-lg flex @max-[14em]:hidden items-center justify-center shrink-0",
+                  tileClass
+                )}
+              >
+                <Icon className={cn("size-6", accentText)} aria-hidden="true" />
+              </div>
+            )}
+            {onManage && (
+              <IconButton
+                aria-label="Manage session"
+                variant="ghost"
+                size="sm"
+                icon={<MoreHorizontal />}
+                onClick={onManage}
+                className="-mt-1 -mr-1"
+              />
             )}
           </div>
-          {figure && onFigurePress ? (
-            <Button
-              variant="ghost"
-              className="h-auto shrink-0 -my-1 p-0 @max-[14em]:hidden"
-              aria-label={figureLabel}
-              onClick={onFigurePress}
-            >
-              <span aria-hidden="true">{figure}</span>
-            </Button>
-          ) : figure ? (
-            <div
-              className="shrink-0 -my-1 @max-[14em]:hidden"
-              aria-hidden="true"
-            >
-              {figure}
-            </div>
-          ) : (
-            <div
-              className={cn(
-                compact
-                  ? "size-10 rounded-xl flex @max-[14em]:hidden items-center justify-center shrink-0"
-                  : "size-12 rounded-lg flex @max-[14em]:hidden items-center justify-center shrink-0",
-                tileClass
-              )}
-            >
-              <Icon className={cn("size-6", accentText)} aria-hidden="true" />
-            </div>
-          )}
-          {onManage && (
-            <IconButton
-              aria-label="Manage session"
-              variant="ghost"
-              size="sm"
-              icon={<MoreHorizontal />}
-              onClick={onManage}
-              className="-mt-1 -mr-1"
-            />
-          )}
-        </div>
 
-        {line && <HeroLineRow line={line} sport={sport} onWash />}
+          {line && <HeroLineRow line={line} sport={sport} onWash />}
 
-        {actionButton}
+          {actionButton}
         </div>
       )}
     </section>

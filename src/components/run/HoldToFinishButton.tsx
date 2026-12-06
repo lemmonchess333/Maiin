@@ -6,7 +6,9 @@
  * an end control back on the ACTIVE cluster as a press-and-hold: hold ≥1.5s and
  * the run finishes directly (the hold IS the confirmation — Strava/Runna "hold
  * to finish" parity). A radial ring fills via strokeDashoffset (transform/
- * opacity-class only — WKWebView-safe, no filter animation), with haptic ticks.
+ * opacity-class only — WKWebView-safe, no filter animation). On iPhone a buzz
+ * swells under the finger as the ring fills and ends in a knock; elsewhere two
+ * taps mark a third and two thirds of the way.
  *
  * Accessible + accidental-safe fallback: a plain tap, keyboard Enter/Space, or
  * a screen-reader activation opens the existing Stop confirm dialog instead
@@ -35,6 +37,7 @@ import {
 } from "@/components/ui/RunControlButton";
 import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
+import { startHapticHold, type HapticHold } from "@/lib/hapticHold";
 
 const HOLD_MS = 1500;
 /** A press longer than this was a hold, not a tap. */
@@ -80,6 +83,7 @@ export default function HoldToFinishButton({
   const rafRef = useRef<number | null>(null);
   const startRef = useRef<number | null>(null);
   const completedRef = useRef(false);
+  const swellRef = useRef<HapticHold | null>(null);
   /** When the last press, a hold, was let go early: the click that
    *  follows that release is swallowed. */
   const abandonedAtRef = useRef<number | null>(null);
@@ -88,6 +92,8 @@ export default function HoldToFinishButton({
   const [progress, setProgress] = useState(0);
 
   const stop = useCallback(() => {
+    swellRef.current?.stop();
+    swellRef.current = null;
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     startRef.current = null;
@@ -103,13 +109,14 @@ export default function HoldToFinishButton({
       if (startRef.current == null) return;
       const p = Math.min(1, (performance.now() - startRef.current) / holdMs);
       setProgress(p);
+      const swells = swellRef.current?.swells === true;
       if (p >= 0.34 && tickRef.current < 1) {
         tickRef.current = 1;
-        haptic("light");
+        if (!swells) haptic("light");
       }
       if (p >= 0.67 && tickRef.current < 2) {
         tickRef.current = 2;
-        haptic("light");
+        if (!swells) haptic("light");
       }
       if (p >= 1) {
         completedRef.current = true;
@@ -127,9 +134,11 @@ export default function HoldToFinishButton({
     abandonedAtRef.current = null;
     tickRef.current = 0;
     startRef.current = performance.now();
+    swellRef.current?.stop();
+    swellRef.current = startHapticHold(holdMs);
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => loopRef.current?.());
-  }, []);
+  }, [holdMs]);
 
   // Release / slide-off / cancel before the threshold → abort silently. The
   // trailing click (from a tap) is handled by handleClick below.
@@ -167,6 +176,7 @@ export default function HoldToFinishButton({
 
   useEffect(
     () => () => {
+      swellRef.current?.stop();
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     },
     []

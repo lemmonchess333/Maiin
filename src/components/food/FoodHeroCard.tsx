@@ -293,7 +293,7 @@ export default function FoodHeroCard({
                 haptic("light");
                 setShareOpen(true);
               }}
-              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition-all"
+              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition"
             >
               <Share2 className="size-4" aria-hidden="true" />
             </button>
@@ -355,7 +355,7 @@ export default function FoodHeroCard({
               haptic("light");
               onTapDrillDown();
             }}
-            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition-all"
+            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition"
           >
             {/* Named "Details", the word on it, then what it opens, unseen
                 (WCAG 2.5.3, Label in Name). */}

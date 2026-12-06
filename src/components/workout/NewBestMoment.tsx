@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { AnimatePresence, m } from "framer-motion";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -98,7 +99,7 @@ export default function NewBestMoment({
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
             className={cardClasses({
               ...(compact ? { size: "compact" } : {}),
               className: cn(

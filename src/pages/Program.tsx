@@ -86,6 +86,7 @@ import {
 } from "lucide-react";
 import PageShell from "@/components/ui/PageShell";
 import PlanShapeStrip from "@/components/program/PlanShapeStrip";
+import { planShapeBelongsOn } from "@/features/program/planShapeLayout";
 import { usePlanShape } from "@/features/program/usePlanShape";
 import { splitLabel } from "@/features/program/programEngine";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
@@ -747,8 +748,14 @@ function ProgramInner() {
         activeTab === "run" ? liftHeaderText : programRunHeaderLine,
       ]}
       subtitleBelow
+      /* The switch sits over the line and the picture it changes, and
+         the lift plan's bars are Lift's alone: over Run they would read
+         as the running's, for someone who runs free (owner, 6 December
+         2026, DESIGN_GUIDE §14w). */
+      controlsAbove
       summary={
-        planShapeView.outline && (
+        planShapeView.outline &&
+        planShapeBelongsOn(planShapeView.outline.kind, activeTab) && (
           <PlanShapeStrip
             outline={planShapeView.outline}
             shape={planShapeView.shape}
@@ -847,7 +854,8 @@ function ProgramInner() {
           schedDay?.type === "both" ||
           (schedDay?.type === "lift" && Boolean(todayRun));
         const nextIncompleteLift = displayWorkouts.find((w) => !w.completed);
-        if (!todayRun || !liftScheduledToday || !nextIncompleteLift) return null;
+        if (!todayRun || !liftScheduledToday || !nextIncompleteLift)
+          return null;
         const otherIsRun = activeTab === "lift";
         const runLabel = todayRun.type
           ? `${todayRun.type.charAt(0).toUpperCase()}${todayRun.type.slice(1).replace(/_/g, " ")} run`
@@ -876,7 +884,10 @@ function ProgramInner() {
                   }
                 />
                 <span className="truncate">
-                  Also today: <strong className="font-semibold text-foreground">{otherTitle}</strong>
+                  Also today:{" "}
+                  <strong className="font-semibold text-foreground">
+                    {otherTitle}
+                  </strong>
                 </span>
               </span>
               <span className="shrink-0 font-semibold text-foreground">

@@ -137,7 +137,12 @@ export const WORKOUT = {
   /** The choice a session longer than the person's minutes offers. */
   fullSession: /^Full session/,
   close: "Close workout",
-  markSet: "Mark set complete",
+  /** The screen's one button while a set is in hand ("Log set 2 · 60 kg
+   *  × 8", "Log warm-up 1 · 20 kg × 5"), then Next exercise and Finish
+   *  workout; the unit tests reach it through `src/test/workoutScreen.ts`. */
+  logSet: /^Log (set|warm-up)\b/,
+  nextExercise: "Next exercise",
+  finish: "Finish workout",
   /** The session's own Add exercise, and its picker's title
    *  (`WorkoutSessionAddExercise.test.tsx`). */
   addExercise: "Add exercise",

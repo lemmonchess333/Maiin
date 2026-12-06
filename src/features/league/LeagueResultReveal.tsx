@@ -1,3 +1,4 @@
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useEffect, useId, useRef } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -166,8 +167,8 @@ export default function LeagueResultReveal({
             reduce
               ? { duration: 0.3 }
               : rose
-                ? { type: "spring", stiffness: 260, damping: 14, delay: 0.1 }
-                : { duration: 0.5, ease: "easeOut", delay: 0.1 }
+                ? { ...SPRING_POP, delay: 0.1 }
+                : { duration: 0.5, ease: EASE_OUT, delay: 0.1 }
           }
         >
           <TierBadge tier={tier} size={BADGE} />

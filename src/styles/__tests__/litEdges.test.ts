@@ -63,7 +63,7 @@ const EXEMPT: { file: string; has?: string; why: string }[] = [
   },
   {
     file: "src/components/paywall/PlanPicker.tsx",
-    has: "border-border bg-card",
+    has: "border-border hover:border-primary/40",
     why: "the paywall's plans: the border is their edge and the selection",
   },
   {

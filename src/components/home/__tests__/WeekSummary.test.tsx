@@ -50,6 +50,15 @@ describe("WeekSummary", () => {
     expect(parts()).toEqual(["Food logged 1 of 7 days"]);
   });
 
+  it("counts a new account's first day as one day", () => {
+    render(
+      <WeekSummary
+        counts={{ ...counts([0, 3], [0, null], 0), foodDayTotal: 1 }}
+      />
+    );
+    expect(parts()).toEqual(["Food logged 0 of 1 day"]);
+  });
+
   it("leaves out a discipline the week neither planned nor logged", () => {
     // A runner who does not lift is not shown "Lifts 0" every week.
     render(<WeekSummary counts={counts([0, null], [2, 3], 1)} />);

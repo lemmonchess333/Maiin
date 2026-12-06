@@ -1,8 +1,8 @@
 /**
- * Before anything is logged, Progress is one first-week card (owner,
- * 29 November 2026): three of the page's own cards drawn empty over the
- * card's words and button, where an icon sat in a hexagon. The hexagon is
- * for no results and errors (§0 rule 11), not a first use.
+ * Before anything is logged, Progress is one first-week card: the
+ * person's own week drawn a column a day (owner, 6 December 2026,
+ * DESIGN_GUIDE §14w) over the card's words and button. A hexagon is for
+ * no results and errors (§0 rule 11), not a first use.
  *
  * History is rendered for real with its data hooks replaced and empty, as
  * `History.overviewSections.test.tsx` does with data.
@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe("Progress before the first session", () => {
-  it("draws the page's own cards over the first-week words, with no hexagon", async () => {
+  it("draws the person's week over the first-week words, with no hexagon", async () => {
     const { container } = render(
       <MemoryRouter initialEntries={["/history"]}>
         <History />
@@ -129,8 +129,9 @@ describe("Progress before the first session", () => {
     expect(
       screen.getByRole("link", { name: "Start a workout" }).getAttribute("href")
     ).toBe("/program");
+    // The person's own week, a column a day.
     const picture = screen.getByTestId("progress-day-one-picture");
-    expect(picture.querySelectorAll("[data-dayone]")).toHaveLength(3);
+    expect(picture.querySelectorAll("ul > li").length).toBeGreaterThan(6);
     expect(container.querySelector("polygon")).toBeNull();
     // Nothing of the populated overview stands beside it.
     expect(screen.queryByRole("heading", { name: "Performance" })).toBeNull();

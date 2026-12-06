@@ -8,7 +8,13 @@ import { resetFirestore } from "@/test/firestoreHarness";
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
@@ -90,6 +96,7 @@ vi.mock("@/components/program/ExercisePicker", () => ({
 }));
 import WorkoutSession from "../WorkoutSession";
 import { WORKOUT } from "@/test/journeyScreens";
+import { logButton } from "@/test/workoutScreen";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -202,20 +209,31 @@ const choose = async (label: string) => {
   fireEvent.click(screen.getByRole("button", { name: label }));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 };
-/** Ticks the current exercise's next set. */
-const tick = () =>
-  fireEvent.click(
-    screen
-      .getAllByRole("button", { name: WORKOUT.markSet })
-      .find((b) => !(b as HTMLButtonElement).disabled)!
-  );
+/** Logs the set in hand with the screen's one button. */
+const tick = () => fireEvent.click(logButton());
 const resting = () => screen.queryByRole("group", { name: "Rest timer" });
-const counter = () =>
-  screen.getByText(
-    (_, el) =>
-      el?.tagName === "P" &&
-      /^(Set|Warm-up) \d of \d/.test(el.textContent ?? "")
-  ).textContent;
+/** The set in hand, counted within its kind as the chips show it: "Set 1
+ *  of 2", "Warm-up 2 of 3". Its chip is the one marked as the step, and a
+ *  done set's chip is "Edit completed set 1". */
+const counter = () => {
+  const chips = within(screen.getByRole("list", { name: "Sets" })).getAllByRole(
+    "button"
+  );
+  const name = chips
+    .find((chip) => chip.getAttribute("aria-current") === "step")
+    ?.getAttribute("aria-label")
+    ?.split(",")[0];
+  if (!name) return null;
+  const kind = name.slice(0, name.indexOf(" "));
+  const ofKind = chips.filter((chip) => {
+    const label = chip.getAttribute("aria-label") ?? "";
+    return (
+      label.startsWith(`${kind} `) ||
+      label.startsWith(`Edit completed ${kind.toLowerCase()} `)
+    );
+  });
+  return `${name} of ${ofKind.length}`;
+};
 
 describe("Supersets", () => {
   it("goes A1 → B1 → A2 → B2, resting after the round's last exercise", async () => {
@@ -235,7 +253,7 @@ describe("Supersets", () => {
     expect(counter()).toMatch(/^Set 2 of 2/);
     expect(resting()).not.toBeNull();
 
-    tick(); // A2: the round's rest, seen above, ends as B comes round.
+    tick(); // A2: logging it ends the round's rest, and B comes straight on.
     expect(heading()).toBe("Push-Ups");
     expect(counter()).toMatch(/^Set 2 of 2/);
     await vi.waitFor(() => expect(resting()).toBeNull());

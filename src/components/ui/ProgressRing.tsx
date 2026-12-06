@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -121,7 +122,7 @@ export default function ProgressRing({
             initial={reduce ? false : { strokeDashoffset: circumference }}
             animate={{ strokeDashoffset: circumference * (1 - clamped) }}
             transition={
-              reduce ? { duration: 0 } : { duration: 0.8, ease: "easeOut" }
+              reduce ? { duration: 0 } : { duration: 0.8, ease: EASE_OUT }
             }
           />
         )}

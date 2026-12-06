@@ -24,7 +24,7 @@ test.describe("authenticated user flows", () => {
   // lockstep with the emulator config — no magic literals to drift.
   test.skip(
     !emulatorActive,
-    `Requires E2E_AUTH_EMULATOR=1 with FIREBASE_AUTH_EMULATOR_HOST=${EXPECTED_AUTH_HOST} and FIRESTORE_EMULATOR_HOST=${EXPECTED_FIRESTORE_HOST}`,
+    `Requires E2E_AUTH_EMULATOR=1 with FIREBASE_AUTH_EMULATOR_HOST=${EXPECTED_AUTH_HOST} and FIRESTORE_EMULATOR_HOST=${EXPECTED_FIRESTORE_HOST}`
   );
 
   test.beforeEach(async ({ page }) => {
@@ -35,7 +35,9 @@ test.describe("authenticated user flows", () => {
     await signOut(page);
   });
 
-  test("signed-in user lands on Home with main nav visible", async ({ page }) => {
+  test("signed-in user lands on Home with main nav visible", async ({
+    page,
+  }) => {
     await expect(page).toHaveURL(/\/$|\/home/);
     // Layout component renders a bottom-nav with at least 4 tabs.
     // Anonymously rendered Login has no such nav; this asserts the
@@ -62,8 +64,6 @@ test.describe("authenticated user flows", () => {
     await page.goto("diagnostics");
     await expect(page.locator("h1", { hasText: "Diagnostics" })).toBeVisible();
     // The UID row should NOT show the not-signed-in placeholder.
-    await expect(
-      page.locator('text="<not signed in>"'),
-    ).toHaveCount(0);
+    await expect(page.locator('text="<not signed in>"')).toHaveCount(0);
   });
 });

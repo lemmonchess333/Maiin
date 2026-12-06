@@ -76,10 +76,16 @@ export interface PageShellProps extends RootProps {
   subtitleBelow?: boolean;
   /** The right-hand action cluster: icon buttons, pills, a settings link. */
   actions?: ReactNode;
-  /** A small picture under the subtitle, before the controls row: Train's
-   *  plan strip. Part of the header, so a switching subtitle and the
-   *  controls under it keep their places around it. */
+  /** A small picture under the subtitle: Train's plan strip. Part of the
+   *  header, so a switching subtitle and the controls keep their places
+   *  around it. */
   summary?: ReactNode;
+  /** Put the controls row straight under the title, above the subtitle
+   *  and the summary: for a page whose controls switch what those two
+   *  describe (Train's Lift and Run). The line and the picture then
+   *  belong to the chosen part, and the control stays where it is when
+   *  they change. */
+  controlsAbove?: boolean;
   /** A controls row inside the header zone, beneath the title —
    *  Train's Lift/Run switch. */
   controls?: ReactNode;
@@ -102,6 +108,7 @@ export default function PageShell({
   actions,
   summary,
   controls,
+  controlsAbove = false,
   banner,
   children,
   className,
@@ -173,9 +180,10 @@ export default function PageShell({
             </div>
           )}
         </div>
+        {controls && controlsAbove && <div className="pb-3">{controls}</div>}
         {subtitleBelow && subtitleLine}
         {summary && <div className="pt-1">{summary}</div>}
-        {controls && <div className="pt-2">{controls}</div>}
+        {controls && !controlsAbove && <div className="pt-2">{controls}</div>}
       </m.header>
       {children}
     </m.div>

@@ -192,7 +192,7 @@
 
 /* ─── PRESSABLE (tap feedback) ──────────────────────────────── */
 .pressable {
-  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 150ms var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 .pressable:active {
@@ -452,8 +452,11 @@ select.ds-input:focus {
   justify-content: flex-end;
   /* The stage's ground, fixed dark in both themes, behind photographs
      that have not arrived yet and either side of them on a wide window.
-     Scope primary button tokens to the dark stage so Get started stays
-     crisp white on dark photography even when the app is in light mode. */
+     The three primary tokens below reach only what reads them directly:
+     a Tailwind colour class is worked out once, on the root, so it never
+     hears them. Get started takes the stage's colours by class
+     (`Login.tsx`), which is what keeps it light on the photograph when
+     the app is in light mode. */
   background: hsl(var(--stage));
   --primary: var(--stage-foreground);
   --primary-strong: var(--stage-foreground);
@@ -475,7 +478,7 @@ select.ds-input:focus {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 1200ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 1200ms ease-in-out;
 }
 .welcome-photo[data-shown="true"][data-ready="true"] {
   opacity: 1;
@@ -885,6 +888,22 @@ html.launching [data-brand-mark] {
    register's 120 px on a 393 px phone and 96 px on a 320 px one. */
 .ds-display-figure.ds-display-countdown {
   font-size: clamp(96px, 32vw, 120px);
+}
+
+/* The set in hand's weight and reps (`LoadStepper`), the live lift's
+   largest figures. Sized to the stepper's card (a size container) and to
+   the characters it holds (`--chars`), up to 64 px: "37.5" in a 170 px
+   card is about 60 px, and "137.5" still fits a 320 px phone's card,
+   whatever the text size. */
+.ds-display-figure.ds-display-stepper {
+  font-size: min(64px, calc(84cqi / (var(--chars, 2) * 0.72)));
+  line-height: 1.1;
+}
+
+/* The rest's time in the middle of its ring (`RestRing`), sized to the
+   ring (a size container): "2:00" sits inside it at any ring size. */
+.ds-display-figure.ds-display-ring {
+  font-size: min(72px, 24cqi);
 }
 
 /* Reduced-motion safety net for the shared primitives. The

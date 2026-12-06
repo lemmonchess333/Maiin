@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
@@ -206,15 +207,15 @@ export default function MacroColumn({
       // late all-macros-done celebration (Food-delight #2).
       haptic("light");
       controls.push(
-        animate(pulseOpacity, [1, 0.6, 1], { duration: 0.4, ease: "easeOut" })
+        animate(pulseOpacity, [1, 0.6, 1], { duration: 0.4, ease: EASE_OUT })
       );
       controls.push(
-        animate(iconScale, [1, 1.35, 1], { duration: 0.5, ease: "easeOut" })
+        animate(iconScale, [1, 1.35, 1], { duration: 0.5, ease: EASE_OUT })
       );
     } else if (intakeIncreased) {
       // Ordinary log — a light, satisfying tick.
       controls.push(
-        animate(iconScale, [1, 1.15, 1], { duration: 0.35, ease: "easeOut" })
+        animate(iconScale, [1, 1.15, 1], { duration: 0.35, ease: EASE_OUT })
       );
     }
     if (controls.length) return () => controls.forEach((c) => c.stop());

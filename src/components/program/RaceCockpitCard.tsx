@@ -213,7 +213,7 @@ export default function RaceCockpitCard({
         <div className="space-y-2">
           <div className="h-2 rounded-full track-cut overflow-hidden">
             <div
-              className="h-full rounded-full transition-all bg-running"
+              className="h-full rounded-full transition-[width] bg-running"
               style={{ width: `${progress}%` }}
             />
           </div>

@@ -1321,7 +1321,7 @@ export default function Run() {
     stampRunStart(at);
     timer.start(at);
     audioCues.speak("Go!");
-    haptic("heavy");
+    haptic("go");
   };
 
   /* Go, when the countdown is done or skipped (Run27 (1)). A run with no
@@ -1336,7 +1336,7 @@ export default function Run() {
       stampRunStart(at);
       timer.start(at);
       audioCues.speak("Go!");
-      haptic("heavy");
+      haptic("go");
       return;
     }
     const fixInHand = gps.startAwaitingFix(at);
@@ -2353,13 +2353,14 @@ export default function Run() {
     segmentIndexRef.current = player.state.index;
     if (player.isComplete) {
       audioCues.speak(sessionCompleteCue(cueSeed));
-      haptic("medium");
+      haptic("success");
       return;
     }
     const seg = player.current;
     if (!seg) return;
     if (seg.cue) audioCues.speak(seg.cue);
-    if (seg.type === "hard" || seg.type === "recovery") haptic("medium");
+    if (seg.type === "hard") haptic("intervalHard");
+    else if (seg.type === "recovery") haptic("intervalEasy");
   }, [player.state.index, player, sessionSegments, audioCues, cueSeed]);
 
   const finishRun = (distanceOverride?: number, requireDurable = false) => {
@@ -2700,7 +2701,7 @@ export default function Run() {
     const at = Date.now();
     if (recordingStartedAtRef.current === null) stampRunStart(at);
     timer.start(at);
-    haptic("heavy");
+    haptic("go");
   }, [gps, timer, sessionSegments, replaceManualDistanceDraft, stampRunStart]);
 
   const handleMoveToTreadmill = useCallback(() => {
@@ -2716,7 +2717,7 @@ export default function Run() {
     const at = Date.now();
     if (recordingStartedAtRef.current === null) stampRunStart(at);
     timer.start(at);
-    haptic("heavy");
+    haptic("go");
   }, [gps, timer, replaceManualDistanceDraft, stampRunStart]);
 
   if (locked && (phase === "active" || phase === "paused")) {
@@ -3267,7 +3268,7 @@ export default function Run() {
                 }
                 onSave={(distance) => {
                   setTreadmillDistance(distance);
-                  haptic("success");
+                  haptic("finish");
                   finishRun(distance);
                 }}
                 onDiscard={() => {
@@ -3479,7 +3480,7 @@ export default function Run() {
                 paceHeld={clockHeld}
                 onResume={handleResume}
                 onStop={() => {
-                  haptic("success");
+                  haptic("finish");
                   finishRun();
                 }}
                 onLap={!sessionSegments ? handleManualLap : undefined}
