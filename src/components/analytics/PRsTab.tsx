@@ -146,7 +146,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
     <Link
       key={pr.name}
       to={`/history/exercise/${encodeURIComponent(pr.name)}`}
-      className="flex items-center gap-3 px-4 py-3 active:bg-muted/40 transition-colors"
+      className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-muted transition-colors"
     >
       {/* The exercise's drawing, as Train's rows and the finish screen's
           new bests show it (DS3). A faded orange bolt stood here on every
@@ -163,7 +163,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
       </div>
       <div className="text-right flex-shrink-0 flex items-center gap-2">
         <div>
-          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+          <p className="text-sm font-bold font-mono tabular-nums tracking-tight text-foreground">
             {isBW && pr.weight === 0 ? (
               "BW"
             ) : isBW && pr.weight > 0 ? (

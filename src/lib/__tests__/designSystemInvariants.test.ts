@@ -407,7 +407,9 @@ describe("DS ratchets — surface-level drift", () => {
   // 292 → 293: Turn off at the end of the health-details agreement's
   // analytics line (owner, 23 November 2026), a link inside a sentence,
   // whose 44 px target is padding the line takes back (AnalyticsNotice).
-  const RAW_BUTTON_BASELINE = 293;
+  // 293 → 285: locked in after PRsTab, WorkoutDetail, ExerciseHistory and
+  // prior Button/IconButton migrations removed eight hand-rolled <button>s.
+  const RAW_BUTTON_BASELINE = 285;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

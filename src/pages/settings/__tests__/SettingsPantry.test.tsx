@@ -233,4 +233,48 @@ describe("SettingsPantry", () => {
       "Turkey chilli"
     );
   });
+
+  it("filters larger pantries by search query (including recipe ingredients) and category", () => {
+    api.favourites = [
+      food("mocha", "Mocha", 230),
+      food("flat", "Flat white", 120),
+      food("oats", "Protein oats", 420, { kind: "custom", pinned: true }),
+      food("chilli", "Turkey chilli", 500, {
+        servingSize: "1 serving",
+        kind: "recipe",
+        pinned: true,
+        recipe: {
+          servings: 4,
+          ingredients: [
+            {
+              name: "Kidney beans",
+              calories: 800,
+              protein: 40,
+              carbs: 160,
+              fat: 8,
+            },
+          ],
+        },
+      }),
+    ];
+    renderPage();
+
+    const search = screen.getByLabelText("Search your pantry");
+    fireEvent.change(search, { target: { value: "kidney" } });
+    expect(
+      screen.getByRole("button", { name: /^Turkey chilli/ })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Mocha/ })).toBeNull();
+
+    fireEvent.change(search, { target: { value: "zzzz" } });
+    expect(screen.getByText("No matching foods")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("button", { name: /^Mocha/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Recipes" }));
+    expect(
+      screen.getByRole("button", { name: /^Turkey chilli/ })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Protein oats/ })).toBeNull();
+  });
 });
