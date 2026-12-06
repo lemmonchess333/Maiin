@@ -14,8 +14,8 @@
  * read "Quick add" until Trim1 call 4). This page lists all of
  * them, by name.
  */
-import { Suspense, useState } from "react";
-import { BookOpen, Plus, Refrigerator } from "lucide-react";
+import { Suspense, useMemo, useState } from "react";
+import { BookOpen, Plus, Refrigerator, Search } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -32,6 +32,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import { FOOD_NAME_MAX } from "@/lib/mealEntry";
 import {
@@ -251,16 +252,71 @@ export default function SettingsPantry() {
   } = useFoodFavourites();
   const [editing, setEditing] = useState<FoodFavourite | null>(null);
   const [creating, setCreating] = useState<"custom" | "recipe" | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "saved" | "recipes" | "logged">(
+    "all"
+  );
   /* A removed food leaves the list the moment it is removed, and comes
      back if the delete fails or is undone. */
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
-  const shown = favourites
-    .filter((f) => !hidden.has(f.id) && f.name.trim())
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" })
-    );
-  const kept = shown.filter(isKeptFood);
-  const learned = shown.filter((f) => !isKeptFood(f));
+  const shown = useMemo(
+    () =>
+      favourites
+        .filter((f) => !hidden.has(f.id) && f.name.trim())
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, "en-GB", { sensitivity: "base" })
+        ),
+    [favourites, hidden]
+  );
+  const allKept = useMemo(() => shown.filter(isKeptFood), [shown]);
+  const allRecipes = useMemo(
+    () => shown.filter((f) => Boolean(f.recipe || f.kind === "recipe")),
+    [shown]
+  );
+  const allLearned = useMemo(
+    () => shown.filter((f) => !isKeptFood(f)),
+    [shown]
+  );
+
+  const filterOptions = useMemo(() => {
+    const opts: Array<{
+      value: "all" | "saved" | "recipes" | "logged";
+      label: string;
+    }> = [{ value: "all", label: "All" }];
+    if (allKept.length > 0) opts.push({ value: "saved", label: "Saved" });
+    if (allRecipes.length > 0)
+      opts.push({ value: "recipes", label: "Recipes" });
+    if (allLearned.length > 0 && allKept.length > 0)
+      opts.push({ value: "logged", label: "Logged" });
+    return opts;
+  }, [allKept.length, allRecipes.length, allLearned.length]);
+
+  const activeFilter = filterOptions.some((o) => o.value === filter)
+    ? filter
+    : "all";
+  const showFilterBar =
+    shown.length >= 4 || query.trim().length > 0 || activeFilter !== "all";
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return shown.filter((f) => {
+      if (activeFilter === "saved" && !isKeptFood(f)) return false;
+      if (activeFilter === "recipes" && !f.recipe && f.kind !== "recipe")
+        return false;
+      if (activeFilter === "logged" && isKeptFood(f)) return false;
+      if (!q) return true;
+      if (f.name.toLowerCase().includes(q)) return true;
+      if (f.servingSize.toLowerCase().includes(q)) return true;
+      return (
+        f.recipe?.ingredients.some((ing) =>
+          ing.name.toLowerCase().includes(q)
+        ) ?? false
+      );
+    });
+  }, [shown, activeFilter, query]);
+
+  const kept = filtered.filter(isKeptFood);
+  const learned = filtered.filter((f) => !isKeptFood(f));
 
   const showAgain = (id: string) =>
     setHidden((prev) => {
@@ -397,6 +453,37 @@ export default function SettingsPantry() {
           New recipe
         </Button>
       </div>
+      {showFilterBar && (
+        <div className="space-y-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search your pantry"
+              placeholder="Search foods or recipes"
+              className="ds-input pl-9 text-sm"
+            />
+          </div>
+          {filterOptions.length > 1 && (
+            <SegmentedControl
+              ariaLabel="Filter pantry"
+              layout="wrap"
+              size="sm"
+              options={filterOptions}
+              value={activeFilter}
+              onChange={(next) => {
+                haptic("light");
+                setFilter(next);
+              }}
+            />
+          )}
+        </div>
+      )}
       {loading && shown.length === 0 ? (
         <p className="text-sm text-muted-foreground" role="status">
           Loading…
@@ -410,12 +497,29 @@ export default function SettingsPantry() {
             sub="Foods you log are kept here. Log one twice and it shows under Log again on Food."
           />
         </Card>
+      ) : filtered.length === 0 ? (
+        <Card tone="flat">
+          <EmptyState
+            compact
+            icon={Search}
+            headline="No matching foods"
+            sub="Try another name or clear your filter."
+            action={{
+              label: "Clear filters",
+              variant: "secondary",
+              onClick: () => {
+                setQuery("");
+                setFilter("all");
+              },
+            }}
+          />
+        </Card>
       ) : kept.length === 0 ? (
         <SettingsGroup
-          title={`${shown.length} ${shown.length === 1 ? "food" : "foods"}`}
+          title={`${filtered.length} ${filtered.length === 1 ? "food" : "foods"}`}
           footer="Log again shows the ones you log most, at the time you usually eat them."
         >
-          {renderRows(shown)}
+          {renderRows(filtered)}
         </SettingsGroup>
       ) : (
         <div className="space-y-4">

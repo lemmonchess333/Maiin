@@ -451,8 +451,8 @@ function ProfileContent({
           {/* This week, from what they shared: all a profile can read, and
           the label says so. Replaced two lifetime-looking pills that
           summed the last ten shared posts. */}
-          <Card tone="flat">
-            <div className="flex items-center justify-between gap-3">
+          <Card tone="flat" className="@container">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <SectionLabel>Shared this week</SectionLabel>
               {streak > 0 && (
                 <p className="flex items-center gap-1 text-xs font-semibold text-foreground">
@@ -468,7 +468,7 @@ function ProfileContent({
               <div
                 role="status"
                 aria-label="Loading this week’s shared sessions"
-                className="mt-3 grid grid-cols-3 divide-x divide-border"
+                className="mt-3 grid grid-cols-3 divide-x divide-border/60 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-y-3 @max-[18rem]:divide-x-0"
               >
                 {[0, 1, 2].map((i) => (
                   <div
@@ -485,7 +485,7 @@ function ProfileContent({
                 Couldn’t load this week’s sessions.
               </p>
             ) : week.sessions > 0 ? (
-              <div className="mt-3 grid grid-cols-3 divide-x divide-border">
+              <div className="mt-3 grid grid-cols-3 divide-x divide-border/60 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-y-3 @max-[18rem]:divide-x-0">
                 <StatFigure
                   value={String(week.sessions)}
                   unit={plural(week.sessions, "session", "sessions")}
