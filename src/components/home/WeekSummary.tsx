@@ -69,7 +69,8 @@ export default function WeekSummary({
             label: "Food logged",
             done: counts.foodDays,
             of: counts.foodDayTotal,
-            unit: "days",
+            // A new account's first day is "0 of 1 day".
+            unit: counts.foodDayTotal === 1 ? "day" : "days",
           },
         ]
       : []),

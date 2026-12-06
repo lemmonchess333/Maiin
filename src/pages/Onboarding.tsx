@@ -1882,8 +1882,11 @@ export default function Onboarding() {
         className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
         {(() => {
+          // Save your plan keeps the review's photograph: the plan the
+          // person has just read is what the account saves, so the screen
+          // that asks for the account still shows it.
           const revealCover =
-            step === 7 && !saveView
+            step === 7
               ? resolvePlanRevealCover({
                   activity: trainingActivity,
                   primaryGoal,

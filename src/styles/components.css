@@ -452,8 +452,11 @@ select.ds-input:focus {
   justify-content: flex-end;
   /* The stage's ground, fixed dark in both themes, behind photographs
      that have not arrived yet and either side of them on a wide window.
-     Scope primary button tokens to the dark stage so Get started stays
-     crisp white on dark photography even when the app is in light mode. */
+     The three primary tokens below reach only what reads them directly:
+     a Tailwind colour class is worked out once, on the root, so it never
+     hears them. Get started takes the stage's colours by class
+     (`Login.tsx`), which is what keeps it light on the photograph when
+     the app is in light mode. */
   background: hsl(var(--stage));
   --primary: var(--stage-foreground);
   --primary-strong: var(--stage-foreground);

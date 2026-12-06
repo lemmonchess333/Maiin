@@ -24,7 +24,13 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
  */
 
 import type { ReactNode } from "react";
-import { MoreHorizontal, Play, Footprints, Dumbbell } from "lucide-react";
+import {
+  ChevronRight,
+  MoreHorizontal,
+  Play,
+  Footprints,
+  Dumbbell,
+} from "lucide-react";
 import MetaLine from "@/components/ui/MetaLine";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonVariant } from "@/components/ui/Button";
@@ -202,21 +208,47 @@ export default function SessionCommandCard({
           </div>
           {(figure || line || actionButton) && (
             <div className="@container space-y-3 p-4">
-              {(figure || line) && (
+              {/* Under a photograph the small drawing rides beside the
+                  line. A drawing that opens a guide and has no line to
+                  ride beside (a run's card) says what it opens, across
+                  the row: alone, it read as a picture left behind and
+                  nothing showed it could be tapped. One that opens
+                  nothing and has no line is left out, since the
+                  photograph is the card's picture. */}
+              {(line || (figure && onFigurePress)) && (
                 <div className="flex items-center gap-3">
                   {figure && onFigurePress ? (
                     <Button
                       variant="ghost"
-                      className="h-auto shrink-0 rounded-xl p-0 @max-[14em]:hidden"
+                      className={cn(
+                        "h-auto rounded-xl p-0 @max-[14em]:hidden",
+                        line
+                          ? "shrink-0"
+                          : "min-w-0 flex-1 justify-start gap-3 text-left"
+                      )}
                       aria-label={figureLabel}
                       onClick={onFigurePress}
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-16 items-center justify-center overflow-hidden [&_img]:max-h-16 [&_img]:w-auto [&_svg]:max-h-16"
+                        className="flex size-16 shrink-0 items-center justify-center overflow-hidden [&_img]:max-h-16 [&_img]:w-auto [&_svg]:max-h-16"
                       >
                         {figure}
                       </span>
+                      {!line && figureLabel && (
+                        <>
+                          <span
+                            data-figure-label=""
+                            className="min-w-0 flex-1 text-base font-bold text-foreground"
+                          >
+                            {figureLabel}
+                          </span>
+                          <ChevronRight
+                            className="mr-1 size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </>
+                      )}
                     </Button>
                   ) : figure ? (
                     <div

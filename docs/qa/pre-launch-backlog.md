@@ -106,6 +106,19 @@ onwards.
       purple, the distance in running's coral, the food days in food's
       orange, the session count in the text colour, each easy to read in
       both themes outdoors.
+- [ ] **The welcome in light mode.** Set the phone to light, sign out
+      and open the app. Passing: Get started is a light pill with dark
+      words on every photograph as they change, never a dark pill that
+      is lost on one.
+- [ ] **Save your plan with the keyboard up.** Go through setup signed
+      out on an iPhone SE and a large phone. Passing: Save your plan
+      opens under the review's photograph with its title on it; tapping
+      Email and then Password brings each field above the keyboard, and
+      Create account can be reached without closing the keyboard first.
+- [ ] **The chosen plan on the trial offer.** Reach the trial offer at
+      the end of setup in light mode, and tap each plan. Passing: the
+      chosen plan has a dark outline on a white card and the other a
+      faint one; neither looks greyed out.
 
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
@@ -8197,7 +8210,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

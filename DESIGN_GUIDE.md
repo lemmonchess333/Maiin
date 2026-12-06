@@ -1822,4 +1822,43 @@ Benchmarked against Runna, Hevy, and Strava:
   at 393 and 320 px in both themes into `screenshots/design-pass/<name>`
   (`TROPOS_DESIGN_PASS=<name>`), and `TROPOS_DESIGN_CSS=<file>` adds a
   trial stylesheet to every page, so a token can be tried on every screen
-  before it is written into the app.
+  before it is written into the app. `npm run design:first-run` walks the
+  first run the same way, as a new account made on Save your plan: the
+  welcome, sign-in, each of setup's questions, Save your plan, the trial
+  offer, then Home and every tab with nothing in them yet.
+- **The first run, walked as a new account.** The owner asked for the
+  pass to start where a new person does. What the walk changed:
+  - **The welcome's Get started is light on the photographs in both
+    themes.** It takes the stage's colours by class. In light mode it was
+    the theme's near-black fill on a dark photograph, the screen's one
+    button the hardest thing on it to see: `.welcome-shell` re-declares
+    `--primary`, and a Tailwind colour class, worked out once on the
+    root, never hears a token re-declared lower down. A button on the
+    stage is coloured by the stage's own classes.
+  - **Save your plan keeps the review's photograph** behind its heading.
+    The review shows the plan and the next screen asks for an account to
+    keep it; as a bare form it showed nothing of what was being saved.
+  - **A chosen plan is an outline on the card's ground** (`PlanPicker`):
+    the primary border and a ring. Its fill was a tint of the primary,
+    which in light mode is a grey, so the chosen plan read as the one
+    switched off.
+  - **A message about a field goes to the field.** Forgot password with
+    no address typed says "Enter your email, then tap Forgot password"
+    and puts the cursor in Email. It said "Enter your email above" on a
+    line that stands above the field.
+  - **A drawing does not stand alone on a row.** The session card's small
+    drawing under a photograph rides beside the session's line. A run's
+    card has no line, and its runner stood by itself on an empty row with
+    nothing to show it opens the running form guide; it now says so,
+    "Running form" and a chevron across the row, the drawing and the
+    words one button. A drawing that opens nothing and has no line is
+    left out.
+  - **Home says a session once.** Under a hero that offers the first
+    workout now, the line naming that same workout for tomorrow is left
+    out. A count of one is "1 day".
+- **Left for the owner from the first run.** The trial offer is all words
+  where the Pro page shows the product moving, and at 320 px its last
+  timeline row meets the footer (Biz1 call 3's screen); the health
+  agreement's Not now sits mid-screen (Priv1's screen); Train's Run tab
+  opens under the lift plan's bars for someone who runs free; sign-in
+  holds two filled buttons.

@@ -111,12 +111,21 @@ export default function Login() {
             </div>
             {/* Soc15: arrived from a friend's invite link. */}
             <InviteNote />
-            {/* The brand's filled button, as Create account, Sign In and
-                setup's Continue are: one colour for the way in, from here
-                to the plan. Under it, one quiet way back in for an
-                account, as Strava's and Nike's welcomes have. */}
+            {/* The filled button, as Create account, Sign In and setup's
+                Continue are: one way in, from here to the plan. Under it,
+                one quiet way back in for an account, as Strava's and
+                Nike's welcomes have. It is filled in the stage's own
+                colours, light on the dark photograph in either theme: the
+                theme's fill is near-black in light, and was a dark button
+                on a dark photograph for everyone whose phone is in light
+                mode (DESIGN_GUIDE §14v, 6 December 2026). */}
             <div className="flex flex-col items-center gap-1">
-              <Button fullWidth size="md" onClick={startSetup}>
+              <Button
+                fullWidth
+                size="md"
+                className="bg-stage-foreground text-stage hover:bg-stage-foreground/90 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
+                onClick={startSetup}
+              >
                 Get started
               </Button>
               <Button
