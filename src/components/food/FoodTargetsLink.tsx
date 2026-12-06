@@ -32,7 +32,7 @@ export default function FoodTargetsLink() {
          date switcher's does at the row's other end. Box and margin are
          px, not rem: at 2x text a rem box was 88px and the row no longer
          fitted at 320px. */
-      className="-mr-[12px] size-[44px] flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 transition-all"
+      className="-mr-[12px] size-[44px] flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 transition"
     >
       <SettingsIcon className="size-5" aria-hidden="true" />
     </Link>

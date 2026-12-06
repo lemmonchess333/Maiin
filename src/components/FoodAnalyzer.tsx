@@ -1389,7 +1389,7 @@ export default function FoodAnalyzer({
                                16px gap lets the two reaches meet rather
                                than overlap, where this one, drawn later,
                                would take every tap. */
-                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition-all shrink-0"
+                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition shrink-0"
                           >
                             <X className="size-3.5" />
                           </button>

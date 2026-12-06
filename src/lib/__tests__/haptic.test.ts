@@ -1,278 +1,316 @@
 /**
- * Unit tests for cross-platform haptic routing.
+ * Where a haptic goes, and how many play.
  *
- * Pre-W1f every haptic call in the app did nothing on iPhone — the
- * code used only `navigator.vibrate`, which iOS Safari has never
- * implemented. The W1f fix routes to Capacitor's native Haptics
- * plugin on native shells and falls back to `navigator.vibrate` on
- * the web.
+ * - The web: `navigator.vibrate`, with the nearest list it can play.
+ * - iPhone: Tropos's plugin (`TroposHaptics`), which plays the shapes as
+ *   written; a build without it gets Capacitor's Haptics, and is
+ *   remembered, so the plugin is not asked again.
+ * - Calls in the same moment play once, the highest ranked; a playing
+ *   shape keeps out what ranks below it until it ends.
+ * - Nothing throws: a haptic is a side effect.
  *
- * This suite pins:
- *  - Web path: navigator.vibrate is called with the right argument
- *    for every named pattern and pass-through for numbers/arrays.
- *  - Native path: the Capacitor plugin's correct method is invoked
- *    with the right opts, and the dynamic import only fires on the
- *    native branch (so web builds don't pull the plugin in).
- *  - Failure paths are silent (no throws surface to callers — haptic
- *    is a side-effect, not a UX-critical promise).
- *  - The lazy-load cache (module-level Promise) means subsequent
- *    haptic() calls reuse the loaded plugin rather than re-importing.
- *
- * Test infrastructure note: the module under test caches the plugin
- * import promise at module scope. Each describe block uses
- * `vi.resetModules()` + dynamic re-import so cached state from a
- * previous test doesn't leak into the next. Without that, the
- * second test's mock injection would never be observed because the
- * first test's promise would already be resolved.
+ * The module keeps state (the pending call, the quiet window, the loaded
+ * plugins), so every test imports a fresh copy (`vi.resetModules`).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { SIGNATURES, shapeForList, vibrateForShape } from "../hapticPatterns";
 
 const isNativePlatformMock = vi.fn();
 vi.mock("../platform", () => ({
   isNativePlatform: () => isNativePlatformMock(),
 }));
 
-// Capacitor plugin mock. Each method is a fresh spy so per-test
-// assertions can target individual calls without state bleed.
-const impactMock = vi.fn(async () => {});
-const notificationMock = vi.fn(async () => {});
-const vibrateMock = vi.fn(async () => {});
-vi.mock("@capacitor/haptics", () => ({
-  Haptics: {
-    impact: impactMock,
-    notification: notificationMock,
-    vibrate: vibrateMock,
-  },
+// Tropos's plugin, as `registerPlugin("TroposHaptics")` hands it back.
+const tropos = {
+  impact: vi.fn(async (_options: unknown) => {}),
+  selection: vi.fn(async () => {}),
+  notification: vi.fn(async (_options: unknown) => {}),
+  play: vi.fn(async (_options: unknown) => {}),
+  startHold: vi.fn(async (_options: unknown) => {}),
+  stopHold: vi.fn(async () => {}),
+};
+const registerPluginMock = vi.fn((_name: string) => tropos);
+vi.mock("@capacitor/core", () => ({
+  registerPlugin: (name: string) => registerPluginMock(name),
 }));
 
-/** Drain pending tasks so we can assert after the fire-and-forget
- *  native promise chain resolves. The chain involves a dynamic
- *  import (module loader microtasks) plus two .then() hops, so a
- *  real macrotask boundary is the simplest robust wait — pure
- *  Promise.resolve() ticks aren't enough to flush the loader. */
-async function drainMicrotasks() {
+// Capacitor's plugin: the fallback.
+const capacitor = {
+  impact: vi.fn(async (_options: unknown) => {}),
+  notification: vi.fn(async (_options: unknown) => {}),
+  selectionStart: vi.fn(async () => {}),
+  selectionChanged: vi.fn(async () => {}),
+  selectionEnd: vi.fn(async () => {}),
+  vibrate: vi.fn(async (_options: unknown) => {}),
+};
+vi.mock("@capacitor/haptics", () => ({ Haptics: capacitor }));
+
+/** Let the queued haptic play, and the plugins' promises settle. */
+async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function stubVibrate(fn: (...args: unknown[]) => unknown = vi.fn(() => true)) {
+  Object.defineProperty(navigator, "vibrate", {
+    value: fn,
+    configurable: true,
+    writable: true,
+  });
+  return fn;
 }
 
 beforeEach(() => {
   vi.resetModules();
   isNativePlatformMock.mockReset();
-  impactMock.mockClear();
-  notificationMock.mockClear();
-  vibrateMock.mockClear();
+  registerPluginMock.mockClear();
+  for (const spy of [...Object.values(tropos), ...Object.values(capacitor)])
+    spy.mockReset().mockImplementation(async () => {});
 });
 
-describe("haptic — web routing (isNativePlatform = false)", () => {
+afterEach(() => {
+  delete (navigator as unknown as Record<string, unknown>).vibrate;
+  vi.restoreAllMocks();
+});
+
+describe("on the web", () => {
   beforeEach(() => {
     isNativePlatformMock.mockReturnValue(false);
-    // Stub navigator.vibrate on the jsdom navigator. jsdom doesn't
-    // ship it by default; tests that need to assert non-call must
-    // also override appropriately.
-    Object.defineProperty(navigator, "vibrate", {
-      value: vi.fn(() => true),
-      configurable: true,
-      writable: true,
-    });
+    stubVibrate();
   });
 
-  afterEach(() => {
-    delete (navigator as unknown as Record<string, unknown>).vibrate;
-  });
-
-  it("light → navigator.vibrate(10)", async () => {
+  it.each([
+    ["light", 10],
+    ["medium", 25],
+    ["heavy", 50],
+    ["soft", 8],
+    ["rigid", 14],
+    ["select", 5],
+    ["success", [10, 50, 10]],
+    ["warning", [30, 40, 30]],
+    ["error", [50, 30, 50]],
+  ] as const)("%s vibrates %j", async (name, expected) => {
     const { haptic } = await import("../haptic");
-    haptic("light");
+    haptic(name);
+    await settle();
+    expect(navigator.vibrate).toHaveBeenCalledWith(expected);
+  });
+
+  it("is a light press with no name", async () => {
+    const { haptic } = await import("../haptic");
+    haptic();
+    await settle();
     expect(navigator.vibrate).toHaveBeenCalledWith(10);
   });
 
-  it("medium → navigator.vibrate(25)", async () => {
+  it("reads a length as a press of that weight", async () => {
     const { haptic } = await import("../haptic");
-    haptic("medium");
-    expect(navigator.vibrate).toHaveBeenCalledWith(25);
-  });
-
-  it("heavy → navigator.vibrate(50)", async () => {
-    const { haptic } = await import("../haptic");
-    haptic("heavy");
+    haptic(100);
+    await settle();
     expect(navigator.vibrate).toHaveBeenCalledWith(50);
   });
 
-  it("success → navigator.vibrate([10, 50, 10])", async () => {
-    const { haptic } = await import("../haptic");
-    haptic("success");
-    expect(navigator.vibrate).toHaveBeenCalledWith([10, 50, 10]);
-  });
-
-  it("error → navigator.vibrate([50, 30, 50])", async () => {
-    const { haptic } = await import("../haptic");
-    haptic("error");
-    expect(navigator.vibrate).toHaveBeenCalledWith([50, 30, 50]);
-  });
-
-  it("numeric pattern passes through unchanged", async () => {
-    const { haptic } = await import("../haptic");
-    haptic(42);
-    expect(navigator.vibrate).toHaveBeenCalledWith(42);
-  });
-
-  it("array pattern passes through unchanged", async () => {
+  it("passes an on/off list through as it is", async () => {
     const { haptic } = await import("../haptic");
     haptic([20, 10, 30]);
+    await settle();
     expect(navigator.vibrate).toHaveBeenCalledWith([20, 10, 30]);
   });
 
-  it("default argument (no pattern) → navigator.vibrate(10)", async () => {
+  it("plays a shape as the nearest list", async () => {
     const { haptic } = await import("../haptic");
-    haptic();
-    expect(navigator.vibrate).toHaveBeenCalledWith(10);
+    haptic("setLogged");
+    await settle();
+    expect(navigator.vibrate).toHaveBeenCalledWith(
+      vibrateForShape(SIGNATURES.setLogged)
+    );
   });
 
-  it("does NOT import @capacitor/haptics on the web path", async () => {
-    // Pin that web builds keep the native plugin out of the bundle.
-    // We can't observe the import directly, but we can assert the
-    // native mocks are never called.
+  it("never asks either plugin", async () => {
     const { haptic } = await import("../haptic");
-    haptic("light");
-    await drainMicrotasks();
-    expect(impactMock).not.toHaveBeenCalled();
-    expect(notificationMock).not.toHaveBeenCalled();
-    expect(vibrateMock).not.toHaveBeenCalled();
+    haptic("finish");
+    await settle();
+    expect(registerPluginMock).not.toHaveBeenCalled();
+    expect(capacitor.impact).not.toHaveBeenCalled();
   });
 
-  it("silently no-ops when navigator.vibrate is absent (iOS Safari pre-W1f scenario)", async () => {
+  it("does nothing, and does not throw, where nothing vibrates", async () => {
     delete (navigator as unknown as Record<string, unknown>).vibrate;
     const { haptic } = await import("../haptic");
-    // No throw — the function returns undefined and moves on.
     expect(() => haptic("light")).not.toThrow();
+    await settle();
   });
 
-  it("swallows navigator.vibrate exceptions (no throw to caller)", async () => {
-    Object.defineProperty(navigator, "vibrate", {
-      value: () => {
-        throw new Error("vibrate explosion");
-      },
-      configurable: true,
-      writable: true,
+  it("swallows a vibrate that throws", async () => {
+    stubVibrate(() => {
+      throw new Error("vibrate explosion");
     });
     const { haptic } = await import("../haptic");
     expect(() => haptic("medium")).not.toThrow();
+    await settle();
   });
 });
 
-describe("haptic — native routing (isNativePlatform = true)", () => {
+describe("one haptic a moment", () => {
   beforeEach(() => {
-    isNativePlatformMock.mockReturnValue(true);
-    // Ensure web fallback isn't accidentally exercised.
-    Object.defineProperty(navigator, "vibrate", {
-      value: vi.fn(),
-      configurable: true,
-      writable: true,
-    });
+    isNativePlatformMock.mockReturnValue(false);
+    stubVibrate();
   });
 
-  it("light → Haptics.impact({ style: 'LIGHT' })", async () => {
+  it("plays calls made together once, the highest ranked", async () => {
+    // A segmented control ticks as its value changes, and its caller
+    // taps in the same handler: one tick.
     const { haptic } = await import("../haptic");
     haptic("light");
-    await drainMicrotasks();
-    expect(impactMock).toHaveBeenCalledWith({ style: "LIGHT" });
+    haptic("select");
+    await settle();
+    expect(navigator.vibrate).toHaveBeenCalledTimes(1);
+    expect(navigator.vibrate).toHaveBeenCalledWith(5);
   });
 
-  it("medium → Haptics.impact({ style: 'MEDIUM' })", async () => {
+  it("lets a set's clunk win over the rest timer starting with it", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("setLogged");
+    haptic(50);
+    await settle();
+    expect(navigator.vibrate).toHaveBeenCalledTimes(1);
+    expect(navigator.vibrate).toHaveBeenCalledWith(
+      vibrateForShape(SIGNATURES.setLogged)
+    );
+  });
+
+  it("keeps a press out while a finish is playing, and lets it in after", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const { haptic } = await import("../haptic");
+    haptic("finish");
+    await settle();
+    now.mockReturnValue(1_000_200);
+    haptic("light");
+    await settle();
+    expect(navigator.vibrate).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_001_000);
+    haptic("light");
+    await settle();
+    expect(navigator.vibrate).toHaveBeenCalledTimes(2);
+    expect(navigator.vibrate).toHaveBeenLastCalledWith(10);
+  });
+
+  it("lets a higher shape through a lower one", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(2_000_000);
+    const { haptic } = await import("../haptic");
+    haptic("setLogged");
+    await settle();
+    now.mockReturnValue(2_000_030);
+    haptic("newBest");
+    await settle();
+    expect(navigator.vibrate).toHaveBeenLastCalledWith(
+      vibrateForShape(SIGNATURES.newBest)
+    );
+  });
+});
+
+describe("on iPhone, with Tropos's plugin", () => {
+  beforeEach(() => {
+    isNativePlatformMock.mockReturnValue(true);
+    stubVibrate();
+  });
+
+  it("presses through the plugin's impact", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("rigid");
+    await settle();
+    expect(registerPluginMock).toHaveBeenCalledWith("TroposHaptics");
+    expect(tropos.impact).toHaveBeenCalledWith({ style: "rigid" });
+  });
+
+  it("ticks a value through selection", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("select");
+    await settle();
+    expect(tropos.selection).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends an outcome as a notification", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("warning");
+    await settle();
+    expect(tropos.notification).toHaveBeenCalledWith({ type: "warning" });
+  });
+
+  it("plays a moment's shape as written", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("newBest");
+    await settle();
+    expect(tropos.play).toHaveBeenCalledWith(SIGNATURES.newBest);
+  });
+
+  it("plays an on/off list as taps and buzzes", async () => {
+    const { haptic } = await import("../haptic");
+    haptic([60, 40, 60]);
+    await settle();
+    expect(tropos.play).toHaveBeenCalledWith(shapeForList([60, 40, 60]));
+  });
+
+  it("reads a length as a press, never a buzz of that length", async () => {
+    const { haptic } = await import("../haptic");
+    haptic(10);
+    await settle();
+    expect(tropos.impact).toHaveBeenCalledWith({ style: "light" });
+    expect(capacitor.vibrate).not.toHaveBeenCalled();
+  });
+
+  it("never calls navigator.vibrate", async () => {
     const { haptic } = await import("../haptic");
     haptic("medium");
-    await drainMicrotasks();
-    expect(impactMock).toHaveBeenCalledWith({ style: "MEDIUM" });
-  });
-
-  it("heavy → Haptics.impact({ style: 'HEAVY' })", async () => {
-    const { haptic } = await import("../haptic");
-    haptic("heavy");
-    await drainMicrotasks();
-    expect(impactMock).toHaveBeenCalledWith({ style: "HEAVY" });
-  });
-
-  it("success → Haptics.notification({ type: 'SUCCESS' })", async () => {
-    const { haptic } = await import("../haptic");
-    haptic("success");
-    await drainMicrotasks();
-    expect(notificationMock).toHaveBeenCalledWith({ type: "SUCCESS" });
-  });
-
-  it("error → Haptics.notification({ type: 'ERROR' })", async () => {
-    const { haptic } = await import("../haptic");
-    haptic("error");
-    await drainMicrotasks();
-    expect(notificationMock).toHaveBeenCalledWith({ type: "ERROR" });
-  });
-
-  it("numeric pattern → Haptics.vibrate({ duration: N })", async () => {
-    const { haptic } = await import("../haptic");
-    haptic(75);
-    await drainMicrotasks();
-    expect(vibrateMock).toHaveBeenCalledWith({ duration: 75 });
-  });
-
-  it("array pattern → approximates with sum of on-durations", async () => {
-    // The code comment is explicit: Capacitor Haptics has no pattern
-    // array API, so we sum the even-index entries (the "on" pulses)
-    // and emit one vibrate of that total. Pins the approximation.
-    const { haptic } = await import("../haptic");
-    // [20, 10, 30, 5, 40] — on-durations are 20 + 30 + 40 = 90
-    haptic([20, 10, 30, 5, 40]);
-    await drainMicrotasks();
-    expect(vibrateMock).toHaveBeenCalledWith({ duration: 90 });
-  });
-
-  it("does NOT call Haptics.vibrate when the array sums to 0", async () => {
-    // Defensive: don't fire a zero-duration vibrate.
-    const { haptic } = await import("../haptic");
-    haptic([0, 10, 0]);
-    await drainMicrotasks();
-    expect(vibrateMock).not.toHaveBeenCalled();
-  });
-
-  it("does NOT call navigator.vibrate on the native path", async () => {
-    // Web fallback must not also fire when we routed native.
-    const { haptic } = await import("../haptic");
-    haptic("medium");
-    await drainMicrotasks();
+    await settle();
     expect(navigator.vibrate).not.toHaveBeenCalled();
   });
+});
 
-  it("swallows plugin call exceptions silently", async () => {
-    impactMock.mockImplementationOnce(() => {
+describe("on iPhone, in a build without Tropos's plugin", () => {
+  beforeEach(() => {
+    isNativePlatformMock.mockReturnValue(true);
+    const missing = async () => {
+      throw new Error('"TroposHaptics" plugin is not implemented on ios');
+    };
+    for (const spy of Object.values(tropos)) spy.mockImplementation(missing);
+  });
+
+  it("falls back to Capacitor's plugin, and stops asking for its own", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("heavy");
+    await settle();
+    expect(tropos.impact).toHaveBeenCalledTimes(1);
+    expect(capacitor.impact).toHaveBeenCalledWith({ style: "HEAVY" });
+
+    haptic("light");
+    await settle();
+    expect(tropos.impact).toHaveBeenCalledTimes(1);
+    expect(capacitor.impact).toHaveBeenLastCalledWith({ style: "LIGHT" });
+  });
+
+  it("ticks a value through Capacitor's selection calls", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("select");
+    await settle();
+    expect(capacitor.selectionStart).toHaveBeenCalled();
+    expect(capacitor.selectionChanged).toHaveBeenCalled();
+    expect(capacitor.selectionEnd).toHaveBeenCalled();
+  });
+
+  it("plays the nearest feedback for a moment's shape", async () => {
+    const { haptic } = await import("../haptic");
+    haptic("finish");
+    await settle();
+    expect(capacitor.notification).toHaveBeenCalledWith({ type: "SUCCESS" });
+  });
+
+  it("swallows a Capacitor call that throws", async () => {
+    capacitor.impact.mockImplementation(() => {
       throw new Error("plugin boom");
     });
     const { haptic } = await import("../haptic");
     expect(() => haptic("light")).not.toThrow();
-    // The fire-and-forget chain should also absorb the error.
-    await drainMicrotasks();
-  });
-});
-
-describe("haptic — lazy-load cache", () => {
-  beforeEach(() => {
-    isNativePlatformMock.mockReturnValue(true);
-  });
-
-  it("only resolves the dynamic import once across multiple calls", async () => {
-    // The module caches `nativeHapticsPromise` so the plugin import
-    // happens at most once per module lifetime. If a refactor
-    // dropped the cache, every haptic call would re-import the
-    // plugin — observable as multiple plugin loads per process.
-    // We assert by counting plugin-method calls across several
-    // haptic invocations against a single fresh module instance.
-    const { haptic } = await import("../haptic");
-    haptic("light");
-    haptic("medium");
-    haptic("heavy");
-    await drainMicrotasks();
-    // Three calls → three impact() invocations on the SAME mocked
-    // plugin reference. If the import re-fired, the second/third
-    // call would get a fresh plugin instance (no behaviour diff
-    // here since the mock is module-level, but the call count
-    // proves no error short-circuited the chain).
-    expect(impactMock).toHaveBeenCalledTimes(3);
+    await settle();
   });
 });

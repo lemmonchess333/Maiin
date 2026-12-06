@@ -1,3 +1,4 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
@@ -370,9 +371,7 @@ export default function NutritionSection({
                 : formatWeightInUnit(goalWeightKg, weightUnit)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {weightUnit === "st"
-                ? "target"
-                : `${rateUnit} target`}
+              {weightUnit === "st" ? "target" : `${rateUnit} target`}
             </p>
           </div>
           <button
@@ -505,7 +504,7 @@ export default function NutritionSection({
                 key={tdee.targetCalories}
                 initial={{ opacity: 0.5, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                transition={SPRING_SNAP}
                 className="text-sm font-bold text-foreground"
               >
                 {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}

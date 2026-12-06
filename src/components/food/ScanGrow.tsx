@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { animate, m, useMotionValue, useTransform } from "framer-motion";
 import { Camera } from "lucide-react";
@@ -85,7 +86,7 @@ export default function ScanGrow({
   useEffect(() => {
     const controls = animate(progress, 1, {
       duration: GROW_MS / 1000,
-      ease: [0.2, 0.8, 0.2, 1],
+      ease: EASE_OUT,
       onComplete: () => setGrown(true),
     });
     return () => controls.stop();
@@ -101,7 +102,7 @@ export default function ScanGrow({
     if (!release) return;
     const controls = animate(opacity, 0, {
       duration: FADE_MS / 1000,
-      ease: "easeOut",
+      ease: EASE_OUT,
       onComplete: () => onDoneRef.current(),
     });
     return () => controls.stop();

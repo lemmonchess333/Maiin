@@ -212,7 +212,7 @@ function FoodComposerCard({
                   onManualOpen();
                 }}
                 aria-label="Enter manually"
-                className="relative z-[1] size-[44px] shrink-0 self-center inline-flex items-center justify-center rounded-lg text-muted-foreground active:scale-90 transition-all"
+                className="relative z-[1] size-[44px] shrink-0 self-center inline-flex items-center justify-center rounded-lg text-muted-foreground active:scale-90 transition"
               >
                 <PenLine className="size-4" />
               </button>
@@ -290,7 +290,7 @@ function FoodComposerCard({
                   disabled={nlParsing}
                   aria-label="Log meal"
                   className={cn(
-                    "p-[6px] relative before:absolute before:-inset-[6px] before:content-[''] rounded-lg text-nutrition-strong transition-all active:scale-90",
+                    "p-[6px] relative before:absolute before:-inset-[6px] before:content-[''] rounded-lg text-nutrition-strong transition active:scale-90",
                     nlParsing ? "opacity-50" : ""
                   )}
                 >

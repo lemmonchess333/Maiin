@@ -1,3 +1,4 @@
+import { SPRING_POP } from "@/lib/motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Share2 } from "lucide-react";
@@ -158,9 +159,7 @@ export default function AnniversaryReveal({
           }
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
           transition={
-            reduce
-              ? { duration: 0.3 }
-              : { type: "spring", stiffness: 260, damping: 14, delay: 0.1 }
+            reduce ? { duration: 0.3 } : { ...SPRING_POP, delay: 0.1 }
           }
         >
           <span

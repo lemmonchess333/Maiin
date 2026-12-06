@@ -221,7 +221,7 @@ function SettingsOptionCard({
         transition={{ duration: 0.18, delay: index * 0.025 }}
         className={cn(
           "w-full min-h-[68px] flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left",
-          "bg-card text-foreground shadow-sm transition-all active:scale-[0.98] surface-flat",
+          "bg-card text-foreground shadow-sm transition active:scale-[0.98] surface-flat",
           selected
             ? "border-transparent"
             : "border-border/70 dark:border-transparent",

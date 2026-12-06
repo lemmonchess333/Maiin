@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
 import { liftInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
@@ -615,7 +616,7 @@ export default function LiftSessionView({
     initial:
       direction === 0 ? false : motionSafe({ opacity: 0, x: direction * 16 }),
     animate: { opacity: 1, x: 0 },
-    transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const },
+    transition: { duration: 0.18, ease: EASE_OUT },
   };
 
   return (
@@ -1025,7 +1026,7 @@ export default function LiftSessionView({
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
+                    className="w-full py-3 text-center active:scale-[0.97] transition flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
                   >
                     <Plus className="size-4" /> Add exercise
                   </button>

@@ -164,6 +164,7 @@ export default function LiftSessionOverlays({
                 navigate(recoveryFoodPath("lift"));
               }}
               resumeDraft={session.resumeOnOpen}
+              countIn
             />
           );
         })()}

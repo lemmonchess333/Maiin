@@ -121,18 +121,25 @@ describe("links", () => {
 
 describe("purple text is lifting's, not the chrome's", () => {
   /* A count, as identityTextGuard keeps its counts: each remaining use is
-     a lift's own word, label or icon (a lift's card, a set's chip, the
-     lift plan's headings). A link or a text button written in it would
+     a lift’s own word, label or icon (a lift’s card, a set’s chip, a done
+     set in the workout’s chip row, the
+     lift plan's headings, the recap's kg lifted). A link or a text button written in it would
      raise the number, and the author has to look at the site and give it
-     `text-foreground` instead. */
-  it("text-lifting-strong is used on at most 37 lines of the app", () => {
+     `text-foreground` instead. The developer labs under pages/dev are not
+     the app: production builds leave them out. */
+  it("text-lifting-strong is used on at most 39 lines of the app", () => {
     const n = globSync("src/**/*.{ts,tsx}")
-      .filter((f) => !f.includes("__tests__") && !f.startsWith("src/website"))
+      .filter(
+        (f) =>
+          !f.includes("__tests__") &&
+          !f.includes("/dev/") &&
+          !f.startsWith("src/website")
+      )
       .reduce(
         (sum, f) =>
           sum + (read(f).match(/\btext-lifting-strong\b/g) ?? []).length,
         0
       );
-    expect(n).toBeLessThanOrEqual(37);
+    expect(n).toBeLessThanOrEqual(39);
   });
 });

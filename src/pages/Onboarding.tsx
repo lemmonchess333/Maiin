@@ -1215,7 +1215,7 @@ export default function Onboarding() {
      moves; the old one goes at once, so Continue never waits. */
   const stepEnters = cn(
     stepMove !== 0 &&
-      "transition-[opacity,transform] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0",
+      "transition-[opacity,transform] duration-[220ms] ease-out starting:opacity-0",
     stepMove > 0 && "starting:[transform:translateX(16px)]",
     stepMove < 0 && "starting:[transform:translateX(-16px)]"
   );
@@ -1867,7 +1867,7 @@ export default function Onboarding() {
                   reads; going back empties it the same way. */}
               <span
                 className={cn(
-                  "block h-full origin-left bg-primary transition-transform duration-[250ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
+                  "block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out",
                   index <= chapter
                     ? "[transform:scaleX(1)]"
                     : "[transform:scaleX(0)]"
@@ -1916,10 +1916,7 @@ export default function Onboarding() {
                     className="absolute inset-0 -z-10 size-full object-cover"
                     style={{ objectPosition: revealCover.focus ?? "center" }}
                   />
-                  <span
-                    aria-hidden="true"
-                    className="photo-hero-scrim -z-10"
-                  />
+                  <span aria-hidden="true" className="photo-hero-scrim -z-10" />
                 </>
               )}
               {chapterPosition && (

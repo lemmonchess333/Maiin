@@ -1,3 +1,4 @@
+import { EASE_DRAWER, SPRING_SNAP } from "@/lib/motion";
 import {
   useState,
   useMemo,
@@ -376,7 +377,7 @@ export default function ExercisePicker({
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
-            transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+            transition={{ duration: 0.3, ease: EASE_DRAWER }}
             className="fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
@@ -598,7 +599,7 @@ export default function ExercisePicker({
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
-                  transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                  transition={SPRING_SNAP}
                   className="p-4 safe-area-pb border-t border-border"
                 >
                   <Button

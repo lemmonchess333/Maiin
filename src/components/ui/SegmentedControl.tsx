@@ -45,11 +45,13 @@
  *     options and wrapping; Space/Enter commit the focused option
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
+import { SPRING_SNAP } from "@/lib/motion";
 import { useId, useRef } from "react";
 import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -102,13 +104,6 @@ const OPTION_BASE = [
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
 
-const THUMB_SPRING = {
-  type: "spring" as const,
-  stiffness: 480,
-  damping: 36,
-  mass: 0.7,
-};
-
 function SegmentedControl<T extends string | number>({
   options,
   value,
@@ -139,8 +134,12 @@ function SegmentedControl<T extends string | number>({
     const opt = options[targetIndex];
     if (!opt || !isOptionEnabled(targetIndex)) return;
     btnRefs.current[targetIndex]?.focus();
-    if (opt.value !== value) onChange(opt.value);
-    else if (activate) onReselect?.(opt.value);
+    if (opt.value !== value) {
+      // The tick of a value moving, as a native segmented control gives.
+      // A caller that also taps in its onChange plays once (haptic.ts).
+      haptic("select");
+      onChange(opt.value);
+    } else if (activate) onReselect?.(opt.value);
   }
 
   function step(direction: 1 | -1, fromIndex: number) {
@@ -280,7 +279,7 @@ function SegmentedControl<T extends string | number>({
                 {selected && animateSlide && MotionSpan && (
                   <MotionSpan
                     layoutId={`seg-thumb-${thumbId}`}
-                    transition={THUMB_SPRING}
+                    transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
                   />
@@ -298,7 +297,7 @@ function SegmentedControl<T extends string | number>({
                 {selected && (
                   <MotionSpan
                     layoutId={`seg-thumb-${thumbId}`}
-                    transition={THUMB_SPRING}
+                    transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-lg bg-segment-selected"
                   />

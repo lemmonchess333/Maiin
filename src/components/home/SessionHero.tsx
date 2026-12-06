@@ -34,16 +34,11 @@ const STRONG: Record<HeroSport, string> = {
   rest: "text-lifting-strong",
 };
 
-/* The mark's ring at full strength on light and half on dark, so it
-   reads as the same colour in both (§14m rule 15): at half strength on a
-   light page it fell below what counts as colour, and only dark had it. */
-const EDGE: Record<HeroSport, string> = {
-  lift: "border-lifting dark:border-lifting/50",
-  run: "border-running dark:border-running/50",
-  rest: "border-lifting dark:border-lifting/50",
-};
-
-/** The mark beside the line: which way the number moved, or the sport. */
+/** The mark before the comparison: which way the number moved, or the
+ *  sport. A small glyph in the line of words, in the sport's colour when
+ *  the number went up. It was a ringed circle the size of a button beside
+ *  the line, which read as something to tap and was the card's loudest
+ *  shape after its title (DESIGN_GUIDE §14v, 6 December 2026). */
 function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
   const Icon =
     line.mark === "up"
@@ -58,16 +53,15 @@ function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
               ? CalendarDays
               : Dumbbell;
   return (
-    <span
+    <Icon
       aria-hidden="true"
+      data-hero-mark={line.mark ?? sport}
       className={cn(
-        "inline-flex size-[36px] shrink-0 items-center justify-center rounded-full border-2",
-        EDGE[sport],
-        line.mark === "up" ? STRONG[sport] : "text-muted-foreground"
+        "mr-1.5 inline-block size-[1em] align-[-0.125em]",
+        line.mark === "up" && STRONG[sport]
       )}
-    >
-      <Icon className="size-[18px]" strokeWidth={2.4} />
-    </span>
+      strokeWidth={2.6}
+    />
   );
 }
 
@@ -109,21 +103,19 @@ export function HeroLineRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <LineMark line={line} sport={sport} />
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-bold leading-snug text-foreground">
-          <InlineNumerals>{line.title}</InlineNumerals>
-        </p>
-        <p
-          className={cn(
-            "text-sm",
-            onWash ? "font-medium text-foreground" : "text-muted-foreground"
-          )}
-        >
-          <InlineNumerals>{line.detail}</InlineNumerals>
-        </p>
-      </div>
+    <div className={cn("min-w-0", className)}>
+      <p className="text-base font-bold leading-snug text-foreground">
+        <InlineNumerals>{line.title}</InlineNumerals>
+      </p>
+      <p
+        className={cn(
+          "mt-0.5 text-sm",
+          onWash ? "font-medium text-foreground" : "text-muted-foreground"
+        )}
+      >
+        <LineMark line={line} sport={sport} />
+        <InlineNumerals>{line.detail}</InlineNumerals>
+      </p>
     </div>
   );
 }
@@ -304,10 +296,10 @@ export default function SessionHero({
                 <div className="flex items-center gap-3">
                   {picture && (
                     <div
-                      className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 p-1.5 @max-[14em]:hidden"
+                      className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden @max-[14em]:hidden"
                       data-hero-figure
                     >
-                      {moving("max-w-none") || drawing("max-h-14")}
+                      {moving("max-w-none") || drawing("max-h-16")}
                     </div>
                   )}
                   <HeroLineRow

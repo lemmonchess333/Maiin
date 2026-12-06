@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { Flame, X } from "lucide-react";
@@ -209,7 +210,7 @@ export default function DeloadBanner({
           transition={
             prefersReducedMotion
               ? { duration: 0 }
-              : { duration: 0.25, ease: "easeOut" }
+              : { duration: 0.25, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >
@@ -264,7 +265,7 @@ export default function DeloadBanner({
                   type="button"
                   onClick={handleDismiss}
                   aria-label="Dismiss the lighter week suggestion"
-                  className="size-7 -m-1 relative before:absolute before:-inset-2 before:content-[''] rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition-all"
+                  className="size-7 -m-1 relative before:absolute before:-inset-2 before:content-[''] rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>

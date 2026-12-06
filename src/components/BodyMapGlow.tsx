@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { m } from "framer-motion";
 import Model, { type IExerciseData } from "react-body-highlighter";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -61,7 +62,7 @@ export default function BodyMapGlow({
       transition={
         pulse && !reduce
           ? { repeat: Infinity, duration: 4.5, ease: "easeInOut", delay }
-          : { duration: 0.9, ease: "easeOut", delay }
+          : { duration: 0.9, ease: EASE_OUT, delay }
       }
     >
       <Model

@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useRef, type ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
@@ -5,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /* Entering and leaving, so the strong ease-out; a section is small, so
    200ms. */
-const OPEN_CLOSE = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const;
+const OPEN_CLOSE = { duration: 0.2, ease: EASE_OUT } as const;
 
 const CLOSED = { height: 0, opacity: 0 };
 const OPEN = { height: "auto", opacity: 1, pointerEvents: "auto" } as const;

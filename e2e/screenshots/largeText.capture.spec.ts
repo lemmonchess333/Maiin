@@ -430,8 +430,7 @@ test.describe("large text", () => {
       await ready(page, start);
       await start.click();
       await page
-        .getByRole("button", { name: /^Complete / })
-        .first()
+        .getByRole("button", { name: /^Log (set|warm-up)\b/ })
         .waitFor({ timeout: 20_000 });
       await page.waitForTimeout(1500);
       await measure(page, "workout", width, found);
@@ -1202,23 +1201,20 @@ test.describe("large text", () => {
       // strip counts.
       const leaveAfterOneSet = async () => {
         // A routine saved from someone's post carries no loads, and a
-        // loaded lift can't be ticked at 0 kg: give its empty sets one.
-        await page
-          .getByRole("spinbutton", { name: /weight$/ })
-          .first()
-          .waitFor({ timeout: 20_000 });
-        for (const field of await page
-          .getByRole("spinbutton", { name: /weight$/ })
-          .all())
-          if ((await field.getAttribute("placeholder")) === "–")
-            await field.fill("20");
+        // loaded lift can't be logged at 0 kg: give its empty sets one.
         for (let i = 0; i < 4; i++) {
-          const next = page.getByRole("button", { name: /^Complete / }).first();
-          await next.waitFor({ timeout: 20_000 });
+          // The set in hand: give an empty loaded set a weight first.
+          const weight = page.getByRole("spinbutton", { name: /weight$/ });
+          await weight.waitFor({ timeout: 20_000 });
+          if ((await weight.getAttribute("placeholder")) === "–")
+            await weight.fill("20");
+          const next = page.getByRole("button", {
+            name: /^Log (set|warm-up)\b/,
+          });
           const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
           await next.click();
           await page.waitForTimeout(500);
-          if (name === "Complete set 1") break;
+          if (name?.startsWith("Log set 1 ")) break;
         }
         await page
           .getByRole("button", { name: "Close workout", exact: true })
@@ -1281,12 +1277,12 @@ test.describe("large text", () => {
         .click();
       await page.getByRole("button", { name: /^Add \d+ exercises?$/ }).click();
       for (let i = 0; i < 4; i++) {
-        const next = page.getByRole("button", { name: /^Complete / }).first();
+        const next = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
         await next.waitFor({ timeout: 20_000 });
         const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
         await next.click();
         await page.waitForTimeout(500);
-        if (name === "Complete set 1") break;
+        if (name?.startsWith("Log set 1 ")) break;
       }
       await page
         .getByRole("button", { name: "Finish workout", exact: true })
