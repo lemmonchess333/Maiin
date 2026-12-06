@@ -148,10 +148,9 @@ export default function HeartRateSummaryCard({
       </div>
       {enoughCoverage && zonesAvailable ? (
         <div className="space-y-2 border-t border-border/40 pt-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="font-mono text-xs tabular-nums text-muted-foreground">
             Time in zone · {SOURCE_WORD[summary.source]} covered{" "}
-            <span className="font-mono tabular-nums">{coveragePercent}%</span>{" "}
-            of moving time
+            {coveragePercent}% of moving time
           </p>
           <div className="space-y-2 pt-0.5">
             {summary.zoneSeconds.map((seconds, index) => {
