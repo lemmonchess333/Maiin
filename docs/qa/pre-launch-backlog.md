@@ -120,6 +120,58 @@ onwards.
       chosen plan has a dark outline on a white card and the other a
       faint one; neither looks greyed out.
 
+## The first run and the selected tab, as called (DESIGN_GUIDE §14w, 6 December 2026)
+
+Seven calls the owner made from the first-run frames: the selected tab is
+grey, sign-in holds one filled button, setup says where you are on its
+bar alone, the health agreement's Not now is at the foot, Train's switch
+leads its header, Progress before the first session draws the person's
+own week, and the trial offer shows a meal photo being read. Unit tests
+hold each and the emulator frames show them at 393 and 320 px in both
+themes, in Chromium. A phone shows WebKit, daylight and the loop moving.
+Needs a TestFlight build from this change onwards.
+
+- [ ] **The selected tab outdoors.** Train (Lift and Run), Progress
+      (Overview and Bests, and the range), Social (Together and Feed) and
+      the exercise picker's chips, in both themes, in daylight. Passing:
+      the chosen one is plainly the chosen one at a glance, and on Train
+      Start workout is the only white or black pill.
+- [ ] **Sign-in and Save your plan lead with Apple.** Signed out, open
+      Sign in, then go through setup to Save your plan. Passing: Continue
+      with Apple is the one filled button on each, Google's and the email
+      form's own are outlined, and each still reads as a button to press.
+- [ ] **Setup's bar.** Go through setup as a lifter and as a runner.
+      Passing: the bar's segment for the chapter in hand grows with each
+      Continue and shrinks with each Back, the header shows the chapter's
+      name alone, and with VoiceOver on the bar reads "About you, step 2
+      of 3".
+- [ ] **Not now on the health agreement.** Reach the agreement in setup
+      on an iPhone SE and a large phone, at the default and the largest
+      text size. Passing: Not now is the last thing on the screen, under
+      Back and I agree, in reach of a thumb, and tapping it shows what
+      declining means, as before.
+- [ ] **Train's Run tab for a free runner.** On an account that lifts to
+      a plan and runs free, open Train and switch to Run and back.
+      Passing: the switch stays where it is, the line under it changes
+      with the tab, the plan's bars show on Lift and not on Run, and
+      nothing below jumps more than the bars' own height.
+- [ ] **Progress on day one, early and late in the week.** Make an
+      account on a Monday or Tuesday and open Progress; make another on
+      a Saturday or Sunday (or move the phone's date) and open it.
+      Passing: the first shows this week with today's letter marked and a
+      bar on each day Home's week shows a session; the second says "Next
+      week" over the days from Monday, with no letter marked; the bars
+      and the count match Home's week card each time, and the bars rise
+      once, from Monday on (still under Reduce Motion).
+- [ ] **The trial offer's meal photo.** Reach the trial offer at the end
+      of setup on an iPhone SE, a standard and a large phone. Passing: a
+      line passes down the photograph and "720 kcal" shows, about every
+      seven seconds, without a stutter while the page scrolls; under
+      Reduce Motion the photograph and its figures stand still; at the
+      largest text size the photograph gives way and the list takes the
+      width; and Start free trial, its price line and Not now are on
+      screen without scrolling on each phone.
+
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
 Auto-pause stops the run's clock on a GPS point, which the background
@@ -8210,7 +8262,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

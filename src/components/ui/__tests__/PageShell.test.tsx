@@ -270,4 +270,33 @@ describe("PageShell subtitle below the title row", () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
+
+  it("lays the controls first when they switch what the line and the summary say", () => {
+    render(
+      <PageShell
+        title="Train"
+        subtitle="Week 6 of 16 · Build · 3 days/week"
+        subtitleBelow
+        summary={<a href="/program/plan">Your plan: week 6 of 16</a>}
+        controls={<button type="button">Lift</button>}
+        controlsAbove
+      >
+        x
+      </PageShell>
+    );
+    const control = screen.getByRole("button", { name: "Lift" });
+    const line = screen.getByText("Week 6 of 16 · Build · 3 days/week");
+    const summary = screen.getByRole("link", {
+      name: "Your plan: week 6 of 16",
+    });
+    expect(control.closest("header")).not.toBeNull();
+    expect(
+      control.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      line.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Once, not above and below.
+    expect(screen.getAllByRole("button", { name: "Lift" })).toHaveLength(1);
+  });
 });

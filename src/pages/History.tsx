@@ -1393,11 +1393,11 @@ export default function History() {
                   <SectionHeading>This period</SectionHeading>
                 )}
                 {!isAnalyticsColdStart && (
-                <TimeRangePills
-                  selected={timeRange}
-                  onChange={setTimeRange}
-                  locked={lockedTimeRanges}
-                />
+                  <TimeRangePills
+                    selected={timeRange}
+                    onChange={setTimeRange}
+                    locked={lockedTimeRanges}
+                  />
                 )}
                 {/* The range card's own shape (Pol1), so the chart
                     arriving moves nothing under it. */}
@@ -1509,9 +1509,9 @@ export default function History() {
               !dataLoading &&
               isAnalyticsColdStart && (
                 <ArrivalFade {...overviewArrival}>
-                  {/* Three of the page's own cards, empty, over the
-                      words and the button the card has always had
-                      (owner, 29 November 2026). */}
+                  {/* The person's own first week, over the words and
+                      the button the card has always had (owner,
+                      6 December 2026, DESIGN_GUIDE §14w). */}
                   <ProgressDayOne />
                 </ArrivalFade>
               )}

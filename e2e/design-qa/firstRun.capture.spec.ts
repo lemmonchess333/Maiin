@@ -73,6 +73,9 @@ test.describe("the first run, as a new person meets it", () => {
       const shoot = async (name: string, whole = false) => {
         step += 1;
         const file = `${OUT}/${String(step).padStart(2, "0")}-${name}-${width}`;
+        // The pointer rests where the last tap was, and a button that
+        // has come under it would be drawn hovered, which no phone shows.
+        await page.mouse.move(0, 0);
         await page.waitForTimeout(700);
         await settleImages(page).catch(() => {});
         for (const theme of ["dark", "light"] as const) {

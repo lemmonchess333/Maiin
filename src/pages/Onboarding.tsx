@@ -1198,14 +1198,18 @@ export default function Onboarding() {
     ? CHAPTERS
     : CHAPTERS.filter((name) => name !== "Your setup");
   const chapter = chapters.indexOf(CHAPTERS[CHAPTER_FOR_STEP[step]]);
-  /* Where this step sits in its chapter, for a chapter of more than one
-     step in this flow. */
+  /* Where this step sits in its chapter. The bar is the one place setup
+     says where you are (owner, 6 December 2026, DESIGN_GUIDE §14w): a
+     chapter of several steps fills its segment a step at a time, and a
+     screen reader hears the same from the segment's name. */
   const chapterSteps = flow.filter(
     (id) => CHAPTER_FOR_STEP[id] === CHAPTER_FOR_STEP[step]
   );
+  const chapterStep = Math.max(1, chapterSteps.indexOf(step) + 1);
+  const chapterFill = chapterStep / Math.max(1, chapterSteps.length);
   const chapterPosition =
     chapterSteps.length > 1
-      ? `${chapterSteps.indexOf(step) + 1} of ${chapterSteps.length} in this chapter`
+      ? `step ${chapterStep} of ${chapterSteps.length}`
       : null;
   const declinedHere = step === HEALTH_CONSENT_STEP && consentDeclined;
   /* A step's heading and questions are new elements on each step (keyed
@@ -1848,30 +1852,33 @@ export default function Onboarding() {
               icon={<X aria-hidden="true" />}
             />
           )}
-          <span className="text-muted-foreground">
-            {chapters[chapter]} ·{" "}
-            <span className="font-mono tabular-nums">
-              {chapter + 1} / {chapters.length}
-            </span>
-          </span>
+          {/* The chapter's name; the bar under it says which of them it
+              is and how far through. */}
+          <span className="text-muted-foreground">{chapters[chapter]}</span>
         </div>
         <ol className="flex gap-2" aria-label="Setup chapters">
           {chapters.map((name, index) => (
             <li
               key={name}
               aria-current={chapter === index ? "step" : undefined}
-              aria-label={`${name}${index < chapter ? ", completed" : ""}`}
+              aria-label={`${name}${index < chapter ? ", completed" : ""}${
+                index === chapter && chapterPosition
+                  ? `, ${chapterPosition}`
+                  : ""
+              }`}
               className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
             >
               {/* A chapter reached fills from the left, the way setup
-                  reads; going back empties it the same way. */}
+                  reads, a step at a time; going back empties it the same
+                  way. */}
               <span
-                className={cn(
-                  "block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out",
-                  index <= chapter
-                    ? "[transform:scaleX(1)]"
-                    : "[transform:scaleX(0)]"
-                )}
+                data-chapter-fill=""
+                className="block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out"
+                style={{
+                  transform: `scaleX(${
+                    index < chapter ? 1 : index === chapter ? chapterFill : 0
+                  })`,
+                }}
               />
             </li>
           ))}
@@ -1921,18 +1928,6 @@ export default function Onboarding() {
                   />
                   <span aria-hidden="true" className="photo-hero-scrim -z-10" />
                 </>
-              )}
-              {chapterPosition && (
-                <p
-                  className={cn(
-                    "text-micro",
-                    revealCover
-                      ? "font-semibold text-stage-foreground/85"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {chapterPosition}
-                </p>
               )}
               <h1
                 ref={headingRef}
@@ -2560,18 +2555,6 @@ export default function Onboarding() {
                   off={analyticsOff}
                   onTurnOff={turnOffAnalytics}
                 />
-                {/* No to a question already answered yes takes the yes
-                    back: the plan is saved only with an agreement. */}
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  onClick={() => {
-                    setHealthConsentVersion(undefined);
-                    setConsentDeclined(true);
-                  }}
-                >
-                  {HEALTH_CONSENT_COPY.decline}
-                </Button>
               </div>
             ))}
           {step === 4 && (
@@ -3129,6 +3112,25 @@ export default function Onboarding() {
                         : "Continue"}
               </Button>
             </div>
+            {/* The agreement's no stands under its yes, at the foot, as on
+                the agreement's own screen (`HealthConsentGate`), and not
+                among the words above, where it belongs to neither them
+                nor the buttons (owner, 6 December 2026, DESIGN_GUIDE
+                §14w). No to a question already answered yes takes the
+                yes back: the plan is saved only with an agreement. */}
+            {step === HEALTH_CONSENT_STEP && (
+              <Button
+                variant="ghost"
+                fullWidth
+                disabled={saving}
+                onClick={() => {
+                  setHealthConsentVersion(undefined);
+                  setConsentDeclined(true);
+                }}
+              >
+                {HEALTH_CONSENT_COPY.decline}
+              </Button>
+            )}
           </footer>
         )
       )}

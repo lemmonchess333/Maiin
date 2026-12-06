@@ -374,11 +374,14 @@
      de-emphasis is the type scale's job, not alpha's. Pinned by
      tokenContrast.test.ts across both themes. */
   --muted-foreground: 240 3.8% 43%;
-  /* The selected segment's fill & ink: crisp near-ink in light mode, crisp
-     near-white in dark mode (replacing flat mid-grey that read as disabled).
-     Clears 3:1 against every track/surface and >17:1 for its label in both
-     themes (controlBoundaries.test.ts). */
-  --segment-selected: 240 10% 10%; /* #17171C */
+  /* The selected segment's fill, under a white label. One grey for both
+     themes, like the sport -fill steps: white on it is 4.83:1 whatever
+     the theme, and it clears 3:1 against the track in both (the dark
+     --muted is the tighter of the two). Pinned by
+     controlBoundaries.test.ts. Grey and not the theme's ink (owner,
+     6 December 2026, DESIGN_GUIDE §14w): the ink made the selected tab a
+     second filled pill beside a screen's one filled button. */
+  --segment-selected: 240 4% 46%; /* #71717A */
   --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 88%; /* DS2: a hair stronger so hairlines register on the lighter canvas */
   --radius: 0.625rem; /* DS2: 8→10px base (premium radius curve) */
@@ -500,9 +503,10 @@
      the text colour (1.82:1 under --foreground). tokenContrast.test.ts
      holds both bars. */
   --muted-foreground: 240 5% 73%; /* #B7B7BE */
-  /* Crisp high-contrast active segment on dark (matches DS10 neutral primary). */
-  --segment-selected: 240 10% 96%; /* #F4F4F6 */
-  --segment-selected-foreground: 240 10% 6%; /* #0E0E11 */
+  /* The same as :root: a fill under white text does not turn with the
+     theme. */
+  --segment-selected: 240 4% 46%; /* #71717A */
+  --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 22%; /* #35353B */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);

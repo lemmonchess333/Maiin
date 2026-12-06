@@ -20,6 +20,7 @@ import { planShape, runMinutesAtPace } from "@/features/program/planShape";
 import {
   MAX_SHAPE_WEEKS,
   OPEN_PLAN_WEEKS,
+  planShapeBelongsOn,
   planShapeLayout,
   type PlanShape,
 } from "@/features/program/planShapeLayout";
@@ -330,6 +331,17 @@ describe("planShape", () => {
       weeklyRunDays: 2,
     });
     expect(shapeOf(runner)).toBeNull();
+  });
+
+  it("the lifting cycle is the Lift tab's picture; a run plan's is both tabs'", () => {
+    // A free runner's Run tab opened under the lift plan's bars, which
+    // read as the running's.
+    expect(planShapeBelongsOn("cycle", "lift")).toBe(true);
+    expect(planShapeBelongsOn("cycle", "run")).toBe(false);
+    for (const kind of ["race", "rolling"] as const) {
+      expect(planShapeBelongsOn(kind, "lift")).toBe(true);
+      expect(planShapeBelongsOn(kind, "run")).toBe(true);
+    }
   });
 
   it("a light trainer on two lift days: nothing alone, the race's own weeks with a race plan", () => {

@@ -2,12 +2,13 @@
  * The trial offer that ends setup (Biz1 call 3, Q72; A6 call 2).
  *
  * One screen, after `completeOnboarding` has built the plan and before
- * Home: what Pro does from the first day, the trial with what it then
- * costs, and a plain Not now. Every way off it goes Home: Not now, a
- * purchase, a sheet closed, a purchase that failed (its toast says why) and
- * one the store is still approving (its toast says what is awaited). One
- * trial per account (`meetsTrialOffer`): an account that has had one, or is
- * Pro, is sent Home before anything is drawn.
+ * Home: what Pro does from the first day, beside a meal photo being read
+ * (`ScanTile`), the trial with what it then costs, and a plain Not now.
+ * Every way off it goes Home: Not now, a purchase, a sheet closed, a
+ * purchase that failed (its toast says why) and one the store is still
+ * approving (its toast says what is awaited). One trial per account
+ * (`meetsTrialOffer`): an account that has had one, or is Pro, is sent
+ * Home before anything is drawn.
  *
  * On the iPhone the plans are the App Store's, read through RevenueCat
  * (`useProPlanPrices`), and no price shows until they arrive. On the web
@@ -47,6 +48,7 @@ import {
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
 import PlanPicker from "@/components/paywall/PlanPicker";
+import ScanTile from "@/components/paywall/ScanTile";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import ProNotOnSale from "@/components/paywall/ProNotOnSale";
@@ -151,7 +153,7 @@ export default function TrialOffer() {
         paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-8 pb-6 space-y-6">
+      <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5">
         <section className="space-y-3" aria-labelledby="trial-offer-heading">
           <p className="text-sm font-semibold text-primary">
             {TRIAL_OFFER_COPY.kicker}
@@ -166,21 +168,30 @@ export default function TrialOffer() {
           <p className="text-base text-muted-foreground">
             {TRIAL_OFFER_COPY.lead}
           </p>
-          <ul
-            aria-label="What Pro adds from your first day"
-            className="space-y-2 pt-1"
-          >
-            {TRIAL_OFFER_COPY.dayOne.map((line) => (
-              <li key={line} className="flex items-start gap-2 text-base">
-                <Check
-                  className="size-4 text-primary mt-1 shrink-0"
-                  strokeWidth={3}
-                  aria-hidden="true"
-                />
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
+          {/* The product beside its words (owner, 6 December 2026,
+              DESIGN_GUIDE §14w): a meal photo being read, as tall as the
+              list. Where the text is large enough that the list needs
+              the whole width, the photo gives way. */}
+          <div className="@container pt-1">
+            <div className="flex items-stretch gap-3">
+              <ScanTile className="min-h-[7rem] w-[32%] max-w-[124px] shrink-0 @max-[16em]:hidden" />
+              <ul
+                aria-label="What Pro adds from your first day"
+                className="min-w-0 flex-1 space-y-2 self-center"
+              >
+                {TRIAL_OFFER_COPY.dayOne.map((line) => (
+                  <li key={line} className="flex items-start gap-2 text-sm">
+                    <Check
+                      className="size-4 text-primary mt-0.5 shrink-0"
+                      strokeWidth={3}
+                      aria-hidden="true"
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </section>
 
         {!onSale ? (

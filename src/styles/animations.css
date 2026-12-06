@@ -65,74 +65,74 @@
 }
 
 /* ─── DAY ONE ON PROGRESS (ProgressDayOne) ────────────────────
-   Progress before the first session draws three of its own cards,
-   empty and tilted back, on the flat page with no light behind them
-   (owner, 29 November 2026, the "Progress on day one" mock; DS11 call 3
-   keeps the mock's purple light out). Each card lands
-   380 ms after the last and what it holds moves once it has landed: the
-   bars fill from their start, the weeks rise from their baseline, the
-   line draws from its left. Transform, opacity and a stroke's dash
-   offset only (§14h), and only when motion is welcome: under Reduce
-   Motion the picture stands as drawn, its delays included, which the
-   reset below would leave holding the first frame. */
-.dayone-tilt {
-  transform: perspective(900px) rotateX(14deg) rotateY(14deg) rotateZ(-6deg);
-}
+   Progress before the first session draws the person's own first week:
+   a bar for each day with a session (owner, 6 December 2026,
+   DESIGN_GUIDE §14w). The bars rise from their baseline, Monday first,
+   50 ms apart (the delay is set inline). Transform and opacity only
+   (§14h), from 0.6 and not 0, and only when motion is welcome: under
+   Reduce Motion the week stands as drawn. */
 .dayone-rise {
-  transform-box: fill-box;
   transform-origin: 50% 100%;
-}
-.dayone-grow {
-  transform-box: fill-box;
-  transform-origin: 0% 50%;
-}
-.dayone-draw {
-  stroke-dasharray: 1;
-}
-@keyframes dayone-land {
-  from {
-    opacity: 0;
-    transform: translate(26px, 34px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 @keyframes dayone-rise {
   from {
-    transform: scaleY(0);
-  }
-}
-@keyframes dayone-grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-@keyframes dayone-draw {
-  from {
-    stroke-dashoffset: 1;
     opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
+    transform: scaleY(0.6);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dayone-land {
-    animation: dayone-land 520ms var(--ease-out) both;
-  }
   .dayone-rise {
     animation: dayone-rise 380ms var(--ease-out) both;
   }
-  .dayone-grow {
-    animation: dayone-grow 600ms var(--ease-out) both;
+}
+
+/* ─── THE TRIAL OFFER'S SCAN (ScanTile) ───────────────────────
+   A meal photo being read, beside the offer's words (owner, 6 December
+   2026, DESIGN_GUIDE §14w): the scanner's line passes down the photo at
+   an even speed (linear: a progress, not an entrance), the result comes
+   up, holds, and it starts again. Transform and opacity only (§14h), and
+   only when motion is welcome: under Reduce Motion the line is not drawn
+   and the result stands. */
+@keyframes scan-tile-line {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
   }
-  .dayone-draw {
-    animation: dayone-draw 700ms ease-out both;
+  4% {
+    opacity: 1;
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+  28%,
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes scan-tile-result {
+  0%,
+  26% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  32%,
+  93% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scan-tile-line {
+    animation: scan-tile-line 7s linear infinite;
+  }
+  .scan-tile-result {
+    animation: scan-tile-result 7s var(--ease-out) infinite;
   }
 }
 

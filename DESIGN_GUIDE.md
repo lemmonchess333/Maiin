@@ -457,7 +457,10 @@ a page title is 47px, not 62px.
 The question heading uses the existing `text-h1` token with `font-extrabold`,
 tight leading and natural wrapping. Standard route titles keep their existing
 page-title treatment. The five named chapters orient the seven setup screens;
-no additional typeface, colour or entrance animation is introduced.
+no additional typeface, colour or entrance animation is introduced. The
+chapter bar is the one place setup says where you are: the chapter in hand
+fills a step at a time, and the header names it (owner, 6 December 2026,
+§14w).
 
 **Weight rules (strict):**
 
@@ -1433,10 +1436,10 @@ reduced-motion` always gets the settled static state — no entrance, no
   an empty state (DS4, §0 rule 11): it leads with the first action and draws
   the goal at full size, so a new account's screens do not all end in the
   same hexagon (8 of 27 captured screens did, before DS4). Progress before
-  the first session draws three of its own cards empty, tilted back and
-  landing one after another over the words and the button
-  (`ProgressDayOne`, owner, 29 November 2026): a picture of what fills,
-  built from the tokens, still under Reduce Motion.
+  the first session draws the person's own first week over the words and
+  the button (`ProgressDayOne`, owner, 6 December 2026, §14w): a bar for
+  each session the plan holds, outlined until it is done, built from the
+  tokens, still under Reduce Motion.
 
 ### 14i. Button variants (canonical CTA mapping)
 
@@ -1862,3 +1865,68 @@ Benchmarked against Runna, Hevy, and Strava:
   agreement's Not now sits mid-screen (Priv1's screen); Train's Run tab
   opens under the lift plan's bars for someone who runs free; sign-in
   holds two filled buttons.
+- **STATUS 6 December 2026.** The owner called the first-run list and the
+  selected segment the same day: §14w. The dark card's outline and the
+  one tinted box for every notice are still his to call.
+
+### 14w. The first run and the selected tab, called (owner, 6 December 2026)
+
+- **Why.** §14v ended on things it would not build, because each revised
+  a dated call of the owner's. Shown them with frames, the owner said: "I
+  want all". Seven calls, each naming what it revises.
+- **The selected segment is grey again.** `--segment-selected` is one
+  grey, `#71717A`, under a white label in both themes. Revises 2 December
+  2026, which made it the theme's ink, near-black in light and near-white
+  in dark, because the grey had read as switched off. As ink it was a
+  second filled pill beside a screen's one filled button (§14m rule 12):
+  on Train, the Lift tab and Start workout were the same white pill. The
+  label is 4.83:1 on the fill and the fill clears 3:1 against its track in
+  both themes (`controlBoundaries.test.ts`). The exercise picker's chosen
+  chip takes the same pair.
+- **Sign-in and Save your plan hold one filled button:** Continue with
+  Apple, the first way in (A6's order stands). Google's and the email
+  form's own button ("Sign in", "Create account") are outlined. Filled as
+  well, Apple's and the form's stood at one weight and neither led.
+  Revises §14p's filled "Create account" and "Sign in", and A6's
+  "'Create account' still the brand's purple".
+- **Setup says where you are once.** The chapter bar says it: five
+  segments, the chapter in hand filling a step at a time. The header
+  names the chapter and nothing more. The count beside the name
+  ("Your aim · 1/5") and the line over the question ("1 of 2 in this
+  chapter") are gone: with the bar they were three accounts of one place.
+  A screen reader hears it on the bar, "About you, step 2 of 3". Revises
+  §4's question role of 7 September 2026, whose five chapters stand.
+- **The health agreement's Not now is at the foot,** under Back and
+  I agree, where the agreement's own screen (`HealthConsentGate`) has it.
+  It stood alone between the text and the buttons, tied to neither. The
+  words and their version are Priv1 call 1's, unchanged.
+- **Train's switch leads its header.** Lift and Run sit straight under
+  the title, and the week's line and the plan's bars follow them and
+  belong to the tab chosen (`PageShell`'s `controlsAbove`). The lift
+  plan's bars are not drawn on Run (`planShapeBelongsOn`): someone who
+  runs free opened Run under purple bars that were not theirs. Revises 29
+  November 2026, which laid the strip in the header above the switch.
+- **Progress before the first session draws the person's first week**
+  (`ProgressDayOne`). Seven days as columns: a session is a bar in its
+  sport's colour with its icon, an outline until it is done and at full
+  strength on the day up next; a day with a lift and a run splits its
+  column; a rest day is the bare track; Home's count sits under it. It is
+  Home's week (`useFirstWeek`, `firstWeekPicture.ts`), so the two cannot
+  plan one week two ways. Once this week's last session has gone it draws
+  next week as Monday's rollover leaves it, and says "Next week". The
+  bars rise from Monday on, 50 ms apart, and stand still under Reduce
+  Motion. Revises 29 November 2026's three blank cards tilted back: a
+  picture of nothing in particular, the same for everyone.
+- **The trial offer shows the product.** A small tile of a meal photo
+  being read (`ScanTile`: the photograph, a line passing down it, the
+  figures it gives) stands beside the list of what Pro adds. One loop of
+  7 s, transform and opacity only, still under Reduce Motion, and under
+  16em of column it gives way to the words. The Pro page's phone-sized
+  demo does not fit a screen that already filled 852 px. §14n (54) and
+  Biz1 call 3 hold unchanged: the price and its period under the button,
+  the day it charges and the last day to cancel, Restore, the legal
+  links and Not now. At 320 px by 852 the Day 7 row starts in view and
+  the rest is a scroll away; the button's own line says the charge at
+  every size.
+- **Frames.** Before and after of each, at 393 and 320 px in both
+  themes, are on the pull request.

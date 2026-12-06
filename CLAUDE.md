@@ -181,6 +181,7 @@ Support & legal.
 | `historyFigures.ts`     | Analytics range figures: window, range before, join-day clamp  |
 | `trainingWeek.ts`       | The week done and planned, which every week count reads        |
 | `layOutWeek.ts`         | The week laid out, lifts that slide: Home's card, strip, peek  |
+| `firstWeekPicture.ts`   | Progress on day one: this week's sessions, or next week's      |
 | `foodDay.ts`            | A food day: 800 kcal or more, the one rule every count reads   |
 | `trainingKind.ts`       | Lifts, runs or both, read from the plan, not setup's answer    |
 | `sportChange.ts`        | A sport added or removed: the plan's input and profile fields  |
@@ -300,7 +301,7 @@ its `exercises` stay empty (Circ1 (B)). v1 runs timed intervals only.
 `useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the tray, and the Social tab's dot: its unread, cleared when the tray is opened), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live)
 
 **Performance & Analytics:**
-`usePerformance`
+`usePerformance`, `useFirstWeek` (Progress before the first session: Home's week, read once)
 
 **Nutrition:**
 `useFoodAnalysis`, `useMealReminders`
