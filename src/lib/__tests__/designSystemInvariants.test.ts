@@ -409,7 +409,12 @@ describe("DS ratchets — surface-level drift", () => {
   // whose 44 px target is padding the line takes back (AnalyticsNotice).
   // 293 → 285: locked in after PRsTab, WorkoutDetail, ExerciseHistory and
   // prior Button/IconButton migrations removed eight hand-rolled <button>s.
-  const RAW_BUTTON_BASELINE = 285;
+  // 285 → 287: the workout screen with one set in hand (§14u, 5 December
+  // 2026). Its set chips (3), its exercise segments (1), the rest ring's
+  // time (1) and the 3-2-1's whole-screen tap (1) are chips and surfaces,
+  // which stay bare; the set table's two ticks, the old rest timer's time
+  // and one of the screen's own went, so the screen is two up.
+  const RAW_BUTTON_BASELINE = 287;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
