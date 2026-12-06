@@ -12,13 +12,16 @@ import {
 } from "@/features/circuit/circuitCopy";
 import type { CircuitStep } from "@/features/circuit/circuitSteps";
 import type { Circuit } from "@/features/circuit/circuitTypes";
+import { findCatalogueExercise } from "@/lib/exercises";
+import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import { formatClock } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 
 /**
  * A circuit under way (Circ1 (10)): the step's countdown as the live
  * screen's one display figure, in the rest band's cut (DS4 rule 6), the
- * move worked or the one next with its drawing, and where you are in the
+ * round's moves as one bar each across the top (§14u), the move worked or
+ * the one next with its unboxed drawing (§14v), and where you are in the
  * circuit. Work is lifting's purple; a rest and the count in stay neutral.
  */
 export default function CircuitRunner({
@@ -52,6 +55,12 @@ export default function CircuitRunner({
 }) {
   const work = step.kind === "work";
   const heading = circuitStepHeading(step);
+  const moveCount = Math.max(1, circuit.moves.length);
+  const targetInterval = work ? step.interval : step.interval + 1;
+  const activeMoveIndex = (Math.max(1, targetInterval) - 1) % moveCount;
+  const catalogue = findCatalogueExercise(step.move.exerciseId);
+  const cutout = getFormArtCutout(catalogue?.id ?? step.move.exerciseId);
+
   return (
     <div
       className="flex min-h-dvh flex-col bg-background px-[16px]"
@@ -87,6 +96,38 @@ export default function CircuitRunner({
         />
       </header>
 
+      {circuit.moves.length > 1 && (
+        <div
+          aria-hidden="true"
+          data-testid="circuit-move-segments"
+          className="mx-auto mt-2 flex w-full max-w-lg items-center gap-1.5"
+        >
+          {circuit.moves.map((move, i) => {
+            const active = i === activeMoveIndex;
+            const share =
+              i < activeMoveIndex
+                ? 1
+                : active && work
+                  ? Math.max(0, Math.min(1, stepDone))
+                  : 0;
+            return (
+              <span
+                key={`${move.exerciseId}-${i}`}
+                className={cn(
+                  "relative min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/10 transition-[height] duration-200",
+                  active ? "h-2" : "h-1.5"
+                )}
+              >
+                <span
+                  className="absolute inset-y-0 left-0 rounded-full bg-lifting transition-[width] duration-300 ease-out"
+                  style={{ width: `${Math.round(share * 100)}%` }}
+                />
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       <main className="flex flex-1 flex-col items-center justify-center gap-[16px] py-[16px] text-center">
         <p
           className={cn(
@@ -114,10 +155,21 @@ export default function CircuitRunner({
             style={{ width: `${Math.round(Math.min(1, stepDone) * 100)}%` }}
           />
         </div>
-        <ExerciseThumb
-          exerciseId={step.move.exerciseId}
-          className="size-[160px] rounded-3xl"
-        />
+        {cutout ? (
+          <img
+            src={formArtCutoutUrl(cutout)}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            decoding="async"
+            className="exercise-drawing size-[168px] object-contain"
+          />
+        ) : (
+          <ExerciseThumb
+            exerciseId={step.move.exerciseId}
+            className="size-[160px] rounded-3xl"
+          />
+        )}
         <h1 className="text-h1 max-w-full break-words leading-tight font-extrabold text-foreground">
           {heading}
         </h1>

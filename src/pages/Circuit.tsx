@@ -230,9 +230,11 @@ export default function Circuit() {
   }, [running, recalcNow]);
 
   // Each step says itself as it starts; a one-sided move says when to
-  // switch, once, halfway.
+  // switch, once, halfway; and the last 3-2-1 seconds click (`tick`), with
+  // `go` on the first work interval after Get ready (§14u).
   const spokenIndexRef = useRef(-1);
   const switchedIndexRef = useRef(-1);
+  const lastCountdownKeyRef = useRef("");
   useEffect(() => {
     const { index, phaseElapsed } = player.state;
     if (index < 0 || player.isComplete) return;
@@ -240,11 +242,25 @@ export default function Circuit() {
       spokenIndexRef.current = index;
       const segment = player.current;
       if (segment?.cue) audio.speak(segment.cue);
-      if (segment?.type === "hard") haptic("intervalHard");
-      else if (segment?.type === "recovery") haptic("intervalEasy");
+      if (segment?.type === "hard") {
+        haptic(index === 1 ? "go" : "intervalHard");
+      } else if (segment?.type === "recovery") {
+        haptic("intervalEasy");
+      }
       return;
     }
-    const switchAt = steps[index] ? circuitSwitchAt(steps[index]) : null;
+    const activeStep = steps[index];
+    if (running && activeStep) {
+      const rem = Math.ceil(activeStep.seconds - phaseElapsed);
+      if (rem === 3 || rem === 2 || rem === 1) {
+        const key = `${index}:${rem}`;
+        if (lastCountdownKeyRef.current !== key) {
+          lastCountdownKeyRef.current = key;
+          haptic("tick");
+        }
+      }
+    }
+    const switchAt = activeStep ? circuitSwitchAt(activeStep) : null;
     if (
       switchAt !== null &&
       phaseElapsed >= switchAt &&
@@ -254,7 +270,7 @@ export default function Circuit() {
       audio.speak(CIRCUIT_SWITCH_CUE);
       haptic("light");
     }
-  }, [player, audio, steps]);
+  }, [player, audio, steps, running]);
 
   // The last step done: the clock stops and the finish takes the screen.
   useEffect(() => {

@@ -61,6 +61,7 @@ import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import Collapse from "@/components/ui/Collapse";
 import { IconButton } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -209,7 +210,7 @@ function ExerciseRecord({
               ? "Hide warm-ups"
               : `Show ${warmups.length} ${warmups.length === 1 ? "warm-up" : "warm-ups"}`}
           </Button>
-          {showWarmups && (
+          <Collapse open={showWarmups}>
             <ol className="mt-1 space-y-1 pb-1.5">
               {warmups.map((set, i) => {
                 const result = setResult(
@@ -237,7 +238,7 @@ function ExerciseRecord({
                 );
               })}
             </ol>
-          )}
+          </Collapse>
         </div>
       )}
       {sets.length > 0 && (
@@ -480,7 +481,7 @@ function WorkoutDetailContent() {
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="flex min-w-[min(100%,10rem)] flex-1 items-start gap-3">
               {!circuit && hasMuscleFigure(muscleCategories) && (
-                <div className="shrink-0 rounded-2xl bg-muted/50 px-2.5 py-2 @max-[14rem]:hidden">
+                <div className="shrink-0 py-0.5 @max-[14rem]:hidden">
                   <MiniMuscleFigure
                     categories={muscleCategories}
                     className="h-16 w-auto"
