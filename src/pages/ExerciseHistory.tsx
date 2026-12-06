@@ -12,6 +12,7 @@ import {
   Dumbbell,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { EXERCISES } from "@/lib/exercises";
@@ -420,14 +421,12 @@ export default function ExerciseHistory() {
       {/* ── Header ───────────────────────────────────────────────────── */}
       <div className="@container">
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
+          <IconButton
             onClick={goBack}
             aria-label="Back"
-            className="size-11 shrink-0 flex items-center justify-center rounded-full bg-card active:scale-90 transition-transform card-shadow"
-          >
-            <ChevronLeft className="size-5 text-foreground" />
-          </button>
+            icon={<ChevronLeft className="size-5 text-foreground" />}
+            className="rounded-full bg-card hover:bg-card card-shadow"
+          />
           <ExerciseThumb
             exerciseId={exercise?.id ?? decodedName}
             size="sm"
