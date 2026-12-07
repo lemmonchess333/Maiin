@@ -5,6 +5,9 @@ import type { GPSPoint } from "@/lib/gps";
 const reduced = vi.hoisted(() => ({ value: false }));
 const exportSupport = vi.hoisted(() => ({ value: false }));
 const shareFileMock = vi.hoisted(() => vi.fn());
+const applyTerrainMock = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => boolean>(() => true)
+);
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const recorderMocks = vi.hoisted(() => ({
   drawFrame: vi.fn(),
@@ -23,8 +26,10 @@ const mapMock = vi.hoisted(() => ({
 vi.mock("@/lib/maplibreWorker", () => ({}));
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("@/lib/basemap", () => ({
+  TERRAIN_DEM_SOURCE_ID: "tropos-terrain-dem",
   basemapStyle: () => "https://example.test/style.json",
   addBasemapCredit: () => () => {},
+  applyFlyoverTerrain: (...args: unknown[]) => applyTerrainMock(...args),
   basemapCreditText: () => "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
 }));
 vi.mock("@/lib/flyoverVideoSupport", () => ({
@@ -141,6 +146,22 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     expect(
       screen.getByRole("button", { name: "Playback speed 4x" })
     ).toBeInTheDocument();
+
+    // 3D hills enabled on load and toggleable live
+    expect(applyTerrainMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ enabled: true, darkMode: true })
+    );
+    const hillsBtn = screen.getByRole("button", { name: "Disable 3D hills" });
+    expect(hillsBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(hillsBtn);
+    expect(
+      screen.getByRole("button", { name: "Enable 3D hills" })
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(applyTerrainMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ enabled: false, darkMode: true })
+    );
 
     // Camera toggle switches between 3D Follow and Overview
     fireEvent.click(screen.getByRole("button", { name: "3D Follow" }));
