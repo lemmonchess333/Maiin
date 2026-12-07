@@ -16,6 +16,7 @@ import { distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { haptic } from "@/lib/haptic";
+import { formatSigned } from "@/utils/formatters";
 
 interface ElevationProfileProps {
   points: GPSPoint[];
@@ -178,7 +179,7 @@ export default function ElevationProfile({
             {distanceValue(active.distM, unit)} {distanceUnitLabel(unit)} ·{" "}
             {elevationLabel(active.alt, unit)}
             {active.gradePct != null
-              ? ` · ${active.gradePct > 0 ? "+" : ""}${active.gradePct.toFixed(1)}%`
+              ? ` · ${formatSigned(active.gradePct, 1)}%`
               : ""}
           </p>
         ) : (
