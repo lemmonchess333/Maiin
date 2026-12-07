@@ -8,7 +8,6 @@ import RangeInput from "@/components/ui/RangeInput";
 import {
   ArrowLeft,
   ChevronDown,
-  ChevronUp,
   ChevronRight,
   Check,
   Footprints,
@@ -27,10 +26,11 @@ import {
   CloudSnow,
   CloudLightning,
 } from "lucide-react";
-import { m, AnimatePresence } from "framer-motion";
+import { m } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
 import { Toggle } from "@/components/ui/Toggle";
 import { fetchSavedRuns } from "@/lib/savedRuns";
 import { useAuth } from "@/lib/auth";
@@ -74,17 +74,15 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getTargetValidationError } from "@/lib/runTargetValidation";
 import { formatDayMonthYear, formatClock } from "@/utils/formatters";
 
-/* Preset chip (duration / pace / distance quick-pick groups). Tokenised —
-   the old inline rgba(0,0,0,…) styles were light-theme-only values that
-   rendered near-invisible on the DEFAULT dark theme, and py-1.5 sat well
-   under the 44px touch floor. Coral tint = running identity, per the
-   closed palette. */
+/* Preset chip (duration / pace / distance quick-pick groups). Unified on
+   `bg-segment-selected` (DESIGN_GUIDE §14w: one selected state everywhere)
+   with 44px minimum touch height and dark-mode chip-edge. */
 function presetChipClass(selected: boolean): string {
   return cn(
-    "min-h-11 px-2.5 rounded-xl text-xs font-medium border text-center transition active:scale-[0.97]",
+    "min-h-11 px-2.5 rounded-xl text-xs border text-center transition active:scale-[0.97] chip-edge",
     selected
-      ? "bg-running/12 text-running-strong border-running/30"
-      : "bg-muted text-muted-foreground border-border/50 chip-edge dark:border-transparent"
+      ? "bg-segment-selected font-semibold text-foreground border-transparent"
+      : "bg-muted font-medium text-muted-foreground border-border/50 dark:border-transparent"
   );
 }
 import {
@@ -238,8 +236,7 @@ function ProgramContextStripView({ ctx }: { ctx: ProgramContextStrip }) {
     <div
       role="status"
       aria-live="polite"
-      className="rounded-xl px-3.5 py-2.5"
-      style={{ background: `${THEME.running}1A` }}
+      className="rounded-2xl border border-border/50 bg-card px-4 py-3 surface-flat dark:border-transparent"
     >
       <p className="text-sm font-semibold text-foreground">{line1}</p>
       {line2 && <p className="text-xs text-muted-foreground mt-0.5">{line2}</p>}
@@ -447,14 +444,12 @@ export default function RunSetupModal({
               className="w-full p-4 rounded-2xl bg-card border border-border flex items-center gap-3 active:scale-[0.98] transition-transform text-left surface-flat dark:border-transparent"
               aria-label={`Selected run type: ${selected.name}. Tap to change.`}
             >
-              {/* Run7 Q4 — coral icon container (was purple 10%). The
-                  selected-run card sits within a sport-discipline
-                  context; brand purple is reserved for lifting. */}
-              <div className="size-11 rounded-xl flex items-center justify-center shrink-0 bg-running/10">
-                {SelectedIcon && (
-                  <SelectedIcon className="size-5 text-running" />
-                )}
-              </div>
+              {SelectedIcon && (
+                <SelectedIcon
+                  className="size-5 shrink-0 text-running"
+                  aria-hidden="true"
+                />
+              )}
               <div className="flex-1 min-w-0">
                 <p className="text-base font-bold text-foreground">
                   {selected.name}
@@ -543,8 +538,7 @@ export default function RunSetupModal({
                   <div className="px-4 py-2.5">
                     <SectionLabel>Last run</SectionLabel>
                     <p className="text-sm font-mono tabular-nums text-foreground mt-0.5">
-                      {km}
-                      {distanceUnitLabel(unit)} · {time} ·{" "}
+                      {km} {distanceUnitLabel(unit)} · {time} ·{" "}
                       <span className="font-sans text-muted-foreground">
                         {type}
                       </span>
@@ -697,139 +691,124 @@ export default function RunSetupModal({
           )}
 
         {/* Interval config — only shown for intervals */}
-        <AnimatePresence>
-          {config.activityType === "intervals" && !fixedSession && (
-            <m.div
-              initial={motionSafe({ opacity: 0, height: 0 })}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={motionSafe({ opacity: 0, height: 0 })}
-              className="overflow-hidden space-y-2"
-            >
-              {/* The planned session's own steps while its repeats are
-                  as planned (Run24 (5): a hill or fartlek session's words,
-                  a time trial's one effort); built from the repeats once
-                  they are customised. */}
-              <SessionStructureView
-                segments={
-                  config.segments?.length &&
-                  JSON.stringify(config.intervals) ===
-                    JSON.stringify(savedPreferences?.intervals)
-                    ? config.segments
-                    : segmentsFromIntervals(intervalConfig, unit)
-                }
-              />
-              <button
-                type="button"
-                onClick={() => setShowCustomise((v) => !v)}
-                aria-expanded={showCustomise}
-                aria-controls="interval-customise-panel"
-                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform surface-flat dark:border-transparent"
-              >
-                <span>Customise</span>
-                {showCustomise ? (
-                  <ChevronUp size={16} className="text-muted-foreground" />
-                ) : (
-                  <ChevronDown size={16} className="text-muted-foreground" />
-                )}
-              </button>
-              <AnimatePresence>
-                {showCustomise && (
-                  <m.div
-                    id="interval-customise-panel"
-                    initial={motionSafe({ opacity: 0, height: 0 })}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={motionSafe({ opacity: 0, height: 0 })}
-                    className="overflow-hidden"
+        <Collapse
+          open={config.activityType === "intervals" && !fixedSession}
+          className="space-y-2"
+        >
+          {/* The planned session's own steps while its repeats are
+              as planned (Run24 (5): a hill or fartlek session's words,
+              a time trial's one effort); built from the repeats once
+              they are customised. */}
+          <SessionStructureView
+            segments={
+              config.segments?.length &&
+              JSON.stringify(config.intervals) ===
+                JSON.stringify(savedPreferences?.intervals)
+                ? config.segments
+                : segmentsFromIntervals(intervalConfig, unit)
+            }
+          />
+          <button
+            type="button"
+            onClick={() => setShowCustomise((v) => !v)}
+            aria-expanded={showCustomise}
+            aria-controls="interval-customise-panel"
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform surface-flat dark:border-transparent"
+          >
+            <span>Customise</span>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className={cn(
+                "text-muted-foreground transition-transform duration-200",
+                showCustomise && "rotate-180"
+              )}
+            />
+          </button>
+          <Collapse open={showCustomise} id="interval-customise-panel">
+            <div className="p-4 rounded-2xl border border-border space-y-3 bg-card surface-flat dark:border-transparent">
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  {
+                    label: "Repeats",
+                    field: "reps" as const,
+                    value: intervalConfig.reps,
+                    min: 1,
+                    max: 20,
+                    step: 1,
+                  },
+                  {
+                    label: "Work (m)",
+                    field: "workDistance" as const,
+                    value: intervalConfig.workDistance ?? 1000,
+                    min: 100,
+                    max: 5000,
+                    step: 100,
+                  },
+                  {
+                    label: "Rest (s)",
+                    field: "restDuration" as const,
+                    value: intervalConfig.restDuration,
+                    min: 10,
+                    max: 300,
+                    step: 10,
+                  },
+                ].map((f) => (
+                  <div key={f.field}>
+                    <label
+                      htmlFor={`interval-${f.field}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {f.label}
+                    </label>
+                    <input
+                      id={`interval-${f.field}`}
+                      type="number"
+                      min={f.min}
+                      max={f.max}
+                      step={f.step}
+                      value={f.value}
+                      onChange={(e) =>
+                        updateConfig({
+                          intervals: {
+                            ...intervalConfig,
+                            [f.field]: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
+                    />
+                  </div>
+                ))}
+                <div>
+                  <label
+                    htmlFor="interval-target-pace"
+                    className="text-xs text-muted-foreground"
                   >
-                    <div className="p-4 rounded-2xl border border-border space-y-3 bg-card surface-flat dark:border-transparent">
-                      <div className="grid grid-cols-2 gap-3">
-                        {[
-                          {
-                            label: "Repeats",
-                            field: "reps" as const,
-                            value: intervalConfig.reps,
-                            min: 1,
-                            max: 20,
-                            step: 1,
+                    Target pace (/km)
+                  </label>
+                  <input
+                    id="interval-target-pace"
+                    type="text"
+                    placeholder="4:30"
+                    className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
+                    onChange={(e) => {
+                      const [m, s] = e.target.value.split(":").map(Number);
+                      if (Number.isFinite(m) && Number.isFinite(s)) {
+                        updateConfig({
+                          intervals: {
+                            ...intervalConfig,
+                            workPace: m * 60 + s,
                           },
-                          {
-                            label: "Work (m)",
-                            field: "workDistance" as const,
-                            value: intervalConfig.workDistance ?? 1000,
-                            min: 100,
-                            max: 5000,
-                            step: 100,
-                          },
-                          {
-                            label: "Rest (s)",
-                            field: "restDuration" as const,
-                            value: intervalConfig.restDuration,
-                            min: 10,
-                            max: 300,
-                            step: 10,
-                          },
-                        ].map((f) => (
-                          <div key={f.field}>
-                            <label
-                              htmlFor={`interval-${f.field}`}
-                              className="text-xs text-muted-foreground"
-                            >
-                              {f.label}
-                            </label>
-                            <input
-                              id={`interval-${f.field}`}
-                              type="number"
-                              min={f.min}
-                              max={f.max}
-                              step={f.step}
-                              value={f.value}
-                              onChange={(e) =>
-                                updateConfig({
-                                  intervals: {
-                                    ...intervalConfig,
-                                    [f.field]: Number(e.target.value),
-                                  },
-                                })
-                              }
-                              className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
-                            />
-                          </div>
-                        ))}
-                        <div>
-                          <label
-                            htmlFor="interval-target-pace"
-                            className="text-xs text-muted-foreground"
-                          >
-                            Target pace (/km)
-                          </label>
-                          <input
-                            id="interval-target-pace"
-                            type="text"
-                            placeholder="4:30"
-                            className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
-                            onChange={(e) => {
-                              const [m, s] = e.target.value
-                                .split(":")
-                                .map(Number);
-                              if (Number.isFinite(m) && Number.isFinite(s)) {
-                                updateConfig({
-                                  intervals: {
-                                    ...intervalConfig,
-                                    workPace: m * 60 + s,
-                                  },
-                                });
-                              }
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </m.div>
-          )}
-        </AnimatePresence>
+                        });
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </Collapse>
+        </Collapse>
 
         {/* Goal — for non-interval runs, and not on the treadmill, which
             has no live distance to hold a goal against */}
@@ -1260,96 +1239,89 @@ export default function RunSetupModal({
                   </p>
                 )}
               </div>
-              {showAdvanced ? (
-                <ChevronUp className="size-4 text-muted-foreground shrink-0 mt-1" />
-              ) : (
-                <ChevronDown className="size-4 text-muted-foreground shrink-0 mt-1" />
-              )}
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "size-4 text-muted-foreground shrink-0 mt-1 transition-transform duration-200",
+                  showAdvanced && "rotate-180"
+                )}
+              />
             </button>
           );
         })()}
 
-        <AnimatePresence>
-          {showAdvanced && (
-            <m.div
-              initial={motionSafe({ opacity: 0, height: 0 })}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={motionSafe({ opacity: 0, height: 0 })}
-              className="overflow-hidden"
-            >
-              {/* Single iOS-grouped card with hairline dividers instead of
-                  four separate stacked boxes. Auto-pause hides for
-                  manual-distance modes; state is preserved. */}
-              <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
-                {[
-                  {
-                    label: "Auto-pause",
-                    key: "autoPause" as const,
-                    hidden: requiresManualDistance(config),
-                  },
-                  {
-                    label: "Voice cues",
-                    key: "audioCues" as const,
-                    hidden: false,
-                  },
-                ]
-                  .filter((s) => !s.hidden)
-                  .map((setting) => (
-                    <div
-                      key={setting.key}
-                      className="flex items-center justify-between px-4 py-3"
-                    >
-                      <span className="text-sm">{setting.label}</span>
+        <Collapse open={showAdvanced}>
+          {/* Single iOS-grouped card with hairline dividers instead of
+              four separate stacked boxes. Auto-pause hides for
+              manual-distance modes; state is preserved. */}
+          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
+            {[
+              {
+                label: "Auto-pause",
+                key: "autoPause" as const,
+                hidden: requiresManualDistance(config),
+              },
+              {
+                label: "Voice cues",
+                key: "audioCues" as const,
+                hidden: false,
+              },
+            ]
+              .filter((s) => !s.hidden)
+              .map((setting) => (
+                <div
+                  key={setting.key}
+                  className="flex items-center justify-between px-4 py-3"
+                >
+                  <span className="text-sm">{setting.label}</span>
+                  <Toggle
+                    checked={config[setting.key]}
+                    label={setting.label}
+                    onChange={() =>
+                      updateConfig({ [setting.key]: !config[setting.key] })
+                    }
+                  />
+                </div>
+              ))}
+            {config.audioCues && (
+              <>
+                {/* Pace alerts hidden when irrelevant (outdoor + audioCues +
+                    pace goal). State is preserved when hidden. */}
+                {!requiresManualDistance(config) &&
+                  config.target.type === "pace" && (
+                    <div className="flex items-center justify-between px-4 py-3">
+                      <span className="text-sm">Pace alerts</span>
                       <Toggle
-                        checked={config[setting.key]}
-                        label={setting.label}
+                        checked={config.paceAlerts}
+                        label="Pace alerts"
                         onChange={() =>
-                          updateConfig({ [setting.key]: !config[setting.key] })
+                          updateConfig({ paceAlerts: !config.paceAlerts })
                         }
                       />
                     </div>
-                  ))}
-                {config.audioCues && (
-                  <>
-                    {/* Pace alerts hidden when irrelevant (outdoor + audioCues +
-                        pace goal). State is preserved when hidden. */}
-                    {!requiresManualDistance(config) &&
-                      config.target.type === "pace" && (
-                        <div className="flex items-center justify-between px-4 py-3">
-                          <span className="text-sm">Pace alerts</span>
-                          <Toggle
-                            checked={config.paceAlerts}
-                            label="Pace alerts"
-                            onChange={() =>
-                              updateConfig({ paceAlerts: !config.paceAlerts })
-                            }
-                          />
-                        </div>
-                      )}
-                    <div className="px-4 py-3">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm">Voice speed</span>
-                        <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                          {config.voiceRate.toFixed(1)}×
-                        </span>
-                      </div>
-                      <RangeInput
-                        aria-label="Voice speed"
-                        min={0.6}
-                        max={1.4}
-                        step="0.1"
-                        value={config.voiceRate}
-                        onChange={(e) =>
-                          updateConfig({ voiceRate: Number(e.target.value) })
-                        }
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-            </m.div>
-          )}
-        </AnimatePresence>
+                  )}
+                <div className="px-4 py-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm">Voice speed</span>
+                    <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                      {config.voiceRate.toFixed(1)}×
+                    </span>
+                  </div>
+                  <RangeInput
+                    aria-label="Voice speed"
+                    min={0.6}
+                    max={1.4}
+                    step="0.1"
+                    value={config.voiceRate}
+                    onChange={(e) =>
+                      updateConfig({ voiceRate: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </Collapse>
       </div>
 
       {/* Sticky CTA. Underlined "Change type" link removed — the
@@ -1458,7 +1430,7 @@ export default function RunSetupModal({
             // "Other" held the guided run alone until Trim1 call 8.
             if (items.length === 0) return null;
             return (
-              <div key={group} className="space-y-1">
+              <div key={group} className="space-y-2">
                 <SectionLabel className="px-2">
                   {group === "outdoor"
                     ? onTreadmill
@@ -1487,27 +1459,22 @@ export default function RunSetupModal({
                         );
                         setShowChooser(false);
                       }}
-                      // Run7 Q4 — coral discipline. Selected card uses
-                      // coral-tinted bg + coral icon container + coral
-                      // checkmark, replacing the legacy purple-tinted
-                      // selected state. Brand purple stays reserved for
-                      // lifting / Save buttons.
-                      className={`w-full flex items-center gap-3 p-3 rounded-xl text-left motion-safe:transition motion-safe:active:scale-[0.98]${isActive ? " bg-running/10" : ""}`}
+                      className={cn(
+                        "w-full flex items-center gap-3 rounded-xl border bg-card p-3 text-left surface-flat motion-safe:transition motion-safe:active:scale-[0.98]",
+                        isActive
+                          ? "border-primary ring-1 ring-primary"
+                          : "border-border/50 dark:border-transparent"
+                      )}
                     >
-                      <div
-                        className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${isActive ? "bg-running/18" : "bg-muted"}`}
-                      >
-                        {IC && (
-                          <IC
-                            className={`size-5 ${isActive ? "text-running" : "text-muted-foreground"}`}
-                          />
-                        )}
-                      </div>
+                      {IC && (
+                        <IC
+                          className={`size-5 shrink-0 ${isActive ? "text-running" : "text-muted-foreground"}`}
+                          aria-hidden="true"
+                        />
+                      )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <p
-                            className={`text-sm font-bold ${isActive ? "text-running-strong" : "text-foreground"}`}
-                          >
+                          <p className="text-sm font-bold text-foreground">
                             {at.name}
                           </p>
                           {!(onTreadmill && at.group === "outdoor") && (
