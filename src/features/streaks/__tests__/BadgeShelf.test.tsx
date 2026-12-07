@@ -125,6 +125,13 @@ describe("your own profile", () => {
     expect(screen.getByText("Couldn’t load badges.")).toBeTruthy();
     expect(screen.queryByText(/earn your first/)).toBeNull();
   });
+
+  it("opens the badge inspection sheet when tapping an earned badge", async () => {
+    shelf({ isOwn: true });
+    fireEvent.click(screen.getByRole("button", { name: "First log" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("First log")).toBeInTheDocument();
+  });
 });
 
 describe("arriving on the open collection", () => {
