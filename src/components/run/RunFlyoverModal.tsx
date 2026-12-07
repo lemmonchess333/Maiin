@@ -1,0 +1,571 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import * as maplibregl from "maplibre-gl";
+import "@/lib/maplibreWorker";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { Compass, Map as MapIcon, Pause, Play, RotateCcw, X } from "lucide-react";
+import type { GPSPoint } from "@/lib/gps";
+import { THEME } from "@/lib/theme";
+import { addBasemapCredit, basemapStyle } from "@/lib/basemap";
+import { splitRouteSegments } from "@/lib/routeSegments";
+import {
+  buildFlyoverTrack,
+  completedLapsAt,
+  sampleFlyover,
+  smoothBearing,
+} from "@/lib/runFlyover";
+import {
+  distanceUnitLabel,
+  paceUnitLabel,
+  type DistanceUnit,
+} from "@/lib/distanceUnits";
+import { distanceValue, elevationLabel, paceMinSec } from "@/lib/runLabels";
+import { formatClock } from "@/utils/formatters";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useBackDismiss } from "@/lib/backDismiss";
+import { haptic } from "@/lib/haptic";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+
+interface RunFlyoverModalProps {
+  points: GPSPoint[];
+  title: string;
+  durationSec: number;
+  avgPaceSecPerKm: number;
+  unit: DistanceUnit;
+  darkMode: boolean;
+  onClose: () => void;
+}
+
+const SPEEDS = [1, 2, 4] as const;
+type SpeedMultiplier = (typeof SPEEDS)[number];
+type CameraMode = "follow" | "overview";
+
+const CHASE_PITCH_DEG = 58;
+const OVERVIEW_PITCH_DEG = 40;
+
+/**
+ * Full-screen interactive MapLibre 3D Flyover replay for any outdoor run.
+ *
+ * Flies a tilted 3D camera (`pitch: 58°`) along the GPS trace with smoothed
+ * bearing anticipation, live ticking distance/clock/pace/elevation HUD,
+ * split milestone callouts, speed controls (`1× / 2× / 4×`), follow/overview
+ * camera toggle, and an interactive timeline scrubber. Ends on a 3D overview
+ * pull-out across the entire completed route.
+ *
+ * Under Reduce Motion, opens directly in the tilted overview with the full
+ * route drawn and manual timeline scrubbing (no continuous camera swooping).
+ */
+export default function RunFlyoverModal({
+  points,
+  title,
+  durationSec,
+  avgPaceSecPerKm,
+  unit,
+  darkMode,
+  onClose,
+}: RunFlyoverModalProps) {
+  const reducedMotion = useReducedMotion();
+  const dialogRef = useFocusTrap<HTMLDivElement>(true);
+  useBackDismiss(true, onClose);
+
+  const track = useMemo(
+    () => buildFlyoverTrack(points, durationSec, avgPaceSecPerKm),
+    [points, durationSec, avgPaceSecPerKm]
+  );
+
+  const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
+  const [playing, setPlaying] = useState(!reducedMotion);
+  const [speedIndex, setSpeedIndex] = useState(0);
+  const [cameraMode, setCameraMode] = useState<CameraMode>(
+    reducedMotion ? "overview" : "follow"
+  );
+  const [splitBadge, setSplitBadge] = useState<number | null>(null);
+
+  const speed: SpeedMultiplier = SPEEDS[speedIndex];
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const markerRef = useRef<maplibregl.Marker | null>(null);
+  const progressRef = useRef(progress);
+  const cameraBearingRef = useRef(track?.points[0]?.bearing ?? 0);
+  const playingRef = useRef(playing);
+  const speedRef = useRef<SpeedMultiplier>(speed);
+  const cameraModeRef = useRef<CameraMode>(cameraMode);
+  const lastLapRef = useRef(0);
+  const splitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrubbingRef = useRef(false);
+
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
+  useEffect(() => {
+    cameraModeRef.current = cameraMode;
+  }, [cameraMode]);
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
+
+  // Escape key closes cleanly.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(
+    () => () => {
+      if (splitTimerRef.current) clearTimeout(splitTimerRef.current);
+    },
+    []
+  );
+
+  const fitOverview = useCallback(
+    (animate: boolean) => {
+      const map = mapRef.current;
+      if (!map || !track) return;
+      map.fitBounds(track.bounds, {
+        padding: { top: 150, bottom: 200, left: 36, right: 36 },
+        pitch: OVERVIEW_PITCH_DEG,
+        bearing: 0,
+        duration: animate && !reducedMotion ? 900 : 0,
+      });
+    },
+    [track, reducedMotion]
+  );
+
+  const renderFrameToMap = useCallback(
+    (p: number, dtSec: number, moveCamera: boolean) => {
+      const map = mapRef.current;
+      if (!map || !track) return;
+      const sample = sampleFlyover(track, p);
+
+      const trailSrc = map.getSource("flyover-trail") as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      trailSrc?.setData({
+        type: "Feature",
+        geometry: {
+          type: "MultiLineString",
+          coordinates: sample.trailLines,
+        },
+        properties: {},
+      });
+
+      markerRef.current?.setLngLat([sample.lon, sample.lat]);
+
+      if (moveCamera && cameraModeRef.current === "follow" && !reducedMotion) {
+        cameraBearingRef.current =
+          dtSec > 0
+            ? smoothBearing(cameraBearingRef.current, sample.bearing, dtSec)
+            : sample.bearing;
+        map.jumpTo({
+          center: [sample.lon, sample.lat],
+          bearing: cameraBearingRef.current,
+          pitch: CHASE_PITCH_DEG,
+          zoom: track.chaseZoom,
+        });
+      }
+    },
+    [track, reducedMotion]
+  );
+
+  // Initialize MapLibre 3D canvas once per modal lifecycle.
+  useEffect(() => {
+    if (!mapContainerRef.current || !track || mapRef.current) return;
+    const initialSample = sampleFlyover(track, progressRef.current);
+    cameraBearingRef.current = initialSample.bearing;
+
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: basemapStyle(darkMode),
+      center: [initialSample.lon, initialSample.lat],
+      zoom: track.chaseZoom,
+      pitch: cameraModeRef.current === "follow" ? CHASE_PITCH_DEG : OVERVIEW_PITCH_DEG,
+      bearing: cameraModeRef.current === "follow" ? initialSample.bearing : 0,
+      maxPitch: 68,
+      attributionControl: false,
+      interactive: true,
+    });
+    const removeCredit = addBasemapCredit(map, "top-right");
+    mapRef.current = map;
+
+    const onLoad = () => {
+      const ghostCoords = splitRouteSegments(points)
+        .filter((seg) => seg.length > 1)
+        .map((seg) => seg.map((p) => [p.lon, p.lat]));
+
+      map.addSource("flyover-ghost", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          geometry: { type: "MultiLineString", coordinates: ghostCoords },
+          properties: {},
+        },
+      });
+      map.addLayer({
+        id: "flyover-ghost-line",
+        type: "line",
+        source: "flyover-ghost",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": darkMode
+            ? "rgba(255,255,255,0.22)"
+            : "rgba(0,0,0,0.18)",
+          "line-width": 3,
+        },
+      });
+
+      map.addSource("flyover-trail", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          geometry: {
+            type: "MultiLineString",
+            coordinates: initialSample.trailLines,
+          },
+          properties: {},
+        },
+      });
+      map.addLayer({
+        id: "flyover-trail-casing",
+        type: "line",
+        source: "flyover-trail",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": "rgba(0,0,0,0.45)",
+          "line-width": 7,
+        },
+      });
+      map.addLayer({
+        id: "flyover-trail-line",
+        type: "line",
+        source: "flyover-trail",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": THEME.running,
+          "line-width": 4.5,
+        },
+      });
+
+      const dot = document.createElement("div");
+      dot.style.cssText = `width:16px;height:16px;border-radius:50%;background:${THEME.running};border:3px solid white;box-shadow:0 0 0 6px ${THEME.running}40;`;
+      markerRef.current = new maplibregl.Marker({ element: dot })
+        .setLngLat([initialSample.lon, initialSample.lat])
+        .addTo(map);
+
+      if (cameraModeRef.current === "overview" || reducedMotion) {
+        fitOverview(false);
+      }
+    };
+
+    if (map.loaded()) onLoad();
+    else map.on("load", onLoad);
+
+    return () => {
+      map.off("load", onLoad);
+      markerRef.current?.remove();
+      markerRef.current = null;
+      removeCredit();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [track, points, darkMode, reducedMotion, fitOverview]);
+
+  // Animate playback via requestAnimationFrame.
+  useEffect(() => {
+    if (!playing || !track || reducedMotion) return;
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dtMs = Math.min(80, Math.max(0, now - lastTime));
+      lastTime = now;
+      const step = (dtMs / track.defaultDurationMs) * speedRef.current;
+      const nextP = Math.min(1, progressRef.current + step);
+      progressRef.current = nextP;
+
+      renderFrameToMap(nextP, dtMs / 1000, true);
+      setProgress(nextP);
+
+      const sample = sampleFlyover(track, nextP);
+      const lap = completedLapsAt(sample.distM, unit);
+      if (lap > lastLapRef.current) {
+        lastLapRef.current = lap;
+        haptic("tick");
+        setSplitBadge(lap);
+        if (splitTimerRef.current) clearTimeout(splitTimerRef.current);
+        splitTimerRef.current = setTimeout(() => setSplitBadge(null), 1600);
+      }
+
+      if (nextP >= 1) {
+        setPlaying(false);
+        haptic("light");
+        fitOverview(true);
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing, track, unit, reducedMotion, renderFrameToMap, fitOverview]);
+
+  if (!track) return null;
+
+  const sample = sampleFlyover(track, progress);
+  const finished = progress >= 1;
+
+  const seekTo = (nextP: number) => {
+    const clamped = Math.max(0, Math.min(1, nextP));
+    progressRef.current = clamped;
+    const nextSample = sampleFlyover(track, clamped);
+    lastLapRef.current = completedLapsAt(nextSample.distM, unit);
+    setProgress(clamped);
+    renderFrameToMap(clamped, 0, true);
+  };
+
+  const togglePlay = () => {
+    haptic("select");
+    if (finished) {
+      lastLapRef.current = 0;
+      setSplitBadge(null);
+      progressRef.current = 0;
+      setProgress(0);
+      renderFrameToMap(0, 0, true);
+      setPlaying(true);
+      return;
+    }
+    setPlaying((prev) => !prev);
+  };
+
+  const toggleCamera = () => {
+    haptic("select");
+    const nextMode: CameraMode =
+      cameraMode === "follow" ? "overview" : "follow";
+    cameraModeRef.current = nextMode;
+    setCameraMode(nextMode);
+    if (nextMode === "overview") {
+      fitOverview(true);
+    } else {
+      renderFrameToMap(progressRef.current, 0, true);
+    }
+  };
+
+  const cycleSpeed = () => {
+    haptic("select");
+    setSpeedIndex((i) => (i + 1) % SPEEDS.length);
+  };
+
+  const scrubFromPointer = (e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    seekTo(frac);
+  };
+
+  const handleScrubberKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = 0.05;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setPlaying(false);
+      seekTo(progress + step);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      setPlaying(false);
+      seekTo(progress - step);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setPlaying(false);
+      seekTo(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      setPlaying(false);
+      seekTo(1);
+    }
+  };
+
+  const unitWord = distanceUnitLabel(unit);
+
+  return (
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${title} 3D flyover`}
+      data-testid="run-flyover-modal"
+      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground"
+    >
+      {/* Full-bleed MapLibre 3D stage */}
+      <div
+        ref={mapContainerRef}
+        data-map-theme={darkMode ? "dark" : "light"}
+        className="absolute inset-0 size-full"
+      />
+
+      {/* Top HUD scrim + live ticking metrics */}
+      <div className="pointer-events-none relative z-10 bg-gradient-to-b from-black/80 via-black/45 to-transparent px-4 pt-[calc(var(--safe-top)+12px)] pb-8">
+        <div className="pointer-events-auto flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-stage-muted">3D Flyover</p>
+            <h2 className="truncate text-base font-bold text-stage-foreground">
+              {title}
+            </h2>
+          </div>
+          <IconButton
+            aria-label="Close flyover"
+            variant="ghost"
+            icon={<X className="size-5 text-stage-foreground" />}
+            onClick={onClose}
+            className="shrink-0 bg-black/45 hover:bg-black/65 text-stage-foreground"
+          />
+        </div>
+
+        {/* Live ticking stats */}
+        <div
+          data-testid="flyover-hud"
+          className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+        >
+          <p className="text-2xl font-extrabold font-figure tabular-nums text-stage-foreground">
+            {distanceValue(sample.distM, unit)}{" "}
+            <span className="font-sans text-sm font-semibold text-stage-muted">
+              {unitWord}
+            </span>
+          </p>
+          <div className="flex items-center gap-3 text-xs text-stage-muted">
+            <span className="font-mono tabular-nums font-semibold text-stage-foreground">
+              {formatClock(Math.round(sample.elapsedSec))}
+            </span>
+            <span className="font-mono tabular-nums">
+              {paceMinSec(sample.paceSecPerKm, unit)} {paceUnitLabel(unit)}
+            </span>
+            {track.hasAltitude && sample.altitude != null && (
+              <span className="font-mono tabular-nums">
+                {elevationLabel(Math.round(sample.altitude), unit)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Transient split milestone callout as runner crosses each km/mi */}
+        {splitBadge !== null && (
+          <div className="mt-2">
+            <span
+              data-testid="flyover-split-pill"
+              className="inline-flex items-center gap-1 rounded-full bg-running/12 px-2.5 py-0.5 text-xs font-semibold text-stage-foreground ring-1 ring-running/50"
+            >
+              <span className="font-mono tabular-nums">
+                {splitBadge} {unitWord}
+              </span>{" "}
+              split
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom control dock */}
+      <div className="relative z-10 mt-auto bg-gradient-to-t from-black/85 via-black/55 to-transparent px-4 pt-10 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        {/* Interactive timeline scrubber */}
+        <div
+          role="slider"
+          tabIndex={0}
+          data-testid="flyover-scrubber"
+          aria-label="Flyover timeline"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          aria-valuetext={`${distanceValue(sample.distM, unit)} ${unitWord} of ${distanceValue(track.totalDistM, unit)} ${unitWord}`}
+          className="flex min-h-11 items-center touch-none select-none cursor-ew-resize rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-running"
+          onPointerDown={(e) => {
+            scrubbingRef.current = true;
+            setPlaying(false);
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            scrubFromPointer(e);
+          }}
+          onPointerMove={(e) => {
+            if (!scrubbingRef.current) return;
+            scrubFromPointer(e);
+          }}
+          onPointerUp={() => {
+            scrubbingRef.current = false;
+          }}
+          onPointerCancel={() => {
+            scrubbingRef.current = false;
+          }}
+          onKeyDown={handleScrubberKey}
+        >
+          <div className="relative h-1.5 w-full rounded-full bg-stage-foreground/25">
+            <div
+              className="h-full rounded-full bg-running"
+              style={{ width: `${progress * 100}%` }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-stage-foreground ring-2 ring-running"
+              style={{ left: `${progress * 100}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Playback controls */}
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            onClick={toggleCamera}
+            leftIcon={
+              cameraMode === "follow" ? (
+                <Compass className="size-4" />
+              ) : (
+                <MapIcon className="size-4" />
+              )
+            }
+            className="text-stage-foreground hover:bg-stage-foreground/10"
+          >
+            {cameraMode === "follow" ? "3D Follow" : "Overview"}
+          </Button>
+
+          <Button
+            variant="sport"
+            onClick={togglePlay}
+            leftIcon={
+              finished ? (
+                <RotateCcw className="size-4" />
+              ) : playing ? (
+                <Pause className="size-4" />
+              ) : (
+                <Play className="size-4" />
+              )
+            }
+            className="px-6"
+          >
+            {finished ? "Replay" : playing ? "Pause" : "Play"}
+          </Button>
+
+          <Button
+            variant="ghost"
+            aria-label={`Playback speed ${speed}x`}
+            onClick={cycleSpeed}
+            className="min-w-[60px] font-mono tabular-nums text-stage-foreground hover:bg-stage-foreground/10"
+          >
+            {speed}×
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

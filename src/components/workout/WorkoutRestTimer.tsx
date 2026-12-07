@@ -66,6 +66,7 @@ export default function WorkoutRestTimer({
   const seconds = useElapsedSeconds(startedAt);
   const [target, setTarget] = useState(initialTarget);
   const chimeFired = useRef(false);
+  const lastCountdownSec = useRef<number | null>(null);
 
   const announce = useEffectEvent((words: string) => onAnnounce?.(words));
   useEffect(() => {
@@ -108,6 +109,17 @@ export default function WorkoutRestTimer({
   useEffect(() => showRestOutside({ startedAt, target }), [startedAt, target]);
 
   useEffect(() => {
+    const remaining = target - seconds;
+    if (
+      remaining >= 1 &&
+      remaining <= 3 &&
+      !document.hidden &&
+      !chimeFired.current &&
+      lastCountdownSec.current !== remaining
+    ) {
+      lastCountdownSec.current = remaining;
+      haptic("tick");
+    }
     if (seconds >= target && !chimeFired.current) {
       chimeFired.current = true;
       haptic("restOver");
@@ -120,7 +132,9 @@ export default function WorkoutRestTimer({
     const elapsed = elapsedSecondsSince(startedAt);
     // Re-arm an expired rest, without carrying its extension to the next.
     if (extra > 0 && elapsed >= target) chimeFired.current = false;
-    setTarget((value) => Math.max(elapsed, value + extra));
+    const nextTarget = Math.max(elapsed, target + extra);
+    if (nextTarget - elapsed > 3) lastCountdownSec.current = null;
+    setTarget(nextTarget);
   };
   return (
     <RestRing
