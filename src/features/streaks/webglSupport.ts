@@ -41,8 +41,3 @@ export function preloadMedal3D(): void {
     // Offline/chunk failure is handled cleanly by InteractiveMedalStage's ErrorBoundary fallback.
   });
 }
-
-/** Test-only reset for cached WebGL capability detection. */
-export function resetWebGLSupportCache(): void {
-  cachedWebGLSupport = null;
-}

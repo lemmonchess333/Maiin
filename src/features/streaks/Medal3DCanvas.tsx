@@ -462,7 +462,7 @@ export default function Medal3DCanvas({
         data-testid="medal-3d-canvas"
         width={width}
         height={height}
-        aria-label={`${spec.title} 3D ${spec.tier} ${spec.shape === "hex" ? "badge" : "medal"} — drag to spin 360 degrees`}
+        aria-label={`${spec.title} 3D ${spec.tier} ${spec.shape === "hex" ? "badge" : "medal"}. Drag to spin 360 degrees.`}
         className="block touch-none select-none cursor-grab active:cursor-grabbing"
         style={{ width, height }}
         onPointerDown={handlePointerDown}
@@ -481,10 +481,10 @@ export default function Medal3DCanvas({
           handleFlip();
         }}
         className={cn(
-          "absolute -right-3 -bottom-1 rounded-full border backdrop-blur-sm",
+          "absolute -right-3 -bottom-1 rounded-full border",
           surface === "stage"
-            ? "border-stage-foreground/15 bg-stage-raised/85 text-stage-foreground hover:bg-stage-raised"
-            : "border-border/70 bg-card/85 text-foreground hover:bg-card"
+            ? "border-stage-foreground/15 bg-stage-raised/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised text-stage-foreground hover:bg-stage-raised"
+            : "border-border/70 bg-card/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-card text-foreground hover:bg-card"
         )}
       />
     </div>
