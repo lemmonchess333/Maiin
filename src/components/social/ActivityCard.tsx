@@ -1266,8 +1266,12 @@ function ActivityCard({
                  The negative margin pulls the button back into the
                  row's spacing so the inflated tap zone is invisible
                  to layout. Same pattern applied to all action buttons
-                 in this row. */
-              className="relative p-3 -m-3 active:scale-90 transition-transform"
+                 in this row. Not `relative`: a positioned button paints
+                 over its unpositioned siblings, and this one's tap zone
+                 overlaps the count beside it, so a tap on "5" gave props
+                 instead of opening the list. The halo is placed by the
+                 span inside. */
+              className="p-3 -m-3 active:scale-90 transition-transform"
             >
               <span className="relative inline-flex items-center justify-center">
                 {flameAnimating && (
