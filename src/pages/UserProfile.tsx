@@ -37,6 +37,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import Avatar from "../components/Avatar";
 import ReportModal from "../components/social/ReportModal";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
@@ -72,6 +73,85 @@ export default function UserProfile() {
 
 function plural(n: number, one: string, many: string) {
   return n === 1 ? one : many;
+}
+
+/**
+ * A follow count in its line, or its place while it is being read.
+ *
+ * The line is drawn from the start, links and words, with only its two
+ * figures still to come, so the count arriving changes a number and moves
+ * nothing. A bar in the line's place cannot do that: your own line is
+ * 44 px tall (each count is a link to its list) and anyone else's is one
+ * line of text, and a bar the wrong height grows the header when the
+ * counts land and drops everything under it.
+ *
+ * The place is two figure spaces in the figure's own type: as wide as a
+ * two-digit count and as tall as the line, at any text size, with nothing
+ * in it for a reader or a search of the page to take for a number.
+ */
+function FollowFigure({ value }: { value: number | null }) {
+  if (value === null)
+    return (
+      <span
+        aria-hidden="true"
+        className="ds-skeleton rounded bg-muted font-mono font-semibold tabular-nums dark:bg-muted/60"
+      >
+        {"\u2007\u2007"}
+      </span>
+    );
+  return (
+    <span className="font-mono tabular-nums font-semibold text-foreground">
+      {value.toLocaleString()}
+    </span>
+  );
+}
+
+/** The week card's three figures, side by side, and one under the other
+ *  on a card too narrow for three. */
+const WEEK_FIGURES =
+  "mt-3 grid grid-cols-3 divide-x divide-border/60 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-y-3 @max-[18rem]:divide-x-0";
+
+/**
+ * The week card's words when it has no figures to show: nothing shared
+ * yet, or a week that could not be read.
+ *
+ * The card is as tall with words as with figures. Its placeholder is the
+ * figures' shape, so a card that shrinks to one line of words when the
+ * sessions are read pulls the badges and posts under it up the page.
+ * The words stand over the figures' own box, drawn with nothing in it:
+ * the same grid and the same two lines of type, so it is the figures'
+ * height at any width and text size.
+ */
+function WeekWords({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid">
+      <p className="col-start-1 row-start-1 mt-2 text-small text-muted-foreground">
+        {children}
+      </p>
+      <WeekFiguresBox />
+    </div>
+  );
+}
+
+/** The figures' box with nothing in it, for what stands in their place
+ *  to share a grid cell with: unseen, unread, and exactly their height. */
+function WeekFiguresBox() {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(WEEK_FIGURES, "invisible col-start-1 row-start-1")}
+    >
+      {[0, 1, 2].map((i) => (
+        <StatFigure key={i} value={"\u00a0"} unit={"\u00a0"} />
+      ))}
+    </div>
+  );
+}
+
+/** "follower" for one, "followers" for any other count and while the
+ *  count is not known yet. */
+function followersWord(n: number | null) {
+  return n === null ? "followers" : plural(n, "follower", "followers");
 }
 
 /* The same words for a profile that is gone and one whose owner blocked
@@ -239,6 +319,7 @@ function ProfileContent({
   }
 
   const name = identity.displayName;
+  const countsLoading = followers === null || followingCount === null;
 
   const handleBlock = async () => {
     if (!viewerUid) return;
@@ -292,21 +373,21 @@ function ProfileContent({
             <p className="mt-1 text-small text-muted-foreground">
               Couldn’t load follower counts.
             </p>
-          ) : followers === null || followingCount === null ? (
-            <Skeleton className="mt-1.5 h-4 w-36 rounded" />
           ) : isOwnProfile ? (
             /* Your own counts open your lists (Mob2 call 7). Anyone
-               else's stay plain text: their lists are theirs. */
-            <p className="mt-1 flex flex-wrap items-center gap-x-1 text-small text-muted-foreground">
+               else's stay plain text: their lists are theirs. While the
+               counts are read the line is already here, with a place
+               for each figure (`FollowFigure`). */
+            <p
+              aria-busy={countsLoading || undefined}
+              className="mt-1 flex flex-wrap items-center gap-x-1 text-small text-muted-foreground"
+            >
               <Link
                 to="/followers"
                 className="inline-flex min-h-[44px] items-center hover:text-foreground"
               >
                 <span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {followers.toLocaleString()}
-                  </span>{" "}
-                  {plural(followers, "follower", "followers")}
+                  <FollowFigure value={followers} /> {followersWord(followers)}
                 </span>
               </Link>
               <span aria-hidden="true"> · </span>
@@ -315,24 +396,18 @@ function ProfileContent({
                 className="inline-flex min-h-[44px] items-center hover:text-foreground"
               >
                 <span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {followingCount.toLocaleString()}
-                  </span>{" "}
-                  following
+                  <FollowFigure value={followingCount} /> following
                 </span>
               </Link>
             </p>
           ) : (
-            <p className="mt-1 text-small text-muted-foreground">
-              <span className="font-mono tabular-nums font-semibold text-foreground">
-                {followers.toLocaleString()}
-              </span>{" "}
-              {plural(followers, "follower", "followers")}
+            <p
+              aria-busy={countsLoading || undefined}
+              className="mt-1 text-small text-muted-foreground"
+            >
+              <FollowFigure value={followers} /> {followersWord(followers)}
               <span aria-hidden="true"> · </span>
-              <span className="font-mono tabular-nums font-semibold text-foreground">
-                {followingCount.toLocaleString()}
-              </span>{" "}
-              following
+              <FollowFigure value={followingCount} /> following
             </p>
           )}
         </div>
@@ -465,27 +540,30 @@ function ProfileContent({
               )}
             </div>
             {postsLoading ? (
+              /* The placeholder's tiles over the figures' own box, so it
+                 is their height at any text size and not a pixel off. */
               <div
                 role="status"
                 aria-label="Loading this week’s shared sessions"
-                className="mt-3 grid grid-cols-3 divide-x divide-border/60 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-y-3 @max-[18rem]:divide-x-0"
+                className="grid"
               >
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="flex flex-col items-center gap-1.5 px-2 py-0.5"
-                  >
-                    <Skeleton className="h-6 w-10 rounded" stagger={i} />
-                    <Skeleton className="h-3 w-14 rounded" stagger={i} />
-                  </div>
-                ))}
+                <WeekFiguresBox />
+                <div className={cn(WEEK_FIGURES, "col-start-1 row-start-1")}>
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="flex flex-col items-center gap-1.5 px-2 py-0.5"
+                    >
+                      <Skeleton className="h-6 w-10 rounded" stagger={i} />
+                      <Skeleton className="h-3 w-14 rounded" stagger={i} />
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : postsFailed ? (
-              <p className="mt-2 text-small text-muted-foreground">
-                Couldn’t load this week’s sessions.
-              </p>
+              <WeekWords>Couldn’t load this week’s sessions.</WeekWords>
             ) : week.sessions > 0 ? (
-              <div className="mt-3 grid grid-cols-3 divide-x divide-border/60 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-y-3 @max-[18rem]:divide-x-0">
+              <div className={WEEK_FIGURES}>
                 <StatFigure
                   value={String(week.sessions)}
                   unit={plural(week.sessions, "session", "sessions")}
@@ -502,9 +580,7 @@ function ProfileContent({
                 />
               </div>
             ) : (
-              <p className="mt-2 text-small text-muted-foreground">
-                Nothing yet.
-              </p>
+              <WeekWords>Nothing yet.</WeekWords>
             )}
           </Card>
 

@@ -62,6 +62,11 @@ interface SessionCommandCardProps {
    */
   primaryActionIcon?: ReactNode;
   primaryActionVariant?: ButtonVariant;
+  /** The action is drawn but cannot be taken yet: the plan it would start
+   *  is still being checked. Pass this rather than leaving the label out
+   *  until then. The button is a row of the card, so one that turned up
+   *  late made the card 56 px taller and pushed the page under it down. */
+  primaryActionDisabled?: boolean;
   onManage?: () => void;
   /** A picture of the session, drawn at the right of the title in place
    *  of the sport icon tile (or beside the prescription line under the
@@ -97,6 +102,7 @@ export default function SessionCommandCard({
   onPrimaryAction,
   primaryActionIcon,
   primaryActionVariant,
+  primaryActionDisabled = false,
   onManage,
   figure,
   onFigurePress,
@@ -128,6 +134,7 @@ export default function SessionCommandCard({
         size="md"
         className="text-base"
         fullWidth
+        disabled={primaryActionDisabled}
         leftIcon={
           primaryActionIcon ?? <Play className="size-4" fill="currentColor" />
         }

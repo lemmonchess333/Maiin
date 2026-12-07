@@ -28,7 +28,9 @@ vi.mock("@/components/social/BlockAwareAvatar", () => ({
   default: () => <span />,
 }));
 
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import WeeklyChallengeCard from "../WeeklyChallengeCard";
+import { WEEKLY_CARD_HEIGHT } from "../WeekTop";
 import type { Challenge, ChallengeParticipant } from "../useChallenges";
 
 const joinedAt = Timestamp.fromDate(new Date("2026-09-07T08:00:00Z"));
@@ -85,6 +87,13 @@ function card(props: Partial<Parameters<typeof WeeklyChallengeCard>[0]> = {}) {
   );
 }
 const leaders = () => screen.queryByRole("list", { name: "Leading this week" });
+/** The card's height as the phone keeps it for the account, at this
+ *  screen (jsdom lays nothing out, so no card has one of its own). */
+const rememberCardAt = (height: number) =>
+  localStorage.setItem(
+    `tropos.height.${WEEKLY_CARD_HEIGHT}:me`,
+    JSON.stringify({ height, width: window.innerWidth, text: 16 })
+  );
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -94,6 +103,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
 });
 
 describe("WeeklyChallengeCard — the challenge's own leaders", () => {
@@ -208,5 +219,137 @@ describe("WeeklyChallengeCard — who has joined", () => {
     expect(name.nextElementSibling).toBeNull();
     expect(within(band()).queryByText("Filling up")).toBeNull();
     expect(band().textContent).not.toMatch(/joined/);
+  });
+});
+
+/* While the challenges are being read the card holds its own place. A
+   block half the card's height, or the line "No active challenges" said
+   before the read, moves the league and Circles under it as the page
+   fills. jsdom lays nothing out, so what is pinned is that the loading
+   shape is drawn in the card's own boxes. */
+describe("WeeklyChallengeCard — while the challenges are being read", () => {
+  const loadingCard = () => screen.getByTestId("weekly-challenge-loading");
+
+  it("says nothing of the week: no empty line, no Join, no count", () => {
+    card({
+      loading: true,
+      weekly: undefined,
+      joined: false,
+      progress: undefined,
+      hasChallenges: false,
+    });
+    expect(loadingCard()).toBeInTheDocument();
+    expect(screen.queryByText("No active challenges")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(loadingCard().textContent?.trim()).toBe("");
+  });
+
+  it("keeps saying nothing once the challenges are held but the read is not done", () => {
+    card({ loading: true, joined: false, progress: undefined });
+    expect(screen.queryByText(weekly.name)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("is drawn in the boxes of the card someone who has not joined meets", () => {
+    const boxes = (root: HTMLElement, band: HTMLElement) => ({
+      card: root.className,
+      band: band.className,
+      bandRow: (band.firstElementChild as HTMLElement).className,
+      bandWords: (band.firstElementChild?.lastElementChild as HTMLElement)
+        .className,
+      body: (root.lastElementChild as HTMLElement).className,
+      words: (root.lastElementChild?.firstElementChild as HTMLElement)
+        .className,
+    });
+
+    const loading = card({ loading: true });
+    const held = boxes(
+      loadingCard(),
+      document.querySelector(
+        "[data-challenge-medal-band-loading]"
+      ) as HTMLElement
+    );
+    // The line under the band and the button, and nothing else.
+    const body = loadingCard().lastElementChild as HTMLElement;
+    expect(body.children).toHaveLength(2);
+    const line = body.firstElementChild?.firstElementChild as HTMLElement;
+    const button = body.lastElementChild as HTMLElement;
+    expect(button.className).toContain("min-h-[44px]");
+    loading.unmount();
+
+    card({ joined: false, progress: undefined });
+    const band = document.querySelector(
+      "[data-challenge-medal-band]"
+    ) as HTMLElement;
+    const root = band.parentElement as HTMLElement;
+    expect(held).toEqual(boxes(root, band));
+    // The count's line is set in the type its placeholder was.
+    const sub = (root.lastElementChild as HTMLElement).querySelector(
+      "p"
+    ) as HTMLElement;
+    expect(sub).toHaveTextContent(/this week\.$/);
+    for (const cls of line.className.split(" "))
+      expect(sub.className.split(" ")).toContain(cls);
+    // Three lines beside the medal: the time left, the name, who is in it.
+    const words = band.firstElementChild?.lastElementChild as HTMLElement;
+    expect(words.children).toHaveLength(3);
+    expect(
+      document.querySelector("[data-challenge-medal-band-loading]")
+    ).toBeNull();
+  });
+
+  it("is the height the card last had for the account", () => {
+    rememberCardAt(356);
+    card({ loading: true });
+    expect(loadingCard().style.height).toBe("356px");
+  });
+
+  it("is its own height the first time", () => {
+    card({ loading: true });
+    expect(loadingCard().style.height).toBe("");
+  });
+});
+
+/* The challenge's board is read after the card is drawn, and the leaders
+   come with it: without their room kept, they land and push the league
+   and Circles down. */
+describe("WeeklyChallengeCard — while its board is being read", () => {
+  const root = () =>
+    (document.querySelector("[data-challenge-medal-band]") as HTMLElement)
+      .parentElement as HTMLElement;
+
+  it("a card that will show leaders keeps the height it last had", () => {
+    rememberCardAt(356);
+    card({ boardPending: true, leaderboard: undefined });
+    expect(leaders()).toBeNull();
+    expect(root().style.minHeight).toBe("356px");
+  });
+
+  it("lets go once the board is in", () => {
+    rememberCardAt(356);
+    card();
+    expect(leaders()).not.toBeNull();
+    expect(root().style.minHeight).toBe("");
+  });
+
+  it("keeps no room for leaders it will not show", () => {
+    rememberCardAt(356);
+    // Not in the challenge.
+    const notJoined = card({
+      boardPending: true,
+      leaderboard: undefined,
+      joined: false,
+      progress: undefined,
+    });
+    expect(root().style.minHeight).toBe("");
+    notJoined.unmount();
+    // In it, with no session counted yet.
+    card({ boardPending: true, leaderboard: undefined, progress: mine(0) });
+    expect(root().style.minHeight).toBe("");
+  });
+
+  it("keeps nothing the first time: there is no height to keep", () => {
+    card({ boardPending: true, leaderboard: undefined });
+    expect(root().style.minHeight).toBe("");
   });
 });

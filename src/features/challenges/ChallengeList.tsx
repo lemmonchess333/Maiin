@@ -19,6 +19,8 @@ import {
   useChallenges,
   type Challenge,
 } from "./useChallenges";
+import { TOGETHER_SECTION, TOGETHER_STACK } from "./challengeBoxes";
+import WeekTop from "./WeekTop";
 import { featuredChallengesFirst } from "./challengeOrder";
 import {
   cardsShowingTimeLeft,
@@ -47,11 +49,10 @@ const LIST_CARD = cardClasses({
 
 /**
  * The Together page (Soc16), around the challenges it reads once
- * (`useChallenges`):
+ * (`useChallenges`). The person's race, while they train for one, stands
+ * above it: `CommunityView` draws that hero itself, since it needs none
+ * of this code or these reads. Under it:
  *
- *   hero       `hero`, the person's race while they train for one (the
- *              race's photo, name and weeks to go); without one the
- *              weekly challenge's photo card leads
  *   This week  the weekly challenge (`WeeklyChallengeCard`), the
  *              challenges the person joined, each with the medal it is
  *              working toward and its progress, any that ended this week,
@@ -78,7 +79,6 @@ const LIST_CARD = cardClasses({
  */
 export function ChallengeList({
   refreshRef,
-  hero,
   circles,
   spaces,
   league,
@@ -87,9 +87,6 @@ export function ChallengeList({
   /** CommunityView's pull-to-refresh awaits this section's progress
    *  refetch (challenge docs are already a live subscription). */
   refreshRef?: MutableRefObject<(() => Promise<void>) | null>;
-  /** The top of the page: the person's race (Soc16). Renders nothing
-   *  without one, and the weekly challenge's card leads. */
-  hero?: ReactNode;
   /** The Circles section, under This week. */
   circles?: ReactNode;
   /** The head of Discover: the races and Spaces directory. */
@@ -109,6 +106,7 @@ export function ChallengeList({
     myProgress,
     leaderboards,
     loading,
+    boardsLoading,
     joinChallenge,
     leaveChallenge,
     refreshProgress,
@@ -173,61 +171,69 @@ export function ChallengeList({
   );
 
   return (
-    <div className="space-y-8">
-      {hero}
-
-      <section aria-labelledby={weekId} className="space-y-3">
+    <div className={TOGETHER_STACK}>
+      <section aria-labelledby={weekId} className={TOGETHER_SECTION}>
         <SectionHeading id={weekId}>This week</SectionHeading>
         {/* A restricted account can follow its challenges and leave them,
             but not join one (S4e). Said once, above the first Join. */}
         {restricted && availableChallenges.length > 0 && <RestrictedNotice />}
-        {loading ? (
-          skeleton("h-32")
-        ) : (
-          <WeeklyChallengeCard
-            weekly={weeklyCh}
-            joined={!!(weeklyCh && myProgress[weeklyCh.id])}
-            progress={weeklyCh ? myProgress[weeklyCh.id] : undefined}
-            leaderboard={weeklyCh ? leaderboards[weeklyCh.id] : undefined}
-            hasChallenges={challenges.length > 0}
-            leads={weeklyLeads}
-            onJoin={join}
-            onLeave={async (ch) => {
-              await leaveChallenge(ch.id);
-            }}
-          />
-        )}
-        {!loading && joined.length > 0 && (
-          <ul aria-label="Your challenges" className={LIST_CARD}>
-            {joined.map((ch) => (
-              <JoinedChallengeRow
+        {/* The weekly card and the rows under it, in the box that keeps
+            their height while they are read (`WeekTop`), so the league
+            under them stays where it is. The card draws its own loading
+            shape, and stays mounted through it: its own count of the
+            week is read alongside the challenges. */}
+        <WeekTop
+          uid={user?.uid}
+          loading={loading}
+          weekly={
+            <WeeklyChallengeCard
+              loading={loading}
+              boardPending={boardsLoading}
+              weekly={weeklyCh}
+              joined={!!(weeklyCh && myProgress[weeklyCh.id])}
+              progress={weeklyCh ? myProgress[weeklyCh.id] : undefined}
+              leaderboard={weeklyCh ? leaderboards[weeklyCh.id] : undefined}
+              hasChallenges={challenges.length > 0}
+              leads={weeklyLeads}
+              onJoin={join}
+              onLeave={async (ch) => {
+                await leaveChallenge(ch.id);
+              }}
+            />
+          }
+        >
+          {!loading && joined.length > 0 && (
+            <ul aria-label="Your challenges" className={LIST_CARD}>
+              {joined.map((ch) => (
+                <JoinedChallengeRow
+                  key={ch.id}
+                  challenge={ch}
+                  progress={myProgress[ch.id]}
+                  onOpen={() => setOpenId(ch.id)}
+                  showTimeLeft={joinedTimeLeft.has(ch.id)}
+                  outOfReach={outOfReach.has(ch.id)}
+                />
+              ))}
+            </ul>
+          )}
+          {/* Challenges the person took part in that ended within the last
+              7 days. Closure for the effort; dismiss-once per id. */}
+          {!loading &&
+            myEndedChallenges.map((ch) => (
+              <ChallengeFinaleCard
                 key={ch.id}
                 challenge={ch}
-                progress={myProgress[ch.id]}
-                onOpen={() => setOpenId(ch.id)}
-                showTimeLeft={joinedTimeLeft.has(ch.id)}
-                outOfReach={outOfReach.has(ch.id)}
+                myProgress={myProgress[ch.id]}
+                leaderboard={leaderboards[ch.id]}
+                selfUid={user?.uid}
               />
             ))}
-          </ul>
-        )}
-        {/* Challenges the person took part in that ended within the last
-            7 days. Closure for the effort; dismiss-once per id. */}
-        {!loading &&
-          myEndedChallenges.map((ch) => (
-            <ChallengeFinaleCard
-              key={ch.id}
-              challenge={ch}
-              myProgress={myProgress[ch.id]}
-              leaderboard={leaderboards[ch.id]}
-              selfUid={user?.uid}
-            />
-          ))}
+        </WeekTop>
         {league}
       </section>
 
       {circles && (
-        <section aria-labelledby={circlesId} className="space-y-3">
+        <section aria-labelledby={circlesId} className={TOGETHER_SECTION}>
           <SectionHeading id={circlesId}>Circles</SectionHeading>
           {circles}
         </section>

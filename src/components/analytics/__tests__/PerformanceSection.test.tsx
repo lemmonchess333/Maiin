@@ -518,6 +518,124 @@ describe("the lead before there is a score", () => {
     expect(screen.queryByRole("button", { name: "Score details" })).toBeNull();
   });
 
+  it("holds the loaded card's lines, box for box", () => {
+    /* The placeholder was 42 px shorter than the card it stood for, and
+       the card landing pushed the range pills and everything under them
+       that far down. jsdom lays nothing out, so this reads what sets each
+       box's height instead: a line's type size and leading, the gaps
+       between rows, the bar, and how a row lines its words up (a name set
+       on its dot sits lower than its figure and makes the row taller).
+       The parts drawn over a box, the bar's fill and its tick, take no
+       room and are left out. */
+    const SETS_HEIGHT =
+      /^(text-(xs|sm|base|hero)|supports-.*|leading-.*|space-y-\d+|gap-\d+|h-\d+|size-\d+|p-\d+|inline-flex|flex-wrap|items-(baseline|center)|@container)$/;
+    const boxes = (root: Element) =>
+      [root, ...root.querySelectorAll("*")]
+        .filter((el) => !el.classList.contains("absolute"))
+        .map((el) =>
+          [...el.classList]
+            .filter((token) => SETS_HEIGHT.test(token))
+            .sort()
+            .join(" ")
+        )
+        .filter(Boolean);
+
+    serve([], true);
+    const loading = renderSection();
+    const placeholder = boxes(
+      loading.container.querySelector('[data-skeleton="performance-card"]')!
+    );
+    cleanup();
+
+    serve(history(72, "high"));
+    renderSection();
+    const card = boxes(lead());
+    // The card it is compared with is the steady one: both sports against
+    // their usual week, and the line that says whether to take more.
+    expect(card).toContain("h-2");
+    expect(lead().querySelector("[data-take-more]")).not.toBeNull();
+    expect(placeholder).toEqual(card);
+  });
+
+  it("holds the card's sentences with a steady week's own words", () => {
+    /* A sentence runs to a second line on a narrow phone or at larger
+       text. The placeholder wraps where the card will only while it
+       holds the card's words, so a change of copy has to reach it. */
+    serve([], true);
+    const loading = renderSection();
+    const placeholder = loading.container.querySelector(
+      '[data-skeleton="performance-card"]'
+    )!;
+    const held = [...placeholder.querySelectorAll("p")]
+      .map((p) => p.textContent?.trim())
+      .filter(Boolean);
+    // Unseen, and not read out.
+    for (const p of placeholder.querySelectorAll("p")) {
+      expect(p).toHaveAttribute("aria-hidden");
+    }
+    cleanup();
+
+    serve(history(77, "high"));
+    renderSection();
+    const line = within(lead()).getByText(
+      "You trained more than your usual week"
+    );
+    const takeMore = lead().querySelector("[data-take-more]")!;
+    expect(held).toContain(line.textContent);
+    expect(held).toContain(takeMore.textContent);
+    // A row's line under its bar, as the card writes one.
+    const details = [...lead().querySelectorAll("li > p")].map(
+      (p) => p.textContent
+    );
+    expect(details).toHaveLength(2);
+    for (const detail of details) {
+      expect(
+        held.some(
+          (text) => text!.split(" · ").length === detail!.split(" · ").length
+        )
+      ).toBe(true);
+    }
+  });
+
+  it("keeps the placeholder until the page has read what is logged", () => {
+    /* The week's read can say "no score" before the page's own reads say
+       whether anything is logged. The empty card is shorter than the
+       placeholder and has two sentences, and which one is not known yet;
+       on day one the page draws no Performance at all. Drawn early, it
+       was a card that then changed size or left. */
+    serve([]);
+    const { container } = renderSection({ sessionsKnown: false });
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).not.toBeNull();
+    expect(screen.queryByText("Performance is still catching up")).toBeNull();
+    expect(screen.queryByText("No sessions logged yet")).toBeNull();
+  });
+
+  it("says a failed read at once, not behind the placeholder", () => {
+    mockUsePerformanceWeeks.mockReturnValue({
+      weeks: [],
+      currentWeek: null,
+      loading: false,
+      failed: true,
+      refresh: vi.fn(),
+    });
+    const { container } = renderSection({ sessionsKnown: false });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).toBeNull();
+  });
+
+  it("draws a week that has a score without waiting for the page", () => {
+    serve(history(72, "high"));
+    const { container } = renderSection({ sessionsKnown: false });
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).toBeNull();
+    expect(within(lead()).getByText(/^Sharpening$/)).toBeInTheDocument();
+  });
+
   it("fades the card in where its placeholder was, and not when the week was already there (Pol1)", () => {
     /* framer writes a fade's starting opacity inline as it mounts. */
     const fadesIn = () => {

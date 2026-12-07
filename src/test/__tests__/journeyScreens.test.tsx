@@ -209,7 +209,9 @@ describe("Your plan's next lift, as the journeys find and start it", () => {
       ),
       "utf8"
     );
-    expect(page).toContain(`? "${PLAN.startNextLift}"`);
+    // The button is drawn from the first paint, dimmed until the plan is
+    // checked, so its name is no longer one side of a condition.
+    expect(page).toContain(`primaryActionLabel="${PLAN.startNextLift}"`);
     render(
       <SessionCommandCard
         sport="run"

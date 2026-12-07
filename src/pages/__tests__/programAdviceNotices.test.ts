@@ -61,6 +61,16 @@ describe("Train's advice waits its turn", () => {
     expect(program).toMatch(/suppressed=\{deloadAdvice\}/);
   });
 
+  /* The offer can be drawn from what the phone kept, before the week's
+     figures are read (`lighterWeekOfferMemory`). The banner, the day's
+     own advice and the level suggestion all follow that one answer, so
+     none of them changes places under the person when the read lands. */
+  it("holds the other notices back by the offer as drawn, kept or read", () => {
+    expect(program).toMatch(/const shownOffer = lighterWeekOfferToDraw\(\{/);
+    expect(program).toMatch(/const showDeloadSuggest = shownOffer !== null;/);
+    expect(program).not.toMatch(/reason=\{lighterOffer\?\.reason\}/);
+  });
+
   /* Owner, 2026-10-05: no row per lift that has held ("Seated Leg Curl has
      held at 47.5 kg for 3 sessions", opening a calorie offer). With twenty
      exercises it could name twenty. The engine still holds and rotates

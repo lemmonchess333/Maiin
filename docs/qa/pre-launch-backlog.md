@@ -172,6 +172,67 @@ Needs a TestFlight build from this change onwards.
       width; and Start free trial, its price line and Not now are on
       screen without scrolling on each phone.
 
+## Screens that hold still while they load (DESIGN_GUIDE §10a, 7 December 2026)
+
+What arrives late no longer moves what is already drawn on Home, Train,
+Progress and Social. It was measured in a desktop browser at phone size
+on a slow connection (`docs/agents/layout-shift-rig.md`). A phone has the
+launch animation over the first Home, its own text sizes, the keyboard
+and its own copy of the data, none of which the rig has. Needs a
+TestFlight build from this change onwards. Do these on mobile data,
+somewhere the signal is weak if you can: on Wi-Fi the reads land before
+the eye can see them.
+
+- [ ] **Back to Home.** On a session day and on a rest day: open the
+      app, go to Food and back to Home, then Train and back. Passing:
+      the food card, Water and Weight are where they were each time, and
+      nothing under the session card moves as it appears.
+- [ ] **The day's first open.** Force-quit, then open the app on a
+      session day and on a rest day. Passing: when the launch animation
+      lifts, Home is in place. If the food card moves once, note how far.
+- [ ] **Home at a larger text size.** Text size two steps up, then the
+      first check again. Passing: the macro tiles' placeholders are the
+      height of the tiles that replace them, and "Food logged" in the
+      week card does not add a line when it fills in.
+- [ ] **Progress.** Open Progress, then Running and Food from it.
+      Passing: the range card and its pills stay where they first
+      appear, the Performance card's placeholder is replaced without the
+      page under it moving, and the food-days card is there from the
+      start with its two target rows filling in. On an account with no
+      target saved for its food days, the second open holds no rows.
+- [ ] **Progress on a new account.** Finish setup on a new account and
+      open Progress before saving anything. Passing: the first-week
+      picture is what loads; the page does not show a full page's
+      placeholder first.
+- [ ] **Saved sessions.** Open Progress → All sessions on a good
+      connection, then in aeroplane mode. Passing: online, no notice
+      flashes above the list; offline, "Showing available sessions on
+      this device" is there and stays.
+- [ ] **Train.** Open Train on Lift, switch to Run and back, then open
+      Your plan. Passing: Start workout is on the plan's card from the
+      start (dimmed for a moment), the week's rows do not move as saved
+      sessions arrive, and on the Run tab "Edit run plan" stays put.
+- [ ] **A lighter week offered.** In a week when Train offers a lighter
+      week, open Train twice. Passing: the second time the offer is
+      there as the page appears, and the exercise list does not slide
+      down under it.
+- [ ] **Social.** Open Social, go to Feed and back to Together.
+      Passing: the league card, the week's challenge and the list under
+      them do not move as they fill in, the first time or on the way
+      back. Following one or two people, open Feed a second time:
+      "You follow 2 people" is in place before the posts, and they do
+      not move down under it.
+- [ ] **A Space and a profile.** Open a Space you are in, then your own
+      profile. Passing: the Space's name stays where it first appears
+      while its week fills in, "From members" and what is under it
+      arrive together, and the profile's week card is one height whether
+      it shows figures, "Nothing yet." or is still loading.
+- [ ] **A wrong password twice.** Sign out, type a wrong password and
+      tap Sign in, then tap Sign in again. Passing: the message stays in
+      place and dims while the second try is checked, and no field or
+      button moves on the second try. (The first message still moves the
+      form down once: its place is the owner's call.)
+
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
 Auto-pause stops the run's clock on a GPS point, which the background
@@ -8262,7 +8323,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
