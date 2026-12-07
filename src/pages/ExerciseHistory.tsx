@@ -12,6 +12,7 @@ import {
   Dumbbell,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import Collapse from "@/components/ui/Collapse";
 import { IconButton } from "@/components/ui/IconButton";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
@@ -611,8 +612,9 @@ export default function ExerciseHistory() {
                 variant="ghost"
                 fullWidth
                 aria-expanded={showLoads}
+                aria-controls="exercise-training-loads"
                 onClick={() => {
-                  haptic("light");
+                  haptic("select");
                   setShowLoads((open) => !open);
                 }}
                 className="justify-between rounded-none px-4 py-3 text-sm font-semibold text-foreground"
@@ -625,32 +627,34 @@ export default function ExerciseHistory() {
               >
                 Training loads (%1RM)
               </Button>
-              {showLoads && (
-                <div className="border-t border-border/30 px-4 py-3">
-                  <div className="grid grid-cols-4 gap-2 @max-[15em]:grid-cols-2">
-                    {[95, 90, 85, 80, 75, 70, 65, 60].map((pct) => (
-                      <div
-                        key={pct}
-                        className="rounded-lg bg-muted/50 px-2 py-2 text-center"
-                      >
-                        <p className="text-micro font-semibold font-mono tabular-nums text-muted-foreground">
-                          {pct}%
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold font-mono tabular-nums text-foreground">
-                          {kitLoadIn(
-                            (headerStats.best1RM * pct) / 100,
-                            liftUnit,
-                            exercise?.id
-                          )}{" "}
-                          <span className="text-micro font-normal text-muted-foreground">
-                            {unitLabel}
-                          </span>
-                        </p>
-                      </div>
-                    ))}
-                  </div>
+              <Collapse
+                open={showLoads}
+                id="exercise-training-loads"
+                className="border-t border-border/40 px-4 py-3"
+              >
+                <div className="grid grid-cols-4 gap-2 @max-[15em]:grid-cols-2">
+                  {[95, 90, 85, 80, 75, 70, 65, 60].map((pct) => (
+                    <div
+                      key={pct}
+                      className="rounded-lg bg-muted/50 px-2 py-2 text-center"
+                    >
+                      <p className="text-micro font-semibold font-mono tabular-nums text-muted-foreground">
+                        {pct}%
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold font-mono tabular-nums text-foreground">
+                        {kitLoadIn(
+                          (headerStats.best1RM * pct) / 100,
+                          liftUnit,
+                          exercise?.id
+                        )}{" "}
+                        <span className="text-micro font-normal text-muted-foreground">
+                          {unitLabel}
+                        </span>
+                      </p>
+                    </div>
+                  ))}
                 </div>
-              )}
+              </Collapse>
             </div>
           )}
 

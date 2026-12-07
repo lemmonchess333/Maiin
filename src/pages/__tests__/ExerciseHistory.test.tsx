@@ -9,7 +9,15 @@ vi.mock("framer-motion", () => {
     {},
     {
       get: (_t: any, prop: string) => (props: any) => {
-        const { initial: _i, animate: _a, transition: _tr, ...rest } = props;
+        const {
+          initial: _i,
+          animate: _a,
+          exit: _e,
+          transition: _tr,
+          onAnimationStart: _os,
+          onAnimationComplete: _oc,
+          ...rest
+        } = props;
         const Tag = prop === "create" ? "div" : prop;
         return <Tag {...rest} />;
       },
@@ -18,6 +26,8 @@ vi.mock("framer-motion", () => {
   return {
     m: motionProxy,
     motion: motionProxy,
+    AnimatePresence: ({ children }: any) => <>{children}</>,
+    useReducedMotion: () => false,
     LazyMotion: ({ children }: any) => <>{children}</>,
     domAnimation: {},
     domMax: {},

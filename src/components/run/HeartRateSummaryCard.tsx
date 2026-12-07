@@ -1,5 +1,7 @@
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { THEME } from "@/lib/theme";
+import { percentagesSummingTo100 } from "@/utils/formatters";
 import {
   ZONE_COVERAGE_MIN,
   ZONE_NAMES,
@@ -14,6 +16,16 @@ const SOURCE_WORD: Record<HeartRateSourceKind, string> = {
   "apple-watch": "Watch",
   bluetooth: "Sensor",
 };
+
+/** Monochromatic coral ramp across Z1 → Z5 (`THEME.routePace`, §14m):
+ *  lighter on recovery/easy, true coral on steady, deeper on hard efforts. */
+const ZONE_BAR_COLOR: readonly [string, string, string, string, string] = [
+  THEME.routePace.slow,
+  THEME.routePace.slow,
+  THEME.routePace.average,
+  THEME.routePace.fast,
+  THEME.routePace.fast,
+];
 
 function savedDecoupling(value: unknown): AerobicDecouplingSummary | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -106,6 +118,11 @@ export default function HeartRateSummaryCard({
   const coveragePercent = Math.round(summary.coverage * 100);
   const enoughCoverage = summary.coverage >= ZONE_COVERAGE_MIN;
   const zonesAvailable = summary.maxHr > 0;
+  const maxZoneSeconds = Math.max(0, ...summary.zoneSeconds);
+  const zoneShares = percentagesSummingTo100(summary.zoneSeconds);
+  const dominantIndex =
+    maxZoneSeconds > 0 ? summary.zoneSeconds.indexOf(maxZoneSeconds) : -1;
+
   return (
     <Card tone="flat" className="space-y-3">
       <SectionLabel>Heart rate</SectionLabel>
@@ -130,24 +147,61 @@ export default function HeartRateSummaryCard({
         </div>
       </div>
       {enoughCoverage && zonesAvailable ? (
-        <div className="space-y-1 border-t border-border pt-3">
-          <p className="mb-2 text-xs text-muted-foreground">
+        <div className="space-y-2 border-t border-border/40 pt-3">
+          <p className="font-mono text-xs tabular-nums text-muted-foreground">
             Time in zone · {SOURCE_WORD[summary.source]} covered{" "}
             {coveragePercent}% of moving time
           </p>
-          {summary.zoneSeconds.map((seconds, index) => (
-            <div
-              key={index}
-              className="flex items-baseline justify-between gap-3 text-sm"
-            >
-              <span className="text-foreground">
-                Z{index + 1} · {ZONE_NAMES[(index + 1) as 1 | 2 | 3 | 4 | 5]}
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-foreground">
-                {duration(seconds)}
-              </span>
-            </div>
-          ))}
+          <div className="space-y-2 pt-0.5">
+            {summary.zoneSeconds.map((seconds, index) => {
+              const barPct =
+                maxZoneSeconds > 0 ? (seconds / maxZoneSeconds) * 100 : 0;
+              const isDominant = index === dominantIndex;
+              return (
+                <div key={index} className="space-y-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                    <span
+                      className={
+                        isDominant
+                          ? "font-semibold text-foreground"
+                          : "text-foreground"
+                      }
+                    >
+                      Z{index + 1} ·{" "}
+                      {ZONE_NAMES[(index + 1) as 1 | 2 | 3 | 4 | 5]}
+                    </span>
+                    <span className="ml-auto font-mono tabular-nums text-foreground">
+                      <span
+                        className={isDominant ? "font-bold" : "font-semibold"}
+                      >
+                        {duration(seconds)}
+                      </span>
+                      {maxZoneSeconds > 0 && (
+                        <span className="ml-1.5 text-xs text-muted-foreground">
+                          {zoneShares[index]}%
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+                  >
+                    {barPct > 0 && (
+                      <div
+                        data-testid={`hr-zone-bar-${index + 1}`}
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${barPct}%`,
+                          backgroundColor: ZONE_BAR_COLOR[index],
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : enoughCoverage ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -160,7 +214,7 @@ export default function HeartRateSummaryCard({
         </p>
       )}
       {summary.decoupling && (
-        <div className="space-y-1 border-t border-border pt-3">
+        <div className="space-y-1 border-t border-border/40 pt-3">
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="font-medium text-foreground">
               Heart rate drift

@@ -728,4 +728,17 @@ describe("the finish (Circ1 (11), (A))", () => {
     expect(screen.getByText("Bodyweight Squat")).toBeInTheDocument();
     expect(screen.getByText("Push-Ups")).toBeInTheDocument();
   });
+
+  it("draws one progress segment per move in the round and fills completed moves", async () => {
+    await startTenMinute();
+    const strip = screen.getByTestId("circuit-move-segments");
+    expect(strip.children).toHaveLength(5);
+
+    // Advance past Get ready (10s) + Move 1 work (40s) into Rest before Move 2
+    await seconds(10);
+    await seconds(40);
+    const fills = Array.from(strip.querySelectorAll("span > span"));
+    expect(fills[0]).toHaveStyle({ width: "100%" });
+    expect(fills[1]).toHaveStyle({ width: "0%" });
+  });
 });

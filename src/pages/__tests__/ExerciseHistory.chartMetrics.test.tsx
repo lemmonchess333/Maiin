@@ -27,8 +27,15 @@ vi.mock("@/hooks/useWorkouts", () => ({
 vi.mock("@/hooks/useLiftUnit", () => ({ useLiftUnit: () => h.unit }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("framer-motion", () => {
-  const div = ({ children }: { children: ReactNode }) => <div>{children}</div>;
-  return { m: { div }, motion: { div } };
+  const div = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  return {
+    m: { div },
+    motion: { div },
+    AnimatePresence: ({ children }: { children?: ReactNode }) => (
+      <>{children}</>
+    ),
+    useReducedMotion: () => false,
+  };
 });
 vi.mock("@/components/analytics/ExerciseProgressChart", () => ({
   default: (props: unknown) => (

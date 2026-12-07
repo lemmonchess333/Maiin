@@ -46,13 +46,13 @@ export default function BestEffortsCard({
       <SectionHeading id={headingId} size="compact">
         Best efforts
       </SectionHeading>
-      <dl>
+      <dl className="divide-y divide-border/40">
         {efforts.map((effort) => {
           const placing = placings.find((p) => p.meters === effort.distance);
           return (
             <div
               key={effort.label}
-              className="flex items-center justify-between gap-3 py-1.5"
+              className="flex items-center justify-between gap-3 py-2 first:pt-0.5 last:pb-0"
             >
               <dt className="flex items-center gap-2 text-sm font-semibold text-running-strong">
                 {placing && <PlaceDisc place={placing.place} decorative />}

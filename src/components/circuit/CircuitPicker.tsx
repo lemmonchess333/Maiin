@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, X } from "lucide-react";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { Button } from "@/components/ui/Button";
+import Collapse from "@/components/ui/Collapse";
 import { IconButton } from "@/components/ui/IconButton";
 import {
   CIRCUIT_SIDED_LINE,
@@ -124,9 +125,10 @@ export default function CircuitPicker({
                     size="sm"
                     fullWidth
                     aria-expanded={expanded}
+                    aria-controls={`circuit-moves-${circuit.id}`}
                     aria-label={`${moveLabel} in ${circuit.name}`}
                     onClick={() => {
-                      haptic("light");
+                      haptic("select");
                       setOpenId((cur) =>
                         cur === circuit.id ? null : circuit.id
                       );
@@ -144,7 +146,10 @@ export default function CircuitPicker({
                   >
                     {moveLabel}
                   </Button>
-                  {expanded && (
+                  <Collapse
+                    open={expanded}
+                    id={`circuit-moves-${circuit.id}`}
+                  >
                     <ol className="divide-y divide-border/30 border-t border-border/30 px-[12px] pb-1">
                       {circuit.moves.map((move, index) => (
                         <li
@@ -172,7 +177,7 @@ export default function CircuitPicker({
                         </li>
                       ))}
                     </ol>
-                  )}
+                  </Collapse>
                 </div>
               </li>
             );
