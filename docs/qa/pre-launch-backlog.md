@@ -198,7 +198,8 @@ the eye can see them.
       Passing: the range card and its pills stay where they first
       appear, the Performance card's placeholder is replaced without the
       page under it moving, and the food-days card is there from the
-      start with its two target rows filling in.
+      start with its two target rows filling in. On an account with no
+      target saved for its food days, the second open holds no rows.
 - [ ] **Progress on a new account.** Finish setup on a new account and
       open Progress before saving anything. Passing: the first-week
       picture is what loads; the page does not show a full page's
@@ -218,7 +219,9 @@ the eye can see them.
 - [ ] **Social.** Open Social, go to Feed and back to Together.
       Passing: the league card, the week's challenge and the list under
       them do not move as they fill in, the first time or on the way
-      back.
+      back. Following one or two people, open Feed a second time:
+      "You follow 2 people" is in place before the posts, and they do
+      not move down under it.
 - [ ] **A Space and a profile.** Open a Space you are in, then your own
       profile. Passing: the Space's name stays where it first appears
       while its week fills in, "From members" and what is under it
@@ -8320,7 +8323,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

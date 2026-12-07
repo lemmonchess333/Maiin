@@ -22,7 +22,7 @@ import PulseLine from "@/components/social/PulseLine";
 import { useSuggestedPeople } from "@/hooks/useSuggestedPeople";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import TrajectoryCard from "@/components/social/TrajectoryCard";
-import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
+import { ActivityCardSkeleton, Held } from "@/components/LoadingSkeleton";
 import { Users, Globe } from "lucide-react";
 import { Spinner } from "@/components/ui/Spinner";
 import SegmentedControl from "@/components/ui/SegmentedControl";
@@ -30,7 +30,10 @@ import {
   getPersonalTrajectory,
   type PersonalTrajectory,
 } from "@/lib/personalTrajectory";
-import { shouldRenderFollowingList } from "@/lib/socialGates";
+import {
+  shouldRenderFollowingList,
+  shouldShowFollowingFeed,
+} from "@/lib/socialGates";
 import { EmptyState as HexEmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
@@ -63,6 +66,9 @@ export interface FeedViewProps {
   /** URL-writing callback — stays in the shell since it owns searchParams. */
   selectFeedSubTab: (next: FeedSubTab) => void;
   followingCount: number | null;
+  /** The count this phone last read for the account, or null: only for
+   *  the shape of what is held while the source is pending. */
+  expectedFollowingCount?: number | null;
   /** Who the person follows could not be read; `retryFollowingCount`
    *  reads it again. */
   followingCountFailed?: boolean;
@@ -89,6 +95,7 @@ export default function FeedView({
   sourcePending = false,
   selectFeedSubTab,
   followingCount,
+  expectedFollowingCount = null,
   followingCountFailed = false,
   retryFollowingCount,
   followingFeedUnlocked,
@@ -413,6 +420,22 @@ export default function FeedView({
     return () => observer.disconnect();
   }, [feedHasMore, feedLoading]);
 
+  /* The line above the feed follows from how many people the person
+     follows, which is read after the page is drawn: landing then, it
+     pushed the feed's placeholder down. So while the source is pending
+     the line the phone's last count would bring is drawn unseen, in its
+     own markup, and the listener's answer fills it in where it is. The
+     last count only holds a place: nothing is said from it, and with
+     none kept (a first visit) nothing is held. */
+  const headHeld = shown === null;
+  const headCount = headHeld ? expectedFollowingCount : followingCount;
+  const headThin =
+    shown !== "communities" &&
+    headCount !== null &&
+    headCount > 0 &&
+    !(headHeld ? shouldShowFollowingFeed(headCount) : followingFeedUnlocked);
+  const headExplainer = (headHeld || shown === "explore") && headCount === 0;
+
   return (
     <>
       {active && (
@@ -469,18 +492,17 @@ export default function FeedView({
                 is quiet right now", Soc5) would contradict it. */}
             {!exploreQuiet && <PulseLine />}
 
-            {/* A thin follow graph gets one line and a route to People. */}
-            {shown !== null &&
-              shown !== "communities" &&
-              followingCount !== null &&
-              followingCount > 0 &&
-              !followingFeedUnlocked && (
-                <p className="mt-1 text-small text-muted-foreground">
+            {/* A thin follow graph gets one line and a route to People.
+                While the source is pending, the line the last count
+                would bring holds its place unseen (`headHeld`). */}
+            {headThin && headCount !== null && (
+              <p className="mt-1 text-small text-muted-foreground">
+                <Held on={headHeld}>
                   You follow{" "}
                   <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {followingCount}
+                    {headCount}
                   </span>{" "}
-                  {followingCount === 1 ? "person" : "people"}
+                  {headCount === 1 ? "person" : "people"}
                   <span aria-hidden="true"> · </span>
                   <button
                     type="button"
@@ -489,15 +511,18 @@ export default function FeedView({
                   >
                     Find people
                   </button>
-                </p>
-              )}
+                </Held>
+              </p>
+            )}
 
             {/* Someone following nobody lands on Explore. One line says
                 what it is and how Following fills; the posts follow. */}
-            {shown === "explore" && followingCount === 0 && (
+            {headExplainer && (
               <p className="mb-3 text-small text-muted-foreground">
-                Sessions shared publicly. Follow someone to see theirs under
-                Following.
+                <Held on={headHeld}>
+                  Sessions shared publicly. Follow someone to see theirs under
+                  Following.
+                </Held>
               </p>
             )}
 

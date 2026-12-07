@@ -46,6 +46,7 @@ export default function Social() {
   const uid = useUid();
   const {
     count: followingCount,
+    kept: keptFollowingCount,
     failed: followingCountFailed,
     refresh: refreshFollowing,
   } = useFollowingCount();
@@ -340,6 +341,7 @@ export default function Social() {
         sourcePending={feedSourcePending}
         selectFeedSubTab={selectFeedSubTab}
         followingCount={followingCount}
+        expectedFollowingCount={keptFollowingCount}
         followingCountFailed={followingCountFailed}
         retryFollowingCount={refreshFollowing}
         followingFeedUnlocked={followingFeedUnlocked}

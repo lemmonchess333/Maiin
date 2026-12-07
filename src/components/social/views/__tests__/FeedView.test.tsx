@@ -258,7 +258,14 @@ function setup(overrides: FeedViewProps = {}) {
   const view = render(element());
   /** Re-render with the same props plus `more`. */
   const rerender = (more: FeedViewProps) => view.rerender(element(more));
-  return { selectFeedSubTab, openTogether, rerender, refreshRef };
+  return {
+    selectFeedSubTab,
+    openTogether,
+    rerender,
+    refreshRef,
+    container: view.container,
+    unmount: view.unmount,
+  };
 }
 
 describe("FeedView — a source keeps what it read", () => {
@@ -365,6 +372,64 @@ describe("FeedView — before the visit's source is chosen", () => {
       followingFeedUnlocked: false,
       ...more,
     });
+
+  /* The line above the feed comes with the follow count. With the count
+     the phone last read, its place is held while the source is pending,
+     so it does not push the placeholder down when it lands. */
+  describe("the line above the feed, held from the last count", () => {
+    it("holds the thin-graph line's place, unseen and not a control", () => {
+      const { container } = pending({ expectedFollowingCount: 2 });
+      const held = container.querySelector('p [aria-hidden="true"] .invisible');
+      expect(held).toHaveTextContent("You follow 2 people");
+      // Its button is in the unseen copy: not offered to anyone.
+      expect(screen.queryByRole("button", { name: "Find people" })).toBeNull();
+    });
+
+    it("draws the line itself in the same paragraph once the count is read", () => {
+      const { container, rerender } = pending({ expectedFollowingCount: 2 });
+      const heldClasses = container.querySelector("p.mt-1")!.className;
+      rerender({
+        sourcePending: false,
+        feedSubTab: "following",
+        followingCount: 2,
+        expectedFollowingCount: 2,
+        followingFeedUnlocked: false,
+      });
+      expect(
+        screen.getByRole("button", { name: "Find people" })
+      ).toBeInTheDocument();
+      expect(container.querySelector("p.mt-1")!.className).toBe(heldClasses);
+      expect(container.querySelector("p.mt-1 .invisible")).toBeNull();
+    });
+
+    it("holds Explore's line for someone who followed nobody", () => {
+      const { container } = pending({ expectedFollowingCount: 0 });
+      expect(
+        container.querySelector('p.mb-3 [aria-hidden="true"] .invisible')
+      ).toHaveTextContent("Sessions shared publicly.");
+    });
+
+    it("holds nothing with no count kept, or one past the thin graph", () => {
+      const first = pending({ expectedFollowingCount: null });
+      expect(first.container.querySelector("p .invisible")).toBeNull();
+      first.unmount();
+      const { container } = pending({ expectedFollowingCount: 3 });
+      expect(container.querySelector("p .invisible")).toBeNull();
+    });
+
+    it("says nothing from the kept count once the source is chosen", () => {
+      // Kept says 2, the listener says nobody: Explore's own line shows.
+      setup({
+        sourcePending: false,
+        feedSubTab: "explore",
+        followingCount: 0,
+        expectedFollowingCount: 2,
+        followingFeedUnlocked: false,
+      });
+      expect(screen.queryByText(/You follow/)).toBeNull();
+      expect(screen.getByText(/Sessions shared publicly/)).toBeInTheDocument();
+    });
+  });
 
   it("holds the feed's placeholder, even over posts a source has kept", () => {
     feedFlags = { loaded: true };

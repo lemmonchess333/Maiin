@@ -949,7 +949,10 @@ ways that fits:
   its week), or takes no height of its own: on the line it belongs to,
   or over the content. A section drawn under such a block waits for
   that block's read. Opening the block with an animated height is the
-  same jump, slower.
+  same jump, slower. What the phone remembers picks a placeholder's
+  shape and nothing else: the words shown and the content opened wait
+  for the read (the Feed holds "You follow 2 people" unseen from the
+  last count, and picks its source only from the live one).
 - **A message that answers a tap** (a sign-in error) stays until the
   next answer replaces it, dimmed while the next try is out. Clearing
   it as the try begins closes its box and the answer opens it again.

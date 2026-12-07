@@ -30,6 +30,10 @@ import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
 import { useAuth, useUid } from "@/lib/auth";
 import { noCountedSessionYet } from "@/lib/noCountedSession";
+import {
+  foodDayTargetRowsExpected,
+  keepFoodDayTargetRows,
+} from "@/lib/foodDayTargetsMemory";
 import { useSubscription } from "@/lib/subscription";
 import { track } from "@/lib/paywallAnalytics";
 import {
@@ -1175,6 +1179,21 @@ export default function History() {
       }),
     [rangeMeals, dayTargets, range]
   );
+  /* The two target rows hold their places while the targets are read,
+     unless this phone saw the last read of this range find no day to
+     judge: then the rows will not come, and a held place would close
+     again (`foodDayTargetsMemory`). */
+  const targetRowsExpected = foodDayTargetRowsExpected(uid, timeRange);
+  const foodDaysRead =
+    !rangeMealsLoading &&
+    !dayTargetsLoading &&
+    foodDays.averageProtein !== null;
+  const foodDaysJudged =
+    foodDays.calories.judged > 0 || foodDays.protein.judged > 0;
+  useEffect(() => {
+    if (uid && foodDaysRead)
+      keepFoodDayTargetRows(uid, timeRange, foodDaysJudged);
+  }, [uid, timeRange, foodDaysRead, foodDaysJudged]);
   const latestTrendKg =
     bodyweight.points.length > 0
       ? bodyweight.points[bodyweight.points.length - 1].trend
@@ -2159,7 +2178,7 @@ export default function History() {
                       <FoodDaysCard
                         reading={foodDays}
                         proteinPerKg={proteinPerKg}
-                        targetsPending={dayTargetsLoading}
+                        targetsPending={dayTargetsLoading && targetRowsExpected}
                       />
                     </SectionErrorBoundary>
 
