@@ -27,24 +27,32 @@ describe("IsometricHoldTimer", () => {
     cleanup();
   });
 
-  it("counts hold duration from wall clock, cues once at target, and applies elapsed seconds", () => {
+  it("counts hold duration from wall clock, ticks 3-2-1 into restOver at target, and applies elapsed seconds", () => {
     const onApply = vi.fn();
     render(<IsometricHoldTimer targetSeconds={10} onApplySeconds={onApply} />);
 
     expect(screen.getByTestId("hold-timer-readout")).toHaveTextContent("0s");
+    const startBtn = screen.getByRole("button", { name: "Start hold" });
+    // Secondary control so WorkoutSession's bottom Log set remains the one filled button (§14x).
+    expect(startBtn.className).not.toContain("bg-foreground");
 
-    fireEvent.click(screen.getByRole("button", { name: "Start hold" }));
+    fireEvent.click(startBtn);
     act(() => {
       vi.advanceTimersByTime(6_000);
     });
     expect(screen.getByTestId("hold-timer-readout")).toHaveTextContent("6s");
-    expect(hapticMock).not.toHaveBeenCalledWith("medium");
+    expect(hapticMock).not.toHaveBeenCalledWith("tick");
+    expect(hapticMock).not.toHaveBeenCalledWith("restOver");
 
     act(() => {
       vi.advanceTimersByTime(5_000);
     });
     expect(screen.getByTestId("hold-timer-readout")).toHaveTextContent("11s");
-    expect(hapticMock).toHaveBeenCalledWith("medium");
+    expect(screen.getByText("Target reached")).toBeInTheDocument();
+    expect(
+      hapticMock.mock.calls.filter(([name]) => name === "tick")
+    ).toHaveLength(3);
+    expect(hapticMock).toHaveBeenCalledWith("restOver");
 
     fireEvent.click(screen.getByRole("button", { name: "Use 11s" }));
     expect(onApply).toHaveBeenCalledWith(11);

@@ -292,9 +292,9 @@ const EXPECTED_INLINE_USES = {
   // `text-nutrition-strong` (the food orange was 2.35:1 on the light
   // field), and the pencil is no longer tinted while the field is
   // focused, since it gives its place to the text then.
-  // DS10 holds it at 9: Pro's adaptive-calorie row is food, so its icon
-  // is the food orange, and Progress's protein trend is protein's colour.
-  "THEME.semantic.nutrition": 9,
+  // DS10 held it at 9; 9 → 6 as ProModal retired its three tinted icon
+  // boxes for TrialOffer's §14w ScanTile-beside-checks layout.
+  "THEME.semantic.nutrition": 6,
 } as const;
 
 type InlineToken = keyof typeof EXPECTED_INLINE_USES;

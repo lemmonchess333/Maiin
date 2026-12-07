@@ -235,6 +235,15 @@ describe("ProModal — initialPlan", () => {
 });
 
 describe("ProModal — feature-specific hero", () => {
+  it("the default modal shows the ScanTile meal photo beside the feature list (§14w)", () => {
+    renderModal({ onClose: vi.fn() });
+    const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
+    expect(frame).toHaveAttribute("data-scan-tile");
+    expect(
+      screen.getByRole("list", { name: "Pro features" })
+    ).toBeInTheDocument();
+  });
+
   it("the AI-food gate shows the product, not a blurred stand-in", () => {
     renderModal({ onClose: vi.fn(), featureKey: "ai_food_logging" });
     const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });

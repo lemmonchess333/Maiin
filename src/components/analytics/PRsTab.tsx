@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
-import { buttonClasses } from "@/components/ui/buttonClasses";
+import EmptyState from "@/components/ui/EmptyState";
 import { Link } from "react-router-dom";
-import { Trophy, ChevronRight, Footprints, Search } from "lucide-react";
+import { Trophy, ChevronRight, Search } from "lucide-react";
 import { THEME } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { findCatalogueExercise } from "@/lib/exercises";
 import { estimate1RMRange, formatOneRepMaxRange } from "@/lib/analytics";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -266,7 +266,7 @@ function LiftPRList({
 
   return (
     <div className="rounded-2xl bg-card overflow-hidden surface-flat">
-      <div className="px-4 pt-4 pb-3 flex flex-wrap items-center gap-2 border-b border-border/30">
+      <div className="px-4 pt-4 pb-3 flex flex-wrap items-center gap-2 border-b border-border/40">
         <Trophy size={16} className="text-achievement shrink-0" />
         <h3 className="text-base font-bold text-foreground flex-1 min-w-0">
           {title}
@@ -274,7 +274,7 @@ function LiftPRList({
         <span className="text-xs text-muted-foreground">{subtitle}</span>
       </div>
       {showFilterControls && (
-        <div className="px-4 py-3 space-y-2 border-b border-border/20">
+        <div className="px-4 py-3 space-y-2 border-b border-border/40">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -291,26 +291,33 @@ function LiftPRList({
           </div>
           {availableBuckets.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {availableBuckets.map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  size="sm"
-                  variant={bucket === option ? "neutral" : "secondary"}
-                  aria-pressed={bucket === option}
-                  className="px-3 text-xs"
-                  onClick={() => setBucket(option)}
-                >
-                  {option}
-                </Button>
-              ))}
+              {availableBuckets.map((option) => {
+                const selected = bucket === option;
+                return (
+                  <Button
+                    key={option}
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    aria-pressed={selected}
+                    className={cn(
+                      "px-3 text-xs",
+                      selected &&
+                        "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
+                    )}
+                    onClick={() => setBucket(option)}
+                  >
+                    {option}
+                  </Button>
+                );
+              })}
             </div>
           )}
         </div>
       )}
       {filtered.length > 0 ? (
         <>
-          <div className="divide-y divide-border/20">
+          <div className="divide-y divide-border/40">
             {visible.map((pr) => (
               <LiftPRRow key={pr.name} pr={pr} />
             ))}
@@ -321,7 +328,7 @@ function LiftPRList({
               variant="ghost"
               fullWidth
               onClick={() => setExpanded(true)}
-              className="rounded-none border-t border-border/20 text-xs font-medium text-foreground"
+              className="rounded-none border-t border-border/40 text-xs font-medium text-foreground"
             >
               Show all ({filtered.length})
             </Button>
@@ -334,7 +341,7 @@ function LiftPRList({
                 variant="ghost"
                 fullWidth
                 onClick={() => setExpanded(false)}
-                className="rounded-none border-t border-border/20 text-xs font-medium text-muted-foreground"
+                className="rounded-none border-t border-border/40 text-xs font-medium text-muted-foreground"
               >
                 Show fewer
               </Button>
@@ -375,38 +382,17 @@ export default function PRsTab({
 
   if (hasNoPRs) {
     return (
-      <section aria-label="Bests" className="space-y-3 mt-4">
-        <div className="p-4 rounded-2xl bg-card text-center space-y-3 surface-flat">
-          <div
-            className="size-12 rounded-xl flex items-center justify-center mx-auto"
-            style={{ background: THEME.chrome.tint }}
-          >
-            <Trophy size={24} style={{ color: THEME.chrome.text }} />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">
-              Your bests appear here
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Log your first run or workout to set your first bests.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 justify-center pt-1">
-            <Link
-              to="/run"
-              className={buttonClasses({ variant: "sport", size: "md" })}
-            >
-              <Footprints className="size-4 shrink-0" aria-hidden="true" />
-              Start run
-            </Link>
-            <Link
-              to="/program"
-              className={buttonClasses({ variant: "primary", size: "md" })}
-            >
-              Start lift
-            </Link>
-          </div>
-        </div>
+      <section aria-label="Bests" className="mt-4">
+        <EmptyState
+          icon={Trophy}
+          headline="Your bests appear here"
+          sub="Finish your first workout or run and every record you set lands here."
+          action={{
+            label: "Start a workout",
+            href: "/program",
+            variant: "neutral",
+          }}
+        />
       </section>
     );
   }
@@ -415,7 +401,6 @@ export default function PRsTab({
     <section aria-label="Bests" className="space-y-5 mt-4">
       {hasAnyLifetimeRun && (
         <section aria-label="Running bests" className="space-y-3">
-          <SectionLabel className="text-running-strong">Running</SectionLabel>
           <PRCard
             title="Running bests"
             subtitle={
@@ -447,7 +432,6 @@ export default function PRsTab({
 
       {hasAnyLifetimeWorkout && (
         <section aria-label="Lifting bests" className="space-y-3">
-          <SectionLabel className="text-lifting-strong">Lifting</SectionLabel>
           <LiftPRList
             prs={lifetimePRs}
             title="Lifting bests"

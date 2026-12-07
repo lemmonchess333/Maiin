@@ -16,8 +16,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 describe("mid-session screens: the figure watched is the largest", () => {
-  it("the circuit's clock is the full display figure", () => {
-    const src = read("components/circuit/CircuitRunner.tsx");
+  it.each([
+    ["the circuit's clock", "components/circuit/CircuitRunner.tsx"],
+    ["the treadmill run's clock", "components/run/TreadmillMode.tsx"],
+  ])("%s is the full display figure", (_label, file) => {
+    const src = read(file);
     const clock =
       /<p\s+data-mid-session-figure\s+className="([^"]+)"\s+role="timer"/.exec(
         src
@@ -33,11 +36,14 @@ describe("mid-session screens: the figure watched is the largest", () => {
     ).toEqual([]);
   });
 
-  it("the workout's steppers and rest ring are display figures", () => {
+  it("the workout's steppers, rest ring and hold ring are display figures", () => {
     expect(read("components/workout/LoadStepper.tsx")).toMatch(
       /"ds-display-figure ds-display-stepper /
     );
     expect(read("components/workout/RestRing.tsx")).toMatch(
+      /"ds-display-figure ds-display-ring /
+    );
+    expect(read("components/workout/IsometricHoldTimer.tsx")).toMatch(
       /"ds-display-figure ds-display-ring /
     );
   });

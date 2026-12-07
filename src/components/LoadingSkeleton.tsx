@@ -422,8 +422,8 @@ export function CirclesCardSkeleton() {
       data-skeleton="circles-card"
       className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat"
     >
-      <div className="flex items-start gap-3">
-        <Bar className="size-9 shrink-0 rounded-xl" />
+      <div className="flex items-start gap-2.5">
+        <Bar className="mt-0.5 size-4 shrink-0 rounded" />
         <div className="min-w-0 flex-1">
           <LineBar text="text-sm font-semibold" className="w-2/5" />
           <div className="mt-1">
