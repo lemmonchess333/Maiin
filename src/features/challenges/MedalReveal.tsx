@@ -9,9 +9,11 @@ import { useBackDismiss } from "@/lib/backDismiss";
 import { generateShareImage, shareImageFile } from "@/lib/shareCardGenerator";
 import { THEME } from "@/lib/theme";
 import { toast } from "@/lib/toast";
+import InteractiveMedalStage from "@/features/streaks/InteractiveMedalStage";
+import { formatEarnedDate } from "@/features/streaks/medalDate";
 import { SealPrompt, SealStage } from "@/features/streaks/SealCeremony";
-import { TiltMedallion } from "@/features/streaks/TiltMedallion";
 import { useSealBreak } from "@/features/streaks/useSealBreak";
+import { SPORT_ACCENT } from "./challengeSport";
 import MedalArt from "./MedalArt";
 import MedalShareCard from "./MedalShareCard";
 import {
@@ -190,12 +192,37 @@ export default function MedalReveal({
           prizeHeight={MEDAL_H}
           prizeHidden
         >
-          <TiltMedallion enabled={revealed && !reduce}>
-            <MedalArt
-              {...medalFace(medal, liftUnit, distanceUnit)}
-              size={MEDAL_W}
-            />
-          </TiltMedallion>
+          {(() => {
+            const face = medalFace(medal, liftUnit, distanceUnit);
+            const valueLabel = value.unit
+              ? `${value.figure} ${value.unit}`
+              : value.figure;
+            return (
+              <InteractiveMedalStage
+                enabled={revealed && !reduce}
+                preload={seal.taps > 0 && !reduce}
+                width={MEDAL_W}
+                height={MEDAL_H}
+                surface="stage"
+                spec={{
+                  shape: "round",
+                  tier: medal.tier,
+                  title: medal.name,
+                  subtitle: valueLabel,
+                  earnedLabel:
+                    formatEarnedDate(medal.earnedAt) ??
+                    medalEditionDates(medal),
+                  figure: face.figure,
+                  unit: face.unit,
+                  edition: face.edition,
+                  accentColor: SPORT_ACCENT[face.sport],
+                  imageSrc: face.imageSrc,
+                }}
+              >
+                <MedalArt {...face} size={MEDAL_W} />
+              </InteractiveMedalStage>
+            );
+          })()}
         </SealStage>
 
         <div className="relative w-full">

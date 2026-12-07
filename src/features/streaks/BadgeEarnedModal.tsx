@@ -9,8 +9,9 @@ import {
 } from "./badges";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { BadgeHex } from "./BadgeHex";
+import InteractiveMedalStage from "./InteractiveMedalStage";
+import { formatEarnedDate } from "./medalDate";
 import { SealPrompt, SealStage } from "./SealCeremony";
-import { TiltMedallion } from "./TiltMedallion";
 import { useSealBreak } from "./useSealBreak";
 import { Trophy } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -117,7 +118,21 @@ export function BadgeEarnedContent({
 
         {/* Badge stage — sealed → cracked → broken open. */}
         <SealStage seal={seal} prize={`new ${badge.tier} badge`}>
-          <TiltMedallion enabled={revealed && !reduce}>
+          <InteractiveMedalStage
+            enabled={revealed && !reduce}
+            preload={seal.taps > 0 && !reduce}
+            width={120}
+            height={120}
+            surface="surface"
+            spec={{
+              shape: "hex",
+              tier: badge.tier,
+              title: badge.name,
+              subtitle: badgeDescription(badge, liftUnit),
+              earnedLabel: formatEarnedDate(badge.earnedAt) ?? undefined,
+              imageSrc: BADGE_ART[badge.id],
+            }}
+          >
             <BadgeHex
               Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
               tier={badge.tier}
@@ -125,7 +140,7 @@ export function BadgeEarnedContent({
               size={120}
               imageSrc={BADGE_ART[badge.id]}
             />
-          </TiltMedallion>
+          </InteractiveMedalStage>
         </SealStage>
 
         {/* The prompt sits over the words and Done, which are laid out
