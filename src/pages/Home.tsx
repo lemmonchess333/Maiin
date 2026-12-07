@@ -49,6 +49,7 @@ import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import PageShell from "@/components/ui/PageShell";
 import BrandMark from "@/components/ui/BrandMark";
 import { useWaterLog } from "@/hooks/useWaterLog";
@@ -1415,7 +1416,11 @@ export default function Home() {
         aria-label="Today’s training"
         variants={{
           hidden: { opacity: 0, y: 12 },
-          visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.3, ease: EASE_OUT },
+          },
         }}
       >
         {heroPlaceholder ? (
@@ -1499,7 +1504,11 @@ export default function Home() {
           ref={weekStripRef}
           variants={{
             hidden: { opacity: 0, y: 12 },
-            visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+            visible: {
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.3, ease: EASE_OUT },
+            },
           }}
           className="space-y-3"
         >
@@ -1593,7 +1602,11 @@ export default function Home() {
         <m.div
           variants={{
             hidden: { opacity: 0, y: 8 },
-            visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+            visible: {
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.3, ease: EASE_OUT },
+            },
           }}
         >
           <FirstWeekCard
@@ -1629,7 +1642,11 @@ export default function Home() {
       <m.div
         variants={{
           hidden: { opacity: 0, y: 12 },
-          visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.3, ease: EASE_OUT },
+          },
         }}
       >
         <TrackSectionView section="today_energy">
@@ -1656,7 +1673,11 @@ export default function Home() {
       <m.div
         variants={{
           hidden: { opacity: 0, y: 12 },
-          visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.3, ease: EASE_OUT },
+          },
         }}
         className="grid grid-cols-2 gap-2 items-stretch"
       >

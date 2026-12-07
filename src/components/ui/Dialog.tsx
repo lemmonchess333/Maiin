@@ -40,6 +40,7 @@
 import { useEffect, useEffectEvent, useId } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -177,7 +178,7 @@ export function Dialog({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            transition={{ duration: 0.15, ease: EASE_OUT }}
           />
           <m.div
             ref={ref}
@@ -196,7 +197,7 @@ export function Dialog({
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15 }}
+            transition={{ duration: 0.15, ease: EASE_OUT }}
           >
             {closeButton ? (
               <button

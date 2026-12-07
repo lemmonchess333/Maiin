@@ -46,7 +46,7 @@
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
 import { SPRING_SNAP } from "@/lib/motion";
-import { useId, useRef } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -119,8 +119,18 @@ function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const slim = size === "sm" && emphasis === "track" && layout === "fill";
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const thumbId = useId();
   const reducedMotion = useReducedMotion();
+  /* Where the pill was, from the option it now fills, measured as the
+     tap lands: the new option's pill starts there and slides home. A
+     transform, so it runs on the features every screen loads (a shared
+     `layoutId` needs framer's layout features, which most screens never
+     load, so the pill jumped). `to` keeps a slide from playing for a
+     value changed from outside. */
+  const [slide, setSlide] = useState<{
+    to: T;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const isOptionEnabled = (i: number) => !disabled && !options[i]?.disabled;
   const enabled = options.map((_, i) => i).filter(isOptionEnabled);
@@ -138,6 +148,19 @@ function SegmentedControl<T extends string | number>({
       // The tick of a value moving, as a native segmented control gives.
       // A caller that also taps in its onChange plays once (haptic.ts).
       haptic("select");
+      const from = btnRefs.current[selectedIndex];
+      const to = btnRefs.current[targetIndex];
+      // Only between parts of one size: a wrapped row's wider part would
+      // need the pill to grow as well as move.
+      setSlide(
+        from && to && Math.abs(from.offsetWidth - to.offsetWidth) <= 1
+          ? {
+              to: opt.value,
+              x: from.offsetLeft - to.offsetLeft,
+              y: from.offsetTop - to.offsetTop,
+            }
+          : null
+      );
       onChange(opt.value);
     } else if (activate) onReselect?.(opt.value);
   }
@@ -184,6 +207,8 @@ function SegmentedControl<T extends string | number>({
     !reducedMotion &&
     emphasis === "track" &&
     layout !== "wrap";
+  const thumbFrom =
+    slide && slide.to === value ? { x: slide.x, y: slide.y } : false;
 
   return (
     <div
@@ -278,7 +303,8 @@ function SegmentedControl<T extends string | number>({
               >
                 {selected && animateSlide && MotionSpan && (
                   <MotionSpan
-                    layoutId={`seg-thumb-${thumbId}`}
+                    initial={thumbFrom}
+                    animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
@@ -296,7 +322,8 @@ function SegmentedControl<T extends string | number>({
               <>
                 {selected && (
                   <MotionSpan
-                    layoutId={`seg-thumb-${thumbId}`}
+                    initial={thumbFrom}
+                    animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-lg bg-segment-selected"

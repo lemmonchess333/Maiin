@@ -7,6 +7,7 @@ import {
   type SetType,
 } from "@/features/program/setLabels";
 import { haptic } from "@/lib/haptic";
+import { EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 
@@ -168,9 +169,10 @@ export default function SetChips<T extends ChipSet>({
   );
 }
 
-/** The overshoot the check lands with, and the ease its stroke is drawn on. */
-const POP = [0.34, 1.56, 0.64, 1] as const;
-const DRAW = [0.23, 1, 0.32, 1] as const;
+/* The check lands with the reward overshoot, and its stroke draws on the
+   arriving curve (`@/lib/motion`). */
+const POP = EASE_OVERSHOOT;
+const DRAW = EASE_OUT;
 
 /**
  * A done chip's check, or its trophy for a new best. A set logged while

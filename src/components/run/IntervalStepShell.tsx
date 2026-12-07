@@ -150,7 +150,9 @@ export default function IntervalStepShell({
               className={
                 reduce
                   ? "h-full w-full"
-                  : "h-full w-full transition-transform duration-1000"
+                  : /* Linear, as the clock is: on the house ease-out each
+                       one-second tick jumped most of its way, then stalled. */
+                    "h-full w-full transition-transform duration-1000 ease-linear"
               }
               style={{
                 background: TYPE_COLOR[s.type],
@@ -185,45 +187,45 @@ export default function IntervalStepShell({
           <p
             className={`${manualDistance && isDistanceBased ? "text-lg" : "text-2xl"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
-            {isDistanceBased ? (
-              (() => {
-                if (manualDistance) {
+            {isDistanceBased
+              ? (() => {
+                  if (manualDistance) {
+                    return (
+                      <>
+                        {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                        <span className="font-sans text-sm font-medium">
+                          {`${distanceUnitLabel(unit)} target`}
+                        </span>
+                      </>
+                    );
+                  }
+                  const remainingMeters = Math.max(
+                    0,
+                    Math.round(targetValue - state.phaseDistanceCovered)
+                  );
+                  const useLargeUnit =
+                    unit === "mi"
+                      ? remainingMeters >= 400
+                      : remainingMeters >= 1000;
+                  const valueText = useLargeUnit
+                    ? distanceIn(remainingMeters, unit).toFixed(2)
+                    : String(
+                        Math.round(shortDistanceIn(remainingMeters, unit))
+                      );
+                  const unitText = useLargeUnit
+                    ? distanceUnitLabel(unit)
+                    : shortDistanceUnitLabel(unit);
                   return (
                     <>
-                      {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                      {valueText}{" "}
+                      {/* The unit is a word beside the figure: the text face. */}
                       <span className="font-sans text-sm font-medium">
-                        {`${distanceUnitLabel(unit)} target`}
+                        {unitText}
                       </span>
                     </>
                   );
-                }
-                const remainingMeters = Math.max(
-                  0,
-                  Math.round(targetValue - state.phaseDistanceCovered)
-                );
-                const useLargeUnit =
-                  unit === "mi"
-                    ? remainingMeters >= 400
-                    : remainingMeters >= 1000;
-                const valueText = useLargeUnit
-                  ? distanceIn(remainingMeters, unit).toFixed(2)
-                  : String(Math.round(shortDistanceIn(remainingMeters, unit)));
-                const unitText = useLargeUnit
-                  ? distanceUnitLabel(unit)
-                  : shortDistanceUnitLabel(unit);
-                return (
-                  <>
-                    {valueText}{" "}
-                    {/* The unit is a word beside the figure: the text face. */}
-                    <span className="font-sans text-sm font-medium">
-                      {unitText}
-                    </span>
-                  </>
-                );
-              })()
-            ) : (
-              countdownLabel(targetValue - state.phaseElapsed)
-            )}
+                })()
+              : countdownLabel(targetValue - state.phaseElapsed)}
           </p>
         </div>
 

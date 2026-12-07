@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -130,7 +131,7 @@ export default function MedalReveal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground"
       data-testid="medal-reveal"
       // Until it breaks, a tap anywhere is a tap on the seal, as on the
@@ -209,7 +210,11 @@ export default function MedalReveal({
               className="w-full min-w-0 space-y-1"
               initial={{ opacity: 0 }}
               animate={{ opacity: revealed ? 1 : 0 }}
-              transition={{ delay: reduce ? 0 : 0.45, duration: 0.3 }}
+              transition={{
+                delay: reduce ? 0 : 0.45,
+                duration: 0.3,
+                ease: EASE_OUT,
+              }}
             >
               <h2
                 ref={titleRef}

@@ -28,6 +28,7 @@ import {
   CloudLightning,
 } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
@@ -593,7 +594,7 @@ export default function RunSetupModal({
                         key={config.activityType}
                         initial={motionSafe({ opacity: 0 })}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: 0.2, ease: EASE_OUT }}
                         className="text-xs text-muted-foreground"
                       >
                         {tip}

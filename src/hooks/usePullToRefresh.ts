@@ -125,6 +125,8 @@ export function usePullToRefresh({
   const containerRef = useRef<HTMLDivElement>(null);
   const pull = useMotionValue(0);
   const armed = useRef(false);
+  /** The touch began with the page at its top. */
+  const startedAtTop = useRef(true);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   useEffect(() => {
@@ -175,6 +177,7 @@ export function usePullToRefresh({
   const handleTouchStart = useCallback(
     (e: ReactTouchEvent) => {
       pullStartY.current = e.touches[0].clientY;
+      startedAtTop.current = window.scrollY <= 0;
       isSwiping.current = false;
       armed.current = false;
       /* Exclusion guard: if the touchstart originated inside an
@@ -195,10 +198,21 @@ export function usePullToRefresh({
     if (!el) return;
     const handler = (e: TouchEvent) => {
       if (suppressed.current) return;
-      const diff = e.touches[0].clientY - pullStartY.current;
+      const y = e.touches[0].clientY;
+      let diff = y - pullStartY.current;
       if (diff > 0 && window.scrollY <= 0) {
+        if (!isSwiping.current && !startedAtTop.current) {
+          /* A touch that scrolled the page up into its top is counted
+             from there: the finger had already come a long way down,
+             and the indicator jumped out ready to refresh. */
+          pullStartY.current = y;
+          startedAtTop.current = true;
+          diff = 0;
+        }
         isSwiping.current = true;
-        e.preventDefault();
+        // Once the browser has begun its own scroll, the move is not
+        // ours to stop (and asking only logs a warning).
+        if (e.cancelable) e.preventDefault();
         if (!refreshingRef.current) pull.set(pullDistance(diff));
         const ready = diff > thresholdRef.current;
         if (ready && !armed.current && !refreshingRef.current) haptic("light");
@@ -213,23 +227,21 @@ export function usePullToRefresh({
     return () => el.removeEventListener("touchmove", handler);
   }, [pull]);
 
-  const handleTouchEnd = useCallback(
-    (e: ReactTouchEvent) => {
-      if (suppressed.current) {
-        suppressed.current = false;
-        return;
-      }
-      const diff = e.changedTouches[0].clientY - pullStartY.current;
-      if (diff > threshold && isSwiping.current && !isRefreshing) {
-        void runRefresh();
-      } else if (isSwiping.current && !isRefreshing) {
-        settlePull(0);
-      }
-      isSwiping.current = false;
-      armed.current = false;
-    },
-    [threshold, isRefreshing, runRefresh, settlePull]
-  );
+  const handleTouchEnd = useCallback(() => {
+    if (suppressed.current) {
+      suppressed.current = false;
+      return;
+    }
+    // Refreshes when the indicator said it would: the haptic tick and
+    // the release read the same `armed`.
+    if (armed.current && isSwiping.current && !isRefreshing) {
+      void runRefresh();
+    } else if (isSwiping.current && !isRefreshing) {
+      settlePull(0);
+    }
+    isSwiping.current = false;
+    armed.current = false;
+  }, [isRefreshing, runRefresh, settlePull]);
 
   const handleTouchCancel = useCallback(() => {
     suppressed.current = false;

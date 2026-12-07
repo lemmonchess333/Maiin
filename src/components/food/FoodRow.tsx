@@ -1,4 +1,4 @@
-import { SPRING_SNAP } from "@/lib/motion";
+import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   animate,
@@ -386,7 +386,10 @@ export default function FoodRow({
            navigated to the adjacent tab ("it just switches pages"). */
       data-swipe-card
       exit={{ height: 0, opacity: 0 }}
-      transition={{ height: { duration: 0.25 }, opacity: { duration: 0.2 } }}
+      transition={{
+        height: { duration: 0.25, ease: EASE_OUT },
+        opacity: { duration: 0.2, ease: EASE_OUT },
+      }}
     >
       {/*
           Single Delete panel revealed from the right. The button spans

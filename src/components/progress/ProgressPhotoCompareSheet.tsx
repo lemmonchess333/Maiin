@@ -74,8 +74,7 @@ export default function ProgressPhotoCompareSheet({
   onClose: () => void;
   /** Null where this device cannot hand an image on. */
   onShare:
-    | ((before: ProgressPhoto, after: ProgressPhoto) => Promise<void>)
-    | null;
+    ((before: ProgressPhoto, after: ProgressPhoto) => Promise<void>) | null;
   weightPoints?: readonly { date: string; trend: number; actual: number }[];
   weightUnit?: BodyWeightUnit;
   hideWeightNumber?: boolean;
@@ -200,7 +199,11 @@ export default function ProgressPhotoCompareSheet({
           </p>
         ) : viewMode === "slider" && leftUrl && rightUrl ? (
           <div className="space-y-2">
+            {/* The split is dragged, not the sheet: without the opt-out a
+                drag that starts a little downward moved both, as the weight
+                dial's would. */}
             <div
+              data-vaul-no-drag
               className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-muted select-none touch-none cursor-ew-resize"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);

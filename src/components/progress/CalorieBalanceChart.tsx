@@ -33,6 +33,7 @@ import {
 } from "@/utils/formatters";
 import { computeDataConfidence, T5_BARS_MIN_COUNT } from "@/lib/dataConfidence";
 import { AnimatePresence, m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import {
@@ -69,7 +70,11 @@ function resolveBalanceWindow(
         .filter((d) => typeof d === "string" && d < today)
         .sort()[0];
       if (!earliest) {
-        return { windowDays: DEFAULT_WINDOW_DAYS, weekly: false, label: "All time" };
+        return {
+          windowDays: DEFAULT_WINDOW_DAYS,
+          weekly: false,
+          label: "All time",
+        };
       }
       const span = Math.max(
         DEFAULT_WINDOW_DAYS,
@@ -119,7 +124,11 @@ export default function CalorieBalanceChart({
       profile?.sex
     ).tdee;
   const today = format(new Date(), "yyyy-MM-dd");
-  const { windowDays, weekly, label: windowLabel } = useMemo(
+  const {
+    windowDays,
+    weekly,
+    label: windowLabel,
+  } = useMemo(
     () => resolveBalanceWindow(timeRange, meals, today),
     [timeRange, meals, today]
   );
@@ -225,7 +234,7 @@ export default function CalorieBalanceChart({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: fade }}
+              transition={{ duration: fade, ease: EASE_OUT }}
             >
               <ResponsiveContainer width="100%" height={176}>
                 <BarChart
@@ -323,7 +332,7 @@ export default function CalorieBalanceChart({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: fade }}
+              transition={{ duration: fade, ease: EASE_OUT }}
             >
               <div className="flex-1 rounded-xl bg-muted" aria-hidden="true" />
               {/* Pin 6: one muted line, at most 30 characters. Pin 7:

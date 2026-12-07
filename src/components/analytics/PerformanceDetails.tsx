@@ -93,6 +93,7 @@ function ScoreCard({
           color={hue}
           cut
           scaleWithText
+          drawIn={false}
         >
           <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
             <span className="sr-only">Your score </span>

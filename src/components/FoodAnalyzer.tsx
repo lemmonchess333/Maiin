@@ -15,6 +15,7 @@ import {
 } from "@/hooks/useFoodFavourites";
 import { RotateCcw, Check, Plus, Minus, Download, X } from "lucide-react";
 import { m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { Drawer } from "vaul";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
@@ -1298,7 +1299,7 @@ export default function FoodAnalyzer({
                           key={`${item.name}-${i}-removed`}
                           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.25 }}
+                          transition={{ duration: 0.25, ease: EASE_OUT }}
                           /* An item row's height, so Restore's tap area
                              reaches past this row by the 4px the item
                              controls reach past theirs: the areas meet
@@ -1329,6 +1330,7 @@ export default function FoodAnalyzer({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{
                           duration: 0.25,
+                          ease: EASE_OUT,
                           delay: Math.min(i, 6) * 0.05,
                         }}
                         className="flex items-center gap-2"

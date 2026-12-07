@@ -479,9 +479,14 @@ describe("MacroColumn — the bar follows the left and logged switch", () => {
         drawIn={false}
       />
     );
+    /* Each layer is the track's width slid left: translateX(-60%)
+       shows 40% of it, and no transform shows all of it. */
     const layers = Array.from(
       container.querySelectorAll<HTMLElement>("[data-macro-bar] > div")
-    ).map((el) => el.style.width);
+    ).map((el) => {
+      const slid = /translateX\((-?[\d.]+)%\)/.exec(el.style.transform);
+      return `${100 + Number(slid?.[1] ?? 0)}%`;
+    });
     cleanup();
     return { fill: layers[0], over: layers[1] ?? null };
   }

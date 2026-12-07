@@ -107,12 +107,19 @@ export default function CircuitRunner({
           className="h-[4px] w-full max-w-[280px] overflow-hidden rounded-full bg-muted"
           aria-hidden="true"
         >
+          {/* Keyed by the step, so a new step starts its own empty bar
+              rather than the last one running back over a second. Slid
+              by a transform at the clock's own steady pace, so the
+              browser moves it without laying the screen out. */}
           <div
+            key={`${step.round}-${step.interval}-${step.kind}`}
             className={cn(
-              "h-full rounded-full transition-[width] duration-1000 ease-linear",
+              "h-full w-full rounded-full transition-transform duration-1000 ease-linear motion-reduce:transition-none",
               work ? "bg-lifting" : "bg-muted-foreground/40"
             )}
-            style={{ width: `${Math.round(Math.min(1, stepDone) * 100)}%` }}
+            style={{
+              transform: `translateX(${Math.round(Math.min(1, stepDone) * 100) - 100}%)`,
+            }}
           />
         </div>
         <ExerciseThumb

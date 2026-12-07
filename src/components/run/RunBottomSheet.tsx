@@ -16,7 +16,7 @@ import {
   HUD_SECONDARY,
 } from "./runHudTypography";
 import { haptic } from "../../lib/haptic";
-import { projectAndSnap } from "../../lib/sheetSnap";
+import { projectAndSnap, rubberBand } from "../../lib/sheetSnap";
 import {
   rollingPaceSeconds,
   totalElevationGain,
@@ -424,6 +424,9 @@ export default function RunBottomSheet({
       return;
     }
     draggingRef.current = true;
+    // Caught mid-settle: the spring stops where the sheet is, so the
+    // finger takes it from there rather than fighting it for the frames.
+    top.stop();
     dragStartY.current = e.clientY;
     dragStartTop.current = top.get();
     lastY.current = e.clientY;
@@ -439,10 +442,16 @@ export default function RunBottomSheet({
     if (!draggingRef.current) return;
     const minTop = snapTops[SNAPS.length - 1];
     const maxTop = snapTops[0];
-    const next = Math.max(
-      minTop,
-      Math.min(maxTop, dragStartTop.current + (e.clientY - dragStartY.current))
-    );
+    const raw = dragStartTop.current + (e.clientY - dragStartY.current);
+    // Past the tallest or the shortest stop the sheet still gives, less
+    // the further it goes, as an iOS sheet does, and springs back on
+    // release.
+    const next =
+      raw < minTop
+        ? minTop - rubberBand(minTop - raw, vh)
+        : raw > maxTop
+          ? maxTop + rubberBand(raw - maxTop, vh)
+          : raw;
     top.set(next);
     const dt = e.timeStamp - lastT.current;
     if (dt > 0) velRef.current = ((e.clientY - lastY.current) / dt) * 1000;

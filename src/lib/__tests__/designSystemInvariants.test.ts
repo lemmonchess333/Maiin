@@ -414,7 +414,11 @@ describe("DS ratchets — surface-level drift", () => {
   // time (1) and the 3-2-1's whole-screen tap (1) are chips and surfaces,
   // which stay bare; the set table's two ticks, the old rest timer's time
   // and one of the screen's own went, so the screen is two up.
-  const RAW_BUTTON_BASELINE = 287;
+  // 287 → 288: the programme editor's option cards (SettingsOptionCard)
+  // were framer buttons that staggered in each time the editor opened; the
+  // stagger went (7 December 2026) and they are the bare pressable cards
+  // they were drawn as, counted here now instead of as motion buttons.
+  const RAW_BUTTON_BASELINE = 288;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

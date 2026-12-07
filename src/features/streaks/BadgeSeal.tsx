@@ -214,7 +214,7 @@ export function SealFace({
             filter={`url(#${idBase}-leak)`}
             initial={{ pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
           />
           <m.path
             d={d}
@@ -225,7 +225,7 @@ export function SealFace({
             strokeOpacity={0.9}
             initial={{ pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
           />
         </g>
       ))}

@@ -18,7 +18,7 @@
  * person's own movement), but nothing slides or springs on its own: a
  * turn or a close is immediate.
  */
-import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import { SPRING_SNAP } from "@/lib/motion";
 import {
   useEffect,
   useEffectEvent,
@@ -221,10 +221,14 @@ export default function PostPhotoViewer({
       return;
     }
     const height = stageSize.current.height || window.innerHeight;
+    /* A spring, so the photo leaves at the speed the flick gave it (a
+       timed ease ignores a velocity, and slowed a fast flick down). It
+       closes once the photo is off the stage, not at a fraction of a
+       pixel's rest. */
     animate(pullY, height, {
-      duration: 0.2,
-      ease: EASE_OUT,
+      ...SPRING,
       velocity: velocity * 1000,
+      restDelta: 1,
     }).then(onClose);
   };
 

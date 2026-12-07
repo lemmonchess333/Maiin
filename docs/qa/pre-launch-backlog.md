@@ -257,6 +257,21 @@ the eye can see them.
       the heading was, and again on the second try. On iOS before 17.5
       the post menu and the message simply appear; nothing else may
       differ. With Reduce Motion on, all three simply appear.
+- [ ] **Gestures follow the finger, and motion keeps its curve.** On an
+      iPhone: scroll Social's feed down, then drag back up past the top
+      in one movement: the refresh circle comes in from nothing rather
+      than jumping out ready. During a run, flick the panel and grab it
+      while it is still moving: it stops under your finger; drag it past
+      its top or bottom stop and it gives a little, then springs back.
+      Press and hold Finish, slide your finger off the button: the ring
+      runs back out and the run carries on. Open a post's photo and flick
+      it down hard: it leaves at the speed of the flick. Tap between
+      Week, Month and Year on Progress: the grey pill slides across.
+      Food's macro bars and a challenge's bar sit at their values when
+      the card opens and slide when a figure changes. Loading Home, the
+      skeleton's sweep runs smoothly while the page fills in. On the
+      Watch, a run's time, distance and pace read as before. With Reduce
+      Motion on, none of these slide.
 
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
@@ -8348,7 +8363,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

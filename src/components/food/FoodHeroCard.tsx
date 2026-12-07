@@ -5,6 +5,7 @@ import {
   setCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { ChevronRight, Share2 } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
@@ -271,7 +272,7 @@ export default function FoodHeroCard({
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.3 }}
+                transition={{ duration: 0.3, ease: EASE_OUT }}
                 className="text-micro font-semibold"
                 style={{
                   color: "hsl(var(--success-strong))",

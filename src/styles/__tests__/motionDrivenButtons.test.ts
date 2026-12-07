@@ -73,10 +73,11 @@ describe("motion buttons opt out of the global button transition", () => {
         }
       }
     }
-    // The scan has to be finding them, or the guard proves nothing. Six
-    // remain after the exercise picker's Cancel became a Button inside an
-    // animated wrapper, giving it the standard 44px touch target.
-    expect(seen).toBeGreaterThanOrEqual(6);
+    // The scan has to be finding them, or the guard proves nothing. Five
+    // remain: the exercise picker's Cancel became a Button inside an
+    // animated wrapper, and the programme editor's option cards stopped
+    // staggering in and are plain buttons.
+    expect(seen).toBeGreaterThanOrEqual(5);
     expect(
       offenders,
       "A motion element that is a button needs data-motion-driven, or " +
