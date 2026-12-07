@@ -1972,3 +1972,32 @@ Benchmarked against Runna, Hevy, and Strava:
   every size.
 - **Frames.** Before and after of each, at 393 and 320 px in both
   themes, are on the pull request.
+
+### 14x. Mid-session screens: bigger, and less on them (owner, 7 December 2026)
+
+- **Why.** Of the workout screen the owner said "things are bigger and
+  there's less on screens" (§14u), and on 7 December 2026 made it the
+  rule for every screen used mid-session, not the workout alone. A person
+  mid-set, mid-run or mid-interval reads the screen at arm's length,
+  breathing hard, in a glance.
+- **The rule.** A screen used during a session (the workout, a run under
+  way, a circuit's timer) leads with the one figure the person is
+  watching, as its largest text, at the display size: `ds-display-figure`
+  (56 to 96 px by the screen's width, never the text size), or on the
+  run's sheet its 68 px clock over two 46 px figures. One button leads,
+  filled; the rest are outlined or secondary. Anything not needed this
+  second goes under the fold, into a sheet, or off the screen.
+- **As built.** The workout: its two steppers (`ds-display-stepper`) and,
+  resting, the ring (`ds-display-ring`), one 64 pt button (§14u). A run:
+  the clock at 68 px leads the sheet, the map behind it. A circuit: its
+  clock is the full display figure. It was the old rest dock's compact
+  44 to 52 px (`ds-display-rest`, gone with the dock in §14u), smaller
+  than the workout's figures; Pause is its one filled button, Skip
+  beside it secondary.
+- **Held by** `src/styles/__tests__/midSessionScreens.test.ts`: the
+  circuit's clock carries no class that sets the figure smaller, the
+  workout's figures are display figures, the run's clock is at least
+  64 px and its sheet's largest, and `.ds-display-figure` is never under
+  56 px.
+
+<!-- 2026-12-07: owner, "do all" to "should 'things are bigger and there's less on screens' become a rule for every mid-session screen (run, circuit)?" -->

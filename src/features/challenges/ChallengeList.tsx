@@ -106,6 +106,7 @@ export function ChallengeList({
     myProgress,
     leaderboards,
     loading,
+    listUnconfirmed,
     boardsLoading,
     joinChallenge,
     leaveChallenge,
@@ -194,6 +195,7 @@ export function ChallengeList({
               progress={weeklyCh ? myProgress[weeklyCh.id] : undefined}
               leaderboard={weeklyCh ? leaderboards[weeklyCh.id] : undefined}
               hasChallenges={challenges.length > 0}
+              listUnconfirmed={listUnconfirmed}
               leads={weeklyLeads}
               onJoin={join}
               onLeave={async (ch) => {

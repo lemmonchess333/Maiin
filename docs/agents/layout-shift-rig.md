@@ -175,3 +175,8 @@ more than 0.07 (0.48 before), and 9 on a later visit, none by more than
 0.024. What is left on a later visit is the two pages not fixed
 (Account's AI row and the review's story, 0.024 and 0.013), a routine's
 page (0.006) and figures counting up.
+
+The same day, on the owner's call: Account's AI row is drawn at once with
+its two counts held, the review keeps its bars' row with one card, and
+the sign-in form's first message takes the place of the line under the
+heading on sign-in and on Save your plan.

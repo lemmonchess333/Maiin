@@ -165,6 +165,38 @@ describe("WeeklyChallengeCard — the challenge's own leaders", () => {
     ).toBeInTheDocument();
   });
 
+  /* "No active challenges" only on the server's word: a failed read, or
+     nothing cached and no server reached, says that instead. */
+  it("says the challenges could not be read when the list is unconfirmed", () => {
+    card({
+      weekly: undefined,
+      joined: false,
+      hasChallenges: false,
+      listUnconfirmed: true,
+    });
+    expect(
+      screen.getByText("Couldn’t load this week’s challenges")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No active challenges")).toBeNull();
+  });
+
+  it("says they show once back online, when offline", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      card({
+        weekly: undefined,
+        joined: false,
+        hasChallenges: false,
+        listUnconfirmed: true,
+      });
+      expect(
+        screen.getByText("Challenges show when you’re back online")
+      ).toBeInTheDocument();
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+
   it("with no challenge live it is one line, with nothing to tap", () => {
     card({ weekly: undefined, joined: false, hasChallenges: false });
     expect(screen.getByText("No active challenges")).toBeInTheDocument();

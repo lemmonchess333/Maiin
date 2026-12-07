@@ -331,6 +331,11 @@ export function useChallenges() {
      active challenges" of challenges it has not read, and the page under
      that line moves when the week's card takes its place. */
   const [listLoading, setListLoading] = useState(true);
+  /* The list the phone holds is not known to be the server's: the read
+     failed, or the phone has no challenges cached and has not reached the
+     server (offline, or before its first answer). "No active challenges"
+     would then be a guess, so the card says what happened instead. */
+  const [listUnconfirmed, setListUnconfirmed] = useState(false);
   /* The account whose own places in the challenges have been read, or
      whose read has failed. Until then nobody can say which challenges the
      person is in, and drawing them as not joined is a guess: the weekly
@@ -371,6 +376,10 @@ export function useChallenges() {
           Timestamp.fromMillis(Date.now() - CHALLENGE_LOOKBACK_MS)
         )
       ),
+      /* With metadata changes, the server's answer arrives even when it
+         changes nothing in an empty list the phone already held, so an
+         empty list from the cache is not left standing as the truth. */
+      { includeMetadataChanges: true },
       (snap) => {
         if (!subscribed) return;
         const now = new Date();
@@ -394,11 +403,13 @@ export function useChallenges() {
         });
         setChallenges(active);
         setEndedChallenges(ended);
+        setListUnconfirmed(snap.empty && snap.metadata.fromCache);
         setListLoading(false);
       },
       () => {
         if (!subscribed) return;
         setChallenges([]);
+        setListUnconfirmed(true);
         setListLoading(false);
       }
     );
@@ -690,6 +701,9 @@ export function useChallenges() {
     myProgress,
     leaderboards,
     loading,
+    /** No challenges, but the server has not said so: the read failed, or
+     *  the phone has none cached and has not reached the server. */
+    listUnconfirmed: !listLoading && listUnconfirmed,
     /** The boards have not been read yet for this account: a board that
      *  is missing then is still on its way, not one that failed. */
     boardsLoading: tracked.length > 0 && boardsReadFor !== uid,

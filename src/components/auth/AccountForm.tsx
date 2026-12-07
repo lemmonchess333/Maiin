@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import {
   friendlyAuthError,
@@ -10,8 +10,7 @@ import {
 } from "@/lib/authErrors";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import BootSteps from "@/components/BootSteps";
-import { isNativePlatform } from "@/lib/platform";
+import type { AccountFormMessage } from "@/components/auth/AccountFormLead";
 import { readLastSignInMethod, type SignInMethod } from "@/lib/signInMethod";
 
 /** The mark on the way in this phone last used (Polish2 call 3): with Hide
@@ -54,6 +53,10 @@ interface Props {
   onStart?: () => void;
   /** It closed or failed, after `onStart`; the person is still signed out. */
   onStopped?: () => void;
+  /** What the form has to say, or null: the page draws it in place of the
+   *  line under its heading (`AccountFormLead`), so the first message
+   *  moves no way in and no field. Called before the page is painted. */
+  onMessage: (message: AccountFormMessage | null) => void;
 }
 
 /**
@@ -70,6 +73,7 @@ export default function AccountForm({
   onLegalLink,
   onStart,
   onStopped,
+  onMessage,
 }: Props) {
   const {
     signIn,
@@ -122,6 +126,20 @@ export default function AccountForm({
     setError("");
     setNotice("");
   }
+
+  /* The message goes to the page, which draws it under its heading. A
+     layout effect, so it is in place in the same frame as the answer. */
+  const messageKind = error ? "error" : shownNotice ? "notice" : null;
+  const messageText = error || shownNotice;
+  useLayoutEffect(() => {
+    onMessage(
+      messageKind
+        ? { kind: messageKind, text: messageText, answer, waiting: isLoading }
+        : null
+    );
+  }, [onMessage, messageKind, messageText, answer, isLoading]);
+  // Gone with the form, so a page that draws it again starts with none.
+  useLayoutEffect(() => () => onMessage(null), [onMessage]);
 
   const handleForgotPassword = async () => {
     if (!email.trim()) {
@@ -257,45 +275,10 @@ export default function AccountForm({
 
   return (
     <>
-      {/* Notices and errors sit above every way in, so one from the
-          Apple or Google sheet is read where the eye already is. */}
+      {/* The form's message is the page's to draw, under its heading
+          (`onMessage`). Above every way in, so one from the Apple or
+          Google sheet is read where the eye already is. */}
       {banner}
-      {error && (
-        <div
-          key={answer}
-          id="login-error"
-          role="alert"
-          className={`flex items-start gap-2.5 p-3 rounded-xl bg-destructive-bg border border-destructive/15 text-destructive-strong text-sm font-medium transition-opacity duration-150 ${isLoading ? "opacity-60" : ""}`}
-        >
-          <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {/* On the iPhone, what each sign-in step did and how long it took,
-          for a failure nobody can inspect there (bootTrace.ts). */}
-      {error && isNativePlatform() && (
-        <details className="text-left">
-          <summary className="cursor-pointer text-xs text-muted-foreground">
-            Details
-          </summary>
-          <div className="mt-2">
-            <BootSteps />
-          </div>
-        </details>
-      )}
-
-      {shownNotice && (
-        <div
-          role="status"
-          className={`flex items-start gap-2.5 p-3 rounded-xl bg-primary/8 border border-primary/15 text-foreground text-sm font-medium transition-opacity duration-150 ${isLoading ? "opacity-60" : ""}`}
-        >
-          <Mail
-            className="size-4 shrink-0 mt-0.5 text-primary"
-            aria-hidden="true"
-          />
-          <span>{shownNotice}</span>
-        </div>
-      )}
 
       <div className="space-y-3">
         <Button

@@ -230,8 +230,33 @@ the eye can see them.
 - [ ] **A wrong password twice.** Sign out, type a wrong password and
       tap Sign in, then tap Sign in again. Passing: the message stays in
       place and dims while the second try is checked, and no field or
-      button moves on the second try. (The first message still moves the
-      form down once: its place is the owner's call.)
+      button moves on the second try.
+- [ ] **The first wrong password.** Sign out, type a wrong password and
+      tap Sign in. Passing: the message takes the place of "Track food,
+      lifting, running, and progress in one place." under Welcome back,
+      in red, and Apple, Google and the two fields do not move. Then the
+      same at the end of setup, on Save your plan: the message is white
+      on the photograph, in place of the line under the heading.
+- [ ] **Account and the review.** As a Pro or trial account, open
+      Settings → Account, then Home's Weekly review. Passing: on Account
+      the AI usage row is its full height from the start, its two counts
+      filling in; on the review the dates and the close button stay where
+      they first appear when the cards arrive.
+- [ ] **Challenges offline.** In aeroplane mode, on a phone that has not
+      opened Social since the app was installed, open Social. Passing:
+      the week's card says "Challenges show when you’re back online", not
+      "No active challenges". Back online, pull to refresh or reopen:
+      the week's challenge appears.
+- [ ] **Menus grow from what opened them, and the sign-in message
+      crosses in.** On an iPhone (iOS 17.5 or later, where
+      `@starting-style` runs), tap ⋯ on a post in the Feed: the menu
+      grows from the ⋯ over its right edge, quickly, and closes at once.
+      Long-press an exercise on Train near the screen's left edge: the
+      menu stays on screen and grows from your finger. On sign-in, a
+      wrong password twice: the message fades in where the line under
+      the heading was, and again on the second try. On iOS before 17.5
+      the post menu and the message simply appear; nothing else may
+      differ. With Reduce Motion on, all three simply appear.
 
 ## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
 
@@ -8323,7 +8348,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
