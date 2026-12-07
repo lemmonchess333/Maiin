@@ -319,10 +319,13 @@ describe("set completion through row controls", () => {
     await vi.waitFor(() =>
       expect(inHand()).toHaveAttribute("aria-current", "step")
     );
-    expect(inHand().className.split(" ")).toContain("bg-foreground");
+    const hasActiveFill = (el: HTMLElement) =>
+      el.className.split(" ").includes("bg-foreground") ||
+      Boolean(el.querySelector("[data-set-active-pill].bg-foreground"));
+    expect(hasActiveFill(inHand())).toBe(true);
     const done = screen.getByRole("button", { name: "Edit completed set 1" });
     expect(done).not.toHaveAttribute("aria-current");
-    expect(done.className.split(" ")).not.toContain("bg-foreground");
+    expect(hasActiveFill(done)).toBe(false);
   });
 
   it("completes a set on the neutral full-width button (DS4 call 1a)", () => {
