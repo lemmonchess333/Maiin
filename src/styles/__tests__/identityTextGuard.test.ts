@@ -228,7 +228,9 @@ const EXPECTED_INLINE_USES = {
   // its 160px ghosted flag, an icon, as the Space hero's fallback draws.
   // 2026-11-12: 17 → 16. The "Streak ready" chip on People's rows went
   // with partner streaks (Trim1 call 3(b)), and its flame icon with it.
-  "THEME.running": 16,
+  // 2026-12-07: 16 → 15. SpacePostCard's Props flame unified on THEME.amberLight
+  // to match ActivityCard's Props colour instead of running coral.
+  "THEME.running": 15,
   // 2026-09-27: 6 → 5. The Sessions ring's stroke, retired with the
   // summary's rings (PeriodOverview).
   // 2026-10-01: 5 → 4. The same recap card's volume figure.

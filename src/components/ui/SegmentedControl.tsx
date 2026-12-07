@@ -184,6 +184,11 @@ function SegmentedControl<T extends string | number>({
     !reducedMotion &&
     emphasis === "track" &&
     layout !== "wrap";
+  const animateTabUnderline =
+    Boolean(MotionSpan) &&
+    !reducedMotion &&
+    emphasis === "tabs" &&
+    layout !== "wrap";
 
   return (
     <div
@@ -248,8 +253,13 @@ function SegmentedControl<T extends string | number>({
               emphasis === "tabs"
                 ? selected
                   ? // The underline is the selected state: primary is over
-                    // 3:1 on the page in both themes.
-                    "text-foreground shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
+                    // 3:1 on the page in both themes. Glides with SPRING_SNAP
+                    // when motion is enabled; falls back to static box-shadow.
+                    cn(
+                      "text-foreground",
+                      !animateTabUnderline &&
+                        "shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
+                    )
                   : "text-muted-foreground hover:text-foreground"
                 : slim
                   ? selected
@@ -310,6 +320,19 @@ function SegmentedControl<T extends string | number>({
                 >
                   {opt.label}
                 </span>
+              </>
+            ) : animateTabUnderline && MotionSpan ? (
+              <>
+                {opt.label}
+                {selected && (
+                  <MotionSpan
+                    layoutId={`seg-tab-${thumbId}`}
+                    transition={SPRING_SNAP}
+                    aria-hidden="true"
+                    data-tab-underline=""
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[hsl(var(--primary))]"
+                  />
+                )}
               </>
             ) : (
               opt.label

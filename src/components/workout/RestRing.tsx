@@ -132,7 +132,8 @@ export default function RestRing({
       </div>
       {presetsOpen ? (
         <div
-          className="flex flex-wrap items-center justify-center gap-1.5"
+          key="presets"
+          className="flex flex-wrap items-center justify-center gap-1.5 motion-safe:transition-[opacity,transform] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:[transform:scale(0.97)]"
           role="group"
           aria-label="Quick rest presets"
         >
@@ -152,7 +153,10 @@ export default function RestRing({
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <div
+          key="controls"
+          className="flex flex-wrap items-center justify-center gap-1.5 motion-safe:transition-[opacity,transform] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:[transform:scale(0.97)]"
+        >
           {!done && target - seconds > 0 && (
             <Button
               variant="secondary"
