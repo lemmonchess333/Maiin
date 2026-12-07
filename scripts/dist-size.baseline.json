@@ -1,6 +1,6 @@
 {
   "tolerance": 0.05,
-  "total": 7872945,
+  "total": 7883576,
   "coldStart": [
     "analyticsClient",
     "analyticsProvider",
@@ -204,6 +204,7 @@
     "flag": 254,
     "flame": 199,
     "floating-ui.react": 30284,
+    "flyoverVideoExport": 4077,
     "FollowButton": 1574,
     "FollowHeight": 2012,
     "FollowList": 6250,
@@ -473,10 +474,10 @@
     "runCompletion": 6631,
     "runConfigDefaults": 3304,
     "RunCropSheet": 8028,
-    "RunDetail": 23837,
+    "RunDetail": 23856,
     "RunDetailShoeCard": 2924,
     "runDose": 657,
-    "RunFlyoverModal": 12099,
+    "RunFlyoverModal": 18634,
     "runGuards": 1049,
     "runHeaderLine": 2942,
     "runLabels": 3096,
