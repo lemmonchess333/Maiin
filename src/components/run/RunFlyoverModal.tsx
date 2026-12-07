@@ -10,10 +10,23 @@ import {
 import * as maplibregl from "maplibre-gl";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Compass, Map as MapIcon, Pause, Play, RotateCcw, X } from "lucide-react";
+import {
+  Compass,
+  Map as MapIcon,
+  Pause,
+  Play,
+  RotateCcw,
+  Share2,
+  Video,
+  X,
+} from "lucide-react";
 import type { GPSPoint } from "@/lib/gps";
 import { THEME } from "@/lib/theme";
-import { addBasemapCredit, basemapStyle } from "@/lib/basemap";
+import {
+  addBasemapCredit,
+  basemapCreditText,
+  basemapStyle,
+} from "@/lib/basemap";
 import { splitRouteSegments } from "@/lib/routeSegments";
 import {
   buildFlyoverTrack,
@@ -21,12 +34,16 @@ import {
   sampleFlyover,
   smoothBearing,
 } from "@/lib/runFlyover";
+import { canRecordFlyoverVideo } from "@/lib/flyoverVideoSupport";
+import type { FlyoverVideoRecorder } from "@/lib/flyoverVideoExport";
 import {
   distanceUnitLabel,
   paceUnitLabel,
   type DistanceUnit,
 } from "@/lib/distanceUnits";
 import { distanceValue, elevationLabel, paceMinSec } from "@/lib/runLabels";
+import { shareFile } from "@/lib/shareFile";
+import { toast } from "@/lib/toast";
 import { formatClock } from "@/utils/formatters";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -89,6 +106,10 @@ export default function RunFlyoverModal({
     reducedMotion ? "overview" : "follow"
   );
   const [splitBadge, setSplitBadge] = useState<number | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [exportPercent, setExportPercent] = useState(0);
+  const [recordedFile, setRecordedFile] = useState<File | null>(null);
+  const exportSupported = useMemo(() => canRecordFlyoverVideo(), []);
 
   const speed: SpeedMultiplier = SPEEDS[speedIndex];
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -102,6 +123,10 @@ export default function RunFlyoverModal({
   const lastLapRef = useRef(0);
   const splitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrubbingRef = useRef(false);
+  const recorderRef = useRef<FlyoverVideoRecorder | null>(null);
+  const exportRafRef = useRef<number>(0);
+  const activeSplitRef = useRef<number | null>(null);
+  const exportCancelledRef = useRef(false);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -116,21 +141,41 @@ export default function RunFlyoverModal({
     progressRef.current = progress;
   }, [progress]);
 
-  // Escape key closes cleanly.
+  const cancelExport = useCallback(() => {
+    exportCancelledRef.current = true;
+    if (exportRafRef.current) {
+      cancelAnimationFrame(exportRafRef.current);
+      exportRafRef.current = 0;
+    }
+    recorderRef.current?.cancel();
+    recorderRef.current = null;
+    setRecording(false);
+    setExportPercent(0);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    cancelExport();
+    onClose();
+  }, [cancelExport, onClose]);
+
+  // Escape key closes cleanly (cancelling any in-flight video export).
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [handleClose]);
 
   useEffect(
     () => () => {
       if (splitTimerRef.current) clearTimeout(splitTimerRef.current);
+      if (exportRafRef.current) cancelAnimationFrame(exportRafRef.current);
+      recorderRef.current?.cancel();
+      recorderRef.current = null;
     },
     []
   );
@@ -163,6 +208,18 @@ export default function RunFlyoverModal({
         geometry: {
           type: "MultiLineString",
           coordinates: sample.trailLines,
+        },
+        properties: {},
+      });
+
+      const runnerSrc = map.getSource("flyover-runner") as
+        | maplibregl.GeoJSONSource
+        | undefined;
+      runnerSrc?.setData({
+        type: "Feature",
+        geometry: {
+          type: "Point",
+          coordinates: [sample.lon, sample.lat],
         },
         properties: {},
       });
@@ -201,6 +258,8 @@ export default function RunFlyoverModal({
       maxPitch: 68,
       attributionControl: false,
       interactive: true,
+      // Retain WebGL drawing buffer so 9:16 flyover video export composites crisp frames.
+      canvasContextAttributes: { preserveDrawingBuffer: true },
     });
     const removeCredit = addBasemapCredit(map, "top-right");
     mapRef.current = map;
@@ -263,6 +322,40 @@ export default function RunFlyoverModal({
         },
       });
 
+      // Native WebGL runner head layers so video export captures the glowing coral dot directly.
+      map.addSource("flyover-runner", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [initialSample.lon, initialSample.lat],
+          },
+          properties: {},
+        },
+      });
+      map.addLayer({
+        id: "flyover-runner-halo",
+        type: "circle",
+        source: "flyover-runner",
+        paint: {
+          "circle-radius": 13,
+          "circle-color": THEME.running,
+          "circle-opacity": 0.28,
+        },
+      });
+      map.addLayer({
+        id: "flyover-runner-dot",
+        type: "circle",
+        source: "flyover-runner",
+        paint: {
+          "circle-radius": 6.5,
+          "circle-color": THEME.running,
+          "circle-stroke-color": THEME.neutral[50],
+          "circle-stroke-width": 2.5,
+        },
+      });
+
       const dot = document.createElement("div");
       dot.style.cssText = `width:16px;height:16px;border-radius:50%;background:${THEME.running};border:3px solid white;box-shadow:0 0 0 6px ${THEME.running}40;`;
       markerRef.current = new maplibregl.Marker({ element: dot })
@@ -289,7 +382,7 @@ export default function RunFlyoverModal({
 
   // Animate playback via requestAnimationFrame.
   useEffect(() => {
-    if (!playing || !track || reducedMotion) return;
+    if (!playing || recording || !track || reducedMotion) return;
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -324,14 +417,180 @@ export default function RunFlyoverModal({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, track, unit, reducedMotion, renderFrameToMap, fitOverview]);
+  }, [playing, recording, track, unit, reducedMotion, renderFrameToMap, fitOverview]);
+
+  const shareRecordedFile = useCallback(async (file: File) => {
+    const outcome = await shareFile(file);
+    if (outcome === "shared") {
+      toast.success("Flyover video shared");
+    } else if (outcome === "downloaded") {
+      toast.success("Flyover video saved");
+    } else if (outcome === "blocked") {
+      // On iOS WKWebView the async recording outlasts the original tap gesture;
+      // the ready "Share video" button provides the fresh tap the share sheet needs.
+      toast.success("Video ready — tap Share video");
+    } else if (outcome === "failed") {
+      toast.error("Couldn’t share the flyover video. Try again.");
+    }
+  }, []);
 
   if (!track) return null;
 
   const sample = sampleFlyover(track, progress);
   const finished = progress >= 1;
+  const unitWord = distanceUnitLabel(unit);
+
+  const startExport = async () => {
+    const map = mapRef.current;
+    if (!map || recording || recorderRef.current) return;
+    haptic("select");
+    exportCancelledRef.current = false;
+    setRecordedFile(null);
+    setPlaying(false);
+    setRecording(true);
+    setExportPercent(0);
+
+    let recorder: FlyoverVideoRecorder | null = null;
+    try {
+      const { createFlyoverVideoRecorder } = await import(
+        "@/lib/flyoverVideoExport"
+      );
+      if (!exportCancelledRef.current) {
+        recorder = createFlyoverVideoRecorder(title);
+      }
+    } catch {
+      recorder = null;
+    }
+
+    if (exportCancelledRef.current || !recorder || mapRef.current !== map) {
+      recorder?.cancel();
+      setRecording(false);
+      if (!exportCancelledRef.current && mapRef.current === map) {
+        toast.error("Video export isn’t supported on this device.");
+      }
+      return;
+    }
+
+    recorderRef.current = recorder;
+
+    const exportCameraMode: CameraMode = reducedMotion ? "overview" : "follow";
+    cameraModeRef.current = exportCameraMode;
+    setCameraMode(exportCameraMode);
+    if (exportCameraMode === "overview") {
+      fitOverview(false);
+    }
+
+    lastLapRef.current = 0;
+    activeSplitRef.current = null;
+    setSplitBadge(null);
+    progressRef.current = 0;
+    setProgress(0);
+    renderFrameToMap(0, 0, !reducedMotion);
+
+    const runMs = Math.min(9_500, Math.max(6_500, track.defaultDurationMs * 0.65));
+    const finaleMs = reducedMotion ? 800 : 1_400;
+    const totalMs = runMs + finaleMs;
+    const creditText = basemapCreditText(map);
+
+    let startTs = 0;
+    let lastTs = 0;
+    let finaleStarted = false;
+    let splitUntilMs = 0;
+    let lastReportedPct = -1;
+
+    const finishExport = async () => {
+      exportRafRef.current = 0;
+      const active = recorderRef.current;
+      recorderRef.current = null;
+      if (!active) return;
+      const file = await active.stop();
+      setRecording(false);
+      setExportPercent(0);
+      if (!file) {
+        toast.error("Couldn’t create the flyover video. Try again.");
+        return;
+      }
+      setRecordedFile(file);
+      haptic("heavy");
+      void shareRecordedFile(file);
+    };
+
+    const stepFrame = (now: number) => {
+      if (recorderRef.current !== recorder) return;
+      if (startTs === 0) {
+        startTs = now;
+        lastTs = now;
+      }
+      const elapsed = now - startTs;
+      const dtSec = Math.min(0.08, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const p = Math.min(1, elapsed / runMs);
+      if (!finaleStarted) {
+        progressRef.current = p;
+        renderFrameToMap(p, dtSec, !reducedMotion);
+        setProgress(p);
+
+        const current = sampleFlyover(track, p);
+        const lap = completedLapsAt(current.distM, unit);
+        if (lap > lastLapRef.current) {
+          lastLapRef.current = lap;
+          activeSplitRef.current = lap;
+          splitUntilMs = elapsed + 1_300;
+          setSplitBadge(lap);
+        } else if (activeSplitRef.current !== null && elapsed > splitUntilMs) {
+          activeSplitRef.current = null;
+          setSplitBadge(null);
+        }
+
+        if (p >= 1) {
+          finaleStarted = true;
+          activeSplitRef.current = null;
+          setSplitBadge(null);
+          fitOverview(true);
+        }
+      }
+
+      const hudSample = sampleFlyover(track, p);
+      const mapCanvas =
+        typeof map.getCanvas === "function" ? map.getCanvas() : null;
+      recorder.drawFrame(mapCanvas, {
+        title,
+        distanceValue: distanceValue(hudSample.distM, unit),
+        distanceUnit: unitWord,
+        elapsedClock: formatClock(Math.round(hudSample.elapsedSec)),
+        paceText: `${paceMinSec(hudSample.paceSecPerKm, unit)} ${paceUnitLabel(unit)}`,
+        elevationText:
+          track.hasAltitude && hudSample.altitude != null
+            ? elevationLabel(Math.round(hudSample.altitude), unit)
+            : undefined,
+        splitLabel:
+          activeSplitRef.current !== null
+            ? `${activeSplitRef.current} ${unitWord} split`
+            : null,
+        progress: p,
+        darkMode,
+        creditText,
+      });
+
+      const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+      if (pct !== lastReportedPct) {
+        lastReportedPct = pct;
+        setExportPercent(pct);
+      }
+
+      if (elapsed >= totalMs) {
+        void finishExport();
+        return;
+      }
+      exportRafRef.current = requestAnimationFrame(stepFrame);
+    };
+
+    exportRafRef.current = requestAnimationFrame(stepFrame);
+  };
 
   const seekTo = (nextP: number) => {
+    if (recording) return;
     const clamped = Math.max(0, Math.min(1, nextP));
     progressRef.current = clamped;
     const nextSample = sampleFlyover(track, clamped);
@@ -341,6 +600,7 @@ export default function RunFlyoverModal({
   };
 
   const togglePlay = () => {
+    if (recording) return;
     haptic("select");
     if (finished) {
       lastLapRef.current = 0;
@@ -355,6 +615,7 @@ export default function RunFlyoverModal({
   };
 
   const toggleCamera = () => {
+    if (recording) return;
     haptic("select");
     const nextMode: CameraMode =
       cameraMode === "follow" ? "overview" : "follow";
@@ -368,11 +629,13 @@ export default function RunFlyoverModal({
   };
 
   const cycleSpeed = () => {
+    if (recording) return;
     haptic("select");
     setSpeedIndex((i) => (i + 1) % SPEEDS.length);
   };
 
   const scrubFromPointer = (e: PointerEvent<HTMLDivElement>) => {
+    if (recording) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
     const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -380,6 +643,7 @@ export default function RunFlyoverModal({
   };
 
   const handleScrubberKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (recording) return;
     const step = 0.05;
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -399,8 +663,6 @@ export default function RunFlyoverModal({
       seekTo(1);
     }
   };
-
-  const unitWord = distanceUnitLabel(unit);
 
   return (
     <div
@@ -427,13 +689,57 @@ export default function RunFlyoverModal({
               {title}
             </h2>
           </div>
-          <IconButton
-            aria-label="Close flyover"
-            variant="ghost"
-            icon={<X className="size-5 text-stage-foreground" />}
-            onClick={onClose}
-            className="shrink-0 bg-black/45 hover:bg-black/65 text-stage-foreground"
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            {recording ? (
+              <>
+                <span
+                  data-testid="flyover-export-progress"
+                  aria-live="polite"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-running/12 px-3 text-xs font-semibold text-stage-foreground ring-1 ring-running/50"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full bg-running"
+                  />
+                  Recording{" "}
+                  <span className="font-mono tabular-nums">
+                    {exportPercent}%
+                  </span>
+                </span>
+                <Button
+                  variant="ghost"
+                  onClick={cancelExport}
+                  className="bg-black/45 hover:bg-black/65 text-stage-foreground"
+                >
+                  Cancel
+                </Button>
+              </>
+            ) : recordedFile ? (
+              <Button
+                variant="sport"
+                leftIcon={<Share2 className="size-4" />}
+                onClick={() => void shareRecordedFile(recordedFile)}
+              >
+                Share video
+              </Button>
+            ) : exportSupported ? (
+              <Button
+                variant="ghost"
+                leftIcon={<Video className="size-4" />}
+                onClick={() => void startExport()}
+                className="bg-black/45 hover:bg-black/65 text-stage-foreground"
+              >
+                Export
+              </Button>
+            ) : null}
+            <IconButton
+              aria-label="Close flyover"
+              variant="ghost"
+              icon={<X className="size-5 text-stage-foreground" />}
+              onClick={handleClose}
+              className="shrink-0 bg-black/45 hover:bg-black/65 text-stage-foreground"
+            />
+          </div>
         </div>
 
         {/* Live ticking stats */}
@@ -486,19 +792,21 @@ export default function RunFlyoverModal({
           tabIndex={0}
           data-testid="flyover-scrubber"
           aria-label="Flyover timeline"
+          aria-disabled={recording || undefined}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
           aria-valuetext={`${distanceValue(sample.distM, unit)} ${unitWord} of ${distanceValue(track.totalDistM, unit)} ${unitWord}`}
           className="flex min-h-11 items-center touch-none select-none cursor-ew-resize rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-running"
           onPointerDown={(e) => {
+            if (recording) return;
             scrubbingRef.current = true;
             setPlaying(false);
             e.currentTarget.setPointerCapture?.(e.pointerId);
             scrubFromPointer(e);
           }}
           onPointerMove={(e) => {
-            if (!scrubbingRef.current) return;
+            if (!scrubbingRef.current || recording) return;
             scrubFromPointer(e);
           }}
           onPointerUp={() => {
@@ -526,6 +834,7 @@ export default function RunFlyoverModal({
         <div className="mt-1 flex items-center justify-between gap-2">
           <Button
             variant="ghost"
+            disabled={recording}
             onClick={toggleCamera}
             leftIcon={
               cameraMode === "follow" ? (
@@ -541,6 +850,7 @@ export default function RunFlyoverModal({
 
           <Button
             variant="sport"
+            disabled={recording}
             onClick={togglePlay}
             leftIcon={
               finished ? (
@@ -558,6 +868,7 @@ export default function RunFlyoverModal({
 
           <Button
             variant="ghost"
+            disabled={recording}
             aria-label={`Playback speed ${speed}x`}
             onClick={cycleSpeed}
             className="min-w-[60px] font-mono tabular-nums text-stage-foreground hover:bg-stage-foreground/10"

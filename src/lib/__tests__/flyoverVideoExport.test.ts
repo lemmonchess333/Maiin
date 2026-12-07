@@ -1,0 +1,210 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  canRecordFlyoverVideo,
+  computeCoverRect,
+  createFlyoverVideoRecorder,
+  drawFlyoverExportFrame,
+  FLYOVER_VIDEO_HEIGHT,
+  FLYOVER_VIDEO_WIDTH,
+  flyoverVideoFilename,
+  pickFlyoverVideoMimeType,
+} from "../flyoverVideoExport";
+
+function makeMockCtx() {
+  const fillTexts: string[] = [];
+  const drawImages: unknown[] = [];
+  const ctx = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    font: "",
+    textAlign: "left" as CanvasTextAlign,
+    textBaseline: "alphabetic" as CanvasTextBaseline,
+    fillRect: vi.fn(),
+    drawImage: vi.fn((...args: unknown[]) => drawImages.push(args)),
+    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    beginPath: vi.fn(),
+    roundRect: vi.fn(),
+    rect: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
+    fillText: vi.fn((text: string) => fillTexts.push(text)),
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, fillTexts, drawImages };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
+  it("prefers MP4 when supported and falls back cleanly to WebM or null", () => {
+    vi.stubGlobal("MediaRecorder", {
+      isTypeSupported: (mime: string) => mime === "video/mp4",
+    });
+    expect(pickFlyoverVideoMimeType()).toEqual({
+      mimeType: "video/mp4",
+      ext: "mp4",
+    });
+
+    vi.stubGlobal("MediaRecorder", {
+      isTypeSupported: (mime: string) => mime === "video/webm;codecs=vp9",
+    });
+    expect(pickFlyoverVideoMimeType()).toEqual({
+      mimeType: "video/webm;codecs=vp9",
+      ext: "webm",
+    });
+
+    vi.stubGlobal("MediaRecorder", {
+      isTypeSupported: () => false,
+    });
+    expect(pickFlyoverVideoMimeType()).toBeNull();
+
+    vi.stubGlobal("MediaRecorder", undefined);
+    expect(pickFlyoverVideoMimeType()).toBeNull();
+  });
+
+  it("gates canRecordFlyoverVideo on both captureStream and MediaRecorder", () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("MediaRecorder", {
+      isTypeSupported: () => true,
+    });
+    vi.stubGlobal("HTMLCanvasElement", { prototype: {} });
+    expect(canRecordFlyoverVideo()).toBe(false);
+
+    vi.stubGlobal("HTMLCanvasElement", {
+      prototype: { captureStream: vi.fn() },
+    });
+    expect(canRecordFlyoverVideo()).toBe(true);
+  });
+
+  it("builds safe filenames from run titles", () => {
+    expect(flyoverVideoFilename("Morning 10K · River Loop!", "mp4")).toBe(
+      "tropos-flyover-morning-10k-river-loop.mp4"
+    );
+    expect(flyoverVideoFilename("   ", "webm")).toBe("tropos-flyover.webm");
+  });
+
+  it("cover-crops wider and taller viewports to 9:16 without distortion", () => {
+    // 16:9 desktop canvas cropped to 9:16 portrait
+    const wide = computeCoverRect(1600, 900, 720, 1280);
+    expect(wide.sy).toBe(0);
+    expect(wide.sh).toBe(900);
+    expect(wide.sw).toBeCloseTo(506.25, 2);
+    expect(wide.sx).toBeCloseTo((1600 - 506.25) / 2, 2);
+
+    // Tall phone canvas cropped vertically to 9:16
+    const tall = computeCoverRect(390, 844, 720, 1280);
+    expect(tall.sx).toBe(0);
+    expect(tall.sw).toBe(390);
+    expect(tall.sh).toBeCloseTo(693.33, 1);
+  });
+
+  it("composites the live MapLibre canvas, Tropos HUD, split badge, and basemap credit", () => {
+    const { ctx, fillTexts, drawImages } = makeMockCtx();
+    const fakeMapCanvas = { width: 1200, height: 800 } as HTMLCanvasElement;
+
+    drawFlyoverExportFrame(
+      ctx,
+      FLYOVER_VIDEO_WIDTH,
+      FLYOVER_VIDEO_HEIGHT,
+      fakeMapCanvas,
+      {
+        title: "Tempo 8K",
+        distanceValue: "5.00",
+        distanceUnit: "km",
+        elapsedClock: "22:15",
+        paceText: "4:27 /km",
+        elevationText: "84 m",
+        splitLabel: "5 km split",
+        progress: 0.62,
+        darkMode: true,
+        creditText: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+      }
+    );
+
+    expect(drawImages).toHaveLength(1);
+    expect(fillTexts).toContain("3D FLYOVER");
+    expect(fillTexts).toContain("Tempo 8K");
+    expect(fillTexts).toContain("TROPOS");
+    expect(fillTexts).toContain("5 km split");
+    expect(fillTexts).toContain("5.00");
+    expect(fillTexts).toContain("22:15  ·  4:27 /km  ·  84 m");
+    expect(fillTexts).toContain(
+      "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"
+    );
+  });
+
+  it("records frames into a shareable File and cleans up stream tracks on stop and cancel", async () => {
+    const stopTrack = vi.fn();
+    const fakeStream = {
+      getTracks: () => [{ stop: stopTrack }],
+    } as unknown as MediaStream;
+
+    const { ctx } = makeMockCtx();
+    vi.stubGlobal("document", {
+      createElement: (tag: string) =>
+        tag === "canvas"
+          ? ({
+              width: 0,
+              height: 0,
+              getContext: () => ctx,
+              captureStream: () => fakeStream,
+            } as unknown as HTMLCanvasElement)
+          : {},
+    });
+
+    class FakeMediaRecorder {
+      static isTypeSupported = (m: string) => m === "video/mp4";
+      state: "inactive" | "recording" = "inactive";
+      ondataavailable: ((e: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        if (this.state === "inactive") return;
+        this.state = "inactive";
+        this.ondataavailable?.({
+          data: new Blob(["frame-bytes"], { type: "video/mp4" }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
+
+    const recorder = createFlyoverVideoRecorder("Evening 5K");
+    expect(recorder).not.toBeNull();
+    expect(recorder!.ext).toBe("mp4");
+
+    recorder!.drawFrame(null, {
+      title: "Evening 5K",
+      distanceValue: "2.50",
+      distanceUnit: "km",
+      elapsedClock: "12:00",
+      paceText: "4:48 /km",
+      progress: 0.5,
+      darkMode: true,
+    });
+
+    const file = await recorder!.stop();
+    expect(file).toBeInstanceOf(File);
+    expect(file!.name).toBe("tropos-flyover-evening-5k.mp4");
+    expect(file!.type).toBe("video/mp4");
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+
+    // Cancel path yields null and still stops stream tracks
+    stopTrack.mockClear();
+    const cancelledRecorder = createFlyoverVideoRecorder("Cancelled Run");
+    cancelledRecorder!.cancel();
+    expect(await cancelledRecorder!.stop()).toBeNull();
+    expect(stopTrack).toHaveBeenCalled();
+  });
+});
