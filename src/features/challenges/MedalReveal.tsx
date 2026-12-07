@@ -10,6 +10,7 @@ import { generateShareImage, shareImageFile } from "@/lib/shareCardGenerator";
 import { THEME } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import { SealPrompt, SealStage } from "@/features/streaks/SealCeremony";
+import { TiltMedallion } from "@/features/streaks/TiltMedallion";
 import { useSealBreak } from "@/features/streaks/useSealBreak";
 import MedalArt from "./MedalArt";
 import MedalShareCard from "./MedalShareCard";
@@ -189,10 +190,12 @@ export default function MedalReveal({
           prizeHeight={MEDAL_H}
           prizeHidden
         >
-          <MedalArt
-            {...medalFace(medal, liftUnit, distanceUnit)}
-            size={MEDAL_W}
-          />
+          <TiltMedallion enabled={revealed && !reduce}>
+            <MedalArt
+              {...medalFace(medal, liftUnit, distanceUnit)}
+              size={MEDAL_W}
+            />
+          </TiltMedallion>
         </SealStage>
 
         <div className="relative w-full">
