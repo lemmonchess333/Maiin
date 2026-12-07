@@ -83,9 +83,17 @@ export default function RecapStory({
     >
       <h1 className="sr-only">{title}</h1>
       <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
-        {slides.length > 1 && (
-          <div className="flex gap-1.5" aria-hidden="true">
-            {slides.map((slide, i) => (
+        {/* The bars' row is there with one card too, empty, so the header
+            and the card stay where they are when the review's cards arrive
+            after its one loading card. Drawn only from two, the row came in
+            and pushed both down 11 px. */}
+        <div
+          data-story-bars
+          className="flex h-[3px] gap-1.5"
+          aria-hidden="true"
+        >
+          {slides.length > 1 &&
+            slides.map((slide, i) => (
               <span
                 key={slide.key}
                 data-seen={i <= index ? "" : undefined}
@@ -95,8 +103,7 @@ export default function RecapStory({
                 )}
               />
             ))}
-          </div>
-        )}
+        </div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
             <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">

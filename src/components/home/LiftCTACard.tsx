@@ -263,6 +263,8 @@ export default function LiftCTACard({
           ? {
               src: formArtCutoutUrl(art),
               className: "exercise-drawing",
+              width: art.width,
+              height: art.height,
               motion: heroMotionFor(art.src),
             }
           : null

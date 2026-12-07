@@ -55,7 +55,8 @@ import ProfileLink from "./ProfileLink";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Spinner } from "@/components/ui/Spinner";
-import { CirclesCardSkeleton } from "@/components/LoadingSkeleton";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
+import CirclesCardHeld, { CIRCLES_CARD_HEIGHT } from "./CirclesCardHeld";
 import { getTimeAgo } from "@/lib/timeAgo";
 import { formatDayMonth } from "@/utils/formatters";
 import { localWeekKey, localDateString } from "@/lib/dateHelpers";
@@ -359,6 +360,14 @@ export default function CirclesSection({
      shows as soon as the list lands. */
   const wordFilter = useWordFilter();
   const loading = circlesLoading || (circles.length > 0 && !wordFilter);
+  /* The card's height, kept for the account: the start-or-join card or
+     the list, whichever was drawn. Its placeholder is that tall the next
+     time (`CirclesCardHeld`). The line for a list that could not be read
+     is not measured: the place held is the card's. */
+  const { measure: measureCard, height: lastCardHeight } = useRememberedHeight(
+    CIRCLES_CARD_HEIGHT,
+    { keepFor: uid }
+  );
 
   /* A restricted account can read its Circles and leave them, but not
      start, join, check in, back a check-in or share (S4e). The section
@@ -623,7 +632,11 @@ export default function CirclesSection({
       (e) =>
         e.kind === "weekly_check_in" && e.uid === uid && e.weekKey === thisWeek
     ) ?? null;
-  const focusSetCount = countWeeklyFocusSet(visibleEvents, thisWeek, memberUids);
+  const focusSetCount = countWeeklyFocusSet(
+    visibleEvents,
+    thisWeek,
+    memberUids
+  );
 
   /* Featured-card equivalents of the sheet derivations above, from the
      eager featuredDetail (member-filtered for the same mid-week-
@@ -1081,8 +1094,9 @@ export default function CirclesSection({
 
       {/* The card's shape while the list loads, not a bare block: on a
           phone the list lands seconds after the heading, and a grey box
-          with nothing in it reads as broken. */}
-      {loading && <CirclesCardSkeleton />}
+          with nothing in it reads as broken. As tall as the card was the
+          last time, so the list landing moves nothing under it. */}
+      {loading && <CirclesCardHeld uid={uid} />}
 
       {/* SOCIAL-HOME-01 — a failed list read is NOT an empty list: the
           retry block replaces the list/empty state so a network blip
@@ -1110,7 +1124,10 @@ export default function CirclesSection({
           only (!loadFailed). "Join with code" sits beside Start so an
           invited user isn't funneled into creating. */}
       {!loading && !loadFailed && circles.length === 0 && (
-        <div className="rounded-2xl bg-card p-4 space-y-3 surface-flat">
+        <div
+          ref={measureCard}
+          className="rounded-2xl bg-card p-4 space-y-3 surface-flat"
+        >
           <div className="flex items-start gap-2.5">
             <Users
               className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -1165,12 +1182,24 @@ export default function CirclesSection({
           checked in this week; the rest stay summary rows. */}
       {!loading && !loadFailed && circles.length > 0 && (
         <div
+          ref={measureCard}
           className={cardClasses({
             size: "compact",
             tone: "flat",
             padded: false,
             className: "overflow-hidden",
           })}
+          /* The first Circle's line (its next meet-up, who is focusing)
+             is read after the list. Until it is in, the card keeps the
+             height it last had, so a line that adds to the row lands in
+             room already there. */
+          style={
+            featuredId !== null &&
+            featuredDetail === null &&
+            lastCardHeight !== null
+              ? { minHeight: lastCardHeight }
+              : undefined
+          }
         >
           {listRows.length > 0 && (
             <ul aria-label="Your circles" className="divide-y divide-border/40">

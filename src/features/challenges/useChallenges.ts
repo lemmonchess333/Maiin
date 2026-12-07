@@ -209,19 +209,24 @@ export function getTimeRemaining(
 }
 
 /** The user's participant doc for each tracked challenge, keyed by
- *  challenge id: present for the ones they have joined. One read at a
- *  time, in list order. */
+ *  challenge id: present for the ones they have joined. The reads go
+ *  together: the page holds its placeholders until they have all landed
+ *  (`loading` below), so the wait is one round trip and not one for
+ *  every challenge. */
 async function readMyProgress(
   uid: string,
   tracked: readonly TrackedChallenge[]
 ): Promise<Record<string, ChallengeParticipant>> {
+  const snaps = await Promise.all(
+    tracked.map((ch) =>
+      getDoc(doc(db, "challenges", ch.id, "participants", uid))
+    )
+  );
   const prog: Record<string, ChallengeParticipant> = {};
-  for (const ch of tracked) {
-    const snap = await getDoc(
-      doc(db, "challenges", ch.id, "participants", uid)
-    );
-    if (snap.exists()) prog[ch.id] = snap.data() as ChallengeParticipant;
-  }
+  snaps.forEach((snap, i) => {
+    if (snap.exists())
+      prog[tracked[i].id] = snap.data() as ChallengeParticipant;
+  });
   return prog;
 }
 
@@ -320,7 +325,30 @@ export function useChallenges() {
     }
     return boards;
   }, [rawBoards, blocked]);
-  const [loading, setLoading] = useState(true);
+  /* True until the listener below has answered once, with challenges or
+     an error. Only an answer ends it, never a timer: on a slow connection
+     a timer runs out before the first answer, Together then says "No
+     active challenges" of challenges it has not read, and the page under
+     that line moves when the week's card takes its place. */
+  const [listLoading, setListLoading] = useState(true);
+  /* The list the phone holds is not known to be the server's: the read
+     failed, or the phone has no challenges cached and has not reached the
+     server (offline, or before its first answer). "No active challenges"
+     would then be a guess, so the card says what happened instead. */
+  const [listUnconfirmed, setListUnconfirmed] = useState(false);
+  /* The account whose own places in the challenges have been read, or
+     whose read has failed. Until then nobody can say which challenges the
+     person is in, and drawing them as not joined is a guess: the weekly
+     card offers Join and Discover lists every challenge, then the joined
+     ones move up into Your challenges and push the league and Circles
+     down a row each. */
+  const [membershipReadFor, setMembershipReadFor] = useState<string | null>(
+    null
+  );
+  /* The account whose boards have been read, whatever each read came to.
+     The weekly card's leaders come from its board, a read after the
+     person's own places, so the card keeps their room until then. */
+  const [boardsReadFor, setBoardsReadFor] = useState<string | null>(null);
 
   // Upcoming definitions may not change at midnight. The day dependency also
   // re-reads the cached snapshot on app resume, without needing a server write.
@@ -339,9 +367,6 @@ export function useChallenges() {
     if (!uid) return;
 
     let subscribed = true;
-    const timeout = setTimeout(() => {
-      if (subscribed) setLoading(false);
-    }, 3000);
     const unsub = onSnapshot(
       query(
         collection(db, "challenges"),
@@ -351,9 +376,12 @@ export function useChallenges() {
           Timestamp.fromMillis(Date.now() - CHALLENGE_LOOKBACK_MS)
         )
       ),
+      /* With metadata changes, the server's answer arrives even when it
+         changes nothing in an empty list the phone already held, so an
+         empty list from the cache is not left standing as the truth. */
+      { includeMetadataChanges: true },
       (snap) => {
         if (!subscribed) return;
-        clearTimeout(timeout);
         const now = new Date();
         const all = snap.docs.map(
           (d) => ({ id: d.id, ...d.data() }) as Challenge
@@ -375,18 +403,18 @@ export function useChallenges() {
         });
         setChallenges(active);
         setEndedChallenges(ended);
-        setLoading(false);
+        setListUnconfirmed(snap.empty && snap.metadata.fromCache);
+        setListLoading(false);
       },
       () => {
         if (!subscribed) return;
-        clearTimeout(timeout);
         setChallenges([]);
-        setLoading(false);
+        setListUnconfirmed(true);
+        setListLoading(false);
       }
     );
     return () => {
       subscribed = false;
-      clearTimeout(timeout);
       unsub();
     };
   }, [uid, todayKey]);
@@ -417,10 +445,22 @@ export function useChallenges() {
       return Promise.resolve();
     // State is set in the continuation, once every read has landed, so
     // the effect below that starts the reads sets nothing synchronously.
-    return readMyProgress(uid, tracked).then((values) => {
-      if (session.active && sessionRef.current === session)
-        setProgressState({ uid, values });
-    });
+    return readMyProgress(uid, tracked).then(
+      (values) => {
+        if (session.active && sessionRef.current === session) {
+          setProgressState({ uid, values });
+          setMembershipReadFor(uid);
+        }
+      },
+      (error: unknown) => {
+        // A read that failed has still finished: the page stops waiting
+        // and shows the challenges as someone not in them sees them, and
+        // pull-to-refresh reads again. The caller still hears of it.
+        if (session.active && sessionRef.current === session)
+          setMembershipReadFor(uid);
+        throw error;
+      }
+    );
   }, [uid, tracked]);
 
   useEffect(() => {
@@ -478,6 +518,7 @@ export function useChallenges() {
         }
       }
       setRawBoards(boards);
+      setBoardsReadFor(uid);
     };
     void load();
     return () => {
@@ -641,6 +682,12 @@ export function useChallenges() {
      time via resolveTier (see ChallengeCard); the stored tierAchieved is
      a server-written denormalisation, still read but never client-written. */
 
+  /* Loading until the challenges are known and, where there are any, the
+     person's own places in them: the two answers every card on the page
+     is drawn from. It ends on an answer, never on a clock. */
+  const loading =
+    listLoading || (tracked.length > 0 && membershipReadFor !== uid);
+
   const myChallenges = challenges.filter((c) => !!myProgress[c.id]);
   const availableChallenges = challenges.filter((c) => !myProgress[c.id]);
   // Finale candidates: ended in the last 7 days AND the user took part.
@@ -654,6 +701,12 @@ export function useChallenges() {
     myProgress,
     leaderboards,
     loading,
+    /** No challenges, but the server has not said so: the read failed, or
+     *  the phone has none cached and has not reached the server. */
+    listUnconfirmed: !listLoading && listUnconfirmed,
+    /** The boards have not been read yet for this account: a board that
+     *  is missing then is still on its way, not one that failed. */
+    boardsLoading: tracked.length > 0 && boardsReadFor !== uid,
     joinChallenge,
     leaveChallenge,
     /** SOC-P1d: on-demand progress refetch, preserving newer live participation

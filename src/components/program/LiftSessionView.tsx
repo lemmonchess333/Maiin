@@ -1,4 +1,5 @@
 import { EASE_OUT } from "@/lib/motion";
+import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
 import { liftInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
@@ -1133,6 +1134,9 @@ export default function LiftSessionView({
       <AnimatePresence>
         {contextMenu && (
           <>
+            {/* Placed by the press (a long press's point, the ⋯ button's
+                foot), clamped to the screen; it grows from that point, so
+                it reads as the row's, not as a box from nowhere. */}
             <m.div
               initial={motionSafe({ opacity: 0 })}
               animate={{ opacity: 1 }}
@@ -1150,14 +1154,18 @@ export default function LiftSessionView({
               }`}
               initial={motionSafe({ opacity: 0, scale: 0.95 })}
               animate={{ opacity: 1, scale: 1 }}
-              exit={motionSafe({ opacity: 0, scale: 0.95 })}
-              transition={{ duration: 0.15 }}
+              /* Closing answers a tap, so it is quicker than opening. */
+              exit={motionSafe({
+                opacity: 0,
+                scale: 0.95,
+                transition: { duration: 0.1, ease: EASE_OUT },
+              })}
+              transition={{ duration: 0.15, ease: EASE_OUT }}
               className="fixed z-[201] bg-card rounded-xl shadow-lg border border-border/50 overflow-hidden"
-              style={{
-                top: Math.min(contextMenu.y, window.innerHeight - 220),
-                left: Math.min(contextMenu.x - 80, window.innerWidth - 200),
-                width: 200,
-              }}
+              style={menuAtPoint(contextMenu, {
+                width: window.innerWidth,
+                height: window.innerHeight,
+              })}
             >
               <button
                 type="button"

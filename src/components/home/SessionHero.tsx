@@ -15,6 +15,7 @@ import type { HeroLine, HeroWeek } from "@/lib/homeHero";
 import { heroMotionCycles, type HeroMotionSheet } from "@/lib/heroMotion";
 import type { CoverPhoto } from "@/lib/planPhotos";
 import HeroMotion from "./HeroMotion";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 
 export type HeroSport = "lift" | "run" | "rest";
 
@@ -23,6 +24,12 @@ export interface HeroPicture {
   src: string;
   /** The art's own class (the form drawings' light-theme edge). */
   className?: string;
+  /** The drawing's size in its file, from its manifest. With it the
+   *  picture's box has its shape before the file arrives; without it the
+   *  week's box was nothing wide until then, and the words beside it
+   *  gave way when the drawing came. */
+  width?: number;
+  height?: number;
   /** The same drawing moving, where it has a flipbook (`heroMotionFor`):
    *  it plays when Home opens, then rests on the still. */
   motion?: HeroMotionSheet | null;
@@ -224,6 +231,8 @@ export default function SessionHero({
         aria-hidden="true"
         draggable={false}
         decoding="async"
+        width={picture.width}
+        height={picture.height}
         className={cn(
           "relative w-auto max-w-full object-contain",
           className,
@@ -299,7 +308,7 @@ export default function SessionHero({
                       className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden @max-[14em]:hidden"
                       data-hero-figure
                     >
-                      {moving("max-w-none") || drawing("max-h-16")}
+                      {moving("max-w-none") || drawing("h-auto max-h-16")}
                     </div>
                   )}
                   <HeroLineRow
@@ -357,13 +366,20 @@ export default function SessionHero({
                   </p>
                 ) : (
                   /* The count's own line, held while the sessions are
-                     read: a zero would say none were done (§10a). */
+                     read: a zero would say none were done (§10a). It is
+                     the count's line in the count's type, so it is the
+                     same height: a block an em tall was 4px short of it,
+                     and the hero grew when the count landed. */
                   <p
                     aria-hidden="true"
-                    className="mt-2 text-display leading-none"
-                    data-hero-week-pending=""
+                    className="mt-2 flex flex-wrap items-baseline gap-x-2 leading-none"
                   >
-                    <span className="inline-block h-[1em] w-[2.5em] rounded-lg bg-muted align-bottom motion-safe:animate-pulse" />
+                    <SkeletonText
+                      className="rounded-lg text-display font-extrabold font-figure tabular-nums"
+                      data-hero-week-pending=""
+                    >
+                      00
+                    </SkeletonText>
                   </p>
                 )}{" "}
                 <p className="mt-1.5 text-base font-medium text-muted-foreground">

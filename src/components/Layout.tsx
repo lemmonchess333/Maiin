@@ -44,7 +44,7 @@ import {
   useCallback,
   useState,
 } from "react";
-import { PageContentSkeleton } from "@/components/LoadingSkeleton";
+import RoutePlaceholder from "@/components/RoutePlaceholder";
 
 /** Queue state describes local persistence, not network connectivity. */
 function useQueuedChanges(uid: string | null) {
@@ -386,7 +386,7 @@ export default function Layout() {
             so the engine they share stays mounted (`layoutKey`). */}
         <div key={layoutKey(location.pathname)}>
           <Suspense
-            fallback={<PageContentSkeleton pathname={location.pathname} />}
+            fallback={<RoutePlaceholder pathname={location.pathname} />}
           >
             <Outlet />
           </Suspense>

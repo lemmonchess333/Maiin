@@ -56,6 +56,8 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
+import { Bar, LineBar } from "@/components/LoadingSkeleton";
 import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
 import { spaceEditorialImage } from "@/lib/editorialImages";
@@ -364,6 +366,34 @@ const SESSIONS_PLACEHOLDER = (
   />
 );
 
+/**
+ * The members' half of the page while the Space's posts are read: its
+ * heading, the Posts and Sessions switch and a first post, as bars.
+ *
+ * The Tropos Team's pinned notes come in that same read and stand above
+ * the members' half. Drawn before the read, the heading and the switch
+ * are on screen when a note lands over them and pushes them down the
+ * page. So until the read has answered or failed the half is this
+ * placeholder, and a note and the half under it are drawn together.
+ */
+const MEMBERS_PLACEHOLDER = (
+  <div
+    role="status"
+    aria-label="Loading posts"
+    className="space-y-2"
+    data-testid="space-members-loading"
+  >
+    <div className="flex min-h-[44px] items-center">
+      <LineBar
+        text="text-h3 font-bold tracking-tight leading-tight"
+        className="w-36"
+      />
+    </div>
+    <Bar className="h-[44px] w-full rounded-xl" />
+    <Bar className="h-24 rounded-2xl" />
+  </div>
+);
+
 /** What the members' half of the page shows: their posts, or the sessions
  *  they shared with everyone (Run27 call 11). Kept in the address, so Back
  *  from a session returns to the sessions. */
@@ -445,7 +475,14 @@ export default function Space() {
   };
   const unit = useDistanceUnit();
   const spaceWeek = useSpaceWeek(def ? spaceId : undefined);
-  const weekLine = spaceWeekLine(spaceWeek, unit);
+  const weekLine = spaceWeekLine(spaceWeek.week, unit);
+  /* The hero's words, at the height they last had in this Space: the
+     week's line and the plan group's are read after the name is drawn,
+     and each adds a line under it. */
+  const { measure: measureHeroWords, height: heroWordsHeight } =
+    useRememberedHeight(def && spaceId ? `space-hero:${spaceId}` : null, {
+      keepFor: user?.uid,
+    });
   const composeRequested = searchParams.get("compose") === "1";
   const composeReady = composeRequested && joined === true;
   /* The composer opens during render, the moment the request can be
@@ -536,6 +573,12 @@ export default function Space() {
   const yourRaceAhead = !!def && planGroup?.def.id === def.id;
   const cohort = useRaceCohort(yourRaceAhead && def ? def.id : null);
   const planGroupLine = yourRaceAhead ? planGroupHeroLine(cohort.count) : null;
+  /* A line of the hero is still being read. The words sit at the hero's
+     foot, so a line landing under the name lifts the name; held at their
+     last height with the name at the top, the line lands in room that is
+     already there. */
+  const heroLinesPending = spaceWeek.loading || cohort.loading;
+  const heroHeld = heroLinesPending && heroWordsHeight !== null;
 
   const share = async () => {
     if (!def) return;
@@ -699,8 +742,17 @@ export default function Space() {
             side by side (larger text), rather than squeezing the name
             out of its column. The top padding keeps the words clear of
             Back (12px down, 44px tall). */}
-        <div className="relative flex flex-wrap items-end gap-x-3 gap-y-2 px-4 pb-4 pt-16">
-          <div className="min-w-[min(100%,10em)] flex-1">
+        <div
+          ref={heroLinesPending ? undefined : measureHeroWords}
+          className="relative flex flex-wrap items-end gap-x-3 gap-y-2 px-4 pb-4 pt-16"
+          style={heroHeld ? { minHeight: heroWordsHeight } : undefined}
+        >
+          <div
+            className={cn(
+              "min-w-[min(100%,10em)] flex-1",
+              heroHeld && "self-start"
+            )}
+          >
             <h1
               className={`text-h2 font-extrabold leading-tight ${
                 photo ? "text-white" : "text-foreground"
@@ -797,105 +849,106 @@ export default function Space() {
           </>
         )}
 
-        {pinnedPosts.map(renderPost)}
+        {posts === null && !postsFailed ? (
+          MEMBERS_PLACEHOLDER
+        ) : (
+          <>
+            {pinnedPosts.map(renderPost)}
 
-        <section className="space-y-2">
-          <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
-            <SectionHeading>From members</SectionHeading>
-            {membersView === "posts" &&
-              joined === true &&
-              memberPosts.length > 0 && (
+            <section className="space-y-2">
+              <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
+                <SectionHeading>From members</SectionHeading>
+                {membersView === "posts" &&
+                  joined === true &&
+                  memberPosts.length > 0 && (
+                    <Button
+                      variant="secondary"
+                      className="rounded-full"
+                      leftIcon={<PenLine className="size-4" />}
+                      onClick={() => openComposer(false)}
+                    >
+                      Write a post
+                    </Button>
+                  )}
+              </div>
+              <SegmentedControl
+                ariaLabel="Members’ posts or sessions"
+                options={MEMBERS_VIEWS}
+                value={membersView}
+                onChange={(view) => {
+                  haptic("light");
+                  showMembersView(view);
+                }}
+              />
+              {membersView === "sessions" ? (
+                <SectionErrorBoundary sectionName="space-sessions">
+                  <Suspense fallback={SESSIONS_PLACEHOLDER}>
+                    <SpaceSessionList
+                      spaceId={def.id}
+                      accent={accent}
+                      followAuthor={!restricted}
+                    />
+                  </Suspense>
+                </SectionErrorBoundary>
+              ) : posts === null && postsFailed ? (
+                <ErrorState
+                  title="Couldn’t load posts"
+                  description="Check your connection and try again."
+                  retry={{
+                    onClick: () => {
+                      setPostsFailed(false);
+                      setReloadNonce((n) => n + 1);
+                    },
+                  }}
+                />
+              ) : memberPosts.length === 0 && !hasMore ? (
+                <EmptyState
+                  icon={MessagesSquare}
+                  headline="No posts from members yet"
+                  sub={
+                    joined === true
+                      ? "Share a session, ask a question, or say what you’re training for."
+                      : joined === false
+                        ? "Join to post here."
+                        : undefined
+                  }
+                  accent={accent}
+                  compact
+                  action={
+                    joined === false && !restricted
+                      ? {
+                          label: "Join space",
+                          onClick: () => void join(),
+                        }
+                      : joined !== true
+                        ? undefined
+                        : sessions.length > 0
+                          ? {
+                              label: "Share your last session",
+                              onClick: () => openComposer(true),
+                            }
+                          : {
+                              label: "Write a post",
+                              onClick: () => openComposer(false),
+                            }
+                  }
+                />
+              ) : (
+                memberPosts.map(renderPost)
+              )}
+              {membersView === "posts" && posts !== null && hasMore && (
                 <Button
-                  variant="secondary"
-                  className="rounded-full"
-                  leftIcon={<PenLine className="size-4" />}
-                  onClick={() => openComposer(false)}
+                  variant="ghost"
+                  fullWidth
+                  loading={loadingMore}
+                  onClick={() => void loadMore()}
                 >
-                  Write a post
+                  Load more posts
                 </Button>
               )}
-          </div>
-          <SegmentedControl
-            ariaLabel="Members’ posts or sessions"
-            options={MEMBERS_VIEWS}
-            value={membersView}
-            onChange={(view) => {
-              haptic("light");
-              showMembersView(view);
-            }}
-          />
-          {membersView === "sessions" ? (
-            <SectionErrorBoundary sectionName="space-sessions">
-              <Suspense fallback={SESSIONS_PLACEHOLDER}>
-                <SpaceSessionList
-                  spaceId={def.id}
-                  accent={accent}
-                  followAuthor={!restricted}
-                />
-              </Suspense>
-            </SectionErrorBoundary>
-          ) : posts === null && postsFailed ? (
-            <ErrorState
-              title="Couldn’t load posts"
-              description="Check your connection and try again."
-              retry={{
-                onClick: () => {
-                  setPostsFailed(false);
-                  setReloadNonce((n) => n + 1);
-                },
-              }}
-            />
-          ) : posts === null ? (
-            <div
-              className="h-24 rounded-2xl bg-muted/40 motion-safe:animate-pulse"
-              aria-hidden
-            />
-          ) : memberPosts.length === 0 && !hasMore ? (
-            <EmptyState
-              icon={MessagesSquare}
-              headline="No posts from members yet"
-              sub={
-                joined === true
-                  ? "Share a session, ask a question, or say what you’re training for."
-                  : joined === false
-                    ? "Join to post here."
-                    : undefined
-              }
-              accent={accent}
-              compact
-              action={
-                joined === false && !restricted
-                  ? {
-                      label: "Join space",
-                      onClick: () => void join(),
-                    }
-                  : joined !== true
-                    ? undefined
-                    : sessions.length > 0
-                      ? {
-                          label: "Share your last session",
-                          onClick: () => openComposer(true),
-                        }
-                      : {
-                          label: "Write a post",
-                          onClick: () => openComposer(false),
-                        }
-              }
-            />
-          ) : (
-            memberPosts.map(renderPost)
-          )}
-          {membersView === "posts" && posts !== null && hasMore && (
-            <Button
-              variant="ghost"
-              fullWidth
-              loading={loadingMore}
-              onClick={() => void loadMore()}
-            >
-              Load more posts
-            </Button>
-          )}
-        </section>
+            </section>
+          </>
+        )}
       </div>
 
       <ConfirmDialog
