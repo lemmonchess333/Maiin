@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -7,10 +6,12 @@ import {
   YAxis,
   Tooltip,
 } from "recharts";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { CHART_TOOLTIP_STYLE, CHART_AXIS_TICK } from "./chartStyles";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { haptic } from "@/lib/haptic";
 
 export interface ExerciseProgressPoint {
   date: string;
@@ -28,6 +29,10 @@ interface Props {
   metricLabel: string;
   unit: string;
 }
+
+const HAPTIC_COOLDOWN_MS = 60;
+const PLOT_LEFT_PX = 40;
+const PLOT_RIGHT_PX = 12;
 
 function formatValue(value: number, unit: string, spoken = false) {
   const number = value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -96,6 +101,11 @@ export default function ExerciseProgressChart({
     ready: data.length > 0,
   });
 
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
+  const draggingRef = useRef(false);
+  const lastIndexRef = useRef<number | null>(null);
+  const lastHapticAtRef = useRef(0);
+
   if (data.length === 0) {
     return (
       <div className="h-40 flex items-center justify-center">
@@ -118,8 +128,111 @@ export default function ExerciseProgressChart({
   const latestValue = formatValue(data[data.length - 1].value, unit, true);
   const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}. ${prCount} new best${prCount === 1 ? "" : "s"}.`;
 
+  const canScrub = data.length >= 2;
+  const active =
+    canScrub && scrubIndex != null && scrubIndex >= 0 && scrubIndex < data.length
+      ? data[scrubIndex]
+      : null;
+  const activeDelta =
+    active && scrubIndex != null && scrubIndex > 0
+      ? Math.round((active.value - data[0].value) * 100) / 100
+      : null;
+  const scrubFraction =
+    active && scrubIndex != null && data.length > 1
+      ? scrubIndex / (data.length - 1)
+      : 0;
+
+  const updateScrub = (e: PointerEvent<HTMLDivElement>) => {
+    if (!canScrub) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const plotWidth = rect.width - PLOT_LEFT_PX - PLOT_RIGHT_PX;
+    if (plotWidth <= 0) return;
+    const fraction = Math.max(
+      0,
+      Math.min(1, (e.clientX - rect.left - PLOT_LEFT_PX) / plotWidth)
+    );
+    const nextIdx = Math.round(fraction * (data.length - 1));
+    if (nextIdx === lastIndexRef.current) return;
+    lastIndexRef.current = nextIdx;
+    const now = Date.now();
+    if (now - lastHapticAtRef.current >= HAPTIC_COOLDOWN_MS) {
+      lastHapticAtRef.current = now;
+      haptic("tick");
+    }
+    setScrubIndex(nextIdx);
+  };
+
+  const clearScrub = () => {
+    draggingRef.current = false;
+    if (lastIndexRef.current === null && scrubIndex === null) return;
+    lastIndexRef.current = null;
+    setScrubIndex(null);
+  };
+
   return (
-    <div ref={entrance} className="h-44" role="img" aria-label={ariaLabel}>
+    <div
+      ref={entrance}
+      data-testid="exercise-progress-scrub-surface"
+      className={
+        canScrub
+          ? "relative h-44 touch-none select-none cursor-ew-resize"
+          : "relative h-44"
+      }
+      role="img"
+      aria-label={ariaLabel}
+      onPointerDown={
+        canScrub
+          ? (e) => {
+              draggingRef.current = true;
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              updateScrub(e);
+            }
+          : undefined
+      }
+      onPointerMove={
+        canScrub
+          ? (e) => {
+              if (!draggingRef.current) return;
+              updateScrub(e);
+            }
+          : undefined
+      }
+      onPointerUp={canScrub ? clearScrub : undefined}
+      onPointerCancel={canScrub ? clearScrub : undefined}
+    >
+      {/* Thumb-free pinned scrub readout at the top of the plot while dragging
+          so fingers never obscure the session value, delta, or PR tag. */}
+      {active && (
+        <div
+          aria-hidden="true"
+          data-testid="exercise-scrub-readout"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border shadow-sm"
+        >
+          <span className="truncate text-muted-foreground">
+            {formatDayMonthYear(new Date(active.date + "T12:00:00"))}
+          </span>
+          <span className="flex items-center gap-1.5 shrink-0">
+            <span
+              className="font-mono tabular-nums font-semibold"
+              style={{ color: accent }}
+            >
+              {formatValue(active.value, unit)}
+            </span>
+            {activeDelta !== null && activeDelta !== 0 && (
+              <span className="font-mono tabular-nums text-muted-foreground">
+                ({activeDelta > 0 ? "+" : "−"}
+                {formatValue(Math.abs(activeDelta), unit)})
+              </span>
+            )}
+            {active.isPR && (
+              <span className="rounded-full bg-achievement/15 px-1.5 py-0.5 text-xs font-semibold text-achievement-strong">
+                Best
+              </span>
+            )}
+          </span>
+        </div>
+      )}
+
       <ResponsiveContainer width="100%" height={176}>
         {/* `accessibilityLayer={false}`, because the wrapper above has
             already done this properly: it declares the graphic atomic
@@ -157,7 +270,10 @@ export default function ExerciseProgressChart({
           <Tooltip
             cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
             content={(props) => {
-              if (!props.active || !props.payload?.length) return null;
+              // Suppress floating Recharts tooltip while touch-scrubbing so
+              // the pinned header readout stays clean and thumb-free.
+              if (active || !props.active || !props.payload?.length)
+                return null;
               const point = props.payload[0].payload as ExerciseProgressPoint;
               const label = formatDayMonthYear(
                 new Date(point.date + "T12:00:00")
@@ -203,6 +319,17 @@ export default function ExerciseProgressChart({
           />
         </LineChart>
       </ResponsiveContainer>
+
+      {active && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-7 bottom-7 w-[1.5px] -translate-x-1/2 opacity-75"
+          style={{
+            left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
+            background: accent,
+          }}
+        />
+      )}
     </div>
   );
 }

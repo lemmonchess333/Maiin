@@ -124,6 +124,9 @@ interface RunMapProps {
    * once. Off by default.
    */
   drawIn?: boolean;
+  /** Live scrubbed GPS point (e.g. while dragging across `ElevationProfile`),
+   *  drawn as a coral position marker without redrawing the route line. */
+  focusPoint?: GPSPoint | null;
 }
 
 export default function RunMap({
@@ -145,6 +148,7 @@ export default function RunMap({
   endMarkers = true,
   highlight = null,
   drawIn = false,
+  focusPoint = null,
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   /* The draw-in (`drawIn`): the route as an SVG over the map while it
@@ -190,6 +194,7 @@ export default function RunMap({
   const coneRef = useRef<HTMLDivElement | null>(null);
   const startMarkerRef = useRef<maplibregl.Marker | null>(null);
   const endMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const focusMarkerRef = useRef<maplibregl.Marker | null>(null);
   // Numbered km waypoints, indexed by km-1 (kmMarkersRef[0] = the 1km mark).
   // Append-only: distance only grows live, and static routes compute once.
   const kmMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -434,6 +439,7 @@ export default function RunMap({
       coneRef.current = null;
       startMarkerRef.current = null;
       endMarkerRef.current = null;
+      focusMarkerRef.current = null;
       // km markers belonged to the removed map; drop the refs so a re-init
       // (theme/mode change) rebuilds them instead of touching dead markers.
       kmMarkersRef.current = [];
@@ -896,6 +902,33 @@ export default function RunMap({
     darkMode,
     paceColored,
   ]);
+
+  // Live scrubbed position marker (e.g. while dragging across ElevationProfile).
+  // Updates coordinates in place on the existing MapLibre marker for 60fps
+  // scrubbing without redrawing any route GeoJSON source.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focusPoint) {
+      focusMarkerRef.current?.remove();
+      focusMarkerRef.current = null;
+      return;
+    }
+    const lngLat: [number, number] = [focusPoint.lon, focusPoint.lat];
+    if (focusMarkerRef.current) {
+      focusMarkerRef.current.setLngLat(lngLat);
+      return;
+    }
+    const el = markerElement(
+      `width:16px;height:16px;border-radius:50%;background:${THEME.running};border:3px solid white;box-shadow:0 0 0 4px ${THEME.running}40;`,
+      null,
+      null
+    );
+    el.dataset.testid = "run-map-focus-marker";
+    el.style.zIndex = "3";
+    focusMarkerRef.current = new maplibregl.Marker({ element: el })
+      .setLngLat(lngLat)
+      .addTo(map);
+  }, [focusPoint, interactive, paceColored, darkMode, liveControls]);
 
   const recenter = () => {
     followingRef.current = true;

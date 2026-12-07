@@ -126,6 +126,7 @@ describe("every map carries the credit", () => {
       builders.map((f) => relative(repoRoot, f).replaceAll("\\", "/")).sort()
     ).toEqual([
       "src/components/run/RoutePlannerSheet.tsx",
+      "src/components/run/RunFlyoverModal.tsx",
       "src/components/run/RunMap.tsx",
       "src/lib/routeMapImage.ts",
     ]);
