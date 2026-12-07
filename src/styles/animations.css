@@ -262,6 +262,120 @@
   }
 }
 
+/* ─── ROLLING DIGIT SLOTS (RollingNumber) ─────────────────────
+   Each changed digit rolls vertically into its slot over 180 ms on
+   `--ease-out`; unchanged digits and punctuation stay still. Transform
+   and opacity only (§14h). Under Reduce Motion the digit simply updates. */
+@keyframes ds-digit-up {
+  from {
+    transform: translateY(35%);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes ds-digit-down {
+  from {
+    transform: translateY(-35%);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ─── STEPPER DIAL TICK (LoadStepper) ─────────────────────────
+   A subtle ±3 px vertical mechanical nudge on the stepper figure when
+   stepped with + / −. Alternating a/b names let rapid taps and press-
+   and-hold ticks retrigger cleanly without remounting the <input>. */
+@keyframes ds-stepper-tick-up-a {
+  from {
+    transform: translateY(3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes ds-stepper-tick-up-b {
+  from {
+    transform: translateY(3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes ds-stepper-tick-down-a {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes ds-stepper-tick-down-b {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* ─── PROPS MICRO-CELEBRATION (ActivityCard, SpacePostCard) ───
+   The flame lands with `--ease-overshoot` (rewards only, §14v) while a
+   single expanding halo ring dissipates outward. Transform and opacity
+   only (§14h). Silent under Reduce Motion. */
+@keyframes ds-props-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  55% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes ds-props-halo {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-digit-up {
+    animation: ds-digit-up 180ms var(--ease-out) both;
+  }
+  .ds-digit-down {
+    animation: ds-digit-down 180ms var(--ease-out) both;
+  }
+  .ds-stepper-tick-up-a {
+    animation: ds-stepper-tick-up-a 120ms var(--ease-out) both;
+  }
+  .ds-stepper-tick-up-b {
+    animation: ds-stepper-tick-up-b 120ms var(--ease-out) both;
+  }
+  .ds-stepper-tick-down-a {
+    animation: ds-stepper-tick-down-a 120ms var(--ease-out) both;
+  }
+  .ds-stepper-tick-down-b {
+    animation: ds-stepper-tick-down-b 120ms var(--ease-out) both;
+  }
+  .ds-props-pop {
+    animation: ds-props-pop 320ms var(--ease-overshoot) both;
+  }
+  .ds-props-halo {
+    animation: ds-props-halo 360ms var(--ease-out) both;
+  }
+}
+
 /* ─── REDUCED MOTION ──────────────────────────────────────────
    The three lines below are the widely-copied reset, and the
    widely-copied reset omits the fourth. `scroll-behavior` is not an

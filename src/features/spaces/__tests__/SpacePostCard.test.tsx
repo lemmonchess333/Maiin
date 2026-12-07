@@ -105,11 +105,14 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     // Named by the count it shows (WCAG 2.5.3).
     const btn = screen.getByRole("button", { name: "2 props, give props" });
     expect(btn).toHaveAttribute("aria-pressed", "false");
+    expect(btn.querySelector("[data-props-halo]")).toBeNull();
     fireEvent.click(btn);
     expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(btn.querySelector("[data-props-halo]")).not.toBeNull();
+    expect(btn.querySelector(".ds-props-pop")).not.toBeNull();
   });
 
-  it("shows the stored count plus the optimistic delta", () => {
+  it("shows the stored count plus the optimistic delta in unified amber props tint", () => {
     render(
       <SpacePostCard
         spaceId="runners"
@@ -124,6 +127,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "3 props, remove yours" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(btn.textContent).toContain("3");
+    // Unified with ActivityCard's THEME.amberLight (#F59E0B), not running coral.
+    expect(btn.style.color).toBe("rgb(245, 158, 11)");
   });
 
   it("stays read-only without onToggleLike (no button, count still shows)", () => {

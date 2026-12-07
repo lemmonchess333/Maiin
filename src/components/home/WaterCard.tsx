@@ -19,6 +19,7 @@ import {
   waterTargetWords,
 } from "@/lib/waterUnits";
 import InlineNumerals from "@/components/ui/InlineNumerals";
+import RollingNumber from "@/components/ui/RollingNumber";
 import type { WaterDrink } from "@/lib/waterActions";
 import { lazyRetry } from "@/lib/lazyRetry";
 
@@ -452,7 +453,7 @@ export default function WaterCard({
                 uses this treatment, so the compact one was the outlier
                 inside its own component too. */}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-              {splitWaterVolume(ml).value}
+              <RollingNumber value={ml} formatted={splitWaterVolume(ml).value} />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
               <span
@@ -604,7 +605,7 @@ export default function WaterCard({
           <div className="flex-1 min-w-0">
             <SectionLabel>Water</SectionLabel>{" "}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-              {splitWaterVolume(ml).value}
+              <RollingNumber value={ml} formatted={splitWaterVolume(ml).value} />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
               <span

@@ -10,6 +10,7 @@ import {
 import { formatClock } from "@/utils/formatters";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
+import RollingNumber from "@/components/ui/RollingNumber";
 import { Link } from "react-router-dom";
 import InlineFollow from "@/components/social/InlineFollow";
 import { useAuth } from "../../lib/auth";
@@ -284,7 +285,7 @@ function ActivityCard({
     // Animate
     setFlameAnimating(true);
     if (flameTimer.current) clearTimeout(flameTimer.current);
-    flameTimer.current = setTimeout(() => setFlameAnimating(false), 200);
+    flameTimer.current = setTimeout(() => setFlameAnimating(false), 400);
     haptic("light");
 
     try {
@@ -1266,22 +1267,28 @@ function ActivityCard({
                  row's spacing so the inflated tap zone is invisible
                  to layout. Same pattern applied to all action buttons
                  in this row. */
-              /* Class-based pop (visual audit W3): the flame was the one
-                 action styling itself via inline transform/transition while
-                 its siblings use classes — and it ignored reduced motion.
-                 motion-safe: guards the scale so the pop is opt-in. */
-              className={`p-3 -m-3 transition-transform duration-200 ease-out ${
-                flameAnimating ? "motion-safe:scale-125" : ""
-              }`}
+              className="relative p-3 -m-3 active:scale-90 transition-transform"
             >
-              <Flame
-                className={`size-5 ${liked ? "fill-current" : ""}`}
-                style={{
-                  color: liked
-                    ? THEME.amberLight
-                    : "var(--color-muted-foreground)",
-                }}
-              />
+              <span className="relative inline-flex items-center justify-center">
+                {flameAnimating && (
+                  <span
+                    aria-hidden="true"
+                    data-props-halo=""
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
+                    style={{ borderColor: THEME.amberLight }}
+                  />
+                )}
+                <Flame
+                  className={`size-5 ${liked ? "fill-current" : ""} ${
+                    flameAnimating ? "ds-props-pop" : ""
+                  }`}
+                  style={{
+                    color: liked
+                      ? THEME.amberLight
+                      : "var(--color-muted-foreground)",
+                  }}
+                />
+              </span>
             </button>
             {kudosCount > 0 && (
               /* Same p-3/-m-3 hit-area pattern as the sibling actions —
@@ -1293,7 +1300,7 @@ function ActivityCard({
                 aria-label={`${kudosCount.toLocaleString()} props, show list`}
                 className="p-3 -m-3 text-xs font-medium font-mono tabular-nums text-muted-foreground hover:text-foreground transition-colors"
               >
-                {kudosCount.toLocaleString()}
+                <RollingNumber value={kudosCount} />
               </button>
             )}
           </div>

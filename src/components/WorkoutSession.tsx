@@ -1300,6 +1300,25 @@ export default function WorkoutSession({
   // pattern), so no committed frame holds an index past the end.
   if (safeExIndex !== currentExIndex) setCurrentExIndex(safeExIndex);
 
+  // Track forward vs backward exercise stepping for a subtle directional
+  // @starting-style slide (matches Onboarding's 16 px horizontal step).
+  const [exSlide, setExSlide] = useState<{
+    index: number;
+    dir: -1 | 0 | 1;
+  }>({ index: safeExIndex, dir: 0 });
+  if (exSlide.index !== safeExIndex) {
+    setExSlide({
+      index: safeExIndex,
+      dir: safeExIndex > exSlide.index ? 1 : -1,
+    });
+  }
+  const exEnters = cn(
+    exSlide.dir !== 0 &&
+      "motion-safe:transition-[opacity,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0",
+    exSlide.dir > 0 && "motion-safe:starting:[transform:translateX(16px)]",
+    exSlide.dir < 0 && "motion-safe:starting:[transform:translateX(-16px)]"
+  );
+
   const currentExercise = day.exercises[safeExIndex];
   /* "Superset with Push-Ups" under the exercise's name, in one. */
   const supersetLine = supersetWith(
@@ -3038,27 +3057,35 @@ export default function WorkoutSession({
                       aria-hidden="true"
                       className="absolute inset-0 flex items-end justify-center"
                     >
-                      {drawing ? (
-                        <>
-                          <span className="absolute bottom-2 h-4 w-1/2 rounded-[50%] bg-foreground/[0.07] blur-md" />
-                          <img
-                            key={drawing.src}
-                            src={formArtCutoutUrl(drawing)}
-                            alt=""
-                            draggable={false}
-                            decoding="async"
-                            className="exercise-drawing relative max-h-full w-auto max-w-[80%] select-none object-contain"
-                          />
-                        </>
-                      ) : (
-                        currentExercise && (
-                          <ExerciseThumb
-                            exerciseId={currentExercise.exerciseId}
-                            size="lg"
-                            className="mb-4 size-24"
-                          />
-                        )
-                      )}
+                      <div
+                        key={`ex-art-${safeExIndex}`}
+                        className={cn(
+                          "relative flex size-full items-end justify-center",
+                          exEnters
+                        )}
+                      >
+                        {drawing ? (
+                          <>
+                            <span className="absolute bottom-2 h-4 w-1/2 rounded-[50%] bg-foreground/[0.07] blur-md" />
+                            <img
+                              key={drawing.src}
+                              src={formArtCutoutUrl(drawing)}
+                              alt=""
+                              draggable={false}
+                              decoding="async"
+                              className="exercise-drawing relative max-h-full w-auto max-w-[80%] select-none object-contain"
+                            />
+                          </>
+                        ) : (
+                          currentExercise && (
+                            <ExerciseThumb
+                              exerciseId={currentExercise.exerciseId}
+                              size="lg"
+                              className="mb-4 size-24"
+                            />
+                          )
+                        )}
+                      </div>
                     </m.div>
                   )}
                 </AnimatePresence>
@@ -3089,7 +3116,10 @@ export default function WorkoutSession({
                   </>
                 )}
               </div>
-              <div className="mt-3 text-center">
+              <div
+                key={`ex-head-${safeExIndex}`}
+                className={cn("mt-3 text-center", exEnters)}
+              >
                 <p className="text-small font-semibold text-muted-foreground">
                   <span className="font-mono tabular-nums">
                     {safeExIndex + 1}
@@ -3157,8 +3187,9 @@ export default function WorkoutSession({
 
             {focusSet && (
               <div
+                key={`ex-set-${safeExIndex}`}
                 data-set-row={currentSetIndex}
-                className="scroll-my-4 space-y-3"
+                className={cn("scroll-my-4 space-y-3", exEnters)}
               >
                 {/* The set in hand, its type and its rest. Counted within
                   its kind: "Warm-up 2 of 3" during the ramp, then "Set 1
