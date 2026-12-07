@@ -481,7 +481,7 @@ function ProfileContent({
                   />
                   <div
                     {...menuProps}
-                    className="absolute right-0 top-full mt-1 z-20 w-44 bg-card rounded-xl border border-border/50 shadow-xl overflow-hidden"
+                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card shadow-xl transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                   >
                     <button
                       type="button"

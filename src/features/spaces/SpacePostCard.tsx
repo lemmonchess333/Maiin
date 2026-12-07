@@ -331,7 +331,7 @@ export default function SpacePostCard({
                     onClick={() => setShowMenu(false)}
                   />
                   <div
-                    className="absolute right-0 top-8 z-20 bg-card border border-border rounded-xl shadow-lg py-1 w-44"
+                    className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                     role="menu"
                     tabIndex={-1}
                     ref={(el) => el?.focus()}
