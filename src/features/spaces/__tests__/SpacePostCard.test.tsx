@@ -143,6 +143,39 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     expect(screen.queryByRole("button", { name: /props/i })).toBeNull();
     expect(screen.getByText("4")).toBeInTheDocument();
   });
+
+  it("double-tapping the card body gives props with a centered flame burst and never unlikes", () => {
+    const onToggleLike = vi.fn();
+    const { rerender } = render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ likeCount: 2 })}
+        onRemoved={() => {}}
+        liked={false}
+        onToggleLike={onToggleLike}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText("First 10K done this morning."));
+    expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
+
+    // Double-tapping an already-liked post replays the burst without unliking.
+    rerender(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ likeCount: 2 })}
+        onRemoved={() => {}}
+        liked
+        likeDelta={1}
+        onToggleLike={onToggleLike}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText("First 10K done this morning."));
+    expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
+  });
 });
 
 describe("retired coach posts", () => {

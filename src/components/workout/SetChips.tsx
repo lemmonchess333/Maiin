@@ -1,3 +1,4 @@
+import { EASE_OUT, EASE_OVERSHOOT, SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useId, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Check, ChevronDown, Plus, Trophy } from "lucide-react";
@@ -7,7 +8,6 @@ import {
   type SetType,
 } from "@/features/program/setLabels";
 import { haptic } from "@/lib/haptic";
-import { EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +63,11 @@ export default function SetChips<T extends ChipSet>({
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const bestId = useId();
+  const activePillId = useId();
+  const reducedMotion = useReducedMotion();
+  const MotionSpan = m?.span;
+  const glideActive = Boolean(MotionSpan) && !reducedMotion;
+
   useEffect(() => {
     const chip = rowRef.current?.querySelector<HTMLElement>(
       `[data-chip="${current}"]`
@@ -120,6 +125,7 @@ export default function SetChips<T extends ChipSet>({
             : i === current
               ? "current"
               : "waiting";
+          const isCurrent = kind === "current";
           return (
             <li key={i}>
               <button
@@ -139,11 +145,22 @@ export default function SetChips<T extends ChipSet>({
                   if (set.completed) onEdit(i);
                   else onSelect(i);
                 }}
-                className={chipClass(kind)}
+                className={chipClass(kind, glideActive)}
               >
-                <DoneMark completed={set.completed} best={best} />
-                {letter && <LetterMark type={type} letter={letter} />}
-                <span className="font-mono tabular-nums">{labels[i]}</span>
+                {isCurrent && glideActive && MotionSpan && (
+                  <MotionSpan
+                    layoutId={`set-active-${activePillId}`}
+                    transition={SPRING_SNAP}
+                    aria-hidden="true"
+                    data-set-active-pill=""
+                    className="pointer-events-none absolute inset-0 z-0 rounded-full bg-foreground"
+                  />
+                )}
+                <span className="relative z-10 inline-flex items-center gap-1">
+                  <DoneMark completed={set.completed} best={best} />
+                  {letter && <LetterMark type={type} letter={letter} />}
+                  <span className="font-mono tabular-nums">{labels[i]}</span>
+                </span>
               </button>
             </li>
           );
@@ -168,11 +185,6 @@ export default function SetChips<T extends ChipSet>({
     </div>
   );
 }
-
-/* The check lands with the reward overshoot, and its stroke draws on the
-   arriving curve (`@/lib/motion`). */
-const POP = EASE_OVERSHOOT;
-const DRAW = EASE_OUT;
 
 /**
  * A done chip's check, or its trophy for a new best. A set logged while
@@ -201,7 +213,7 @@ function DoneMark({ completed, best }: { completed: boolean; best: boolean }) {
       data-testid="set-check-mark"
       initial={fresh ? { scale: 0.72 } : false}
       animate={{ scale: 1 }}
-      transition={{ duration: 0.3, ease: POP }}
+      transition={{ duration: 0.3, ease: EASE_OVERSHOOT }}
       className="flex"
     >
       {best ? (
@@ -223,7 +235,7 @@ function DoneMark({ completed, best }: { completed: boolean; best: boolean }) {
             d="M4 12l5 5L20 6"
             initial={fresh ? { pathLength: 0 } : false}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.22, ease: DRAW, delay: 0.09 }}
+            transition={{ duration: 0.22, ease: EASE_OUT, delay: 0.09 }}
           />
         </svg>
       )}
@@ -233,13 +245,16 @@ function DoneMark({ completed, best }: { completed: boolean; best: boolean }) {
 
 type ChipKind = "done" | "done-warmup" | "best" | "current" | "waiting";
 
-function chipClass(kind: ChipKind): string {
+function chipClass(kind: ChipKind, glideActive = false): string {
   return cn(
-    "flex h-11 min-w-[3.25rem] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 text-small font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95",
+    "relative flex h-11 min-w-[3.25rem] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 text-small font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95",
     kind === "done" && "bg-lifting/12 text-lifting-strong",
     kind === "done-warmup" && "bg-muted text-muted-foreground",
     kind === "best" && "bg-achievement-bg text-achievement-strong",
-    kind === "current" && "bg-foreground text-background",
+    kind === "current" &&
+      (glideActive
+        ? "bg-muted text-background"
+        : "bg-foreground text-background"),
     kind === "waiting" && "bg-muted text-muted-foreground"
   );
 }

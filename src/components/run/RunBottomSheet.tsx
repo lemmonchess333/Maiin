@@ -1,4 +1,4 @@
-import { SPRING_SNAP } from "@/lib/motion";
+import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import {
   useEffect,
   useMemo,
@@ -7,7 +7,8 @@ import {
   useId,
   type ReactNode,
 } from "react";
-import { m, useMotionValue, animate } from "framer-motion";
+import { AnimatePresence, m, useMotionValue, animate } from "framer-motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { formatClock } from "@/utils/formatters";
 import { THEME } from "../../lib/theme";
 import {
@@ -508,8 +509,99 @@ export default function RunBottomSheet({
     [points, trailKey, unit]
   );
 
+  // Mid-run split milestone pill (Apple Workout / NRC / Strava): announces
+  // each newly completed km/mi at the top of the HUD for 4.5s without making
+  // the runner drag the sheet up. Initializes to `splits.length` so a resumed
+  // run never replays old splits on mount.
+  const reducedMotion = useReducedMotion();
+  const [seenSplits, setSeenSplits] = useState(splits.length);
+  const [splitBanner, setSplitBanner] = useState<{
+    split: Split;
+    deltaS: number | null;
+    isFastest: boolean;
+  } | null>(null);
+  if (splits.length !== seenSplits) {
+    setSeenSplits(splits.length);
+    if (splits.length > seenSplits) {
+      const latest = splits[splits.length - 1];
+      const prev = splits.length >= 2 ? splits[splits.length - 2] : null;
+      const bestPace = Math.min(...splits.map((s) => s.paceSeconds));
+      setSplitBanner({
+        split: latest,
+        deltaS: prev ? Math.round(latest.paceSeconds - prev.paceSeconds) : null,
+        isFastest: splits.length >= 2 && latest.paceSeconds === bestPace,
+      });
+    }
+  }
+  useEffect(() => {
+    if (!splitBanner) return;
+    haptic("select");
+    const timer = window.setTimeout(() => setSplitBanner(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [splitBanner]);
+
   return (
     <>
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-50 flex justify-center px-4"
+      >
+        <AnimatePresence>
+          {splitBanner && (
+            <m.button
+              key={`split-${splitBanner.split.km}`}
+              type="button"
+              data-motion-driven
+              data-testid="live-split-banner"
+              aria-label={`Dismiss ${distanceUnitLabel(unit)} ${splitBanner.split.km} split`}
+              onClick={() => setSplitBanner(null)}
+              initial={
+                reducedMotion ? false : { opacity: 0, y: -16, scale: 0.96 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reducedMotion ? undefined : { opacity: 0, y: -10, scale: 0.98 }
+              }
+              whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.24, ease: EASE_OUT }
+              }
+              className="pointer-events-auto flex min-h-[44px] items-center gap-2.5 whitespace-nowrap rounded-full border border-white/15 bg-stage-raised/95 px-4 py-2 text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
+            >
+              <span className="text-xs font-semibold text-white/70">
+                {distanceUnitLabel(unit)} {splitBanner.split.km}
+              </span>
+              <span className="font-mono text-sm font-bold tabular-nums text-white">
+                {paceMinSec(splitBanner.split.paceSeconds, unit)}{" "}
+                {paceUnitLabel(unit)}
+              </span>
+              {splitBanner.isFastest ? (
+                <span className="rounded-full bg-running-fill px-2 py-0.5 text-xs font-semibold text-white">
+                  Fastest
+                </span>
+              ) : splitBanner.deltaS !== null && splitBanner.deltaS !== 0 ? (
+                <span
+                  className="font-mono text-xs font-semibold tabular-nums"
+                  style={{
+                    color:
+                      splitBanner.deltaS < 0
+                        ? THEME.success
+                        : HUD_SECONDARY.color,
+                  }}
+                >
+                  {splitBanner.deltaS < 0
+                    ? `−${Math.abs(splitBanner.deltaS)} s`
+                    : `+${splitBanner.deltaS} s`}
+                </span>
+              ) : null}
+            </m.button>
+          )}
+        </AnimatePresence>
+      </div>
+
       {/* No layer over the map when the panel is lowered: the map takes
           pans and pinches, as Strava's and Nike Run Club's do mid-run
           (its Recenter brings the runner back), and a tap on it raises

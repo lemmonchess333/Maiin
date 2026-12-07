@@ -138,4 +138,32 @@ describe("PlateCalculatorSheet", () => {
       "160 lb × 31×45 + 1×10 + 1×2.5",
     ]);
   });
+
+  it("renders proportional plates on the barbell sleeve diagram and updates with bar weight", () => {
+    const { rerender } = render(
+      <PlateCalculatorSheet open onClose={() => {}} weightKg={55} />
+    );
+    const diagram = screen.getByTestId("barbell-sleeve-diagram");
+    // 3 structural bar rects (shaft, collar, sleeve) + 2 plate rects (15 + 2.5 per side)
+    const getPlateRects = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll("rect")).filter(
+        (r) => r.getAttribute("fill") === "hsl(var(--lifting))"
+      );
+    const plates20 = getPlateRects(diagram);
+    expect(plates20).toHaveLength(2);
+    // Heavier 15 kg plate is taller than 2.5 kg plate.
+    expect(Number(plates20[0].getAttribute("height"))).toBeGreaterThan(
+      Number(plates20[1].getAttribute("height"))
+    );
+
+    // Switching to 15 kg bar leaves a single 20 kg plate per side.
+    fireEvent.click(screen.getByRole("button", { name: /15 kg bar/i }));
+    expect(getPlateRects(diagram)).toHaveLength(1);
+
+    // Below bar weight hides the sleeve diagram.
+    rerender(<PlateCalculatorSheet open onClose={() => {}} weightKg={10} />);
+    expect(
+      screen.queryByTestId("barbell-sleeve-diagram")
+    ).not.toBeInTheDocument();
+  });
 });
