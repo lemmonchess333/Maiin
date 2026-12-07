@@ -40,6 +40,9 @@ import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import AccountFormLead, {
+  type AccountFormMessage,
+} from "@/components/auth/AccountFormLead";
 import BodyInputs from "@/components/onboarding/BodyInputs";
 import WeekPreview from "@/components/onboarding/WeekPreview";
 import FirstLiftPreview from "@/components/onboarding/FirstLiftPreview";
@@ -376,6 +379,10 @@ export default function Onboarding() {
   });
   /* Signed out, the review's button opens Save your plan in its place. */
   const [saveView, setSaveView] = useState(false);
+  /* Save your plan's form message, drawn in place of its lead line. */
+  const [saveMessage, setSaveMessage] = useState<AccountFormMessage | null>(
+    null
+  );
   /* Not now at the agreement, then Leave setup: the answers are forgotten,
      and nothing writes them again on the way out. */
   const draftClosedRef = useRef(false);
@@ -1945,17 +1952,30 @@ export default function Onboarding() {
                       ? reveal.title
                       : STEP_META[step][0]}
               </h1>
-              <p
-                className={cn(
-                  "text-base",
-                  revealCover
-                    ? "font-medium text-stage-foreground/85"
-                    : "text-muted-foreground"
-                )}
-              >
-                {saveView
-                  ? SAVE_PLAN_COPY.lead
-                  : declinedHere
+              {saveView ? (
+                /* The account form's message takes this line's place, so
+                   the first one moves no way in (AccountFormLead). */
+                <AccountFormLead
+                  className={cn(
+                    "text-base",
+                    revealCover
+                      ? "font-medium text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                  onDark={!!revealCover}
+                  lead={SAVE_PLAN_COPY.lead}
+                  message={saveMessage}
+                />
+              ) : (
+                <p
+                  className={cn(
+                    "text-base",
+                    revealCover
+                      ? "font-medium text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {declinedHere
                     ? user
                       ? HEALTH_CONSENT_DECLINED_COPY.body
                       : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
@@ -1964,7 +1984,8 @@ export default function Onboarding() {
                       : step === 7
                         ? reveal.detail
                         : STEP_META[step][1]}
-              </p>
+                </p>
+              )}
             </div>
           );
         })()}
@@ -1979,6 +2000,7 @@ export default function Onboarding() {
                   })
                 }
                 onStopped={cancelSetupSave}
+                onMessage={setSaveMessage}
               />
             </Suspense>
           </div>

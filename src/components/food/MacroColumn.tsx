@@ -1,6 +1,7 @@
 import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 import {
   m,
   useMotionValue,
@@ -66,6 +67,86 @@ interface MacroColumnProps {
 }
 
 const RING_EASE = [0.32, 0.72, 0, 1] as [number, number, number, number];
+
+type MacroSize = NonNullable<MacroColumnProps["size"]>;
+
+/* The tile's lines, shared with its placeholder (`MacroColumnPlaceholder`)
+   so the two cannot drift: a placeholder a few pixels shorter than the
+   tile moved everything under Home's food card when the meals landed. */
+const figureClass = (size: MacroSize) =>
+  cn(
+    "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap",
+    size === "row"
+      ? "text-xl"
+      : size === "compact"
+        ? "text-xl mt-1.5"
+        : "text-2xl mt-2"
+  );
+const unitClass = (size: MacroSize) =>
+  cn(
+    "font-sans font-medium tracking-normal text-muted-foreground",
+    size === "tile" ? "text-base" : "text-sm"
+  );
+const WORD_CLASS = "text-xs text-muted-foreground mt-0.5 lowercase";
+const barClass = (size: MacroSize) =>
+  cn(
+    "relative w-full rounded-full overflow-hidden",
+    size === "row"
+      ? "h-1 mt-1.5"
+      : size === "compact"
+        ? "h-1.5 mt-2"
+        : "h-1.5 mt-2.5"
+  );
+const iconClass = (size: MacroSize) =>
+  size === "row" ? "size-4" : size === "compact" ? "size-5" : "size-6";
+const nameClass = (size: MacroSize) => (size === "compact" ? "mt-1.5" : "mt-2");
+
+/**
+ * A tile's place while the day's meals are read: the tile's own lines in
+ * its own type, with nothing said in them. Not for the row form.
+ */
+export function MacroColumnPlaceholder({
+  label,
+  size = "tile",
+}: {
+  label: string;
+  size?: Exclude<MacroSize, "row">;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`${label} loading`}
+      className="flex min-w-0 flex-1 flex-col items-center text-center"
+    >
+      <div aria-hidden="true" className="contents">
+        <span
+          className={cn(
+            "ds-skeleton rounded-md bg-muted dark:bg-muted/60",
+            iconClass(size)
+          )}
+        />
+        <div className="flex flex-col items-center">
+          <p className={figureClass(size)}>
+            <SkeletonText>00</SkeletonText>
+            <span className={cn(unitClass(size), "invisible")}>g</span>
+          </p>
+          <p className={WORD_CLASS}>
+            <SkeletonText>left</SkeletonText>
+          </p>
+        </div>
+        <div
+          className={cn(
+            barClass(size),
+            "ds-skeleton bg-muted dark:bg-muted/60"
+          )}
+        />
+        <SectionLabel className={nameClass(size)}>
+          <SkeletonText>{label}</SkeletonText>
+        </SectionLabel>
+      </div>
+    </div>
+  );
+}
 
 export default function MacroColumn({
   macroKey,
@@ -254,10 +335,7 @@ export default function MacroColumn({
       style={{ scale: iconScale }}
     >
       <Icon
-        className={cn(
-          "relative",
-          row ? "size-4" : compact ? "size-5" : "size-6"
-        )}
+        className={cn("relative", iconClass(size))}
         style={{ color }}
         strokeWidth={2}
         aria-hidden="true"
@@ -288,25 +366,14 @@ export default function MacroColumn({
      mounted, so the figure starts at its value rather than counting up
      from zero (`SwapFade`). */
   const figure = (swapped: boolean) => (
-    <FigureTag
-      className={cn(
-        "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap",
-        row ? "text-xl" : compact ? "text-xl mt-1.5" : "text-2xl mt-2"
-      )}
-    >
+    <FigureTag className={figureClass(size)}>
       <AnimatedNumber
         value={displayValue}
         duration={numberDurationSec}
         ease={RING_EASE}
         fromZero={drawIn && !swapped}
       />
-      <span
-        data-macro-unit=""
-        className={cn(
-          "font-sans font-medium tracking-normal text-muted-foreground",
-          row || compact ? "text-sm" : "text-base"
-        )}
-      >
+      <span data-macro-unit="" className={unitClass(size)}>
         g
       </span>
     </FigureTag>
@@ -328,10 +395,7 @@ export default function MacroColumn({
   const bar = (
     <div
       data-macro-bar=""
-      className={cn(
-        "relative w-full rounded-full overflow-hidden transition-opacity duration-300",
-        row ? "h-1 mt-1.5" : compact ? "h-1.5 mt-2" : "h-1.5 mt-2.5"
-      )}
+      className={cn(barClass(size), "transition-opacity duration-300")}
       style={{
         /* A compact tile sits on Home's card beside the calorie ring,
            so its track is the ring's grey groove (CalorieRing's
@@ -467,9 +531,7 @@ export default function MacroColumn({
                 {/* Mode-aware label sits below the big number.
                     Always-rendered rather than conditionally suppressed
                     so the line height stays stable across mode toggles. */}
-                <p className="text-xs text-muted-foreground mt-0.5 lowercase">
-                  {displayLabel}
-                </p>
+                <p className={WORD_CLASS}>{displayLabel}</p>
               </div>
             )}
           </SwapFade>{" "}
@@ -478,9 +540,7 @@ export default function MacroColumn({
               `X / Yg` ratio line above) so the card's colour identity is
               carried by the icon + big number + progress bar, not duplicated
               four times. The label is a caption, not a headline. */}
-          <SectionLabel className={compact ? "mt-1.5" : "mt-2"}>
-            {label}
-          </SectionLabel>
+          <SectionLabel className={nameClass(size)}>{label}</SectionLabel>
         </>
       )}
     </button>

@@ -18,7 +18,7 @@ import { describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { Beef } from "lucide-react";
 
-import MacroColumn from "../MacroColumn";
+import MacroColumn, { MacroColumnPlaceholder } from "../MacroColumn";
 
 describe("MacroColumn — tap contract", () => {
   it("calls onTap when the tile is clicked", () => {
@@ -640,5 +640,73 @@ describe("MacroColumn — the row form", () => {
         name: "Carbs 172g logged. 172g logged of 273g. Show carbs remaining",
       })
     ).toBeInTheDocument();
+  });
+});
+
+/* The placeholder is the tile's own lines, so the card it stands in is
+   the same height before and after the meals land. Bars sized by hand
+   were 10px short of the tile, and Home's food card grew by that when the
+   day's meals arrived, moving the tiles under it. jsdom lays nothing out,
+   so this holds the classes that give each line its height. */
+describe("MacroColumnPlaceholder", () => {
+  const sizing = (element: Element | null | undefined) =>
+    // The attribute, not `className`: an svg's is not a string.
+    (element?.getAttribute("class") ?? "")
+      .split(/\s+/)
+      .filter((c) => /^(text-|leading-|mt-|h-|size-|font-)/.test(c))
+      .sort()
+      .join(" ");
+
+  it.each(["tile", "compact"] as const)(
+    "has the %s tile's lines, each in its own type",
+    (size) => {
+      const real = render(
+        <MacroColumn
+          macroKey="protein"
+          Icon={Beef}
+          consumed={42}
+          target={120}
+          label="Protein"
+          color="#000"
+          mode="left"
+          size={size}
+        />
+      );
+      const tile = real.container.querySelector("[data-macro='protein']")!;
+      const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
+      const lines = {
+        icon: sizing(tile.querySelector("svg")),
+        figure: sizing(figure),
+        unit: sizing(tile.querySelector("[data-macro-unit]")),
+        word: sizing(figure.nextElementSibling),
+        bar: sizing(tile.querySelector("[data-macro-bar]")),
+        name: sizing(tile.lastElementChild),
+      };
+      real.unmount();
+
+      const held = render(
+        <MacroColumnPlaceholder label="Protein" size={size} />
+      );
+      const group = screen.getByRole("group", { name: "Protein loading" });
+      const [icon, text, bar, name] = Array.from(
+        group.firstElementChild!.children
+      );
+      const [heldFigure, heldWord] = Array.from(text.children);
+      expect(sizing(icon)).toBe(lines.icon);
+      expect(sizing(heldFigure)).toBe(lines.figure);
+      expect(sizing(heldFigure.lastElementChild)).toBe(lines.unit);
+      expect(sizing(heldWord)).toBe(lines.word);
+      expect(sizing(bar)).toBe(lines.bar);
+      expect(sizing(name)).toBe(lines.name);
+      held.unmount();
+    }
+  );
+
+  it("says nothing but that it is loading", () => {
+    render(<MacroColumnPlaceholder label="Protein" size="compact" />);
+    const group = screen.getByRole("group", { name: "Protein loading" });
+    expect(group.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(group.querySelector("[data-macro]")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

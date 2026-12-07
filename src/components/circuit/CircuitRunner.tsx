@@ -138,7 +138,8 @@ export default function CircuitRunner({
           {paused ? "Paused" : circuitStepEyebrow(step.kind)}
         </p>
         <p
-          className="ds-display-figure ds-display-rest whitespace-nowrap text-foreground"
+          data-mid-session-figure
+          className="ds-display-figure whitespace-nowrap text-foreground"
           role="timer"
         >
           {formatClock(secondsLeft)}
@@ -180,7 +181,8 @@ export default function CircuitRunner({
         )}
         {work && upNext && (
           <p className="-mt-[4px] max-w-full truncate text-xs text-muted-foreground">
-            Up next · <span className="font-medium text-foreground">{upNext}</span>
+            Up next ·{" "}
+            <span className="font-medium text-foreground">{upNext}</span>
           </p>
         )}
         {/* The step as the voice says it, for a screen reader. */}

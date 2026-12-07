@@ -67,10 +67,10 @@ const IDENTITY = [
  * must be an icon (3:1 non-text bar) or text at 24px+ / 18.66px+ bold
  * (3:1 large-text bar). Anything smaller needs `text-<token>-strong`.
  *
- * The FOUR ZEROES are the valuable rows. `destructive`, `success` and
- * `warning` are now used exclusively through their `-strong` steps, so any
- * reappearance of the bare token is unambiguously a regression rather than
- * a judgement call. The remaining counts are icons and large numerals:
+ * The ZEROES are the valuable rows. `success` and `warning` are now used
+ * exclusively through their `-strong` steps, and `destructive` too but for
+ * one icon on the fixed-dark stage (its note below), so any further bare
+ * use is unambiguously a regression rather than a judgement call. The remaining counts are icons and large numerals:
  * coral and purple headline stat numbers all over the app, gold stars and
  * trophies, and the four orange food icons.
  */
@@ -169,7 +169,12 @@ const EXPECTED_BARE_USES: Record<(typeof IDENTITY)[number], number> = {
   // 2026-11-11: 2 → 1. Settings → Programme went (Trim1 call 2), and its
   // Nutrition phase row's icon with it.
   nutrition: 1,
-  destructive: 0,
+  // 2026-12-07: 0 → 1. The sign-in error's mark on Save your plan's
+  // photograph (AccountFormLead, `onDark`): an ICON on the stage, which
+  // is near-black in both themes. Light's `destructive-strong` (#AB1C1C)
+  // is about 2.7:1 there, under the 3:1 a graphic needs, and the
+  // identity red clears it. The words beside it are the stage's white.
+  destructive: 1,
   success: 0,
   warning: 0,
   // +7 (palette-class sweep, 2026-08-22): six Trophy/Star ICONS that were

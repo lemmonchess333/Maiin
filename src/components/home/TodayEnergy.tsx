@@ -13,8 +13,10 @@ import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import { Avocado } from "@/components/icons/Avocado";
 import CalorieRing from "@/components/food/CalorieRing";
 import MacroColumn, {
+  MacroColumnPlaceholder,
   type MacroColumnKey,
 } from "@/components/food/MacroColumn";
+import { cn } from "@/lib/utils";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
@@ -130,11 +132,19 @@ export default function TodayEnergy({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-bold text-foreground">Food</h2>
-          {!hideUnknownTotals && !caloriesPending && (
+          {/* Its place is kept while the day's meals are read, unseen and
+              out of reach: drawn only once they landed, it could wrap the
+              heading's row at large text and move the card under it. */}
+          {!hideUnknownTotals && (
             <div
               role="group"
               aria-label="Calorie view"
-              className="inline-flex items-center rounded-full bg-muted p-0.5 chip-edge dark:border-transparent"
+              aria-hidden={caloriesPending || undefined}
+              inert={caloriesPending}
+              className={cn(
+                "inline-flex items-center rounded-full bg-muted p-0.5 chip-edge dark:border-transparent",
+                caloriesPending && "invisible"
+              )}
             >
               {(
                 [
@@ -186,7 +196,9 @@ export default function TodayEnergy({
       {/* The ring and the three macros in one row. The macros sit on the
           card with no box of their own: the card is already the box.
           While the day's meals are arriving they wait as placeholders of
-          the same size, so the card does not grow when the meals land.
+          the same size, so the card does not grow when the meals land:
+          the tile's is its own lines (`MacroColumnPlaceholder`), since
+          bars sized by hand were 10px short of it.
           Under 12em of card (larger text on the phone) the macros go
           under the ring instead: beside it they ran into each other. */}
       {mealsError && (
@@ -236,17 +248,7 @@ export default function TodayEnergy({
             {macros.map((m) => (
               <div key={m.key} className="flex min-w-0 px-0.5 py-1">
                 {caloriesPending ? (
-                  <div
-                    role="group"
-                    aria-label={`${m.label} loading`}
-                    className="flex w-full flex-col items-center gap-1.5"
-                  >
-                    <Skeleton className="size-5 rounded-md" />
-                    <Skeleton className="h-5 w-10" />
-                    <Skeleton className="h-3 w-8" />
-                    <Skeleton className="mt-1 h-1.5 w-full rounded-full" />
-                    <Skeleton className="h-3 w-12" />
-                  </div>
+                  <MacroColumnPlaceholder size="compact" label={m.label} />
                 ) : (
                   <MacroColumn
                     size="compact"

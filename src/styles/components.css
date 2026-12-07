@@ -808,14 +808,6 @@ html.launching [data-brand-mark] {
   font-variant-numeric: tabular-nums;
 }
 
-/* The live workout's rest countdown (DS4 rule 6: a live screen's one
-   display element). Compact 44-52 px wide italic keeps the rest dock slim
-   so active set rows stay visible behind it while still reading at a
-   glance between sets. */
-.ds-display-figure.ds-display-rest {
-  font-size: clamp(44px, 12vw, 52px);
-}
-
 /* A finish's one figure (`FinishHero`): 64 px from a 388 px phone up, 54
    on a 320 px one, below the register's floor only there. A total of
    five characters ("7,470") then takes about 57% of a 393 px screen, so

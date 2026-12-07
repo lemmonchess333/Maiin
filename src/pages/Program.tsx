@@ -25,7 +25,7 @@ import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
@@ -102,7 +102,17 @@ import TrackProgrammeSectionView from "@/components/program/TrackProgrammeSectio
 import DeloadBanner from "@/components/program/DeloadBanner";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
-import { lighterWeekOffer } from "@/lib/lighterWeekOffer";
+import {
+  lighterWeekOffer,
+  lighterWeekOfferCanStand,
+} from "@/lib/lighterWeekOffer";
+import {
+  keepLighterWeekOfferRecord,
+  lighterWeekOfferToDraw,
+  lighterWeekOfferToKeep,
+  readLighterWeekOfferRecord,
+  rememberedLighterWeekOffer,
+} from "@/lib/lighterWeekOfferMemory";
 import { runHeaderLine } from "@/lib/runHeaderLine";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
 import { deloadRunSwapCount } from "@/lib/deloadChangeSummary";
@@ -175,6 +185,8 @@ function ProgramInner() {
     weeks: perfWeeks,
     currentWeek: perfWeek,
     previousWeek: perfPreviousWeek,
+    loading: perfLoading,
+    failed: perfFailed,
   } = usePerformanceWeeks(3);
   // PROGRAM-DELOAD-01: Apply routes through the server applyDeloadWeek
   // command; undo lives in the success toast (reversibility-over-
@@ -345,6 +357,22 @@ function ProgramInner() {
       : (programState?.weekNumber ?? 1)
   }`;
   const deloadNotice = useDismissOnce(deloadDismissKey(noticeWeekKey));
+  /* The lighter-week offer this phone drew on an earlier visit
+     (`lighterWeekOfferMemory`), read once as the page opens: the banner
+     is then in place before the week's figures are read, and the list
+     under it is drawn where it will stay. Read again when the account
+     changes under the page, as the dismissal is. */
+  const storageUid = useUidForStorageKey();
+  const [offerMemory, setOfferMemory] = useState(() => ({
+    uid: storageUid,
+    record: readLighterWeekOfferRecord(storageUid),
+  }));
+  if (offerMemory.uid !== storageUid) {
+    setOfferMemory({
+      uid: storageUid,
+      record: readLighterWeekOfferRecord(storageUid),
+    });
+  }
 
   // Auto-select on a new week or a new day (not on individual completion).
   // Skips the reset on the FIRST run when the URL pinned a day
@@ -570,6 +598,13 @@ function ProgramInner() {
   // half was already canonical. The derivation moved to
   // src/lib/runHeaderLine.ts so the case could be pinned by a test.
   const resolvedRunPlan = resolveRunPlan(profile, programState, todayKey);
+  /** What the plan alone says about an offer, before any figures. */
+  const offerPlan = {
+    lighterWeekAllowed: !!programState && lighterWeekAllowed(programState),
+    currentWeek: programState?.runPlan?.currentWeek,
+    totalWeeks: programState?.runPlan?.totalWeeks,
+    distance: resolvedRunPlan.raceGoal?.distance as RaceDistance | undefined,
+  };
   /**
    * The one lighter-week decision (whole-app grill Q11): the engine's
    * recommendation for lifting, running or both, while a lighter week can
@@ -593,12 +628,36 @@ function ProgramInner() {
       lifts: (programState?.workouts?.length ?? 0) > 0,
       runs: (programState?.runDays?.length ?? 0) > 0,
     },
-    lighterWeekAllowed: !!programState && lighterWeekAllowed(programState),
-    currentWeek: programState?.runPlan?.currentWeek,
-    totalWeeks: programState?.runPlan?.totalWeeks,
-    distance: resolvedRunPlan.raceGoal?.distance as RaceDistance | undefined,
+    ...offerPlan,
   });
-  const showDeloadSuggest = lighterOffer !== null;
+  /* The offer as drawn. Its figures answer after the day's list is drawn,
+     so until they do Train draws the offer this phone drew earlier in the
+     week, in its place and the height it will be, while one could still
+     stand. The read then keeps it or takes it away. A read that failed
+     says neither, so it leaves what is drawn and what is kept. */
+  const offerUnread = perfLoading || perfFailed;
+  const rememberedOffer = rememberedLighterWeekOffer(
+    offerMemory.record,
+    noticeWeekKey
+  );
+  const shownOffer = lighterWeekOfferToDraw({
+    unread: offerUnread,
+    offer: lighterOffer,
+    remembered: rememberedOffer,
+    dismissed: deloadNotice.dismissed,
+    canStand: lighterWeekOfferCanStand(offerPlan),
+  });
+  const showDeloadSuggest = shownOffer !== null;
+  /* What the phone keeps for the next visit. A week from the history is
+     not this week, so looking at one changes nothing. */
+  const offerToKeep = isViewingHistory
+    ? undefined
+    : lighterWeekOfferToKeep({
+        unread: offerUnread,
+        offer: lighterOffer,
+        dismissed: deloadNotice.dismissed,
+        week: noticeWeekKey,
+      });
   // The week's lighter-week offer is the advice on the Lift tab while it
   // shows: the day's own waits under it, and so does the level suggestion
   // (`programNotices`).
@@ -836,6 +895,7 @@ function ProgramInner() {
         />
       }
     >
+      <LighterWeekOfferKeeper uid={storageUid} keep={offerToKeep} />
       {/* Cross-sport awareness: on days with both a lift and a run on the
           plan, surface the other sport in one calm line with a 1-tap switch. */}
       {(() => {
@@ -1020,7 +1080,8 @@ function ProgramInner() {
                 <TrackProgrammeSectionView section="deload_banner">
                   <DeloadBanner
                     visible
-                    reason={lighterOffer?.reason}
+                    drawnBefore={rememberedOffer !== null}
+                    reason={shownOffer?.reason}
                     dismissed={deloadNotice.dismissed}
                     onDismiss={deloadNotice.dismiss}
                     weekKey={`w${displayWeekNumber}`}
@@ -1069,7 +1130,8 @@ function ProgramInner() {
                   <DeloadBanner
                     /* An active lighter week is state and shows regardless. */
                     visible={showDeloadSuggest}
-                    reason={lighterOffer?.reason}
+                    drawnBefore={rememberedOffer !== null}
+                    reason={shownOffer?.reason}
                     dismissed={deloadNotice.dismissed}
                     onDismiss={deloadNotice.dismiss}
                     weekKey={`w${displayWeekNumber}`}
@@ -1381,4 +1443,24 @@ function ProgramInner() {
       </BottomSheet>
     </PageShell>
   );
+}
+
+/**
+ * Keeps the phone's copy of the lighter-week offer in step with what
+ * Train drew (`lighterWeekOfferMemory`): a record to store, null to
+ * forget it, undefined to leave it. Draws nothing. The answer is worked
+ * out below Train's loading return, where no effect can go, so the
+ * write has a component of its own.
+ */
+function LighterWeekOfferKeeper({
+  uid,
+  keep,
+}: {
+  uid: string;
+  keep: string | null | undefined;
+}) {
+  useEffect(() => {
+    keepLighterWeekOfferRecord(uid, keep);
+  }, [uid, keep]);
+  return null;
 }

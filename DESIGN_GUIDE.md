@@ -920,6 +920,48 @@ than a bar in pixels that matches one size and shoves everything under it
 at the others (Pol1: Analytics' placeholder had drifted from its page,
 and the score arriving dropped the page about 70 px).
 
+What arrives late does not move what is already drawn. Measured on a
+slow connection on 7 December 2026 (`docs/agents/layout-shift-rig.md`),
+21 of the 50 signed-in screens moved while they loaded, Progress by
+nearly half a screen, and Home's food card dropped 192 px on every
+return to Home on a session day. Hold the place in the cheapest of these
+ways that fits:
+
+- **Words inside a line that is already drawn** take `SkeletonText` or
+  `Held` (`LoadingSkeleton.tsx`): the line is set in its own classes
+  with the unknown words unseen on a muted block, so it is the height
+  and the wrap it will be. `Held` wraps the real markup and is switched
+  on while the read is out, so one piece of markup draws both states.
+- **A tile or card whose figures are unknown** is drawn by its own
+  component in a waiting state, from the classes the loaded one uses
+  (`MacroColumnPlaceholder` beside `MacroColumn`, the league's and the
+  weekly challenge's skeletons beside their cards), never a box sized by
+  hand beside it.
+- **A block whose height depends on what is read** (Home's session card
+  is 236 px on a rest day and 430 px on a session day) hands its last
+  height to its placeholder with `useRememberedHeight`, keyed by what
+  the height depends on and kept on the phone per account. Keep the
+  keys few: Home's are the day of the week, since a plan repeats by the
+  week.
+- **A block that is only known to exist once a read lands** (a banner,
+  an offer, a count) holds its place from the first paint when the
+  phone has seen it before (the lighter-week offer is remembered for
+  its week), or takes no height of its own: on the line it belongs to,
+  or over the content. A section drawn under such a block waits for
+  that block's read. Opening the block with an animated height is the
+  same jump, slower. What the phone remembers picks a placeholder's
+  shape and nothing else: the words shown and the content opened wait
+  for the read (the Feed holds "You follow 2 people" unseen from the
+  last count, and picks its source only from the live one).
+- **A message that answers a tap** (a sign-in error) stays until the
+  next answer replaces it, dimmed while the next try is out. Clearing
+  it as the try begins closes its box and the answer opens it again.
+
+A control that works only once the data is in is drawn from the start,
+hidden and inert, so it pushes nothing when it appears. What moves
+because the person tapped (a day opening under the week, a sheet, a
+filter's results) is the page answering, and is not held.
+
 The trap this table exists to catch is the middle one: a loading state
 that is height-stable and confident reads as final. Home renders past the
 profile skeleton with live data still arriving, so each card owns its own
@@ -1930,3 +1972,32 @@ Benchmarked against Runna, Hevy, and Strava:
   every size.
 - **Frames.** Before and after of each, at 393 and 320 px in both
   themes, are on the pull request.
+
+### 14x. Mid-session screens: bigger, and less on them (owner, 7 December 2026)
+
+- **Why.** Of the workout screen the owner said "things are bigger and
+  there's less on screens" (§14u), and on 7 December 2026 made it the
+  rule for every screen used mid-session, not the workout alone. A person
+  mid-set, mid-run or mid-interval reads the screen at arm's length,
+  breathing hard, in a glance.
+- **The rule.** A screen used during a session (the workout, a run under
+  way, a circuit's timer) leads with the one figure the person is
+  watching, as its largest text, at the display size: `ds-display-figure`
+  (56 to 96 px by the screen's width, never the text size), or on the
+  run's sheet its 68 px clock over two 46 px figures. One button leads,
+  filled; the rest are outlined or secondary. Anything not needed this
+  second goes under the fold, into a sheet, or off the screen.
+- **As built.** The workout: its two steppers (`ds-display-stepper`) and,
+  resting, the ring (`ds-display-ring`), one 64 pt button (§14u). A run:
+  the clock at 68 px leads the sheet, the map behind it. A circuit: its
+  clock is the full display figure. It was the old rest dock's compact
+  44 to 52 px (`ds-display-rest`, gone with the dock in §14u), smaller
+  than the workout's figures; Pause is its one filled button, Skip
+  beside it secondary.
+- **Held by** `src/styles/__tests__/midSessionScreens.test.ts`: the
+  circuit's clock carries no class that sets the figure smaller, the
+  workout's figures are display figures, the run's clock is at least
+  64 px and its sheet's largest, and `.ds-display-figure` is never under
+  56 px.
+
+<!-- 2026-12-07: owner, "do all" to "should 'things are bigger and there's less on screens' become a rule for every mid-session screen (run, circuit)?" -->

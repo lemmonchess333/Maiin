@@ -24,7 +24,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import SectionHeading from "@/components/ui/SectionHeading";
 import MetaLine from "@/components/ui/MetaLine";
-import { ProgramSkeleton } from "@/components/LoadingSkeleton";
+import { Held, ProgramSkeleton } from "@/components/LoadingSkeleton";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
@@ -88,6 +88,9 @@ import {
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import type { PlanFeel } from "@/lib/momentumCheckin";
+
+/** Said in the header's line while the plan is read from the server. */
+const CHECKING_PLAN = "Checking the latest plan…";
 
 function returnPath(value: unknown): string {
   return typeof value === "string" &&
@@ -233,12 +236,17 @@ export default function TrainingPlan() {
   const evidenceFailed = claims.failed || workoutsFailed;
   const historyUnknown =
     evidencePending && workouts.length === 0 && claims.runs.length === 0;
+  /** The week's rows are the plan's alone so far, drawn as placeholders. */
+  const rowsHeld = historyUnknown;
   const canEdit =
     !evidencePending &&
     !evidenceFailed &&
     claims.evidenceReady &&
     !oldWeek &&
     readiness === "ready";
+  /* Nothing that stays in the way of an edit: what is still missing is a
+     read that has not answered yet. */
+  const moveCanSettle = !evidenceFailed && !oldWeek && readiness !== "failed";
   const canResetLayout = canEdit && !sessionBusy && !!profile;
   const visibleResetResult =
     resetResult?.uid === user?.uid ? resetResult : null;
@@ -290,6 +298,9 @@ export default function TrainingPlan() {
   }
 
   if (loading) return <ProgramSkeleton />;
+  const weekLine = programState
+    ? `${programState.workouts.length ? `Lift week ${programState.weekNumber} · ` : ""}${goalLabel(programState.primaryGoal ?? profile?.primaryGoal ?? "general")}`
+    : "Your training week";
   return (
     <PageShell
       title="Your plan"
@@ -316,11 +327,19 @@ export default function TrainingPlan() {
           {backTo === "/review" ? "Review" : "Train"}
         </Link>
       }
+      /* While the plan is checked, the header's line says so. The words
+         were a row of their own above the page, which closed up when the
+         check ended and moved everything under it by 36 px. Each line is
+         laid in the other's place, so the header is one height through
+         the swap at any text size. */
       subtitle={
-        programState
-          ? `${programState.workouts.length ? `Lift week ${programState.weekNumber} · ` : ""}${goalLabel(programState.primaryGoal ?? profile?.primaryGoal ?? "general")}`
-          : "Your training week"
+        readiness === "pending" ? (
+          <span role="status">{CHECKING_PLAN}</span>
+        ) : (
+          weekLine
+        )
       }
+      subtitleAlternates={[readiness === "pending" ? weekLine : CHECKING_PLAN]}
       banner={<ProgramOfflineBanner />}
     >
       {visibleNotice && (
@@ -358,11 +377,6 @@ export default function TrainingPlan() {
           description="Any cached week is shown below. Reload before making changes."
           retry={{ onClick: () => navigate(0) }}
         />
-      )}
-      {readiness === "pending" && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking the latest plan…
-        </p>
       )}
       {!programState ? (
         readiness === "failed" ? null : (
@@ -405,9 +419,11 @@ export default function TrainingPlan() {
               }
               meta={[`${model.nextLift.exercises.length} exercises`]}
               sport="lift"
-              primaryActionLabel={
-                readiness === "ready" ? "Start workout" : undefined
-              }
+              /* Drawn from the first paint and dimmed until the plan is
+                 checked. Left out until then, it made the card 56 px
+                 taller when it turned up and pushed the week down. */
+              primaryActionLabel="Start workout"
+              primaryActionDisabled={readiness !== "ready"}
               onPrimaryAction={() =>
                 navigate(`/program?tab=lift&day=${model.nextLiftIndex}&start=1`)
               }
@@ -525,11 +541,16 @@ export default function TrainingPlan() {
           )}
           <section className="space-y-2" aria-label="This week’s plan">
             <SectionHeading
+              /* Drawn as soon as the plan has a run that can move, and
+                 dimmed until the plan and the saved sessions are in. It
+                 is 44 pt in a 25 pt heading row, so turning up with them
+                 moved the week's list down 19 px. */
               action={
-                canEdit && eligibleRuns.length > 0 ? (
+                eligibleRuns.length > 0 && moveCanSettle ? (
                   <Button
                     variant="ghost"
                     className="text-running-strong"
+                    disabled={!canEdit}
                     onClick={() => setMove({})}
                   >
                     Move a run
@@ -540,8 +561,13 @@ export default function TrainingPlan() {
               {formatDayMonth(parseLocalDate(firstDate))} –{" "}
               {formatDayMonth(parseLocalDate(lastDate))}
             </SectionHeading>
+            {/* The line height of the week's counts (`MetaLine`), which
+                take this line's place, so the list under it stays put. */}
             {evidencePending || evidenceFailed ? (
-              <p role="status" className="text-sm text-muted-foreground">
+              <p
+                role="status"
+                className="text-sm leading-snug text-muted-foreground"
+              >
                 {evidenceFailed
                   ? "Saved activities unavailable"
                   : "Loading saved activities…"}
@@ -598,86 +624,103 @@ export default function TrainingPlan() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">
-                      {!historyUnknown &&
-                        day.activities.map((activity) => {
-                          /* A session left undone is drawn quietly: the
+                      {/* Until a saved session has been read, a day draws
+                          the rows the plan gives it with their words unseen
+                          (`rowsHeld`): the same markup, so each day is the
+                          height it will be. Every day said "Loading
+                          activities" over a second line, taller than a rest
+                          day and shorter than a day with two sessions, and
+                          the list moved as the sessions arrived. */}
+                      {day.activities.map((activity) => {
+                        /* A session left undone is drawn quietly: the
                              grey of the words beside it, no sport colour and
                              no bold, and no word but on the most recent
                              (owner, 28 November 2026). */
-                          const quiet = !!activity.notDone;
-                          /* The one undone session that keeps its offer:
+                        const quiet = !!activity.notDone;
+                        /* The one undone session that keeps its offer:
                              the most recent run, when it can still move
                              this week (the Move a run sheet, opened on it).
                              Its Move stands where the chevron was. */
-                          const moveOffer =
-                            activity.latestNotDone &&
-                            canEdit &&
-                            !!activity.runDay?.id &&
-                            eligibleRuns.some(
-                              (run) => run.id === activity.runDay?.id
-                            );
-                          const content = (
-                            <>
-                              <span
-                                className={cn(
-                                  "mt-1 shrink-0",
-                                  quiet
-                                    ? "text-muted-foreground"
-                                    : activity.kind === "run"
-                                      ? "text-running-strong"
-                                      : "text-lifting-strong"
-                                )}
-                              >
-                                {activity.kind === "run" ? (
-                                  <Footprints
-                                    className="size-4"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Dumbbell
-                                    className="size-4"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span
-                                  className={cn(
-                                    "block text-base",
-                                    quiet
-                                      ? "font-medium text-muted-foreground"
-                                      : "font-bold"
-                                  )}
-                                >
-                                  {activity.title}
-                                </span>
-                                {activity.meta && (
-                                  <span className="block text-xs text-muted-foreground">
-                                    {activity.meta}
-                                  </span>
-                                )}
-                              </span>
-                              {activity.completed ? (
-                                <CheckCircle2
-                                  className="size-4 mt-1 shrink-0 text-muted-foreground"
-                                  aria-label="Completed"
+                        const moveOffer =
+                          !rowsHeld &&
+                          activity.latestNotDone &&
+                          canEdit &&
+                          !!activity.runDay?.id &&
+                          eligibleRuns.some(
+                            (run) => run.id === activity.runDay?.id
+                          );
+                        const content = (
+                          <>
+                            <span
+                              className={cn(
+                                "mt-1 shrink-0",
+                                rowsHeld && "invisible",
+                                quiet
+                                  ? "text-muted-foreground"
+                                  : activity.kind === "run"
+                                    ? "text-running-strong"
+                                    : "text-lifting-strong"
+                              )}
+                            >
+                              {activity.kind === "run" ? (
+                                <Footprints
+                                  className="size-4"
+                                  aria-hidden="true"
                                 />
-                              ) : moveOffer ? null : (
-                                <ChevronRight
-                                  className="size-4 mt-1 shrink-0 text-muted-foreground"
+                              ) : (
+                                <Dumbbell
+                                  className="size-4"
                                   aria-hidden="true"
                                 />
                               )}
-                            </>
-                          );
-                          const label = [
-                            activity.title,
-                            activity.meta || (quiet ? "not done" : null),
-                            formatWeekday(parseLocalDate(day.dateKey)),
-                          ]
-                            .filter(Boolean)
-                            .join(", ");
-                          const row = activity.href ? (
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "block text-base",
+                                  quiet
+                                    ? "font-medium text-muted-foreground"
+                                    : "font-bold"
+                                )}
+                              >
+                                <Held on={rowsHeld}>{activity.title}</Held>
+                              </span>
+                              {activity.meta && (
+                                <span className="block text-xs text-muted-foreground">
+                                  <Held on={rowsHeld}>{activity.meta}</Held>
+                                </span>
+                              )}
+                            </span>
+                            {activity.completed ? (
+                              <CheckCircle2
+                                className={cn(
+                                  "size-4 mt-1 shrink-0 text-muted-foreground",
+                                  rowsHeld && "invisible"
+                                )}
+                                aria-label="Completed"
+                              />
+                            ) : moveOffer ? null : (
+                              <ChevronRight
+                                className={cn(
+                                  "size-4 mt-1 shrink-0 text-muted-foreground",
+                                  rowsHeld && "invisible"
+                                )}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </>
+                        );
+                        const label = [
+                          activity.title,
+                          activity.meta || (quiet ? "not done" : null),
+                          formatWeekday(parseLocalDate(day.dateKey)),
+                        ]
+                          .filter(Boolean)
+                          .join(", ");
+                        // A held row opens nothing: it may not be the
+                        // session the day turns out to have.
+                        const row =
+                          activity.href && !rowsHeld ? (
                             <Link
                               key={activity.id}
                               to={activity.href}
@@ -690,75 +733,86 @@ export default function TrainingPlan() {
                             <div
                               key={activity.id}
                               className="flex min-h-[44px] flex-1 items-start gap-2 py-1"
+                              aria-hidden={rowsHeld || undefined}
                             >
                               {content}
                             </div>
                           );
-                          return moveOffer ? (
-                            <div
-                              key={activity.id}
-                              className="flex items-start gap-1"
+                        return moveOffer ? (
+                          <div
+                            key={activity.id}
+                            className="flex items-start gap-1"
+                          >
+                            {row}
+                            <Button
+                              variant="ghost"
+                              className="shrink-0 text-running-strong"
+                              onClick={() =>
+                                setMove({ id: activity.runDay?.id })
+                              }
+                              aria-label={`Move ${activity.title}`}
                             >
-                              {row}
-                              <Button
-                                variant="ghost"
-                                className="shrink-0 text-running-strong"
-                                onClick={() =>
-                                  setMove({ id: activity.runDay?.id })
-                                }
-                                aria-label={`Move ${activity.title}`}
-                              >
-                                Move
-                              </Button>
-                            </div>
-                          ) : (
-                            row
-                          );
-                        })}
+                              Move
+                            </Button>
+                          </div>
+                        ) : (
+                          row
+                        );
+                      })}
                       {/* A day before the plan began says nothing: it held
-                          no plan to keep or to miss. */}
-                      {(historyUnknown ||
-                        (day.isEmpty && !day.beforeStart)) && (
+                          no plan to keep or to miss. A rest day's words wait
+                          for the saved sessions, which can put one on it,
+                          and hold their place until then. */}
+                      {day.isEmpty && !day.beforeStart && (
                         <div className="py-1">
                           <p className="text-base font-bold">
-                            {evidenceFailed
-                              ? "Activity unavailable"
-                              : evidencePending
-                                ? "Loading activities"
-                                : "Rest day"}
+                            {evidenceFailed ? (
+                              "Activity unavailable"
+                            ) : (
+                              <Held on={evidencePending}>Rest day</Held>
+                            )}
                           </p>
-                          {(evidencePending || evidenceFailed) && (
+                          {evidenceFailed && (
                             <p className="text-xs text-muted-foreground">
                               Saved sessions are still arriving or need a reload
                             </p>
                           )}
                           {/* Today's rest day can still take a session:
-                              an empty workout or a free run. */}
-                          {day.isToday &&
-                            !day.beforeStart &&
-                            !evidencePending &&
-                            !evidenceFailed && (
-                              <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
-                                Add activity:
-                                {(
-                                  [
-                                    ["/empty-workout", "Empty workout"],
-                                    ["/run", "Free run"],
-                                  ] as const
-                                ).map(([to, label]) => (
-                                  <Link
-                                    key={to}
-                                    to={to}
-                                    className={buttonClasses({
-                                      variant: "ghost",
-                                      size: "sm",
-                                    })}
-                                  >
-                                    {label}
-                                  </Link>
-                                ))}
-                              </p>
-                            )}
+                              an empty workout or a free run. The line is
+                              laid out while the sessions are read, unseen
+                              and out of reach, so today's row does not grow
+                              by it when they arrive. */}
+                          {day.isToday && !evidenceFailed && (
+                            <p
+                              className={cn(
+                                "mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground",
+                                evidencePending && "invisible relative"
+                              )}
+                              aria-hidden={evidencePending || undefined}
+                            >
+                              Add activity:
+                              {(
+                                [
+                                  ["/empty-workout", "Empty workout"],
+                                  ["/run", "Free run"],
+                                ] as const
+                              ).map(([to, label]) => (
+                                <Link
+                                  key={to}
+                                  to={to}
+                                  className={buttonClasses({
+                                    variant: "ghost",
+                                    size: "sm",
+                                  })}
+                                >
+                                  {label}
+                                </Link>
+                              ))}
+                              {evidencePending && (
+                                <span className="ds-skeleton visible absolute inset-y-2 left-0 w-2/3 rounded bg-muted dark:bg-muted/60" />
+                              )}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>

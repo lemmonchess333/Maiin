@@ -7,6 +7,16 @@ import CirclesSection, {
 } from "@/components/social/CirclesSection";
 import SpacesDirectory from "@/features/spaces/SpacesDirectory";
 import RaceHero from "@/features/spaces/RaceHero";
+import LeagueCardSkeleton from "@/features/league/LeagueCardSkeleton";
+import WeeklyChallengeCardSkeleton from "@/features/challenges/WeeklyChallengeCardSkeleton";
+import WeekTop from "@/features/challenges/WeekTop";
+import {
+  TOGETHER_SECTION,
+  TOGETHER_STACK,
+} from "@/features/challenges/challengeBoxes";
+import CirclesCardHeld from "@/components/social/CirclesCardHeld";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { useAuth } from "@/lib/auth";
 /* ChallengeList is lazy-loaded so the Social entry chunk stays lean: it
    only loads when the user opens the Together tab. lazyRetry gives the
    same stale-chunk recovery the page-level lazy loads use. */
@@ -38,8 +48,8 @@ const LeagueCard = lazyRetry(() => import("@/features/league/LeagueCard"));
  *              challenges with their medals
  *
  * ChallengeList reads the challenges once and lays the sections out
- * around the parts that read their own data: the race hero, the Circles
- * section and the races and Spaces directory.
+ * around the parts that read their own data: the Circles section and the
+ * races and Spaces directory. The race hero stands above it, drawn here.
  *
  * All of it from the person's first day, however few people are on Tropos
  * (App1 Q6): a challenge, a Space or the league that is still small says
@@ -68,6 +78,11 @@ export default function CommunityView({
   refreshRef,
 }: CommunityViewProps) {
   const preferredDistanceUnit = useDistanceUnit();
+  /* Whether the person is in the league is on their profile, so the
+     league card's placeholder can be the size of the card they will get
+     before its code or its data has arrived. */
+  const { profile } = useAuth();
+  const inLeague = profile?.leagueOptIn === true;
   const resolvedDistanceUnit = distanceUnit ?? preferredDistanceUnit;
   /* Pull-to-refresh awaits the sections' real handles (circles reload
      with its generation guard; challenge progress refetch, which cascades
@@ -109,35 +124,53 @@ export default function CommunityView({
     />
   ) : null;
 
-  /* Suspense wraps the lazy chunk; the fallback is a skeleton the shape
-     of the three sections' first cards, so the page does not jump on
-     first tab open. */
+  const leagueHeld = uid ? (
+    <LeagueCardSkeleton optedIn={inLeague} uid={uid} />
+  ) : null;
+
+  /* The race hero is drawn from the profile and needs none of the lazy
+     code, so it stands above the Suspense: it is on screen from the first
+     frame and is the same card before and after the code arrives.
+
+     Suspense wraps the lazy chunk. Its fallback is the page ChallengeList
+     opens on, in the same boxes (`challengeBoxes`): This week and
+     Circles, each with its heading and the placeholders its cards show
+     while they read, at the heights those cards last had for this
+     account. So the code arriving changes nothing's place. Discover is
+     below the first screen and comes with the code. */
   return (
-    <section aria-label="Community">
+    <section aria-label="Community" className={TOGETHER_STACK}>
+      {uid ? <RaceHero /> : null}
       <Suspense
         fallback={
-          <div className="space-y-8" aria-hidden="true">
-            <div className="h-32 rounded-2xl bg-muted/40 motion-safe:animate-pulse" />
-            <div className="h-40 rounded-2xl bg-muted/40 motion-safe:animate-pulse" />
-            <div className="h-16 rounded-xl bg-muted/40 motion-safe:animate-pulse" />
+          <div className={TOGETHER_STACK} aria-hidden="true">
+            <div className={TOGETHER_SECTION}>
+              <SectionHeading>This week</SectionHeading>
+              <WeekTop
+                uid={uid}
+                loading
+                weekly={<WeeklyChallengeCardSkeleton uid={uid} />}
+              />
+              {leagueHeld}
+            </div>
+            {uid && (
+              <div className={TOGETHER_SECTION}>
+                <SectionHeading>Circles</SectionHeading>
+                <CirclesCardHeld uid={uid} />
+              </div>
+            )}
           </div>
         }
       >
         <ChallengeList
-          hero={uid ? <RaceHero /> : null}
           refreshRef={challengesRefreshRef}
           circles={circles}
           spaces={<SpacesDirectory />}
           league={
             uid ? (
-              <Suspense
-                fallback={
-                  <div
-                    className="h-36 rounded-2xl bg-muted/40 motion-safe:animate-pulse"
-                    aria-hidden="true"
-                  />
-                }
-              >
+              /* The same placeholder the card shows while it reads, so the
+                 card's code arriving changes nothing's size. */
+              <Suspense fallback={leagueHeld}>
                 <LeagueCard uid={uid} />
               </Suspense>
             ) : null

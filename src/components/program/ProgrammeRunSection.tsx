@@ -82,11 +82,10 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/Button";
-import SectionLabel from "@/components/ui/SectionLabel";
-import StatFigure from "@/components/ui/StatFigure";
 import { Card } from "@/components/ui/Card";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import RunFormSheet from "@/components/run/RunFormSheet";
+import FreeRunRecent from "@/components/run/FreeRunRecent";
 import { readString, writeString } from "@/lib/localStore";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -100,23 +99,11 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import {
-  differenceInCalendarDays,
-  formatDistanceToNowStrict,
-  format,
-} from "date-fns";
+import { differenceInCalendarDays, format } from "date-fns";
 import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
 import { logger } from "@/lib/logger";
-import {
-  paceLabel,
-  paceMinSec,
-  durationLabel,
-  distanceLabel,
-  sessionPaceDisplay,
-  storedKmLabel,
-} from "@/lib/runLabels";
-import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
+import { sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   getScheduledRunStatus,
@@ -225,6 +212,7 @@ import {
 } from "@/lib/dateHelpers";
 import type { UserProfile } from "@/lib/auth";
 import { useUidForStorageKey } from "@/lib/auth";
+import { noCountedSessionYet } from "@/lib/noCountedSession";
 import {
   rollingGoalOf,
   runModeWithPlan,
@@ -1216,7 +1204,9 @@ export default function ProgrammeRunSection({
               fullWidth
               onClick={() => {
                 haptic();
-                navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                navigate("/settings/run-plan", {
+                  state: { backTo: "/program", backLabel: "Train" },
+                });
               }}
             >
               Edit run plan
@@ -1265,7 +1255,9 @@ export default function ProgrammeRunSection({
                   className={ACTION_PAIR}
                   onClick={() => {
                     haptic();
-                    navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                    navigate("/settings/run-plan", {
+                      state: { backTo: "/program", backLabel: "Train" },
+                    });
                   }}
                 >
                   Set next race
@@ -1275,7 +1267,9 @@ export default function ProgrammeRunSection({
                   className={ACTION_PAIR}
                   onClick={() => {
                     haptic();
-                    navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                    navigate("/settings/run-plan", {
+                      state: { backTo: "/program", backLabel: "Train" },
+                    });
                   }}
                 >
                   Manage plan
@@ -1306,7 +1300,9 @@ export default function ProgrammeRunSection({
               fullWidth
               onClick={() => {
                 haptic();
-                navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                navigate("/settings/run-plan", {
+                  state: { backTo: "/program", backLabel: "Train" },
+                });
               }}
             >
               Configure plan
@@ -1347,7 +1343,9 @@ export default function ProgrammeRunSection({
                 className={ACTION_PAIR}
                 onClick={() => {
                   haptic();
-                  navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                  navigate("/settings/run-plan", {
+                    state: { backTo: "/program", backLabel: "Train" },
+                  });
                 }}
               >
                 Set next race
@@ -1388,7 +1386,9 @@ export default function ProgrammeRunSection({
                 onClick={() => {
                   haptic();
                   void dismissFellBehindPrompt();
-                  navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                  navigate("/settings/run-plan", {
+                    state: { backTo: "/program", backLabel: "Train" },
+                  });
                 }}
               >
                 My race moved →
@@ -1498,102 +1498,30 @@ export default function ProgrammeRunSection({
             failed={runsFailed}
           />
 
-          {/* Recent-run context. Hero shell paints immediately;
-              these two lines fade in once useRunningStats resolves.
-              No spinner is shown over the Start CTA above. */}
-          {runsLoading ? (
-            <div className="space-y-2">
-              <div
-                className="h-3.5 rounded bg-muted/60 motion-safe:animate-pulse"
-                style={{ width: "70%" }}
-              />
-              <div
-                className="h-3.5 rounded bg-muted/60 motion-safe:animate-pulse"
-                style={{ width: "55%" }}
-              />
-            </div>
-          ) : freeformCadence.kind === "cold-start" ? (
-            <p className="text-xs text-muted-foreground">
-              Track your first run to see weekly distance and pace trends here.
-            </p>
-          ) : freeformCadence.kind === "lapsed" ? (
-            <p className="text-xs text-muted-foreground">
-              Your last run was {freeformCadence.lastRunDaysAgo} day
-              {freeformCadence.lastRunDaysAgo === 1 ? "" : "s"} ago. Pick it
-              back up whenever you’re ready.
-            </p>
-          ) : (
-            <Card tone="flat" className="space-y-3 rounded-xl">
-              {/* R2-1 descriptive cadence headline (not a target). */}
-              <p className="text-sm font-semibold text-foreground">
-                You’ve run {freeformCadence.count}× in the last{" "}
-                {freeformCadence.weeks} weeks
-              </p>
-              {/* DS3: the week as three plain numbers, where one grey line
-                  carried all of them at 12px. */}
-              {thisWeek && (
-                <div>
-                  <SectionLabel>This week</SectionLabel>
-                  <div className="mt-2 grid grid-cols-3 divide-x divide-border/60">
-                    {/* `storedKmLabel` takes KILOMETRES into the reader's
-                        unit. A bare `km` once showed a miles reader the
-                        metric figure beside a converted pace. */}
-                    <StatFigure
-                      value={storedKmLabel(
-                        thisWeekDone.metres / 1000,
-                        unit,
-                        false,
-                        1
-                      )}
-                      unit={distanceUnitLabel(unit)}
-                    />
-                    <StatFigure
-                      value={String(thisWeekDone.runs)}
-                      unit={thisWeekDone.runs === 1 ? "run" : "runs"}
-                    />
-                    <StatFigure
-                      value={
-                        thisWeek.avgPace > 0
-                          ? paceMinSec(thisWeek.avgPace, unit)
-                          : "—"
-                      }
-                      unit={`${paceUnitLabel(unit)} avg`}
-                    />
-                  </div>
-                </div>
-              )}
-              {/* Prose labels in the body font; only the numerals take
-                  tabular digits (`font-mono`). Each fact stays whole when
-                  the line wraps ("5.0 km", "1 day ago"). */}
-              {lastRun && (
-                <p className="text-sm text-muted-foreground">
-                  <span className="text-foreground">Last run</span>
-                  {" · "}
-                  <span className="whitespace-nowrap font-mono tabular-nums">
-                    {distanceLabel(lastRun.distance, unit)}
-                  </span>
-                  {" · "}
-                  <span className="whitespace-nowrap font-mono tabular-nums">
-                    {durationLabel(lastRun.duration)}
-                  </span>
-                  {lastRun.avgPace > 0 && (
-                    <>
-                      {" · "}
-                      <span className="whitespace-nowrap font-mono tabular-nums">
-                        {paceLabel(lastRun.avgPace, unit)}
-                      </span>
-                    </>
-                  )}
-                  {" · "}
-                  <span className="whitespace-nowrap">
-                    {formatDistanceToNowStrict(lastRun.completedAt, {
-                      addSuffix: true,
-                    })}
-                  </span>
-                </p>
-              )}
-            </Card>
-          )}
+          {/* Recent runs. While they are read the block holds its own
+              place: the shape it had on this account's last visit, or for
+              an account the server knows has saved no session yet, the
+              first-run sentence (`FreeRunRecent`). */}
+          <FreeRunRecent
+            loading={runsLoading}
+            failed={runsFailed}
+            cadence={freeformCadence}
+            week={
+              thisWeek
+                ? {
+                    metres: thisWeekDone.metres,
+                    runs: thisWeekDone.runs,
+                    avgPace: thisWeek.avgPace,
+                  }
+                : null
+            }
+            lastRun={lastRun}
+            unit={unit}
+            uid={storageUid}
+            now={cadenceNow}
+            weekKey={thisWeekKey}
+            newAccount={noCountedSessionYet(profile)}
+          />
 
           {/* Run9: the 30-minute goal, offered to a free runner who said
               they are new to running and has not had it. Opens Run plan on
@@ -1703,7 +1631,9 @@ export default function ProgrammeRunSection({
                 type="button"
                 onClick={() => {
                   haptic();
-                  navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                  navigate("/settings/run-plan", {
+                    state: { backTo: "/program", backLabel: "Train" },
+                  });
                 }}
                 className="flex-1 flex items-center gap-3 text-left min-w-0"
                 style={{ minHeight: 44 }}
@@ -2200,7 +2130,9 @@ export default function ProgrammeRunSection({
               }
               onEdit={() => {
                 haptic();
-                navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+                navigate("/settings/run-plan", {
+                  state: { backTo: "/program", backLabel: "Train" },
+                });
               }}
             />
           )}
@@ -2305,7 +2237,9 @@ export default function ProgrammeRunSection({
             type="button"
             onClick={() => {
               haptic();
-              navigate("/settings/run-plan", { state: { backTo: "/program", backLabel: "Train" } });
+              navigate("/settings/run-plan", {
+                state: { backTo: "/program", backLabel: "Train" },
+              });
             }}
             className="inline-flex items-center gap-0.5 min-h-[44px] px-2 -my-1 -mr-1 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:active:scale-[0.97] transition-transform rounded-md"
           >
