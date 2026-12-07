@@ -194,6 +194,7 @@ export default function RunDetail() {
      is closed. The map draws it, and a tap on the map moves its nearer
      end. */
   const [segmentRange, setSegmentRange] = useState<PointRange | null>(null);
+  const [scrubPoint, setScrubPoint] = useState<GPSPoint | null>(null);
   const [replayIndex, setReplayIndex] = useState(0);
   const replayRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const replayEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -477,6 +478,7 @@ export default function RunDetail() {
             darkMode={darkTheme}
             replayIndex={replaying ? replayIndex : undefined}
             highlight={segmentRange}
+            focusPoint={replaying ? null : scrubPoint}
             onMapTap={(at) =>
               setSegmentRange((range) =>
                 range
@@ -864,7 +866,11 @@ export default function RunDetail() {
 
         {/* Elevation profile */}
         {run.points?.length > 0 && (
-          <ElevationProfile points={run.points} accentColor={THEME.running} />
+          <ElevationProfile
+            points={run.points}
+            accentColor={THEME.running}
+            onScrubPoint={setScrubPoint}
+          />
         )}
 
         {/* Run this route again (follow its GPS line), save it as a
