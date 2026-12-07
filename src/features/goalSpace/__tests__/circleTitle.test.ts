@@ -28,7 +28,7 @@ describe("circleTitle", () => {
       "Strength Block"
     );
     expect(circleTitle({ title: "h1tl3r squad", type: "race" })).toBe(
-      "Race Journey"
+      "Race Prep"
     );
     expect(
       circleTitle({ title: "nazi-gym", type: "nutrition_consistency" })

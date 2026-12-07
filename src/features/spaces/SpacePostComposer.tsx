@@ -224,7 +224,7 @@ export default function SpacePostComposer({
       write.catch((err) =>
         logger.warn("[SpacePostComposer] queued post rejected", err)
       );
-      finish("Post queued. It goes up when you reconnect.");
+      finish("Post saved. It will go up when you reconnect.");
       setBusy(false);
       return;
     }
@@ -247,8 +247,8 @@ export default function SpacePostComposer({
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">
-          Text posts save on this device and go up when you reconnect. Photos
-          need a connection.
+          Text posts save offline and go up when you reconnect. Photos need a
+          connection.
         </SustainedOfflineBanner>
         <input
           type="text"

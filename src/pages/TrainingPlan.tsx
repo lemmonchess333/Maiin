@@ -347,12 +347,12 @@ export default function TrainingPlan() {
           variant="neutral"
           description={
             waitingToSync
-              ? `${visibleNotice.text}. Waiting to sync; the change will be checked when you reconnect.`
+              ? `${visibleNotice.text}. This change will be confirmed when you reconnect.`
               : visibleNotice.queued
                 ? settledMove?.kind === "moveRunDay" &&
                   settledMove.result === "declined"
-                  ? "A queued run change could not be applied. Review the current week."
-                  : "Queued changes checked. Review the updated week."
+                  ? "A pending run change could not be applied. Review the current week."
+                  : "Pending changes checked. Review the updated week."
                 : `${visibleNotice.text}.`
           }
           onDismiss={() => setNotice(null)}
@@ -374,7 +374,7 @@ export default function TrainingPlan() {
       {readiness === "failed" && (
         <ErrorState
           title="Couldn’t load the latest plan"
-          description="Any cached week is shown below. Reload before making changes."
+          description="Your last saved week is shown below. Reload before making changes."
           retry={{ onClick: () => navigate(0) }}
         />
       )}

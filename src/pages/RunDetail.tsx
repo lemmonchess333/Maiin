@@ -20,6 +20,7 @@ import {
   Spline,
   Scissors,
   Compass,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -82,10 +83,16 @@ import {
 } from "@/lib/segments";
 import { parseGoalRaceRecord } from "@/lib/racePrediction";
 import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
-import { detectBestEfforts, splitsForDisplay, type GPSPoint } from "@/lib/gps";
+import {
+  detectBestEfforts,
+  splitPointRange,
+  splitsForDisplay,
+  type GPSPoint,
+} from "@/lib/gps";
 import { parseRunLapSplits } from "@/lib/runLaps";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { elevationLabel, runTitle } from "@/lib/runLabels";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -200,8 +207,11 @@ export default function RunDetail() {
      is closed. The map draws it, and a tap on the map moves its nearer
      end. */
   const [segmentRange, setSegmentRange] = useState<PointRange | null>(null);
+  const [selectedSplitKm, setSelectedSplitKm] = useState<number | null>(null);
   const [scrubPoint, setScrubPoint] = useState<GPSPoint | null>(null);
   const [replayIndex, setReplayIndex] = useState(0);
+  const reducedMotion = useReducedMotion();
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   const replayRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const replayEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -341,6 +351,14 @@ export default function RunDetail() {
   );
   const splitCount = displaySplits.length;
   const hasGpsTrace = (run.points?.length ?? 0) > 1;
+  const selectedSplit =
+    selectedSplitKm !== null
+      ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
+      : null;
+  const splitHighlight =
+    !segmentRange && !replaying && selectedSplit !== null && hasGpsTrace
+      ? splitPointRange(run.points, selectedSplit.km, lapUnit)
+      : null;
 
   /* Run13 item 4 — grade-adjusted pace, DISPLAY-ONLY. Outdoor GPS runs
      with material climb (≥8 m/km, gated in the module) get one calm
@@ -473,7 +491,7 @@ export default function RunDetail() {
     <div className="min-h-screen bg-background pb-24">
       {/* Map — full bleed, tall */}
       {run.points?.length > 1 ? (
-        <div className="relative h-80">
+        <div ref={mapContainerRef} className="relative h-80">
           <RunMap
             points={run.points}
             currentPoint={null}
@@ -483,7 +501,9 @@ export default function RunDetail() {
             avgPaceSecPerKm={avgPace}
             darkMode={darkTheme}
             replayIndex={replaying ? replayIndex : undefined}
-            highlight={segmentRange}
+            highlight={segmentRange ?? splitHighlight}
+            highlightTone={segmentRange ? "chrome" : "running"}
+            fitHighlight={!segmentRange && !replaying}
             focusPoint={replaying ? null : scrubPoint}
             onMapTap={(at) =>
               setSegmentRange((range) =>
@@ -517,20 +537,54 @@ export default function RunDetail() {
               <path d="M19 12H5M12 5l-7 7 7 7" />
             </svg>
           </button>
+          {/* Active split pill — lets the runner see which split is highlighted
+              and clear back to the full route with one tap. */}
+          {splitHighlight && selectedSplit && (
+            <div className="absolute bottom-3 left-3 z-10">
+              <Button
+                variant="ghost"
+                size="md"
+                rightIcon={<X className="size-3.5" aria-hidden="true" />}
+                onClick={() => setSelectedSplitKm(null)}
+                aria-label={`Clear ${lapUnit === "mi" ? "mile" : "km"} ${selectedSplit.km} highlight and show full route`}
+                data-testid="run-map-split-pill"
+                className="rounded-full border border-white/15 bg-black/65 px-3 text-xs font-medium text-white hover:bg-black/80 backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
+              >
+                <span className="font-mono tabular-nums">
+                  {lapUnit === "mi" ? "Mi" : "Km"} {selectedSplit.km}
+                </span>
+                {Number.isFinite(selectedSplit.paceSeconds) &&
+                  selectedSplit.paceSeconds > 0 && (
+                    <>
+                      {" · "}
+                      <span className="font-mono tabular-nums">
+                        {paceMinSec(selectedSplit.paceSeconds, unit)}
+                      </span>
+                    </>
+                  )}
+              </Button>
+            </div>
+          )}
           {/* Replay & 3D Flyover buttons */}
           <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
             <Button
               variant="sport"
               size="md"
               leftIcon={<Compass className="size-4" aria-hidden="true" />}
-              onClick={() => setFlyoverOpen(true)}
+              onClick={() => {
+                setSelectedSplitKm(null);
+                setFlyoverOpen(true);
+              }}
               className="px-3 text-xs shadow-md"
             >
               3D Flyover
             </Button>
             <button
               type="button"
-              onClick={startReplay}
+              onClick={() => {
+                setSelectedSplitKm(null);
+                startReplay();
+              }}
               disabled={replaying}
               className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
               style={{
@@ -878,6 +932,17 @@ export default function RunDetail() {
             unit={unit}
             lapSplits={lapSplits}
             averagePaceSeconds={avgPace}
+            selectedSplit={selectedSplitKm}
+            onSelectSplit={setSelectedSplitKm}
+            onShowOnMap={
+              hasGpsTrace
+                ? () =>
+                    mapContainerRef.current?.scrollIntoView({
+                      behavior: reducedMotion ? "auto" : "smooth",
+                      block: "start",
+                    })
+                : undefined
+            }
           />
         )}
 

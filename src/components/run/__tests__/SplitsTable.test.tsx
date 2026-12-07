@@ -4,7 +4,7 @@
  * whose length is the lap's speed against the fastest lap's. The fastest
  * lap is marked by weight and named in words, never by a colour.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   cleanup,
   fireEvent,
@@ -318,5 +318,44 @@ describe("SplitsTable — half-run pacing insight", () => {
     // Tap same lap again to dismiss
     fireEvent.click(rows[0]);
     expect(screen.queryByTestId("split-delta-readout")).toBeNull();
+  });
+
+  it("emits onSelectSplit and exposes a Show on map action when wired to a route map", () => {
+    const onSelectSplit = vi.fn();
+    const onShowOnMap = vi.fn();
+    const { rerender } = render(
+      <SplitsTable
+        splits={[split(1, 372), split(2, 360), split(3, 352)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={360}
+        selectedSplit={null}
+        onSelectSplit={onSelectSplit}
+        onShowOnMap={onShowOnMap}
+      />
+    );
+
+    const rows = bodyRows();
+    fireEvent.click(rows[1]);
+    expect(onSelectSplit).toHaveBeenCalledWith(2);
+
+    rerender(
+      <SplitsTable
+        splits={[split(1, 372), split(2, 360), split(3, 352)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={360}
+        selectedSplit={2}
+        onSelectSplit={onSelectSplit}
+        onShowOnMap={onShowOnMap}
+      />
+    );
+
+    const jump = screen.getByRole("button", { name: "Show on map" });
+    fireEvent.click(jump);
+    expect(onShowOnMap).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(bodyRows()[1]);
+    expect(onSelectSplit).toHaveBeenLastCalledWith(null);
   });
 });

@@ -191,3 +191,111 @@ export function burnBasemapCredit(
   ctx.fillStyle = dark ? THEME.textPrimary : THEME.bg;
   ctx.fillText(credit, x + padX, y + pillHeight / 2, textWidth);
 }
+
+/** Source ID for MapLibre's 3D elevation mesh on RunFlyoverModal. */
+export const TERRAIN_DEM_SOURCE_ID = "tropos-terrain-dem";
+
+const TERRAIN_HILLSHADE_LAYER_ID = "tropos-terrain-hillshade";
+const TERRAIN_DEM_TILES =
+  "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+const TERRAIN_DEM_ATTRIBUTION = "Elevation © AWS Open Data / Mapzen";
+const TERRAIN_EXAGGERATION = 1.35;
+
+/**
+ * Enable or disable real 3D elevation terrain and subtle hillshading on a
+ * loaded MapLibre map using public AWS Open Data Terrarium DEM tiles.
+ *
+ * Degrades silently to a flat map (returning `false`) when the WebGL context
+ * or test mock does not implement MapLibre terrain APIs.
+ */
+export function applyFlyoverTerrain(
+  map: MapLibreMap,
+  {
+    enabled,
+    darkMode,
+    beforeLayerId,
+  }: {
+    enabled: boolean;
+    darkMode: boolean;
+    beforeLayerId?: string;
+  }
+): boolean {
+  if (typeof map.setTerrain !== "function") return false;
+  try {
+    if (!enabled) {
+      map.setTerrain(null);
+      if (
+        typeof map.getLayer === "function" &&
+        map.getLayer(TERRAIN_HILLSHADE_LAYER_ID) &&
+        typeof map.setLayoutProperty === "function"
+      ) {
+        map.setLayoutProperty(TERRAIN_HILLSHADE_LAYER_ID, "visibility", "none");
+      }
+      return true;
+    }
+
+    if (
+      typeof map.getSource === "function" &&
+      !map.getSource(TERRAIN_DEM_SOURCE_ID) &&
+      typeof map.addSource === "function"
+    ) {
+      map.addSource(TERRAIN_DEM_SOURCE_ID, {
+        type: "raster-dem",
+        tiles: [TERRAIN_DEM_TILES],
+        encoding: "terrarium",
+        tileSize: 256,
+        maxzoom: 15,
+        attribution: TERRAIN_DEM_ATTRIBUTION,
+      });
+    }
+
+    if (
+      typeof map.getLayer === "function" &&
+      !map.getLayer(TERRAIN_HILLSHADE_LAYER_ID) &&
+      typeof map.addLayer === "function"
+    ) {
+      const insertBefore =
+        beforeLayerId && map.getLayer(beforeLayerId)
+          ? beforeLayerId
+          : undefined;
+      map.addLayer(
+        {
+          id: TERRAIN_HILLSHADE_LAYER_ID,
+          type: "hillshade",
+          source: TERRAIN_DEM_SOURCE_ID,
+          paint: {
+            "hillshade-exaggeration": darkMode ? 0.3 : 0.38,
+            "hillshade-shadow-color": THEME.bg,
+            "hillshade-highlight-color": darkMode
+              ? THEME.neutral[50]
+              : THEME.neutral[100],
+            "hillshade-accent-color": darkMode
+              ? THEME.surface
+              : THEME.neutral[300],
+          },
+        },
+        insertBefore
+      );
+    }
+
+    if (
+      typeof map.getLayer === "function" &&
+      map.getLayer(TERRAIN_HILLSHADE_LAYER_ID) &&
+      typeof map.setLayoutProperty === "function"
+    ) {
+      map.setLayoutProperty(
+        TERRAIN_HILLSHADE_LAYER_ID,
+        "visibility",
+        "visible"
+      );
+    }
+
+    map.setTerrain({
+      source: TERRAIN_DEM_SOURCE_ID,
+      exaggeration: TERRAIN_EXAGGERATION,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -13,7 +13,15 @@ import {
   useFoodFavourites,
   type FoodFavourite,
 } from "@/hooks/useFoodFavourites";
-import { RotateCcw, Check, Plus, Minus, Download, X } from "lucide-react";
+import {
+  AlertTriangle,
+  RotateCcw,
+  Check,
+  Plus,
+  Minus,
+  Download,
+  X,
+} from "lucide-react";
 import { m } from "framer-motion";
 import { EASE_OUT } from "@/lib/motion";
 import { Drawer } from "vaul";
@@ -1175,7 +1183,10 @@ export default function FoodAnalyzer({
                   className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning-bg text-warning-strong flex items-start gap-2"
                   role="status"
                 >
-                  <span aria-hidden="true">⚠</span>
+                  <AlertTriangle
+                    className="size-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
                   <div className="text-xs leading-relaxed">
                     <span className="font-semibold">
                       AI estimate. Review carefully.

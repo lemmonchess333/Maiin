@@ -283,9 +283,7 @@ export function ChallengeCard({
       ) : (
         <div
           className="relative overflow-hidden border-b border-border/50 h-24"
-          style={{
-            background: `linear-gradient(150deg, ${accent}24 0%, ${accent}0A 55%, ${accent}12 100%)`,
-          }}
+          style={{ backgroundColor: `${accent}14` }}
         >
           <HeroIcon
             size={104}

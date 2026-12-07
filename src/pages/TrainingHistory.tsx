@@ -473,7 +473,7 @@ export default function TrainingHistory() {
       {provisional && (
         <Banner
           variant="neutral"
-          description="Showing available sessions on this device. This period may be incomplete until history finishes syncing."
+          description="Showing saved offline sessions. This period may be incomplete until you reconnect."
           action={
             <Button variant="ghost" onClick={retry}>
               Retry
@@ -664,7 +664,7 @@ export default function TrainingHistory() {
         ) : provisional ? (
           <EmptyState
             headline="This period isn’t fully loaded"
-            sub="No matching sessions are available on this device yet. Connect and retry to check the full period."
+            sub="No matching sessions are saved offline yet. Connect and retry to check the full period."
             action={{ label: "Try again", onClick: retry }}
           />
         ) : !pending && !failed ? (
