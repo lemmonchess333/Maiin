@@ -19,6 +19,7 @@ import {
   Pencil,
   Spline,
   Scissors,
+  Compass,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -98,6 +99,10 @@ const RunNotesSheet = lazyRetry(
   () => import("@/components/run/RunNotesSheet")
 );
 const RunCropSheet = lazyRetry(() => import("@/components/run/RunCropSheet"));
+/* Loaded only when the runner opens the interactive 3D Flyover stage. */
+const RunFlyoverModal = lazyRetry(
+  () => import("@/components/run/RunFlyoverModal")
+);
 /* Loaded on the first tap of "Make a segment", not with the page. */
 const SegmentMaker = lazyRetry(() => import("@/components/run/SegmentMaker"));
 /* The run's segment efforts arrive from the server after the page has
@@ -183,6 +188,7 @@ export default function RunDetail() {
   } | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [cropWanted, setCropWanted] = useState(false);
+  const [flyoverOpen, setFlyoverOpen] = useState(false);
   /* The name just saved, shown before the page reads the run again. */
   const [renamed, setRenamed] = useState<string | null>(null);
   const lapSplits = useMemo(
@@ -509,20 +515,31 @@ export default function RunDetail() {
               <path d="M19 12H5M12 5l-7 7 7 7" />
             </svg>
           </button>
-          {/* Replay button */}
-          <button
-            type="button"
-            onClick={startReplay}
-            disabled={replaying}
-            className="absolute bottom-3 right-3 inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md z-10 disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-            style={{
-              background: "rgba(0,0,0,0.55)",
-              color: "white",
-              border: "1px solid rgba(255,255,255,0.15)",
-            }}
-          >
-            {replaying ? "▶ Replaying…" : "▶ Replay"}
-          </button>
+          {/* Replay & 3D Flyover buttons */}
+          <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
+            <Button
+              variant="sport"
+              size="md"
+              leftIcon={<Compass className="size-4" aria-hidden="true" />}
+              onClick={() => setFlyoverOpen(true)}
+              className="px-3 text-xs shadow-md"
+            >
+              3D Flyover
+            </Button>
+            <button
+              type="button"
+              onClick={startReplay}
+              disabled={replaying}
+              className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+              style={{
+                background: "rgba(0,0,0,0.55)",
+                color: "white",
+                border: "1px solid rgba(255,255,255,0.15)",
+              }}
+            >
+              {replaying ? "▶ Replaying…" : "▶ Replay"}
+            </button>
+          </div>
         </div>
       ) : (
         /* No map — show back button inline */
@@ -1086,6 +1103,20 @@ export default function RunDetail() {
                 paceSecPerKm: s.paceSeconds,
               })),
             }}
+          />
+        </Suspense>
+      )}
+
+      {flyoverOpen && hasGpsTrace && (
+        <Suspense fallback={null}>
+          <RunFlyoverModal
+            points={run.points}
+            title={heading}
+            durationSec={typeof run.duration === "number" ? run.duration : 0}
+            avgPaceSecPerKm={avgPace}
+            unit={unit}
+            darkMode={darkTheme}
+            onClose={() => setFlyoverOpen(false)}
           />
         </Suspense>
       )}
