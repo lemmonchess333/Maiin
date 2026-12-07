@@ -10,6 +10,7 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { BadgeHex } from "./BadgeHex";
 import { SealPrompt, SealStage } from "./SealCeremony";
+import { TiltMedallion } from "./TiltMedallion";
 import { useSealBreak } from "./useSealBreak";
 import { Trophy } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -116,13 +117,15 @@ export function BadgeEarnedContent({
 
         {/* Badge stage — sealed → cracked → broken open. */}
         <SealStage seal={seal} prize={`new ${badge.tier} badge`}>
-          <BadgeHex
-            Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-            tier={badge.tier}
-            earned
-            size={120}
-            imageSrc={BADGE_ART[badge.id]}
-          />
+          <TiltMedallion enabled={revealed && !reduce}>
+            <BadgeHex
+              Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+              tier={badge.tier}
+              earned
+              size={120}
+              imageSrc={BADGE_ART[badge.id]}
+            />
+          </TiltMedallion>
         </SealStage>
 
         {/* The prompt sits over the words and Done, which are laid out
