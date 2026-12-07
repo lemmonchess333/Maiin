@@ -414,7 +414,9 @@ describe("DS ratchets — surface-level drift", () => {
   // time (1) and the 3-2-1's whole-screen tap (1) are chips and surfaces,
   // which stay bare; the set table's two ticks, the old rest timer's time
   // and one of the screen's own went, so the screen is two up.
-  const RAW_BUTTON_BASELINE = 287;
+  // 287 → 284: Upgrade's header Back/Close and Manage subscription moved
+  // onto IconButton and Button.
+  const RAW_BUTTON_BASELINE = 284;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

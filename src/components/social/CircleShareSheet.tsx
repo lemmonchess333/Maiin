@@ -185,7 +185,7 @@ export default function CircleShareSheet({
                   className={cn(
                     "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
                     selectedId === c.space.id
-                      ? "bg-primary/10 border border-primary/40"
+                      ? "bg-card border border-primary ring-1 ring-primary"
                       : "bg-muted chip-edge border border-transparent"
                   )}
                 >

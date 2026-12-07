@@ -1128,10 +1128,11 @@ export default function CirclesSection({
           ref={measureCard}
           className="rounded-2xl bg-card p-4 space-y-3 surface-flat"
         >
-          <div className="flex items-start gap-3">
-            <div className="size-9 shrink-0 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Users className="size-4 text-primary-strong" aria-hidden />
-            </div>
+          <div className="flex items-start gap-2.5">
+            <Users
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              aria-hidden
+            />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">
                 Train with a few friends
@@ -1508,7 +1509,7 @@ export default function CirclesSection({
                 (t) => t.type === template
               );
               return (
-                <div className="flex items-start justify-between gap-2 p-3 rounded-xl bg-primary/10 border border-primary ring-1 ring-primary/30">
+                <div className="flex items-start justify-between gap-2 p-3 rounded-xl border border-primary ring-1 ring-primary">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">
                       {chosen?.label}
@@ -1558,7 +1559,7 @@ export default function CirclesSection({
                     className={cn(
                       "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97] flex items-start justify-between gap-3",
                       selected
-                        ? "bg-primary/12 border border-primary ring-1 ring-primary/30"
+                        ? "bg-card border border-primary ring-1 ring-primary"
                         : "bg-muted chip-edge border border-transparent"
                     )}
                   >

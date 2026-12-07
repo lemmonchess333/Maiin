@@ -515,7 +515,7 @@ export default function ExercisePicker({
                   className={cn(
                     "rounded-full px-3.5 text-xs whitespace-nowrap shrink-0",
                     selectedEquipment === label
-                      ? "font-semibold border-primary/40 bg-primary/10 text-foreground"
+                      ? "font-semibold border-transparent bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90"
                       : "font-medium text-muted-foreground"
                   )}
                 >
