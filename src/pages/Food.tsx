@@ -23,6 +23,7 @@ import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
+import { cn } from "@/lib/utils";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
   commitMealDeletes,
@@ -632,12 +633,14 @@ export default function Food() {
   const todaysMeals = getMealsForDate(selectedDate);
 
   const [prevDate, setPrevDate] = useState(selectedDate);
+  const [dateDir, setDateDir] = useState<-1 | 0 | 1>(0);
   /* The hero draws in when Food opens. A day switch remounts it (the
      `key` below, which also resets its log haptic and celebration
      guards), and from then on it arrives at the day's figures rather
      than counting up from zero on every tap of the week strip. */
   const [heroDrawIn, setHeroDrawIn] = useState(true);
   if (prevDate !== selectedDate) {
+    setDateDir(selectedDate > prevDate ? 1 : -1);
     setPrevDate(selectedDate);
     if (heroDrawIn) setHeroDrawIn(false);
     // Clear any in-flight typed text on date change. Without this,
@@ -2720,16 +2723,26 @@ export default function Food() {
           composer pills. */}
       <m.div variants={pageItemVariant} className="space-y-3">
         {/* Keyed by day, as the hero above is: a new day is a new list,
-            not the old day's rows folding away among the new ones. */}
-        <FoodTimeline
+            not the old day's rows folding away among the new ones, sliding
+            in from the direction stepped on the date bar. */}
+        <div
           key={selectedDate}
-          meals={visibleTodaysMeals}
-          openRowId={openRowId}
-          setOpenRowId={setOpenRowId}
-          onDelete={handleDeleteMeal}
-          onEdit={setEditingGroup}
-          isToday={isToday}
-        />
+          className={cn(
+            dateDir !== 0 &&
+              "motion-safe:transition-[opacity,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0",
+            dateDir > 0 && "motion-safe:starting:[transform:translateX(16px)]",
+            dateDir < 0 && "motion-safe:starting:[transform:translateX(-16px)]"
+          )}
+        >
+          <FoodTimeline
+            meals={visibleTodaysMeals}
+            openRowId={openRowId}
+            setOpenRowId={setOpenRowId}
+            onDelete={handleDeleteMeal}
+            onEdit={setEditingGroup}
+            isToday={isToday}
+          />
+        </div>
 
         {visibleTodaysMeals.length > 0 &&
           uid &&

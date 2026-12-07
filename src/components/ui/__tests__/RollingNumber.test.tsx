@@ -12,7 +12,7 @@ describe("RollingNumber", () => {
       </p>
     );
     const p = container.querySelector("p")!;
-    expect(p.textContent).toBe("1,250");
+    expect(p.textContent).toBe((1250).toLocaleString());
     expect(p.querySelector(".ds-digit-up")).toBeNull();
     expect(p.querySelector(".ds-digit-down")).toBeNull();
     // Zero wrapper spans on initial mount so sibling span selectors stay intact.

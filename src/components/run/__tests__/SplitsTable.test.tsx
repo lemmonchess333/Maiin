@@ -5,7 +5,13 @@
  * lap is marked by weight and named in words, never by a colour.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import SplitsTable from "../SplitsTable";
 import type { Split } from "@/lib/gps";
 import { THEME } from "@/lib/theme";
@@ -280,5 +286,37 @@ describe("SplitsTable — half-run pacing insight", () => {
     expect(screen.getByText(/Even split/)).toHaveTextContent(
       "Even split · first half 5:10 · second half 5:12 /km"
     );
+  });
+
+  it("animates pace bars in and toggles signed delta vs run average when a split row is tapped", () => {
+    render(
+      <SplitsTable
+        splits={FLAT}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={360}
+      />
+    );
+    const rows = bodyRows();
+    expect(within(rows[0]).getByTestId("split-bar")).toHaveClass(
+      "ds-split-bar-in"
+    );
+    expect(screen.queryByTestId("split-delta-readout")).toBeNull();
+
+    // Tap fastest lap (352 s vs 360 s avg → −8 s vs avg)
+    fireEvent.click(rows[2]);
+    expect(screen.getByTestId("split-delta-readout")).toHaveTextContent(
+      /km 3 · 5:52 \/km.*−8 s vs avg/
+    );
+
+    // Tap slower lap (372 s vs 360 s avg → +12 s vs avg)
+    fireEvent.click(rows[0]);
+    expect(screen.getByTestId("split-delta-readout")).toHaveTextContent(
+      /km 1 · 6:12 \/km.*\+12 s vs avg/
+    );
+
+    // Tap same lap again to dismiss
+    fireEvent.click(rows[0]);
+    expect(screen.queryByTestId("split-delta-readout")).toBeNull();
   });
 });
