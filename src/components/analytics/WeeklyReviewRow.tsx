@@ -27,12 +27,10 @@ export default function WeeklyReviewRow() {
     >
       {/* The icon, the chevron and the gaps in px, so at larger text the
           words get the room ("Weekly review" overflowed at 320 px, 2x). */}
-      <div className="flex size-[36px] shrink-0 items-center justify-center rounded-xl bg-primary/10">
-        <CalendarCheck
-          className="size-[16px] text-primary"
-          aria-hidden="true"
-        />
-      </div>
+      <CalendarCheck
+        className="size-[18px] shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
       <p className="min-w-0 flex-1 text-sm font-semibold text-foreground">
         Weekly review
       </p>

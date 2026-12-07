@@ -223,10 +223,11 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
     return (
       <div className="p-4 rounded-2xl bg-card space-y-2 surface-flat">
         <SectionLabel as="h2">Momentum check-in</SectionLabel>
-        <div className="flex items-start gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 shrink-0">
-            <CheckCircle2 className="size-4 text-primary" aria-hidden="true" />
-          </div>
+        <div className="flex items-start gap-2.5">
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0 text-foreground"
+            aria-hidden="true"
+          />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-foreground">
               Checked in: {feelLabel}
@@ -259,10 +260,11 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   return (
     <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 shrink-0">
-            <CalendarCheck className="size-4 text-primary" aria-hidden="true" />
-          </div>
+        <div className="flex items-start gap-2.5">
+          <CalendarCheck
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
           <div>
             <SectionLabel as="h2">Momentum check-in</SectionLabel>
             <p className="text-sm font-semibold text-foreground">

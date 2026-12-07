@@ -43,11 +43,6 @@ const EXEMPT: { file: string; has?: string; why: string }[] = [
   { file: "src/pages/AdminModeration.tsx", why: "an operator page" },
   {
     file: "src/pages/Upgrade.tsx",
-    has: "border-l-4 border-primary",
-    why: "the Pro page's plans: an accent border is their edge",
-  },
-  {
-    file: "src/pages/Upgrade.tsx",
     has: "text-xs text-foreground bg-muted rounded-lg px-3 py-2",
     why: "the Pro page's notes, which stay as the Pro page draws them",
   },
