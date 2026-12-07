@@ -1,4 +1,6 @@
 import { Suspense, useId, useState, type CSSProperties } from "react";
+import { MapPin } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -38,6 +40,12 @@ interface SplitsTableProps {
    *  steps): deeper for a lap faster than the run's average, lighter for
    *  one slower. Without it the bars are the plain coral. */
   averagePaceSeconds?: number;
+  /** Optional controlled selected split ordinal (1-indexed km/mile). */
+  selectedSplit?: number | null;
+  /** Called whenever the runner selects or clears a distance split row. */
+  onSelectSplit?: (km: number | null) => void;
+  /** Optional action to scroll the map into view for the selected split. */
+  onShowOnMap?: () => void;
 }
 
 /** A split's pace in seconds per km, or null for a lap with no usable
@@ -79,9 +87,14 @@ export default function SplitsTable({
   unit,
   lapSplits,
   averagePaceSeconds,
+  selectedSplit,
+  onSelectSplit,
+  onShowOnMap,
 }: SplitsTableProps) {
   const headingId = useId();
-  const [selectedKm, setSelectedKm] = useState<number | null>(null);
+  const [localSelectedKm, setLocalSelectedKm] = useState<number | null>(null);
+  const selectedKm =
+    selectedSplit !== undefined ? selectedSplit : localSelectedKm;
   const hasDistanceSplits = splits.length > 0;
   const laps = lapSplits ?? [];
   const hasLapSplits = laps.length > 0;
@@ -183,7 +196,9 @@ export default function SplitsTable({
 
   const toggleSplit = (km: number) => {
     haptic("select");
-    setSelectedKm((prev) => (prev === km ? null : km));
+    const next = selectedKm === km ? null : km;
+    if (selectedSplit === undefined) setLocalSelectedKm(next);
+    onSelectSplit?.(next);
   };
 
   const distanceTable = (
@@ -315,7 +330,7 @@ export default function SplitsTable({
         </tbody>
       </table>
       {inspectedSplit && inspectedPace !== null && inspectedDeltaS !== null && (
-        <p
+        <div
           key={inspectedSplit.km}
           role="status"
           aria-live="polite"
@@ -333,21 +348,34 @@ export default function SplitsTable({
             </span>{" "}
             {paceUnit}
           </span>
-          <span
-            className={cn(
-              "font-mono tabular-nums font-semibold",
-              inspectedDeltaS < 0
-                ? "text-running-strong"
-                : "text-muted-foreground"
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "font-mono tabular-nums font-semibold",
+                inspectedDeltaS < 0
+                  ? "text-running-strong"
+                  : "text-muted-foreground"
+              )}
+            >
+              {inspectedDeltaS === 0
+                ? "On average"
+                : inspectedDeltaS < 0
+                  ? `−${Math.abs(inspectedDeltaS)} s vs avg`
+                  : `+${inspectedDeltaS} s vs avg`}
+            </span>
+            {onShowOnMap && (
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<MapPin className="size-3.5" aria-hidden="true" />}
+                onClick={onShowOnMap}
+                className="-my-2 -mr-1 px-2 text-xs text-foreground"
+              >
+                Show on map
+              </Button>
             )}
-          >
-            {inspectedDeltaS === 0
-              ? "On average"
-              : inspectedDeltaS < 0
-                ? `−${Math.abs(inspectedDeltaS)} s vs avg`
-                : `+${inspectedDeltaS} s vs avg`}
-          </span>
-        </p>
+          </div>
+        </div>
       )}
     </>
   );
