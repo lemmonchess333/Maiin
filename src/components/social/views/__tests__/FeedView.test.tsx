@@ -43,16 +43,28 @@ const joinedSpacePost = (authorId = "member-1") => ({
   },
 });
 
+/** Whether each source's read was switched on, render by render. */
+const reads = vi.hoisted(() => ({
+  following: [] as boolean[],
+  explore: [] as boolean[],
+  spaces: [] as boolean[],
+}));
 vi.mock("@/hooks/useSocialFeed", () => ({
-  useSocialFeed: () => ({
-    ...emptyFeed,
-    ...feedFlags,
-    items: feedItems,
-    error: followingError,
-  }),
+  useSocialFeed: (_filter: boolean, _blocked: unknown, enabled: boolean) => {
+    reads.following.push(enabled);
+    return {
+      ...emptyFeed,
+      ...feedFlags,
+      items: feedItems,
+      error: followingError,
+    };
+  },
 }));
 vi.mock("@/hooks/useDiscoverFeed", () => ({
-  useDiscoverFeed: () => ({ ...emptyFeed, ...feedFlags, items: feedItems }),
+  useDiscoverFeed: (enabled: boolean) => {
+    reads.explore.push(enabled);
+    return { ...emptyFeed, ...feedFlags, items: feedItems };
+  },
 }));
 vi.mock("@/hooks/useFeedSubTabFreshness", () => ({
   useFeedSubTabFreshness: () => ({
@@ -83,7 +95,10 @@ vi.mock("@/features/spaces/useSpacesDirectory", () => ({
 }));
 vi.mock("@/features/spaces/useCommunitiesFeed", () => ({
   MAX_SPACES_IN_FEED: 6,
-  useCommunitiesFeed: () => mockCommunitiesFeed(),
+  useCommunitiesFeed: (enabled: boolean) => {
+    reads.spaces.push(enabled);
+    return mockCommunitiesFeed();
+  },
 }));
 vi.mock("@/features/spaces/useSpacePostLikes", () => ({
   useSpacePostLikes: () => ({
@@ -186,6 +201,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   feedItems = [];
   feedFlags = {};
+  reads.following = [];
+  reads.explore = [];
+  reads.spaces = [];
   directory.entries = JOINED_RUNNERS;
   social.restricted = false;
   social.people = [];
@@ -328,6 +346,82 @@ describe("FeedView — a source keeps what it read", () => {
       screen.getByLabelText("Loading posts from your Spaces")
     ).toBeInTheDocument();
     expect(screen.queryByText("Your spaces are quiet right now")).toBeNull();
+  });
+});
+
+/* With no source in the address, the visit opens on Following for someone
+   who follows anyone and on Explore for someone who does not, and that is
+   not known until the follow count is read. A source drawn before then is
+   one the person may be moved off, with the lines that come with the
+   choice landing over its posts. So until the page has chosen, the view
+   draws no source at all. */
+describe("FeedView — before the visit's source is chosen", () => {
+  const placeholder = () => screen.queryByLabelText("Loading feed");
+  const pending = (more: FeedViewProps = {}) =>
+    setup({
+      sourcePending: true,
+      feedSubTab: "explore",
+      followingCount: null,
+      followingFeedUnlocked: false,
+      ...more,
+    });
+
+  it("holds the feed's placeholder, even over posts a source has kept", () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    pending();
+    expect(placeholder()).toBeInTheDocument();
+    expect(feedOrder()).toEqual([]);
+    expect(screen.queryByText("Tropos is quiet right now")).toBeNull();
+  });
+
+  it("marks no source, and all three can still be picked", () => {
+    const { selectFeedSubTab } = pending();
+    for (const radio of screen.getAllByRole("radio"))
+      expect(radio).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText("new content")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Explore" }));
+    expect(selectFeedSubTab).toHaveBeenCalledWith("explore");
+  });
+
+  it("reads no source", () => {
+    pending();
+    expect(reads.following).not.toContain(true);
+    expect(reads.explore).not.toContain(true);
+    expect(reads.spaces).not.toContain(true);
+  });
+
+  it("says none of the lines that belong to a source", () => {
+    // What the source would be for someone following nobody.
+    pending({ followingCount: 0 });
+    expect(screen.queryByText(/sessions shared publicly/i)).toBeNull();
+    expect(screen.queryByText(/^You follow/)).toBeNull();
+    expect(screen.queryByText("Nothing from people you follow yet")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
+    expect(screen.queryByTestId("points")).toBeNull();
+  });
+
+  it("draws the source once it is chosen, with what the source kept", async () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    const { rerender } = pending();
+    rerender({
+      sourcePending: false,
+      feedSubTab: "following",
+      followingCount: 3,
+      followingFeedUnlocked: true,
+    });
+    expect(screen.getByRole("radio", { name: "Following" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    // The person's own week follows the posts, once it is read.
+    await screen.findByTestId("points");
+    expect(feedOrder()).toEqual(["a", "b", "points"]);
+    expect(placeholder()).toBeNull();
+    // Following was read, and Explore never was.
+    expect(reads.following).toContain(true);
+    expect(reads.explore).not.toContain(true);
   });
 });
 

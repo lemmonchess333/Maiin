@@ -274,3 +274,17 @@ describe("SessionCommandCard — Home's hero for the same session (DS4)", () => 
     );
   });
 });
+
+describe("SessionCommandCard — an action that cannot be taken yet", () => {
+  /* The plan page left the label out until the plan was checked, so the
+     card grew by the button's row (56 px) and the week under it moved. */
+  it("draws the button in its place, and keeps a tap from starting anything", () => {
+    const onPrimaryAction = vi.fn();
+    renderCard({ primaryActionDisabled: true, onPrimaryAction });
+    const start = screen.getByRole("button", { name: /Start run/ });
+    expect(start).toBeDisabled();
+    expect(start.className).toContain("min-h-[44px]");
+    fireEvent.click(start);
+    expect(onPrimaryAction).not.toHaveBeenCalled();
+  });
+});

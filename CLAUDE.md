@@ -248,11 +248,14 @@ once per device), `TierBadge.tsx` (the five drawn tiers), `useLeague.ts`
 raised your place, Run30 call 2) and `leagueRules.ts`,
 the client's copy of `functions/lib/leagueRules.js` (pinned by
 `__tests__/leagueRules.cross.test.ts`). The page is `src/pages/League.tsx`.
+The card and its loading shape (`LeagueCardSkeleton.tsx`) are drawn in the
+same boxes (`leagueCardBoxes.ts`), so the card lands in the place held for it.
 
 ### challenges/
 
 - `useChallenges.ts` — Challenge data hook
 - `ChallengeList.tsx` / `ChallengeCard.tsx` — Challenge UI components
+- `WeeklyChallengeCard.tsx` / `WeeklyChallengeCardSkeleton.tsx` — the week's challenge and its loading shape, drawn in the same boxes (`challengeBoxes.ts`); `WeekTop.tsx` holds the place of everything above the league while memberships are read
 - `__tests__/useChallenges.test.ts`
 
 ### streaks/
@@ -307,7 +310,7 @@ its `exercises` stay empty (Circ1 (B)). v1 runs timed intervals only.
 `useFoodAnalysis`, `useMealReminders`
 
 **UI & UX:**
-`useGuideHint`, `useCountUp`, `useReducedMotion`, `useFocusTrap`, `useOnlineStatus`
+`useGuideHint`, `useCountUp`, `useReducedMotion`, `useFocusTrap`, `useOnlineStatus`, `useRememberedHeight` (the height a block last had, for the placeholder that holds its place: DESIGN_GUIDE §10a)
 
 **Payments:**
 `useProCheckout`

@@ -93,6 +93,26 @@ export default function AccountForm({
   const shownNotice = notice || (!isSignUp && standingNotice) || "";
   const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
   const isLoading = loadingAction !== null;
+  /* A message stays until the next answer replaces it. Clearing it as a
+     try began closed its box under the thumb and the answer opened it
+     again a second later, so every second try moved the whole form up and
+     then down. It dims while the next try is out, and each answer draws it
+     afresh (`answer`), so a screen reader hears the same words again. */
+  const [answer, setAnswer] = useState(0);
+  const showError = (message: string) => {
+    setNotice("");
+    setError(message);
+    setAnswer((n) => n + 1);
+  };
+  const showNotice = (message: string) => {
+    setError("");
+    setNotice(message);
+    setAnswer((n) => n + 1);
+  };
+  const clearMessages = () => {
+    setError("");
+    setNotice("");
+  };
   const legalLink = () => onLegalLink?.(email);
   // Switching between making an account and signing in starts the form's
   // messages afresh; the email stays.
@@ -104,12 +124,10 @@ export default function AccountForm({
   }
 
   const handleForgotPassword = async () => {
-    setError("");
-    setNotice("");
     if (!email.trim()) {
       // The message heads the form, above the field it asks for, so it
       // names no direction, and the field takes the cursor.
-      setError("Enter your email, then tap Forgot password");
+      showError("Enter your email, then tap Forgot password");
       document.getElementById("login-email")?.focus();
       return;
     }
@@ -132,7 +150,7 @@ export default function AccountForm({
         !message.includes("user-not-found") &&
         !message.includes("invalid-credential")
       ) {
-        setError(
+        showError(
           message.startsWith("Too many")
             ? message
             : friendlyAuthError(message, "Couldn’t send the link. Try again.")
@@ -142,7 +160,7 @@ export default function AccountForm({
       }
     }
     // Same neutral message whether or not the account exists.
-    setNotice(
+    showNotice(
       `If an account exists for ${email.trim()}, a reset link is on its way.`
     );
     setLoadingAction(null);
@@ -150,8 +168,6 @@ export default function AccountForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
-    setNotice("");
     setLoadingAction("email");
     onStart?.();
     try {
@@ -160,6 +176,7 @@ export default function AccountForm({
       } else {
         await signIn(email, password);
       }
+      clearMessages();
     } catch (err: unknown) {
       onStopped?.();
       const message =
@@ -171,11 +188,11 @@ export default function AccountForm({
       if (!isSignUp && /invalid-credential|wrong-password/.test(message)) {
         const hint = providerHint(await fetchSignInMethods(email));
         if (hint) {
-          setError(hint);
+          showError(hint);
           return;
         }
       }
-      setError(
+      showError(
         friendlyAuthError(
           message,
           isSignUp
@@ -196,7 +213,12 @@ export default function AccountForm({
      right button by name. */
   const surfaceOAuthError = async (err: unknown) => {
     const message = err instanceof Error ? err.message : "Something went wrong";
-    if (isSignInCancelled(err)) return;
+    // Backing out of the Apple or Google sheet is an answer too: what an
+    // earlier try said is no longer about the last thing done.
+    if (isSignInCancelled(err)) {
+      clearMessages();
+      return;
+    }
     if (message.includes("account-exists-with-different-credential")) {
       const collidingEmail = (err as { customData?: { email?: string } })
         ?.customData?.email;
@@ -205,24 +227,23 @@ export default function AccountForm({
           await fetchSignInMethods(collidingEmail)
         );
         if (hint) {
-          setError(hint);
+          showError(hint);
           return;
         }
       }
     }
-    setError(friendlyAuthError(message, "Couldn’t sign in. Try again."));
+    showError(friendlyAuthError(message, "Couldn’t sign in. Try again."));
   };
 
   const handleOAuth = async (
     action: "google" | "apple",
     run: () => Promise<void>
   ) => {
-    setError("");
-    setNotice("");
     setLoadingAction(action);
     onStart?.();
     try {
       await run();
+      clearMessages();
     } catch (err: unknown) {
       onStopped?.();
       await surfaceOAuthError(err);
@@ -241,9 +262,10 @@ export default function AccountForm({
       {banner}
       {error && (
         <div
+          key={answer}
           id="login-error"
           role="alert"
-          className="flex items-start gap-2.5 p-3 rounded-xl bg-destructive-bg border border-destructive/15 text-destructive-strong text-sm font-medium"
+          className={`flex items-start gap-2.5 p-3 rounded-xl bg-destructive-bg border border-destructive/15 text-destructive-strong text-sm font-medium transition-opacity duration-150 ${isLoading ? "opacity-60" : ""}`}
         >
           <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
@@ -265,7 +287,7 @@ export default function AccountForm({
       {shownNotice && (
         <div
           role="status"
-          className="flex items-start gap-2.5 p-3 rounded-xl bg-primary/8 border border-primary/15 text-foreground text-sm font-medium"
+          className={`flex items-start gap-2.5 p-3 rounded-xl bg-primary/8 border border-primary/15 text-foreground text-sm font-medium transition-opacity duration-150 ${isLoading ? "opacity-60" : ""}`}
         >
           <Mail
             className="size-4 shrink-0 mt-0.5 text-primary"

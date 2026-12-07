@@ -32,6 +32,8 @@ import { Skeleton } from "@/components/LoadingSkeleton";
 import HistoryDateSheet from "@/components/analytics/HistoryDateSheet";
 import { useAuth } from "@/lib/auth";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useStallWatch } from "@/hooks/useStallWatch";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
@@ -120,6 +122,9 @@ function MiniRouteThumb({
   );
 }
 
+/** No rows: what the list is drawn from before any answer. */
+const NO_SESSIONS: never[] = [];
+
 /** A click the browser takes elsewhere (a new tab or window), which the
  *  page leaves alone. */
 const newTabClick = (event: MouseEvent) =>
@@ -182,12 +187,57 @@ export default function TrainingHistory() {
   const pending = sources.some((source) => !source.answered);
   const failed = sources.some((source) => source.readFailed);
   const complete = sources.every((source) => source.evidenceReady);
-  const provisional = !pending && !failed && !complete;
-  const sessions = useMemo(
-    () =>
-      trainingHistorySessions(lifts.items, runs.items, filters, unit, liftUnit),
-    [lifts.items, runs.items, filters, unit, liftUnit]
+  /* Every source has answered, and not all of it is the server's word
+     yet: this phone's own copy, or a session still waiting to sync. With
+     a connection that lasts a fraction of a second on every open, so the
+     page says it only when it tells the person something: the phone is
+     offline, or the server has said nothing for as long as Progress waits
+     before it calls a read slow (`useStallWatch`'s own wait, so the two
+     pages cannot disagree). */
+  const unconfirmed = !pending && !failed && !complete;
+  const { isOnline } = useOnlineStatus();
+  const serverSilent =
+    useStallWatch({ trainingHistoryServer: unconfirmed && isOnline }).length >
+    0;
+  const provisional = unconfirmed && (!isOnline || serverSilent);
+  /* The rows are drawn from one answer of every source on show, to one
+     question. A new question (a filter, Show more, Try again) is answered
+     by each source in its own time, and rows drawn from the first answer
+     alone are pushed apart when the second lands. So while a question is
+     out the list keeps the last full answer and as many rows as it was
+     showing, and when there is none (the page has just opened, or the
+     view adds a sport not read yet) it keeps the placeholder. */
+  const answer = useMemo(
+    () => ({
+      uid: user?.uid,
+      sport: filters.sport,
+      lifts: lifts.items,
+      runs: runs.items,
+      count: position.count,
+    }),
+    [user?.uid, filters.sport, lifts.items, runs.items, position.count]
   );
+  const [settled, setSettled] = useState<typeof answer | null>(null);
+  if (!pending && settled !== answer) setSettled(answer);
+  const held =
+    settled &&
+    settled.uid === user?.uid &&
+    (settled.sport === "all" || settled.sport === filters.sport)
+      ? settled
+      : null;
+  const drawn = pending ? held : answer;
+  const liftItems: typeof lifts.items = drawn?.lifts ?? NO_SESSIONS;
+  const runItems: typeof runs.items = drawn?.runs ?? NO_SESSIONS;
+  const shownCount = Math.min(drawn?.count ?? position.count, position.count);
+  const sessions = useMemo(
+    () => trainingHistorySessions(liftItems, runItems, filters, unit, liftUnit),
+    [liftItems, runItems, filters, unit, liftUnit]
+  );
+  /* Nothing to draw, and an answer is still on its way: the first one, or
+     the server's word on a period this phone holds nothing for. Its own
+     copy cannot say the period is empty. */
+  const waiting =
+    sessions.length === 0 && (pending || (unconfirmed && !provisional));
   // An empty period offers the last session: one newest read of each.
   const empty = !pending && !failed && complete && sessions.length === 0;
   // Of the kind shown: a Runs view jumps to the last run, not a lift.
@@ -207,8 +257,8 @@ export default function TrainingHistory() {
     .at(-1);
   // The rows on screen that set a new best, worked out after the page.
   const [bests, setBests] = useState<{ key: string; ids: Set<string> }>();
-  const visible = sessions.slice(0, position.count);
-  const shownLifts = lifts.items.filter((w) =>
+  const visible = sessions.slice(0, shownCount);
+  const shownLifts = liftItems.filter((w) =>
     visible.some((row) => row.key === `lift:${w.id}`)
   );
   const bestsKey = shownLifts.map((w) => w.id).join();
@@ -233,13 +283,18 @@ export default function TrainingHistory() {
     provisional
   );
   // A source that filled its read may hold more of the period.
+  const onShow: ReadonlyArray<readonly unknown[]> =
+    filters.sport === "runs"
+      ? [runItems]
+      : filters.sport === "lifts"
+        ? [liftItems]
+        : [liftItems, runItems];
   const more =
-    position.count < sessions.length ||
-    (!searching &&
-      sources.some((source) => source.items.length >= position.count));
+    shownCount < sessions.length ||
+    (!searching && onShow.some((items) => items.length >= shownCount));
   const liftCategoriesById = useMemo(() => {
     const map = new Map<string, string[]>();
-    for (const w of lifts.items) {
+    for (const w of liftItems) {
       const cats = Array.from(
         new Set(
           (w.exercises ?? []).map((ex) =>
@@ -250,20 +305,20 @@ export default function TrainingHistory() {
       if (hasMuscleFigure(cats)) map.set(w.id, cats);
     }
     return map;
-  }, [lifts.items]);
+  }, [liftItems]);
 
   const runRouteById = useMemo(() => {
     const map = new Map<
       string,
       ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>
     >();
-    for (const r of runs.items) {
+    for (const r of runItems) {
       if (Array.isArray(r.routePreview) && r.routePreview.length >= 2) {
         map.set(r.id, r.routePreview);
       }
     }
     return map;
-  }, [runs.items]);
+  }, [runItems]);
 
   const groups = new Map<string, HistorySession[]>();
   for (const session of visible) {
@@ -429,30 +484,36 @@ export default function TrainingHistory() {
       <section
         aria-label="Saved sessions"
         className="space-y-4"
-        aria-busy={pending}
+        aria-busy={pending || waiting}
       >
-        <div
-          className="flex flex-wrap justify-between items-baseline gap-2"
-          role="status"
-          aria-live="polite"
-        >
-          <p className="text-sm font-semibold font-mono tabular-nums">
-            {pending && sessions.length === 0
-              ? "Loading sessions…"
-              : failed && sessions.length === 0
-                ? "History unavailable"
-                : `${visible.length} ${noun}${visible.length === 1 ? "" : "s"}${complete && !more ? "" : " shown"}`}
+        {/* The count's row ends in one line that is always here, in place
+            of the gap the list kept under it (`mb-0` drops that gap, and
+            the line is its 1rem, growing with the text as it did). The
+            words that say a read is out are set in it, so they come and
+            go without moving a row. */}
+        <div role="status" aria-live="polite" className="mb-0">
+          <div className="flex flex-wrap justify-between items-baseline gap-2">
+            <p className="text-sm font-semibold font-mono tabular-nums">
+              {waiting
+                ? "Loading sessions…"
+                : failed && sessions.length === 0
+                  ? "History unavailable"
+                  : `${visible.length} ${noun}${visible.length === 1 ? "" : "s"}${complete && !more ? "" : " shown"}`}
+            </p>
+            <span className="text-xs text-muted-foreground">Newest first</span>
+          </div>
+          <p
+            data-testid="sessions-reading"
+            className="min-h-4 text-xs leading-4 text-muted-foreground"
+          >
+            {waiting
+              ? "Loading saved lifts and runs…"
+              : pending
+                ? "Updating this period…"
+                : null}
           </p>
-          <span className="text-xs text-muted-foreground">Newest first</span>
         </div>
-        {pending && (
-          <p className="text-sm text-muted-foreground" role="status">
-            {sessions.length > 0
-              ? "Updating this period…"
-              : "Loading saved lifts and runs…"}
-          </p>
-        )}
-        {pending && sessions.length === 0 ? (
+        {waiting ? (
           <Card
             padded={false}
             size="compact"
@@ -525,9 +586,9 @@ export default function TrainingHistory() {
                               {session.kind === "lift" ? (
                                 liftCategoriesById.has(session.id) ? (
                                   <MiniMuscleFigure
-                                    categories={
-                                      liftCategoriesById.get(session.id)!
-                                    }
+                                    categories={liftCategoriesById.get(
+                                      session.id
+                                    )!}
                                     className="h-9 w-auto"
                                   />
                                 ) : (
@@ -600,7 +661,7 @@ export default function TrainingHistory() {
               </Button>
             )}
           </>
-        ) : !pending && !failed && !complete ? (
+        ) : provisional ? (
           <EmptyState
             headline="This period isn’t fully loaded"
             sub="No matching sessions are available on this device yet. Connect and retry to check the full period."

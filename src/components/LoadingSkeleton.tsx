@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface SkeletonProps {
@@ -123,7 +123,15 @@ export function HomeSkeleton() {
  * contrasts on BOTH the page background and the white card surface, and
  * uses Tailwind's built-in `motion-safe:animate-pulse`.
  */
-function Bar({ className }: { className?: string }) {
+/** A block the size of what it stands for: a picture, a button, a bar.
+ *  Its size is the caller's, in the class. */
+export function Bar({
+  className,
+  style,
+}: {
+  className?: string;
+  style?: CSSProperties;
+}) {
   return (
     <div
       aria-hidden
@@ -131,6 +139,7 @@ function Bar({ className }: { className?: string }) {
         "motion-safe:animate-pulse rounded-lg bg-foreground/[0.07] dark:bg-foreground/[0.10]",
         className
       )}
+      style={style}
     />
   );
 }
@@ -165,7 +174,7 @@ const BAR_FILL =
  * A bar sized in pixels matched one text size and moved everything under
  * it at every other.
  */
-function LineBar({
+export function LineBar({
   text,
   className,
   as: Tag = "p",
@@ -178,25 +187,153 @@ function LineBar({
 }) {
   return (
     <Tag aria-hidden className={cn(Tag === "span" && "block", text)}>
-      {/* Top-aligned, so the line is its leading and nothing more: on the
-          baseline, the bar's own descent space made each line a pixel
-          taller than the text it stands for. */}
-      <span
-        className={cn("inline-block max-w-full align-top", BAR_FILL, className)}
-      >
-        {"\u00a0"}
-      </span>
+      <WordBar className={className} />
     </Tag>
   );
 }
 
 /**
- * The Performance lead's shape while its week loads (Pol1): the window,
- * the verdict and its line, then lifting and running against the usual
- * week (App1 Q10), each in the box it holds the place of. A shorter
- * placeholder drops the range pills and everything under them when the
- * week lands. The steady state is what it copies: a new account's empty
- * card is shorter, and someone who trains one sport has one row.
+ * `LineBar`'s bar alone, for a figure inside a line the caller draws
+ * itself (a number a size up from the words beside it): put it where the
+ * figure goes, in the figure's own element, and the line is as tall as
+ * the real one.
+ */
+export function WordBar({ className }: { className?: string }) {
+  return (
+    /* Top-aligned, so the line is its leading and nothing more: on the
+       baseline, the bar's own descent space made each line a pixel taller
+       than the text it stands for. */
+    <span
+      aria-hidden
+      className={cn("inline-block max-w-full align-top", BAR_FILL, className)}
+    >
+      {"\u00a0"}
+    </span>
+  );
+}
+
+/**
+ * A placeholder for words in a line that is otherwise drawn: a figure in
+ * a sentence, a count beside its noun. It is set in the line's own type
+ * with stand-in characters that cannot be seen, so the line is as tall,
+ * and the placeholder as wide, as the words it holds the place of, at any
+ * text size. `children` is a stand-in of about the real words' length.
+ */
+export function SkeletonText({
+  children,
+  className,
+  ...rest
+}: {
+  children: string;
+  className?: string;
+} & Omit<HTMLAttributes<HTMLSpanElement>, "children" | "className">) {
+  return (
+    <span
+      {...rest}
+      aria-hidden="true"
+      className={cn(
+        "ds-skeleton select-none rounded bg-muted text-transparent dark:bg-muted/60",
+        className
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** `Skeleton`'s fill, for words and blocks held in place. */
+const HELD_FILL = "ds-skeleton rounded bg-muted dark:bg-muted/60";
+
+/**
+ * A line's words, or their place while what they say is being read: the
+ * same words, unseen and unread, under a placeholder's fill. The line then
+ * wraps where it will wrap and is as tall as it will be, at any width and
+ * text size. `on` holds the place; off, the children are drawn as they
+ * are, so one piece of markup serves both states. The children may carry
+ * their own markup (a figure in tabular digits inside a sentence).
+ */
+export function Held({ on, children }: { on: boolean; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <span aria-hidden="true" className={cn("select-none", HELD_FILL)}>
+      <span className="invisible">{children}</span>
+    </span>
+  );
+}
+
+/** The same for a block (a row of figures, a bar): its own layout, unseen,
+ *  under one fill. */
+export function HeldBlock({
+  on,
+  children,
+}: {
+  on: boolean;
+  children: ReactNode;
+}) {
+  if (!on) return <>{children}</>;
+  return (
+    <div aria-hidden="true" className="relative">
+      <div className="invisible">{children}</div>
+      <div className={cn("absolute inset-0", HELD_FILL)} />
+    </div>
+  );
+}
+
+/**
+ * Words holding a sentence's place, in the bars' own fill. Never shown or
+ * read out: they are there to wrap. A sentence runs to as many lines as
+ * the card is narrow and the reader's text is large, which a bar of one
+ * line cannot follow.
+ */
+function SentenceBar({ children }: { children: string }) {
+  return (
+    <span
+      className={cn(
+        BAR_FILL,
+        "select-none box-decoration-clone text-transparent"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A steady week's sentences on the Performance lead, as the card writes
+ *  them (`performanceLine`, `performanceWeekBreakdown`): what its
+ *  placeholder wraps like. `PerformanceSection.test.tsx` keeps the two
+ *  that are fixed words the card's own. */
+const PERFORMANCE_STAND_IN = {
+  line: "You trained more than your usual week",
+  details: [
+    "4 sessions · usual week 13.7k kg",
+    "3 runs · longest 14.2 km · usual week 28.0 km",
+  ],
+  takeMore: "No sign to ease off. Carry on with your plan",
+} as const;
+
+/**
+ * The Performance lead's shape while its week loads (Pol1): the window
+ * and the score, the verdict and its line, lifting and running against
+ * the usual week (App1 Q10), then whether to take more, each in the box
+ * it holds the place of. A shorter placeholder drops the range pills and
+ * everything under them when the week lands. The steady state is what it
+ * copies: a new account's empty card is shorter, and someone who trains
+ * one sport has one row.
+ *
+ * The boxes are the card's own (`PerformanceSection`, `LoadAgainstUsual`),
+ * line for line, because two of them are taller than their words: the
+ * score's figure is a size up from the words beside it, which makes that
+ * line 20 px of 16 px type, and a row's name is set on the dot before it,
+ * which drops it 5 px beside its figure and makes the row 25 px. Drawn as
+ * plain bars, and without the last line, the placeholder was 42 px
+ * shorter than the card, and the card landing pushed the range that far
+ * down. `PerformanceSection.test.tsx` holds the two to the same lines.
+ *
+ * Its three sentences are held by words, not bars (`SentenceBar`): on a
+ * narrow phone, or at larger text, the card's sentences run to a second
+ * line and a one-line bar left the placeholder short again (76 px at
+ * 135% text). The words are the steady week's own, so they wrap where
+ * the card's will.
  */
 export function PerformanceCardSkeleton() {
   return (
@@ -206,33 +343,64 @@ export function PerformanceCardSkeleton() {
       data-skeleton="performance-card"
       className="bg-card card-shadow rounded-2xl p-4 space-y-4"
     >
-      {/* The window, the verdict and its line, each in its own type. */}
-      <div className="space-y-1">
-        <LineBar text="text-xs font-semibold" className="w-20" />
+      {/* The window and the score, the verdict and its line, each in its
+          own type. The verdict steps down with the card's width as the
+          real one does. */}
+      <div className="@container space-y-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <LineBar text="text-xs font-semibold" className="w-20" />
+          <p aria-hidden className="text-xs font-semibold">
+            <span className="text-sm font-bold font-mono tabular-nums">
+              <span
+                className={cn(
+                  "inline-block max-w-full align-top",
+                  BAR_FILL,
+                  "w-16"
+                )}
+              >
+                {" "}
+              </span>
+            </span>
+          </p>
+        </div>
         <LineBar
-          text="text-hero font-extrabold leading-[1.05] tracking-tight"
+          text="text-hero supports-[container-type:inline-size]:text-[length:min(var(--text-hero),17cqi)] font-extrabold leading-[1.05] tracking-tight"
           className="w-48 max-w-full"
         />
-        <LineBar text="text-sm" className="w-2/3" />
+        <p aria-hidden className="text-sm">
+          <SentenceBar>{PERFORMANCE_STAND_IN.line}</SentenceBar>
+        </p>
       </div>
-      {/* Lifting and running against the usual week: a name and figure,
-          the bar, and the line under it. */}
+      {/* Lifting and running against the usual week: a name after its
+          dot and a figure, the bar, and the line under it. */}
       <div className="space-y-4">
-        {[0, 1].map((i) => (
-          <div key={i} className="space-y-2">
-            <div className="flex items-baseline justify-between gap-x-3">
+        {PERFORMANCE_STAND_IN.details.map((detail) => (
+          <div key={detail} className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span
+                aria-hidden
+                className="inline-flex items-center gap-2 text-sm font-semibold"
+              >
+                <span className={cn(BAR_FILL, "size-2 rounded-full")} />
+                <span className={cn(BAR_FILL, "w-14")}>{" "}</span>
+              </span>
               <LineBar
                 as="span"
-                text="text-sm font-semibold"
-                className="w-16"
+                text="text-base font-bold font-mono tabular-nums"
+                className="w-14"
               />
-              <LineBar as="span" text="text-base font-bold" className="w-14" />
             </div>
             <Bar className="h-2 w-full rounded-full" />
-            <LineBar text="text-xs" className="w-1/2" />
+            <p aria-hidden className="text-xs">
+              <SentenceBar>{detail}</SentenceBar>
+            </p>
           </div>
         ))}
       </div>
+      {/* Whether to take more: the card's last line. */}
+      <p aria-hidden className="text-sm font-semibold">
+        <SentenceBar>{PERFORMANCE_STAND_IN.takeMore}</SentenceBar>
+      </p>
     </div>
   );
 }
@@ -342,6 +510,72 @@ function PillRowSkeleton({ count }: { count: number }) {
   );
 }
 
+/** The words of Progress's first-week card (`ProgressDayOneView`), as
+ *  stand-ins: set in the card's own type and never seen, so each line
+ *  breaks where the card's will. `historySkeleton.test.tsx` holds them to
+ *  the card's. */
+const DAY_ONE_STAND_IN = {
+  headline: "Your first week starts here",
+  sub: "Finish your first workout and this page draws your sessions, kg lifted and km run.",
+  action: "Start a workout",
+} as const;
+
+/**
+ * Progress before the first session, while the page cannot yet say that
+ * is where the account is: the first-week card's own shape. Seven bare
+ * tracks over the day letters' discs, as the card draws its week while
+ * that is read, then its two sentences and its button as stand-ins in
+ * their own boxes. None of the card's words are shown, so nothing is said
+ * that the reads might take back, and the card arriving moves nothing.
+ */
+export function ProgressDayOneSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      data-skeleton="progress-day-one"
+      className="space-y-6 pb-10 pt-2 text-center"
+    >
+      <div className="mx-auto w-full max-w-[358px] space-y-3">
+        <div className="grid grid-cols-7 gap-x-[6px]">
+          {Array.from({ length: 7 }, (_, day) => (
+            <div key={day} className="flex min-w-0 flex-col items-center gap-2">
+              <span className="flex h-20 w-full flex-col justify-end">
+                <span className="h-1.5 w-full rounded-full bg-muted-foreground/15 dark:bg-muted" />
+              </span>
+              {/* The day's letter: a disc 1.75em of its own type. */}
+              <span
+                aria-hidden
+                className={cn(
+                  BAR_FILL,
+                  "aspect-square w-[1.75em] max-w-full rounded-full text-sm leading-none"
+                )}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-4 px-[24px]">
+        <div className="space-y-2">
+          <p className="text-h3 font-bold break-words tracking-tight text-balance">
+            <SkeletonText>{DAY_ONE_STAND_IN.headline}</SkeletonText>
+          </p>
+          <p className="text-small max-w-[260px] mx-auto leading-relaxed text-pretty">
+            <SkeletonText>{DAY_ONE_STAND_IN.sub}</SkeletonText>
+          </p>
+        </div>
+        {/* The button's box: 44 px, its insets and its label's type. */}
+        <span
+          aria-hidden
+          className="ds-skeleton inline-flex min-h-[44px] items-center justify-center rounded-xl bg-muted px-[16px] text-sm font-semibold text-transparent select-none dark:bg-muted/60"
+        >
+          {DAY_ONE_STAND_IN.action}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Progress while its page loads, block for block in the overview's own
  * order and rhythm (Pol1): PageShell's title, the Overview / Bests
@@ -350,8 +584,13 @@ function PillRowSkeleton({ count }: { count: number }) {
  * extra 16 pt (owner, 28 November 2026). In any other order the whole
  * page reshuffles as it arrives. `historySkeleton.test.tsx` holds the
  * order to History's.
+ *
+ * `dayOne` is for an account the profile says has no counted session
+ * (History's `noCountedSession`): the page then waits in the first-week
+ * card's shape, and so does this: the title, the switch, the empty "This
+ * period" section's own 16 pt, and the card's placeholder.
  */
-export function HistorySkeleton() {
+export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
       <div data-skeleton-for="title" className="pt-1 pb-1">
@@ -363,27 +602,38 @@ export function HistorySkeleton() {
       <div data-skeleton-for="tabs">
         <TrackBar />
       </div>
-      <div data-skeleton-for="performance" className="space-y-2">
-        <LineBar
-          text="text-h3 font-bold tracking-tight leading-tight"
-          className="w-36"
-        />
-        <PerformanceCardSkeleton />
-        {/* The "Score details" row under the card: 44 px. */}
-        <div className="min-h-11" />
-      </div>
-      {/* "This period", as History draws it: its heading, the range,
-          and the range card inside the same section. */}
-      <div data-skeleton-for="range" className="space-y-3 pt-4">
-        <LineBar
-          text="text-h3 font-bold tracking-tight leading-tight"
-          className="w-32"
-        />
-        <TrackBar />
-        <div data-skeleton-for="period-summary">
-          <PeriodSummarySkeleton />
-        </div>
-      </div>
+      {dayOne ? (
+        <>
+          <div data-skeleton-for="range" className="pt-4" />
+          <div data-skeleton-for="day-one">
+            <ProgressDayOneSkeleton />
+          </div>
+        </>
+      ) : (
+        <>
+          <div data-skeleton-for="performance" className="space-y-2">
+            <LineBar
+              text="text-h3 font-bold tracking-tight leading-tight"
+              className="w-36"
+            />
+            <PerformanceCardSkeleton />
+            {/* The "Score details" row under the card: 44 px. */}
+            <div className="min-h-11" />
+          </div>
+          {/* "This period", as History draws it: its heading, the range,
+              and the range card inside the same section. */}
+          <div data-skeleton-for="range" className="space-y-3 pt-4">
+            <LineBar
+              text="text-h3 font-bold tracking-tight leading-tight"
+              className="w-32"
+            />
+            <TrackBar />
+            <div data-skeleton-for="period-summary">
+              <PeriodSummarySkeleton />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -502,10 +752,20 @@ export function GenericPageSkeleton() {
  * Matched on pathname so the placeholder roughly mirrors the page
  * that's about to mount — no full-screen spinner, no layout jump.
  */
-export function PageContentSkeleton({ pathname }: { pathname: string }) {
+export function PageContentSkeleton({
+  pathname,
+  progressDayOne = false,
+}: {
+  pathname: string;
+  /** The profile says the account has no counted session, so Progress
+   *  waits in its first-week card's shape (`HistorySkeleton`'s `dayOne`).
+   *  The caller reads the profile: this file stays free of the account. */
+  progressDayOne?: boolean;
+}) {
   if (pathname === "/") return <HomeSkeleton />;
   if (pathname.startsWith("/food")) return <FoodSkeleton />;
-  if (pathname.startsWith("/history")) return <HistorySkeleton />;
+  if (pathname.startsWith("/history"))
+    return <HistorySkeleton dayOne={progressDayOne} />;
   if (pathname.startsWith("/program")) return <ProgramSkeleton />;
   if (pathname.startsWith("/social")) return <SocialSkeleton />;
   if (pathname.startsWith("/settings")) return <SettingsSkeleton />;

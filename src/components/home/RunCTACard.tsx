@@ -236,6 +236,8 @@ export default function RunCTACard({
       picture={{
         src: runPoseUrl(pose),
         motion: heroMotionFor(RUN_POSE_CUTOUTS[pose].src),
+        width: RUN_POSE_CUTOUTS[pose].width,
+        height: RUN_POSE_CUTOUTS[pose].height,
       }}
       line={line}
       action={action}

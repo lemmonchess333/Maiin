@@ -64,6 +64,11 @@ interface DeloadBannerProps {
    *  banner if the signal still applies. */
   dismissed?: boolean;
   onDismiss?: () => void;
+  /** This phone already drew the offer this week
+   *  (`lighterWeekOfferMemory`). One on screen from the banner's first
+   *  draw is then drawn open, in the place it held last visit, and does
+   *  not open again. The week's first one still opens. */
+  drawnBefore?: boolean;
 }
 
 /**
@@ -104,6 +109,7 @@ export default function DeloadBanner({
   onApply,
   dismissed: dismissedProp,
   onDismiss,
+  drawnBefore = false,
 }: DeloadBannerProps) {
   const own = useDismissOnce(deloadDismissKey(weekKey));
   const dismissed = dismissedProp ?? own.dismissed;
@@ -163,6 +169,15 @@ export default function DeloadBanner({
   // for the caller's dead `flags.deloadRecommended` read: repairing that
   // read alone would have left this half still dark.
   const shouldRender = (visible && !dismissed) || deloadActive;
+  /* A banner known when the page first draws is drawn open: a lighter
+     week already under way, which is the plan's own state, and an offer
+     this phone drew earlier in the week. Opening from nothing on every
+     load, it slid the session's exercises down 250 ms after they
+     appeared. An offer that turns up with the week's figures still opens,
+     and so does any banner that comes after this one has closed. */
+  const [drawnOpen, setDrawnOpen] = useState(
+    shouldRender && (deloadActive || drawnBefore)
+  );
 
   const handleApply = async () => {
     if (!onApply || applying) return;
@@ -195,11 +210,13 @@ export default function DeloadBanner({
   };
 
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => setDrawnOpen(false)}>
       {shouldRender && (
         <m.div
           initial={
-            prefersReducedMotion ? false : { opacity: 0, y: -8, height: 0 }
+            prefersReducedMotion || drawnOpen
+              ? false
+              : { opacity: 0, y: -8, height: 0 }
           }
           animate={{ opacity: 1, y: 0, height: "auto" }}
           exit={

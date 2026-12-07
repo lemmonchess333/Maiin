@@ -39,7 +39,7 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
-import { PageContentSkeleton } from "@/components/LoadingSkeleton";
+import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -316,7 +316,7 @@ function PageLoader() {
   const { pathname } = useLocation();
   return (
     <div className="max-w-md mx-auto px-4 py-6 sm:py-7">
-      <PageContentSkeleton pathname={pathname} />
+      <RoutePlaceholder pathname={pathname} />
     </div>
   );
 }

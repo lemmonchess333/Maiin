@@ -141,14 +141,20 @@ export default function Social() {
   // on the first one emptied the screen under the tap. The next visit
   // opens on Following.
   const feedFromUrl = searchParams.get("feed");
-  const feedSubTab: FeedSubTab =
+  const chosenFeed: FeedSubTab | null =
     feedFromUrl === "following" ||
     feedFromUrl === "explore" ||
     feedFromUrl === "communities"
       ? feedFromUrl
-      : openedFollowing
-        ? "following"
-        : "explore";
+      : null;
+  /* With no source chosen, the visit's source follows from whether the
+     person follows anyone, and until that is read (or its read fails)
+     there is no source: the feed keeps its placeholder up. Opening on
+     Explore meanwhile draws Explore's posts and then replaces them with
+     Following's, with the lines above the feed landing over them. */
+  const feedSourcePending = chosenFeed === null && openedFollowing === null;
+  const feedSubTab: FeedSubTab =
+    chosenFeed ?? (openedFollowing ? "following" : "explore");
   const selectFeedSubTab = useCallback(
     (next: FeedSubTab) => setParam("feed", next),
     [setParam]
@@ -331,6 +337,7 @@ export default function Social() {
         openPeople={openPeople}
         openTogether={() => setTab("together")}
         feedSubTab={feedSubTab}
+        sourcePending={feedSourcePending}
         selectFeedSubTab={selectFeedSubTab}
         followingCount={followingCount}
         followingCountFailed={followingCountFailed}
