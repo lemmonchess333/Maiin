@@ -212,6 +212,40 @@ describe("ShareCardSheet — export funnel", () => {
     fireEvent.change(input, { target: { files: [file] } });
     // FileReader → data URL → photo background → renderer paints an <img>.
     await waitFor(() => expect(document.querySelector("img")).toBeTruthy());
+
+    // Framing bar opens once a photo is active, and Top / Bottom updates objectPosition.
+    const framingGroup = screen.getByRole("radiogroup", {
+      name: /photo framing/i,
+    });
+    expect(framingGroup).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /change photo/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Top" }));
+    const imgs = document.querySelectorAll("img");
+    expect(imgs[0]?.style.objectPosition).toBe("50% 15%");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Bottom" }));
+    expect(document.querySelectorAll("img")[0]?.style.objectPosition).toBe(
+      "50% 85%"
+    );
+
+    // Re-tapping Photo while already active opens the file picker again.
+    const clickSpy = vi.spyOn(input, "click");
+    fireEvent.click(screen.getByRole("radio", { name: "Photo" }));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    clickSpy.mockRestore();
+  });
+
+  it("shows a transparent checkerboard backdrop when Clear is selected", () => {
+    render(<ShareCardSheet open onOpenChange={() => {}} data={runData} />);
+    const frame = screen.getByTestId("share-preview-frame");
+    expect(frame).not.toHaveAttribute("data-transparent");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Clear" }));
+    expect(frame).toHaveAttribute("data-transparent", "true");
+    expect(frame.style.backgroundImage).toContain("repeating-conic-gradient");
   });
 
   it("a failed generation reports failed and does NOT close the sheet", async () => {

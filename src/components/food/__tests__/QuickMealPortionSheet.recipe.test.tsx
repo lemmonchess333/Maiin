@@ -110,4 +110,32 @@ describe("QuickMealPortionSheet — recipe portions", () => {
       "lunch"
     );
   });
+
+  it("supports one-tap serving multipliers and ±50 g gram adjustments", () => {
+    render(
+      <QuickMealPortionSheet
+        meal={weighedRecipeMeal}
+        slot="dinner"
+        onClose={vi.fn()}
+        onLog={vi.fn().mockResolvedValue(true)}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "0.5×" }));
+    expect(screen.getByLabelText("Servings")).toHaveValue("0.5");
+    expect(screen.getByText(/250 kcal · P 15g/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "2×" }));
+    expect(screen.getByLabelText("Servings")).toHaveValue("2");
+    expect(screen.getByText(/1000 kcal · P 60g/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Grams" }));
+    expect(screen.getByLabelText("Portion weight (g)")).toHaveValue("500");
+
+    fireEvent.click(screen.getByRole("button", { name: "−50 g" }));
+    expect(screen.getByLabelText("Portion weight (g)")).toHaveValue("450");
+
+    fireEvent.click(screen.getByRole("button", { name: "+50 g" }));
+    expect(screen.getByLabelText("Portion weight (g)")).toHaveValue("500");
+  });
 });
