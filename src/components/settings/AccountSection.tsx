@@ -388,7 +388,7 @@ function AccountSectionContent({
         activeUser.current?.uid === user.uid
       ) {
         setDeleteError(
-          "Your account is still being deleted. Some offline data couldn’t be cleared here — removing the app will clear the rest."
+          "Your account is still being deleted. Some offline data couldn’t be cleared here. Removing the app will clear the rest."
         );
       }
     });
