@@ -221,31 +221,15 @@ function SettingsOptionCard({
         transition={{ duration: 0.18, delay: index * 0.025 }}
         className={cn(
           "w-full min-h-[68px] flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left",
-          "bg-card text-foreground shadow-sm transition active:scale-[0.98] surface-flat",
+          "bg-card text-foreground transition active:scale-[0.98] surface-flat",
           selected
-            ? "border-transparent"
+            ? "border-primary ring-1 ring-primary"
             : "border-border/70 dark:border-transparent",
           disabled && "opacity-35 pointer-events-none",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         )}
-        style={
-          selected
-            ? {
-                /* The tint lies over the card, not in place of it. A bare
-                   tint replaced `bg-card` with a wash over the
-                   PAGE, so in light the description under it (muted, 12px)
-                   was 4.23:1 on #e3e2ee, and in dark the selected card sat
-                   darker than its neighbours. axe caught it once Settings
-                   listed this editor (Trim1 call 2). An image over the
-                   class's fill, so no shorthand resets it
-                   (inlineBackgroundFill.test.ts). */
-                backgroundImage: `linear-gradient(${THEME.chrome.tint}, ${THEME.chrome.tint})`,
-                borderColor: "hsl(var(--foreground) / 0.45)",
-              }
-            : undefined
-        }
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted/50 @max-[15em]:hidden">
+        <span className="shrink-0 text-muted-foreground @max-[15em]:hidden">
           {icon}
         </span>
         {/* A word wider than the card (larger text on a narrow phone)
@@ -261,10 +245,7 @@ function SettingsOptionCard({
           ) : null}
         </span>
         {selected && !disabled ? (
-          <Check
-            className="size-4 shrink-0"
-            style={{ color: THEME.chrome.text }}
-          />
+          <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
         ) : null}
       </m.button>
     </div>
