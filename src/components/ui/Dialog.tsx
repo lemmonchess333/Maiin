@@ -40,10 +40,11 @@
 import { useEffect, useEffectEvent, useId } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
+import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -130,6 +131,7 @@ export function Dialog({
   const generatedDescId = useId();
   const titleId = title ? generatedTitleId : labelledBy;
   const descId = description ? generatedDescId : undefined;
+  const reducedMotion = useReducedMotion();
 
   // Device/browser BACK closes the dialog when Escape would (back ≈ escape);
   // a forced-choice dialog (closeOnEscape=false) traps back instead of letting
@@ -175,10 +177,14 @@ export function Dialog({
             className={cn("fixed inset-0 bg-black/50 z-50", overlayClassName)}
             role="presentation"
             onClick={closeOnBackdrop ? onClose : undefined}
-            initial={{ opacity: 0 }}
+            initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15, ease: EASE_OUT }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.18, ease: EASE_OUT }
+            }
           />
           <m.div
             ref={ref}
@@ -194,10 +200,14 @@ export function Dialog({
               SIZE_CLASSES[size],
               className
             )}
-            initial={{ opacity: 0, scale: 0.96 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15, ease: EASE_OUT }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: EASE_OUT }
+            }
           >
             {closeButton ? (
               <button

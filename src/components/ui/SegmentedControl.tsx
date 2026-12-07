@@ -125,11 +125,14 @@ function SegmentedControl<T extends string | number>({
      transform, so it runs on the features every screen loads (a shared
      `layoutId` needs framer's layout features, which most screens never
      load, so the pill jumped). `to` keeps a slide from playing for a
-     value changed from outside. */
+     value changed from outside. The tabs' underline starts from the old
+     tab the same way, and from its width. */
   const [slide, setSlide] = useState<{
     to: T;
     x: number;
     y: number;
+    scaleX: number;
+    sameWidth: boolean;
   } | null>(null);
 
   const isOptionEnabled = (i: number) => !disabled && !options[i]?.disabled;
@@ -150,14 +153,16 @@ function SegmentedControl<T extends string | number>({
       haptic("select");
       const from = btnRefs.current[selectedIndex];
       const to = btnRefs.current[targetIndex];
-      // Only between parts of one size: a wrapped row's wider part would
-      // need the pill to grow as well as move.
+      // The pill slides only between parts of one size: a wrapped row's
+      // wider part would need it to grow as well as move.
       setSlide(
-        from && to && Math.abs(from.offsetWidth - to.offsetWidth) <= 1
+        from && to && to.offsetWidth > 0
           ? {
               to: opt.value,
               x: from.offsetLeft - to.offsetLeft,
               y: from.offsetTop - to.offsetTop,
+              scaleX: from.offsetWidth / to.offsetWidth,
+              sameWidth: Math.abs(from.offsetWidth - to.offsetWidth) <= 1,
             }
           : null
       );
@@ -208,7 +213,20 @@ function SegmentedControl<T extends string | number>({
     emphasis === "track" &&
     layout !== "wrap";
   const thumbFrom =
-    slide && slide.to === value ? { x: slide.x, y: slide.y } : false;
+    slide && slide.to === value && slide.sameWidth
+      ? { x: slide.x, y: slide.y }
+      : false;
+  const animateTabUnderline =
+    Boolean(MotionSpan) &&
+    !reducedMotion &&
+    emphasis === "tabs" &&
+    layout !== "wrap";
+  /* The underline is a 2px line, so it can stretch as well as move: tabs
+     are as wide as their words. */
+  const lineFrom =
+    slide && slide.to === value
+      ? { x: slide.x, y: slide.y, scaleX: slide.scaleX }
+      : false;
 
   return (
     <div
@@ -273,8 +291,13 @@ function SegmentedControl<T extends string | number>({
               emphasis === "tabs"
                 ? selected
                   ? // The underline is the selected state: primary is over
-                    // 3:1 on the page in both themes.
-                    "text-foreground shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
+                    // 3:1 on the page in both themes. It slides from the old
+                    // tab on SPRING_SNAP; under Reduce Motion it is drawn.
+                    cn(
+                      "text-foreground",
+                      !animateTabUnderline &&
+                        "shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
+                    )
                   : "text-muted-foreground hover:text-foreground"
                 : slim
                   ? selected
@@ -337,6 +360,20 @@ function SegmentedControl<T extends string | number>({
                 >
                   {opt.label}
                 </span>
+              </>
+            ) : animateTabUnderline && MotionSpan ? (
+              <>
+                {opt.label}
+                {selected && (
+                  <MotionSpan
+                    initial={lineFrom}
+                    animate={{ x: 0, y: 0, scaleX: 1 }}
+                    transition={SPRING_SNAP}
+                    aria-hidden="true"
+                    data-tab-underline=""
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[hsl(var(--primary))]"
+                  />
+                )}
               </>
             ) : (
               opt.label

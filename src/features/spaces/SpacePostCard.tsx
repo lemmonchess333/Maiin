@@ -8,7 +8,7 @@
  * photoUrl renders when present (written by the PR4 photo slice).
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
@@ -37,6 +37,7 @@ import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import ReportModal from "@/components/social/ReportModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
+import RollingNumber from "@/components/ui/RollingNumber";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
@@ -82,6 +83,22 @@ export default function SpacePostCard({
   const [showReport, setShowReport] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [propsCelebrating, setPropsCelebrating] = useState(false);
+  const propsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (propsTimer.current) clearTimeout(propsTimer.current);
+    },
+    []
+  );
+  const handlePropsToggle = () => {
+    if (!liked) {
+      setPropsCelebrating(true);
+      if (propsTimer.current) clearTimeout(propsTimer.current);
+      propsTimer.current = setTimeout(() => setPropsCelebrating(false), 400);
+    }
+    onToggleLike?.();
+  };
 
   const isAuthor = uid === post.authorId;
   const activity = post.activity;
@@ -421,7 +438,7 @@ export default function SpacePostCard({
               {onToggleLike ? (
                 <button
                   type="button"
-                  onClick={onToggleLike}
+                  onClick={handlePropsToggle}
                   /* With a count drawn beside the flame, the name starts
                      with it ("5 props, give props"), as Voice Control is
                      spoken to with the words on the screen (WCAG 2.5.3),
@@ -435,14 +452,31 @@ export default function SpacePostCard({
                   }
                   aria-pressed={liked}
                   className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
-                  style={liked ? { color: THEME.running } : undefined}
+                  style={liked ? { color: THEME.amberLight } : undefined}
                 >
-                  <Flame
-                    className="size-4"
-                    aria-hidden
-                    fill={liked ? "currentColor" : "none"}
-                  />
-                  {displayLikeCount > 0 ? displayLikeCount : ""}
+                  <span className="relative inline-flex items-center justify-center">
+                    {propsCelebrating && (
+                      <span
+                        aria-hidden="true"
+                        data-props-halo=""
+                        className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
+                        style={{ borderColor: THEME.amberLight }}
+                      />
+                    )}
+                    <Flame
+                      className={cn("size-4", propsCelebrating && "ds-props-pop")}
+                      aria-hidden
+                      fill={liked ? "currentColor" : "none"}
+                    />
+                  </span>
+                  {displayLikeCount > 0 ? (
+                    <RollingNumber
+                      value={displayLikeCount}
+                      formatted={String(displayLikeCount)}
+                    />
+                  ) : (
+                    ""
+                  )}
                 </button>
               ) : (
                 displayLikeCount > 0 && (
