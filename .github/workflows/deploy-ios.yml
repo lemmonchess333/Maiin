@@ -374,6 +374,9 @@ jobs:
       - name: Build web bundle and sync into the iOS project
         run: npm run build:ios
         env:
+          # tsc -b needs more heap than V8 gives by default on this runner;
+          # ios-native-compile.yml's build step says why, and its numbers.
+          NODE_OPTIONS: --max-old-space-size=4096
           VITE_CONNECTED_TRAINING_ENABLED: ${{ steps.training-mode.outputs.web }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
