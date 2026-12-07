@@ -189,6 +189,9 @@ const MacroDistribution = lazyRetry(
 const HybridLoadCard = lazyRetry(
   () => import("@/components/analytics/HybridLoadCard")
 );
+const ConsistencyCalendarCard = lazyRetry(
+  () => import("@/components/analytics/ConsistencyCalendarCard")
+);
 const ShoeMileageSection = lazyRetry(
   () => import("@/components/run/ShoeMileageSection")
 );
@@ -1529,7 +1532,7 @@ export default function History() {
                 {filter === "analytics" &&
                   !dataLoading &&
                   !isAnalyticsColdStart && (
-                    <ArrivalFade {...overviewArrival}>
+                    <ArrivalFade {...overviewArrival} className="space-y-3">
                       <SectionErrorBoundary sectionName="period-summary">
                         <PeriodSummaryCard
                           title={rollingRangeLabel(timeRange)}
@@ -1556,6 +1559,18 @@ export default function History() {
                           plannedThisWeek={plannedThisWeek}
                           distanceUnit={unit}
                         />
+                      </SectionErrorBoundary>
+                      <SectionErrorBoundary sectionName="consistency-calendar">
+                        <Suspense fallback={null}>
+                          <ConsistencyCalendarCard
+                            workouts={workouts}
+                            runs={trainingRuns}
+                            todayKey={range.todayKey}
+                            distanceUnit={unit}
+                            liftUnit={liftUnit}
+                            returnTo={historyReturnTo}
+                          />
+                        </Suspense>
                       </SectionErrorBoundary>
                     </ArrivalFade>
                   )}
