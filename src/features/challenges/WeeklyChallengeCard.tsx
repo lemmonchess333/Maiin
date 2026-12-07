@@ -5,6 +5,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import LeaderboardRow from "@/components/social/LeaderboardRow";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { useAuth } from "@/lib/auth";
 import { PEOPLE_COUNT_MIN_VISIBLE, roomPeople } from "@/lib/fillingUp";
@@ -76,6 +77,7 @@ export default function WeeklyChallengeCard({
   progress,
   leaderboard = [],
   hasChallenges,
+  listUnconfirmed = false,
   loading = false,
   boardPending = false,
   leads = true,
@@ -94,6 +96,9 @@ export default function WeeklyChallengeCard({
   /** Whether any challenge is live: with none the card gives way to the
    *  short "No active challenges" line. */
   hasChallenges: boolean;
+  /** None, but the server has not said so (`useChallenges`): the line
+   *  says the challenges could not be read, not that there are none. */
+  listUnconfirmed?: boolean;
   /** The challenges are still being read: nothing is known of the week
    *  yet, so the card says nothing and holds its place. */
   loading?: boolean;
@@ -107,6 +112,7 @@ export default function WeeklyChallengeCard({
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const uid = user?.uid ?? null;
+  const { isOnline: online } = useOnlineStatus();
   const { measure, height: lastHeight } = useRememberedHeight(
     uid ? WEEKLY_CARD_HEIGHT : null,
     { keepFor: uid }
@@ -166,7 +172,11 @@ export default function WeeklyChallengeCard({
           <Trophy size={16} style={{ color: THEME.chrome.text }} />
         </div>
         <p className="text-sm font-semibold text-foreground">
-          No active challenges
+          {!listUnconfirmed
+            ? "No active challenges"
+            : online
+              ? "Couldn’t load this week’s challenges"
+              : "Challenges show when you’re back online"}
         </p>
       </div>
     );

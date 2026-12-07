@@ -1400,7 +1400,8 @@ function ActivityCard({
               <p className="text-xs text-muted-foreground py-1">
                 Couldn’t load props right now. Try again.
               </p>
-            ) : kudosUsers.filter((u) => !blocked.has(u.userId)).length === 0 ? (
+            ) : kudosUsers.filter((u) => !blocked.has(u.userId)).length ===
+              0 ? (
               <p className="text-xs text-muted-foreground py-1">
                 No props yet.
               </p>
@@ -1620,8 +1621,13 @@ function ActivityCard({
               aria-hidden="true"
               onClick={() => setShowMenu(false)}
             />
+            {/* The menu grows from the ⋯ above its right edge, so it reads
+                as that button's, over 150 ms on the arriving curve; it
+                closes at once, as it was asked to. Under Reduce Motion
+                the transition is taken out (animations.css) and it is
+                simply there. */}
             <div
-              className="absolute right-0 top-8 z-20 bg-card border border-border rounded-xl shadow-lg py-1 w-44"
+              className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
               role="menu"
               tabIndex={-1}
               ref={(el) => el?.focus()}

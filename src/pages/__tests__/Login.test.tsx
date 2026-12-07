@@ -474,6 +474,33 @@ describe("Login — a message stays until the next answer", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  /* The first message used to open a box above Apple's button and push
+     every way in and every field down 62 px. It now takes the place of the
+     line under the heading, so the page gains nothing above the form. */
+  it("takes the place of the line under the heading, adding nothing above the form", async () => {
+    showSignIn();
+    const stack = () => document.querySelector(".ds-page-stack") as HTMLElement;
+    const before = stack().children.length;
+    const tagline = screen.getByText(
+      "Track food, lifting, running, and progress in one place."
+    );
+    expect(tagline).toBeVisible();
+
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    await tapGoogle();
+    const alert = screen.getByRole("alert");
+    expect(alert.closest("[data-account-form-lead]")).toBe(
+      tagline.closest("[data-account-form-lead]")
+    );
+    // The tagline keeps its room, unseen, so the cell is no shorter.
+    expect(tagline).toHaveClass("invisible");
+    expect(tagline).toHaveAttribute("aria-hidden", "true");
+    expect(stack().children.length).toBe(before);
+    // The two cross by opacity in the one cell, rather than blink.
+    expect(tagline).toHaveClass("opacity-0");
+    expect(alert).toHaveClass("starting:opacity-0");
+  });
+
   it("a reset link's notice takes an error's place, and the other way round", async () => {
     h.signInWithGoogle.mockRejectedValueOnce(offline());
     h.resetPassword.mockResolvedValue(undefined);

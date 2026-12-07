@@ -10,6 +10,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { Timestamp } from "firebase/firestore";
 import {
   deferReads,
+  failNextFirestore,
   flushSnapshots,
   pendingReads,
   readLog,
@@ -18,6 +19,8 @@ import {
   resetFirestore,
   resumeReads,
   seedFirestore,
+  setSnapshotMetadata,
+  unfiredFailures,
 } from "@/test/firestoreHarness";
 import { useChallenges } from "../useChallenges";
 
@@ -309,5 +312,51 @@ describe("useChallenges boards", () => {
     const { result } = renderHook(() => useChallenges());
     await flushSnapshots();
     expect(result.current.boardsLoading).toBe(false);
+  });
+});
+
+/* "No active challenges" is said only when the server has said so. An
+   empty list from the phone's cache (offline, or before the server's
+   first answer) or a read that failed is not the server's answer, and
+   the card says what happened instead. */
+describe("useChallenges listUnconfirmed", () => {
+  beforeEach(() => {
+    resetFirestore();
+  });
+
+  it("is set for an empty list from the cache, and cleared by the server's answer", async () => {
+    setSnapshotMetadata("challenges", { fromCache: true });
+    const { result } = renderHook(() => useChallenges());
+    await flushSnapshots();
+    expect(result.current.loading).toBe(false);
+    expect(result.current.challenges).toEqual([]);
+    expect(result.current.listUnconfirmed).toBe(true);
+
+    // The server answers with the same empty list: only the metadata
+    // changes, which the listener asks to hear.
+    await act(async () => {
+      setSnapshotMetadata("challenges", { fromCache: false });
+    });
+    await flushSnapshots();
+    expect(result.current.listUnconfirmed).toBe(false);
+  });
+
+  it("is set when the read fails", async () => {
+    failNextFirestore("onSnapshot", { path: "challenges" });
+    const { result } = renderHook(() => useChallenges());
+    await flushSnapshots();
+    expect(unfiredFailures()).toEqual([]);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.listUnconfirmed).toBe(true);
+  });
+
+  it("is not set for challenges the cache holds", async () => {
+    seedFirestore({ "challenges/monthly": definition(-14, 16) });
+    setSnapshotMetadata("challenges", { fromCache: true });
+    const { result } = renderHook(() => useChallenges());
+    await flushSnapshots();
+    await flushSnapshots();
+    expect(result.current.challenges.map((c) => c.id)).toEqual(["monthly"]);
+    expect(result.current.listUnconfirmed).toBe(false);
   });
 });

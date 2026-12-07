@@ -28,7 +28,7 @@ import { SAVE_PLAN } from "@/test/journeyScreens";
 const show = () =>
   render(
     <MemoryRouter>
-      <SaveYourPlan onStart={vi.fn()} onStopped={vi.fn()} />
+      <SaveYourPlan onStart={vi.fn()} onStopped={vi.fn()} onMessage={vi.fn()} />
     </MemoryRouter>
   );
 
