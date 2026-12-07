@@ -76,7 +76,7 @@ export default function PaceZoneBar({
             track, where animating `left` laid out every frame. Uses canonical
             EASE_OUT and respects prefers-reduced-motion. */}
         <div
-          className="absolute inset-0 motion-safe:transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="absolute inset-0 motion-safe:transition-transform duration-300 ease-out"
           style={{
             transform: `translateX(${Math.min(95, Math.max(2, 50 + pct * 48))}%)`,
           }}
