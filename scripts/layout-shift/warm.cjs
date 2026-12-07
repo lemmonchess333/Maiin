@@ -10,7 +10,9 @@
 // known once it has been drawn moves once on that visit and holds on every
 // one after. Measure both: login.cjs's session is the first visit, this
 // one every later visit. Home remembers by the day of the week, so run it
-// once for each day you measure (it adds to the session it saved before).
+// once for each DAYS_AHEAD you measure. Each day has its own saved session:
+// a later day starts from today's, as a phone opened the next day would,
+// and saves beside it. Run again, it adds to the one it saved before.
 const fs = require("fs");
 const { chromium } = require("playwright-core");
 const common = require("./common.cjs");
@@ -20,11 +22,12 @@ const { withoutFirestoreCopy } = require("./session.cjs");
 (async () => {
   if (new URL(common.baseURL).hostname !== "localhost")
     throw new Error("the rig opens localhost only");
-  const from = fs.existsSync(common.warmSession)
-    ? common.warmSession
-    : common.firstVisitSession;
-  if (!fs.existsSync(from))
-    throw new Error("no session yet: run login.cjs first");
+  const from = [
+    common.warmSession,
+    common.todayWarmSession,
+    common.firstVisitSession,
+  ].find((file) => fs.existsSync(file));
+  if (!from) throw new Error("no session yet: run login.cjs first");
 
   const browser = await chromium.launch({
     channel: process.env.CHROME_PATH ? undefined : "chrome",

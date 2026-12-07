@@ -55,7 +55,7 @@ dropping frames.
 
 | File               | What it measures                                                                                                                                                                                                                                                                                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pages.config.cjs` | Each page's cold load. `PAGES=signed-in`, `signed-out` or `main`; `WIDTH=mobile` or `desktop`; `HALF=1` or `2`                                                                                                                                                                                          |
+| `pages.config.cjs` | Each page's cold load. `PAGES=signed-in`, `signed-out` or `main`; `WIDTH=mobile` or `desktop`; `HALF=1` or `2`; `ONLY=` a few routes                                                                                                                                                                    |
 | `flows.config.cjs` | What moves after a tap: the tab bar and back to Home, Train's Lift and Run, Social's tabs, Progress's range, the saved sessions' filter, Food's switch, a Settings switch, a set logged in a workout. `FLOWS=signed-out` runs the sign-in form with a wrong password twice. `ONLY=name,name` runs a few |
 | `routes.cjs`       | The addresses. A new route in `src/App.tsx` gets a line here                                                                                                                                                                                                                                            |
 | `common.cjs`       | Slow 4G, the wait for a page to be loaded, `PORT`, `DAYS_AHEAD`                                                                                                                                                                                                                                         |
@@ -89,6 +89,13 @@ ffmpeg).
 - **A flow's steps can miss.** `out/layout-shift/flow-steps-<PORT>.log`
   says which were done; a step that found no button measured nothing, and
   the report has to say so.
+- **A page that never finished loading is not a 0.** The recorder waits
+  up to 90 seconds for the placeholders to go; a page still on one when
+  the wait runs out is printed with `!` and "did not finish loading", and
+  has to be recorded again. It happens when the machine is busy: with the
+  unit suite running beside the recorder, seven Settings pages and
+  Together ended on their placeholders and read as 0 shifts. Record with
+  nothing else running, and run `npm run verify` before or after.
 - **The session is cold.** `login.cjs` keeps the sign-in and drops
   Firestore's copy of the data, so every page reads from the server. A
   phone that has opened the app before has that copy and settles sooner;
@@ -100,8 +107,12 @@ ffmpeg).
   such a block moves once. `warm.cjs` opens every page and saves the
   session again, still without Firestore's copy: `SESSION=warm` measures
   every later visit. Home remembers by the day of the week, so run
-  `warm.cjs` again with the `DAYS_AHEAD` you measure with. A flow that
-  comes back to a screen measures the second visit by itself.
+  `warm.cjs` again with the `DAYS_AHEAD` you measure with. Each
+  `DAYS_AHEAD` has its own saved session, started from today's: with one
+  shared, the pass on tomorrow's clock undid what today's had kept
+  (Progress's Food page forgot that today's range had no day to judge),
+  and today's page was measured as a first visit. A flow that comes back
+  to a screen measures the second visit by itself.
 - **The phone hides the first Home.** On the iPhone the launch animation
   covers Home until its meals and plan are read (`data-page-ready`), so
   the cold load of Home in a browser overstates what a person sees there.
@@ -136,8 +147,8 @@ project. Three additions, each marked `Tropos` in the file: a config's
 `bypassCSP` as `playwright.config.ts` does), its `initScript` (the page's
 clock) and its `ready` (Firestore keeps a stream open, so the network is
 never idle and the script's own wait would run to its timeout on every
-page). To update it, copy the skill's script over it and put the three
-back. `.prettierignore` keeps the formatter off it so that copy is a plain
+page), with a `ready` that runs out of time reported as the page's error.
+To update it, copy the skill's script over it and put the three back. `.prettierignore` keeps the formatter off it so that copy is a plain
 diff.
 
 The skill's `login` command opens a browser for a person to sign in
@@ -153,8 +164,14 @@ account: 21 of the 50 signed-in pages moved while loading and 29 held
 still; the six signed-out pages held still.
 
 Recorded a second time the same day, after the emulator was seeded
-again, 20 moved: Progress's Food page moved 0.105 the first time and not
-at all the second. Which read lands first changes from run to run, so one
-recording at 0 does not show a page holds still. Record a page you are
-fixing more than once, and compare a before and an after taken against
-the same seeded data.
+again, 19 moved: Progress's Food page moved 0.105 the first time and not
+at all the second, and an exercise's page 0.001 and then not. Which read
+lands first changes from run to run, so one recording at 0 does not show
+a page holds still. Record a page you are fixing more than once, and
+compare a before and an after taken against the same seeded data.
+
+After the fixes, the same 50 pages: 15 moved on a first visit, none by
+more than 0.07 (0.48 before), and 9 on a later visit, none by more than
+0.024. What is left on a later visit is the two pages not fixed
+(Account's AI row and the review's story, 0.024 and 0.013), a routine's
+page (0.006) and figures counting up.

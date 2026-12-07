@@ -5,7 +5,8 @@
 //   DAYS_AHEAD  move the page's clock that many days on, to reach a
 //               session day or a rest day without waiting for one
 //   SESSION     warm measures a second visit: the session warm.cjs saved,
-//               which has what the app keeps on the phone between visits
+//               which has what the app keeps on the phone between visits.
+//               One is kept for each DAYS_AHEAD
 const path = require("path");
 
 const port = process.env.PORT || "4173";
@@ -14,12 +15,21 @@ const stateDir = path.join(process.cwd(), "out", "layout-shift", ".auth");
 // The session login.cjs saves has nothing of the app's own in it: a first
 // visit. warm.cjs saves a second one after opening every page once.
 const firstVisitSession = path.join(stateDir, `session-${port}.json`);
-const warmSession = path.join(stateDir, `session-${port}-warm.json`);
+// What a phone remembers on a later day came from the days before it, so
+// a session warmed with the clock moved on is kept apart. Sharing one let
+// a pass on tomorrow's clock undo what today's had kept (a food day that
+// is still open today is finished and judged tomorrow), and today's pages
+// were then measured with nothing remembered.
+const todayWarmSession = path.join(stateDir, `session-${port}-warm.json`);
+const warmSession = daysAhead
+  ? path.join(stateDir, `session-${port}-warm-d${daysAhead}.json`)
+  : todayWarmSession;
 
 module.exports = {
   port,
   daysAhead,
   firstVisitSession,
+  todayWarmSession,
   warmSession,
   sessionFile: process.env.SESSION === "warm" ? warmSession : firstVisitSession,
   uidFile: path.join(stateDir, "uid"),
@@ -51,13 +61,18 @@ module.exports = {
   },
   initScriptArg: daysAhead,
   // Firestore keeps a stream open, so the network is never idle. A page is
-  // loaded once its heading is up (before it the app shows its launch mark)
-  // and no loading placeholder has been on screen for 3 seconds.
+  // loaded once it has drawn words (before them the app shows its launch
+  // mark, or nothing) and no loading placeholder has been on screen for 3
+  // seconds. It asked for an h1 until the recorder began to report a wait
+  // that ran out: six pages have none (a workout, a post, a profile that is
+  // not available), and each sat out the whole 90 seconds.
   ready: (page) =>
     page.waitForFunction(
       () => {
+        const root = document.querySelector("#root");
         const busy =
-          !document.querySelector("#root h1") ||
+          !root ||
+          root.innerText.trim() === "" ||
           [
             ...document.querySelectorAll(
               '.ds-skeleton, [class*="animate-pulse"], [aria-busy="true"]'

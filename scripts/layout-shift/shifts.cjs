@@ -156,11 +156,17 @@ async function measure(browser, config, { name, route, steps }, [widthName, [wid
 
   const settle = config.settle ?? 3000;
   let error = null;
+  let unsettled = false;
   try {
     await page.goto(new URL(route, config.baseURL).href, { waitUntil: "load", timeout: 120000 });
     // Tropos: Firestore keeps a stream open, so the network is never idle.
     // A config's `ready` says when a page has loaded instead.
-    const idle = () => (config.ready ? config.ready(page) : page.waitForLoadState("networkidle", { timeout: 30000 })).catch(() => {});
+    // Tropos: a page whose `ready` runs out of time has not been measured.
+    // Its placeholder was still up, so "0 shifts" there only says nothing
+    // had landed yet. It is reported as an error, never as a pass.
+    const idle = () => (config.ready ? config.ready(page) : page.waitForLoadState("networkidle", { timeout: 30000 })).catch(() => {
+      if (config.ready) unsettled = true;
+    });
     await idle();
     await page.waitForTimeout(settle);
     if (steps) {
@@ -172,6 +178,7 @@ async function measure(browser, config, { name, route, steps }, [widthName, [wid
   } catch (e) {
     error = e.message.split("\n")[0];
   }
+  if (!error && unsettled) error = "did not finish loading in the time allowed: not a measurement";
   const shifts = await page.evaluate(() => window.__shifts || []).catch(() => []);
   const video = page.video();
   await ctx.close();
