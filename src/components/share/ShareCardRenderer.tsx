@@ -101,6 +101,8 @@ export interface ShareCardRenderData {
   hiddenStats?: ReadonlySet<string>;
   /** Photo background source (background === "photo"). */
   photoUrl?: string;
+  /** Vertical framing when background === "photo" (keeps faces in frame on selfies). */
+  photoPosition?: "top" | "center" | "bottom";
 
   // ── RUN ──
   /** SVG path `d` from buildRoutePath (abstract route line). Empty/absent
@@ -603,6 +605,12 @@ function ShareCardRenderer({
               width: "100%",
               height: "100%",
               objectFit: "cover",
+              objectPosition:
+                data.photoPosition === "top"
+                  ? "50% 15%"
+                  : data.photoPosition === "bottom"
+                    ? "50% 85%"
+                    : "50% 50%",
             }}
           />
           <div
