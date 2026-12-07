@@ -157,6 +157,11 @@ describe("RunLaunchCard", () => {
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
     expect(screen.getByText("5 km")).toBeInTheDocument();
     expect(screen.getByText("Today · Run day")).toBeInTheDocument();
+    const card = screen
+      .getByRole("heading", { name: "Easy 30" })
+      .closest("div.rounded-2xl")!;
+    expect(card).toHaveClass("bg-card", "surface-flat");
+    expect(card.parentElement).not.toHaveClass("justify-center");
   });
 
   it("Start fires onStart once", () => {

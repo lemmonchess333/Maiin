@@ -1689,11 +1689,12 @@ export default function ProgrammeRunSection({
           paths do) + an overflow that opens the race day's own page
           for the DNF / DNS edge cases. */}
       {heroState === "race-today" && raceGoal && (
-        <div className="w-full rounded-2xl p-5 space-y-4 bg-running/10 border border-running/25">
+        <div className="w-full rounded-2xl border border-running/40 bg-card p-4 space-y-4 surface-flat">
           <div className="flex items-start gap-3">
-            <div className="size-12 rounded-xl flex items-center justify-center shrink-0 bg-running/15">
-              <Trophy className="size-6 text-running" aria-hidden="true" />
-            </div>
+            <Trophy
+              className="mt-0.5 size-6 shrink-0 text-running"
+              aria-hidden="true"
+            />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-running-strong">{goalDay}</p>
               <h2 className="mt-1 text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
@@ -1754,11 +1755,12 @@ export default function ProgrammeRunSection({
               server owns the race_no_show flip at T+3 (PR-L — the client
               never writes that status). */}
       {heroState === "race-recent" && raceGoal && !raceRecentDismissed && (
-        <div className="w-full rounded-xl p-4 space-y-3 bg-running/6 border border-running/19">
-          <div className="flex items-center gap-3">
-            <div className="size-10 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-              <Footprints className="size-5 text-running" />
-            </div>
+        <div className="w-full rounded-2xl border border-border/50 bg-card p-4 space-y-3 surface-flat dark:border-transparent">
+          <div className="flex items-start gap-3">
+            <Footprints
+              className="mt-0.5 size-5 shrink-0 text-running"
+              aria-hidden="true"
+            />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold mb-0.5 text-running-strong">
                 {goalDayQuestion(raceGoal)}
