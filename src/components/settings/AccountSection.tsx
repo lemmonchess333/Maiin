@@ -282,13 +282,13 @@ function AccountSectionContent({
         logger.error("Account deletion failed", err);
         const message =
           fe?.details?.reason === "deletion-in-progress"
-            ? "Deletion is already running on the server. You can close the app and check back later."
+            ? "Deletion is already under way. You can close the app and check back later."
             : fe?.details?.errorCode === "token-revoked" ||
                 fe?.code === "functions/unauthenticated"
               ? "Your session has expired. Sign out and back in, then retry account deletion."
               : fe?.code === "functions/deadline-exceeded" ||
                   fe?.code === "functions/unavailable"
-                ? "Couldn’t confirm the deletion. Check your connection and retry. If cleanup is still running, it will continue on the server."
+                ? "Couldn’t confirm the deletion. Check your connection and retry. If it already started, it will finish in the background."
                 : "Account cleanup couldn’t finish. Try deleting your account again. Your sign-in is kept until cleanup succeeds.";
         setDeleteError(message);
         dispatchModal({ type: "CANCEL_REAUTH" });
@@ -388,7 +388,7 @@ function AccountSectionContent({
         activeUser.current?.uid === user.uid
       ) {
         setDeleteError(
-          "Deletion continues on the server. Some saved data on this device couldn’t be cleared; you can clear it by removing the app."
+          "Your account is still being deleted. Some offline data couldn’t be cleared here — removing the app will clear the rest."
         );
       }
     });
@@ -614,7 +614,7 @@ function AccountSectionContent({
               {busy && (
                 <p role="status" className="text-sm text-muted-foreground">
                   Removing your data. Larger accounts can take several minutes.
-                  You can close the app; cleanup continues on the server.
+                  You can close the app while this finishes.
                 </p>
               )}
               <div className="flex gap-2">

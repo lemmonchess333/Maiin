@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { formatClock } from "@/utils/formatters";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
 import { stepEyebrow, stepHeadline } from "@/lib/runSegments";
@@ -103,10 +104,12 @@ export default function IntervalStepShell({
           border: "1px solid rgba(255,255,255,0.12)",
         }}
       >
-        <p className="text-lg font-bold text-white">
-          <span style={{ color: THEME.success }} aria-hidden="true">
-            ✓{" "}
-          </span>
+        <p className="inline-flex items-center gap-1.5 text-lg font-bold text-white">
+          <Check
+            className="size-5 shrink-0"
+            style={{ color: THEME.success }}
+            aria-hidden="true"
+          />
           All steps complete
         </p>
         <p className="text-xs mt-1 text-white/70">
@@ -168,15 +171,16 @@ export default function IntervalStepShell({
       <div className="p-4 pt-3 space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           {flash ? (
-            <p className="text-micro font-bold text-white min-w-0 truncate">
-              <span className="text-success-strong" aria-hidden="true">
-                ✓
-              </span>{" "}
+            <p className="inline-flex items-center gap-1 text-micro font-bold text-white min-w-0 truncate">
+              <Check
+                className="size-3.5 shrink-0 text-success-strong"
+                aria-hidden="true"
+              />
               {flash} done
             </p>
           ) : (
             <p
-              className="text-micro font-bold tracking-wider"
+              className="text-micro font-bold"
               style={{ color: TYPE_EYEBROW[current.type] }}
             >
               {stepEyebrow(current)}

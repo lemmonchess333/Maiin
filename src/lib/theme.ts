@@ -235,11 +235,6 @@ export const THEME = {
      coral, or under 9.6 from teal under colour blindness. `paceScale.test.ts` holds
      the numbers. */
   hrZoneMax: "#CD1D93",
-  // Gradient helpers — subtler transitions
-  gradient: {
-    brand: "linear-gradient(135deg, #9590E0, #7B72E9)",
-    brandCta: "linear-gradient(135deg, #7B72E9, #52A3BD)",
-  },
 } as const;
 
 export type MacroKey = keyof typeof THEME.macros;

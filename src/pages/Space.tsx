@@ -666,13 +666,7 @@ export default function Space() {
           name), so they never run up under Back. */}
       <div
         className="relative flex min-h-44 flex-col justify-end overflow-hidden rounded-2xl"
-        style={
-          photo
-            ? undefined
-            : {
-                background: `linear-gradient(150deg, ${accent}26 0%, ${accent}0C 55%, ${accent}14 100%)`,
-              }
-        }
+        style={photo ? undefined : { backgroundColor: `${accent}14` }}
       >
         {photo ? (
           <>
@@ -681,12 +675,6 @@ export default function Space() {
               alt=""
               aria-hidden
               className="absolute inset-0 size-full object-cover"
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(150deg, ${accent}59 0%, ${accent}1F 60%, transparent 100%)`,
-              }}
             />
             <div
               className="absolute inset-0"

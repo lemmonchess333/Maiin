@@ -403,7 +403,7 @@ export default function ExerciseHistory() {
         icon={Search}
         accent={THEME.lifting}
         headline="Exercise not found"
-        sub={`"${decodedName}" isn’t in your logs or the exercise database.`}
+        sub={`"${decodedName}" isn’t in your logs or the exercise library.`}
         action={{ label: "Browse exercises", onClick: goBack }}
       />
     );

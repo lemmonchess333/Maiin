@@ -481,9 +481,7 @@ describe("Login — a message stays until the next answer", () => {
     showSignIn();
     const stack = () => document.querySelector(".ds-page-stack") as HTMLElement;
     const before = stack().children.length;
-    const tagline = screen.getByText(
-      "Track food, lifting, running, and progress in one place."
-    );
+    const tagline = screen.getByText("Sign in to your Tropos account.");
     expect(tagline).toBeVisible();
 
     h.signInWithGoogle.mockRejectedValueOnce(offline());

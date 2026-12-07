@@ -24,7 +24,7 @@ import { useEffect, useState } from "react";
 import { Copy, RefreshCw, Share } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
-import { THEME } from "@/lib/theme";
+import { Card } from "@/components/ui/Card";
 import { toast } from "@/lib/toast";
 import { appInviteUrl } from "@/lib/publicLinks";
 import { formatInviteCode, normaliseInviteCode } from "@/lib/inviteCode";
@@ -136,21 +136,11 @@ export default function InviteFriendCard({
   };
 
   return (
-    <div
-      className="p-3 rounded-2xl border space-y-3"
-      style={{
-        background: `linear-gradient(135deg, hsl(var(--foreground) / 0.09), hsl(var(--foreground) / 0.03))`,
-        borderColor: "hsl(var(--foreground) / 0.2)",
-      }}
-    >
+    <Card size="compact" tone="flat" className="space-y-3">
       <div className="flex items-start gap-3">
-        <div
-          className="size-9 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: "hsl(var(--foreground) / 0.14)" }}
-        >
+        <div className="size-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
           <Share
-            className="size-4"
-            style={{ color: THEME.chrome.text }}
+            className="size-4 text-foreground"
             aria-hidden="true"
           />
         </div>
@@ -217,6 +207,6 @@ export default function InviteFriendCard({
       >
         Share invite link
       </Button>
-    </div>
+    </Card>
   );
 }

@@ -160,7 +160,7 @@ describe("CirclesSection (SOCIAL-HOME-01 Together surface)", () => {
        cross-check below is what holds the two ends together. */
     for (const label of [
       "Strength Block",
-      "Race Journey",
+      "Race Prep",
       "Consistency Reset",
       "Hybrid",
       "Private progress",
@@ -189,7 +189,7 @@ describe("CirclesSection (SOCIAL-HOME-01 Together surface)", () => {
        this a behaviour check rather than a restatement of the spread. */
     for (const type of [
       "Strength Block",
-      "Race Journey",
+      "Race Prep",
       "Consistency Reset",
       "Hybrid",
     ]) {
@@ -342,7 +342,7 @@ describe("the name suggestion follows the chosen template", () => {
     // The cold-start pick arrives confirmed, so the full picker is behind
     // "Change" — the same two taps a user makes to switch goal.
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    fireEvent.click(screen.getByRole("button", { name: /Race Journey/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Race Prep/ }));
     expect(name).toHaveAttribute(
       "placeholder",
       "Name it (e.g. Spring half marathon)"

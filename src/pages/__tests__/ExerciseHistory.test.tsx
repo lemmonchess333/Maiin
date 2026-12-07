@@ -110,7 +110,7 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
     const { container } = renderAt("Totally Made Up Lift");
     expect(screen.getByText("Exercise not found")).toBeInTheDocument();
     expect(
-      screen.getByText(/isn’t in your logs or the exercise database/i)
+      screen.getByText(/isn’t in your logs or the exercise library/i)
     ).toBeInTheDocument();
     // Single action — the shared primitive's button (no separate top Back).
     expect(

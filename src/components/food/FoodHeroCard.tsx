@@ -5,7 +5,7 @@ import {
   setCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
 import { m, AnimatePresence } from "framer-motion";
-import { ChevronRight, Share2 } from "lucide-react";
+import { Check, ChevronRight, Share2 } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
@@ -230,7 +230,7 @@ export default function FoodHeroCard({
   // number, not a briefing. The day type and its rationale still exist
   // on the targets and still render in the Details sheet, which is
   // where a person who wants the why goes.
-  const celebrationCaptionText = `Goal hit ✓`;
+  const celebrationCaptionText = "Goal hit";
 
   // Trajectory line — suppressed; can be reinstated by importing
   // computeTrajectory from "@/lib/foodTrajectory" and passing its result.
@@ -272,12 +272,13 @@ export default function FoodHeroCard({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.3 }}
-                className="text-micro font-semibold"
+                className="inline-flex items-center gap-1 text-micro font-semibold"
                 style={{
                   color: "hsl(var(--success-strong))",
                 }}
               >
-                {celebrationCaptionText}
+                <span>{celebrationCaptionText}</span>
+                <Check className="size-3.5 shrink-0" aria-hidden="true" />
               </m.p>
             ) : null}
           </AnimatePresence>

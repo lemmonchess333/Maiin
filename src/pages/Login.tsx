@@ -181,7 +181,7 @@ export default function Login() {
           </div>
           <AccountFormLead
             className="mt-2 text-sm text-muted-foreground"
-            lead="Track food, lifting, running, and progress in one place."
+            lead="Sign in to your Tropos account."
             message={formMessage}
           />
         </div>
