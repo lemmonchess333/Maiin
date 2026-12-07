@@ -25,8 +25,9 @@ export const WEEKLY_BODY = "p-4";
  *  larger text keeps the room for the words. */
 export const WEEKLY_WORDS_ROW = "flex items-start gap-[12px] mb-3";
 /** The one line under a medal band that already says the challenge's
- *  name: the week's count. */
-export const WEEKLY_LINE_UNDER_BAND = "text-sm leading-snug pt-2";
+ *  name: the week's count. It gives way in its row (`min-w-0`), as the
+ *  bar that holds its place has to at 2× text. */
+export const WEEKLY_LINE_UNDER_BAND = "min-w-0 text-sm leading-snug pt-2";
 
 /** The medal band at a challenge card's head. */
 export const BAND = "relative overflow-hidden border-b border-border/50";

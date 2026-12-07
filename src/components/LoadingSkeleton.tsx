@@ -173,6 +173,11 @@ const BAR_FILL =
  * line of it tall and grows with the reader's text size as the line will.
  * A bar sized in pixels matched one text size and moved everything under
  * it at every other.
+ *
+ * It gives way as the words would wrap: beside something else in a row,
+ * the line may be narrower than its bar (`min-w-0`), and the bar is never
+ * wider than the line. Without that, a bar sized in rem ran off a 320 px
+ * screen at 2× text.
  */
 export function LineBar({
   text,
@@ -186,7 +191,7 @@ export function LineBar({
   as?: "p" | "span";
 }) {
   return (
-    <Tag aria-hidden className={cn(Tag === "span" && "block", text)}>
+    <Tag aria-hidden className={cn(Tag === "span" && "block", "min-w-0", text)}>
       <WordBar className={className} />
     </Tag>
   );
