@@ -13,6 +13,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import {
   Compass,
   Map as MapIcon,
+  Mountain,
   Pause,
   Play,
   RotateCcw,
@@ -23,7 +24,9 @@ import {
 import type { GPSPoint } from "@/lib/gps";
 import { THEME } from "@/lib/theme";
 import {
+  TERRAIN_DEM_SOURCE_ID,
   addBasemapCredit,
+  applyFlyoverTerrain,
   basemapCreditText,
   basemapStyle,
 } from "@/lib/basemap";
@@ -106,6 +109,8 @@ export default function RunFlyoverModal({
     reducedMotion ? "overview" : "follow"
   );
   const [splitBadge, setSplitBadge] = useState<number | null>(null);
+  const [terrainEnabled, setTerrainEnabled] = useState(true);
+  const [terrainFailed, setTerrainFailed] = useState(false);
   const [recording, setRecording] = useState(false);
   const [exportPercent, setExportPercent] = useState(0);
   const [recordedFile, setRecordedFile] = useState<File | null>(null);
@@ -120,6 +125,7 @@ export default function RunFlyoverModal({
   const playingRef = useRef(playing);
   const speedRef = useRef<SpeedMultiplier>(speed);
   const cameraModeRef = useRef<CameraMode>(cameraMode);
+  const terrainEnabledRef = useRef(terrainEnabled);
   const lastLapRef = useRef(0);
   const splitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrubbingRef = useRef(false);
@@ -137,6 +143,9 @@ export default function RunFlyoverModal({
   useEffect(() => {
     cameraModeRef.current = cameraMode;
   }, [cameraMode]);
+  useEffect(() => {
+    terrainEnabledRef.current = terrainEnabled;
+  }, [terrainEnabled]);
   useEffect(() => {
     progressRef.current = progress;
   }, [progress]);
@@ -362,15 +371,34 @@ export default function RunFlyoverModal({
         .setLngLat([initialSample.lon, initialSample.lat])
         .addTo(map);
 
+      if (terrainEnabledRef.current) {
+        const applied = applyFlyoverTerrain(map, {
+          enabled: true,
+          darkMode,
+          beforeLayerId: "flyover-ghost-line",
+        });
+        if (!applied) setTerrainFailed(true);
+      }
+
       if (cameraModeRef.current === "overview" || reducedMotion) {
         fitOverview(false);
       }
     };
 
+    const onMapError = (e: maplibregl.ErrorEvent) => {
+      if ((e as { sourceId?: string }).sourceId !== TERRAIN_DEM_SOURCE_ID)
+        return;
+      applyFlyoverTerrain(map, { enabled: false, darkMode });
+      setTerrainEnabled(false);
+      setTerrainFailed(true);
+    };
+
+    map.on("error", onMapError);
     if (map.loaded()) onLoad();
     else map.on("load", onLoad);
 
     return () => {
+      map.off("error", onMapError);
       map.off("load", onLoad);
       markerRef.current?.remove();
       markerRef.current = null;
@@ -379,6 +407,17 @@ export default function RunFlyoverModal({
       mapRef.current = null;
     };
   }, [track, points, darkMode, reducedMotion, fitOverview]);
+
+  // Toggle 3D hills live without re-initializing the MapLibre canvas.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.loaded()) return;
+    applyFlyoverTerrain(map, {
+      enabled: terrainEnabled,
+      darkMode,
+      beforeLayerId: "flyover-ghost-line",
+    });
+  }, [terrainEnabled, darkMode]);
 
   // Animate playback via requestAnimationFrame.
   useEffect(() => {
@@ -866,15 +905,36 @@ export default function RunFlyoverModal({
             {finished ? "Replay" : playing ? "Pause" : "Play"}
           </Button>
 
-          <Button
-            variant="ghost"
-            disabled={recording}
-            aria-label={`Playback speed ${speed}x`}
-            onClick={cycleSpeed}
-            className="min-w-[60px] font-mono tabular-nums text-stage-foreground hover:bg-stage-foreground/10"
-          >
-            {speed}×
-          </Button>
+          <div className="flex items-center gap-1">
+            {!terrainFailed && (
+              <IconButton
+                variant="ghost"
+                disabled={recording}
+                aria-label={terrainEnabled ? "Disable 3D hills" : "Enable 3D hills"}
+                aria-pressed={terrainEnabled}
+                icon={<Mountain className="size-4" />}
+                onClick={() => {
+                  if (recording) return;
+                  haptic("select");
+                  setTerrainEnabled((prev) => !prev);
+                }}
+                className={
+                  terrainEnabled
+                    ? "bg-running/12 text-stage-foreground ring-1 ring-running/50 hover:bg-running/18"
+                    : "text-stage-muted hover:bg-stage-foreground/10"
+                }
+              />
+            )}
+            <Button
+              variant="ghost"
+              disabled={recording}
+              aria-label={`Playback speed ${speed}x`}
+              onClick={cycleSpeed}
+              className="min-w-[56px] font-mono tabular-nums text-stage-foreground hover:bg-stage-foreground/10"
+            >
+              {speed}×
+            </Button>
+          </div>
         </div>
       </div>
     </div>
