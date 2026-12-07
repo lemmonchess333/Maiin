@@ -548,7 +548,7 @@ export default function Upgrade() {
             case "history":
               return {
                 heading: "See your full training history",
-                sub: "Unlock every time range, plus photo meal logging and weekly adaptive calorie targets.",
+                sub: "See every time range, plus photo meal logging and weekly adaptive calorie targets.",
                 feature: undefined,
               };
             case "race_plan":

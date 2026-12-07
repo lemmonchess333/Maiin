@@ -74,12 +74,12 @@ export default function WeekResetCard({
           <div className="min-w-0 space-y-1">
             <h2 className="text-lg font-bold text-foreground">
               {outcome.status === "queued"
-                ? "Review your queued change"
+                ? "Review your pending change"
                 : "Your week is ready"}
             </h2>
             <p className="text-sm text-muted-foreground">
               {outcome.status === "queued"
-                ? "Your move was queued to sync. Review the latest week before relying on the new date."
+                ? "Your move will finish updating once you’re back online. Check the latest week before relying on the new date."
                 : outcome.text}
             </p>
           </div>

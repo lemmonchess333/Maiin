@@ -22,11 +22,11 @@ function card() {
 }
 
 describe("PRCard keeps its fill", () => {
-  it("sets its tint as an image over the card's colour, never the shorthand", () => {
+  it("keeps its plain card fill without an inline background override or diagonal gradient", () => {
     const el = card();
     expect(el).not.toBeNull();
     const style = el.getAttribute("style") ?? "";
-    expect(style).toMatch(/background-image:\s*linear-gradient/);
+    expect(style).not.toMatch(/linear-gradient/);
     // The shorthand would reset background-color and wipe bg-card.
     expect(style).not.toMatch(/(^|;)\s*background:/);
   });

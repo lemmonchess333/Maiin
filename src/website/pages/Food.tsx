@@ -53,7 +53,7 @@ export default function Food() {
         title="Log it the way you’d say it"
         checkClass="text-nutrition-strong"
         points={[
-          "Search the food database",
+          "Search the food library",
           "Scan a barcode",
           "Your usual breakfast in one tap",
         ]}
