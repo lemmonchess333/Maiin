@@ -41,6 +41,7 @@ import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
+import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
 
@@ -195,7 +196,7 @@ export default function PageShell({
                 transition={
                   prefersReducedMotion
                     ? { duration: 0 }
-                    : { duration: 0.16, ease: "easeOut" }
+                    : { duration: 0.16, ease: EASE_OUT }
                 }
                 className="fixed top-0 left-0 right-0 z-40 lg:left-56 border-b border-border/60 bg-background/85 backdrop-blur-xl transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
                 style={{ paddingTop: "var(--safe-top)" }}
