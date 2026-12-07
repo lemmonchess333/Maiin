@@ -428,7 +428,7 @@ export default function RunFlyoverModal({
     } else if (outcome === "blocked") {
       // On iOS WKWebView the async recording outlasts the original tap gesture;
       // the ready "Share video" button provides the fresh tap the share sheet needs.
-      toast.success("Video ready — tap Share video");
+      toast.success("Video ready. Tap Share video.");
     } else if (outcome === "failed") {
       toast.error("Couldn’t share the flyover video. Try again.");
     }

@@ -241,7 +241,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     );
     expect(recorderMocks.drawFrame).toHaveBeenCalled();
     expect(toastMock.success).toHaveBeenCalledWith(
-      "Video ready — tap Share video"
+      "Video ready. Tap Share video."
     );
 
     // Tapping the ready "Share video" button provides the fresh tap iOS needs
