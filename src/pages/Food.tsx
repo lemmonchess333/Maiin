@@ -1557,6 +1557,39 @@ export default function Food() {
     }
   };
 
+  const repeatingGroupsRef = useRef<Set<string>>(new Set());
+  const handleRepeatMealGroup = async (group: {
+    id: string;
+    foodName: string;
+    meals: Meal[];
+  }) => {
+    if (!uid || group.meals.length === 0) return;
+    if (repeatingGroupsRef.current.has(group.id)) return;
+    repeatingGroupsRef.current.add(group.id);
+    try {
+      const source = group.meals[group.meals.length - 1];
+      const duplicate = duplicatedServingPayload(source, {
+        targetMeal: null,
+        targetName: null,
+        targetMacros: null,
+      });
+      const added = await createMealEntry(uid, {
+        date: selectedDate,
+        ...duplicate,
+        confidence: "duplicate",
+        createdAt: Timestamp.now(),
+      });
+      setOpenRowId(null);
+      notifyMealsLogged(uid, [added.id], `Added another ${group.foodName}`);
+    } catch {
+      toast.error("Couldn’t add another serving. Try again.", {
+        id: "food-repeat-error",
+      });
+    } finally {
+      repeatingGroupsRef.current.delete(group.id);
+    }
+  };
+
   const handleDeleteMeal = (mealIds: string[], foodName: string) => {
     /* Accepts a list of meal IDs because each FoodRow visually represents
        a *grouped* set of identical meal entries (e.g. "Rice ×3"). The
@@ -2740,6 +2773,9 @@ export default function Food() {
             setOpenRowId={setOpenRowId}
             onDelete={handleDeleteMeal}
             onEdit={setEditingGroup}
+            onRepeat={(group) => {
+              void handleRepeatMealGroup(group);
+            }}
             isToday={isToday}
           />
         </div>
