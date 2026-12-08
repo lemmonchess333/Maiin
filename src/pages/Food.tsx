@@ -38,6 +38,7 @@ const ManualFoodLogger = lazyRetry(() =>
 );
 import { useMeals, type Meal, type MealItem } from "@/hooks/useMeals";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useDaySwipe } from "@/hooks/useDaySwipe";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
@@ -864,6 +865,11 @@ export default function Food() {
     : null;
   const canGoBack = selectedDate > minDateStr;
   const canGoForward = selectedDate < todayStr;
+  const daySwipe = useDaySwipe({
+    canGoBack,
+    canGoForward,
+    onStep: changeDate,
+  });
 
   // Swipe-to-delete: close any open row when the user taps outside a food row.
   // A row marks itself with `data-food-row` so we can detect the boundary via
@@ -2362,49 +2368,56 @@ export default function Food() {
           siblings with the day alone as their key, React lost the old
           wheel on a day change and its node stayed on the page, a wheel
           more for each day visited (Food.dayHero.test.tsx). */}
-      <m.div variants={pageItemVariant} className="space-y-2">
-        <FoodHeroCard
-          key={`wheel-${selectedDate}`}
-          drawIn={heroDrawIn}
-          holdWheel={logFlight.holdWheel}
-          selectedDate={selectedDate}
-          isToday={isToday}
-          dailyTargets={dailyTargets}
-          dailyTotals={{
-            calories: dailyTotals.calories,
-            protein: dailyTotals.protein,
-            carbs: dailyTotals.carbs,
-            fat: dailyTotals.fat,
-          }}
-          onTapDrillDown={() => {
-            setHeroSheetUsed(true);
-            setHeroSheetOpen(true);
-          }}
-        />
-        {/* Isolated as Home's strip is: a bad day's data costs the strip,
-            not the diary under it. Not inside the hero: that is remounted
-            on every day change, which would drop the focus from the day
-            just tapped. */}
-        <SectionErrorBoundary sectionName="food-week-strip">
-          <FoodWeekStrip days={weekDays} onSelect={setSelectedDate} />
-        </SectionErrorBoundary>
-        {/* No macros on a day before the account began with nothing
-            logged on it (Food10 (3)), as the hero draws no wheel for it. */}
-        {!(
-          beforeStart(selectedDate, accountStartKey) &&
-          dailyTotals.calories === 0
-        ) && (
-          <FoodMacroRow
-            key={`macros-${selectedDate}`}
+      <m.div variants={pageItemVariant}>
+        <m.div
+          data-testid="food-hero-swipe-zone"
+          className="space-y-2 touch-pan-y"
+          style={{ x: daySwipe.offsetX }}
+          {...daySwipe.bindProps}
+        >
+          <FoodHeroCard
+            key={`wheel-${selectedDate}`}
             drawIn={heroDrawIn}
+            holdWheel={logFlight.holdWheel}
+            selectedDate={selectedDate}
+            isToday={isToday}
             dailyTargets={dailyTargets}
             dailyTotals={{
+              calories: dailyTotals.calories,
               protein: dailyTotals.protein,
               carbs: dailyTotals.carbs,
               fat: dailyTotals.fat,
             }}
+            onTapDrillDown={() => {
+              setHeroSheetUsed(true);
+              setHeroSheetOpen(true);
+            }}
           />
-        )}
+          {/* Isolated as Home's strip is: a bad day's data costs the strip,
+              not the diary under it. Not inside the hero: that is remounted
+              on every day change, which would drop the focus from the day
+              just tapped. */}
+          <SectionErrorBoundary sectionName="food-week-strip">
+            <FoodWeekStrip days={weekDays} onSelect={setSelectedDate} />
+          </SectionErrorBoundary>
+          {/* No macros on a day before the account began with nothing
+              logged on it (Food10 (3)), as the hero draws no wheel for it. */}
+          {!(
+            beforeStart(selectedDate, accountStartKey) &&
+            dailyTotals.calories === 0
+          ) && (
+            <FoodMacroRow
+              key={`macros-${selectedDate}`}
+              drawIn={heroDrawIn}
+              dailyTargets={dailyTargets}
+              dailyTotals={{
+                protein: dailyTotals.protein,
+                carbs: dailyTotals.carbs,
+                fat: dailyTotals.fat,
+              }}
+            />
+          )}
+        </m.div>
       </m.div>
       <FoodLogFlight
         flight={foodFlight}
