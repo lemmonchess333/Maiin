@@ -19,9 +19,8 @@ import {
   Pencil,
   Spline,
   Scissors,
-  Compass,
-  X,
 } from "lucide-react";
+import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePrivacyZones } from "@/hooks/usePrivacyZones";
@@ -537,65 +536,36 @@ export default function RunDetail() {
               <path d="M19 12H5M12 5l-7 7 7 7" />
             </svg>
           </button>
-          {/* Active split pill — lets the runner see which split is highlighted
-              and clear back to the full route with one tap. */}
-          {splitHighlight && selectedSplit && (
-            <div className="absolute bottom-3 left-3 z-10">
-              <Button
-                variant="ghost"
-                size="md"
-                rightIcon={<X className="size-3.5" aria-hidden="true" />}
-                onClick={() => setSelectedSplitKm(null)}
-                aria-label={`Clear ${lapUnit === "mi" ? "mile" : "km"} ${selectedSplit.km} highlight and show full route`}
-                data-testid="run-map-split-pill"
-                className="rounded-full border border-white/15 bg-black/65 px-3 text-xs font-medium text-white hover:bg-black/80 backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
+          <RunRouteMapOverlays
+            selectedSplit={splitHighlight ? selectedSplit : null}
+            lapUnit={lapUnit}
+            unit={unit}
+            onClearSplit={() => setSelectedSplitKm(null)}
+            splitPillTestId="run-map-split-pill"
+            showFlyover
+            onOpenFlyover={() => {
+              setSelectedSplitKm(null);
+              setFlyoverOpen(true);
+            }}
+            extraRightActions={
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSplitKm(null);
+                  startReplay();
+                }}
+                disabled={replaying}
+                className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+                style={{
+                  background: "rgba(0,0,0,0.55)",
+                  color: "white",
+                  border: "1px solid rgba(255,255,255,0.15)",
+                }}
               >
-                <span className="font-mono tabular-nums">
-                  {lapUnit === "mi" ? "Mi" : "Km"} {selectedSplit.km}
-                </span>
-                {Number.isFinite(selectedSplit.paceSeconds) &&
-                  selectedSplit.paceSeconds > 0 && (
-                    <>
-                      {" · "}
-                      <span className="font-mono tabular-nums">
-                        {paceMinSec(selectedSplit.paceSeconds, unit)}
-                      </span>
-                    </>
-                  )}
-              </Button>
-            </div>
-          )}
-          {/* Replay & 3D Flyover buttons */}
-          <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
-            <Button
-              variant="sport"
-              size="md"
-              leftIcon={<Compass className="size-4" aria-hidden="true" />}
-              onClick={() => {
-                setSelectedSplitKm(null);
-                setFlyoverOpen(true);
-              }}
-              className="px-3 text-xs shadow-md"
-            >
-              3D Flyover
-            </Button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSplitKm(null);
-                startReplay();
-              }}
-              disabled={replaying}
-              className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-              style={{
-                background: "rgba(0,0,0,0.55)",
-                color: "white",
-                border: "1px solid rgba(255,255,255,0.15)",
-              }}
-            >
-              {replaying ? "▶ Replaying…" : "▶ Replay"}
-            </button>
-          </div>
+                {replaying ? "▶ Replaying…" : "▶ Replay"}
+              </button>
+            }
+          />
         </div>
       ) : (
         /* No map — show back button inline */
