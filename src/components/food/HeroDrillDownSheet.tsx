@@ -24,6 +24,8 @@ import { resolveMicroTargets, type MicroKind } from "@/lib/microTargets";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
+import type { FoodWeekDay } from "@/lib/foodWeek";
+import { computeWeeklyCalorieBank } from "@/lib/weeklyCalorieBank";
 
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
 
@@ -55,6 +57,9 @@ interface HeroDrillDownSheetProps {
   isToday: boolean;
   dailyTotals: DailyTotals;
   dailyTargets: EffectiveTargets;
+  /** Calendar week holding the selected day (FoodWeekStrip's data), used to
+   *  surface a calm 7-day calorie bank across logged days. */
+  weekDays?: readonly FoodWeekDay[];
   /** Opens the week on Analytics' Food page. The page owns the
    *  navigation and closes the sheet before it goes. Without it the row
    *  is not drawn. */
@@ -213,6 +218,7 @@ export default function HeroDrillDownSheet({
   isToday,
   dailyTotals,
   dailyTargets,
+  weekDays,
   onOpenWeek,
 }: HeroDrillDownSheetProps) {
   /* The same mode the hero tile is showing. Read from the shared store
@@ -232,6 +238,7 @@ export default function HeroDrillDownSheet({
       ? Math.round(overshootFill(dailyTotals.calories, target) * 100)
       : Math.round(ringFill(dailyTotals.calories, target, mode) * 100);
   const showBurnBreakdown = dailyTargets.actualBurn > 0;
+  const weeklyBank = weekDays ? computeWeeklyCalorieBank(weekDays) : null;
 
   const { isPro } = useSubscription();
   const { profile } = useAuth();
@@ -311,6 +318,69 @@ export default function HeroDrillDownSheet({
                   : `${formatCalories(-remaining)} ${CALORIE_UNIT} over target`}
             </p>
           </section>
+
+          {/* Weekly calorie bank across logged days — reframes single-day
+              noise into the week's real pacing (MacroFactor / Copilot pattern). */}
+          {weeklyBank && (
+            <section
+              aria-label="Week pace"
+              data-testid="weekly-calorie-bank"
+              className="rounded-xl bg-muted/50 p-3 space-y-2"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <SectionLabel as="span">Week pace</SectionLabel>
+                <span
+                  className={cn(
+                    "font-mono tabular-nums text-xs font-semibold",
+                    weeklyBank.status === "on-track"
+                      ? "text-success-strong"
+                      : weeklyBank.status === "over"
+                        ? "text-warning-strong"
+                        : "text-nutrition-strong"
+                  )}
+                >
+                  {weeklyBank.status === "on-track"
+                    ? "On track"
+                    : weeklyBank.delta > 0
+                      ? `${formatCalories(weeklyBank.delta)} ${CALORIE_UNIT} over`
+                      : `${formatCalories(Math.abs(weeklyBank.delta))} ${CALORIE_UNIT} under`}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden bg-muted">
+                <div
+                  className="h-full rounded-full transition-[width]"
+                  style={{
+                    width: `${Math.round(weeklyBank.fillRatio * 100)}%`,
+                    background:
+                      weeklyBank.status === "over"
+                        ? THEME.calorieRing.deep
+                        : THEME.semantic.nutrition,
+                  }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  {formatCalories(weeklyBank.eatenTotal)} /{" "}
+                  {formatCalories(weeklyBank.targetTotal)} {CALORIE_UNIT}
+                </span>{" "}
+                across{" "}
+                <span className="font-mono tabular-nums">
+                  {weeklyBank.loggedDays}
+                </span>{" "}
+                logged days
+                {weeklyBank.dailyAvgDelta !== 0 && (
+                  <>
+                    {" ("}
+                    <span className="font-mono tabular-nums">
+                      {weeklyBank.dailyAvgDelta > 0 ? "+" : "-"}
+                      {formatCalories(Math.abs(weeklyBank.dailyAvgDelta))}
+                    </span>
+                    {"/day)"}
+                  </>
+                )}
+              </p>
+            </section>
+          )}
 
           {/* Macros */}
           <section className="space-y-4">
