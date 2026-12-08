@@ -105,4 +105,29 @@ describe("BadgeGrid's states", () => {
       text.indexOf("5 lifts and 5 runs")
     );
   });
+
+  it("opens the 3D inspection sheet when tapping an earned badge tile", async () => {
+    const first = BADGE_DEFINITIONS[0];
+    streaks({
+      allBadges: BADGE_DEFINITIONS.map((b) =>
+        b.id === first.id
+          ? { ...b, earnedAt: "2026-09-12T08:00:00Z" }
+          : { ...b, earnedAt: null }
+      ),
+      earnedBadges: [{ ...first, earnedAt: "2026-09-12T08:00:00Z" }],
+    });
+    render(<BadgeGrid />);
+    const earnedButton = screen.getByRole("button", {
+      name: new RegExp(first.name),
+    });
+    fireEvent.click(earnedButton);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(first.name);
+    // Locked badges are not buttons
+    expect(
+      screen.queryByRole("button", {
+        name: new RegExp(BADGE_DEFINITIONS[1].name),
+      })
+    ).toBeNull();
+  });
 });
