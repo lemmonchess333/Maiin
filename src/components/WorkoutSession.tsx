@@ -3997,6 +3997,17 @@ export default function WorkoutSession({
               warmups={currentSets
                 .filter((set) => set.type === "warmup")
                 .map(({ weight, reps }) => ({ weight, reps }))}
+              onApplyWeight={
+                focusOpen
+                  ? (nextWeightKg) =>
+                      updateSetLog(
+                        currentExIndex,
+                        currentSetIndex,
+                        "weight",
+                        nextWeightKg
+                      )
+                  : undefined
+              }
             />
           </Suspense>
         )}
