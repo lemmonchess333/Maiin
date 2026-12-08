@@ -2430,6 +2430,7 @@ export default function Food() {
               sodium: dailyTotals.sodium,
             }}
             dailyTargets={dailyTargets}
+            weekDays={weekDays}
             onOpenWeek={() => {
               setHeroSheetOpen(false);
               navigate("/history?view=food&range=1W");

@@ -536,4 +536,63 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
     expect(screen.getByText("Running")).toBeInTheDocument();
     expect(screen.getByText("Burned")).toBeInTheDocument();
   });
+
+  it("shows the Week pace calorie bank when at least two days are logged and hides it with fewer", () => {
+    const oneDay = [
+      {
+        key: "2026-07-13",
+        isToday: true,
+        isSelected: true,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 2100,
+        target: 2500,
+        progress: 0.84,
+        over: 0,
+        beforeJoined: false,
+      },
+    ];
+    const { rerender } = render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={oneDay}
+      />
+    );
+    expect(screen.queryByTestId("weekly-calorie-bank")).toBeNull();
+
+    rerender(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={[
+          ...oneDay,
+          {
+            key: "2026-07-14",
+            isToday: false,
+            isSelected: false,
+            isFuture: false,
+            isSelectable: true,
+            eaten: 2300,
+            target: 2500,
+            progress: 0.92,
+            over: 0,
+            beforeJoined: false,
+          },
+        ]}
+      />
+    );
+    const bank = screen.getByTestId("weekly-calorie-bank");
+    expect(bank).toHaveTextContent(/Week pace/i);
+    expect(bank).toHaveTextContent(/600 kcal under/i);
+    expect(bank).toHaveTextContent(/2 logged days/i);
+  });
 });

@@ -80,6 +80,8 @@ const DAY_COUNT_ALLOWLIST: Record<string, string> = {
     "words historyFigures.ts's days logged",
   "src/pages/History.tsx":
     "draws historyFigures.ts's and lifetimeMealDays.ts's days logged",
+  "src/components/food/HeroDrillDownSheet.tsx":
+    "draws weeklyCalorieBank.ts's logged days",
 };
 
 describe("a food day is decided in one place", () => {
