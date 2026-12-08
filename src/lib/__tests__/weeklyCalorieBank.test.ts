@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FoodWeekDay } from "@/lib/foodWeek";
+import { FOOD_DAY_KCAL } from "@/lib/foodDay";
 import { computeWeeklyCalorieBank } from "../weeklyCalorieBank";
 
 function day(overrides: Partial<FoodWeekDay> = {}): FoodWeekDay {
@@ -45,6 +46,32 @@ describe("computeWeeklyCalorieBank", () => {
       targetTotal: 4400,
       delta: 40,
       dailyAvgDelta: 20,
+      status: "on-track",
+      fillRatio: 1,
+    });
+  });
+
+  it("excludes partial coffee-only days below the canonical food-day floor instead of faking a deficit", () => {
+    const partial = FOOD_DAY_KCAL - 1;
+    expect(
+      computeWeeklyCalorieBank([
+        day({ key: "2026-12-07", eaten: 2200, target: 2200 }),
+        day({ key: "2026-12-08", eaten: partial, target: 2200 }),
+      ])
+    ).toBeNull();
+
+    const bank = computeWeeklyCalorieBank([
+      day({ key: "2026-12-07", eaten: 2200, target: 2200 }),
+      day({ key: "2026-12-08", eaten: 250, target: 2200 }), // coffee only
+      day({ key: "2026-12-09", eaten: 2220, target: 2200 }),
+    ]);
+
+    expect(bank).toEqual({
+      loggedDays: 2,
+      eatenTotal: 4420,
+      targetTotal: 4400,
+      delta: 20,
+      dailyAvgDelta: 10,
       status: "on-track",
       fillRatio: 1,
     });

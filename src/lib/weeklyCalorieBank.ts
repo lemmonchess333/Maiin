@@ -1,9 +1,10 @@
 import type { FoodWeekDay } from "@/lib/foodWeek";
+import { isFoodDay } from "@/lib/foodDay";
 
 export type WeeklyCalorieBankStatus = "on-track" | "under" | "over";
 
 export interface WeeklyCalorieBank {
-  /** Number of days in the calendar week with logged food and a valid target. */
+  /** Number of full food days in the calendar week with a valid target. */
   loggedDays: number;
   /** Sum of calories eaten across the logged days (rounded). */
   eatenTotal: number;
@@ -23,11 +24,11 @@ export interface WeeklyCalorieBank {
 const ON_TRACK_DAILY_TOLERANCE_KCAL = 50;
 
 /**
- * Rolling calendar-week calorie bank across logged days (MacroFactor / Copilot
- * pacing pattern). Refuses to judge unlogged gap days, future days, or days
- * before the account began as a deficit, and returns null until at least two
- * days in the week have logged food (a single day is already shown by the main
- * daily ring).
+ * Rolling calendar-week calorie bank across full food days (MacroFactor /
+ * Copilot pacing pattern). Refuses to judge unlogged gap days, partial/coffee
+ * days below the canonical `isFoodDay` floor, future days, or days before the
+ * account began as a deficit, and returns null until at least two full food
+ * days exist in the week (a single day is already shown by the main ring).
  */
 export function computeWeeklyCalorieBank(
   days: readonly FoodWeekDay[]
@@ -45,7 +46,7 @@ export function computeWeeklyCalorieBank(
     ) {
       continue;
     }
-    if (!Number.isFinite(day.eaten) || day.eaten <= 0) continue;
+    if (!isFoodDay(day.eaten)) continue;
     loggedDays += 1;
     eatenSum += day.eaten;
     targetSum += day.target;
