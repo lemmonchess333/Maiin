@@ -53,7 +53,7 @@ export default function LivePRPreviewPill({
           transition={{ duration: 0.18, ease: EASE_OUT }}
           className="flex justify-center"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-achievement/15 px-3 py-1 text-xs font-semibold text-achievement-strong">
+          <span className="inline-flex items-center gap-1.5 rounded-2xl bg-achievement/15 px-3 py-1.5 text-xs font-semibold leading-snug text-achievement-strong">
             <Trophy className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
               New best if completed · beats{" "}

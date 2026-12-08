@@ -320,7 +320,7 @@ export default function ConsistencyCalendarCard({
                           ? "fill-lifting"
                           : cell.kind === "run"
                             ? "fill-running"
-                            : "fill-muted"
+                            : "fill-muted-foreground/15 dark:fill-muted"
                       }
                     />
                   )}
