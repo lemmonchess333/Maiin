@@ -97,10 +97,140 @@ export async function workoutsWithBests(
   );
 }
 
+export interface WorkoutExerciseComparison {
+  /** Top working set in this workout vs the most recent earlier workout. */
+  currentTopWeightKg: number;
+  currentTopReps: number;
+  previousTopWeightKg: number;
+  previousTopReps: number;
+  timed: boolean;
+  /** Bar fill percentages (0..100) comparing top-set performance. */
+  currentPct: number;
+  previousPct: number;
+  /** Weight or rep delta vs previous session (e.g. weightDeltaKg > 0). */
+  weightDeltaKg: number;
+  repsDelta: number;
+}
+
+function normalizeExerciseKey(name: string, id?: string): string {
+  return (id || name).trim().toLowerCase();
+}
+
+function topWorkingSet(
+  exercise: Workout["exercises"][number]
+): { weightKg: number; reps: number; score: number } | null {
+  const timed = exercise.repUnit === "seconds";
+  let best: { weightKg: number; reps: number; score: number } | null = null;
+  for (const set of listedSets(exercise)) {
+    const reps = Math.max(0, set.reps || 0);
+    const weightKg = Math.max(0, set.weightKg || 0);
+    if (reps <= 0) continue;
+    const score = timed ? reps : weightKg > 0 ? weightKg * reps : reps;
+    if (!best || score > best.score) {
+      best = { weightKg, reps, score };
+    }
+  }
+  return best;
+}
+
+/**
+ * For each exercise in `workout`, compare its top working set against the
+ * most recent earlier workout that included that exercise.
+ */
+export function workoutExerciseComparisons(
+  workout: Workout,
+  history: readonly Workout[]
+): Map<number, WorkoutExerciseComparison> {
+  const earlier = history
+    .filter((other) => other.id !== workout.id && before(other, workout))
+    .sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return savedAt(b) - savedAt(a);
+    });
+
+  const prevByKey = new Map<
+    string,
+    { weightKg: number; reps: number; score: number }
+  >();
+  for (const other of earlier) {
+    for (const ex of other.exercises ?? []) {
+      const idKey = ex.exerciseId
+        ? normalizeExerciseKey(ex.exerciseName, ex.exerciseId)
+        : null;
+      const nameKey = normalizeExerciseKey(ex.exerciseName);
+      if (
+        (idKey && prevByKey.has(idKey)) ||
+        (!idKey && prevByKey.has(nameKey))
+      ) {
+        continue;
+      }
+      const top = topWorkingSet(ex);
+      if (!top) continue;
+      if (idKey && !prevByKey.has(idKey)) prevByKey.set(idKey, top);
+      if (!prevByKey.has(nameKey)) prevByKey.set(nameKey, top);
+    }
+  }
+
+  const out = new Map<number, WorkoutExerciseComparison>();
+  workout.exercises.forEach((exercise, idx) => {
+    const current = topWorkingSet(exercise);
+    if (!current) return;
+    const prev =
+      (exercise.exerciseId
+        ? prevByKey.get(
+            normalizeExerciseKey(exercise.exerciseName, exercise.exerciseId)
+          )
+        : undefined) ?? prevByKey.get(normalizeExerciseKey(exercise.exerciseName));
+    if (!prev || prev.score <= 0) return;
+
+    const maxScore = Math.max(current.score, prev.score, 1);
+    const currentPct = Math.max(
+      18,
+      Math.min(100, Math.round((current.score / maxScore) * 100))
+    );
+    const previousPct = Math.max(
+      18,
+      Math.min(100, Math.round((prev.score / maxScore) * 100))
+    );
+
+    out.set(idx, {
+      currentTopWeightKg: current.weightKg,
+      currentTopReps: current.reps,
+      previousTopWeightKg: prev.weightKg,
+      previousTopReps: prev.reps,
+      timed: exercise.repUnit === "seconds",
+      currentPct,
+      previousPct,
+      weightDeltaKg: Number((current.weightKg - prev.weightKg).toFixed(2)),
+      repsDelta: current.reps - prev.reps,
+    });
+  });
+
+  return out;
+}
+
 /** The new-best sets of a saved workout, from the history up to its day. */
 export async function loadWorkoutBests(
   uid: string,
   workout: Workout
 ): Promise<Map<number, Set<number>>> {
   return workoutBests(workout, await historyTo(uid, workout.date));
+}
+
+/**
+ * Both new-best sets and previous-session per-exercise comparisons from the
+ * single `historyTo` Firestore read `WorkoutDetail` already makes.
+ */
+export async function loadWorkoutInsights(
+  uid: string,
+  workout: Workout
+): Promise<{
+  bests: Map<number, Set<number>>;
+  comparisons: Map<number, WorkoutExerciseComparison>;
+}> {
+  const history = await historyTo(uid, workout.date);
+  return {
+    bests: workoutBests(workout, history),
+    comparisons: workoutExerciseComparisons(workout, history),
+  };
 }
