@@ -333,16 +333,20 @@ export default function PlateCalculatorSheet({
             aria-pressed={!useLightBar}
             onClick={() => setUseLightBar(false)}
           >
-            <span className="font-mono tabular-nums">{standardBar}</span>{" "}
-            {label} bar
+            <span className="whitespace-nowrap">
+              <span className="font-mono tabular-nums">{standardBar}</span>{" "}
+              {label} bar
+            </span>
           </Button>
           <Button
             variant={useLightBar ? "lifting-tinted" : "secondary"}
             aria-pressed={useLightBar}
             onClick={() => setUseLightBar(true)}
           >
-            <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
-            bar
+            <span className="whitespace-nowrap">
+              <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
+              bar
+            </span>
           </Button>
         </div>
 
