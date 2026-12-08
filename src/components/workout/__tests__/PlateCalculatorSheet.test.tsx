@@ -166,4 +166,75 @@ describe("PlateCalculatorSheet", () => {
       screen.queryByTestId("barbell-sleeve-diagram")
     ).not.toBeInTheDocument();
   });
+
+  it("lets lifters tap plates onto the bar, remove loaded plates, and apply the built weight", () => {
+    const onApplyWeight = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <PlateCalculatorSheet
+        open
+        onClose={onClose}
+        weightKg={60}
+        onApplyWeight={onApplyWeight}
+      />
+    );
+
+    // Starts at 60 kg (1 x 20 per side). Add a 10 kg plate per side -> 80 kg.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add 10 kg plate per side" })
+    );
+    expect(screen.getByRole("heading")).toHaveTextContent("Plate up 80 kg");
+    expect(screen.getByText("1 × 20")).toBeInTheDocument();
+    expect(screen.getByText("1 × 10")).toBeInTheDocument();
+
+    // Tap the 20 kg loaded pill to pull it off -> 40 kg (1 x 10 per side).
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove one 20 kg plate per side" })
+    );
+    expect(screen.getByRole("heading")).toHaveTextContent("Plate up 40 kg");
+    expect(screen.queryByText("1 × 20")).not.toBeInTheDocument();
+
+    // Apply sends exact kg back to the active set and closes the sheet.
+    fireEvent.click(screen.getByRole("button", { name: /Use 40 kg/i }));
+    expect(onApplyWeight).toHaveBeenCalledWith(40);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports Clear bar and Reset back to the original set weight", () => {
+    render(
+      <PlateCalculatorSheet
+        open
+        onClose={() => {}}
+        weightKg={100}
+        onApplyWeight={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear bar" }));
+    expect(screen.getByRole("heading")).toHaveTextContent("Plate up 20 kg");
+    expect(screen.getByText("Just the bar.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByRole("heading")).toHaveTextContent("Plate up 100 kg");
+    expect(screen.getByText("1 × 25")).toBeInTheDocument();
+    expect(screen.getByText("1 × 15")).toBeInTheDocument();
+  });
+
+  it("offers a one-tap Use nearest action when the current weight cannot be plated exactly", () => {
+    const onApplyWeight = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <PlateCalculatorSheet
+        open
+        onClose={onClose}
+        weightKg={61}
+        onApplyWeight={onApplyWeight}
+      />
+    );
+
+    expect(screen.getByText(/can’t be loaded/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Use 60 kg/i }));
+    expect(onApplyWeight).toHaveBeenCalledWith(60);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
