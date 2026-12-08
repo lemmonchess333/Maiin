@@ -129,6 +129,7 @@ import {
 import {
   checkSetPR,
   exerciseBest,
+  liveSetPRPreview,
   type SetPR,
   recordSetBest,
   checkVolumePR,
@@ -198,6 +199,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import NewBestMoment, {
   type NewBest,
 } from "@/components/workout/NewBestMoment";
+import LivePRPreviewPill from "@/components/workout/LivePRPreviewPill";
 import { elapsedSecondsSince } from "@/hooks/useElapsedSeconds";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import ExerciseFormSheet from "@/components/program/ExerciseFormSheet";
@@ -3352,6 +3354,24 @@ export default function WorkoutSession({
                     }
                   />
                 </div>
+
+                {/* Live threshold preview: acknowledges a record attempt the
+                  moment weight or reps cross the lifter's all-time best,
+                  reusing checkSetPR verbatim so it never over-promises. */}
+                <LivePRPreviewPill
+                  setKey={`${currentExIndex}:${currentSetIndex}`}
+                  exerciseId={currentExercise.exerciseId}
+                  preview={liveSetPRPreview({
+                    exerciseName: currentExercise.name,
+                    setType: focusSet.type,
+                    repUnit: currentExercise.repUnit,
+                    weight: focusSet.weight,
+                    reps: focusSet.reps,
+                    completed: focusSet.completed,
+                    prMap,
+                    sessionCounts,
+                  })}
+                />
 
                 {/* The same set last time, a tap to fill this one. A
                   warm-up has none: captioned with a working set, each ramp
