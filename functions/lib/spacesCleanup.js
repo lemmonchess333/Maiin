@@ -30,10 +30,12 @@ const POST_SWEEP_CONCURRENCY = 10;
 async function cleanupSpacesForUser({ firestore, uid, logger = console }) {
   // 1. Delete all space membership docs in batched commits (1-2 RPCs instead of
   //    73 sequential round-trips). Missing-doc deletes are a no-op in Firestore.
-  if (typeof firestore.batch === "function") {
+  const firstBatch =
+    typeof firestore.batch === "function" ? firestore.batch() : null;
+  if (firstBatch && typeof firstBatch.delete === "function") {
     for (let i = 0; i < SPACE_IDS.length; i += BATCH_DELETE_LIMIT) {
       const chunk = SPACE_IDS.slice(i, i + BATCH_DELETE_LIMIT);
-      const batch = firestore.batch();
+      const batch = i === 0 ? firstBatch : firestore.batch();
       for (const spaceId of chunk) {
         batch.delete(firestore.doc(`spaces/${spaceId}/members/${uid}`));
       }

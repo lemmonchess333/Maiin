@@ -95,6 +95,7 @@ function makeFirestore(initialDocs = {}) {
       const ops = [];
       return {
         set: (ref, data) => ops.push(() => docs.set(ref.path, { ...data })),
+        delete: (ref) => ops.push(() => docs.delete(ref.path)),
         commit: async () => ops.forEach((f) => f()),
       };
     },

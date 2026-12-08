@@ -451,10 +451,12 @@ async function cancelMeetup({ firestore, uid, spaceId, meetupId, now }) {
 
 async function deleteDocsBatched(firestore, docs) {
   if (!docs || docs.length === 0) return;
-  if (typeof firestore.batch === "function") {
+  const firstBatch =
+    typeof firestore.batch === "function" ? firestore.batch() : null;
+  if (firstBatch && typeof firstBatch.delete === "function") {
     const LIMIT = 450;
     for (let i = 0; i < docs.length; i += LIMIT) {
-      const batch = firestore.batch();
+      const batch = i === 0 ? firstBatch : firestore.batch();
       for (const d of docs.slice(i, i + LIMIT)) batch.delete(d.ref);
       await batch.commit();
     }
