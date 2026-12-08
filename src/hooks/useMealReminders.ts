@@ -1,6 +1,6 @@
 import type { ReminderActivity } from "./useReminderActivity";
 import { localDateString } from "@/lib/dateHelpers";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useReminderPreferences } from "./useReminderPreferences";
 import { useUid } from "@/lib/auth";
 import {
@@ -146,13 +146,16 @@ export function useMealRemindersInternal(activity?: ReminderActivity) {
   }, [uid, reminders, loading, failed, activity]);
 
   // Permission request is a stable module-level function — no wrapper needed.
-  return {
-    reminders,
-    loading,
-    failed,
-    saving,
-    retry,
-    updateReminders,
-    requestPermission: requestNotificationPermission,
-  };
+  return useMemo(
+    () => ({
+      reminders,
+      loading,
+      failed,
+      saving,
+      retry,
+      updateReminders,
+      requestPermission: requestNotificationPermission,
+    }),
+    [reminders, loading, failed, saving, retry, updateReminders]
+  );
 }
