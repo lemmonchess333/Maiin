@@ -24,30 +24,72 @@
 
 const { SPACE_IDS } = require("./spaceIds");
 
-async function cleanupSpacesForUser({ firestore, uid, logger = console }) {
-  for (const spaceId of SPACE_IDS) {
-    try {
-      // Membership — single known doc; missing-doc delete is a no-op.
-      await firestore.doc(`spaces/${spaceId}/members/${uid}`).delete();
+const BATCH_DELETE_LIMIT = 450;
+const POST_SWEEP_CONCURRENCY = 10;
 
-      // Authored posts — subcollection where-query (no collection-
-      // group index needed; post docs carry `authorId`).
-      const postsSnap = await firestore
-        .collection("spaces")
-        .doc(spaceId)
-        .collection("posts")
-        .where("authorId", "==", uid)
-        .get();
-      for (const postDoc of postsSnap.docs) {
-        await firestore.recursiveDelete(postDoc.ref);
+async function cleanupSpacesForUser({ firestore, uid, logger = console }) {
+  // 1. Delete all space membership docs in batched commits (1-2 RPCs instead of
+  //    73 sequential round-trips). Missing-doc deletes are a no-op in Firestore.
+  if (typeof firestore.batch === "function") {
+    for (let i = 0; i < SPACE_IDS.length; i += BATCH_DELETE_LIMIT) {
+      const chunk = SPACE_IDS.slice(i, i + BATCH_DELETE_LIMIT);
+      const batch = firestore.batch();
+      for (const spaceId of chunk) {
+        batch.delete(firestore.doc(`spaces/${spaceId}/members/${uid}`));
       }
-    } catch (err) {
-      logger.warn(
-        `deleteAccount: spaces cleanup for ${spaceId} failed`,
-        err && err.message
-      );
-      throw err;
+      try {
+        await batch.commit();
+      } catch (err) {
+        logger.warn(
+          "deleteAccount: spaces membership batch delete failed",
+          err && err.message
+        );
+        throw err;
+      }
     }
+  } else {
+    for (let i = 0; i < SPACE_IDS.length; i += POST_SWEEP_CONCURRENCY) {
+      const chunk = SPACE_IDS.slice(i, i + POST_SWEEP_CONCURRENCY);
+      await Promise.all(
+        chunk.map(async (spaceId) => {
+          try {
+            await firestore.doc(`spaces/${spaceId}/members/${uid}`).delete();
+          } catch (err) {
+            logger.warn(
+              `deleteAccount: spaces cleanup for ${spaceId} failed`,
+              err && err.message
+            );
+            throw err;
+          }
+        })
+      );
+    }
+  }
+
+  // 2. Sweep authored posts per space in bounded parallel chunks.
+  for (let i = 0; i < SPACE_IDS.length; i += POST_SWEEP_CONCURRENCY) {
+    const chunk = SPACE_IDS.slice(i, i + POST_SWEEP_CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (spaceId) => {
+        try {
+          const postsSnap = await firestore
+            .collection("spaces")
+            .doc(spaceId)
+            .collection("posts")
+            .where("authorId", "==", uid)
+            .get();
+          for (const postDoc of postsSnap.docs) {
+            await firestore.recursiveDelete(postDoc.ref);
+          }
+        } catch (err) {
+          logger.warn(
+            `deleteAccount: spaces cleanup for ${spaceId} failed`,
+            err && err.message
+          );
+          throw err;
+        }
+      })
+    );
   }
 }
 

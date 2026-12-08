@@ -52,8 +52,6 @@ import {
   waitForPendingPushRegistration,
   withPushTokenLifecycleTransition,
 } from "@/lib/pushNotifications";
-import { clearStoredRun } from "@/lib/runResumeStorage";
-import { clearWorkoutDraft } from "@/hooks/useWorkoutDraft";
 import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
 import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
@@ -1567,6 +1565,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { clearHomeWidgets } = await import("./homeWidgets");
         await clearHomeWidgets();
       }
+      const [{ clearStoredRun }, { clearWorkoutDraft }] = await Promise.all([
+        import("@/lib/runResumeStorage"),
+        import("@/hooks/useWorkoutDraft"),
+      ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
       await cancelOutgoingAccountReminders();
