@@ -40,7 +40,6 @@ import {
   runModeWithPlan,
 } from "@/features/program/programMaintenance";
 import { useId, useMemo, useState } from "react";
-import { m } from "framer-motion";
 import { Dialog } from "@/components/ui/Dialog";
 import {
   Target,
@@ -193,7 +192,6 @@ interface SettingsOptionCardProps {
   label: string;
   desc?: string;
   disabled?: boolean;
-  index?: number;
 }
 
 function SettingsOptionCard({
@@ -203,7 +201,6 @@ function SettingsOptionCard({
   label,
   desc,
   disabled,
-  index = 0,
 }: SettingsOptionCardProps) {
   // The card is a container so its picture can give way at larger text,
   // as setup's OptionCard does: under 15em the icon tile left a word like
@@ -211,14 +208,13 @@ function SettingsOptionCard({
   // a browser without container queries keeps the designed card.
   return (
     <div className="@container">
-      <m.button
-        data-motion-driven
+      {/* The options arrive with the editor, at once: a stagger each
+          time the editor opened was decoration on a form (Emil's
+          remove-animations; §14h, a page arrives at once). */}
+      <button
         type="button"
         onClick={onSelect}
         disabled={disabled}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18, delay: index * 0.025 }}
         className={cn(
           "w-full min-h-[68px] flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left",
           "bg-card text-foreground transition active:scale-[0.98] surface-flat",
@@ -247,7 +243,7 @@ function SettingsOptionCard({
         {selected && !disabled ? (
           <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
         ) : null}
-      </m.button>
+      </button>
     </div>
   );
 }
@@ -994,12 +990,11 @@ export default function ProgrammeSettings({
         <div className="space-y-2">
           <GroupHeading>Experience</GroupHeading>
           <div className="space-y-2">
-            {EXPERIENCE_OPTIONS.map((opt, i) => (
+            {EXPERIENCE_OPTIONS.map((opt) => (
               <SettingsOptionCard
                 key={opt.id}
                 selected={experience === opt.id}
                 onSelect={() => setExperience(opt.id)}
-                index={i}
                 icon={opt.icon}
                 label={opt.label}
                 desc={opt.desc}
@@ -1131,7 +1126,7 @@ export default function ProgrammeSettings({
         <div className="space-y-2">
           <GroupHeading>Equipment access</GroupHeading>
           <div className="space-y-2">
-            {EQUIPMENT_OPTIONS.map((opt, i) => (
+            {EQUIPMENT_OPTIONS.map((opt) => (
               <SettingsOptionCard
                 key={opt.id}
                 selected={equipment === opt.id}
@@ -1146,7 +1141,6 @@ export default function ProgrammeSettings({
                     );
                   setEquipment(opt.id);
                 }}
-                index={i}
                 icon={opt.icon}
                 label={opt.label}
                 desc={opt.desc}
@@ -1195,12 +1189,11 @@ export default function ProgrammeSettings({
         <div className="space-y-2">
           <GroupHeading>Injuries</GroupHeading>
           <div className="space-y-2">
-            {INJURY_OPTIONS.map((opt, i) => (
+            {INJURY_OPTIONS.map((opt) => (
               <SettingsOptionCard
                 key={opt.id}
                 selected={injuries.includes(opt.id)}
                 onSelect={() => toggleInjury(opt.id)}
-                index={i}
                 icon={opt.icon}
                 label={opt.label}
                 desc={opt.desc}

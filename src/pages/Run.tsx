@@ -2794,9 +2794,9 @@ export default function Run() {
               </svg>
             }
           />
-          <p className="text-white/40 text-xs motion-safe:animate-pulse">
-            Double-tap to unlock
-          </p>
+          {/* Still: a hint that pulsed for as long as the screen stayed
+              locked, a whole run, was motion with nothing to say. */}
+          <p className="text-white/40 text-xs">Double-tap to unlock</p>
         </div>
       </div>
     );

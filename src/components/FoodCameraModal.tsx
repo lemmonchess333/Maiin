@@ -1473,7 +1473,7 @@ export default function FoodCameraModal({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={{ duration: 0.15, ease: EASE_OUT }}
               className="whitespace-nowrap rounded-full bg-black/60 px-3.5 py-1.5 text-sm font-medium text-white"
             >
               {modeHint}

@@ -1,4 +1,4 @@
-import { SPRING_POP } from "@/lib/motion";
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { m, AnimatePresence } from "framer-motion";
 import type { EarnedBadge } from "./badges";
 import {
@@ -157,7 +157,11 @@ export function BadgeEarnedContent({
             aria-hidden={!revealed}
             initial={{ opacity: 0 }}
             animate={{ opacity: revealed ? 1 : 0 }}
-            transition={{ delay: reduce ? 0 : 0.3, duration: 0.3 }}
+            transition={{
+              delay: reduce ? 0 : 0.3,
+              duration: 0.3,
+              ease: EASE_OUT,
+            }}
           >
             <p className="text-xs font-semibold" style={{ color: tier }}>
               {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)} badge

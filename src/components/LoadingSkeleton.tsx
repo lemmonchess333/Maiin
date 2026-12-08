@@ -16,19 +16,14 @@ export function Skeleton({ className, stagger }: SkeletonProps) {
       className={cn(
         // Never wider than its box: a placeholder's width is in rem, so at
         // 2x text a `w-40` bar (320px) ran off a 320px phone's screen.
+        // Relative and clipped for the sweep, a band slid across it by
+        // `.ds-skeleton::after` (animations.css). Before `className`, so a
+        // placeholder placed absolutely keeps its place.
+        "relative overflow-hidden",
         "ds-skeleton max-w-full rounded-lg bg-muted dark:bg-muted/60",
         className
       )}
       style={{
-        /* Theme-flipped token, not a literal. The hardcoded
-           rgba(255,255,255,0.04) this replaced assumed a dark canvas: over
-           light `bg-muted` (rgb 248,248,249) it changed the pixel by ZERO
-           bytes, so every light-mode skeleton in the app had no sweep at
-           all — only the `pulse` opacity. Same shape as the ChallengeCard
-           marker that rendered invisibly on the white card. */
-        backgroundImage:
-          "linear-gradient(90deg, transparent 0%, var(--skeleton-shimmer) 50%, transparent 100%)",
-        backgroundSize: "200% 100%",
         /* The stagger offsets each block's place in the pulse (the
            `.ds-skeleton` animation in animations.css), so a column breathes
            in sequence. It must never hide a block: an opacity of 0 here,

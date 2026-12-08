@@ -2,7 +2,6 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { useMemo, useState, Suspense, useCallback } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
-import { m } from "framer-motion";
 import {
   ChevronLeft,
   ChevronRight,
@@ -413,12 +412,8 @@ export default function ExerciseHistory() {
   const hasOnlyOneSession = allSessions.length === 1;
 
   return (
-    <m.div
-      className={`space-y-4 pt-2 pb-8 ${ONE_CARD_RADIUS}`}
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-    >
+    /* A page arrives at once (DESIGN_GUIDE §14h): no fade or rise. */
+    <div className={`space-y-4 pt-2 pb-8 ${ONE_CARD_RADIUS}`}>
       {/* ── Header ───────────────────────────────────────────────────── */}
       <div className="@container">
         <div className="flex items-center gap-2.5">
@@ -737,11 +732,13 @@ export default function ExerciseHistory() {
                 .map((s) => {
                   const previous = previousSets.get(s.workoutId);
                   const isPR = prSessions.has(s.workoutId);
-                  const inlineSets = s.sets.slice(0, 6).map((set) =>
-                    isTimed
-                      ? `${set.reps}s`
-                      : `${set.weightKg === 0 ? "BW" : kitLoadIn(set.weightKg, liftUnit, exercise?.id)}×${set.reps}`
-                  );
+                  const inlineSets = s.sets
+                    .slice(0, 6)
+                    .map((set) =>
+                      isTimed
+                        ? `${set.reps}s`
+                        : `${set.weightKg === 0 ? "BW" : kitLoadIn(set.weightKg, liftUnit, exercise?.id)}×${set.reps}`
+                    );
                   const extraSetCount = s.sets.length - inlineSets.length;
                   return (
                     <Link
@@ -805,6 +802,6 @@ export default function ExerciseHistory() {
           </div>
         </>
       )}
-    </m.div>
+    </div>
   );
 }

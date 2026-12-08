@@ -1,4 +1,4 @@
-import { EASE_DRAWER, SPRING_SNAP } from "@/lib/motion";
+import { EASE_DRAWER, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import {
   useState,
   useMemo,
@@ -362,7 +362,7 @@ export default function ExercisePicker({
             initial={motionSafe({ opacity: 0 })}
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
             className="fixed inset-0 z-[69]"
             style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
@@ -403,7 +403,7 @@ export default function ExercisePicker({
                   initial={motionSafe({ height: 0, opacity: 0 })}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={motionSafe({ height: 0, opacity: 0 })}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   className="overflow-hidden px-4 pb-3"
                 >
                   {/* The question keeps 8em beside its two answers, or
@@ -462,7 +462,7 @@ export default function ExercisePicker({
                     initial={motionSafe({ opacity: 0, width: 0 })}
                     animate={{ opacity: 1, width: "auto" }}
                     exit={motionSafe({ opacity: 0, width: 0 })}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
                     className="shrink-0 overflow-hidden"
                   >
                     <Button variant="ghost" onClick={cancelSearch}>
@@ -584,6 +584,7 @@ export default function ExercisePicker({
               {filteredExercises.length === 0 && (
                 <EmptyState
                   compact
+                  drawIn={false}
                   icon={Search}
                   headline="No exercises found"
                   sub="Try a different search term or browse by muscle group"

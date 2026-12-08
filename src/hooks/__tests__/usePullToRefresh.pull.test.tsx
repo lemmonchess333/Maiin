@@ -127,6 +127,23 @@ describe("the pull, drawn", () => {
     expect(pull.get()).toBe(0);
   });
 
+  it("counts a pull from the top when the touch scrolled the page up into it", () => {
+    const onRefresh = vi.fn(async () => {});
+    render(<Page onRefresh={onRefresh} />);
+    // Scrolled down when the finger lands; the page reaches its top as
+    // the finger comes down to 300.
+    (window as { scrollY: number }).scrollY = 400;
+    start(100);
+    (window as { scrollY: number }).scrollY = 0;
+    move(300);
+    expect(pull.get()).toBe(0);
+    expect(h.haptic).not.toHaveBeenCalled();
+    move(340);
+    expect(pull.get()).toBeCloseTo(pullDistance(40));
+    end(340);
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
   it("ticks once as a release would refresh, and again only after going back", () => {
     render(<Page onRefresh={vi.fn(async () => {})} />);
     start(100);
@@ -213,7 +230,9 @@ describe("the pull, drawn", () => {
     const onRefresh = vi.fn(
       () => new Promise<void>((resolve) => (finish = resolve))
     );
-    const { rerender } = render(<Page onRefresh={onRefresh} showPage={false} />);
+    const { rerender } = render(
+      <Page onRefresh={onRefresh} showPage={false} />
+    );
     expect(screen.getByTestId("skeleton")).toBeInTheDocument();
 
     rerender(<Page onRefresh={onRefresh} showPage={true} />);

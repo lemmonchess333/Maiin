@@ -28,6 +28,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { Flag } from "lucide-react";
@@ -90,6 +91,8 @@ export default function HoldToFinishButton({
   const tickRef = useRef(0);
   const loopRef = useRef<(() => void) | null>(null);
   const [progress, setProgress] = useState(0);
+  /** A press is filling the ring (it then follows the clock exactly). */
+  const [holding, setHolding] = useState(false);
 
   const stop = useCallback(() => {
     swellRef.current?.stop();
@@ -98,6 +101,7 @@ export default function HoldToFinishButton({
     rafRef.current = null;
     startRef.current = null;
     tickRef.current = 0;
+    setHolding(false);
     setProgress(0);
   }, []);
 
@@ -129,16 +133,26 @@ export default function HoldToFinishButton({
     };
   }, [holdMs, onFinish, stop]);
 
-  const begin = useCallback(() => {
-    completedRef.current = false;
-    abandonedAtRef.current = null;
-    tickRef.current = 0;
-    startRef.current = performance.now();
-    swellRef.current?.stop();
-    swellRef.current = startHapticHold(holdMs);
-    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
-    rafRef.current = requestAnimationFrame(() => loopRef.current?.());
-  }, [holdMs]);
+  const begin = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      /* A touch is held by the button it landed on, so a finger sliding off
+       never left it and the hold ran on. Let go of it, and sliding off
+       lets go of the hold. */
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      completedRef.current = false;
+      abandonedAtRef.current = null;
+      tickRef.current = 0;
+      startRef.current = performance.now();
+      setHolding(true);
+      swellRef.current?.stop();
+      swellRef.current = startHapticHold(holdMs);
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => loopRef.current?.());
+    },
+    [holdMs]
+  );
 
   // Release / slide-off / cancel before the threshold → abort silently. The
   // trailing click (from a tap) is handled by handleClick below.
@@ -220,6 +234,14 @@ export default function HoldToFinishButton({
               strokeDashoffset={ringC * (1 - progress)}
               transform={`rotate(-90 ${box / 2} ${box / 2})`}
               opacity={progress > 0 ? 1 : 0}
+              /* Let go early, the ring runs back out rather than
+                 vanishing; while held it follows the clock frame by
+                 frame, with nothing easing it. */
+              className={
+                holding
+                  ? undefined
+                  : "transition-[stroke-dashoffset,opacity] duration-150 ease-out motion-reduce:transition-none"
+              }
             />
           </svg>
           {icon ?? <Flag className="size-5" style={{ color: THEME.running }} />}

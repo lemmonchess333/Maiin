@@ -34,6 +34,7 @@ import { outboxLength } from "@/features/program/commandOutbox";
 import { layoutKey } from "@/lib/sessionPages";
 import { useUid } from "@/lib/auth";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
@@ -287,7 +288,9 @@ export default function Layout() {
                   : { height: 0, opacity: 0 }
               }
               transition={
-                prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: EASE_OUT }
               }
               className="overflow-hidden"
             >
@@ -342,7 +345,9 @@ export default function Layout() {
                   : { height: 0, opacity: 0 }
               }
               transition={
-                prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: EASE_OUT }
               }
               className="overflow-hidden"
             >

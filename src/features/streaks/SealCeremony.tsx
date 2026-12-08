@@ -99,7 +99,7 @@ export function SealStage({
                 opacity: prizeHidden ? 0 : 0.35,
               }
         }
-        transition={reduce ? { duration: 0.2 } : SPRING_POP}
+        transition={reduce ? { duration: 0.2, ease: EASE_OUT } : SPRING_POP}
       >
         {children}
         {/* One-shot white bloom flash on the break. */}
@@ -156,7 +156,8 @@ export function SealStage({
                     scale: [1, 0.965, 1.02, 1],
                   }
             }
-            transition={{ duration: 0.34 }}
+            /* A shake swings both ways, so each swing eases in and out. */
+            transition={{ duration: 0.34, ease: "easeInOut" }}
           >
             {/* Light leaking from inside, growing with each crack — and
                 SPIKING on the tap itself (keyed flash → settle) so every
@@ -247,7 +248,7 @@ export function SealStage({
                         opacity: i < stage ? 1 : 0.25,
                         scale: i === stage - 1 ? [1.6, 1] : 1,
                       }}
-                      transition={{ duration: 0.3 }}
+                      transition={{ duration: 0.3, ease: EASE_OUT }}
                     />
                   ))}
                 </span>
@@ -305,7 +306,7 @@ export function SealPrompt({
       key={`prompt-${seal.stage === 0 ? "start" : "more"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className={cn("relative z-10 text-sm font-semibold", className)}
       style={{ color: TIER_COLORS[seal.tier] }}
     >

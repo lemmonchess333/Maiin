@@ -416,7 +416,11 @@ describe("DS ratchets — surface-level drift", () => {
   // and one of the screen's own went, so the screen is two up.
   // 287 → 284: Upgrade's header Back/Close and Manage subscription moved
   // onto IconButton and Button.
-  const RAW_BUTTON_BASELINE = 284;
+  // 284 → 285: the programme editor's option cards (SettingsOptionCard)
+  // were framer buttons that staggered in each time the editor opened; the
+  // stagger went (7 December 2026) and they are the bare pressable cards
+  // they were drawn as, counted here now instead of as motion buttons.
+  const RAW_BUTTON_BASELINE = 285;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

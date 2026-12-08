@@ -46,7 +46,7 @@
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
 import { SPRING_SNAP } from "@/lib/motion";
-import { useId, useRef } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -119,8 +119,21 @@ function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const slim = size === "sm" && emphasis === "track" && layout === "fill";
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const thumbId = useId();
   const reducedMotion = useReducedMotion();
+  /* Where the pill was, from the option it now fills, measured as the
+     tap lands: the new option's pill starts there and slides home. A
+     transform, so it runs on the features every screen loads (a shared
+     `layoutId` needs framer's layout features, which most screens never
+     load, so the pill jumped). `to` keeps a slide from playing for a
+     value changed from outside. The tabs' underline starts from the old
+     tab the same way, and from its width. */
+  const [slide, setSlide] = useState<{
+    to: T;
+    x: number;
+    y: number;
+    scaleX: number;
+    sameWidth: boolean;
+  } | null>(null);
 
   const isOptionEnabled = (i: number) => !disabled && !options[i]?.disabled;
   const enabled = options.map((_, i) => i).filter(isOptionEnabled);
@@ -138,6 +151,21 @@ function SegmentedControl<T extends string | number>({
       // The tick of a value moving, as a native segmented control gives.
       // A caller that also taps in its onChange plays once (haptic.ts).
       haptic("select");
+      const from = btnRefs.current[selectedIndex];
+      const to = btnRefs.current[targetIndex];
+      // The pill slides only between parts of one size: a wrapped row's
+      // wider part would need it to grow as well as move.
+      setSlide(
+        from && to && to.offsetWidth > 0
+          ? {
+              to: opt.value,
+              x: from.offsetLeft - to.offsetLeft,
+              y: from.offsetTop - to.offsetTop,
+              scaleX: from.offsetWidth / to.offsetWidth,
+              sameWidth: Math.abs(from.offsetWidth - to.offsetWidth) <= 1,
+            }
+          : null
+      );
       onChange(opt.value);
     } else if (activate) onReselect?.(opt.value);
   }
@@ -184,11 +212,21 @@ function SegmentedControl<T extends string | number>({
     !reducedMotion &&
     emphasis === "track" &&
     layout !== "wrap";
+  const thumbFrom =
+    slide && slide.to === value && slide.sameWidth
+      ? { x: slide.x, y: slide.y }
+      : false;
   const animateTabUnderline =
     Boolean(MotionSpan) &&
     !reducedMotion &&
     emphasis === "tabs" &&
     layout !== "wrap";
+  /* The underline is a 2px line, so it can stretch as well as move: tabs
+     are as wide as their words. */
+  const lineFrom =
+    slide && slide.to === value
+      ? { x: slide.x, y: slide.y, scaleX: slide.scaleX }
+      : false;
 
   return (
     <div
@@ -253,8 +291,8 @@ function SegmentedControl<T extends string | number>({
               emphasis === "tabs"
                 ? selected
                   ? // The underline is the selected state: primary is over
-                    // 3:1 on the page in both themes. Glides with SPRING_SNAP
-                    // when motion is enabled; falls back to static box-shadow.
+                    // 3:1 on the page in both themes. It slides from the old
+                    // tab on SPRING_SNAP; under Reduce Motion it is drawn.
                     cn(
                       "text-foreground",
                       !animateTabUnderline &&
@@ -288,7 +326,8 @@ function SegmentedControl<T extends string | number>({
               >
                 {selected && animateSlide && MotionSpan && (
                   <MotionSpan
-                    layoutId={`seg-thumb-${thumbId}`}
+                    initial={thumbFrom}
+                    animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
@@ -306,7 +345,8 @@ function SegmentedControl<T extends string | number>({
               <>
                 {selected && (
                   <MotionSpan
-                    layoutId={`seg-thumb-${thumbId}`}
+                    initial={thumbFrom}
+                    animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
                     className="absolute inset-0 z-0 rounded-lg bg-segment-selected"
@@ -326,11 +366,12 @@ function SegmentedControl<T extends string | number>({
                 {opt.label}
                 {selected && (
                   <MotionSpan
-                    layoutId={`seg-tab-${thumbId}`}
+                    initial={lineFrom}
+                    animate={{ x: 0, y: 0, scaleX: 1 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
                     data-tab-underline=""
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[hsl(var(--primary))]"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[hsl(var(--primary))]"
                   />
                 )}
               </>

@@ -1,6 +1,7 @@
 import { ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { m } from "framer-motion";
+import { EASE_DRAWER } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useRingMoveCause } from "@/hooks/useRingMoveCause";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
@@ -86,8 +87,6 @@ const COLOR_TRACK = "hsl(var(--muted-foreground) / 0.2)";
    units: 4px on the 264px wheel, under 2px on Home's. */
 const LAP_GAP = 2.5;
 
-const RING_EASE = [0.32, 0.72, 0, 1] as [number, number, number, number];
-
 export default function CalorieRing({
   consumed,
   target,
@@ -146,12 +145,12 @@ export default function CalorieRing({
     useRingMoveCause(mode, consumed, target) === "switch"
       ? {
           duration: reduce ? 0 : VIEW_SWITCH_SEC,
-          ease: RING_EASE,
+          ease: EASE_DRAWER,
           delay: 0,
         }
       : {
           duration: reduce ? 0 : ringDurationSec,
-          ease: RING_EASE,
+          ease: EASE_DRAWER,
           delay: reduce ? 0 : ringDelaySec,
         };
   /* The second lap takes as long as the first and starts a moment after
@@ -160,7 +159,7 @@ export default function CalorieRing({
      log over the target was shown 2.1 s after it was made. */
   const lapTransition = {
     duration: reduce ? 0 : ringDurationSec,
-    ease: RING_EASE,
+    ease: EASE_DRAWER,
     delay: reduce ? 0 : ringDelaySec + 0.15,
   };
 
@@ -320,7 +319,7 @@ export default function CalorieRing({
                     <AnimatedNumber
                       value={displayValue}
                       duration={ringDurationSec}
-                      ease={RING_EASE}
+                      ease={EASE_DRAWER}
                       fromZero={drawIn && !swapped}
                     />
                   </p>

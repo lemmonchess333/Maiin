@@ -96,3 +96,37 @@ describe("a curve is written in one place", () => {
     expect(sites(/\btransition-all\b/)).toEqual([]);
   });
 });
+
+/** The `{ ... }` that opens at `start`, braces balanced. */
+function objectAt(src: string, start: number): string {
+  let depth = 0;
+  for (let i = start; i < src.length; i++) {
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}" && --depth === 0) return src.slice(start, i + 1);
+  }
+  return src.slice(start);
+}
+
+describe("a timed transition names its curve", () => {
+  /* framer draws a transition that gives a duration and no ease on its
+     built-in easeInOut, which starts slowly: 34 entrances and exits
+     arrived late that way, each looking deliberate where it was written. */
+  it("every framer transition with a duration says how it eases", () => {
+    const found: string[] = [];
+    for (const file of SOURCES.filter((f) => /\.tsx?$/.test(f))) {
+      const src = read(file);
+      for (const match of src.matchAll(/transition\s*[:=]\s*\{?\s*\{/g)) {
+        const body = objectAt(src, match.index + match[0].length - 1);
+        if (!/\bduration:/.test(body)) continue;
+        if (
+          /\b(?:ease|type|stiffness|damping|bounce)\b|SPRING_|EASE_/.test(body)
+        )
+          continue;
+        // A duration of nought moves nothing (the reduced-motion branches).
+        if (!/duration:\s*(?!0\s*[,}\n])/.test(body)) continue;
+        found.push(`${file}:${src.slice(0, match.index).split("\n").length}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+});

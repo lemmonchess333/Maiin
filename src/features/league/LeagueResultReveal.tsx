@@ -114,7 +114,7 @@ export default function LeagueResultReveal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground"
       data-testid="league-result-reveal"
       data-outcome={result.outcome}
@@ -178,7 +178,11 @@ export default function LeagueResultReveal({
           className="w-full min-w-0 space-y-1"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: reduce ? 0 : 0.35, duration: 0.3 }}
+          transition={{
+            delay: reduce ? 0 : 0.35,
+            duration: 0.3,
+            ease: EASE_OUT,
+          }}
         >
           {/* Focused as the reveal opens, so a screen reader starts on
               the result. Not a control, so no ring: the global

@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { EASE_DRAWER, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { SkeletonText } from "@/components/LoadingSkeleton";
@@ -66,8 +66,6 @@ interface MacroColumnProps {
   size?: "tile" | "compact" | "row";
 }
 
-const RING_EASE = [0.32, 0.72, 0, 1] as [number, number, number, number];
-
 type MacroSize = NonNullable<MacroColumnProps["size"]>;
 
 /* The tile's lines, shared with its placeholder (`MacroColumnPlaceholder`)
@@ -88,6 +86,8 @@ const unitClass = (size: MacroSize) =>
     size === "tile" ? "text-base" : "text-sm"
   );
 const WORD_CLASS = "text-xs text-muted-foreground mt-0.5 lowercase";
+/** How far left a full-width fill sits to show `share` (0 to 1) of it. */
+const slid = (share: number) => `${(share - 1) * 100}%`;
 const barClass = (size: MacroSize) =>
   cn(
     "relative w-full rounded-full overflow-hidden",
@@ -370,7 +370,7 @@ export default function MacroColumn({
       <AnimatedNumber
         value={displayValue}
         duration={numberDurationSec}
-        ease={RING_EASE}
+        ease={EASE_DRAWER}
         fromZero={drawIn && !swapped}
       />
       <span data-macro-unit="" className={unitClass(size)}>
@@ -412,13 +412,17 @@ export default function MacroColumn({
           barFillPct === 0 && overshootPct === 0 && !compact && !row ? 0.4 : 1,
       }}
     >
+      {/* Each layer is the track's full width, slid in from the left
+          by a transform: framer runs that off the main thread, where a
+          width redrew the tile every frame while Food's wheel was
+          drawing in beside it. */}
       <m.div
-        className="h-full rounded-full"
+        className="h-full w-full rounded-full"
         style={{ background: overColor, opacity: pulseOpacity }}
-        initial={{ width: settled ? `${barFillPct * 100}%` : "0%" }}
-        animate={{ width: `${barFillPct * 100}%` }}
+        initial={{ x: settled ? slid(barFillPct) : "-100%" }}
+        animate={{ x: slid(barFillPct) }}
         transition={{
-          width: { duration: reduce ? 0 : barTransitionSec, ease: RING_EASE },
+          x: { duration: reduce ? 0 : barTransitionSec, ease: EASE_DRAWER },
         }}
       />
       {/* Overshoot overlay — darker shade layered from the left,
@@ -427,18 +431,18 @@ export default function MacroColumn({
           rather than racing the base bar. */}
       {isOver && (
         <m.div
-          className="absolute inset-y-0 left-0 rounded-full"
+          className="absolute inset-0 rounded-full"
           style={{
             background: overColor,
             filter: "brightness(0.65) saturate(1.2)",
             opacity: pulseOpacity,
           }}
-          initial={{ width: settled ? `${overshootPct * 100}%` : "0%" }}
-          animate={{ width: `${overshootPct * 100}%` }}
+          initial={{ x: settled ? slid(overshootPct) : "-100%" }}
+          animate={{ x: slid(overshootPct) }}
           transition={{
-            width: {
+            x: {
               duration: reduce ? 0 : barDurationSec,
-              ease: RING_EASE,
+              ease: EASE_DRAWER,
               delay: reduce ? 0 : 0.15,
             },
           }}

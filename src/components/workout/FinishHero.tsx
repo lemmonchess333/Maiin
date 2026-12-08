@@ -1,4 +1,4 @@
-import { EASE_OVERSHOOT } from "@/lib/motion";
+import { EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
 import { useEffect, useId, type CSSProperties, type ReactNode } from "react";
 import { m } from "framer-motion";
 import { Flame, Trophy } from "lucide-react";
@@ -255,7 +255,7 @@ export default function FinishHero({
           className="mt-5 max-w-[22rem] text-center text-base font-semibold leading-snug text-foreground text-balance"
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35, duration: 0.4 }}
+          transition={{ delay: 0.35, duration: 0.4, ease: EASE_OUT }}
         >
           {Icon && tone && (
             <Icon
