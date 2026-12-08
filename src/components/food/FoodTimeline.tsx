@@ -101,6 +101,7 @@ interface FoodTimelineProps {
   setOpenRowId: (id: string | null) => void;
   onDelete: (mealIds: string[], foodName: string) => void;
   onEdit: (group: { id: string; foodName: string; meals: Meal[] }) => void;
+  onRepeat?: (group: { id: string; foodName: string; meals: Meal[] }) => void;
   /** The day on screen is today: an empty diary says where today's meals
    *  will show rather than that a past day had none. */
   isToday?: boolean;
@@ -112,6 +113,7 @@ export default function FoodTimeline({
   setOpenRowId,
   onDelete,
   onEdit,
+  onRepeat,
   isToday = true,
 }: FoodTimelineProps) {
   // A serving step must copy/remove an equivalent recorded portion.
@@ -333,6 +335,18 @@ export default function FoodTimeline({
                     meals: group.meals,
                   });
                 }}
+                onRepeat={
+                  onRepeat
+                    ? () => {
+                        setOpenRowId(null);
+                        onRepeat({
+                          id: group.id,
+                          foodName: group.foodName,
+                          meals: group.meals,
+                        });
+                      }
+                    : undefined
+                }
               />
             );
           })}

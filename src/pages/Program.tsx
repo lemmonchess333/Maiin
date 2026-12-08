@@ -85,6 +85,8 @@ import {
   ArrowUpDown,
 } from "lucide-react";
 import PageShell from "@/components/ui/PageShell";
+import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PlanShapeStrip from "@/components/program/PlanShapeStrip";
 import { planShapeBelongsOn } from "@/features/program/planShapeLayout";
 import { usePlanShape } from "@/features/program/usePlanShape";
@@ -162,7 +164,7 @@ function ProgramInner() {
     releaseTrainingBlock,
     keepTrainingBlockFocus,
   } = program;
-  const { profile, updateProfile } = useAuth();
+  const { profile, updateProfile, refreshProfile } = useAuth();
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
   const todayKey = useLocalDateKey();
@@ -187,6 +189,7 @@ function ProgramInner() {
     previousWeek: perfPreviousWeek,
     loading: perfLoading,
     failed: perfFailed,
+    refresh: refreshPerformance,
   } = usePerformanceWeeks(3);
   // PROGRAM-DELOAD-01: Apply routes through the server applyDeloadWeek
   // command; undo lives in the success toast (reversibility-over-
@@ -269,7 +272,11 @@ function ProgramInner() {
     [setSearchParams, tabOwner]
   );
 
-  const { workouts: recentWorkouts, loading: workoutsLoading } = useWorkouts();
+  const {
+    workouts: recentWorkouts,
+    loading: workoutsLoading,
+    refresh: refreshWorkouts,
+  } = useWorkouts();
 
   // Core navigation state. The selected training day is mirrored into the URL
   // (?day=N) so opening an exercise detail and pressing back RESTORES the day
@@ -421,6 +428,27 @@ function ProgramInner() {
     recentLayoff,
     recentRuns,
     today: todayKey,
+  });
+
+  // Read-only pull-to-refresh across Train (Lift + Run tabs). Disabled while
+  // reorderMode is active so dragging exercises vertically in DndContext
+  // never competes with the pull gesture.
+  const runSectionRefreshRef = useRef<(() => void) | null>(null);
+  const handlePullRefresh = useCallback(async () => {
+    refreshWorkouts?.();
+    refreshPerformance?.();
+    runSectionRefreshRef.current?.();
+    await Promise.allSettled([refreshProfile?.()]);
+  }, [refreshWorkouts, refreshPerformance, refreshProfile]);
+  const {
+    isRefreshing: pullRefreshing,
+    pull,
+    readyAt: pullReadyAt,
+    bindProps: pullBindProps,
+  } = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    minDisplayMs: 600,
+    enabled: !reorderMode,
   });
 
   if (loading) {
@@ -795,6 +823,7 @@ function ProgramInner() {
 
   return (
     <PageShell
+      {...pullBindProps}
       title="Train"
       banner={<ProgramOfflineBanner />}
       /* Tab-aware, so the Run tab does not read as an add-on under a
@@ -895,6 +924,11 @@ function ProgramInner() {
         />
       }
     >
+      <PullToRefreshIndicator
+        pull={pull}
+        readyAt={pullReadyAt}
+        refreshing={pullRefreshing}
+      />
       <LighterWeekOfferKeeper uid={storageUid} keep={offerToKeep} />
       {/* Cross-sport awareness: on days with both a lift and a run on the
           plan, surface the other sport in one calm line with a 1-tap switch. */}
@@ -1070,6 +1104,7 @@ function ProgramInner() {
             dismissFellBehindPrompt={dismissFellBehindPrompt}
             recentLayoff={recentLayoff}
             recentRuns={recentRuns}
+            refreshRef={runSectionRefreshRef}
             /* The lighter-week offer covers both sports (Q11), so a
                runner meets it here as a lifter does on the Lift tab: the
                same decision, words and dismissal. The offer only; the

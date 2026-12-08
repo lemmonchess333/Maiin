@@ -46,6 +46,9 @@ const h = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
     profile: null as unknown,
+    refreshProfile: vi.fn(async () => undefined),
+    refreshPerformance: vi.fn(),
+    refreshRunSchedule: vi.fn(async () => true),
     get: () => state,
     set(next: unknown) {
       state = next;
@@ -64,7 +67,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
     user: { uid: "u1" },
     profile: h.profile,
     updateProfile: vi.fn(async () => ({ ok: true })),
-    refreshProfile: vi.fn(async () => undefined),
+    refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
   useUidForStorageKey: () => "u1",
@@ -111,7 +114,7 @@ vi.mock("@/features/program/useProgram", async () => {
         restoreRunDay: action,
         restoreWorkoutDay: action,
         moveRunDay: action,
-        refreshRunSchedule: action,
+        refreshRunSchedule: h.refreshRunSchedule,
         skipRecoveryEarly: action,
         realignRacePlan: action,
         dismissFellBehindPrompt: action,
@@ -160,7 +163,7 @@ vi.mock("@/hooks/usePerformance", async (importOriginal) => {
         docsAvailable: read.weeks.length,
         loading: read.loading,
         failed: read.failed,
-        refresh: () => undefined,
+        refresh: h.refreshPerformance,
       };
     },
   };
@@ -256,6 +259,14 @@ beforeEach(() => {
   resetFirestore();
   sessionStorage.clear();
   localStorage.clear();
+  h.refreshProfile.mockClear();
+  h.refreshPerformance.mockClear();
+  h.refreshRunSchedule.mockClear();
+  Object.defineProperty(window, "scrollY", {
+    value: 0,
+    writable: true,
+    configurable: true,
+  });
   perf.set({ loading: false, failed: false, weeks: [] });
   // Train scrolls to the top when the day shown changes; jsdom has no
   // scrolling.
@@ -523,5 +534,62 @@ describe("Train's lighter-week offer on a later visit", () => {
     act(() => perf.set(answered([FLAGGED])));
     expect(offer()).not.toBeNull();
     expect(kept()?.week).toBe("w1");
+  });
+});
+
+describe("Train — pull to refresh", () => {
+  function pullDown(el: Element) {
+    const startTouch = [{ clientX: 180, clientY: 100 }];
+    const moveTouch = [{ clientX: 180, clientY: 280 }];
+    fireEvent.touchStart(el, {
+      touches: startTouch,
+      changedTouches: startTouch,
+    });
+    fireEvent.touchMove(el, {
+      touches: moveTouch,
+      changedTouches: moveTouch,
+    });
+    fireEvent.touchEnd(el, { changedTouches: moveTouch });
+  }
+
+  it("refreshes read-only Train data without mutating the run schedule", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    const { container } = renderTrain();
+    await screen.findByRole("button", { name: WORKOUT.start });
+
+    const indicator = container.querySelector("[data-pull-indicator]");
+    expect(indicator).not.toBeNull();
+    const shell = indicator!.parentElement!;
+
+    pullDown(shell);
+
+    await waitFor(() => {
+      expect(h.refreshPerformance).toHaveBeenCalledTimes(1);
+      expect(h.refreshProfile).toHaveBeenCalledTimes(1);
+    });
+    expect(h.refreshRunSchedule).not.toHaveBeenCalled();
+  });
+
+  it("suppresses pull-to-refresh while exercise reorder mode is active", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    const { container } = renderTrain();
+    await screen.findByRole("button", { name: WORKOUT.start });
+
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Reorder exercises/i })
+    );
+    await screen.findByRole("button", { name: "Done", hidden: true });
+
+    const shell = container.querySelector("[data-pull-indicator]")!
+      .parentElement!;
+    pullDown(shell);
+
+    expect(h.refreshPerformance).not.toHaveBeenCalled();
+    expect(h.refreshProfile).not.toHaveBeenCalled();
   });
 });

@@ -37,12 +37,19 @@ const keepPull = (value: MotionValue<number>) => {
 function Page({
   onRefresh,
   excludeSelector,
+  enabled = true,
+  showPage = true,
 }: {
   onRefresh: () => Promise<void>;
   excludeSelector?: string;
+  enabled?: boolean;
+  showPage?: boolean;
 }) {
-  const hook = usePullToRefresh({ onRefresh, excludeSelector });
+  const hook = usePullToRefresh({ onRefresh, excludeSelector, enabled });
   useEffect(() => keepPull(hook.pull), [hook.pull]);
+  if (!showPage) {
+    return <div data-testid="skeleton">Loading</div>;
+  }
   return (
     <div data-testid="page" {...hook.bindProps}>
       <PullToRefreshIndicator
@@ -82,12 +89,20 @@ afterEach(() => {
 });
 
 const page = () => screen.getByTestId("page");
-const start = (y: number, on: Element = page()) =>
-  fireEvent.touchStart(on, { touches: [{ clientY: y }] });
-const move = (y: number, on: Element = page()) =>
-  fireEvent.touchMove(on, { touches: [{ clientY: y }] });
-const end = (y: number, on: Element = page()) =>
-  fireEvent.touchEnd(on, { changedTouches: [{ clientY: y }] });
+const start = (y: number, on: Element = page(), x?: number) =>
+  fireEvent.touchStart(on, {
+    touches: [x === undefined ? { clientY: y } : { clientX: x, clientY: y }],
+  });
+const move = (y: number, on: Element = page(), x?: number) =>
+  fireEvent.touchMove(on, {
+    touches: [x === undefined ? { clientY: y } : { clientX: x, clientY: y }],
+  });
+const end = (y: number, on: Element = page(), x?: number) =>
+  fireEvent.touchEnd(on, {
+    changedTouches: [
+      x === undefined ? { clientY: y } : { clientX: x, clientY: y },
+    ],
+  });
 
 describe("pullDistance", () => {
   it("is half the finger's travel at first, slowing towards the most", () => {
@@ -205,6 +220,57 @@ describe("the pull, drawn", () => {
     start(100, row);
     move(300, row);
     end(300, row);
+    expect(pull.get()).toBe(0);
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(h.haptic).not.toHaveBeenCalled();
+  });
+
+  it("attaches the pull listener when the page mounts after an initial skeleton", async () => {
+    let finish!: () => void;
+    const onRefresh = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { rerender } = render(
+      <Page onRefresh={onRefresh} showPage={false} />
+    );
+    expect(screen.getByTestId("skeleton")).toBeInTheDocument();
+
+    rerender(<Page onRefresh={onRefresh} showPage={true} />);
+    start(100);
+    move(260);
+    end(260);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+  });
+
+  it("suppresses pull gestures while enabled is false and resumes once re-enabled", async () => {
+    let finish!: () => void;
+    const onRefresh = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { rerender } = render(<Page onRefresh={onRefresh} enabled={false} />);
+    start(100);
+    move(260);
+    end(260);
+    expect(pull.get()).toBe(0);
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(h.haptic).not.toHaveBeenCalled();
+
+    rerender(<Page onRefresh={onRefresh} enabled={true} />);
+    start(100);
+    move(260);
+    end(260);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+  });
+
+  it("yields to horizontal swipes without triggering pull-to-refresh", () => {
+    const onRefresh = vi.fn(async () => {});
+    render(<Page onRefresh={onRefresh} />);
+    start(100, page(), 100);
+    move(112, page(), 145);
+    move(260, page(), 160);
+    end(260, page(), 160);
     expect(pull.get()).toBe(0);
     expect(onRefresh).not.toHaveBeenCalled();
     expect(h.haptic).not.toHaveBeenCalled();

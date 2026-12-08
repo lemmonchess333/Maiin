@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pendingWeights, weightSyncFailed } from "@/lib/weightQueue";
 import {
   formatBodyWeightValue,
@@ -105,6 +105,11 @@ export function useHomeData(
   });
 
   const [weightVersion, setWeightVersion] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const prevRefreshTickRef = useRef(0);
+  const refresh = useCallback(() => {
+    setRefreshTick((v) => v + 1);
+  }, []);
   useEffect(() => {
     const refresh = () => {
       const latest = user?.uid
@@ -143,10 +148,13 @@ export function useHomeData(
       if (!user?.uid) return;
 
       let cancelled = false;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state before async fetch
-      setState(function (prev) {
-        return { ...prev, loading: true, error: null };
-      });
+      const isPullRefresh = refreshTick !== prevRefreshTickRef.current;
+      prevRefreshTickRef.current = refreshTick;
+      if (!isPullRefresh) {
+        setState(function (prev) {
+          return { ...prev, loading: true, error: null };
+        });
+      }
 
       const startOfToday = parseLocalDate(today.key);
 
@@ -300,7 +308,14 @@ export function useHomeData(
         cancelled = true;
       };
     },
-    [user?.uid, weightUnit, profile?.weightKg, weightVersion, today.key]
+    [
+      user?.uid,
+      weightUnit,
+      profile?.weightKg,
+      weightVersion,
+      refreshTick,
+      today.key,
+    ]
   );
 
   // Post-workout nudge — uses Date.now() so must be in useEffect, not useMemo
@@ -467,5 +482,6 @@ export function useHomeData(
     postWorkoutNudge,
     loading: state.loading,
     error: state.error,
+    refresh,
   };
 }
