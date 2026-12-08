@@ -393,20 +393,23 @@ export default function FoodRow({
             {rowInner}
           </div>
         )}
+        {/* The two buttons are sized in px, as controls are: in rem they
+            grew with the text, and at double text on a 320 px phone they
+            took 170 px of the row and left the name 72 px. */}
         {onRepeat && (
           <IconButton
             variant="ghost"
             onClick={onRepeat}
             aria-label={`Log another ${actionName}`}
             icon={<Plus className="size-4" />}
-            className="text-nutrition-strong"
+            className="size-[44px] text-nutrition-strong"
           />
         )}
         <button
           type="button"
           onClick={onDelete}
           aria-label={`Delete ${actionName}`}
-          className="p-2.5 mr-1 rounded-lg text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 transition active:scale-90"
+          className="inline-flex size-[36px] shrink-0 items-center justify-center mr-[4px] rounded-lg text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 transition active:scale-90"
         >
           <Trash2 aria-hidden="true" className="size-4" />
         </button>
