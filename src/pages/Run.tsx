@@ -98,7 +98,6 @@ import {
 import { sessionCompleteCue } from "../lib/runCueCopy";
 import IntervalStepShell from "../components/run/IntervalStepShell";
 import TreadmillMode from "../components/run/TreadmillMode";
-import PaceZoneBar from "../components/run/PaceZoneBar";
 import RunBottomSheet from "../components/run/RunBottomSheet";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import BackToStartChip from "../components/run/BackToStartChip";
@@ -3313,21 +3312,6 @@ export default function Run() {
                 />
               </div>
 
-              {(runConfig?.activityType === "tempo" ||
-                runConfig?.activityType === "intervals") &&
-                judgingPace &&
-                barPace !== null && (
-                  <div className="absolute top-[calc(var(--safe-top)+2.5rem)] left-4 right-4 z-50">
-                    <PaceZoneBar
-                      /* The last 30 seconds, as the alerts read it: the whole
-                     run's average carries the warm-up into every reading. */
-                      currentPace={clockHeld ? 0 : (currentRollingPaceSec ?? 0)}
-                      targetPace={barPace}
-                      tolerance={15}
-                    />
-                  </div>
-                )}
-
               <RunMap
                 points={gps.points}
                 pointsVersion={gps.pointsVersion}
@@ -3518,8 +3502,23 @@ export default function Run() {
                   ) : undefined
                 }
                 weightKg={profile?.weightKg || 70}
+                uid={user?.uid}
                 bpm={hr.bpm}
                 hrZone={hr.zone}
+                paceZone={
+                  (runConfig?.activityType === "tempo" ||
+                    runConfig?.activityType === "intervals") &&
+                  judgingPace &&
+                  barPace !== null
+                    ? {
+                        currentPace: clockHeld
+                          ? 0
+                          : (currentRollingPaceSec ?? 0),
+                        targetPace: barPace,
+                        tolerance: 15,
+                      }
+                    : null
+                }
               />
             </div>
           )}
