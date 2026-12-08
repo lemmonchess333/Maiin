@@ -19,9 +19,11 @@
 import type { CSSProperties } from "react";
 import { Flag } from "lucide-react";
 import type {
+  PlanPhase,
   PlanShape,
   PlanShapeOutline,
 } from "@/features/program/planShapeLayout";
+import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
   PHASE_NAMES,
@@ -42,6 +44,8 @@ export default function PlanShapeBars({
   height,
   selected = null,
   showLighter = false,
+  showContour = false,
+  activePhase = null,
   className,
 }: {
   outline: PlanShapeOutline;
@@ -54,6 +58,10 @@ export default function PlanShapeBars({
   selected?: number | null;
   /** A ring under each lighter lifting week (Your plan's legend names it). */
   showLighter?: boolean;
+  /** Subtle dashed load-contour line behind the stacked bars (Your plan). */
+  showContour?: boolean;
+  /** Phase currently inspected on the chart, highlighted on the phase ribbon. */
+  activePhase?: PlanPhase | null;
   className?: string;
 }) {
   const slots = outline.slots;
@@ -70,64 +78,100 @@ export default function PlanShapeBars({
     minutes > 0 ? Math.max(2, (minutes / peak) * room) : 0;
   const stagger = riseStagger(slots.length);
   const marksAfter = `${slots.length * stagger + 300}ms`;
+  const hasRuns = Boolean(weeks?.some((w) => w.runMinutes > 0));
+  const hasLifts = Boolean(weeks?.some((w) => w.liftMinutes > 0));
+  const contourPoints =
+    showContour && weeks && weeks.length > 1
+      ? weeks
+          .map((w, i) => {
+            const x = ((i + 0.5) / weeks.length) * 100;
+            const totalH =
+              barHeight(w.runMinutes) + barHeight(w.liftMinutes);
+            const y = Math.max(MARK_ROOM, height - totalH - 3);
+            return `${x.toFixed(2)},${y.toFixed(2)}`;
+          })
+          .join(" ")
+      : null;
 
   return (
     <div className={className} aria-hidden="true">
-      <div className={cn("grid items-end", GAP)} style={{ ...columns, height }}>
-        {slots.map((slot, i) => {
-          const week = weeks?.[i];
-          const run = week ? barHeight(week.runMinutes) : 0;
-          const lift = week ? barHeight(week.liftMinutes) : 0;
-          return (
-            <div
-              key={slot.weekKey}
-              className={cn(
-                "relative flex h-full flex-col justify-end rounded-md",
-                selected === i && "bg-foreground/8"
-              )}
-              data-week={slot.number}
-              data-selected={selected === i || undefined}
-            >
-              {slot.when === "now" && (
-                <span
-                  data-now
-                  className="ds-plan-mark absolute left-1/2 top-0 size-[6px] -translate-x-1/2 rounded-full bg-foreground"
-                  style={{ "--rise-delay": marksAfter } as CSSProperties}
-                />
-              )}
-              {week && run + lift > 0 && (
-                <div
-                  className={cn(
-                    "ds-plan-bar mx-auto flex w-full max-w-[20px] flex-col gap-px",
-                    slot.when === "ahead" && selected !== i && "opacity-55"
-                  )}
-                  style={
-                    { "--rise-delay": `${i * stagger}ms` } as CSSProperties
-                  }
-                >
-                  {run > 0 && (
-                    <div
-                      data-sport="run"
-                      className="rounded-t-[2px] bg-running"
-                      style={{ height: run }}
-                    />
-                  )}
-                  {lift > 0 && (
-                    <div
-                      data-sport="lift"
-                      className={cn(
-                        "bg-lifting",
-                        run === 0 && "rounded-t-[2px]"
-                      )}
-                      style={{ height: lift }}
-                    />
-                  )}
-                </div>
-              )}
-              <div className="mx-auto mt-px h-0.5 w-full max-w-[20px] shrink-0 rounded-full bg-muted-foreground/25" />
-            </div>
-          );
-        })}
+      <div className="relative" style={{ height }}>
+        {contourPoints && (
+          <svg
+            className="pointer-events-none absolute inset-0 size-full"
+            viewBox={`0 0 100 ${height}`}
+            preserveAspectRatio="none"
+          >
+            <polyline
+              points={contourPoints}
+              fill="none"
+              stroke={hasRuns ? THEME.running : THEME.lifting}
+              strokeOpacity={0.3}
+              strokeWidth={1.25}
+              strokeDasharray="3 3"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        )}
+        <div
+          className={cn("relative z-10 grid h-full items-end", GAP)}
+          style={columns}
+        >
+          {slots.map((slot, i) => {
+            const week = weeks?.[i];
+            const run = week ? barHeight(week.runMinutes) : 0;
+            const lift = week ? barHeight(week.liftMinutes) : 0;
+            return (
+              <div
+                key={slot.weekKey}
+                className={cn(
+                  "relative flex h-full flex-col justify-end rounded-md",
+                  selected === i && "bg-foreground/8"
+                )}
+                data-week={slot.number}
+                data-selected={selected === i || undefined}
+              >
+                {slot.when === "now" && (
+                  <span
+                    data-now
+                    className="ds-plan-mark absolute left-1/2 top-0 size-[6px] -translate-x-1/2 rounded-full bg-foreground"
+                    style={{ "--rise-delay": marksAfter } as CSSProperties}
+                  />
+                )}
+                {week && run + lift > 0 && (
+                  <div
+                    className={cn(
+                      "ds-plan-bar mx-auto flex w-full max-w-[20px] flex-col gap-px",
+                      slot.when === "ahead" && selected !== i && "opacity-55"
+                    )}
+                    style={
+                      { "--rise-delay": `${i * stagger}ms` } as CSSProperties
+                    }
+                  >
+                    {run > 0 && (
+                      <div
+                        data-sport="run"
+                        className="rounded-t-[2px] bg-running"
+                        style={{ height: run }}
+                      />
+                    )}
+                    {lift > 0 && (
+                      <div
+                        data-sport="lift"
+                        className={cn(
+                          "bg-lifting",
+                          run === 0 && "rounded-t-[2px]"
+                        )}
+                        style={{ height: lift }}
+                      />
+                    )}
+                  </div>
+                )}
+                <div className="mx-auto mt-px h-0.5 w-full max-w-[20px] shrink-0 rounded-full bg-muted-foreground/25" />
+              </div>
+            );
+          })}
+        </div>
       </div>
       {showLighter && (
         <div className={cn("mt-1 grid h-1.5", GAP)} style={columns}>
@@ -151,12 +195,26 @@ export default function PlanShapeBars({
         style={columns}
       >
         {outline.kind === "race"
-          ? phaseSpans(slots).map(({ phase, start, length }) =>
-              phase === "race" ? (
+          ? phaseSpans(slots).map(({ phase, start, length }) => {
+              const isActivePhase = Boolean(activePhase && phase === activePhase);
+              const ribbonClass = activePhase
+                ? cn(
+                    "border-t-2 pt-1",
+                    isActivePhase
+                      ? hasRuns && !hasLifts
+                        ? "border-running font-bold text-running-strong"
+                        : "border-foreground font-bold text-foreground"
+                      : "border-border/60"
+                  )
+                : "";
+              return phase === "race" ? (
                 <span
                   key={start}
                   data-race-week
-                  className="ds-plan-mark flex justify-center text-running-strong"
+                  className={cn(
+                    "ds-plan-mark flex justify-center text-running-strong",
+                    ribbonClass
+                  )}
                   style={
                     {
                       gridColumn: `${start + 1} / span ${length}`,
@@ -169,7 +227,11 @@ export default function PlanShapeBars({
               ) : (
                 <span
                   key={start}
-                  className="@container min-w-0 overflow-hidden whitespace-nowrap"
+                  className={cn(
+                    "@container min-w-0 overflow-hidden whitespace-nowrap",
+                    activePhase && "text-center",
+                    ribbonClass
+                  )}
                   style={{ gridColumn: `${start + 1} / span ${length}` }}
                 >
                   {/* A phase too short for its name leaves it out, rather
@@ -178,8 +240,8 @@ export default function PlanShapeBars({
                     {phase ? PHASE_NAMES[phase] : ""}
                   </span>
                 </span>
-              )
-            )
+              );
+            })
           : slots.map((slot) => (
               <span
                 key={slot.weekKey}
