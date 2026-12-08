@@ -5,6 +5,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import RangeInput from "@/components/ui/RangeInput";
+import IntervalBuilderPanel from "./IntervalBuilderPanel";
 import {
   ArrowLeft,
   ChevronDown,
@@ -504,6 +505,7 @@ export default function RunSetupModal({
           <ShoeSelector
             variant="row"
             selectedShoeId={config.shoeId ?? null}
+            activityType={config.activityType}
             onSelect={(id) => {
               updateConfig({ shoeId: id });
               onShoeChange?.(id);
@@ -727,87 +729,13 @@ export default function RunSetupModal({
             />
           </button>
           <Collapse open={showCustomise} id="interval-customise-panel">
-            <div className="p-4 rounded-2xl border border-border space-y-3 bg-card surface-flat dark:border-transparent">
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  {
-                    label: "Repeats",
-                    field: "reps" as const,
-                    value: intervalConfig.reps,
-                    min: 1,
-                    max: 20,
-                    step: 1,
-                  },
-                  {
-                    label: "Work (m)",
-                    field: "workDistance" as const,
-                    value: intervalConfig.workDistance ?? 1000,
-                    min: 100,
-                    max: 5000,
-                    step: 100,
-                  },
-                  {
-                    label: "Rest (s)",
-                    field: "restDuration" as const,
-                    value: intervalConfig.restDuration,
-                    min: 10,
-                    max: 300,
-                    step: 10,
-                  },
-                ].map((f) => (
-                  <div key={f.field}>
-                    <label
-                      htmlFor={`interval-${f.field}`}
-                      className="text-xs text-muted-foreground"
-                    >
-                      {f.label}
-                    </label>
-                    <input
-                      id={`interval-${f.field}`}
-                      type="number"
-                      min={f.min}
-                      max={f.max}
-                      step={f.step}
-                      value={f.value}
-                      onChange={(e) =>
-                        updateConfig({
-                          intervals: {
-                            ...intervalConfig,
-                            [f.field]: Number(e.target.value),
-                          },
-                        })
-                      }
-                      className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label
-                    htmlFor="interval-target-pace"
-                    className="text-xs text-muted-foreground"
-                  >
-                    Target pace (/km)
-                  </label>
-                  <input
-                    id="interval-target-pace"
-                    type="text"
-                    placeholder="4:30"
-                    className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
-                    onChange={(e) => {
-                      const [m, s] = e.target.value.split(":").map(Number);
-                      if (Number.isFinite(m) && Number.isFinite(s)) {
-                        updateConfig({
-                          intervals: {
-                            ...intervalConfig,
-                            workPace: m * 60 + s,
-                          },
-                        });
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+            <IntervalBuilderPanel
+              uid={user?.uid}
+              value={intervalConfig}
+              unit={unit}
+              paceTable={paceTable}
+              onChange={(next) => updateConfig({ intervals: next })}
+            />
           </Collapse>
         </Collapse>
 

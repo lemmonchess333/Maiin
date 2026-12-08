@@ -17,6 +17,13 @@ import {
   SHOE_MAX_MIN_KM,
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useUid } from "@/lib/auth";
+import { haptic } from "@/lib/haptic";
+import {
+  SHOE_ROLES,
+  SHOE_ROLE_SHORT,
+  useShoeRoles,
+} from "@/lib/shoeRotation";
 
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
@@ -49,6 +56,8 @@ function MileageBar({ shoe }: { shoe: Shoe }) {
 
 export default function ShoesManager() {
   const unit = useDistanceUnit();
+  const storageUid = useUid();
+  const { roles, assignRole } = useShoeRoles(storageUid);
   const {
     shoes,
     activeShoes,
@@ -390,6 +399,35 @@ export default function ShoesManager() {
             </div>
           </div>
           <MileageBar shoe={shoe} />
+          <div
+            role="group"
+            aria-label={`Rotation role for ${shoe.name}`}
+            className="flex flex-wrap gap-1.5 pt-1"
+          >
+            {SHOE_ROLES.map((role) => {
+              const active = roles[shoe.id] === role;
+              return (
+                <Button
+                  key={role}
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={active}
+                  onClick={() => {
+                    haptic("light");
+                    assignRole(shoe.id, active ? null : role);
+                  }}
+                  className={cn(
+                    "rounded-full px-3 text-xs",
+                    active
+                      ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {SHOE_ROLE_SHORT[role]}
+                </Button>
+              );
+            })}
+          </div>
         </div>
       ))}
 

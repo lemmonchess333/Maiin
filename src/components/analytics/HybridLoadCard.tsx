@@ -28,6 +28,8 @@ import {
   type HybridFormStatus,
   type HybridLoadPoint,
 } from "@/lib/hybridTrainingLoad";
+import { useUidForStorageKey } from "@/lib/auth";
+import { useCrossTrainingSessions } from "@/lib/crossTraining";
 
 const STATUS_LABELS: Record<
   Exclude<HybridFormStatus, "insufficient">,
@@ -137,13 +139,24 @@ function PmcTooltip({
 export default function HybridLoadCard({
   workouts,
   runs,
+  crossTraining,
   todayKey,
   programState,
 }: ComputeHybridTrainingLoadInput) {
+  const storageUid = useUidForStorageKey();
+  const { sessions: storedCrossTraining } = useCrossTrainingSessions(storageUid);
+  const activeCrossTraining = crossTraining ?? storedCrossTraining;
   const [showProjection, setShowProjection] = useState(true);
   const load = useMemo(
-    () => computeHybridTrainingLoad({ workouts, runs, todayKey, programState }),
-    [workouts, runs, todayKey, programState]
+    () =>
+      computeHybridTrainingLoad({
+        workouts,
+        runs,
+        crossTraining: activeCrossTraining,
+        todayKey,
+        programState,
+      }),
+    [workouts, runs, activeCrossTraining, todayKey, programState]
   );
   /* The days' loads rise, then fitness and fatigue draw across them; the
      forecast's dashed lines fade in as they draw. Recharts' own entrance
