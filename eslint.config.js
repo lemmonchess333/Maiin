@@ -185,6 +185,56 @@ export default defineConfig([
       ],
     },
   },
+  // ── Single-door localStorage enforcement (replaces localStorageGuard.test.ts) ──
+  // src/lib/localStore.ts is the sole browser wrapper around localStorage so
+  // private-mode, quota, and blocked-storage errors are handled in one place.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/lib/localStore.ts",
+      "src/test/**",
+      "src/**/__tests__/**",
+      "src/**/*.test.{ts,tsx}",
+      "src/**/*.spec.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "localStorage",
+          message:
+            "Use src/lib/localStore.ts (readString/writeString/remove/readJson/writeJson) instead of touching localStorage directly.",
+        },
+      ],
+    },
+  },
+  // ── No unconditionally disabled unit/rules tests (replaces noDisabledTests.test.ts) ──
+  // Conditional skips (describe.skipIf, ternary describe.skip) remain allowed.
+  {
+    files: [
+      "src/**/*.test.{ts,tsx}",
+      "scripts/**/*.test.{ts,tsx}",
+      "firestore.*.test.ts",
+      "storage.rules.test.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RESTRICTED_SYNTAX,
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|todo)$/]",
+          message:
+            "Do not commit unconditionally skipped or todo tests. Fix and enable, delete, or use a conditional guard like describe.skipIf(...).",
+        },
+        {
+          selector: "CallExpression[callee.name=/^(xit|xdescribe)$/]",
+          message:
+            "Do not commit xit()/xdescribe() disabled tests. Fix and enable, or delete.",
+        },
+      ],
+    },
+  },
   // ── Cloud Functions (CommonJS runtime) ──────────────────────────────
   {
     files: ["functions/**/*.js"],
@@ -222,6 +272,20 @@ export default defineConfig([
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
           caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|todo)$/]",
+          message:
+            "Do not commit unconditionally skipped or todo tests. Fix and enable, delete, or use a conditional guard like describe.skipIf(...).",
+        },
+        {
+          selector: "CallExpression[callee.name=/^(xit|xdescribe)$/]",
+          message:
+            "Do not commit xit()/xdescribe() disabled tests. Fix and enable, or delete.",
         },
       ],
     },
