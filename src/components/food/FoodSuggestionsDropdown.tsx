@@ -110,6 +110,10 @@ export interface OFFResult {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: import("@/hooks/useMeals").MealMicros;
   servingSize: string;
   /** F2: signal from the OFF mapper that a real serving size was
    *  available ('high') vs the fall-back per-100g default ('low').

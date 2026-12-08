@@ -596,3 +596,44 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
     expect(bank).toHaveTextContent(/2 logged days/i);
   });
 });
+
+describe("HeroDrillDownSheet — vitamins & electrolytes", () => {
+  it("expands on tap to show electrolytes, vitamins, and caffeine with honest provenance", () => {
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        meals={[
+          {
+            foodName: "Grilled salmon",
+            totalCalories: 280,
+          },
+          {
+            foodName: "Espresso",
+            totalCalories: 5,
+            totalMicros: { caffeine: 95 },
+          },
+        ]}
+      />
+    );
+
+    const toggle = screen.getByRole("button", {
+      name: /Vitamins & electrolytes/i,
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Potassium")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Potassium")).toBeInTheDocument();
+    expect(screen.getByText("Vitamin D")).toBeInTheDocument();
+    expect(screen.getByText("Caffeine")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Combines scanned nutrition labels with standard estimates/i)
+    ).toBeInTheDocument();
+  });
+});

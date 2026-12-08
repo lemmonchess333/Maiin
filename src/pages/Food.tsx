@@ -80,6 +80,9 @@ const CustomFoodSheet = lazyRetry(
 const RecipeBuilderSheet = lazyRetry(
   () => import("@/components/food/RecipeBuilderSheet")
 );
+const GroceryListSheet = lazyRetry(
+  () => import("@/components/food/GroceryListSheet")
+);
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
 /* The water row reads the water hook, which Home's glass reads too.
    Loaded on its own, the hook goes into a chunk of its own rather than
@@ -110,6 +113,8 @@ import { useFoodAnalysis } from "@/hooks/useFoodAnalysis";
 import { useAiConsent } from "@/hooks/useAiConsent";
 import AiConsentSheet from "@/components/food/AiConsentSheet";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
 import FoodHeroCard from "@/components/food/FoodHeroCard";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
@@ -206,6 +211,10 @@ interface OFFResult {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: import("@/hooks/useMeals").MealMicros;
   servingSize: string;
   /** F2: signal from the OFF mapper. See the OFFResult export in
    *  FoodSuggestionsDropdown.tsx for the contract — the two type
@@ -505,6 +514,23 @@ export default function Food() {
   // eat-back). Day-type fuelling is a net-neutral macro shift; burn is
   // display-only.
   const dailyTargets = useEffectiveTargets(selectedDateObj);
+  const dayTrainingSessions = dailyTargets.daySessions;
+  const distanceUnit = useDistanceUnit();
+  const voiceInput = useVoiceFoodInput({
+    onTranscript: (text) => {
+      setNlInput(text);
+    },
+    onComplete: (text) => {
+      setNlInput(text);
+      setInputFocused(true);
+      setSuggestionsActive(true);
+      inputRef.current?.focus();
+    },
+    onError: (msg) => {
+      toast.error(msg, { id: "food-voice-error" });
+    },
+  });
+  const [groceryOpen, setGroceryOpen] = useState(false);
   const scanUsage = useScanUsage();
   // #978 — at the AI-scan gate, open the inline ProModal (contextual, at the
   // moment of intent) instead of a hard /upgrade redirect. Only free users
@@ -995,6 +1021,12 @@ export default function Food() {
               protein: portion.protein,
               carbs: portion.carbs,
               fat: portion.fat,
+              ...(portion.fiber !== undefined ? { fiber: portion.fiber } : {}),
+              ...(portion.sugar !== undefined ? { sugar: portion.sugar } : {}),
+              ...(portion.sodium !== undefined
+                ? { sodium: portion.sodium }
+                : {}),
+              ...(portion.micros ? { micros: portion.micros } : {}),
               servingSize: portion.servingSize,
               unitConfidence: portion.unitConfidence,
             };
@@ -1074,6 +1106,23 @@ export default function Food() {
       toast.error(verdict.reason, { id: "food-validation-error" });
       return;
     }
+    const scaledFiber =
+      food.fiber != null ? Math.round(food.fiber * s * 10) / 10 : undefined;
+    const scaledSugar =
+      food.sugar != null ? Math.round(food.sugar * s * 10) / 10 : undefined;
+    const scaledSodium =
+      food.sodium != null ? Math.round(food.sodium * s) : undefined;
+    const scaledMicros = food.micros
+      ? Object.fromEntries(
+          Object.entries(food.micros)
+            .filter(
+              ([, v]) => typeof v === "number" && Number.isFinite(v) && v > 0
+            )
+            .map(([k, v]) => [k, Math.round((v as number) * s * 10) / 10])
+        )
+      : undefined;
+    const hasScaledMicros =
+      scaledMicros && Object.keys(scaledMicros).length > 0;
     try {
       const added = await createMealEntry(uid, {
         date: selectedDate,
@@ -1084,12 +1133,20 @@ export default function Food() {
             portionSize:
               s !== 1 ? `${s}x ${food.servingSize}` : food.servingSize,
             ...entry,
+            ...(scaledFiber !== undefined ? { fiber: scaledFiber } : {}),
+            ...(scaledSugar !== undefined ? { sugar: scaledSugar } : {}),
+            ...(scaledSodium !== undefined ? { sodium: scaledSodium } : {}),
+            ...(hasScaledMicros ? { micros: scaledMicros } : {}),
           },
         ],
         totalCalories: entry.calories,
         totalProtein: entry.protein,
         totalCarbs: entry.carbs,
         totalFat: entry.fat,
+        ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
+        ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
+        ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
+        ...(hasScaledMicros ? { totalMicros: scaledMicros } : {}),
         confidence: "database",
         createdAt: Timestamp.now(),
         // The armed meal slot applies here exactly as on every other
@@ -2442,6 +2499,7 @@ export default function Food() {
               sugar: dailyTotals.sugar,
               sodium: dailyTotals.sodium,
             }}
+            meals={visibleTodaysMeals}
             dailyTargets={dailyTargets}
             weekDays={weekDays}
             onOpenWeek={() => {
@@ -2581,6 +2639,11 @@ export default function Food() {
           }}
           scanUsage={scanUsage}
           scanOverrides={scanOverrides}
+          voice={{
+            supported: voiceInput.supported,
+            listening: voiceInput.listening,
+            onToggle: () => voiceInput.toggle(nlInput),
+          }}
           onUpgrade={handleUpgrade}
           onManualOpen={() => setManualOpen(true)}
         />
@@ -2783,6 +2846,15 @@ export default function Food() {
         >
           <FoodTimeline
             meals={visibleTodaysMeals}
+            sessions={dayTrainingSessions}
+            distanceUnit={distanceUnit}
+            onOpenSession={(session) =>
+              navigate(
+                session.kind === "run"
+                  ? `/run/${session.id}`
+                  : `/workout/${session.id}`
+              )
+            }
             openRowId={openRowId}
             setOpenRowId={setOpenRowId}
             onDelete={handleDeleteMeal}
@@ -2999,6 +3071,21 @@ export default function Food() {
                 setCustomFoodSheet({ mode: "edit", food });
               }
             }}
+            uid={uid}
+            onOpenGroceryList={() => {
+              setMyFoodsOpen(false);
+              setGroceryOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+      {groceryOpen && (
+        <Suspense fallback={null}>
+          <GroceryListSheet
+            open
+            uid={uid}
+            onClose={() => setGroceryOpen(false)}
+            favourites={visibleFavourites}
           />
         </Suspense>
       )}
