@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
@@ -5,7 +6,8 @@ import { emptyWorkoutDraftSession } from "@/features/program/emptyWorkout";
 import { draftRoutineId } from "@/features/program/routineSession";
 import { RESUME_PARAM } from "@/lib/resumeParam";
 import { haptic } from "@/lib/haptic";
-import { formatDuration } from "@/utils/formatters";
+import { cn } from "@/lib/utils";
+import { formatClock, formatDuration } from "@/utils/formatters";
 
 function isHiddenPath(pathname: string): boolean {
   return (
@@ -23,6 +25,11 @@ function isHiddenPath(pathname: string): boolean {
  * lift or run is in flight and the athlete switches to another tab (Food,
  * Progress, Social, Settings). Home and Train already render their full
  * in-progress strips, so the bar stays quiet on those routes.
+ *
+ * When a run is actively running (not paused or waiting for finish review),
+ * the elapsed timer ticks live every second from `accumulatedSeconds` +
+ * `lastWriteAt`, and a 2px sport-coded progress hairline tracks sets done
+ * (lifts) or target duration (timed runs).
  */
 export default function ActiveSessionMiniBar({
   uid,
@@ -32,23 +39,62 @@ export default function ActiveSessionMiniBar({
   pathname: string;
 }) {
   const inFlight = useSessionsInFlight(uid);
+  const hidden = !uid || isHiddenPath(pathname);
+  const activeRun = !hidden ? inFlight.run : null;
+  const runIsTicking = Boolean(
+    activeRun &&
+      activeRun.phase === "active" &&
+      activeRun.isRunning &&
+      typeof activeRun.lastWriteAt === "number" &&
+      Number.isFinite(activeRun.lastWriteAt)
+  );
 
-  if (!uid || isHiddenPath(pathname)) return null;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!runIsTicking) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [runIsTicking]);
+
+  if (hidden) return null;
 
   let target: {
     sport: "run" | "lift";
     label: string;
     detail: string;
     to: string;
+    live: boolean;
+    progress: number | null;
   } | null = null;
 
-  if (inFlight.run) {
-    const reviewPending = inFlight.run.phase === "finished";
+  if (activeRun) {
+    const reviewPending = activeRun.phase === "finished";
+    const liveSeconds = runIsTicking
+      ? activeRun.accumulatedSeconds +
+        Math.max(0, Math.floor((nowMs - activeRun.lastWriteAt) / 1000))
+      : activeRun.accumulatedSeconds;
+    const targetTimeSeconds =
+      activeRun.config?.target?.type === "time" &&
+      typeof activeRun.config.target.value === "number" &&
+      activeRun.config.target.value > 0
+        ? activeRun.config.target.value
+        : null;
     target = {
       sport: "run",
-      label: reviewPending ? "Finish saving run" : "Run in progress",
-      detail: formatDuration(inFlight.run.accumulatedSeconds),
+      label: reviewPending
+        ? "Finish saving run"
+        : activeRun.phase === "paused"
+          ? "Run paused"
+          : "Run in progress",
+      detail: runIsTicking
+        ? formatClock(liveSeconds)
+        : formatDuration(activeRun.accumulatedSeconds),
       to: reviewPending ? "/run-summary" : `/run?${RESUME_PARAM}=1`,
+      live: runIsTicking,
+      progress:
+        targetTimeSeconds !== null
+          ? Math.min(1, Math.max(0, liveSeconds / targetTimeSeconds))
+          : null,
     };
   } else {
     const activeDraft = [...inFlight.drafts]
@@ -56,17 +102,24 @@ export default function ActiveSessionMiniBar({
       .sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))[0];
 
     if (activeDraft) {
-      const setsDone = (activeDraft.setLogs ?? []).reduce(
-        (sum, exSets) =>
-          sum +
-          exSets.filter((s) => s.completed && s.type !== "warmup").length,
-        0
-      );
+      let setsDone = 0;
+      let totalWorkingSets = 0;
+      for (const exSets of activeDraft.setLogs ?? []) {
+        for (const s of exSets) {
+          if (s.type === "warmup") continue;
+          totalWorkingSets += 1;
+          if (s.completed) setsDone += 1;
+        }
+      }
       const elapsed = formatDuration(activeDraft.elapsedSeconds);
       const detail =
         setsDone > 0
           ? `${setsDone} ${setsDone === 1 ? "set" : "sets"} · ${elapsed}`
           : elapsed;
+      const progress =
+        totalWorkingSets > 0
+          ? Math.min(1, Math.max(0, setsDone / totalWorkingSets))
+          : null;
       const emptySessionId = emptyWorkoutDraftSession(activeDraft);
       const routineId = draftRoutineId(activeDraft);
 
@@ -76,6 +129,8 @@ export default function ActiveSessionMiniBar({
           label: activeDraft.prescription?.dayName || "Workout in progress",
           detail,
           to: `/empty-workout?session=${encodeURIComponent(emptySessionId)}&${RESUME_PARAM}=1`,
+          live: false,
+          progress,
         };
       } else if (routineId) {
         const routine = inFlight.routines.get(routineId);
@@ -85,6 +140,8 @@ export default function ActiveSessionMiniBar({
             label: routine.name,
             detail,
             to: `/routine/${encodeURIComponent(routineId)}?${RESUME_PARAM}=1`,
+            live: false,
+            progress,
           };
         }
       } else if (
@@ -96,6 +153,8 @@ export default function ActiveSessionMiniBar({
           label: activeDraft.prescription?.dayName || "Workout in progress",
           detail,
           to: `/program?day=${activeDraft.dayIndex}&${RESUME_PARAM}=1`,
+          live: false,
+          progress,
         };
       }
     }
@@ -114,20 +173,23 @@ export default function ActiveSessionMiniBar({
         <Link
           to={target.to}
           onClick={() => haptic("light")}
-          className="pointer-events-auto flex min-h-[44px] items-center gap-2.5 rounded-xl bg-card px-3.5 py-2 surface-flat active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pointer-events-auto relative overflow-hidden flex min-h-[44px] items-center gap-2.5 rounded-xl bg-card px-3.5 py-2 surface-flat active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
             aria-hidden="true"
-            className={
-              target.sport === "run"
-                ? "size-2.5 shrink-0 rounded-full bg-running"
-                : "size-2.5 shrink-0 rounded-full bg-lifting"
-            }
+            className={cn(
+              "size-2.5 shrink-0 rounded-full",
+              target.sport === "run" ? "bg-running" : "bg-lifting",
+              target.live && "motion-safe:animate-pulse"
+            )}
           />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
             {target.label}
           </span>
-          <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
+          <span
+            data-testid="mini-bar-detail"
+            className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground"
+          >
             {target.detail}
           </span>
           <span className="shrink-0 text-xs font-semibold text-foreground">
@@ -137,6 +199,21 @@ export default function ActiveSessionMiniBar({
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
+          {target.progress !== null && target.progress > 0 && (
+            <span
+              aria-hidden="true"
+              data-testid="mini-bar-progress"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-muted/60"
+            >
+              <span
+                className={cn(
+                  "block h-full motion-safe:transition-[width] motion-safe:duration-300",
+                  target.sport === "run" ? "bg-running" : "bg-lifting"
+                )}
+                style={{ width: `${Math.round(target.progress * 100)}%` }}
+              />
+            </span>
+          )}
         </Link>
       </div>
     </div>
