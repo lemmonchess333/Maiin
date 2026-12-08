@@ -15,7 +15,7 @@ import type { SessionVariant } from "./expressSession";
 import { nextPlanLiftIndex } from "@/lib/layOutWeek";
 import { localDateString } from "@/lib/dateHelpers";
 import { openLiftSession } from "./openLiftSession";
-import type { ProgramExercise, ProgramState } from "./programTypes";
+import type { ProgramExercise, ProgramState, WorkoutDay } from "./programTypes";
 import {
   sessionDayContext,
   usualLiftBudget,
@@ -25,6 +25,12 @@ import {
   useEasierTodayRecommendation,
   useHardRunBefore,
 } from "./useEasierTodayRecommendation";
+
+export interface SessionGymOverride {
+  dayIndex: number;
+  profileId: string;
+  day: WorkoutDay;
+}
 
 /**
  * Starting a lift session, for Train and for a lift's own page (TrainWk1
@@ -46,6 +52,8 @@ export interface LiftSession {
   sessionOpen: boolean;
   sessionVariant: SessionVariant;
   sessionBudgetMinutes: number;
+  /** Non-destructive adapted day for a one-off gym/travel kit override. */
+  sessionGymOverride?: SessionGymOverride | null;
   /** Opened from Resume: the workout carries on without asking again. */
   resumeOnOpen: boolean;
   /** The day the time chooser is open for, or null. */
@@ -70,6 +78,12 @@ export interface LiftSession {
   start: (dayIndex: number) => void;
   /** "Go easier today": one set less per lift, lighter loads. */
   startEasier: (dayIndex: number) => void;
+  /** Start today's session adapted for a different gym/travel profile. */
+  startWithGymProfile?: (
+    dayIndex: number,
+    adaptedDay: WorkoutDay,
+    profileId: string
+  ) => void;
   resume: (lift: ResumableLift) => void;
   /** "Short on time?": the chooser for `dayIndex`. */
   openChooser: (dayIndex: number) => void;
@@ -130,6 +144,8 @@ export function useLiftSession({
   );
   const [sessionBudgetMinutes, setSessionBudgetMinutes] = useState<number>(60);
   const [sessionVariant, setSessionVariant] = useState<SessionVariant>("full");
+  const [sessionGymOverride, setSessionGymOverride] =
+    useState<SessionGymOverride | null>(null);
   // Opened from Resume: the workout carries on without asking again.
   const [resumeOnOpen, setResumeOnOpen] = useState(false);
 
@@ -142,6 +158,7 @@ export function useLiftSession({
   const closeSession = useCallback(() => {
     setSessionDayIndex(null);
     setSessionVariant("full");
+    setSessionGymOverride(null);
     setResumeOnOpen(false);
     // What was kept (or finished) is read again for the day card's strip.
     refreshInFlight();
@@ -168,6 +185,7 @@ export function useLiftSession({
   // one built before that still trims to their usual time at Start.
   const start = useCallback(
     (day: number) => {
+      setSessionGymOverride(null);
       setSessionBudgetMinutes(usualBudget ?? 60);
       setSessionVariant(usualBudget === null ? "full" : "time_budget");
       setSessionDayIndex(day);
@@ -175,15 +193,26 @@ export function useLiftSession({
     [usualBudget]
   );
   const startEasier = useCallback((day: number) => {
+    setSessionGymOverride(null);
     setSessionVariant("easier_today");
     setSessionDayIndex(day);
   }, []);
+  const startWithGymProfile = useCallback(
+    (dayIndex: number, adaptedDay: WorkoutDay, profileId: string) => {
+      setExpressChooserDay(null);
+      setSessionGymOverride({ dayIndex, profileId, day: adaptedDay });
+      setSessionVariant("full");
+      setSessionDayIndex(dayIndex);
+    },
+    []
+  );
 
   /* Resume, from the In progress strip, opens the workout as it was
      started (its variant) and carries on without asking "Resume workout?"
      again. */
   const openResumedLift = useCallback(
     (lift: ResumableLift) => {
+      setSessionGymOverride(null);
       setSessionBudgetMinutes(usualLiftBudget(programState, liftBudget) ?? 60);
       setSessionVariant(lift.variant);
       setResumeOnOpen(true);
@@ -197,6 +226,7 @@ export function useLiftSession({
       const idx = expressChooserDay;
       setExpressChooserDay(null);
       if (idx === null) return;
+      setSessionGymOverride(null);
       setSessionBudgetMinutes(usualBudget ?? 60);
       setSessionVariant(variant);
       setSessionDayIndex(idx);
@@ -205,6 +235,7 @@ export function useLiftSession({
   );
   const swapToDay = useCallback((index: number) => {
     setExpressChooserDay(null);
+    setSessionGymOverride(null);
     setSessionVariant("full");
     setSessionDayIndex(index);
   }, []);
@@ -254,6 +285,7 @@ export function useLiftSession({
     if (!day || day.completed || day.skipped) return;
     /* eslint-disable react-hooks/set-state-in-effect -- a one-shot reaction
        to the deep link, consumed above so it cannot repeat */
+    setSessionGymOverride(null);
     if (easierRequested) {
       // Train's own Easier today, as its row starts it.
       setSessionVariant("easier_today");
@@ -329,6 +361,7 @@ export function useLiftSession({
     sessionOpen,
     sessionVariant,
     sessionBudgetMinutes,
+    sessionGymOverride,
     resumeOnOpen,
     expressChooserDay,
     easierRecommendation,
@@ -341,6 +374,7 @@ export function useLiftSession({
     inFlight,
     start,
     startEasier,
+    startWithGymProfile,
     resume: openResumedLift,
     openChooser: setExpressChooserDay,
     closeChooser: () => setExpressChooserDay(null),

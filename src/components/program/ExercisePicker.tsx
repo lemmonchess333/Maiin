@@ -17,14 +17,21 @@ import { EXERCISE_CATEGORIES, getExercisesByCategory } from "@/lib/exercises";
 import type { Exercise } from "@/lib/exercises";
 import { cn } from "@/lib/utils";
 import { THEME } from "@/lib/theme";
-import { Search, X, Plus, Check, ArrowLeftRight } from "lucide-react";
+import { Search, X, Plus, Check, ArrowLeftRight, Pencil } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { haptic } from "@/lib/haptic";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
+import { useUidForStorageKey } from "@/lib/auth";
+import {
+  isCustomExerciseId,
+  useCustomExercises,
+  type CustomExercise,
+} from "@/lib/customExercises";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
+import IconButton from "@/components/ui/IconButton";
 import { toast } from "@/lib/toast";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 
@@ -40,6 +47,9 @@ const EQUIPMENT_FILTERS = [
 type EquipmentFilterLabel = (typeof EQUIPMENT_FILTERS)[number]["label"];
 const ExerciseFormContent = lazyRetry(
   () => import("@/components/ExerciseFormContent")
+);
+const CreateExerciseSheet = lazyRetry(
+  () => import("@/components/program/CreateExerciseSheet")
 );
 
 function initialCategoryFor(exerciseId?: string): string {
@@ -110,6 +120,18 @@ export default function ExercisePicker({
    * exercise. A new exercise's detail action commits it and any selections
    * already made in the list. */
   const [detail, setDetail] = useState<Exercise | null>(null);
+  const storageUid = useUidForStorageKey();
+  const {
+    exercises: customExercises,
+    create: createCustom,
+    update: updateCustom,
+    remove: removeCustom,
+  } = useCustomExercises(storageUid);
+  const [creatorState, setCreatorState] = useState<{
+    open: boolean;
+    initialName?: string;
+    editing?: CustomExercise | null;
+  }>({ open: false });
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const progressPromptRef = useRef<HTMLParagraphElement>(null);
@@ -129,6 +151,7 @@ export default function ExercisePicker({
       setShowDiscardConfirm(false);
       setPendingProgressName(null);
       setDetail(null);
+      setCreatorState({ open: false });
       setSearchQuery("");
       setSelectedCategory(initialCategoryFor(currentExerciseId));
       setSelectedEquipment("Any kit");
@@ -152,12 +175,15 @@ export default function ExercisePicker({
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
 
   const filteredExercises = useMemo(() => {
-    const getAll = () =>
-      EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat));
-    const inCategory =
+    const catalogueInCategory =
       selectedCategory === "All"
-        ? getAll()
+        ? EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat))
         : getExercisesByCategory(selectedCategory);
+    const customInCategory =
+      selectedCategory === "All"
+        ? customExercises
+        : customExercises.filter((e) => e.category === selectedCategory);
+    const inCategory: Exercise[] = [...customInCategory, ...catalogueInCategory];
     const equipmentMatch =
       EQUIPMENT_FILTERS.find((item) => item.label === selectedEquipment)
         ?.match ?? null;
@@ -168,11 +194,19 @@ export default function ExercisePicker({
     return inEquipment.filter((e) =>
       e.name.toLowerCase().includes(normalizedSearchQuery)
     );
-  }, [normalizedSearchQuery, selectedCategory, selectedEquipment]);
+  }, [
+    customExercises,
+    normalizedSearchQuery,
+    selectedCategory,
+    selectedEquipment,
+  ]);
 
   const allExercises = useMemo(() => {
-    return EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat));
-  }, []);
+    return [
+      ...customExercises,
+      ...EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat)),
+    ];
+  }, [customExercises]);
 
   /* Recently used — the modern-picker feature (Hevy/Strong): the six
      most recent distinct exercises from logged workouts lead the list
@@ -393,7 +427,18 @@ export default function ExercisePicker({
               <p className="text-body font-semibold text-foreground">
                 {headerTitle}
               </p>
-              <div className="size-11 shrink-0" aria-hidden="true" />
+              <IconButton
+                variant="secondary"
+                aria-label="Create custom exercise"
+                icon={<Plus className="size-5" />}
+                onClick={() => {
+                  haptic("light");
+                  setCreatorState({
+                    open: true,
+                    initialName: searchQuery.trim(),
+                  });
+                }}
+              />
             </div>
 
             {/* Discard confirmation */}
@@ -582,13 +627,31 @@ export default function ExercisePicker({
                 ))}
               </div>
               {filteredExercises.length === 0 && (
-                <EmptyState
-                  compact
-                  drawIn={false}
-                  icon={Search}
-                  headline="No exercises found"
-                  sub="Try a different search term or browse by muscle group"
-                />
+                <div className="space-y-3">
+                  <EmptyState
+                    compact
+                    drawIn={false}
+                    icon={Search}
+                    headline="No exercises found"
+                    sub="Try a different search term or create it as a custom exercise"
+                  />
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    onClick={() => {
+                      haptic("light");
+                      setCreatorState({
+                        open: true,
+                        initialName: searchQuery.trim(),
+                      });
+                    }}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    {searchQuery.trim()
+                      ? `Create “${searchQuery.trim()}”`
+                      : "Create custom exercise"}
+                  </Button>
+                </div>
               )}
             </div>
 
@@ -725,6 +788,25 @@ export default function ExercisePicker({
                                 ? `Add ${newlySelectedCount + (selectedIds.has(detail.id) ? 0 : 1)} exercises to workout`
                                 : "Add to workout"}
                       </Button>
+                      {isCustomExerciseId(detail.id) && (
+                        <Button
+                          variant="ghost"
+                          fullWidth
+                          className="mt-2"
+                          disabled={saving}
+                          onClick={() => {
+                            const match = customExercises.find(
+                              (c) => c.id === detail.id
+                            );
+                            if (!match) return;
+                            setDetail(null);
+                            setCreatorState({ open: true, editing: match });
+                          }}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                          Edit custom exercise
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         fullWidth
@@ -741,6 +823,53 @@ export default function ExercisePicker({
               </>
             )}
           </BottomSheet>
+
+          {creatorState.open && (
+            <Suspense fallback={null}>
+              <CreateExerciseSheet
+                key={creatorState.editing?.id ?? creatorState.initialName ?? "new"}
+                open
+                onClose={() => setCreatorState({ open: false })}
+                initial={creatorState.editing ?? null}
+                initialName={creatorState.initialName}
+                defaultCategory={
+                  selectedCategory === "All" ? undefined : selectedCategory
+                }
+                onSave={(input) => {
+                  if (creatorState.editing) {
+                    return updateCustom(creatorState.editing.id, input);
+                  }
+                  const created = createCustom(input);
+                  if (created) {
+                    setSearchQuery("");
+                    if (pickAction) {
+                      commitPick(created);
+                    } else {
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        next.add(created.id);
+                        return next;
+                      });
+                    }
+                  }
+                  return created;
+                }}
+                onDelete={
+                  creatorState.editing
+                    ? (id) => {
+                        removeCustom(id);
+                        setSelectedIds((prev) => {
+                          if (!prev.has(id)) return prev;
+                          const next = new Set(prev);
+                          next.delete(id);
+                          return next;
+                        });
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          )}
         </>
       )}
     </AnimatePresence>,

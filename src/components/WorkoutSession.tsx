@@ -52,8 +52,15 @@ import {
   Plus,
   MoreHorizontal,
   ChevronDown,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
+import { useCustomExercises } from "@/lib/customExercises";
+import {
+  readAllPinnedCues,
+  writePinnedCue,
+} from "@/lib/exercisePinnedNotes";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
 import { addedLiftWeightFromSets } from "@/features/program/carriedLoads";
 import { accountStartMs, startDayKey } from "@/lib/startDay";
@@ -485,6 +492,7 @@ export default function WorkoutSession({
   completionExtras,
 }: Props) {
   const { user, profile } = useAuth();
+  useCustomExercises(user?.uid);
   // Loads are stored in kg; the lifter reads and types them in this unit.
   const liftUnit = useLiftUnit();
   const [initialDay] = useState(incomingDay);
@@ -1452,6 +1460,23 @@ export default function WorkoutSession({
     (exerciseId: string, seconds: number | null) => {
       const next = writeExerciseRestOverride(user?.uid, exerciseId, seconds);
       setRestOverridesByUid((prev) => ({ ...prev, [restOverrideUid]: next }));
+    },
+    [user?.uid, restOverrideUid]
+  );
+
+  // Permanent per-exercise setup cues (seat height, pin number, grip width),
+  // separated from one-off session notes so machine settings stay pinned.
+  const [pinnedCuesByUid, setPinnedCuesByUid] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const pinnedCues = useMemo(
+    () => pinnedCuesByUid[restOverrideUid] ?? readAllPinnedCues(user?.uid),
+    [pinnedCuesByUid, restOverrideUid, user?.uid]
+  );
+  const savePinnedCue = useCallback(
+    (exerciseId: string, cue: string) => {
+      const next = writePinnedCue(user?.uid, exerciseId, cue);
+      setPinnedCuesByUid((prev) => ({ ...prev, [restOverrideUid]: next }));
     },
     [user?.uid, restOverrideUid]
   );
@@ -3585,21 +3610,64 @@ export default function WorkoutSession({
               </div>
             )}
 
-            <input
-              ref={notesInputRef}
-              type="text"
-              placeholder="Add a note for next time"
-              aria-label="Exercise notes"
-              value={exerciseNotes[currentExIndex] || ""}
-              onChange={(e) => {
-                hasEnteredValues.current = true;
-                setExerciseNotes((prev) => ({
-                  ...prev,
-                  [currentExIndex]: e.target.value,
-                }));
-              }}
-              className="ds-input min-h-11 w-full text-sm"
-            />
+            {currentExercise && pinnedCues[currentExercise.exerciseId] && (
+              <div className="flex items-center gap-2 rounded-xl bg-muted/60 pl-3 pr-1 py-1 text-xs text-foreground">
+                <Pin
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 flex-1 break-words py-2">
+                  {pinnedCues[currentExercise.exerciseId]}
+                </p>
+                <IconButton
+                  variant="ghost"
+                  aria-label="Unpin setup cue"
+                  icon={<PinOff className="size-3.5" aria-hidden="true" />}
+                  onClick={() => {
+                    haptic("light");
+                    savePinnedCue(currentExercise.exerciseId, "");
+                    toast.success("Setup cue removed", {
+                      id: "pinned-cue-removed",
+                    });
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <input
+                ref={notesInputRef}
+                type="text"
+                placeholder="Add a note for next time"
+                aria-label="Exercise notes"
+                value={exerciseNotes[currentExIndex] || ""}
+                onChange={(e) => {
+                  hasEnteredValues.current = true;
+                  setExerciseNotes((prev) => ({
+                    ...prev,
+                    [currentExIndex]: e.target.value,
+                  }));
+                }}
+                className="ds-input min-h-11 min-w-0 flex-1 text-sm"
+              />
+              {currentExercise && exerciseNotes[currentExIndex]?.trim() && (
+                <IconButton
+                  variant="ghost"
+                  aria-label="Pin note as permanent setup cue"
+                  title="Pin as permanent setup cue"
+                  icon={<Pin className="size-4" aria-hidden="true" />}
+                  onClick={() => {
+                    const text = (exerciseNotes[currentExIndex] || "").trim();
+                    if (!text) return;
+                    haptic("light");
+                    savePinnedCue(currentExercise.exerciseId, text);
+                    toast.success("Setup cue pinned for future sessions", {
+                      id: "pinned-cue-saved",
+                    });
+                  }}
+                />
+              )}
+            </div>
 
             {/* A set's type, as Hevy and MacroFactor ask it: tap the set's
               badge and pick. Each type says what it does here, because the
