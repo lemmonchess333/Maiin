@@ -42,11 +42,27 @@ const h = vi.hoisted(() => ({
   unclaimedByDate: new Map(),
   /* Every saved run, as the claim hook reads them. */
   runs: [] as Array<Record<string, unknown>>,
+  refreshProfile: vi.fn(async () => undefined),
+  refreshWorkouts: vi.fn(),
+  refreshMeals: vi.fn(),
+  retryWater: vi.fn(),
+  refreshClaimMap: vi.fn(),
+  refreshHomeData: vi.fn(),
+  refreshSteps: vi.fn(async () => undefined),
 }));
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock("framer-motion", () => {
+  const makeMotionValue = (initial: any) => {
+    let current = initial;
+    return {
+      get: () => current,
+      set: (next: any) => {
+        current = next;
+      },
+    };
+  };
   const strip = (props: any) => {
     const {
       initial: _i,
@@ -58,16 +74,32 @@ vi.mock("framer-motion", () => {
       whileHover: _wh,
       layout: _l,
       custom: _c,
+      style,
       ...rest
     } = props;
-    return rest;
+    if (!style) return rest;
+    const cleanStyle = Object.fromEntries(
+      Object.entries(style).flatMap(([k, v]) => {
+        if (k === "x" || k === "y" || k === "rotate") return [];
+        const val =
+          v && typeof v === "object" && "get" in (v as any)
+            ? (v as any).get()
+            : v;
+        return [[k, val]];
+      })
+    );
+    return { ...rest, style: cleanStyle };
   };
+  const tags = new Map<string, (props: any) => any>();
   const motionProxy = new Proxy(
     {},
     {
-      get: (_t: any, tag: string) => (props: any) => {
-        const Tag = tag as any;
-        return <Tag {...strip(props)} />;
+      get: (_t: any, tag: string) => {
+        if (!tags.has(tag)) {
+          const Tag = tag as any;
+          tags.set(tag, (props: any) => <Tag {...strip(props)} />);
+        }
+        return tags.get(tag);
       },
     }
   );
@@ -79,6 +111,13 @@ vi.mock("framer-motion", () => {
     domMax: {},
     AnimatePresence: ({ children }: any) => children,
     useReducedMotion: () => true,
+    useMotionValue: (v: any) => makeMotionValue(v),
+    useTransform: (mv: any, fn: (v: any) => any) =>
+      makeMotionValue(fn(typeof mv?.get === "function" ? mv.get() : mv)),
+    animate: (mv: any, to: any) => {
+      mv?.set?.(to);
+      return { stop: () => {} };
+    },
   };
 });
 
@@ -87,6 +126,7 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "u1", displayName: "Test" },
     profile: h.profile,
     updateProfile: vi.fn(),
+    refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
 }));
@@ -99,6 +139,7 @@ vi.mock("@/hooks/useWorkouts", () => ({
     workouts: h.workouts,
     getWorkoutsForDate: (date: string) =>
       h.workouts.filter((w) => w.date === date),
+    refresh: h.refreshWorkouts,
   }),
 }));
 vi.mock("@/hooks/useMeals", () => {
@@ -121,6 +162,7 @@ vi.mock("@/hooks/useMeals", () => {
       meals: h.meals,
       loading: h.mealsLoading,
       error: h.mealsError,
+      refresh: h.refreshMeals,
       getDailyTotals,
     }),
   };
@@ -136,10 +178,11 @@ vi.mock("@/hooks/useHomeData", () => ({
     weightAnnouncement: "",
     postWorkoutNudge: null,
     loading: false,
+    refresh: h.refreshHomeData,
   }),
 }));
 vi.mock("@/hooks/useLifetimeRunStats", () => ({
-  useLifetimeRunStats: () => ({ runCount: 0, loading: false }),
+  useLifetimeRunStats: () => ({ runCount: 0, loading: false, refresh: vi.fn() }),
 }));
 vi.mock("@/features/program/useHomeProgram", () => ({
   useHomeProgram: () => ({
@@ -165,6 +208,7 @@ vi.mock("@/hooks/useClaimMapForProgram", () => ({
     runs: h.runs,
     today: "",
     loading: false,
+    refresh: h.refreshClaimMap,
   }),
 }));
 vi.mock("@/features/streaks/useStreaks", () => ({
@@ -188,7 +232,7 @@ vi.mock("@/hooks/useWaterLog", () => ({
     removeDrink: vi.fn(),
     servingMl: 250,
     syncStatus: "idle",
-    retry: vi.fn(),
+    retry: h.retryWater,
   }),
 }));
 vi.mock("@/hooks/useEffectiveTargets", () => ({
@@ -211,7 +255,7 @@ vi.mock("@/hooks/useSteps", () => ({
     status: "unavailable",
     steps: null,
     connect: vi.fn(),
-    refresh: vi.fn(),
+    refresh: h.refreshSteps,
     primingShown: true,
     dismissPriming: vi.fn(),
   }),
@@ -765,5 +809,42 @@ describe("Home — the streak flame (Mob1 call 4)", () => {
     expect(
       within(sheet).getByRole("link", { name: "See your badges" })
     ).toHaveAttribute("href", "/user/u1?badges=all");
+  });
+});
+
+describe("Home — pull to refresh", () => {
+  it("pulls down to refresh workouts, meals, water, claim map, home data, profile, and steps", () => {
+    pinClock(WEDNESDAY);
+    h.refreshProfile.mockClear();
+    h.refreshWorkouts.mockClear();
+    h.refreshMeals.mockClear();
+    h.retryWater.mockClear();
+    h.refreshClaimMap.mockClear();
+    h.refreshHomeData.mockClear();
+    h.refreshSteps.mockClear();
+    Object.defineProperty(window, "scrollY", {
+      value: 0,
+      writable: true,
+      configurable: true,
+    });
+
+    const { container } = renderHome();
+    const indicator = container.querySelector("[data-pull-indicator]");
+    expect(indicator).not.toBeNull();
+    const shell = indicator!.parentElement!;
+
+    fireEvent.touchStart(shell, { touches: [{ clientX: 180, clientY: 100 }] });
+    fireEvent.touchMove(shell, { touches: [{ clientX: 180, clientY: 280 }] });
+    fireEvent.touchEnd(shell, {
+      changedTouches: [{ clientX: 180, clientY: 280 }],
+    });
+
+    expect(h.refreshWorkouts).toHaveBeenCalledTimes(1);
+    expect(h.refreshMeals).toHaveBeenCalledTimes(1);
+    expect(h.retryWater).toHaveBeenCalledTimes(1);
+    expect(h.refreshClaimMap).toHaveBeenCalledTimes(1);
+    expect(h.refreshHomeData).toHaveBeenCalledTimes(1);
+    expect(h.refreshProfile).toHaveBeenCalledTimes(1);
+    expect(h.refreshSteps).toHaveBeenCalledTimes(1);
   });
 });

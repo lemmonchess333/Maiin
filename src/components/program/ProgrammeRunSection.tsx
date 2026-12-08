@@ -80,6 +80,7 @@ import {
   useCallback,
   useEffect,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -275,6 +276,9 @@ interface ProgrammeRunSectionProps {
    *  ease-week nudge waits, one advice notice at a time, since a lighter
    *  week shortens the runs too. */
   lighterWeekNotice?: ReactNode;
+  /** Pull-to-refresh hook from Program.tsx: when the Run tab is mounted,
+   *  registers a read-only refresh of the 30-day run stats and claim map. */
+  refreshRef?: RefObject<(() => void) | null>;
 }
 
 /** Two actions in a wrapping row: side by side while both labels fit on
@@ -298,6 +302,7 @@ export default function ProgrammeRunSection({
   recentLayoff,
   recentRuns,
   lighterWeekNotice = null,
+  refreshRef,
 }: ProgrammeRunSectionProps) {
   const navigate = useNavigate();
   const todayKeyDerivation = useLocalDateKey();
@@ -351,6 +356,7 @@ export default function ProgrammeRunSection({
     loading: runsLoading,
     failed: runsFailed,
     evidenceReady: runsEvidenceReady,
+    refresh: refreshRuns,
   } = useRunningStats(30);
   // PR-J Q3 chunk B3b — single source of truth for derived
   // completion. Subscribes to users/{uid}/runs + reads
@@ -359,7 +365,19 @@ export default function ProgrammeRunSection({
   // from the plan Train already holds: the old wrapper called
   // useProgram() again, which started a second engine, empty, beside
   // Train's. The extras a day's run did not claim are its page's.
-  const { claimMap } = useClaimMapForProgram(programState);
+  const { claimMap, refresh: refreshClaimMap } =
+    useClaimMapForProgram(programState);
+
+  useEffect(() => {
+    if (!refreshRef) return;
+    refreshRef.current = () => {
+      refreshRuns?.();
+      refreshClaimMap?.();
+    };
+    return () => {
+      refreshRef.current = null;
+    };
+  }, [refreshRef, refreshRuns, refreshClaimMap]);
 
   // Run8 PR1a — mode pills + race-goal form removed from this
   // surface. Mode + race goal now live on `/settings/run-plan`
