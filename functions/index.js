@@ -2110,7 +2110,11 @@ exports.createCheckoutSession = functions
   // STRIPE_SECRET_KEY: creates the Stripe Checkout session.
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [STRIPE_SECRET_KEY] })
   .https.onRequest((req, res) => {
-    corsForPayments(req, res, async () => {
+    corsForPayments(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).json({ error: "Origin not allowed." });
+        return;
+      }
       try {
         if (req.method !== "POST") {
           res.status(405).json({ error: "Method not allowed" });
@@ -7950,6 +7954,10 @@ exports.screenPhoto = functions
         "Sign-in required."
       );
     }
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      admin.firestore(),
+      context.auth.uid
+    );
     const path = data && typeof data === "object" ? data.path : undefined;
     if (photoScreen.screenedOwner(path) !== context.auth.uid) {
       throw new functions.https.HttpsError(

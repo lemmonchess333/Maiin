@@ -27,9 +27,11 @@
 const {
   DAY_MS,
   PASSWORD_RESET_LIMITS,
+  PASSWORD_RESET_IP_LIMITS,
   firstEmailLimitHit,
   isEmailRateLimited,
   passwordResetKey,
+  passwordResetIpKey,
 } = require("./emailRateLimit");
 const {
   readResetEmail,
@@ -66,6 +68,7 @@ function withoutAddresses(message) {
 /**
  * @param {object} args
  * @param {unknown} args.data - what the caller sent
+ * @param {string} [args.callerIp] - caller IP from context.rawRequest.ip
  * @param {FirebaseFirestore.Firestore} args.firestore - for the rate limit
  * @param {(email: string) => Promise<string>} args.generateLink
  * @param {(msg: object) => Promise<void>} args.sendEmail
@@ -75,6 +78,7 @@ function withoutAddresses(message) {
  */
 async function requestPasswordReset({
   data,
+  callerIp,
   firestore,
   generateLink,
   sendEmail,
@@ -90,6 +94,22 @@ async function requestPasswordReset({
         message: "A valid email is required.",
       },
     };
+  }
+  // Per-IP throttle first so one caller cannot spray arbitrary addresses to
+  // amplify Auth/Firestore cost or probe registered accounts.
+  const ipKey = passwordResetIpKey(callerIp);
+  if (ipKey) {
+    const ipHit = await firstEmailLimitHit({
+      firestore,
+      key: ipKey,
+      limits: PASSWORD_RESET_IP_LIMITS,
+      limiter,
+    });
+    if (ipHit) {
+      return {
+        refused: { code: "resource-exhausted", message: ipHit.message },
+      };
+    }
   }
   // Keyed on a hash of the address (no auth uid — logged out): a few
   // minutes' burst and a day's total per address, for any address, with

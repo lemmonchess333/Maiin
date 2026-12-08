@@ -120,13 +120,31 @@ describe("firstEmailLimitHit", () => {
 });
 
 describe("the account-email windows", () => {
-  it("limit a reset address to 5 in 5 minutes and 3 a day", () => {
+  it("limit a reset address to 2 in 5 minutes and 3 a day", () => {
     expect(
       PASSWORD_RESET_LIMITS.map((l) => [l.action, l.maxCalls, l.windowMs])
     ).toEqual([
-      ["passwordReset", 5, 300_000],
+      ["passwordReset", 2, 300_000],
       ["passwordResetDay", 3, DAY_MS],
     ]);
+  });
+
+  it("limit a caller IP to 10 in 5 minutes and 30 a day with hashed keys", () => {
+    const {
+      PASSWORD_RESET_IP_LIMITS,
+      passwordResetIpKey,
+    } = require("../lib/emailRateLimit");
+    expect(
+      PASSWORD_RESET_IP_LIMITS.map((l) => [l.action, l.maxCalls, l.windowMs])
+    ).toEqual([
+      ["passwordResetIp", 10, 300_000],
+      ["passwordResetIpDay", 30, DAY_MS],
+    ]);
+    expect(passwordResetIpKey("")).toBeNull();
+    expect(passwordResetIpKey(undefined)).toBeNull();
+    const key = passwordResetIpKey("203.0.113.42");
+    expect(key).toMatch(/^pwresetip_[0-9a-f]{32}$/);
+    expect(key).not.toContain("203.0.113.42");
   });
 
   it("limit an account's verification emails to 3 in 10 minutes and 5 a day", () => {
@@ -139,9 +157,11 @@ describe("the account-email windows", () => {
   });
 
   it("each say when to try again, in a line the client shows as written", () => {
+    const { PASSWORD_RESET_IP_LIMITS } = require("../lib/emailRateLimit");
     // accountSecurity.ts and Login.tsx pass a "Too many" message through.
     for (const limit of [
       ...PASSWORD_RESET_LIMITS,
+      ...PASSWORD_RESET_IP_LIMITS,
       ...VERIFICATION_EMAIL_LIMITS,
     ]) {
       expect(limit.message).toMatch(
