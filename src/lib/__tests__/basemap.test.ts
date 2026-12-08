@@ -100,7 +100,9 @@ describe("the basemap's origin and the CSP", () => {
 
   it("allows the AWS Open Data Terrarium elevation DEM origin for 3D flyover terrain", () => {
     expect(directives.get("connect-src")).toContain("https://s3.amazonaws.com");
-    expect(directives.get("img-src")).toContain("https://s3.amazonaws.com");
+    expect(directives.get("img-src")).toContain(
+      "https://s3.amazonaws.com/elevation-tiles-prod/"
+    );
   });
 
   it("no longer allows CARTO anywhere in the policy", () => {

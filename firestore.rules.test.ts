@@ -607,7 +607,7 @@ suite("firestore.rules — users/{uid}/public/{doc}", () => {
       .authenticatedContext(OWNER_UID, { email_verified: true })
       .firestore();
     await assertFails(
-      setDoc(doc(ownerDb, "activities", "x|https://evil.example/a|y"), {
+      setDoc(doc(ownerDb, "activities", "x|.*|y"), {
         authorId: OWNER_UID,
         authorName: "Owner",
         type: "run",
