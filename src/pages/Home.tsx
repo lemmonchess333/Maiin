@@ -50,7 +50,9 @@ import { useStreaks } from "@/features/streaks/useStreaks";
 import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
+import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import BrandMark from "@/components/ui/BrandMark";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useWaterLog } from "@/hooks/useWaterLog";
 import { toast } from "@/lib/toast";
 import { realignResultMessage } from "@/lib/realignCopy";
@@ -187,7 +189,7 @@ const RunReturnSheet = lazyRetry(
 );
 
 export default function Home() {
-  const { user, profile, updateProfile } = useAuth();
+  const { user, profile, updateProfile, refreshProfile } = useAuth();
   const homeVisitUid = user?.uid ?? null;
   const {
     hadPriorVisit: hadPriorHomeVisit,
@@ -207,6 +209,7 @@ export default function Home() {
     getWorkoutsForDate,
     loading: workoutsLoading,
     failed: workoutsFailed,
+    refresh: refreshWorkouts,
   } = useWorkouts();
 
   const effectiveTargets = useEffectiveTargets();
@@ -362,6 +365,7 @@ export default function Home() {
     unclaimedByDate,
     runs: savedRuns,
     loading: savedRunsLoading,
+    refresh: refreshClaimMap,
   } = useClaimMapForProgram(programState);
 
   // Run9's starter goal reached, by the days of the saved runs as the
@@ -486,6 +490,7 @@ export default function Home() {
     weightAnnouncement,
     postWorkoutNudge,
     loading: homeDataLoading,
+    refresh: refreshHomeData,
   } = useHomeData(
     user,
     profile,
@@ -564,6 +569,7 @@ export default function Home() {
     runCount: lifetimeRunCount,
     loading: runStatsLoading,
     failed: runStatsFailed,
+    refresh: refreshLifetimeRuns,
   } = useLifetimeRunStats({
     enabled: inActivationWindow,
     refreshOnFocus: true,
@@ -1272,10 +1278,45 @@ export default function Home() {
   );
   useHomeWidgetSnapshot(widgetInput);
 
+  const refreshFreeRuns = freeRunRead.refresh;
+  const refreshSteps = stepsData.refresh;
+  const handlePullRefresh = useCallback(async () => {
+    refreshWorkouts?.();
+    void refreshMeals?.();
+    retryWater?.();
+    refreshClaimMap?.();
+    refreshHomeData?.();
+    if (freeRunHero) refreshFreeRuns?.();
+    if (inActivationWindow) refreshLifetimeRuns?.();
+    await Promise.allSettled([refreshProfile?.(), refreshSteps?.()]);
+  }, [
+    refreshWorkouts,
+    refreshMeals,
+    retryWater,
+    refreshClaimMap,
+    refreshHomeData,
+    freeRunHero,
+    refreshFreeRuns,
+    inActivationWindow,
+    refreshLifetimeRuns,
+    refreshProfile,
+    refreshSteps,
+  ]);
+  const {
+    isRefreshing: pullRefreshing,
+    pull,
+    readyAt: pullReadyAt,
+    bindProps: pullBindProps,
+  } = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    minDisplayMs: 600,
+  });
+
   if (!profile) return <HomeSkeleton />;
 
   return (
     <PageShell
+      {...pullBindProps}
       /* The launch animation waits for this before it sets its mark down
          on the header's, so it reveals today's session and food and not
          their loading placeholders (LaunchSplash, bounded by its
@@ -1357,6 +1398,11 @@ export default function Home() {
         </>
       }
     >
+      <PullToRefreshIndicator
+        pull={pull}
+        readyAt={pullReadyAt}
+        refreshing={pullRefreshing}
+      />
       {programController}
       {/* A store trial's last two days (Sub1 pin 12): when it ends and what
           it costs after, with the store's own page to manage it. It sells
