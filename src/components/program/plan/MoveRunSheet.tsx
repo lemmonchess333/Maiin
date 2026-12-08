@@ -22,6 +22,7 @@ import type { ScheduleDay } from "@/lib/scheduleUtils";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runTemplateName } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { buildMoveRunPreview } from "@/lib/hybridTrainingPath";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -152,6 +153,10 @@ export default function MoveRunSheet({
   );
   const option = options.find((o) => o.dayIndex === target);
   const warning = option?.warning;
+  const rhythmPreview = useMemo(
+    () => buildMoveRunPreview(allRuns, weekSchedule, source, target),
+    [allRuns, weekSchedule, source, target]
+  );
   const previewContext = `${selectedId}|${target}|${option?.date}|${warning}|${JSON.stringify(weekSchedule)}`;
   const staleReview = review && reviewContext !== previewContext;
   const valid = !stale && !staleReview && !!option?.available;
@@ -326,6 +331,68 @@ export default function MoveRunSheet({
                   </label>
                 ))}
               </fieldset>
+              {/* Live 7-day projected rhythm strip so the runner sees how the
+                  moved run fits around lifts and other runs before reviewing. */}
+              <div
+                aria-hidden="true"
+                data-testid="move-run-rhythm-preview"
+                className="rounded-xl border border-border/60 bg-muted/40 p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
+                  <span className="font-semibold text-foreground">
+                    Week rhythm preview
+                  </span>
+                  <span>
+                    {option?.date
+                      ? warning
+                        ? "Check spacing"
+                        : "Clean spacing"
+                      : "Pick a day below"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {rhythmPreview.map((slot) => (
+                    <div
+                      key={slot.dayIndex}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5",
+                        slot.isTarget
+                          ? warning
+                            ? "border-warning bg-warning-bg"
+                            : "border-running bg-running/12"
+                          : "border-border/50 bg-background/60"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "text-micro font-semibold leading-none",
+                          slot.isTarget
+                            ? "text-foreground"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {slot.shortLabel}
+                      </span>
+                      <span className="flex h-2.5 items-center justify-center gap-0.5">
+                        {slot.hasLift && (
+                          <span className="size-1.5 rounded-full bg-lifting" />
+                        )}
+                        {slot.hasRun && (
+                          <span
+                            className={cn(
+                              "size-1.5 rounded-full bg-running",
+                              slot.isTarget && "ring-2 ring-running/30"
+                            )}
+                          />
+                        )}
+                        {!slot.hasLift && !slot.hasRun && (
+                          <span className="size-1 rounded-full bg-muted-foreground/30" />
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
               <fieldset className="space-y-2" disabled={saving || stale}>
                 <legend className="text-base font-bold mb-2">Move to</legend>
                 {options.map((candidate) => (
