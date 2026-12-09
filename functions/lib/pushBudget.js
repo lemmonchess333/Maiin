@@ -22,8 +22,7 @@
  * person asks for in Settings, and the reminders the phone schedules at a
  * time the person set (training days, meals, and the streak and review when
  * push does not carry them). The server cannot see those fire, and each is
- * an alarm the person set for themselves; Q62's rule still quietens one
- * that goes unanswered (`src/lib/reminderAttention.ts`).
+ * an alarm the person set for themselves, on until they turn it off.
  *
  * "Five a week" is any seven local days running, today and the six before,
  * so no seven days ever hold more than five. A calendar week would let a

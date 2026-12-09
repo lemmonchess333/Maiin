@@ -121,10 +121,8 @@ const {
 const pushTokenOwnership = require("./lib/pushTokenOwnership");
 const challengeAnnouncements = require("./lib/challengeAnnouncements");
 const { pushableBadgeIds } = require("./lib/badgeNudge");
-// App1 Q60 and Q62: one budget for every push not from a person, and a
-// reminder nobody answers goes quiet.
+// App1 Q60: one budget for every push not from a person.
 const pushBudget = require("./lib/pushBudget");
-const reminderAttention = require("./lib/reminderAttention");
 // App1 Q18: pushes from people, and props once a day.
 const socialPush = require("./lib/socialPush");
 const { wantsNotification } = require("./lib/notificationPreferences");
@@ -3631,53 +3629,6 @@ async function releaseTodaysPush(uid, claimId) {
   await pushBudget.releasePushBudget(db, uid, claimId).catch(() => {});
 }
 
-// --- App1 Q62: a reminder ignored three times running goes quiet ----------
-
-function remindersRef(uid) {
-  return db.doc(
-    `users/${uid}/settings/${reminderChoices.REMINDERS_SETTINGS_DOC}`
-  );
-}
-
-/**
- * Settles the last push of a reminder (lib/reminderAttention.js) before
- * the next goes. When it was the third ignored running, the reminder is
- * turned off with the mark Home reads, and null is returned: send nothing.
- */
-async function settleReminderBeforeSend(
-  uid,
-  kind,
-  now,
-  timezone,
-  actedDayKeys
-) {
-  const reminders = (await remindersRef(uid).get()).data() || {};
-  const settle = reminderAttention.settleReminderPush(kind, reminders, {
-    actedDayKeys,
-    sentDayKey: (ms) => localDateKeyInTz(new Date(ms), timezone),
-  });
-  if (settle.quiet) {
-    await remindersRef(uid).set(
-      reminderAttention.quietPatch(
-        kind,
-        admin.firestore.Timestamp.fromDate(now)
-      ),
-      { merge: true }
-    );
-    return null;
-  }
-  return settle;
-}
-
-/** Records how the settle came out, and the push now waiting, if one went. */
-async function recordReminderPush(uid, kind, settle, sentAt) {
-  if (!settle || (!settle.settled && !sentAt)) return;
-  await remindersRef(uid).set(
-    reminderAttention.settledPatch(kind, settle.ignored, sentAt),
-    { merge: true }
-  );
-}
-
 async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   // The sweep passes the user's document it already read; the hour is
   // checked from it before anything else is.
@@ -3777,35 +3728,15 @@ async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   const firstWeek = !eligible && shouldSendFirstWeekNudge(decisionInput, now);
   if (!eligible && !firstWeek) return false;
 
-  // Q62: the last evening reminder is settled first (answered if the app
-  // was opened after it that day, or anything was logged that day). After
-  // three ignored running it goes quiet instead. The once-ever first-week
-  // return is not a repeating reminder and is not counted.
-  let settle = null;
-  if (eligible) {
-    settle = await settleReminderBeforeSend(
-      uid,
-      "streak",
-      now,
-      timezone,
-      activeDateKeys
-    );
-    if (!settle) return false;
-  }
-
   // Q60: the day's one push. The evening reminder is first in the order,
   // so it waits for nothing; the day or the seven days may be used up.
   const claim = await claimTodaysPush(uid, "streak", now, timezone);
-  if (!claim) {
-    await recordReminderPush(uid, "streak", settle, null);
-    return false;
-  }
+  if (!claim) return false;
 
   const registrations = await leaseClaimedPushRegistrations(uid);
   const tokens = registrations.map((r) => r.token);
   if (tokens.length === 0) {
     await releaseTodaysPush(uid, claim);
-    await recordReminderPush(uid, "streak", settle, null);
     return false;
   }
 
@@ -3829,17 +3760,8 @@ async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   // Prune dead tokens (Q4 prune-on-send-error) via server-owned release.
   await pruneDeadPushTokens(uid, registrations, batch);
 
-  // A push that reached no device gives the day back. The one that went
-  // is the evening reminder now waiting to be answered (from `now`, the
-  // sweep's start, so an open straight after it counts).
-  const delivered = batch.successCount > 0;
-  if (!delivered) await releaseTodaysPush(uid, claim);
-  await recordReminderPush(
-    uid,
-    "streak",
-    settle,
-    delivered && settle ? admin.firestore.Timestamp.fromDate(now) : null
-  );
+  // A push that reached no device gives the day back.
+  if (batch.successCount === 0) await releaseTodaysPush(uid, claim);
 
   // ≤1/day idempotency marker (local day); the first-week nudge additionally
   // records its once-EVER marker.
@@ -3958,8 +3880,8 @@ async function maybeSendBadgeNudge(uid, now, profile, sharedPushConsent) {
 // way to an evening reminder still to come that day, which protects a streak
 // and cannot wait, where the review waits on Home all week. That reverses
 // #967's recap > streak, which wrote `lastStreakNudgeDateKey` to silence the
-// evening's reminder; the budget now keeps the day to one push. Ignored three
-// Mondays running, it goes quiet (App1 Q62, lib/reminderAttention.js).
+// evening's reminder; the budget now keeps the day to one push. It stays on
+// until the person turns it off (App1 Q62 reversed, 9 December 2026).
 // ≤1 recap/day via `lastRecapDateKey`. Runs inside the existing hourly sweep
 // (no second active-user pass).
 //
@@ -4034,24 +3956,14 @@ async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   if (!behind && !(await weeklyRecap.reviewWaits(db, uid, range.weekEnd)))
     return false;
 
-  // Q62: last Monday's review push, settled: answered if the app was
-  // opened after it that day, or the review was read. After three ignored
-  // running it goes quiet instead.
-  const settle = await settleReminderBeforeSend(uid, "review", now, timezone);
-  if (!settle) return false;
-
   // Q60: the day's one push, unless the evening reminder may still go.
   const claim = await claimTodaysPush(uid, "recap", now, timezone);
-  if (!claim) {
-    await recordReminderPush(uid, "review", settle, null);
-    return false;
-  }
+  if (!claim) return false;
 
   const registrations = await leaseClaimedPushRegistrations(uid);
   const tokens = registrations.map((r) => r.token);
   if (tokens.length === 0) {
     await releaseTodaysPush(uid, claim);
-    await recordReminderPush(uid, "review", settle, null);
     return false;
   }
 
@@ -4074,12 +3986,6 @@ async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   await pruneDeadPushTokens(uid, registrations, batch);
   const delivered = batch.successCount > 0;
   if (!delivered) await releaseTodaysPush(uid, claim);
-  await recordReminderPush(
-    uid,
-    "review",
-    settle,
-    delivered ? admin.firestore.Timestamp.fromDate(now) : null
-  );
 
   // Behind → ensure the deep-link target exists. Write the fell-behind flag
   // (same shape weeklyFellBehindCheck writes) if it isn't already present for
