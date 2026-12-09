@@ -20,7 +20,12 @@
   // preference — a new user, or before the signed-in profile loads —
   // boots dark, so there's no flash of light on first paint.
   var d = localStorage.getItem("tropos-dark-mode");
-  if (d !== "false") {
+  var isDark =
+    d === "system"
+      ? !window.matchMedia ||
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+      : d !== "false";
+  if (isDark) {
     document.documentElement.classList.add("dark");
   }
   // The launch overlay's first frame (#boot-splash in index.html) shows

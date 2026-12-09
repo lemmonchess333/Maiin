@@ -246,7 +246,7 @@ export default function SessionHero({
     const hasLowerRow = Boolean(line || action);
     return (
       <div
-        className="@container relative overflow-hidden rounded-2xl bg-card surface-flat"
+        className="@container relative overflow-hidden rounded-2xl bg-card surface-flat has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-primary"
         data-hero=""
       >
         {previewButton}

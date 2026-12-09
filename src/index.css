@@ -610,7 +610,16 @@
      breathing room. */
   /* The bar's size, not its footprint: the page keeps its length while the
      keyboard is up, so nothing jumps when a field takes focus. */
-  --page-bottom-pad: calc(var(--tab-bar-size) + var(--safe-bottom) + 1rem);
+  --page-bottom-pad: calc(
+    var(--tab-bar-size) + var(--mini-bar-height, 0px) + var(--safe-bottom) +
+      1rem
+  );
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --tab-bar-height: 0px;
+  }
 }
 
 :root[data-keyboard-up] {

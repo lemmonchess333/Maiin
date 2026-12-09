@@ -161,9 +161,14 @@ describe("SettingsRecentlyDeleted — actions", () => {
     deletedMealsMock = [makeMeal({ id: "m-2", foodName: "Toast" })];
     hardDeleteMock.mockRejectedValueOnce(new Error(message));
     renderWith(<SettingsRecentlyDeleted />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Permanently delete Toast" })
+    );
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "Permanently delete Toast" })
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Delete permanently",
+        })
       );
     });
     expect(feedback.error).toHaveBeenCalledWith(message);
@@ -180,9 +185,14 @@ describe("SettingsRecentlyDeleted — actions", () => {
       Object.assign(new Error("Raw SDK detail"), { code: "unavailable" })
     );
     renderWith(<SettingsRecentlyDeleted />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Permanently delete Toast" })
+    );
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "Permanently delete Toast" })
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Delete permanently",
+        })
       );
     });
     expect(feedback.error).toHaveBeenCalledWith("Couldn’t delete. Try again.");
@@ -201,6 +211,11 @@ describe("SettingsRecentlyDeleted — actions", () => {
     renderWith(<SettingsRecentlyDeleted />);
     fireEvent.click(
       screen.getByRole("button", { name: "Permanently delete Toast" })
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Delete permanently",
+      })
     );
     expect(
       screen.getByRole("button", { name: "Permanently delete Toast" })
@@ -232,12 +247,17 @@ describe("SettingsRecentlyDeleted — actions", () => {
     expect(hardDeleteMock).not.toHaveBeenCalled();
   });
 
-  it("Delete button calls hardDeleteMeal with the meal id", async () => {
+  it("Delete button calls hardDeleteMeal with the meal id after confirmation", async () => {
     deletedMealsMock = [makeMeal({ id: "m-2", foodName: "Toast" })];
     renderWith(<SettingsRecentlyDeleted />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Permanently delete Toast/i })
+    );
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: /Permanently delete Toast/i })
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Delete permanently",
+        })
       );
     });
     expect(hardDeleteMock).toHaveBeenCalledWith("m-2");

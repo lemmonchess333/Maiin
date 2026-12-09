@@ -74,6 +74,7 @@ import RunPlanPurpose from "@/components/run/RunPlanPurpose";
  */
 
 import {
+  Suspense,
   useState,
   useMemo,
   useRef,
@@ -82,6 +83,11 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import {
+  summarizeCrossTrainingRange,
+  useCrossTrainingSessions,
+} from "@/lib/crossTraining";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
@@ -90,6 +96,7 @@ import FreeRunRecent from "@/components/run/FreeRunRecent";
 import { readString, writeString } from "@/lib/localStore";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
+  Bike,
   Footprints,
   Check,
   Eye,
@@ -97,9 +104,17 @@ import {
   ChevronRight,
   Lock,
   MoreVertical,
+  Timer,
   Trophy,
   X,
 } from "lucide-react";
+
+const CrossTrainingSheet = lazyRetry(
+  () => import("@/components/run/CrossTrainingSheet")
+);
+const RaceStrategySheet = lazyRetry(
+  () => import("@/components/run/RaceStrategySheet")
+);
 import { differenceInCalendarDays, format } from "date-fns";
 import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
@@ -350,6 +365,21 @@ export default function ProgrammeRunSection({
   // saw that prompt at all.
   const storageUid = useUidForStorageKey();
   const unit = useDistanceUnit();
+  const [showCrossTraining, setShowCrossTraining] = useState(false);
+  const [showRaceStrategy, setShowRaceStrategy] = useState(false);
+  const { sessions: crossTrainingSessions } =
+    useCrossTrainingSessions(storageUid);
+  const weekCrossTraining = useMemo(() => {
+    const todayDate = parseLocalDate(todayKeyDerivation);
+    const weekStart = localWeekKey(todayDate);
+    const weekEnd = localDateString(addLocalDays(parseLocalDate(weekStart), 6));
+    return summarizeCrossTrainingRange(
+      crossTrainingSessions,
+      weekStart,
+      weekEnd,
+      profile.weightKg ?? null
+    );
+  }, [crossTrainingSessions, todayKeyDerivation, profile.weightKg]);
   const {
     runs,
     weeklyData,
@@ -2246,6 +2276,44 @@ export default function ProgrammeRunSection({
         </div>
       )}
 
+      {/* Cross-training & anytime race pacing tools — calm ghost row matching
+          LiftSessionView's modifier row; lazy sheets load on tap. */}
+      <div className="flex flex-wrap items-center justify-center gap-x-1 pt-1">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            haptic("light");
+            setShowCrossTraining(true);
+          }}
+        >
+          <Bike className="size-4 text-running" aria-hidden="true" />
+          {weekCrossTraining.totalMinutes > 0 ? (
+            <span>
+              Cross-training ·{" "}
+              <span className="font-mono tabular-nums">
+                {weekCrossTraining.totalMinutes} min
+              </span>
+            </span>
+          ) : (
+            "Cross-training"
+          )}
+        </Button>
+        {currentMode === "race_prep" &&
+          raceGoal &&
+          isRoadDistance(raceGoal.distance) && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                haptic("light");
+                setShowRaceStrategy(true);
+              }}
+            >
+              <Timer className="size-4 text-running" aria-hidden="true" />
+              Race pacing &amp; fueling
+            </Button>
+          )}
+      </div>
+
       {/* The way into the run plan editor (/settings/run-plan) when there
           is no race card or race-elapsed banner to carry it: a free
           runner, and a race plan that is over or recovering with no such
@@ -2305,6 +2373,31 @@ export default function ProgrammeRunSection({
         />
       )}
       <RunFormSheet open={runFormOpen} onOpenChange={setRunFormOpen} />
+      {showCrossTraining && (
+        <Suspense fallback={null}>
+          <CrossTrainingSheet
+            open
+            onClose={() => setShowCrossTraining(false)}
+            uid={storageUid}
+            weightKg={profile.weightKg ?? null}
+            defaultDateKey={todayKeyDerivation}
+          />
+        </Suspense>
+      )}
+      {showRaceStrategy && (
+        <Suspense fallback={null}>
+          <RaceStrategySheet
+            open
+            onClose={() => setShowRaceStrategy(false)}
+            initialDistance={
+              raceGoal && isRoadDistance(raceGoal.distance)
+                ? raceGoal.distance
+                : "half"
+            }
+            initialTargetTimeS={profile.raceGoal?.targetTimeS ?? null}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

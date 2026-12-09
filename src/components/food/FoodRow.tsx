@@ -402,14 +402,13 @@ export default function FoodRow({
             className="text-nutrition-strong"
           />
         )}
-        <button
-          type="button"
+        <IconButton
+          variant="ghost"
           onClick={onDelete}
           aria-label={`Delete ${actionName}`}
-          className="p-2.5 mr-1 rounded-lg text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 transition active:scale-90"
-        >
-          <Trash2 aria-hidden="true" className="size-4" />
-        </button>
+          icon={<Trash2 className="size-4" />}
+          className="text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
+        />
       </div>
     );
   }

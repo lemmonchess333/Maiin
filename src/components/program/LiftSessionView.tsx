@@ -5,6 +5,7 @@ import { liftInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import {
+  Suspense,
   useState,
   useMemo,
   useRef,
@@ -12,6 +13,8 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { useCustomExercises } from "@/lib/customExercises";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useLongPress } from "@/hooks/useLongPress";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -22,6 +25,10 @@ import {
 } from "@/features/program/liftDayStatus";
 import { changeStands } from "@/features/program/programOutcome";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
+
+const GymProfileSheet = lazyRetry(
+  () => import("@/components/program/GymProfileSheet")
+);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import {
@@ -198,6 +205,7 @@ export default function LiftSessionView({
     restoreRemovedExercise,
   } = program;
   const { user, profile, refreshProfile } = useAuth();
+  useCustomExercises(user?.uid);
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
   const todayKey = useLocalDateKey();
@@ -226,6 +234,9 @@ export default function LiftSessionView({
   // Skip confirmation
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
   const [skipTargetDay, setSkipTargetDay] = useState<number | null>(null);
+
+  // Switchable gym & travel equipment profile sheet
+  const [showGymProfileSheet, setShowGymProfileSheet] = useState(false);
 
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [addPickerDayIndex, setAddPickerDayIndex] = useState<number | null>(
@@ -1050,7 +1061,7 @@ export default function LiftSessionView({
                   History weeks are records, not prescriptions. */}
               {(status === "today" || status === "upcoming") &&
                 !isViewingHistory && (
-                  <div className="flex items-center justify-center">
+                  <div className="flex flex-wrap items-center justify-center gap-x-1">
                     {/* The chooser is a menu you ASK for, not an
                         interception. Only on the startable day — express
                         variants execute today's session. */}
@@ -1070,6 +1081,19 @@ export default function LiftSessionView({
                         Short on time?
                       </Button>
                     )}
+                    {status === "today" &&
+                      !selectedWorkout.completed &&
+                      session.startWithGymProfile && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            haptic("light");
+                            setShowGymProfileSheet(true);
+                          }}
+                        >
+                          Switch gym
+                        </Button>
+                      )}
                     {/* Ghost, like its neighbour, and a Button rather than
                         a hand-rolled one: a muted-foreground span reads as
                         disabled and gives a keyboard user no focus ring.
@@ -1284,6 +1308,7 @@ export default function LiftSessionView({
       {/* Exercise Picker — Add mode (scoped to addPickerDayIndex) */}
       <ExercisePicker
         open={showAddPicker}
+        allowCustom={false}
         headerTitle="Add exercise"
         existingExerciseIds={
           programState.workouts[addPickerDayIndex ?? idx]?.exercises.map(
@@ -1307,6 +1332,7 @@ export default function LiftSessionView({
       {replaceTarget !== null && (
         <ExercisePicker
           open={true}
+          allowCustom={false}
           headerTitle={`Replace ${programState.workouts[replaceTarget.dayIndex]?.exercises[replaceTarget.exIndex]?.name || "Exercise"}`}
           pickAction="Replace"
           currentExerciseId={
@@ -1319,6 +1345,32 @@ export default function LiftSessionView({
           }
           onClose={() => setReplaceTarget(null)}
         />
+      )}
+
+      {/* Switchable Gym & Travel Profile Sheet (non-destructive today override) */}
+      {showGymProfileSheet && selectedWorkout && (
+        <Suspense fallback={null}>
+          <GymProfileSheet
+            open
+            onClose={() => setShowGymProfileSheet(false)}
+            uid={user?.uid}
+            day={selectedWorkout}
+            defaultEquipment={profile?.equipment}
+            defaultBarbellAtHome={profile?.barbellAtHome}
+            defaultPullUpBar={profile?.pullUpBar}
+            injuries={profile?.injuries}
+            experience={profile?.experience}
+            onStartWithProfile={(adaptedDay, gymProfile) =>
+              session.startWithGymProfile?.(
+                idx,
+                adaptedDay,
+                gymProfile.id,
+                gymProfile.equipment
+              )
+            }
+            onOpenSettings={() => navigate("/settings/lift-plan")}
+          />
+        </Suspense>
       )}
     </>
   );

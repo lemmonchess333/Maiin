@@ -177,9 +177,13 @@ describe("WeeklyReview — a review that could not be read", () => {
     expect(mockDismiss).not.toHaveBeenCalled();
   });
 
-  it("a review that was read retires Home's entry", () => {
-    mockReview = normal();
+  it("retires Home's entry once the user reaches the final slide, not on slide 1 mount", () => {
+    mockReview = normal({
+      training: { ...normal().training, prsHit: null, best: null },
+    });
     renderRecap();
+    expect(mockDismiss).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "The week ahead" }));
     expect(mockDismiss).toHaveBeenCalledTimes(1);
   });
 });
