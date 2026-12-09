@@ -79,6 +79,12 @@ interface HeroDrillDownSheetProps {
    *  navigation and closes the sheet before it goes. Without it the row
    *  is not drawn. */
   onOpenWeek?: () => void;
+  /** Optional partial-day flag for adaptive calorie learning, moved off
+   *  the main diary so TDEE algorithm controls stay inside calorie details. */
+  partialDay?: {
+    marked: boolean;
+    onToggle: () => void;
+  };
 }
 
 interface MacroRowProps {
@@ -236,6 +242,7 @@ export default function HeroDrillDownSheet({
   meals,
   weekDays,
   onOpenWeek,
+  partialDay,
 }: HeroDrillDownSheetProps) {
   /* The same mode the hero tile is showing. Read from the shared store
      rather than passed as a prop: this sheet renders from Food.tsx, a
@@ -685,6 +692,25 @@ export default function HeroDrillDownSheet({
                   Already counted in your target. No need to eat it back.
                 </p>
               </div>
+            </section>
+          )}
+
+          {partialDay && (
+            <section aria-label="Calorie learning" className="space-y-2">
+              <Button
+                variant="secondary"
+                fullWidth
+                aria-pressed={partialDay.marked}
+                onClick={partialDay.onToggle}
+              >
+                {partialDay.marked
+                  ? "Partial day · tap to count in calorie learning"
+                  : "Mark as partial day"}
+              </Button>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Leave an incomplete log out so it doesn&apos;t skew your
+                adaptive calorie target.
+              </p>
             </section>
           )}
 

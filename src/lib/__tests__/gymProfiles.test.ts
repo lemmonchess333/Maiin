@@ -141,4 +141,61 @@ describe("gymProfiles", () => {
     expect(adaptation.changedCount).toBe(0);
     expect(adaptation.swaps).toEqual([]);
   });
+
+  it("recognizes gym-adapted workout drafts as resumable for the active week", async () => {
+    const { computeDraftIdentity, draftLayout } =
+      await import("@/hooks/useWorkoutDraft");
+    const { resumableLift } = await import("@/lib/sessionsInFlight");
+    const { sessionDayContext } = await import("@/features/program/sessionDay");
+
+    const travel = BUILT_IN_GYM_PROFILES.find(
+      (p) => p.id === "travel-bodyweight"
+    )!;
+    const { adaptedDay } = adaptWorkoutDayForGymProfile(
+      SAMPLE_COMMERCIAL_DAY,
+      travel
+    );
+    const identity = computeDraftIdentity({
+      scope: `gym:${travel.id}`,
+      epoch: 3,
+      dayIndex: 0,
+      dayName: adaptedDay.dayName,
+      layout: draftLayout(adaptedDay.exercises),
+    });
+
+    const draft = {
+      dayIndex: 0,
+      dayName: "Upper A",
+      identity,
+      completionId: "c1",
+      completionCommandId: "c1",
+      setLogs: [[{ type: "working" as const, weight: 0, reps: 12, completed: true }]],
+      exerciseNotes: {},
+      elapsedSeconds: 420,
+      currentExIndex: 0,
+      savedAt: Date.now(),
+    };
+
+    const resumable = resumableLift(
+      [draft],
+      { weekNumber: 3, workouts: [SAMPLE_COMMERCIAL_DAY] },
+      sessionDayContext(null, null)
+    );
+    expect(resumable).toEqual({
+      dayIndex: 0,
+      variant: "full",
+      gymProfileId: "travel-bodyweight",
+      sets: 1,
+      elapsedSeconds: 420,
+    });
+
+    // Stale week draft is ignored
+    expect(
+      resumableLift(
+        [draft],
+        { weekNumber: 4, workouts: [SAMPLE_COMMERCIAL_DAY] },
+        sessionDayContext(null, null)
+      )
+    ).toBeNull();
+  });
 });

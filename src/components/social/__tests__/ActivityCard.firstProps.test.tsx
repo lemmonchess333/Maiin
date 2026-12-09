@@ -62,46 +62,18 @@ function renderCard(feedItem: FeedItem) {
 
 const FIRST = "Be the first to give props";
 
-describe("ActivityCard — the first props", () => {
-  it("asks for the first props on someone else's session", () => {
+describe("ActivityCard — calm 1-tap props without guilt prompts or double-tap bursts", () => {
+  it("never shows the passive guilt prompt on zero-props cards", () => {
     renderCard(item("author", 0));
-    expect(screen.getByText(FIRST)).toBeInTheDocument();
-  });
-
-  it("says nothing of it on the reader's own session", () => {
-    renderCard(item("viewer", 0));
     expect(screen.queryByText(FIRST)).toBeNull();
-  });
-
-  it("says nothing of it once there are props", () => {
-    renderCard(item("author", 3));
-    expect(screen.queryByText(FIRST)).toBeNull();
-  });
-
-  it("gives props with a centered flame burst when the card body is double-tapped", () => {
-    renderCard(item("author", 0));
     expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
-    // Double-tap on the non-interactive prompt/card area
-    fireEvent.doubleClick(screen.getByText(FIRST));
-    expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
   });
 
-  it("supports iOS touch pointer double-tap and deduplicates synthetic dblclick", () => {
+  it("gives props cleanly with a single tap on the Props button", () => {
     renderCard(item("author", 0));
-    const target = screen.getByText(FIRST);
-    // Two quick primary touch taps within DOUBLE_TAP_MS and DOUBLE_TAP_PX
-    fireEvent.pointerDown(target, { pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 80, clientY: 120 });
-    fireEvent.pointerUp(target, { pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 81, clientY: 121 });
-    expect(giveHighFiveMock).not.toHaveBeenCalled();
-
-    fireEvent.pointerDown(target, { pointerType: "touch", isPrimary: true, pointerId: 2, clientX: 82, clientY: 120 });
-    fireEvent.pointerUp(target, { pointerType: "touch", isPrimary: true, pointerId: 2, clientX: 82, clientY: 121 });
+    const propsBtn = screen.getByRole("button", { name: /give props/i });
+    fireEvent.click(propsBtn);
     expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
-
-    // A trailing synthetic dblclick (Android Chrome) must not double-trigger
-    fireEvent.doubleClick(target);
-    expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import {
 import { AGE_YEARS, parseAgeYears } from "@/lib/bodyMetrics";
 import { profileAge } from "@/lib/age";
 import { haptic } from "@/lib/haptic";
-import { Calculator, Flame, Minus, Plus, Target } from "lucide-react";
+import { Calculator, Minus, Plus, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ACTIVITY_LABELS } from "@/lib/tdee";
 import type { ActivityLevel, TDEEResult } from "@/lib/tdee";
@@ -687,22 +687,6 @@ export default function NutritionSection({
               });
             }}
           />
-        </div>
-      </div>
-
-      {/* Nutr1 (expenditure-inclusive): the "Adjust calories for training"
-          toggle was retired. Your target already accounts for activity, so
-          completed workouts are never added back (no eat-back) — there's
-          nothing to toggle. This read-only note explains the model in place
-          of the old switch. */}
-      <div className="bg-card rounded-2xl p-4 dark:card-shadow">
-        <div className="flex items-center gap-3 min-w-0">
-          <Flame className="size-5 text-primary shrink-0" />
-          <div className="text-left min-w-0">
-            <p className="text-sm font-medium text-foreground">
-              Activity is already in your target
-            </p>
-          </div>
         </div>
       </div>
     </AccordionSection>

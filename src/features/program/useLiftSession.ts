@@ -208,17 +208,52 @@ export function useLiftSession({
   );
 
   /* Resume, from the In progress strip, opens the workout as it was
-     started (its variant) and carries on without asking "Resume workout?"
-     again. */
+     started (its variant or gym-kit override) and carries on without
+     asking "Resume workout?" again. */
   const openResumedLift = useCallback(
     (lift: ResumableLift) => {
+      if (lift.gymProfileId && programState) {
+        const storedDay = programState.workouts[lift.dayIndex];
+        if (storedDay) {
+          const gymProfileId = lift.gymProfileId;
+          void import("@/lib/gymProfiles").then(
+            ({ getAllGymProfiles, adaptWorkoutDayForGymProfile }) => {
+              const gymProfile = getAllGymProfiles(profile?.uid).find(
+                (p) => p.id === gymProfileId
+              );
+              if (gymProfile) {
+                const { adaptedDay } = adaptWorkoutDayForGymProfile(
+                  storedDay,
+                  gymProfile,
+                  profile?.injuries ?? [],
+                  profile?.experience
+                );
+                setSessionGymOverride({
+                  dayIndex: lift.dayIndex,
+                  profileId: gymProfileId,
+                  day: adaptedDay,
+                });
+              } else {
+                setSessionGymOverride(null);
+              }
+              setSessionBudgetMinutes(
+                usualLiftBudget(programState, liftBudget) ?? 60
+              );
+              setSessionVariant("full");
+              setResumeOnOpen(true);
+              setSessionDayIndex(lift.dayIndex);
+            }
+          );
+          return;
+        }
+      }
       setSessionGymOverride(null);
       setSessionBudgetMinutes(usualLiftBudget(programState, liftBudget) ?? 60);
       setSessionVariant(lift.variant);
       setResumeOnOpen(true);
       setSessionDayIndex(lift.dayIndex);
     },
-    [programState, liftBudget]
+    [programState, liftBudget, profile?.uid, profile?.injuries, profile?.experience]
   );
 
   const startChosen = useCallback(

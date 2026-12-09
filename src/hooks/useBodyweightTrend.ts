@@ -26,10 +26,19 @@ export function weightTrendPoints(
 export function useBodyweightTrend() {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
+  const [refreshTick, setRefreshTick] = useState(0);
   const [loaded, setLoaded] = useState<{
     uid: string;
     entries: BodyweightLog[];
   } | null>(null);
+
+  useEffect(() => {
+    const onWeightChanged = () => setRefreshTick((n) => n + 1);
+    window.addEventListener("tropos:weight-changed", onWeightChanged);
+    return () => {
+      window.removeEventListener("tropos:weight-changed", onWeightChanged);
+    };
+  }, []);
 
   useEffect(() => {
     if (!uid) return;
@@ -40,7 +49,7 @@ export function useBodyweightTrend() {
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, refreshTick]);
 
   /* Another account's weigh-ins are never shown while this one's load:
      the result is keyed by the uid it was read for. */

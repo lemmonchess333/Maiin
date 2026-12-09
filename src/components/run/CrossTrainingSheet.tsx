@@ -99,10 +99,9 @@ export default function CrossTrainingSheet({
     if (!created) return;
 
     haptic("light");
-    toast.success(
-      `Logged ${sportMeta.label} (${durationMin} min · +${preview.loadAU.toFixed(0)} AU)`,
-      { id: "cross-training-logged" }
-    );
+    toast.success(`Logged ${sportMeta.label} (${durationMin} min)`, {
+      id: "cross-training-logged",
+    });
     setDistanceText("");
     setAvgHrText("");
     setNote("");
@@ -120,7 +119,7 @@ export default function CrossTrainingSheet({
         if (!next) onClose();
       }}
       title="Cross-training cardio"
-      description="Feeds your hybrid aerobic Fitness & Fatigue curve without inflating running mileage or shoe wear."
+      description="Counts toward your aerobic fitness trend without inflating running distance or shoe wear."
       maxHeight="max-h-[90dvh]"
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
@@ -277,10 +276,10 @@ export default function CrossTrainingSheet({
         {/* Live aerobic credit preview */}
         <div className="rounded-xl bg-muted/60 p-3 space-y-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Aerobic load credit</span>
+            <span>Aerobic credit</span>
             <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold text-foreground">
               <Flame className="size-3.5 text-running" aria-hidden="true" />+
-              {preview.loadAU.toFixed(0)} AU
+              {preview.loadAU.toFixed(0)}
             </span>
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -347,7 +346,7 @@ export default function CrossTrainingSheet({
                         ) : null}
                         {" · "}
                         <span className="font-mono tabular-nums">
-                          +{load.toFixed(0)} AU
+                          +{load.toFixed(0)} load
                         </span>
                       </p>
                     </div>

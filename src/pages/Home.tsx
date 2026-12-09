@@ -122,7 +122,6 @@ import {
   summarizeEasier,
 } from "@/features/program/easierToday";
 import VerifyEmailBanner from "@/components/home/VerifyEmailBanner";
-import RemindersQuietCard from "@/components/home/RemindersQuietCard";
 import StepsPrimingModal from "@/components/home/StepsPrimingModal";
 import { useSteps } from "@/hooks/useSteps";
 import { stepsFeedTheTarget } from "@/lib/stepActivity";
@@ -138,10 +137,8 @@ import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
 
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import TrackSectionView from "@/components/home/TrackSectionView";
-import ContextualTipBanner from "@/components/home/ContextualTipBanner";
 import TrialEndedDialog from "@/components/home/TrialEndedDialog";
 import { targetHasAdapted } from "@/hooks/useTrialReminder";
-import { recalibrationCheckIn } from "@/lib/recalibrationCheckIn";
 import { shouldShowHomeProStrip } from "@/lib/homeProStrip";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
 import { usePriorHomeVisit } from "@/hooks/usePriorHomeVisit";
@@ -1111,7 +1108,6 @@ export default function Home() {
   const closePeek = useCallback(function () {
     setPeekDate(null);
   }, []);
-  const weekStripRef = useRef<HTMLDivElement>(null);
   /* Today's session card and the week card under it, at the heights they
      last had on this day of the week: Home reads the programme again on
      every return, and their placeholders then are the size of what lands.
@@ -1127,22 +1123,6 @@ export default function Home() {
     useRememberedHeight(user?.uid ? `home-week:${weekday}` : null, {
       keepFor: user?.uid,
     });
-  useEffect(
-    function () {
-      if (!peekDate || !weekStripRef.current) return;
-      const observer = new IntersectionObserver(
-        function (entries) {
-          if (!entries[0].isIntersecting) setPeekDate(null);
-        },
-        { threshold: 0.1 }
-      );
-      observer.observe(weekStripRef.current);
-      return function () {
-        observer.disconnect();
-      };
-    },
-    [peekDate]
-  );
   const peekW = useMemo(
     function () {
       return peekDate ? getWorkoutsForDate(peekDate) : [];
@@ -1547,7 +1527,6 @@ export default function Home() {
           segments, each a day that opens its peek. */}
       {showWeekStrip && (
         <m.div
-          ref={weekStripRef}
           variants={{
             hidden: { opacity: 0, y: 12 },
             visible: {
@@ -1679,12 +1658,6 @@ export default function Home() {
         <VerifyEmailBanner />
       </SectionErrorBoundary>
 
-      {/* A reminder that went quiet after 3 went unopened, said once
-          (App1 Q62). Renders nothing otherwise. */}
-      <SectionErrorBoundary sectionName="reminders-quiet">
-        <RemindersQuietCard />
-      </SectionErrorBoundary>
-
       <m.div
         variants={{
           hidden: { opacity: 0, y: 12 },
@@ -1763,48 +1736,6 @@ export default function Home() {
           />
         </SectionErrorBoundary>
       </m.div>
-
-      <div className="space-y-2" role="group" aria-label="Helpful tips">
-        {/* D7 — proactive recalibration check-in at 4-week block boundaries.
-            Per-seam tipKey so each boundary can surface once even after an
-            earlier one was dismissed; gentle + dismiss-once. */}
-        {(() => {
-          const recal = recalibrationCheckIn({
-            weekNumber: programState?.weekNumber,
-          });
-          const recalHref =
-            !planKind.lifts && planKind.runs
-              ? "/settings/run-plan"
-              : "/settings/lift-plan";
-          return recal ? (
-            <ContextualTipBanner
-              tipKey={recal.tipKey}
-              lanePriority={12}
-              title={recal.title}
-              description={recal.description}
-              ctaLabel="Edit plan"
-              ctaHref={recalHref}
-              visible={true}
-            />
-          ) : null;
-        })()}
-
-        {/* What left this lane, and why, so none of it comes back by habit:
-          - The goal-weight nudge (2026-07-20): an optional refinement, the
-            app runs fine on the maintenance default.
-          - "Your activity is already in your target" (Nutr1): the walk's
-            Food stop said it (FV1). Behind the first-week card, it never
-            reached a new account in the week that most needed it. The
-            walk itself went with App1 (whole-app grill Q27).
-          - Three tips (FV2, 2026-10-04). The age-and-sex nudge: setup
-            asks both, and Settings › Profile is where either changes,
-            sex included (Male, Female or Not set), so a nudge on Home
-            asked again for answers already given. The experience nudge:
-            written when setup didn't ask, it now asked people a week later
-            to check the answer they had just given. The race-goal
-            invitation: Train's Run tab carries the same card where run
-            plans live, and this copy only worked on days 8 to 14. */}
-      </div>
 
       {/* The page's one Pro offer, after everything the person came to
           Home for (owner, 28 November 2026: one Pro prompt a screen, below

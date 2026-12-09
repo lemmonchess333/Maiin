@@ -428,7 +428,7 @@ export default function RunSetupModal({
             get no strip — the surface stays clean. */}
         {programContext && <ProgramContextStripView ctx={programContext} />}
 
-        {routeSection}
+        {!onTreadmill && routeSection}
 
         {/* Selected-run card. Replaces the underlined "Change type"
             link with a tappable native-feeling control showing the
@@ -1012,15 +1012,24 @@ export default function RunSetupModal({
                 })()}
               {config.target.type === "pace" &&
                 (() => {
-                  const pacePresetsS = [300, 330, 360]; // 5:00, 5:30, 6:00 /km
+                  const pacePresetsS =
+                    unit === "mi"
+                      ? [
+                          Number((480 / KM_PER_MILE).toFixed(2)), // 8:00 /mi
+                          Number((510 / KM_PER_MILE).toFixed(2)), // 8:30 /mi
+                          Number((540 / KM_PER_MILE).toFixed(2)), // 9:00 /mi
+                        ]
+                      : [300, 330, 360]; // 5:00, 5:30, 6:00 /km
                   const currentValueS = config.target.value ?? 0;
-                  const isCustom = !pacePresetsS.includes(currentValueS);
+                  const isCustom = !pacePresetsS.some(
+                    (s) => Math.abs(currentValueS - s) < 0.5
+                  );
                   return (
                     <div>
                       <p className="text-xs text-muted-foreground mb-2">Pace</p>
                       <div className="grid grid-cols-2 gap-2 mb-3">
                         {pacePresetsS.map((s) => {
-                          const active = currentValueS === s;
+                          const active = Math.abs(currentValueS - s) < 0.5;
                           return (
                             <button
                               type="button"
@@ -1040,9 +1049,15 @@ export default function RunSetupModal({
                           type="button"
                           onClick={() => {
                             if (!isCustom) {
-                              setCustomPaceDraft(paceMinSec(315, unit));
+                              const fallbackPaceS =
+                                unit === "mi"
+                                  ? Number((495 / KM_PER_MILE).toFixed(2))
+                                  : 315;
+                              setCustomPaceDraft(
+                                paceMinSec(fallbackPaceS, unit)
+                              );
                               updateConfig({
-                                target: { type: "pace", value: 315 },
+                                target: { type: "pace", value: fallbackPaceS },
                               });
                             }
                           }}

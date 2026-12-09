@@ -352,8 +352,10 @@ export default function PrivacySection({
                     <span className="text-xs font-medium text-foreground">
                       {bu.displayName ?? "Name unavailable"}
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={async () => {
                         if (!user) return;
                         try {
@@ -379,10 +381,10 @@ export default function PrivacySection({
                           toast.error("Couldn’t unblock. Try again.");
                         }
                       }}
-                      className="px-2.5 py-1 rounded-lg text-xs font-medium bg-muted chip-edge text-foreground hover:bg-destructive/10 hover:text-destructive-strong transition-colors"
+                      className="min-h-[44px] hover:bg-destructive/10 hover:text-destructive-strong"
                     >
                       Unblock
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>

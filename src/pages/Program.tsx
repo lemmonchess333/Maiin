@@ -852,16 +852,23 @@ function ProgramInner() {
           />
         )
       }
-      /* Overflow, plus a "Done" exit only while reordering. */
+      /* Overflow, plus a "Done" exit only while reordering. The "Your plan"
+         header link appears only when PlanShapeStrip isn't already linking
+         to /program/plan right below the header. */
       actions={
         <>
-          <Link
-            to="/program/plan"
-            state={yourPlanState}
-            className={buttonClasses({ variant: "ghost" })}
-          >
-            Your plan
-          </Link>
+          {!(
+            planShapeView.outline &&
+            planShapeBelongsOn(planShapeView.outline.kind, activeTab)
+          ) && (
+            <Link
+              to="/program/plan"
+              state={yourPlanState}
+              className={buttonClasses({ variant: "ghost" })}
+            >
+              Your plan
+            </Link>
+          )}
           {activeTab === "lift" &&
             (programState?.workouts?.length ?? 0) > 0 &&
             reorderMode && (
@@ -940,7 +947,8 @@ function ProgramInner() {
             !r.completed &&
             (r.status === undefined || r.status === "planned")
         );
-        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        // profile.weekSchedule uses JS Date.getDay() (0=Sun..6=Sat — scheduleUtils.ts).
+        const todayWeekdayIdx = new Date().getDay();
         const schedDay = profile?.weekSchedule?.find(
           (d) => d.day === todayWeekdayIdx
         );

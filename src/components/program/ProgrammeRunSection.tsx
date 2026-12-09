@@ -2298,16 +2298,20 @@ export default function ProgrammeRunSection({
             "Cross-training"
           )}
         </Button>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            haptic("light");
-            setShowRaceStrategy(true);
-          }}
-        >
-          <Timer className="size-4 text-running" aria-hidden="true" />
-          Race pacing &amp; fueling
-        </Button>
+        {currentMode === "race_prep" &&
+          raceGoal &&
+          isRoadDistance(raceGoal.distance) && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                haptic("light");
+                setShowRaceStrategy(true);
+              }}
+            >
+              <Timer className="size-4 text-running" aria-hidden="true" />
+              Race pacing &amp; fueling
+            </Button>
+          )}
       </div>
 
       {/* The way into the run plan editor (/settings/run-plan) when there

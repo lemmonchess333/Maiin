@@ -129,8 +129,10 @@ function PmcTooltip({
         <p>Fitness: {row.fitness.toFixed(1)}</p>
         <p>Fatigue: {row.fatigue.toFixed(1)}</p>
         <p>Form: {formatSigned(row.form)}</p>
-        {row.liftLoad > 0 && <p>Lift load: {row.liftLoad.toFixed(0)} AU</p>}
-        {row.runLoad > 0 && <p>Run load: {row.runLoad.toFixed(0)} AU</p>}
+        {row.liftLoad > 0 && <p>Lifting: {row.liftLoad.toFixed(0)}</p>}
+        {row.runLoad > 0 && (
+          <p>Running &amp; cardio: {row.runLoad.toFixed(0)}</p>
+        )}
       </div>
     </div>
   );

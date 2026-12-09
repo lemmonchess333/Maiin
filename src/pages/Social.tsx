@@ -25,8 +25,6 @@ const NotificationsSheet = lazyRetry(
 );
 import { shouldShowFollowingFeed } from "@/lib/socialGates";
 import PageShell from "@/components/ui/PageShell";
-import MedalRevealGate from "@/features/challenges/MedalRevealGate";
-import LeagueResultGate from "@/features/league/LeagueResultGate";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
 
 /* SOCIAL-HOME-01: the page leads with shared goals. Two top-level
@@ -292,27 +290,6 @@ export default function Social() {
         refreshing={pullRefreshing}
         label="Refreshing feed"
       />
-      {/* A new medal's reveal (Soc15), once per medal and tier, on the
-          next visit to Social and never over Home. A blocking surface in
-          the coordinator, so it never opens over another sheet; it waits
-          while the page's own overlays (notifications, People) are open. */}
-      {uid && (
-        <MedalRevealGate
-          key={uid}
-          uid={uid}
-          held={showNotifications || peopleOpen}
-        />
-      )}
-      {/* A league week's result (Soc15 call 3), once per result on this
-          device, the first time Social opens after Monday's turn. Through
-          the same coordinator, so it and a medal never open together. */}
-      {uid && (
-        <LeagueResultGate
-          key={uid}
-          uid={uid}
-          held={showNotifications || peopleOpen}
-        />
-      )}
 
       {showNotifications && (
         <Suspense fallback={null}>

@@ -25,9 +25,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { EmptyState } from "../components/ui/EmptyState";
 import BadgeShelf from "../features/streaks/BadgeShelf";
 import { BADGES_ALL, BADGES_PARAM } from "@/lib/badgeShelfLink";
-import TrophyCase from "@/features/challenges/TrophyCase";
 import {
-  Flame,
   MoreHorizontal,
   Ban,
   Flag,
@@ -245,7 +243,6 @@ function ProfileContent({
   const {
     status,
     identity,
-    streak,
     trainingForSpaceId,
     followers,
     followingCount,
@@ -253,7 +250,6 @@ function ProfileContent({
     badges,
     badgesFailed,
     badgesReady,
-    medals,
     posts,
     postsLoading,
     postsFailed,
@@ -579,15 +575,6 @@ function ProfileContent({
           <Card tone="flat" className="@container">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <SectionLabel>Shared this week</SectionLabel>
-              {streak > 0 && (
-                <p className="flex items-center gap-1 text-xs font-semibold text-foreground">
-                  <Flame size={14} className="text-streak" aria-hidden="true" />
-                  <span>
-                    <span className="font-mono tabular-nums">{streak}</span>-day
-                    streak
-                  </span>
-                </p>
-              )}
             </div>
             {postsLoading ? (
               /* The placeholder's tiles over the figures' own box, so it
@@ -734,9 +721,8 @@ function ProfileContent({
             )}
           </Card>
 
-          {/* The shelf (Trim1 call 3(c)): badges, then medals. On your
-              own profile "See all" opens the whole badge collection in
-              place; it was a tab under Analytics. */}
+          {/* One calm milestone shelf: recent badges (and on your own profile,
+              "See all" opens the full collection in place). */}
           <BadgeShelf
             badges={badges}
             failed={badgesFailed}
@@ -747,11 +733,6 @@ function ProfileContent({
             // The week card above changes height when the sessions arrive.
             settled={!postsLoading}
           />
-
-          {/* The trophy case (Soc15): a medal for every challenge
-              edition they reached a tier in. Drawn once the public
-              profile has been read; a read that failed draws nothing. */}
-          {medals && <TrophyCase medals={medals} isOwn={isOwnProfile} />}
 
           {/* Standout shared highlights (2-up sport cards). */}
           {!postsLoading &&

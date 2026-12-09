@@ -7,6 +7,7 @@ import {
   Suspense,
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { haptic } from "@/lib/haptic";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { m } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
@@ -176,15 +177,11 @@ import {
   RECOVERY_LOOKBACK_DAYS,
 } from "@/lib/muscleRecovery";
 
-import { Card } from "@/components/ui/Card";
 import { runIntensitySplit } from "@/lib/runIntensitySplit";
-import { computeTrainingMonotony } from "@/lib/trainingMonotony";
+import WeeklyReviewRow from "@/components/analytics/WeeklyReviewRow";
 
 const MuscleHeatMap = lazyRetry(
   () => import("@/components/analytics/MuscleHeatMap")
-);
-const MacroDistribution = lazyRetry(
-  () => import("@/components/analytics/MacroDistribution")
 );
 const HybridLoadCard = lazyRetry(
   () => import("@/components/analytics/HybridLoadCard")
@@ -194,6 +191,9 @@ const ConsistencyCalendarCard = lazyRetry(
 );
 const ShoeMileageSection = lazyRetry(
   () => import("@/components/run/ShoeMileageSection")
+);
+const WeightLogSheet = lazyRetry(
+  () => import("@/components/home/WeightLogSheet")
 );
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 
@@ -733,15 +733,6 @@ export default function History() {
     () => historyRange(rangeDays, { createdAt: profile?.createdAt, now }),
     [rangeDays, profile?.createdAt, now]
   );
-  const trainingMonotony = useMemo(
-    () =>
-      computeTrainingMonotony({
-        workouts,
-        runs: trainingRuns,
-        todayKey: range.todayKey,
-      }),
-    [workouts, trainingRuns, range.todayKey]
-  );
   /* Kilometres a week over the last four weeks, for the marathon range:
      the runner's own weeks, never the chart's bars, which are days on 1W
      and months on 6M and 1Y. */
@@ -1165,6 +1156,7 @@ export default function History() {
      that charts it. Weight comes from the same trend read as the Body
      page's chart, so the row quotes the figure the chart draws. */
   const bodyweight = useBodyweightTrend();
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
 
   /* The Food page's day-by-day reading (`foodDays`): each finished day
      against the target it had that day, and protein over the trend
@@ -1696,35 +1688,6 @@ export default function History() {
                           programState={trainingFuel.program}
                         />
                       </Suspense>
-                      {trainingMonotony.status !== "insufficient" && (
-                        <Card size="compact" tone="flat" className="space-y-2">
-                          <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <span className="font-medium text-foreground">
-                              Training load pattern
-                            </span>
-                            <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                              Monotony {trainingMonotony.monotony.toFixed(2)}
-                            </span>
-                          </div>
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {trainingMonotony.status === "high"
-                              ? "Daily load has been very similar over the last 7 days. Mixing in lighter or rest days helps recovery."
-                              : trainingMonotony.status === "moderate"
-                                ? "Steady day-to-day load over the last 7 days. Keep easy sessions genuinely easy."
-                                : "Good mix of harder and lighter days across the last 7 days."}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {trainingMonotony.hasLift && trainingMonotony.hasRun
-                              ? "Combined lifting and running"
-                              : "Last 7 days"}{" "}
-                            ·{" "}
-                            <span className="font-mono tabular-nums">
-                              {trainingMonotony.activeDays}
-                            </span>{" "}
-                            active days
-                          </p>
-                        </Card>
-                      )}
                     </div>
                   </section>
                 </ArrivalFade>
@@ -1733,8 +1696,9 @@ export default function History() {
             {/* The way into the four pages. Shown in cold start too: the
                 Body page holds a weight chart that needs no session. */}
             {filter === "analytics" && view === "overview" && !dataLoading && (
-              <ArrivalFade {...overviewArrival} className="pt-4">
+              <ArrivalFade {...overviewArrival} className="pt-4 space-y-3">
                 <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
+                <WeeklyReviewRow />
               </ArrivalFade>
             )}
 
@@ -1990,7 +1954,22 @@ export default function History() {
                 aria-label="Body analytics"
                 className="space-y-2"
               >
-                <SectionHeading>Body</SectionHeading>
+                <div className="flex items-center justify-between gap-2">
+                  <SectionHeading>Body</SectionHeading>
+                  {uid && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        haptic("light");
+                        setWeightSheetOpen(true);
+                      }}
+                      className="min-h-[44px]"
+                    >
+                      Log weight
+                    </Button>
+                  )}
+                </div>
                 <SectionErrorBoundary sectionName="trend-weight">
                   <TrendWeight timeRange={timeRange} />
                 </SectionErrorBoundary>
@@ -2197,13 +2176,6 @@ export default function History() {
                       />
                     </SectionErrorBoundary>
 
-                    <MacroDistribution
-                      protein={nutrition.avgProtein}
-                      carbs={nutrition.avgCarbs}
-                      fat={nutrition.avgFat}
-                      avgCalories={nutrition.avgCalories}
-                    />
-
                     <SectionErrorBoundary sectionName="calorie-balance">
                       <CalorieBalanceChart
                         meals={rangeMeals}
@@ -2289,6 +2261,27 @@ export default function History() {
           </>
         )}
       </Suspense>
+      {weightSheetOpen && uid && (
+        <Suspense fallback={null}>
+          {(() => {
+            const latest = bodyweight.points.at(-1);
+            const prev = bodyweight.points
+              .filter((p) => p.date < range.todayKey)
+              .at(-1);
+            return (
+              <WeightLogSheet
+                uid={uid}
+                unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
+                initialKg={latest?.actual}
+                lastLoggedDate={latest?.date}
+                previousKg={prev?.actual}
+                previousLoggedDate={prev?.date}
+                onClose={() => setWeightSheetOpen(false)}
+              />
+            );
+          })()}
+        </Suspense>
+      )}
     </PageShell>
   );
   return <ChartEntranceScope>{page}</ChartEntranceScope>;

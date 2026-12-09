@@ -11,8 +11,6 @@ import { formatClock } from "@/utils/formatters";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
 import RollingNumber from "@/components/ui/RollingNumber";
-import PropsBurstOverlay from "./PropsBurstOverlay";
-import { useDoubleTapProps } from "@/hooks/useDoubleTapProps";
 import { Link } from "react-router-dom";
 import InlineFollow from "@/components/social/InlineFollow";
 import { useAuth } from "../../lib/auth";
@@ -200,18 +198,15 @@ function ActivityCard({
      feed read, so the card adds what it saw happen. */
   const [commentDelta, setCommentDelta] = useState(0);
   const [flameAnimating, setFlameAnimating] = useState(false);
-  const [doubleTapBurst, setDoubleTapBurst] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [kudosError, setKudosError] = useState(false);
   // The flame's pulse ends on a timer; a card that goes away first clears
   // it, so it never sets state on an unmounted card.
   const flameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (flameTimer.current) clearTimeout(flameTimer.current);
-      if (burstTimer.current) clearTimeout(burstTimer.current);
     },
     []
   );
@@ -319,26 +314,6 @@ function ActivityCard({
       else toast.error("Couldn’t give props. Try again.");
     }
   };
-
-  const triggerDoubleTapBurst = () => {
-    setDoubleTapBurst(true);
-    if (burstTimer.current) clearTimeout(burstTimer.current);
-    burstTimer.current = setTimeout(() => setDoubleTapBurst(false), 620);
-  };
-
-  const doubleTapHandlers = useDoubleTapProps(() => {
-    if (!user) return;
-    if (isRestricted) {
-      void handleHighFive();
-      return;
-    }
-    if (!liked) {
-      void handleHighFive();
-    } else {
-      haptic("light");
-    }
-    triggerDoubleTapBurst();
-  });
 
   const [kudosLoading, setKudosLoading] = useState(false);
   const givers = shownPropsGivers(readPropsGivers(activity?.recentPropsBy), {
@@ -1074,11 +1049,7 @@ function ActivityCard({
        card's width in em, so they follow the text size as well as the
        screen. At double text a 393px phone's card is 11em wide, and rows
        sized for 22em squeezed the author's name to nothing. */
-    <div
-      className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation"
-      {...doubleTapHandlers}
-    >
-      <PropsBurstOverlay visible={doubleTapBurst} />
+    <div className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation">
       {/* Hybrid card: map on top (shorter), then divider, then workout
           content. Its height in rem, as the run card's: the numeral under
           the route grows with the text, and a fixed 120px left the route
@@ -1415,18 +1386,6 @@ function ActivityCard({
             </span>
           </button>
         )}
-
-        {/* Nobody's given props yet, on someone else's session: one quiet
-            line, as the running apps say "Be the first to like this", so
-            a new post doesn't read as ignored. */}
-        {!givenBy &&
-          kudosCount === 0 &&
-          !liked &&
-          feedItem.authorId !== user?.uid && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Be the first to give props
-            </p>
-          )}
 
         {/* Kudos list popup */}
         {showKudosList && (

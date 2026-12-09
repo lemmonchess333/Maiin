@@ -636,4 +636,24 @@ describe("HeroDrillDownSheet — vitamins & electrolytes", () => {
       screen.getByText(/Combines scanned nutrition labels with standard estimates/i)
     ).toBeInTheDocument();
   });
+
+  it("renders the partial-day toggle when passed and calls onToggle", () => {
+    const onToggle = vi.fn();
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        partialDay={{ marked: false, onToggle }}
+      />
+    );
+
+    const btn = screen.getByRole("button", { name: "Mark as partial day" });
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(btn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

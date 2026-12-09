@@ -668,43 +668,62 @@ export default function TrainingHistory() {
             action={{ label: "Try again", onClick: retry }}
           />
         ) : !pending && !failed ? (
-          <EmptyState
-            headline={
-              filters.search.trim()
-                ? "No matching sessions"
-                : "No saved sessions in this period"
-            }
-            sub={
-              filters.search.trim()
-                ? "Try another name or clear the search to see this period’s sessions."
-                : "Choose another date range to look through older training."
-            }
-            action={
-              filters.search.trim()
-                ? {
-                    label: "Clear search",
-                    onClick: () => change({ search: "" }),
-                    variant: "neutral",
-                  }
-                : lastDay
-                  ? {
-                      label: "Jump to your last session",
-                      variant: "neutral",
-                      onClick: () =>
-                        change({
-                          from: localDateString(
-                            addLocalDays(parseLocalDate(lastDay), -29)
-                          ),
-                          to: lastDay,
-                        }),
-                    }
-                  : {
-                      label: "Change dates",
-                      onClick: () => setDatesOpen(true),
-                      variant: "neutral",
-                    }
-            }
-          />
+          (() => {
+            const allTimeFrom = localDateString(
+              addLocalDays(parseLocalDate(today), -365 * 5)
+            );
+            const canWidenSearch =
+              filters.search.trim().length > 0 &&
+              (filters.from > allTimeFrom || filters.to < today);
+            return (
+              <EmptyState
+                headline={
+                  filters.search.trim()
+                    ? "No matching sessions"
+                    : "No saved sessions in this period"
+                }
+                sub={
+                  canWidenSearch
+                    ? "Nothing matched in this date range. Search across all your training or clear the search."
+                    : filters.search.trim()
+                      ? "Try another name or clear the search to see this period’s sessions."
+                      : "Choose another date range to look through older training."
+                }
+                action={
+                  canWidenSearch
+                    ? {
+                        label: "Search all time",
+                        onClick: () =>
+                          change({ from: allTimeFrom, to: today }),
+                        variant: "neutral",
+                      }
+                    : filters.search.trim()
+                      ? {
+                          label: "Clear search",
+                          onClick: () => change({ search: "" }),
+                          variant: "neutral",
+                        }
+                      : lastDay
+                        ? {
+                            label: "Jump to your last session",
+                            variant: "neutral",
+                            onClick: () =>
+                              change({
+                                from: localDateString(
+                                  addLocalDays(parseLocalDate(lastDay), -29)
+                                ),
+                                to: lastDay,
+                              }),
+                          }
+                        : {
+                            label: "Change dates",
+                            onClick: () => setDatesOpen(true),
+                            variant: "neutral",
+                          }
+                }
+              />
+            );
+          })()
         ) : null}
       </section>
       {datesOpen && (

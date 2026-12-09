@@ -35,10 +35,7 @@ import {
   type MomentumFocus,
   type PlanFeel,
   checkinDocPath,
-  asksExperienceQuestions,
-  EXPERIENCE_SCALE,
 } from "@/lib/momentumCheckin";
-import { track as trackLifecycleEvent } from "@/lib/lifecycleAnalytics";
 
 interface Props {
   uid: string;
@@ -47,10 +44,6 @@ interface Props {
 }
 
 function checkinRef(uid: string, weekKey: string) {
-  // Path comes from the domain module, not a second literal here — the
-  // collection name was written in both places and only the helper copy
-  // was tested, so a typo at this site would have read an empty
-  // collection silently.
   return doc(db, checkinDocPath(uid, weekKey));
 }
 
@@ -63,54 +56,6 @@ function pillClass(selected: boolean): string {
   );
 }
 
-/**
- * A 1-5 row. Deliberately not a SegmentedControl: that primitive is a
- * single-select of NAMED options, and five bare numerals in it read as
- * five unrelated choices rather than as a scale. The end labels are what
- * make the direction legible without a legend.
- */
-function ExperienceScale({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number | null;
-  onChange: (next: number | null) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <p className="text-sm font-semibold text-foreground">{label}</p>
-      <div className="flex gap-2" role="group" aria-label={label}>
-        {EXPERIENCE_SCALE.map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={value === n}
-            aria-label={`${label} ${n} of 5`}
-            className={cn(
-              pillClass(value === n),
-              "flex-1 font-mono tabular-nums"
-            )}
-            onClick={() => {
-              haptic("light");
-              // Re-tapping clears, so a mis-tap is correctable without a
-              // separate "skip" control.
-              onChange(value === n ? null : n);
-            }}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="flex justify-between text-micro text-muted-foreground">
-        <span>Not at all</span>
-        <span>Completely</span>
-      </div>
-    </div>
-  );
-}
-
 export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   const navigate = useNavigate();
   // undefined = loading, null = no doc yet (show the questions)
@@ -119,12 +64,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   );
   const [feel, setFeel] = useState<PlanFeel | null>(null);
   const [focus, setFocus] = useState<MomentumFocus | null>(null);
-  const [clarity, setClarity] = useState<number | null>(null);
-  const [ease, setEase] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-
-  // Roughly monthly, derived from the week key alone — see the module.
-  const asksExperience = asksExperienceQuestions(weekKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,11 +74,6 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
         if (cancelled) return;
         setExisting(snap.exists() ? parseCheckin(snap.data()) : null);
       } catch (err) {
-        // Read failure → keep the review calm: hide the card entirely
-        // rather than risk a duplicate-nag or a broken form. Leaving the
-        // state `undefined` does exactly that (`parseCheckin(null)` is
-        // null — it would have re-shown the blank questions and let a
-        // resave overwrite an answer we simply failed to read).
         logger.error("momentumCheckin: load failed", err);
       }
     })();
@@ -147,9 +82,6 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
     };
   }, [uid, weekKey]);
 
-  /* A failed save left the form, or the card a dismissal meant to close,
-     with nothing said; offline the save waited for the connection, with
-     the button saying so the whole time (settleWrite.ts). */
   const save = async (record: MomentumCheckin) => {
     setSaving(true);
     try {
@@ -174,21 +106,10 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   const submit = () => {
     if (!feel) return;
     haptic("light");
-    // Both experience answers are optional: someone can answer the
-    // training half and leave these, and an unanswered one is absent
-    // rather than stored as a middling 3 nobody chose.
-    if (clarity !== null || ease !== null) {
-      trackLifecycleEvent("checkin_answered", {
-        ...(clarity !== null ? { clarity } : {}),
-        ...(ease !== null ? { ease } : {}),
-      });
-    }
     void save({
       weekKey,
       feel,
       focus,
-      ...(clarity !== null ? { clarity } : {}),
-      ...(ease !== null ? { ease } : {}),
       createdAt: Date.now(),
     });
   };
@@ -204,15 +125,11 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
     });
   };
 
-  // Loading, load-failed, or dismissed — render nothing. The review
-  // must be complete without the check-in.
+  // Loading, load-failed, or dismissed — render nothing.
   if (existing === undefined || existing?.dismissed) return null;
 
   // Read-back state: answered this week already.
   if (existing) {
-    // REVIEW-ROUTE-01: focus-first — a food-logging / weigh-in focus
-    // must route to its own area, not Programme. Feel refines the label
-    // within a Programme focus.
     const action = resolveReviewNextAction(existing.feel, existing.focus);
     const feelLabel = FEEL_OPTIONS.find(
       (o) => o.value === existing.feel
@@ -314,27 +231,6 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
               </button>
             ))}
           </div>
-          {asksExperience && (
-            <div className="space-y-3 pt-1">
-              {/* Separated from the training questions above, and labelled
-                  as being about the app: "the plan felt like a bit much"
-                  and "the app was hard to follow" are different
-                  complaints, and merging them loses both. */}
-              <p className="text-xs text-muted-foreground">
-                Two questions about the app. Both optional.
-              </p>
-              <ExperienceScale
-                label="Did this week’s plan make sense?"
-                value={clarity}
-                onChange={setClarity}
-              />
-              <ExperienceScale
-                label="Was logging easy this week?"
-                value={ease}
-                onChange={setEase}
-              />
-            </div>
-          )}
           <Button
             variant="neutral"
             onClick={submit}

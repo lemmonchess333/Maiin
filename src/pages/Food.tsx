@@ -2506,6 +2506,36 @@ export default function Food() {
               setHeroSheetOpen(false);
               navigate("/history?view=food&range=1W");
             }}
+            partialDay={
+              visibleTodaysMeals.length > 0 &&
+              uid &&
+              !accountProfile?.customCalorieTarget
+                ? {
+                    marked: dayMarkedIncomplete,
+                    onToggle: () => {
+                      haptic("light");
+                      const nextIncomplete = !dayMarkedIncomplete;
+                      void setFoodDayIncomplete(
+                        uid,
+                        selectedDate,
+                        nextIncomplete,
+                        todayStr
+                      ).then(
+                        () => {
+                          toast.success(
+                            nextIncomplete
+                              ? "Day marked partial and left out of calorie learning"
+                              : "Day counted in calorie learning again"
+                          );
+                        },
+                        () => {
+                          toast.error("Couldn’t save day status. Try again.");
+                        }
+                      );
+                    },
+                  }
+                : undefined
+            }
           />
         </Suspense>
       )}
@@ -2866,42 +2896,7 @@ export default function Food() {
           />
         </div>
 
-        {visibleTodaysMeals.length > 0 &&
-          uid &&
-          !accountProfile?.customCalorieTarget && (
-            <Button
-              variant="secondary"
-              fullWidth
-              aria-pressed={dayMarkedIncomplete}
-              onClick={() => {
-                haptic("light");
-                const nextIncomplete = !dayMarkedIncomplete;
-                void setFoodDayIncomplete(
-                  uid,
-                  selectedDate,
-                  nextIncomplete,
-                  todayStr
-                ).then(
-                  () => {
-                    toast.success(
-                      nextIncomplete
-                        ? "Day marked partial and left out of calorie learning"
-                        : "Day counted in calorie learning again"
-                    );
-                  },
-                  () => {
-                    toast.error("Couldn’t save day status. Try again.");
-                  }
-                );
-              }}
-            >
-              {dayMarkedIncomplete
-                ? "Partial day · tap to count in calorie learning"
-                : "Mark as partial day"}
-            </Button>
-          )}
-
-        {visibleTodaysMeals.length === 0 &&
+        {visibleTodaysMeals.length <= 1 &&
           !mealsLoading &&
           previousDayCopy &&
           uid && (

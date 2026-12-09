@@ -40,6 +40,14 @@ export default function IntervalBuilderPanel({
   const [workMode, setWorkMode] = useState<"distance" | "time">(() =>
     value.workDuration && !value.workDistance ? "time" : "distance"
   );
+  const [repsText, setRepsText] = useState(() => String(value.reps));
+  const [workDistText, setWorkDistText] = useState(() =>
+    String(value.workDistance ?? 1000)
+  );
+  const [workMinText, setWorkMinText] = useState(() =>
+    String(Math.max(1, Math.round((value.workDuration ?? 180) / 60)))
+  );
+  const [restText, setRestText] = useState(() => String(value.restDuration));
   const [paceText, setPaceText] = useState(() =>
     formatPaceInput(value.workPace, unit)
   );
@@ -49,6 +57,12 @@ export default function IntervalBuilderPanel({
   const applyPreset = (spec: IntervalSpec) => {
     haptic("light");
     setWorkMode(spec.workDuration && !spec.workDistance ? "time" : "distance");
+    setRepsText(String(spec.reps));
+    setWorkDistText(String(spec.workDistance ?? 1000));
+    setWorkMinText(
+      String(Math.max(1, Math.round((spec.workDuration ?? 180) / 60)))
+    );
+    setRestText(String(spec.restDuration));
     setPaceText(formatPaceInput(spec.workPace, unit));
     onChange(spec);
   };
@@ -57,10 +71,14 @@ export default function IntervalBuilderPanel({
     setWorkMode(nextMode);
     if (nextMode === "time") {
       const { workDistance: _drop, ...rest } = value;
-      onChange({ ...rest, workDuration: value.workDuration ?? 180 });
+      const duration = value.workDuration ?? 180;
+      setWorkMinText(String(Math.max(1, Math.round(duration / 60))));
+      onChange({ ...rest, workDuration: duration });
     } else {
       const { workDuration: _drop, ...rest } = value;
-      onChange({ ...rest, workDistance: value.workDistance ?? 1000 });
+      const dist = value.workDistance ?? 1000;
+      setWorkDistText(String(dist));
+      onChange({ ...rest, workDistance: dist });
     }
   };
 
@@ -180,16 +198,31 @@ export default function IntervalBuilderPanel({
           <input
             id="interval-reps"
             type="number"
+            inputMode="numeric"
             min={1}
             max={30}
             step={1}
-            value={value.reps}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                reps: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
-              })
-            }
+            value={repsText}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setRepsText(raw);
+              const parsed = Number(raw);
+              if (raw.trim() !== "" && Number.isFinite(parsed) && parsed >= 1) {
+                onChange({
+                  ...value,
+                  reps: Math.max(1, Math.min(30, Math.round(parsed))),
+                });
+              }
+            }}
+            onBlur={() => {
+              const parsed = Number(repsText);
+              const clamped =
+                repsText.trim() !== "" && Number.isFinite(parsed)
+                  ? Math.max(1, Math.min(30, Math.round(parsed)))
+                  : value.reps;
+              setRepsText(String(clamped));
+              if (clamped !== value.reps) onChange({ ...value, reps: clamped });
+            }}
             className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
           />
         </div>
@@ -205,19 +238,41 @@ export default function IntervalBuilderPanel({
             <input
               id="interval-workDistance"
               type="number"
+              inputMode="numeric"
               min={100}
               max={5000}
               step={100}
-              value={value.workDistance ?? 1000}
+              value={workDistText}
               onChange={(e) => {
+                const raw = e.target.value;
+                setWorkDistText(raw);
+                const parsed = Number(raw);
+                if (
+                  raw.trim() !== "" &&
+                  Number.isFinite(parsed) &&
+                  parsed >= 100
+                ) {
+                  const { workDuration: _drop, ...rest } = value;
+                  onChange({
+                    ...rest,
+                    workDistance: Math.max(
+                      100,
+                      Math.min(5000, Math.round(parsed))
+                    ),
+                  });
+                }
+              }}
+              onBlur={() => {
+                const parsed = Number(workDistText);
+                const clamped =
+                  workDistText.trim() !== "" && Number.isFinite(parsed)
+                    ? Math.max(100, Math.min(5000, Math.round(parsed)))
+                    : (value.workDistance ?? 1000);
+                setWorkDistText(String(clamped));
                 const { workDuration: _drop, ...rest } = value;
-                onChange({
-                  ...rest,
-                  workDistance: Math.max(
-                    100,
-                    Math.min(5000, Number(e.target.value) || 100)
-                  ),
-                });
+                if (clamped !== value.workDistance) {
+                  onChange({ ...rest, workDistance: clamped });
+                }
               }}
               className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
             />
@@ -233,20 +288,43 @@ export default function IntervalBuilderPanel({
             <input
               id="interval-workDuration"
               type="number"
+              inputMode="numeric"
               min={1}
               max={30}
               step={1}
-              value={Math.max(1, Math.round((value.workDuration ?? 180) / 60))}
+              value={workMinText}
               onChange={(e) => {
-                const { workDistance: _drop, ...rest } = value;
-                const mins = Math.max(
+                const raw = e.target.value;
+                setWorkMinText(raw);
+                const parsed = Number(raw);
+                if (
+                  raw.trim() !== "" &&
+                  Number.isFinite(parsed) &&
+                  parsed >= 1
+                ) {
+                  const { workDistance: _drop, ...rest } = value;
+                  const mins = Math.max(1, Math.min(30, Math.round(parsed)));
+                  onChange({
+                    ...rest,
+                    workDuration: mins * 60,
+                  });
+                }
+              }}
+              onBlur={() => {
+                const parsed = Number(workMinText);
+                const fallbackMins = Math.max(
                   1,
-                  Math.min(30, Number(e.target.value) || 1)
+                  Math.round((value.workDuration ?? 180) / 60)
                 );
-                onChange({
-                  ...rest,
-                  workDuration: mins * 60,
-                });
+                const mins =
+                  workMinText.trim() !== "" && Number.isFinite(parsed)
+                    ? Math.max(1, Math.min(30, Math.round(parsed)))
+                    : fallbackMins;
+                setWorkMinText(String(mins));
+                const { workDistance: _drop, ...rest } = value;
+                if (mins * 60 !== value.workDuration) {
+                  onChange({ ...rest, workDuration: mins * 60 });
+                }
               }}
               className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
             />
@@ -263,19 +341,37 @@ export default function IntervalBuilderPanel({
           <input
             id="interval-restDuration"
             type="number"
+            inputMode="numeric"
             min={10}
             max={600}
             step={10}
-            value={value.restDuration}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                restDuration: Math.max(
-                  10,
-                  Math.min(600, Number(e.target.value) || 10)
-                ),
-              })
-            }
+            value={restText}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setRestText(raw);
+              const parsed = Number(raw);
+              if (
+                raw.trim() !== "" &&
+                Number.isFinite(parsed) &&
+                parsed >= 10
+              ) {
+                onChange({
+                  ...value,
+                  restDuration: Math.max(10, Math.min(600, Math.round(parsed))),
+                });
+              }
+            }}
+            onBlur={() => {
+              const parsed = Number(restText);
+              const clamped =
+                restText.trim() !== "" && Number.isFinite(parsed)
+                  ? Math.max(10, Math.min(600, Math.round(parsed)))
+                  : value.restDuration;
+              setRestText(String(clamped));
+              if (clamped !== value.restDuration) {
+                onChange({ ...value, restDuration: clamped });
+              }
+            }}
             className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
           />
         </div>

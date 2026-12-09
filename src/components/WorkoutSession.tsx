@@ -3661,6 +3661,11 @@ export default function WorkoutSession({
                     if (!text) return;
                     haptic("light");
                     savePinnedCue(currentExercise.exerciseId, text);
+                    setExerciseNotes((prev) => {
+                      const next = { ...prev };
+                      delete next[currentExIndex];
+                      return next;
+                    });
                     toast.success("Setup cue pinned for future sessions", {
                       id: "pinned-cue-saved",
                     });

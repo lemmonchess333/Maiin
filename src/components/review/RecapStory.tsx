@@ -29,6 +29,7 @@ export default function RecapStory({
   eyebrow,
   slides,
   onClose,
+  onSlideChange,
   title = "Weekly Review",
   label = "Weekly recap",
 }: {
@@ -36,6 +37,8 @@ export default function RecapStory({
   eyebrow: string;
   slides: readonly RecapSlide[];
   onClose: () => void;
+  /** Called whenever the active slide index changes (0-based). */
+  onSlideChange?: (index: number) => void;
   /** The page's heading, for screen readers. The year recap is "Your year". */
   title?: string;
   /** What the cards are called, for screen readers. */
@@ -50,12 +53,14 @@ export default function RecapStory({
 
   const goTo = useCallback(
     (target: number) => {
-      if (!track) return;
       const i = Math.max(0, Math.min(slides.length - 1, target));
+      setIndex(i);
+      onSlideChange?.(i);
+      if (!track) return;
       // Optional only because jsdom has no element scrolling.
       track.scrollTo?.({ left: i * track.clientWidth });
     },
-    [track, slides.length]
+    [track, slides.length, onSlideChange]
   );
 
   useEffect(() => {
@@ -134,7 +139,9 @@ export default function RecapStory({
         onScroll={(event) => {
           const el = event.currentTarget;
           if (el.clientWidth > 0) {
-            setIndex(Math.round(el.scrollLeft / el.clientWidth));
+            const nextIndex = Math.round(el.scrollLeft / el.clientWidth);
+            setIndex(nextIndex);
+            onSlideChange?.(nextIndex);
           }
         }}
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
