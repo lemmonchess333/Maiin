@@ -1,5 +1,7 @@
+import { EASE_DRAWER, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 import {
   m,
   useMotionValue,
@@ -64,7 +66,87 @@ interface MacroColumnProps {
   size?: "tile" | "compact" | "row";
 }
 
-const RING_EASE = [0.32, 0.72, 0, 1] as [number, number, number, number];
+type MacroSize = NonNullable<MacroColumnProps["size"]>;
+
+/* The tile's lines, shared with its placeholder (`MacroColumnPlaceholder`)
+   so the two cannot drift: a placeholder a few pixels shorter than the
+   tile moved everything under Home's food card when the meals landed. */
+const figureClass = (size: MacroSize) =>
+  cn(
+    "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap",
+    size === "row"
+      ? "text-xl"
+      : size === "compact"
+        ? "text-xl mt-1.5"
+        : "text-2xl mt-2"
+  );
+const unitClass = (size: MacroSize) =>
+  cn(
+    "font-sans font-medium tracking-normal text-muted-foreground",
+    size === "tile" ? "text-base" : "text-sm"
+  );
+const WORD_CLASS = "text-xs text-muted-foreground mt-0.5 lowercase";
+/** How far left a full-width fill sits to show `share` (0 to 1) of it. */
+const slid = (share: number) => `${(share - 1) * 100}%`;
+const barClass = (size: MacroSize) =>
+  cn(
+    "relative w-full rounded-full overflow-hidden",
+    size === "row"
+      ? "h-1 mt-1.5"
+      : size === "compact"
+        ? "h-1.5 mt-2"
+        : "h-1.5 mt-2.5"
+  );
+const iconClass = (size: MacroSize) =>
+  size === "row" ? "size-4" : size === "compact" ? "size-5" : "size-6";
+const nameClass = (size: MacroSize) => (size === "compact" ? "mt-1.5" : "mt-2");
+
+/**
+ * A tile's place while the day's meals are read: the tile's own lines in
+ * its own type, with nothing said in them. Not for the row form.
+ */
+export function MacroColumnPlaceholder({
+  label,
+  size = "tile",
+}: {
+  label: string;
+  size?: Exclude<MacroSize, "row">;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`${label} loading`}
+      className="flex min-w-0 flex-1 flex-col items-center text-center"
+    >
+      <div aria-hidden="true" className="contents">
+        <span
+          className={cn(
+            "ds-skeleton rounded-md bg-muted dark:bg-muted/60",
+            iconClass(size)
+          )}
+        />
+        <div className="flex flex-col items-center">
+          <p className={figureClass(size)}>
+            <SkeletonText>00</SkeletonText>
+            <span className={cn(unitClass(size), "invisible")}>g</span>
+          </p>
+          <p className={WORD_CLASS}>
+            <SkeletonText>left</SkeletonText>
+          </p>
+        </div>
+        <div
+          className={cn(
+            barClass(size),
+            "ds-skeleton bg-muted dark:bg-muted/60"
+          )}
+        />
+        <SectionLabel className={nameClass(size)}>
+          <SkeletonText>{label}</SkeletonText>
+        </SectionLabel>
+      </div>
+    </div>
+  );
+}
 
 export default function MacroColumn({
   macroKey,
@@ -206,15 +288,15 @@ export default function MacroColumn({
       // late all-macros-done celebration (Food-delight #2).
       haptic("light");
       controls.push(
-        animate(pulseOpacity, [1, 0.6, 1], { duration: 0.4, ease: "easeOut" })
+        animate(pulseOpacity, [1, 0.6, 1], { duration: 0.4, ease: EASE_OUT })
       );
       controls.push(
-        animate(iconScale, [1, 1.35, 1], { duration: 0.5, ease: "easeOut" })
+        animate(iconScale, [1, 1.35, 1], { duration: 0.5, ease: EASE_OUT })
       );
     } else if (intakeIncreased) {
       // Ordinary log — a light, satisfying tick.
       controls.push(
-        animate(iconScale, [1, 1.15, 1], { duration: 0.35, ease: "easeOut" })
+        animate(iconScale, [1, 1.15, 1], { duration: 0.35, ease: EASE_OUT })
       );
     }
     if (controls.length) return () => controls.forEach((c) => c.stop());
@@ -245,21 +327,16 @@ export default function MacroColumn({
 
       Keep the scale pop — that is per-log feedback, not a state.
 
-      And no colour: the glyph is the secondary grey (owner, 28 November
-      2026, "a calmer macro palette"). The name beside it says which
-      macro it is, so its colour said nothing the bar under it does not,
-      and three coloured glyphs beside the ring put five accents on one
-      card. */
+      Each glyph carries its macro's colour so the Protein, Carbs and Fat
+      row stays immediately legible and vibrant even at 0g logged. */
   const icon = (
     <m.span
       className="relative inline-flex shrink-0 items-center justify-center"
       style={{ scale: iconScale }}
     >
       <Icon
-        className={cn(
-          "relative text-muted-foreground",
-          row ? "size-4" : compact ? "size-5" : "size-6"
-        )}
+        className={cn("relative", iconClass(size))}
+        style={{ color }}
         strokeWidth={2}
         aria-hidden="true"
       />
@@ -289,25 +366,14 @@ export default function MacroColumn({
      mounted, so the figure starts at its value rather than counting up
      from zero (`SwapFade`). */
   const figure = (swapped: boolean) => (
-    <FigureTag
-      className={cn(
-        "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap",
-        row ? "text-xl" : compact ? "text-xl mt-1.5" : "text-2xl mt-2"
-      )}
-    >
+    <FigureTag className={figureClass(size)}>
       <AnimatedNumber
         value={displayValue}
         duration={numberDurationSec}
-        ease={RING_EASE}
+        ease={EASE_DRAWER}
         fromZero={drawIn && !swapped}
       />
-      <span
-        data-macro-unit=""
-        className={cn(
-          "font-sans font-medium tracking-normal text-muted-foreground",
-          row || compact ? "text-sm" : "text-base"
-        )}
-      >
+      <span data-macro-unit="" className={unitClass(size)}>
         g
       </span>
     </FigureTag>
@@ -329,10 +395,7 @@ export default function MacroColumn({
   const bar = (
     <div
       data-macro-bar=""
-      className={cn(
-        "relative w-full rounded-full overflow-hidden transition-opacity duration-300",
-        row ? "h-1 mt-1.5" : compact ? "h-1.5 mt-2" : "h-1.5 mt-2.5"
-      )}
+      className={cn(barClass(size), "transition-opacity duration-300")}
       style={{
         /* A compact tile sits on Home's card beside the calorie ring,
            so its track is the ring's grey groove (CalorieRing's
@@ -349,13 +412,17 @@ export default function MacroColumn({
           barFillPct === 0 && overshootPct === 0 && !compact && !row ? 0.4 : 1,
       }}
     >
+      {/* Each layer is the track's full width, slid in from the left
+          by a transform: framer runs that off the main thread, where a
+          width redrew the tile every frame while Food's wheel was
+          drawing in beside it. */}
       <m.div
-        className="h-full rounded-full"
+        className="h-full w-full rounded-full"
         style={{ background: overColor, opacity: pulseOpacity }}
-        initial={{ width: settled ? `${barFillPct * 100}%` : "0%" }}
-        animate={{ width: `${barFillPct * 100}%` }}
+        initial={{ x: settled ? slid(barFillPct) : "-100%" }}
+        animate={{ x: slid(barFillPct) }}
         transition={{
-          width: { duration: reduce ? 0 : barTransitionSec, ease: RING_EASE },
+          x: { duration: reduce ? 0 : barTransitionSec, ease: EASE_DRAWER },
         }}
       />
       {/* Overshoot overlay — darker shade layered from the left,
@@ -364,18 +431,18 @@ export default function MacroColumn({
           rather than racing the base bar. */}
       {isOver && (
         <m.div
-          className="absolute inset-y-0 left-0 rounded-full"
+          className="absolute inset-0 rounded-full"
           style={{
             background: overColor,
             filter: "brightness(0.65) saturate(1.2)",
             opacity: pulseOpacity,
           }}
-          initial={{ width: settled ? `${overshootPct * 100}%` : "0%" }}
-          animate={{ width: `${overshootPct * 100}%` }}
+          initial={{ x: settled ? slid(overshootPct) : "-100%" }}
+          animate={{ x: slid(overshootPct) }}
           transition={{
-            width: {
+            x: {
               duration: reduce ? 0 : barDurationSec,
-              ease: RING_EASE,
+              ease: EASE_DRAWER,
               delay: reduce ? 0 : 0.15,
             },
           }}
@@ -468,9 +535,7 @@ export default function MacroColumn({
                 {/* Mode-aware label sits below the big number.
                     Always-rendered rather than conditionally suppressed
                     so the line height stays stable across mode toggles. */}
-                <p className="text-xs text-muted-foreground mt-0.5 lowercase">
-                  {displayLabel}
-                </p>
+                <p className={WORD_CLASS}>{displayLabel}</p>
               </div>
             )}
           </SwapFade>{" "}
@@ -479,9 +544,7 @@ export default function MacroColumn({
               `X / Yg` ratio line above) so the card's colour identity is
               carried by the icon + big number + progress bar, not duplicated
               four times. The label is a caption, not a headline. */}
-          <SectionLabel className={compact ? "mt-1.5" : "mt-2"}>
-            {label}
-          </SectionLabel>
+          <SectionLabel className={nameClass(size)}>{label}</SectionLabel>
         </>
       )}
     </button>

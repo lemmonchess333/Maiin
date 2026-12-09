@@ -8,9 +8,17 @@
  * designs it keeps as options rather than flattening.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  cleanup,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 
-vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
+const hapticMock = vi.fn();
+vi.mock("@/lib/haptic", () => ({ haptic: (...args: unknown[]) => hapticMock(...args) }));
 
 import { motion } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
@@ -242,5 +250,179 @@ describe("PageShell subtitle below the title row", () => {
     expect(
       action.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+  });
+
+  it("lays a summary between the subtitle and the controls, inside the header", () => {
+    render(
+      <PageShell
+        title="Train"
+        subtitle="Week 6 of 16 · Build · 3 days/week"
+        subtitleBelow
+        summary={<a href="/program/plan">Your plan: week 6 of 16</a>}
+        controls={<button type="button">Lift</button>}
+      >
+        x
+      </PageShell>
+    );
+    const line = screen.getByText("Week 6 of 16 · Build · 3 days/week");
+    const summary = screen.getByRole("link", {
+      name: "Your plan: week 6 of 16",
+    });
+    const control = screen.getByRole("button", { name: "Lift" });
+    expect(summary.closest("header")).not.toBeNull();
+    expect(
+      line.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      summary.compareDocumentPosition(control) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("lays the controls first when they switch what the line and the summary say", () => {
+    render(
+      <PageShell
+        title="Train"
+        subtitle="Week 6 of 16 · Build · 3 days/week"
+        subtitleBelow
+        summary={<a href="/program/plan">Your plan: week 6 of 16</a>}
+        controls={<button type="button">Lift</button>}
+        controlsAbove
+      >
+        x
+      </PageShell>
+    );
+    const control = screen.getByRole("button", { name: "Lift" });
+    const line = screen.getByText("Week 6 of 16 · Build · 3 days/week");
+    const summary = screen.getByRole("link", {
+      name: "Your plan: week 6 of 16",
+    });
+    expect(control.closest("header")).not.toBeNull();
+    expect(
+      control.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      line.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Once, not above and below.
+    expect(screen.getAllByRole("button", { name: "Lift" })).toHaveLength(1);
+  });
+});
+
+describe("PageShell collapsing compact header", () => {
+  it("reveals a frosted compact title bar when the H1 scrolls past the top and scrolls back to top on tap", async () => {
+    let observerCallback: IntersectionObserverCallback | null = null;
+    const observeMock = vi.fn();
+    const disconnectMock = vi.fn();
+    const originalIO = globalThis.IntersectionObserver;
+    class MockIO implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "";
+      readonly thresholds = [0];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe = observeMock;
+      unobserve = vi.fn();
+      disconnect = disconnectMock;
+      takeRecords = () => [];
+    }
+    globalThis.IntersectionObserver = MockIO;
+    const scrollToSpy = vi
+      .spyOn(window, "scrollTo")
+      .mockImplementation(() => {});
+    hapticMock.mockClear();
+
+    try {
+      render(<PageShell title="Progress">x</PageShell>);
+      expect(screen.queryByTestId("compact-page-header")).toBeNull();
+      expect(observeMock).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        observerCallback?.(
+          [
+            {
+              isIntersecting: false,
+              boundingClientRect: {
+                top: -48,
+                bottom: -8,
+                height: 40,
+                left: 0,
+                right: 200,
+                width: 200,
+                x: 0,
+                y: -48,
+                toJSON: () => ({}),
+              },
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver
+        );
+      });
+
+      const bar = screen.getByTestId("compact-page-header");
+      expect(bar).toBeInTheDocument();
+      const topBtn = screen.getByRole("button", { name: "Scroll to top" });
+      expect(topBtn).toHaveTextContent("Progress");
+
+      fireEvent.click(topBtn);
+      expect(hapticMock).toHaveBeenCalledWith("light");
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0 });
+
+      act(() => {
+        observerCallback?.(
+          [
+            {
+              isIntersecting: true,
+              boundingClientRect: {
+                top: 24,
+                bottom: 64,
+                height: 40,
+                left: 0,
+                right: 200,
+                width: 200,
+                x: 0,
+                y: 24,
+                toJSON: () => ({}),
+              },
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver
+        );
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId("compact-page-header")).toBeNull();
+      });
+    } finally {
+      globalThis.IntersectionObserver = originalIO;
+      scrollToSpy.mockRestore();
+    }
+  });
+
+  it("never observes or shows a compact bar when titleHidden is true", () => {
+    const observeMock = vi.fn();
+    const originalIO = globalThis.IntersectionObserver;
+    class MockIO implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "";
+      readonly thresholds = [0];
+      observe = observeMock;
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = () => [];
+    }
+    globalThis.IntersectionObserver = MockIO;
+
+    try {
+      render(
+        <PageShell title="Today" titleHidden eyebrow="Sat 7 Nov">
+          x
+        </PageShell>
+      );
+      expect(observeMock).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("compact-page-header")).toBeNull();
+    } finally {
+      globalThis.IntersectionObserver = originalIO;
+    }
   });
 });

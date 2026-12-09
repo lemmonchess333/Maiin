@@ -881,11 +881,13 @@ describe("iOS project wiring — the app's own plugins", () => {
     // HeartRateSensor: a Bluetooth heart rate sensor (Run24 (12)).
     // HomeWidgets: the Home Screen widgets' snapshot and queued drinks (Wid1).
     // AccessibilityPrefs: Reduce Transparency, which WebKit cannot see (DS6).
+    // TroposHaptics: haptic shapes on one warm Core Haptics engine.
     expect(plugins.map((p) => p.jsName).sort()).toEqual([
       "AccessibilityPrefs",
       "HeartRateSensor",
       "HomeWidgets",
       "MotionActivity",
+      "TroposHaptics",
       "WatchRun",
     ]);
     for (const { cls, jsName } of plugins) {
@@ -895,6 +897,7 @@ describe("iOS project wiring — the app's own plugins", () => {
         "src/lib/homeWidgets.ts",
         "src/lib/reducedTransparency.ts",
         "src/lib/runMotionSource.ts",
+        "src/lib/troposHapticsPlugin.ts",
         "src/lib/watchRunBridge.ts",
       ].filter((file) =>
         new RegExp(`registerPlugin<\\w+>\\("${jsName}"\\)`).test(read(file))

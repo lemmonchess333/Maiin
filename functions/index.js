@@ -2110,7 +2110,11 @@ exports.createCheckoutSession = functions
   // STRIPE_SECRET_KEY: creates the Stripe Checkout session.
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [STRIPE_SECRET_KEY] })
   .https.onRequest((req, res) => {
-    corsForPayments(req, res, async () => {
+    corsForPayments(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).json({ error: "Origin not allowed." });
+        return;
+      }
       try {
         if (req.method !== "POST") {
           res.status(405).json({ error: "Method not allowed" });
@@ -3655,7 +3659,7 @@ async function recordReminderPush(uid, kind, settle, sentAt) {
   );
 }
 
-async function maybeSendStreakNudge(uid, now, profile) {
+async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   // The sweep passes the user's document it already read; the hour is
   // checked from it before anything else is.
   const timezone =
@@ -3666,11 +3670,15 @@ async function maybeSendStreakNudge(uid, now, profile) {
   // The person's evening reminder: on, carried by push (the account takes
   // push), and this is its local hour. Off, or on the phone, the server
   // sends nothing (App1 Q26: one switch, one time, one channel).
-  const consentSnap = await db.doc(`users/${uid}/settings/push`).get();
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
   const hour = await reminderChoices.streakReminderPushHour(
     db,
     uid,
-    consentSnap.data() || null
+    pushConsent
   );
   if (hour === null || !isLocalSendHour(now, timezone, hour)) return false;
 
@@ -3837,7 +3845,7 @@ async function maybeSendStreakNudge(uid, now, profile) {
 // Last in the day's order (App1 Q60, lib/pushBudget.js): it starts at 10:00,
 // after the 09:00 pushes, gives way to an evening reminder still to come,
 // and waits for a later hour or day when today's push has gone.
-async function maybeSendBadgeNudge(uid, now, profile) {
+async function maybeSendBadgeNudge(uid, now, profile, sharedPushConsent) {
   const timezone =
     (profile || (await db.doc(`users/${uid}`).get()).data() || {}).timezone ||
     null;
@@ -3852,14 +3860,18 @@ async function maybeSendBadgeNudge(uid, now, profile) {
   )
     return false;
 
-  const [streakSnap, consentSnap, stateSnap] = await Promise.all([
+  // Check consent BEFORE fetching streaks/data and settings/pushState so
+  // opted-out or badge-muted users incur zero extra subcollection reads.
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!mayTargetUserConsent(pushConsent, "badge")) return false;
+
+  const [streakSnap, stateSnap] = await Promise.all([
     db.doc(`users/${uid}/streaks/data`).get(),
-    db.doc(`users/${uid}/settings/push`).get(),
     db.doc(`users/${uid}/settings/pushState`).get(),
   ]);
-
-  // Consent: badge push must be opted in.
-  if (!mayTargetUserConsent(consentSnap.data() || null, "badge")) return false;
 
   const state = stateSnap.data() || {};
   // ≤1/day idempotency (local day).
@@ -3916,10 +3928,10 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 // reminder's one time, App1 Q26; it was 08:00 against the phone's 09:00). Celebratory
 // when the user kept up; fell-behind-aware (deep-links the Programme page where
 // the FellBehindSheet surfaces) when they ran <50% of their weekly target last
-// week. Fell-behind status is computed FRESH here from the prior week, NOT read
-// from the persisted `pendingFellBehindPrompt`: this fires at the user's local
-// Monday 8am, which for east-of-UTC users is BEFORE `weeklyFellBehindCheck`'s
-// 05:00 UTC pass — so the persisted flag would be stale for them. It shares the
+// week. Fell-behind status is computed FRESH here from the user's own prior
+// week, NOT read from the persisted `pendingFellBehindPrompt`, so a run saved
+// after `weeklyFellBehindCheck` graded the week at 05:00 on the same Monday
+// still counts. It shares the
 // `_fellBehindRatio` computation with that check (single source of truth), and
 // when behind it ensures the flag is written (idempotent merge, same shape) so
 // the deep-link target reliably exists when the user taps. Counts under the
@@ -3939,7 +3951,7 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 const RECAP_LOCAL_HOUR = reminderChoices.REVIEW_REMINDER_HOUR;
 const RECAP_LOCAL_WEEKDAY = 1; // Monday (0=Sun..6=Sat)
 
-async function maybeSendWeeklyRecap(uid, now, profile) {
+async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   // Cheap gate first: the tz (from the sweep's read, or one profile read),
   // then the local Monday-09:00 check (skips the heavier reads on the other
   // 167 hours of the week).
@@ -3952,30 +3964,29 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
 
   const todayKey = localDateKeyInTz(now, timezone);
 
-  const [consentSnap, stateSnap] = await Promise.all([
-    db.doc(`users/${uid}/settings/push`).get(),
-    db.doc(`users/${uid}/settings/pushState`).get(),
-  ]);
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
+
+  const stateSnap = await db.doc(`users/${uid}/settings/pushState`).get();
 
   // The person's Monday review reminder: on, and carried by push. Off, or
   // on the phone, the server sends nothing (App1 Q26).
-  if (
-    !(await reminderChoices.reviewReminderByPush(
-      db,
-      uid,
-      consentSnap.data() || null
-    ))
-  )
+  if (!(await reminderChoices.reviewReminderByPush(db, uid, pushConsent)))
     return false;
 
   const state = stateSnap.data() || {};
   if (state.lastRecapDateKey === todayKey) return false; // ≤1 recap/day
 
-  // Fell-behind status computed fresh from the prior week (shared helper, so it
-  // can't drift from weeklyFellBehindCheck). null → no prescriptive target
-  // (freeform / recovery / target<1) → celebratory recap.
+  // Fell-behind status computed fresh from the person's own last week (shared
+  // helper, so it can't drift from weeklyFellBehindCheck). The UTC week was
+  // the one before it east of UTC+9, where 09:00 on Monday is still Sunday in
+  // UTC (K4). null → no prescriptive target (freeform / recovery / target<1)
+  // → celebratory recap.
   const ctx = await readUserProgramContext(uid);
-  const range = _priorWeekUtcRange(now.getTime());
+  const range = fellBehindWeek.priorLocalWeekRange(now.getTime(), timezone);
   let priorWeekRuns = [];
   if (ctx) {
     try {
@@ -4053,8 +4064,9 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
 
   // Behind → ensure the deep-link target exists. Write the fell-behind flag
   // (same shape weeklyFellBehindCheck writes) if it isn't already present for
-  // this week, so a user who taps before the 05:00 UTC sweep still lands on the
-  // FellBehindSheet. Idempotent + deletion-lock guarded.
+  // this week, so a user who taps still lands on the FellBehindSheet when a
+  // run saved since the 05:00 check put them behind. Idempotent +
+  // deletion-lock guarded.
   const existingFlag =
     (ctx && ctx.programState && ctx.programState.pendingFellBehindPrompt) ||
     null;
@@ -4115,6 +4127,15 @@ exports.hourlyStreakNudge = functions
             if (!timezone || withinQuietHours(localHourInTz(now, timezone))) {
               return;
             }
+            // All three senders (recap, streak, badge) require global push
+            // opt-in. Reading `settings/push` once here short-circuits every
+            // non-push user before deletion-lock, reminders, streaks, and
+            // pushState reads (~6-8 Firestore reads saved per user per hour).
+            const pushConsent =
+              (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+            if (!pushConsent || !pushConsent.enabled) {
+              return;
+            }
             if (
               !(await accountDeletionLocks.shouldSystemWriteProceed(
                 db,
@@ -4129,7 +4150,8 @@ exports.hourlyStreakNudge = functions
             // skip the others. All three share the day's one push (App1 Q60,
             // lib/pushBudget.js), whose order decides between them.
             try {
-              if (await maybeSendWeeklyRecap(uid, now, profile)) recapSent++;
+              if (await maybeSendWeeklyRecap(uid, now, profile, pushConsent))
+                recapSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: recap send failed", {
                 uid,
@@ -4137,7 +4159,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendStreakNudge(uid, now, profile)) sent++;
+              if (await maybeSendStreakNudge(uid, now, profile, pushConsent))
+                sent++;
             } catch (e) {
               console.error("hourlyStreakNudge: streak send failed", {
                 uid,
@@ -4145,7 +4168,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendBadgeNudge(uid, now, profile)) badgeSent++;
+              if (await maybeSendBadgeNudge(uid, now, profile, pushConsent))
+                badgeSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: badge send failed", {
                 uid,
@@ -5682,6 +5706,7 @@ async function backfillChallengeProgressForParticipant(
       `backfillChallengeProgress: error for ${uid}/${challengeId}:`,
       err.message
     );
+    throw err;
   }
 }
 
@@ -6614,8 +6639,16 @@ exports.onRunUpdated = functions
             nowMs,
           });
       });
+      const trackChanged = runCorrections.runRoutePointsChanged(
+        before,
+        change.after.data()
+      );
       await steps.run("post", () =>
-        runCorrections.syncSharedRunFigures(db, uid, runId, { fieldValue })
+        runCorrections.syncSharedRunFigures(db, uid, runId, {
+          fieldValue,
+          trackChanged,
+          getBucket: () => admin.storage().bucket(),
+        })
       );
       steps.settle();
     }
@@ -7029,9 +7062,20 @@ exports.onPrivacyZoneWritten = functions
       ))
     )
       return null;
-    await segments.refreshAllBoardEntries(db, uid, {
-      nowMs: eventTimeMs(context),
-    });
+    const steps = triggerSteps(`onPrivacyZoneWritten ${uid}`);
+    await steps.run("segments", () =>
+      segments.refreshAllBoardEntries(db, uid, {
+        nowMs: eventTimeMs(context),
+      })
+    );
+    await steps.run("post routes", () =>
+      runCorrections.refreshSharedRunRoutesForPrivacy(db, uid, {
+        fieldValue: admin.firestore.FieldValue,
+        getBucket: () => admin.storage().bucket(),
+        logger: functions.logger,
+      })
+    );
+    steps.settle();
     return null;
   });
 
@@ -7847,6 +7891,14 @@ exports.onSpacePostWritten = functions
         getBucket: () => admin.storage().bucket(),
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (
+        !after &&
+        change.before.ref &&
+        typeof change.before.ref.listCollections === "function"
+      ) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
     } catch (err) {
       functions.logger.error("onSpacePostWritten.error", {
         spaceId,
@@ -7919,6 +7971,10 @@ exports.screenPhoto = functions
         "Sign-in required."
       );
     }
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      admin.firestore(),
+      context.auth.uid
+    );
     const path = data && typeof data === "object" ? data.path : undefined;
     if (photoScreen.screenedOwner(path) !== context.auth.uid) {
       throw new functions.https.HttpsError(
@@ -9731,20 +9787,23 @@ exports.sharedCard = functions
 // the adaptive-plan prompt on next app open (per the Q24 lock —
 // shift / compress / skip-and-continue).
 //
-// Schedule: Mondays 05:00 UTC. Runs AFTER `weeklyPerformanceRollup`
-// (Sundays 23:15 UTC) so any week-end reconciliation has settled
-// before the fell-behind check evaluates the prior week.
+// Schedule: 05:00 on each person's own Monday (K4, engine audit
+// 2026-11). It ran once at Monday 05:00 UTC, which is 21:00 on Sunday in
+// Los Angeles: a run later that evening never counted, and a week could be
+// flagged as fallen behind before it was over. Now the job runs at the top
+// of every UTC hour of Sunday and Monday, and grades a person only in the
+// hour that is 05:00 on their Monday (UTC for one with no timezone), from
+// the user document the sweep's page already holds, so the other hours
+// read nothing more.
 //
 // Bounded reads — same `lastActiveAt >= now - 30d` discipline as
 // other sweep functions; we don't iterate the full users collection
 // even on query failure.
 //
 // Implementation notes:
-//   - "Prior week" is Mon..Sun in UTC (Monday-anchored per RunWk2;
-//     it was Sun..Sat before that). The server runs in UTC and
-//     `date` fields on saved runs are local-date strings — close
-//     enough at the 50% threshold that timezone edges don't matter
-//     for the prompt trigger.
+//   - "Prior week" is the person's own Mon..Sun (Monday-anchored per
+//     RunWk2; it was Sun..Sat before that), matched against the
+//     local-date strings saved runs carry in `date`.
 //   - "Real saved run" mirrors the volume-eligibility predicate
 //     from `onRunCreated`: not invalid, not save-anyway, distance
 //     ≥50m, duration ≥30s. Q5 P25 ("real activity only" for
@@ -9831,36 +9890,41 @@ async function _runWeeklyFellBehindCheckForUser(uid, range) {
   return decision;
 }
 
-// ── Scheduled: weekly fell-behind check (Mondays 05:00 UTC) ──
+// ── Scheduled: weekly fell-behind check (05:00 on each person's Monday) ──
 
 exports.weeklyFellBehindCheck = functions
   .runWith(SCHEDULED_CAP)
-  .pubsub.schedule("0 5 * * 1")
+  .pubsub.schedule("0 * * * 0,1")
   .timeZone("Etc/UTC")
   .onRun(() =>
     jobRuns.recordJobRun(db, "weeklyFellBehindCheck", async () => {
       let summary = null;
       try {
         console.log("weeklyFellBehindCheck: starting");
-        const range = _priorWeekUtcRange(Date.now());
-        console.log(
-          `weeklyFellBehindCheck: evaluating week ${range.weekKey} ` +
-            `(${range.weekStart}..${range.weekEnd})`
-        );
+        const now = Date.now();
+        let graded = 0;
         let setCount = 0;
         let clearCount = 0;
         summary = await sweepActiveUsers({
           name: "weeklyFellBehindCheck",
           cutoffDays: 30,
-          perUser: async (uid) => {
+          perUser: async (uid, profile) => {
+            const range = fellBehindWeek.weekDueForGrading(
+              now,
+              profile.timezone
+            );
+            if (!range) return;
+            graded += 1;
             const decision = await _runWeeklyFellBehindCheckForUser(uid, range);
             if (decision.action === "set") setCount += 1;
             if (decision.action === "clear") clearCount += 1;
           },
         });
         console.log(
-          `weeklyFellBehindCheck: done — set=${setCount}, clear=${clearCount}`
+          `weeklyFellBehindCheck: done — graded=${graded}, ` +
+            `set=${setCount}, clear=${clearCount}`
         );
+        summary = { ...summary, graded };
       } catch (err) {
         console.error("weeklyFellBehindCheck: fatal error:", {
           message: err.message,
@@ -9889,6 +9953,7 @@ exports._runWeeklyFellBehindCheckForUser = _runWeeklyFellBehindCheckForUser;
 // free at launch (no entitlement gate).
 // ═══════════════════════════════════════════════════════════════
 const goalSpaceMembership = require("./lib/goalSpaceMembership");
+const circleHandOn = require("./lib/circleHandOn");
 const { randomUUID: goalSpaceRandomId, randomInt } = require("crypto");
 
 // Short, human-shareable invite code: 8 chars from an unambiguous
@@ -10044,16 +10109,22 @@ exports.renameGoalSpace = functions
     }
   });
 
+/* Leaving a Circle. An owner leaving a live one hands it to the member
+   who joined earliest and can take it on, who is told (lib/circleHandOn);
+   with nobody to take it, it ends. Not refused to a restricted account:
+   leaving stays open (S4e). */
 exports.leaveGoalSpace = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
     const uid = await goalSpaceCallableGate(context, "goalSpaceLeave", 10);
     const spaceId = String(data?.spaceId || "");
     try {
-      await goalSpaceMembership.leaveGoalSpace({
+      await circleHandOn.leaveCircle({
         firestore: admin.firestore(),
         uid,
         spaceId,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+        logger: functions.logger,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);
@@ -10073,6 +10144,8 @@ exports.removeGoalSpaceMember = functions
         uid,
         spaceId,
         memberUid: data?.memberUid,
+        now: Date.now(),
+        makeCode: goalSpaceInviteCode,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);

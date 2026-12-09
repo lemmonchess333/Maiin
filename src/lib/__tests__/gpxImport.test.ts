@@ -3,12 +3,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
   queueDurableWrite: vi.fn(),
   flushQueue: vi.fn().mockResolvedValue(undefined),
+  fetchSavedRuns: vi.fn(),
 }));
 
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/offlineQueue", () => ({
   queueDurableWrite: (...args: unknown[]) => mocks.queueDurableWrite(...args),
   flushQueue: (...args: unknown[]) => mocks.flushQueue(...args),
+}));
+vi.mock("@/lib/savedRuns", () => ({
+  fetchSavedRuns: (...args: unknown[]) => mocks.fetchSavedRuns(...args),
 }));
 
 import {
@@ -96,6 +100,7 @@ ${segXml}
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.fetchSavedRuns.mockResolvedValue([]);
 });
 
 describe("parseGpxRun", () => {
@@ -228,6 +233,54 @@ describe("importRunFile (GPX)", () => {
     expect(payload.notes).toBe("Imported from GPX");
     expect(payload.points.length).toBeGreaterThan(0);
     expect(mocks.flushQueue).toHaveBeenCalledOnce();
+  });
+});
+
+/* C10 (engine audit, 30 November 2026): a run recorded on the phone and
+   imported from the watch was saved twice and counted twice everywhere. */
+describe("a file of a run already saved", () => {
+  // The sample's track: 07:00:00 to 07:09:50 UTC on 12 October 2026.
+  const saved = (id: string, start: string, end: string) => ({
+    id,
+    startedAt: new Date(start),
+    completedAt: new Date(end),
+    duration: (Date.parse(end) - Date.parse(start)) / 1000,
+  });
+
+  it("is turned away when a saved run covers the same time", async () => {
+    mocks.fetchSavedRuns.mockResolvedValue([
+      saved("phone", "2026-10-12T06:58:30Z", "2026-10-12T07:10:40Z"),
+    ]);
+    await expect(
+      importRunFile("u-123", buildSampleGpx())
+    ).rejects.toMatchObject({
+      code: "GPX_ALREADY_SAVED",
+      message: "This run is already in your history.",
+    });
+    expect(mocks.queueDurableWrite).not.toHaveBeenCalled();
+  });
+
+  it("comes in beside a run earlier the same day", async () => {
+    mocks.fetchSavedRuns.mockResolvedValue([
+      saved("morning", "2026-10-12T05:30:00Z", "2026-10-12T06:15:00Z"),
+    ]);
+    await importRunFile("u-123", buildSampleGpx());
+    expect(mocks.queueDurableWrite).toHaveBeenCalledOnce();
+  });
+
+  it("comes in again over its own import, as it always did", async () => {
+    const first = await importRunFile("u-123", buildSampleGpx());
+    mocks.fetchSavedRuns.mockResolvedValue([
+      saved(first.runId, "2026-10-12T07:00:00Z", "2026-10-12T07:09:50Z"),
+    ]);
+    await importRunFile("u-123", buildSampleGpx());
+    expect(mocks.queueDurableWrite).toHaveBeenCalledTimes(2);
+  });
+
+  it("comes in when the saved runs can't be read", async () => {
+    mocks.fetchSavedRuns.mockRejectedValue(new Error("offline"));
+    await importRunFile("u-123", buildSampleGpx());
+    expect(mocks.queueDurableWrite).toHaveBeenCalledOnce();
   });
 });
 

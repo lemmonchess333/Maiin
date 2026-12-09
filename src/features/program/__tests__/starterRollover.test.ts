@@ -97,8 +97,16 @@ function starterState(stage: number, weekKey: string): ProgramState {
 }
 
 /** Tuesday and Thursday of the week starting `weekKey`. */
-/** Saved runs on these days, as the recent-runs read dates them. */
-const ranOn = (...days: string[]) => days.map((date) => ({ date }));
+/** Saved runs on these days, as the recent-runs read dates them
+ *  (`datedRuns`): 2 km in 15 minutes each. */
+const ranOn = (...days: string[]) =>
+  days.map((date) => ({
+    date,
+    distance: 2000,
+    duration: 900,
+    isInvalid: false,
+    savedAnyway: false,
+  }));
 const twoRuns = (weekKey: string) =>
   ranOn(shift(weekKey, 1), shift(weekKey, 3));
 
@@ -136,6 +144,31 @@ describe("a starter week moving on", () => {
     expect(next.runPlan?.stage).toBe(3);
     expect(next.runPlan?.stageWeekKey).toBe(week(1));
     expect(next.runDays?.every((d) => d.templateId === "run_walk_3")).toBe(
+      true
+    );
+  });
+
+  /* C8 (engine audit, 30 November 2026): a run saved anyway counts
+     nowhere, and Home fills no planned run with it. Two 20-second
+     mis-starts moved the first stage on while Home said 0 of 3. */
+  it("moves no stage on for runs that count nowhere", () => {
+    const next = nextRunWeek(
+      starterState(1, W0),
+      { weekStart: week(1), date: week(1) },
+      profile,
+      "none",
+      [
+        ...ranOn(shift(W0, 1), shift(W0, 3)).map((run) => ({
+          ...run,
+          distance: 30,
+          duration: 20,
+          isInvalid: true,
+          savedAnyway: true,
+        })),
+      ]
+    );
+    expect(next.runPlan?.stage).toBe(1);
+    expect(next.runDays?.every((d) => d.templateId === "run_walk_1")).toBe(
       true
     );
   });

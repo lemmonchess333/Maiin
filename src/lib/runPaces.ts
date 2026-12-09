@@ -121,6 +121,35 @@ export function raceTargetBand(gapVdot: number): RaceTargetBand {
   return "long_shot";
 }
 
+/**
+ * A2 — whether a goal's pace is held out of training: a long shot, or a
+ * stretch whose pace is faster than the fast edge of the runner's own
+ * threshold band. A tempo cannot be held there, and its "slow" verdicts
+ * fed the easier-week nudge (engine audit 2026-11, running 5): a pace
+ * faster than threshold belongs in interval work, which is why a 5K or 10K
+ * goal never sets one. A half goal a stretch away is always past that
+ * edge (2.5 to 21 s a km at VDOT 30 to 70); a marathon goal only near a
+ * long shot. Within reach, a goal pace up to about 4 s past the edge is
+ * held. Shared by the enrichment gate (`resolveRaceEnrichment`) and the
+ * planner's verdict (`raceTargetVerdict`), from the same current VDOT, so
+ * the sentence that says the paces stay and the gate that keeps them
+ * cannot disagree.
+ */
+export function goalPaceHeldBack(
+  currentVdot: number,
+  targetVdot: number,
+  goalPaceS: number
+): boolean {
+  const band = raceTargetBand(targetVdot - currentVdot);
+  if (band === "long_shot") return true;
+  if (band !== "stretch") return false;
+  const threshold = paceTableFromFitness({
+    benchmark: null,
+    vdot: currentVdot,
+  })?.threshold;
+  return !!threshold && goalPaceS < threshold[0];
+}
+
 /** sec/km to run at a given fraction of VO2max for this VDOT. */
 function paceForPctVo2max(vdot: number, pct: number): number {
   const targetVo2 = vdot * pct;
@@ -175,6 +204,12 @@ export type RaceTimeError = "format" | "implausible";
  *  sit at VDOT 85 to 87), and the server's sanitizer drops a VDOT over 90. */
 const MAX_PLAUSIBLE_VDOT = 90;
 
+/** Slower than this, seconds a km, a typed time is a slow walk, not a run
+ *  to set paces from: about 4 km an hour, a 5K past 1:15:00. A 5K typed as
+ *  3:00:00 read as VDOT 0.7, an easy pace of 36 minutes a km (engine audit,
+ *  30 November 2026). A Tropos heuristic. */
+const SLOWEST_PLAUSIBLE_S_PER_KM = 900;
+
 /** A race or time trial the person typed ("22:30", "1:45:00"), read as a
  *  benchmark. Settings and setup's optional question (adaptive paces §10.2)
  *  both read it here, and store it with `manualRunFitness`. */
@@ -189,6 +224,8 @@ export function benchmarkFromRaceTime(
   const distanceM = RACE_DISTANCES_M[distance];
   const vdot = vdotFromRace(distanceM, timeS);
   if (vdot <= 0 || vdot > MAX_PLAUSIBLE_VDOT) return { error: "implausible" };
+  if (timeS / (distanceM / 1000) > SLOWEST_PLAUSIBLE_S_PER_KM)
+    return { error: "implausible" };
   return {
     benchmark: { distanceM, timeS },
     vdot: Math.round(vdot * 10) / 10,
@@ -286,8 +323,10 @@ export function paceTableFromFitness(
  * writes a target pace into a run config, a plan prefill, or a scheduled
  * session. Identical to `paceTableFromFitness` except an unconfirmed
  * auto-derived benchmark yields null, so callers fall back to template
- * paces exactly as if no benchmark existed. Measurement consumers
- * (predictions, the settings pace grid, the post-run verdict) keep
+ * paces exactly as if no benchmark existed. The post-run verdict reads
+ * this tier too: it judges a run against the paces the plan set it, and
+ * its slow tone feeds the easier-week nudge (`plannedRunVerdict`).
+ * Measurement consumers (predictions, the settings pace grid) keep
  * reading `paceTableFromFitness` — the two-tier split is by consequence,
  * not by field.
  */
@@ -523,6 +562,27 @@ export interface PaceInsight {
 }
 
 /**
+ * Eng3 call 4 (running 12): the efforts a runner's first paces are read
+ * from. A time trial run on a hot day whose weather the run kept is read
+ * with the slowdown the heat model predicts for that weather taken off
+ * (`heatSlowdown`): a 25:00 5K trial at a T+DP sum of 150 °F reads as about
+ * 24:06. Held back until a cooler run, a runner whose second-week trial was
+ * hot had no paces for about five weeks. Every other effort, and a hot
+ * trial saved before the weather was kept, is read as run. Only first
+ * paces: once a runner has a benchmark, Run27 (14) holds a hot run's
+ * (`heatHoldsBenchmark`).
+ */
+export function firstPacesEfforts(
+  efforts: readonly BenchmarkEffort[]
+): BenchmarkEffort[] {
+  return efforts.map((effort) =>
+    effort.heatSlowdown && effort.heatSlowdown > 0
+      ? { ...effort, timeS: effort.timeS / (1 + effort.heatSlowdown) }
+      : effort
+  );
+}
+
+/**
  * Run24 (4), deep dive D4: the run summary's one tap for a runner with no
  * confirmed paces (no benchmark, or one the app derived and they haven't
  * accepted): their best recent effort, whatever its distance from the
@@ -536,7 +596,7 @@ export function resolveFirstPaces(
   efforts: readonly BenchmarkEffort[]
 ): PaceInsight | null {
   if (fitness && fitness.pendingConfirmation !== true) return null;
-  const best = bestEffort(efforts);
+  const best = bestEffort(firstPacesEfforts(efforts));
   if (!best) return null;
   if (heatHoldsBenchmark(best, storedBenchmarkVdot(fitness))) return null;
   const suggested = derivedFitness(best);
@@ -653,7 +713,7 @@ export function repeatPaceFromIntervalPace(
 
 /** The seconds a race of `distanceM` takes at `vdot`: `vdotFromRace`
  *  solved for time. */
-function raceTimeAtVdot(vdot: number, distanceM: number): number {
+export function raceTimeAtVdot(vdot: number, distanceM: number): number {
   let fast = distanceM / 10; // 10 m/s
   let slow = distanceM; // 1 m/s
   for (let i = 0; i < 50; i++) {
@@ -684,6 +744,14 @@ export interface BenchmarkEffort {
   /** Steep climb (>= 15 m/km gain), so it may raise a benchmark and never
    *  lowers one (`heatHoldsBenchmark`). */
   hillyRun?: boolean;
+  /** Eng3 call 4: a time trial run on a hot day with its weather kept, the
+   *  slowdown the heat model predicts for that weather (a share, 0.0375 is
+   *  3.75%), which a runner's first paces take off (`firstPacesEfforts`). */
+  heatSlowdown?: number;
+  /** Eng3 call 5: run in the first two weeks of running after a break
+   *  (`inFirstWeeksBack`), so it may raise a benchmark and never lowers one
+   *  (`heatHoldsBenchmark`): the runner was not yet back. */
+  backFromBreak?: boolean;
 }
 
 /** The VDOT an effort implies: a race by its finish, a tempo by its pace. */
@@ -721,17 +789,22 @@ export function bestEffort(
  * the benchmark says the day was hot, not that the runner is less fit,
  * and the benchmark stays. A hot run over it still raises it: it was run
  * with the heat against it. Steeply hilly efforts (`hillyRun`) are held the
- * same way so climbs never lower VDOT while raw pace remains benchmark truth.
+ * same way so climbs never lower VDOT while raw pace remains benchmark truth,
+ * and so are efforts in the first two weeks back from a break (Eng3 call 5,
+ * `backFromBreak`): the runner is not yet back to what they were.
  * Every reader of the best effort asks this (the pace offer, a runner's first
- * paces, the benchmark the app derives), so a hot or hilly run lowers none of
- * them. With no benchmark (`currentVdot` 0) there is nothing to lower.
+ * paces, the benchmark the app derives), so a hot, hilly or first-weeks-back
+ * run lowers none of them. With no benchmark (`currentVdot` 0) there is
+ * nothing to lower.
  */
 export function heatHoldsBenchmark(
   best: { effort: BenchmarkEffort; vdot: number },
   currentVdot: number
 ): boolean {
   return (
-    (best.effort.hotDay === true || best.effort.hillyRun === true) &&
+    (best.effort.hotDay === true ||
+      best.effort.hillyRun === true ||
+      best.effort.backFromBreak === true) &&
     best.vdot < currentVdot
   );
 }
@@ -772,4 +845,32 @@ export function derivedFitness(best: {
       ? { sourceRunAt: effort.completedAt.toISOString() }
       : {}),
   };
+}
+
+/**
+ * The interval pace, s/km, at the VDOT whose easy band's middle is
+ * `easyPaceSPerKm` (`planningEasyPaceSPerKm` solved for VDOT): the pace a
+ * plan sized at an easy pace times its repeats at. Null without a pace.
+ * The easy pace is rounded to the second, so this lands within a second of
+ * the interval pace the same benchmark gives (`plannedIntervalPaceSPerKm`).
+ */
+export function intervalPaceFromEasyPace(
+  easyPaceSPerKm: number | null | undefined
+): number | null {
+  if (!easyPaceSPerKm || !Number.isFinite(easyPaceSPerKm)) return null;
+  if (!(easyPaceSPerKm > 0)) return null;
+  const easyAt = (vdot: number) => {
+    const [fast, slow] = trainingBands(vdot).easy;
+    return (fast + slow) / 2;
+  };
+  let low = 10;
+  let high = 90;
+  for (let i = 0; i < 50; i++) {
+    const vdot = (low + high) / 2;
+    // A higher VDOT runs its easy pace quicker.
+    if (easyAt(vdot) > easyPaceSPerKm) low = vdot;
+    else high = vdot;
+  }
+  const [fast, slow] = trainingBands((low + high) / 2).interval;
+  return Math.round((fast + slow) / 2);
 }

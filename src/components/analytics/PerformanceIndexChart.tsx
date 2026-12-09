@@ -10,6 +10,7 @@ import {
   Line,
   Tooltip,
 } from "recharts";
+import { useRef, useState, type PointerEvent } from "react";
 import type { PerformanceWeekDoc } from "@/lib/performanceTypes";
 import { THEME } from "@/lib/theme";
 import { track as trackHistoryEvent } from "@/lib/historyAnalytics";
@@ -29,10 +30,15 @@ import {
 } from "@/lib/performanceAverage";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import { addLocalDays, parseLocalDate } from "@/lib/dateHelpers";
+import { haptic } from "@/lib/haptic";
 
 interface Props {
   weeks: PerformanceWeekDoc[];
 }
+
+const HAPTIC_COOLDOWN_MS = 60;
+const PLOT_LEFT_PX = 32;
+const PLOT_RIGHT_PX = 4;
 
 /**
  * The bands, as y-ranges, read straight off `computeLoadBand`'s
@@ -49,6 +55,11 @@ const BANDS = [
 ] as const;
 
 export default function PerformanceIndexChart({ weeks }: Props) {
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
+  const draggingRef = useRef(false);
+  const lastIndexRef = useRef<number | null>(null);
+  const lastHapticAtRef = useRef(0);
+
   const average = rollingAverageSeries(weeks);
   const data = weeks.map((d, i) => ({
     week: d.weekKey,
@@ -63,19 +74,118 @@ export default function PerformanceIndexChart({ weeks }: Props) {
 
   const avgValue = averagePerformanceIndex(weeks);
   const avgWeeks = averageWeekCount(weeks);
+  const canScrub = data.length >= 2;
+  const active =
+    canScrub && scrubIndex != null && scrubIndex >= 0 && scrubIndex < data.length
+      ? data[scrubIndex]
+      : null;
+  const scrubFraction =
+    active && scrubIndex != null && data.length > 1
+      ? scrubIndex / (data.length - 1)
+      : 0;
+
+  const updateScrub = (e: PointerEvent<HTMLDivElement>) => {
+    if (!canScrub) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const plotWidth = rect.width - PLOT_LEFT_PX - PLOT_RIGHT_PX;
+    if (plotWidth <= 0) return;
+    const fraction = Math.max(
+      0,
+      Math.min(1, (e.clientX - rect.left - PLOT_LEFT_PX) / plotWidth)
+    );
+    const nextIdx = Math.round(fraction * (data.length - 1));
+    if (nextIdx === lastIndexRef.current) return;
+    lastIndexRef.current = nextIdx;
+    const now = Date.now();
+    if (now - lastHapticAtRef.current >= HAPTIC_COOLDOWN_MS) {
+      lastHapticAtRef.current = now;
+      haptic("tick");
+    }
+    setScrubIndex(nextIdx);
+  };
+
+  const clearScrub = () => {
+    draggingRef.current = false;
+    if (lastIndexRef.current === null && scrubIndex === null) return;
+    lastIndexRef.current = null;
+    setScrubIndex(null);
+  };
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-2 mb-3">
         {/* One name for the 0–100 number on Progress: "your score" (App1
             Q10), in sentence case. */}
         <h3 className="text-base font-bold text-foreground">
           Your score by week
         </h3>
-        <span className="text-xs font-mono tabular-nums text-muted-foreground">
-          0–100 · {data.length} {data.length === 1 ? "score" : "scores"}
-        </span>
+        {active ? (
+          <span
+            data-testid="pi-scrub-readout"
+            className="text-xs font-semibold font-mono tabular-nums text-foreground"
+          >
+            {formatBinLabel(active.week, "daily")} · {active.pi}
+          </span>
+        ) : (
+          <span className="text-xs font-mono tabular-nums text-muted-foreground">
+            0–100 · {data.length} {data.length === 1 ? "score" : "scores"}
+          </span>
+        )}
       </div>
+
+      <div
+        data-testid="pi-scrub-surface"
+        className={
+          canScrub
+            ? "relative touch-none select-none cursor-ew-resize"
+            : "relative"
+        }
+        onPointerDown={
+          canScrub
+            ? (e) => {
+                draggingRef.current = true;
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                updateScrub(e);
+              }
+            : undefined
+        }
+        onPointerMove={
+          canScrub
+            ? (e) => {
+                if (!draggingRef.current) return;
+                updateScrub(e);
+              }
+            : undefined
+        }
+        onPointerUp={canScrub ? clearScrub : undefined}
+        onPointerCancel={canScrub ? clearScrub : undefined}
+      >
+        {active && (
+          <div
+            aria-hidden="true"
+            data-testid="pi-scrub-breakdown"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center gap-3 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border shadow-sm"
+          >
+            <span className="text-muted-foreground">
+              Lift{" "}
+              <span className="font-mono tabular-nums font-semibold text-foreground">
+                {active.liftLoad}
+              </span>
+            </span>
+            <span className="text-muted-foreground">
+              Run{" "}
+              <span className="font-mono tabular-nums font-semibold text-foreground">
+                {active.runLoad}
+              </span>
+            </span>
+            <span className="text-muted-foreground">
+              Recovery{" "}
+              <span className="font-mono tabular-nums font-semibold text-foreground">
+                {active.recovery}
+              </span>
+            </span>
+          </div>
+        )}
 
       <ResponsiveContainer width="100%" height={180}>
         <AreaChart
@@ -237,7 +347,12 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                sweep plays for a reader who asked the OS for no motion.
                And the chart's content is a six-point trend that is
                readable the instant it paints; an entrance that hides the
-               left half of it for a second buys nothing. */
+               left half of it for a second buys nothing.
+
+               That last reason still holds now that Progress's charts come
+               in (owner, 29 November 2026, `useChartEntrance`): this chart
+               opens in place under "Score details", on a tap made to read
+               it, so it stays still, and the cards beside it with it. */
             isAnimationActive={false}
             /* One colour, because the zone behind the dot now says what
                band the week was in. The dot was painted from
@@ -289,6 +404,18 @@ export default function PerformanceIndexChart({ weeks }: Props) {
           />
         </AreaChart>
       </ResponsiveContainer>
+
+        {active && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-7 bottom-6 w-[1.5px] -translate-x-1/2 opacity-75"
+            style={{
+              left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
+              background: THEME.brand,
+            }}
+          />
+        )}
+      </div>
 
       {/* The five-item legend is gone with the dot colours it decoded.
           What stands here instead is pin 6's tertiary caption — "average

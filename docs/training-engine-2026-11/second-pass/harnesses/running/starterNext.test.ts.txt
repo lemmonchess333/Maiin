@@ -1,0 +1,63 @@
+/**
+ * A new runner finishes the starter goal, then takes one of the goals
+ * offered next (Build to 5K, Keep fit, a 5K). What do the first weeks of
+ * the next plan hold: quality before a 40-minute run? spaced days? a jump
+ * in run length?
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { generateRollingPlan, generateRacePlanV2 } from "@/features/program/runScheduler";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { runMinutesAtPace } from "@/features/program/planShape";
+import type { SavedRun } from "@/lib/savedRuns";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("after the starter", () => {
+  for (const days of [3, 2] as const) {
+    const persona = {
+      name: `starter-${days}`, start: at(0, 0),
+      answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "new", runMode: "starter", weeklyRunDays: days, experience: "beginner" } as never,
+      nutrition: "maintain", ...NO_LIFTING,
+      running: { runner: { vdot: 26, weeklyMinutes: 0, runningWeeks: 0 }, runShare: 1 },
+    } as unknown as LiftPersona;
+    let finished: { date: string; runs: readonly SavedRun[]; schedule: unknown } | null = null;
+    simulateLiftSeason(persona, {
+      weeks: 16, seed: 7,
+      observeDay: ({ moment, date, state, runs, profile }) => {
+        if (finished || moment !== "morning") return;
+        if (!state.runPlan && runs.length > 6) finished = { date, runs: [...runs], schedule: profile.weekSchedule };
+      },
+    });
+    if (!finished) { console.log(`${days}d: starter not finished in 16 weeks`); continue; }
+    const f = finished as { date: string; runs: readonly SavedRun[]; schedule: unknown };
+    const recent = datedRuns(f.runs.slice(0, 20));
+    const longest = Math.max(...recent.map((r) => (r.duration ?? 0) / 60));
+    const newRunnerUntil = profileNewRunnerUntil({ runFrequency: "new", starterGoal: { finishedOn: f.date } });
+    console.log(`== ${days} days: starter finished ${f.date}; newRunnerUntil ${newRunnerUntil}; longest run ${longest.toFixed(0)} min; last runs ${f.runs.slice(0, 4).map((r) => `${r.day}:${r.templateId}:${Math.round(r.duration / 60)}m`).join(" ")}`);
+    const weekStart = localWeekKey(parseLocalDate(f.date));
+    const sched = f.schedule as never;
+    const show = (label: string, weeks: { dayIndex: number; templateId: string; type: string }[][]) => {
+      console.log(`  -- ${label}`);
+      weeks.slice(0, 10).forEach((w, i) => {
+        const q = w.filter((r) => r.type === "tempo" || r.type === "intervals").map((r) => r.templateId);
+        const mins = w.map((r) => Math.round(runMinutesAtPace(r.templateId, 480)));
+        console.log(`    wk${i}: ${w.map((r) => `${r.dayIndex}:${r.templateId}`).join(" ")} | longest ${Math.max(0, ...mins)} min (at 8:00/km) ${q.length ? `| QUALITY ${q.join(",")}` : ""}`);
+      });
+    };
+    for (const goal of ["build_5k", "keep_fit", "build_10k"] as const) {
+      const weeks = generateRollingPlan({ goal, weekSchedule: sched, weeklyRunDays: days, currentDate: f.date, weekStart, planWeek: 0, recentLayoff: "none", easyPaceSPerKm: null, runningBaseline: null, runTimeLimits: null, newRunnerUntil, recentRuns: recent, recentRunsAsOf: f.date, weeks: 10 });
+      show(goal, weeks as never);
+    }
+    for (const weeksOut of [8, 12]) {
+      const plan = generateRacePlanV2({ weekSchedule: sched, raceGoal: { distance: "5k", targetDate: localDateString(addLocalDays(parseLocalDate(weekStart), weeksOut * 7 + 6)) }, weeklyRunDays: days, currentDate: f.date, weekStart, recentLayoff: "none", easyPaceSPerKm: null, runningBaseline: null, runTimeLimits: null, newRunnerUntil, recentRuns: recent, recentRunsAsOf: f.date });
+      show(`5K race ${weeksOut} weeks out`, plan.weeks as never);
+    }
+    void RUN_TEMPLATES;
+  }
+}, 600000);

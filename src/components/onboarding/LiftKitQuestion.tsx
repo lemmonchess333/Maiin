@@ -9,6 +9,13 @@
 import { Toggle } from "@/components/ui/Toggle";
 import OptionCard from "@/components/onboarding/OptionCard";
 import ChoiceArt from "@/components/onboarding/ChoiceArt";
+import PhotoChoiceCards, {
+  type PhotoChoice,
+} from "@/components/program/PhotoChoiceCards";
+import {
+  EQUIPMENT_PHOTO_FOCUS,
+  EQUIPMENT_PHOTOS,
+} from "@/lib/planPhotos";
 import { smallPlatesHint } from "@/lib/liftRules";
 import { noEquipmentPullNote } from "@/features/program/noEquipment";
 import {
@@ -28,27 +35,31 @@ const EQUIPMENT = [
     id: "full_gym",
     label: "Full gym",
     desc: "Barbells, dumbbells, cables and machines.",
-    art: "chest-press-machine",
   },
   {
     id: "home_gym",
     label: "Home gym",
     desc: "Dumbbells and a bench.",
-    art: "incline-db-press",
   },
   {
     id: "minimal",
     label: "Minimal",
     desc: "Dumbbells and your bodyweight.",
-    art: "goblet-squat",
   },
   {
     id: "no_equipment",
     label: "No equipment",
     desc: "Just your bodyweight, on the floor.",
-    art: "bodyweight-squat",
   },
 ] as const;
+
+const EQUIPMENT_CHOICES: PhotoChoice<Equipment>[] = EQUIPMENT.map((option) => ({
+  value: option.id,
+  label: option.label,
+  fact: option.desc,
+  photo: EQUIPMENT_PHOTOS[option.id],
+  focus: EQUIPMENT_PHOTO_FOCUS[option.id],
+}));
 
 const EXPERIENCE = [
   {
@@ -115,23 +126,19 @@ export default function LiftKitQuestion({
     <>
       <div className="space-y-3">
         <h2 className="text-base font-semibold">Equipment access</h2>
-        {EQUIPMENT.map((option) => (
-          <OptionCard
-            key={option.id}
-            selected={equipmentConfirmed && equipment === option.id}
-            onSelect={() => {
-              // A setup chosen anew starts from its own bar answer.
-              if (option.id !== equipment)
-                onPullUpBarChange(pullUpBarWhenChosen(option.id));
-              onEquipmentChange(option.id);
-            }}
-            /* The kit each setup means, drawn: a machine, dumbbells on a
-               bench, a dumbbell alone, no equipment at all. */
-            icon={<ChoiceArt art={{ kind: "exercise", id: option.art }} />}
-            label={option.label}
-            desc={option.desc}
-          />
-        ))}
+        <PhotoChoiceCards<Equipment>
+          ariaLabel="Equipment access"
+          selectionRole="button"
+          tone="lifting"
+          options={EQUIPMENT_CHOICES}
+          value={equipmentConfirmed ? equipment : null}
+          onChange={(next) => {
+            if (next !== equipment) {
+              onPullUpBarChange(pullUpBarWhenChosen(next));
+            }
+            onEquipmentChange(next);
+          }}
+        />
       </div>
       {/* With no equipment the one thing to add is a doorway bar: there
           are no plates to make small. */}

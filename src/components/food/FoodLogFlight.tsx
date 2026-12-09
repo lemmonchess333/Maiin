@@ -1,3 +1,4 @@
+import { EASE_MOVE_CSS } from "@/lib/motion";
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -107,7 +108,7 @@ export default function FoodLogFlight({
       ],
       {
         duration: FLIGHT_MS,
-        easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+        easing: EASE_MOVE_CSS,
         fill: "both",
       }
     );

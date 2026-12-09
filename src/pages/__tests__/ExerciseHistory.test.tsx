@@ -9,7 +9,15 @@ vi.mock("framer-motion", () => {
     {},
     {
       get: (_t: any, prop: string) => (props: any) => {
-        const { initial: _i, animate: _a, transition: _tr, ...rest } = props;
+        const {
+          initial: _i,
+          animate: _a,
+          exit: _e,
+          transition: _tr,
+          onAnimationStart: _os,
+          onAnimationComplete: _oc,
+          ...rest
+        } = props;
         const Tag = prop === "create" ? "div" : prop;
         return <Tag {...rest} />;
       },
@@ -18,6 +26,8 @@ vi.mock("framer-motion", () => {
   return {
     m: motionProxy,
     motion: motionProxy,
+    AnimatePresence: ({ children }: any) => <>{children}</>,
+    useReducedMotion: () => false,
     LazyMotion: ({ children }: any) => <>{children}</>,
     domAnimation: {},
     domMax: {},
@@ -100,7 +110,7 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
     const { container } = renderAt("Totally Made Up Lift");
     expect(screen.getByText("Exercise not found")).toBeInTheDocument();
     expect(
-      screen.getByText(/isn’t in your logs or the exercise database/i)
+      screen.getByText(/isn’t in your logs or the exercise library/i)
     ).toBeInTheDocument();
     // Single action — the shared primitive's button (no separate top Back).
     expect(

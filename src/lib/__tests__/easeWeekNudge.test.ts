@@ -309,6 +309,41 @@ describe("A6 — pace-miss trigger", () => {
     });
   });
 
+  it("a goal-pace tempo slower than its pinned goal is no miss, and leaves the recent judged sessions as they were", () => {
+    // Engine audit 2026-11, running 5: a stretch goal's pinned tempos read
+    // slow, and "Take this week easier?" showed 2 to 4 times in a build.
+    const pinned = (date: string, tone: "on" | "slow") => ({
+      ...tempo(date, tone),
+      workPacePinned: true,
+    });
+    expect(
+      evaluateEaseWeekNudge(
+        base([
+          pinned("2026-07-10", "slow"),
+          pinned("2026-07-03", "slow"),
+          tempo("2026-06-26", "on"),
+        ])
+      ).show
+    ).toBe(false);
+    // Not judged here, so it pushes no threshold tempo's verdict out.
+    expect(
+      evaluateEaseWeekNudge(
+        base([
+          pinned("2026-07-11", "on"),
+          tempo("2026-07-10", "slow"),
+          tempo("2026-07-03", "slow"),
+          tempo("2026-06-26", "on"),
+        ])
+      )
+    ).toEqual({
+      show: true,
+      trigger: "pace_misses",
+      slowCount: 2,
+      judgedCount: 3,
+      windowDays: PACE_WINDOW_DAYS,
+    });
+  });
+
   it("only the most recent 3 judged sessions are inspected", () => {
     // Two old slows pushed out of the window by three recent on-targets.
     const res = evaluateEaseWeekNudge(
@@ -379,6 +414,16 @@ describe("A6 — evaluatePostEaseBounce", () => {
         easedWeekKey: LAST_WEEK,
         today: TODAY,
         runs: [tempoRun("2026-07-01", "slow")], // last week's run, not this week's
+      })
+    ).toBeNull();
+  });
+
+  it("reads no goal-pace tempo: it was judged against the goal, not the runner", () => {
+    expect(
+      evaluatePostEaseBounce({
+        easedWeekKey: LAST_WEEK,
+        today: TODAY,
+        runs: [{ ...tempoRun("2026-07-10", "slow"), workPacePinned: true }],
       })
     ).toBeNull();
   });

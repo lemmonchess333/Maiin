@@ -23,6 +23,7 @@ import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import { SETUP_OPTIONS, SPORT_CHANGE } from "@/test/journeyScreens";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
+import { formatDayMonthYear } from "@/utils/formatters";
 
 /**
  * Run-Split contract, rebuilt for RUN-EV-02 (owner decision, P0): the
@@ -214,6 +215,17 @@ function openPickerFor(race: ReturnType<typeof firstUpcomingRace>) {
   fireEvent.change(screen.getByLabelText("Country"), {
     target: { value: "all" },
   });
+}
+
+/** Pick `race` on its own date. A race run on several nights has a row
+ *  for each, named alike but for the date (Supernova Kelpies 5K, 12 and
+ *  13 March 2027), so its name alone finds more than one once the
+ *  calendar makes it the first race ahead. */
+function pickRace(race: ReturnType<typeof firstUpcomingRace>) {
+  const night = `${race.name} ${formatDayMonthYear(parseLocalDate(race.event!.dateKey))} `;
+  fireEvent.click(
+    screen.getByRole("option", { name: (name) => name.startsWith(night) })
+  );
 }
 
 describe("RunPlanSettings", () => {
@@ -513,7 +525,9 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "No race" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    expect(noRace.className).toContain("outline-running");
+    // A ring: the outline it had was taken off a tapped card by the
+    // global :focus rule, so the chosen card drew no edge.
+    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
     // The fact is the card's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     for (const card of within(group).getAllByRole("radio"))
@@ -553,7 +567,11 @@ describe("RunPlanSettings", () => {
         group.querySelectorAll('[aria-checked="true"]')
       );
       expect(selected).toHaveLength(1);
-      expect(selected[0].className, name).toContain("bg-segment-selected");
+      expect(
+        selected[0].className.includes("bg-segment-selected") ||
+          selected[0].querySelector(".bg-segment-selected") !== null,
+        name
+      ).toBe(true);
     }
   });
 
@@ -1309,6 +1327,65 @@ describe("RunPlanSettings", () => {
       expect(configureSpy).not.toHaveBeenCalled();
     });
 
+    /* A plan with no race date lives on the programme alone (the profile
+       says free running), so until the programme arrives the editor cannot
+       tell it from No race. It used to choose its card once, on that first
+       paint, and opened every such plan on No race, also from Train's Edit
+       run plan; the choice then read as an unsaved change and was kept as
+       a draft, so the next visit opened on No race too. */
+    const ROLLING = {
+      ...LOADED,
+      runPlan: {
+        mode: "rolling",
+        rollingGoal: "build_10k",
+        currentWeek: 2,
+        rollingWeekKey: localWeekKey(),
+      },
+    } as unknown as ProgramState;
+
+    it("a plan with no race date opens on it once the programme arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-slow" },
+        "/settings/run-plan",
+        { readiness: "pending" }
+      );
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(
+        screen.getByRole("radio", { name: "Plan, no race" })
+      ).toHaveAttribute("aria-checked", "true");
+      expect(
+        screen.getByRole("button", { name: /Build to 10K/ })
+      ).toHaveAttribute("aria-pressed", "true");
+      // Nothing was changed, so nothing waits to be saved or restored.
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("a card chosen while the programme loads is kept when it arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-chosen" },
+        "/settings/run-plan",
+        { readiness: "pending" }
+      );
+      pickRacePrep();
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(
+        screen.getByRole("radio", { name: /Training for a race/i })
+      ).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("a weekly goal asked for by link stays on No race when a plan arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-weekly-link" },
+        "/settings/run-plan?goal=weekly",
+        { readiness: "pending" }
+      );
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(screen.getByRole("radio", { name: "No race" })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      );
+    });
+
     it("an invalid field still points the way while it loads", () => {
       /* The tap that reveals the field sends nothing, so it needs no
          programme. Its label and focus move are the behaviour the long
@@ -1528,9 +1605,7 @@ describe("RunPlanSettings", () => {
     pickRacePrep();
 
     openPickerFor(race);
-    fireEvent.click(
-      screen.getByRole("option", { name: new RegExp(race.name) })
-    );
+    pickRace(race);
 
     expect(
       (screen.getByLabelText(/Target date/i) as HTMLInputElement).value
@@ -1553,9 +1628,7 @@ describe("RunPlanSettings", () => {
     renderPage(baseProfile);
     pickRacePrep();
     openPickerFor(race);
-    fireEvent.click(
-      screen.getByRole("option", { name: new RegExp(race.name) })
-    );
+    pickRace(race);
 
     const date = screen.getByLabelText(/Target date/i) as HTMLInputElement;
     fireEvent.change(date, { target: { value: "2028-01-01" } });

@@ -219,3 +219,97 @@ describe("heatHoldsBenchmark", () => {
     );
   });
 });
+
+/* Eng3 call 4 (running 12): a hot first time trial set first paces as run,
+   a VDOT or more under the runner. The run now keeps the weather it started
+   in, and first paces take off the slowdown the heat model predicts. */
+describe("a hot time trial's first paces (Eng3 call 4)", () => {
+  /** A 5 km time trial, its 5 km run in `timeS`, saved and read back: on a
+   *  hot day with its weather kept, or (`weather` null) as a run saved
+   *  before the weather was kept. */
+  function savedTrial(
+    timeS: number,
+    weather: { temperatureC: number; dewPointC: number } | null,
+    hotDay = true
+  ): SavedRun {
+    const run: FinishedRun = {
+      points: [],
+      distance: 9000,
+      elapsed: timeS + 1500,
+      avgPaceSeconds: (timeS + 1500) / 9,
+      calories: 0,
+      elevationGain: 0,
+      splits: [],
+      runConfig: {
+        ...DEFAULT_CONFIG,
+        activityType: "intervals",
+        planMetadata: {
+          ...freeformPlanMetadata("freeform"),
+          plannedTemplateId: "time_trial_5k",
+          actualTemplateId: "time_trial_5k",
+        },
+        ...(hotDay ? { hotDay: true } : {}),
+        ...(weather ? { startWeather: weather } : {}),
+      },
+      notes: "",
+      relativeEffort: null,
+      paceVerdictTone: null,
+      isInvalid: false,
+      invalidReason: null,
+      routeQuality: null,
+      workPortion: { seconds: timeS, meters: 5000 },
+      shoeId: null,
+      bestEfforts: [],
+    };
+    const saved = parseSavedRun("trial", runDocument(run, NOW));
+    if (!saved) throw new Error("the saved trial did not read back");
+    return saved;
+  }
+  // 30 °C and a 20 °C dew point: a T+DP sum of 154 °F, 4.5 to 6% slower,
+  // 5.25% taken off.
+  const HOT = { temperatureC: 30, dewPointC: 20 };
+
+  it("keeps the weather the run started in", () => {
+    expect(savedTrial(1500, HOT).startWeather).toEqual(HOT);
+    expect(savedTrial(1500, null).startWeather).toBeUndefined();
+  });
+
+  it("takes the heat model's slowdown off a hot trial's first paces", () => {
+    const asRun = vdotFromRace(5000, 1500);
+    const cool = vdotFromRace(5000, 1500 / 1.0525);
+    const first = resolveFirstPaces(
+      null,
+      benchmarkEfforts([savedTrial(1500, HOT)])
+    );
+    expect(first?.suggestedVdot).toBeCloseTo(cool, 1);
+    expect(first!.suggestedVdot - asRun).toBeGreaterThan(1.5);
+    // The benchmark the app derives reads it the same way.
+    expect(
+      resolveAutoDerive(null, [savedTrial(1500, HOT)], NOW)?.runFitness?.vdot
+    ).toBeCloseTo(cool, 1);
+  });
+
+  it("reads a hot trial saved before the weather was kept as it ran, and a mild one as it ran", () => {
+    const asRun = vdotFromRace(5000, 1500);
+    expect(
+      resolveFirstPaces(null, benchmarkEfforts([savedTrial(1500, null)]))
+        ?.suggestedVdot
+    ).toBeCloseTo(asRun, 1);
+    expect(
+      resolveFirstPaces(null, benchmarkEfforts([savedTrial(1500, HOT, false)]))
+        ?.suggestedVdot
+    ).toBeCloseTo(asRun, 1);
+  });
+
+  it("leaves a runner with paces to Run27 (14): a hot trial raises them as run and never lowers them", () => {
+    // A confirmed 22:00 5K: a hot 25:00 trial holds it, as any hot run does.
+    expect(
+      resolvePaceInsight(BENCHMARK, benchmarkEfforts([savedTrial(1500, HOT)]))
+    ).toBeNull();
+    // A hot 21:00 trial raises it by what was run, nothing taken off.
+    expect(
+      resolvePaceInsight(BENCHMARK, benchmarkEfforts([savedTrial(1260, HOT)]))
+        ?.suggestedVdot
+    ).toBeCloseTo(vdotFromRace(5000, 1260), 1);
+  });
+});

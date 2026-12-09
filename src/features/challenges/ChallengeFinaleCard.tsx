@@ -75,16 +75,20 @@ export function ChallengeFinaleCard({
             the text colour, as the live card's badge does; the words stay
             in the text colours. Gold and silver as text or as an icon on
             their own tint all but vanished on a light card. */}
-        <div
-          className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${tier ? "bg-card text-foreground" : "bg-primary/10 text-foreground"}`}
-          style={
-            tier
-              ? { boxShadow: `inset 0 0 0 2px ${TIER_COLORS[tier]}` }
-              : undefined
-          }
-        >
-          <Trophy size={18} />
-        </div>
+        {tier ? (
+          <div
+            className="size-10 rounded-xl flex items-center justify-center shrink-0 text-foreground"
+            style={{ boxShadow: `inset 0 0 0 2px ${TIER_COLORS[tier]}` }}
+          >
+            <Trophy size={18} />
+          </div>
+        ) : (
+          <Trophy
+            size={18}
+            className="mt-0.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
         <div className="flex-1 min-w-0">
           <SectionLabel>Challenge ended</SectionLabel>
           <p className="text-sm font-semibold text-foreground">

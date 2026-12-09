@@ -39,7 +39,7 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
-import { PageContentSkeleton } from "@/components/LoadingSkeleton";
+import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -293,6 +293,13 @@ const FinishLab =
     ? lazyRetry(() => import("@/pages/dev/FinishLab"))
     : null;
 
+// Dev-only launch lab: the mark forming from dots, for the owner to judge
+// before it goes near the real launch. Same build-time stripping.
+const LaunchDotsLab =
+  import.meta.env.MODE !== "production"
+    ? lazyRetry(() => import("@/pages/dev/LaunchDotsLab"))
+    : null;
+
 // The ambient-emission bake-off (#1252) shipped a single brand-purple
 // glow behind every signed-in page as <AmbientGlow>. DS3 (2026-09-27)
 // retired it: the page is a plain canvas and colour belongs to content.
@@ -309,11 +316,10 @@ function PageLoader() {
   const { pathname } = useLocation();
   return (
     <div className="max-w-md mx-auto px-4 py-6 sm:py-7">
-      <PageContentSkeleton pathname={pathname} />
+      <RoutePlaceholder pathname={pathname} />
     </div>
   );
 }
-
 
 /* ================================
    ROUTES
@@ -340,19 +346,27 @@ function AppRoutes() {
   useEmailVerificationGate(user, true);
   // Packet 17 — non-prompting FCM token refresh on sign-in + foreground.
   usePushTokenRefresh();
-  useNativePushNavigation(uid, !loading && !!user);
+  const signedInClear =
+    !loading &&
+    !!user &&
+    !deletion.pending &&
+    !deletion.completed &&
+    profileLoad !== "failed";
+  const appReady =
+    signedInClear &&
+    !!profile?.onboardingComplete &&
+    hasCurrentHealthConsent(profile.healthDataConsent);
+  const inSetup = signedInClear && !profile?.onboardingComplete;
+  useNativePushNavigation(uid, appReady);
   // A tapped local notification (the Monday review) opens its page.
-  useLocalNotificationNavigation(!loading && !!user);
-  useNativeInviteNavigation(
-    !loading && !!user && !!profile?.onboardingComplete,
-    !loading && !!user && !profile?.onboardingComplete
-  );
+  useLocalNotificationNavigation(appReady);
+  useNativeInviteNavigation(appReady, inSetup);
   // A shared post's link opens the post in the app (App1 Q51).
-  useNativePostNavigation(!loading && !!user && !!profile?.onboardingComplete);
+  useNativePostNavigation(appReady);
   // The Home Screen widgets (Wid1): a tap opens the page it names, and a
   // drink the food widget's "+" queued is saved once, against the
   // person's own water target, so it waits for the profile.
-  useWidgetLinkNavigation(!loading && !!user && !!profile?.onboardingComplete);
+  useWidgetLinkNavigation(appReady);
   useWidgetDrinkReplay(profile ? uid : null, profile?.targetWaterGlasses);
   // Signed in: fetch the shell's chunks side by side, while the profile
   // loads, instead of one after another as each layer renders. A device
@@ -917,6 +931,17 @@ function SignedInRoutes({
                               </RouteErrorBoundary>
                             }
                           />
+                          {/* An exercise opened from Train: its page, with
+                              Train's tab lit and the engine kept, so Back
+                              finds the plan on screen. */}
+                          <Route
+                            path="/program/exercise/:name"
+                            element={
+                              <RouteErrorBoundary>
+                                <ExerciseHistory />
+                              </RouteErrorBoundary>
+                            }
+                          />
                         </Route>
                         <Route
                           path="/program/plan"
@@ -1156,6 +1181,16 @@ function SignedInRoutes({
                           element={
                             <RouteErrorBoundary>
                               <FinishLab />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                      )}
+                      {LaunchDotsLab && (
+                        <Route
+                          path="/dev/launch-dots"
+                          element={
+                            <RouteErrorBoundary>
+                              <LaunchDotsLab />
                             </RouteErrorBoundary>
                           }
                         />

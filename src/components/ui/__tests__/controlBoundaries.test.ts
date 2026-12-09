@@ -119,22 +119,16 @@ describe("controls draw that boundary", () => {
     );
   });
 
-  it("the empty set check's box is the boundary in light, a filled square in dark", () => {
-    // Dark draws the box as the dark field does, a `--muted` fill on the
-    // hairline: the 80% ring was the brightest edge on the workout screen,
-    // and the set's number and fields beside it name the box.
-    const src = read("src/components/workout/SetCheck.tsx");
-    expect(src).toContain("rounded-lg border-2 border-muted-foreground/80");
-    expect(src).toContain("dark:border dark:border-border dark:bg-muted");
-    expect(src).not.toContain("border-2 border-border");
-  });
-
-  it("the set row's fields and pills take the shared edges", () => {
-    const src = read("src/components/WorkoutSession.tsx");
-    expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
-    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(3);
-    expect(read("src/components/workout/CompactRestTimer.tsx")).toContain(
-      "SECONDARY_ON_CARD_EDGE"
+  it("the workout's pills on a card take the shared edge", () => {
+    // Finish by Close, and the set in hand's steps either way, which sit
+    // on the stepper's white card.
+    const session = read("src/components/WorkoutSession.tsx");
+    expect(session.match(/className=\{SECONDARY_ON_CARD_EDGE\}/g)?.length).toBe(
+      1
+    );
+    const stepper = read("src/components/workout/LoadStepper.tsx");
+    expect(stepper.match(/className=\{SECONDARY_ON_CARD_EDGE\}/g)?.length).toBe(
+      2
     );
   });
 
@@ -184,7 +178,7 @@ describe("the selected segment's fill is its state, at 3:1", () => {
 
   for (const [theme, block] of Object.entries(THEMES)) {
     for (const fill of FILLS) {
-      it(`--${fill} clears 3:1 beside the track and its surfaces, white 4.5:1 on it (${theme})`, () => {
+      it(`--${fill} clears 3:1 beside the track and its surfaces, label 4.5:1 on it (${theme})`, () => {
         const f = readHsl(block, fill);
         for (const [what, next] of neighbours(block)) {
           expect(
@@ -192,36 +186,26 @@ describe("the selected segment's fill is its state, at 3:1", () => {
             `--${fill} on ${what} (${theme})`
           ).toBeGreaterThanOrEqual(3);
         }
-        expect(ratio(WHITE, f)).toBeGreaterThanOrEqual(4.5);
+        const labelFg =
+          fill === "segment-selected"
+            ? readHsl(block, "segment-selected-foreground")
+            : WHITE;
+        expect(ratio(labelFg, f)).toBeGreaterThanOrEqual(4.5);
       });
     }
   }
 
-  it("a sport label on the grey fill misses AA (why the selected label is white)", () => {
-    // Any neutral fill bright enough for 3:1 on the dark track leaves the
-    // -strong text steps near 2:1 on it, so a selected option's label is
-    // white and its sport stays in its icon and word (DS10 call 1).
-    for (const block of Object.values(THEMES)) {
-      const grey = readHsl(block, "segment-selected");
-      for (const label of ["running-strong", "lifting-strong"]) {
-        expect(ratio(readHsl(block, label), grey)).toBeLessThan(4.5);
-      }
-    }
+  it("dark card and nested muted tile have real luminance separation while staying a calm ladder", () => {
+    const darkCard = readHsl(THEMES.dark, "card");
+    const darkMuted = readHsl(THEMES.dark, "muted");
+    expect(ratio(darkCard, darkMuted)).toBeGreaterThanOrEqual(1.12);
+    expect(ratio(darkCard, darkMuted)).toBeLessThan(1.3);
   });
 
-  it("the card pill it replaces was ~1:1 on the track (why the fill)", () => {
-    for (const block of Object.values(THEMES)) {
-      expect(
-        ratio(readHsl(block, "card"), readHsl(block, "muted"))
-      ).toBeLessThan(1.2);
-    }
-  });
-
-  it("SegmentedControl's selected segment is the fill, under white, with no edge", () => {
+  it("SegmentedControl's selected segment uses the neutral token pair with no sport fill", () => {
     const src = read("src/components/ui/SegmentedControl.tsx");
-    // One selected state everywhere (DS10 call 1): the grey fill, never a
-    // sport's.
-    expect(src).toContain('"text-white bg-segment-selected"');
+    expect(src).toContain("text-segment-selected-foreground");
+    expect(src).toContain("bg-segment-selected");
     expect(src).not.toMatch(/bg-(running|lifting)-fill/);
     expect(src).not.toContain("border-muted-foreground");
     expect(src).not.toContain("bg-card shadow-sm");

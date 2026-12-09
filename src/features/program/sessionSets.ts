@@ -37,8 +37,15 @@ export interface SessionRead {
   nonFinalEffort?: number | null;
 }
 
-/** Weights within this of each other are the same weight. */
-const SAME_WEIGHT_KG = 0.01;
+/**
+ * Weights within this of each other are the same weight: half the tenth of
+ * a lb an lb weight is shown to (`loadIn`), 0.0227 kg, and well under any
+ * two weights a kit holds. At 0.01 kg a plan weight shown "46.8 lb" and
+ * typed back as shown, 21.2281 kg for 21.25, was not the weight the plan
+ * asked for, so three sets of 4 for 5 held the plan where the same sets at
+ * its own kg were a miss (engine audit, 30 November 2026, S10).
+ */
+const SAME_WEIGHT_KG = 0.025;
 
 export function sameWeight(a: number, b: number): boolean {
   return Math.abs(a - b) <= SAME_WEIGHT_KG;

@@ -144,7 +144,7 @@ test("a runner with no benchmark, through every surface that explains a planned 
     account = await signUp(page, "nobench");
     await setUpPlan(page, {
       aim: "Support my running",
-      activity: "Running",
+      activity: "Running first",
       runner: "Regular runner",
       race: {
         distance: "10K",

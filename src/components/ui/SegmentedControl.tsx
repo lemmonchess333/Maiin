@@ -45,9 +45,13 @@
  *     options and wrapping; Space/Enter commit the focused option
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
-import { useRef } from "react";
+import { SPRING_SNAP } from "@/lib/motion";
+import { useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
+import { m } from "framer-motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -94,7 +98,7 @@ export interface SegmentedControlProps<T extends string | number> {
 // out, so the press would snap. The default list eases it with the
 // colours, at DESIGN_GUIDE §8's 150ms curve.
 const OPTION_BASE = [
-  "min-h-[44px] rounded-lg text-sm font-semibold",
+  "relative min-h-[44px] rounded-lg text-sm font-semibold",
   "active:scale-[0.97] motion-safe:transition",
   "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
@@ -115,6 +119,21 @@ function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const slim = size === "sm" && emphasis === "track" && layout === "fill";
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const reducedMotion = useReducedMotion();
+  /* Where the pill was, from the option it now fills, measured as the
+     tap lands: the new option's pill starts there and slides home. A
+     transform, so it runs on the features every screen loads (a shared
+     `layoutId` needs framer's layout features, which most screens never
+     load, so the pill jumped). `to` keeps a slide from playing for a
+     value changed from outside. The tabs' underline starts from the old
+     tab the same way, and from its width. */
+  const [slide, setSlide] = useState<{
+    to: T;
+    x: number;
+    y: number;
+    scaleX: number;
+    sameWidth: boolean;
+  } | null>(null);
 
   const isOptionEnabled = (i: number) => !disabled && !options[i]?.disabled;
   const enabled = options.map((_, i) => i).filter(isOptionEnabled);
@@ -128,8 +147,27 @@ function SegmentedControl<T extends string | number>({
     const opt = options[targetIndex];
     if (!opt || !isOptionEnabled(targetIndex)) return;
     btnRefs.current[targetIndex]?.focus();
-    if (opt.value !== value) onChange(opt.value);
-    else if (activate) onReselect?.(opt.value);
+    if (opt.value !== value) {
+      // The tick of a value moving, as a native segmented control gives.
+      // A caller that also taps in its onChange plays once (haptic.ts).
+      haptic("select");
+      const from = btnRefs.current[selectedIndex];
+      const to = btnRefs.current[targetIndex];
+      // The pill slides only between parts of one size: a wrapped row's
+      // wider part would need it to grow as well as move.
+      setSlide(
+        from && to && to.offsetWidth > 0
+          ? {
+              to: opt.value,
+              x: from.offsetLeft - to.offsetLeft,
+              y: from.offsetTop - to.offsetTop,
+              scaleX: from.offsetWidth / to.offsetWidth,
+              sameWidth: Math.abs(from.offsetWidth - to.offsetWidth) <= 1,
+            }
+          : null
+      );
+      onChange(opt.value);
+    } else if (activate) onReselect?.(opt.value);
   }
 
   function step(direction: 1 | -1, fromIndex: number) {
@@ -168,6 +206,28 @@ function SegmentedControl<T extends string | number>({
     }
   }
 
+  const MotionSpan = m?.span;
+  const animateSlide =
+    Boolean(MotionSpan) &&
+    !reducedMotion &&
+    emphasis === "track" &&
+    layout !== "wrap";
+  const thumbFrom =
+    slide && slide.to === value && slide.sameWidth
+      ? { x: slide.x, y: slide.y }
+      : false;
+  const animateTabUnderline =
+    Boolean(MotionSpan) &&
+    !reducedMotion &&
+    emphasis === "tabs" &&
+    layout !== "wrap";
+  /* The underline is a 2px line, so it can stretch as well as move: tabs
+     are as wide as their words. */
+  const lineFrom =
+    slide && slide.to === value
+      ? { x: slide.x, y: slide.y, scaleX: slide.scaleX }
+      : false;
+
   return (
     <div
       ref={ref}
@@ -188,7 +248,7 @@ function SegmentedControl<T extends string | number>({
                    the 10pt pill 2px inside it is concentric. */
                 "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-[12px] before:bg-muted before:content-['']"
               : cn(
-                  "gap-1 p-1 rounded-xl bg-muted",
+                  "relative isolate gap-1 p-1 rounded-xl bg-muted",
                   layout === "fill-wrap" && "flex-wrap"
                 ),
         className
@@ -231,16 +291,22 @@ function SegmentedControl<T extends string | number>({
               emphasis === "tabs"
                 ? selected
                   ? // The underline is the selected state: primary is over
-                    // 3:1 on the page in both themes.
-                    "text-foreground shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
+                    // 3:1 on the page in both themes. It slides from the old
+                    // tab on SPRING_SNAP; under Reduce Motion it is drawn.
+                    cn(
+                      "text-foreground",
+                      !animateTabUnderline &&
+                        "shadow-[inset_0_-2px_0_0_hsl(var(--primary))]"
+                    )
                   : "text-muted-foreground hover:text-foreground"
                 : slim
-                  ? selected ? "text-white" : "text-muted-foreground"
+                  ? selected
+                    ? "text-segment-selected-foreground"
+                    : "text-muted-foreground"
                   : selected
                     ? cn(
-                        // The fill is the selected state: 3:1 or more
-                        // against the track, white 4.5:1 or more on it.
-                        "text-white bg-segment-selected"
+                        "text-segment-selected-foreground",
+                        !animateSlide && "bg-segment-selected"
                       )
                     : // Unselected: transparent on the shared track (fill), or
                       // an individual muted pill when wrapped (no track behind).
@@ -254,12 +320,61 @@ function SegmentedControl<T extends string | number>({
                  md track. Equal parts end a label in "…" as there. */
               <span
                 className={cn(
-                  "flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-2",
-                  selected && "bg-segment-selected"
+                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-2",
+                  selected && !animateSlide && "bg-segment-selected"
                 )}
               >
-                {opt.label}
+                {selected && animateSlide && MotionSpan && (
+                  <MotionSpan
+                    initial={thumbFrom}
+                    animate={{ x: 0, y: 0 }}
+                    transition={SPRING_SNAP}
+                    aria-hidden="true"
+                    className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
+                  />
+                )}
+                {animateSlide ? (
+                  <span className="relative z-10 flex w-full min-w-0 items-center justify-center truncate">
+                    {opt.label}
+                  </span>
+                ) : (
+                  opt.label
+                )}
               </span>
+            ) : animateSlide && MotionSpan ? (
+              <>
+                {selected && (
+                  <MotionSpan
+                    initial={thumbFrom}
+                    animate={{ x: 0, y: 0 }}
+                    transition={SPRING_SNAP}
+                    aria-hidden="true"
+                    className="absolute inset-0 z-0 rounded-lg bg-segment-selected"
+                  />
+                )}
+                <span
+                  className={cn(
+                    "relative z-10",
+                    layout === "fill" && "block min-w-0 max-w-full truncate"
+                  )}
+                >
+                  {opt.label}
+                </span>
+              </>
+            ) : animateTabUnderline && MotionSpan ? (
+              <>
+                {opt.label}
+                {selected && (
+                  <MotionSpan
+                    initial={lineFrom}
+                    animate={{ x: 0, y: 0, scaleX: 1 }}
+                    transition={SPRING_SNAP}
+                    aria-hidden="true"
+                    data-tab-underline=""
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[hsl(var(--primary))]"
+                  />
+                )}
+              </>
             ) : (
               opt.label
             )}

@@ -149,6 +149,9 @@ export default function LiftSessionOverlays({
                 dayIndex: sessionDayIndex,
                 dayIdentity: workoutCompletionDayIdentity(storedDay) ?? "",
                 trainingBlockId: programState.trainingBlock?.id,
+                ...(programState.liftWeekKey
+                  ? { liftWeekKey: programState.liftWeekKey }
+                  : {}),
               }}
               onCompleteDay={completeWorkoutDay}
               onClose={closeSession}
@@ -161,6 +164,7 @@ export default function LiftSessionOverlays({
                 navigate(recoveryFoodPath("lift"));
               }}
               resumeDraft={session.resumeOnOpen}
+              countIn
             />
           );
         })()}

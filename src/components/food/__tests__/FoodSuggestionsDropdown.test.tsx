@@ -41,6 +41,8 @@ function makePantry(over: Partial<PantrySuggestion> = {}): PantrySuggestion {
     servingSize: over.servingSize ?? "1 bowl",
     useCount: over.useCount ?? 3,
     source: over.source ?? "manual",
+    ...(over.kind ? { kind: over.kind } : {}),
+    ...(over.recipe ? { recipe: over.recipe } : {}),
   };
 }
 
@@ -649,5 +651,73 @@ describe("FoodSuggestionsDropdown — the Open Food Facts credit", () => {
     expect(
       screen.queryByText("Food data from Open Food Facts")
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
+  it("labels recipe rows and wires the pantry portion edit button", () => {
+    const onEditPantryPortion = vi.fn();
+    const chilli = makePantry({
+      id: "chilli",
+      name: "Beef chilli",
+      servingSize: "1 serving",
+      kind: "recipe",
+    });
+    render(
+      <FoodSuggestionsDropdown
+        suggestions={[]}
+        offResults={[]}
+        pantryResults={[chilli]}
+        offEmpty={false}
+        offSearchQuery={null}
+        onSelectSuggestion={vi.fn()}
+        onSelectOff={vi.fn()}
+        onSelectPantry={vi.fn()}
+        onEditPantryPortion={onEditPantryPortion}
+        onLogManually={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/Recipe · 1 serving/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change portion for Beef chilli" })
+    );
+    expect(onEditPantryPortion).toHaveBeenCalledWith(chilli);
+  });
+
+  it("places My foods & recipes above Quick add when onOpenMyFoods is supplied", () => {
+    const onOpenMyFoods = vi.fn();
+    render(
+      <FoodSuggestionsDropdown
+        suggestions={[]}
+        offResults={[]}
+        pantryResults={[]}
+        quickAdd={{
+          items: [makeItem({ name: "Oats" })],
+          asExamples: false,
+          adding: null,
+          onAdd: vi.fn(),
+        }}
+        offEmpty={false}
+        offSearchQuery={null}
+        onSelectSuggestion={vi.fn()}
+        onSelectOff={vi.fn()}
+        onSelectPantry={vi.fn()}
+        onOpenMyFoods={onOpenMyFoods}
+        onLogManually={vi.fn()}
+      />
+    );
+    const buttons = screen.getAllByRole("button");
+    const myFoodsBtn = screen.getByRole("button", {
+      name: /My foods & recipes/i,
+    });
+    const quickAddBtn = screen.getByRole("button", {
+      name: /^Quick add\b/,
+    });
+    expect(buttons.indexOf(myFoodsBtn)).toBeLessThan(
+      buttons.indexOf(quickAddBtn)
+    );
+    expect(buttons[buttons.length - 1]).toBe(quickAddBtn);
+    fireEvent.click(myFoodsBtn);
+    expect(onOpenMyFoods).toHaveBeenCalledOnce();
   });
 });

@@ -816,6 +816,14 @@ describe("what the fact-check of #3408 found left out, as the code keeps it", ()
     expect(FUNCTIONS("passwordResetRequest.js")).toMatch(
       /key: passwordResetKey\(email\)/
     );
+    // Since #3814 a reset is also limited by the caller's IP, kept the same
+    // way: a SHA-256, never the address.
+    expect(FUNCTIONS("emailRateLimit.js")).toMatch(
+      /function passwordResetIpKey\(ip\) \{[^}]*crypto\s?\.createHash\("sha256"\)/
+    );
+    expect(FUNCTIONS("passwordResetRequest.js")).toMatch(
+      /const ipKey = passwordResetIpKey\(callerIp\);/
+    );
     expect(FUNCTIONS("inviteCodes.js")).toMatch(
       /function lookupKey\(ip\) \{ const hash = crypto \.createHash\("sha256"\)/
     );
@@ -834,6 +842,8 @@ describe("what the fact-check of #3408 found left out, as the code keeps it", ()
     expect(windows).toEqual([
       "5 * MINUTE_MS",
       "DAY_MS",
+      "5 * MINUTE_MS",
+      "DAY_MS",
       "10 * MINUTE_MS",
       "DAY_MS",
     ]);
@@ -841,7 +851,7 @@ describe("what the fact-check of #3408 found left out, as the code keeps it", ()
       /expiresAt: new Date\(now \+ windowMs\)/
     );
     expect(PRIVACY_PROSE).toMatch(
-      /A record of a password-reset request holds a coded form of the email address a reset was asked for, never the address itself, and is kept for up to a day after the last request\./
+      /A record of a password-reset request holds a coded form of the email address a reset was asked for, never the address itself, and is kept for up to a day after the last request\. Another, kept as long, holds a coded form of the IP address the request came from, so that resets can’t be asked for too often\./
     );
     expect(PRIVACY_PROSE).toMatch(
       /our server keeps a coded form of your connection’s IP address, never the address itself, for up to a day after the last lookup/

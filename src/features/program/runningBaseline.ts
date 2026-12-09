@@ -211,13 +211,33 @@ export function runningClimb(
   const done = options.done;
   if (done) {
     const reported = weeks < RECENT_REPORT_WEEKS;
-    const longestDone = Math.max(
-      done.longestMinutes ?? 0,
-      reported ? baseline.longestRunMinutes : 0
-    );
     // The rung the runs done have reached (`doneRungOf`), and the one
-    // climb rule (`climbFromDone`) from it.
-    const doneRung = doneRungOf(rungs, longestDone, done.longestKm ?? 0);
+    // climb rule (`climbFromDone`) from it. A rung of the distance ladder
+    // is done by its distance, as the plan without a starting point reads
+    // it (`holdLongRunToDone`): a slow 24 km has not run 26. Read by
+    // minutes, a slow long run did the next rung, and after a missed week
+    // the long run went 24 km to 28 (engine audit, 30 November 2026). By
+    // minutes still where the runs carry no distance, and for the rest of
+    // the ladder, which has none; and the minutes the starting point
+    // reported count for its first weeks, as they always did.
+    const longestKm = done.longestKm ?? 0;
+    const runsRung = doneRungOf(
+      rungs.map((rung) =>
+        Number.isFinite(rung.km) && longestKm > 0
+          ? { minutes: Infinity, km: rung.km }
+          : { minutes: rung.minutes, km: Infinity }
+      ),
+      done.longestMinutes ?? 0,
+      longestKm
+    );
+    const reportedRung = reported
+      ? doneRungOf(
+          rungs.map((rung) => ({ minutes: rung.minutes, km: Infinity })),
+          baseline.longestRunMinutes,
+          0
+        )
+      : -1;
+    const doneRung = Math.max(runsRung, reportedRung);
     longSteps =
       climbFromDone({
         planned: start + steps,

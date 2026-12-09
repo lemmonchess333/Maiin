@@ -353,7 +353,10 @@ describe("training plan workspace", () => {
     expect(page).toContain("setMove({ id: activity.runDay?.id })");
     expect(page).not.toContain("Before your programme");
     expect(page).not.toContain("Your programme had not started");
-    expect(page).toMatch(/\(day\.isEmpty && !day\.beforeStart\)/);
+    // The day's words are drawn on this alone. They used to be drawn
+    // for every day while the sessions were read, so a day before the
+    // plan said "Loading activities" and then nothing.
+    expect(page).toMatch(/\{day\.isEmpty && !day\.beforeStart && \(/);
   });
 
   it("offers today's rest day an empty workout or a free run, and names what follows the next lift", () => {

@@ -139,13 +139,13 @@ const INTENTS: Array<{ id: Intent; label: string; hint: string }> = [
   {
     id: "not_100",
     label: "I’m not feeling 100%",
-    hint: "Ease this week’s runs",
+    hint: "Take it easy while you recover",
   },
   { id: "crowded", label: "My week is crowded", hint: "Re-plan from today" },
   {
     id: "easier",
     label: "I need easier running",
-    hint: "Ease this week’s runs",
+    hint: "Swap quality runs to easy pace",
   },
   // No "keep the plan as is" chip — it was a pure no-op (it just dismissed the
   // sheet). Swiping the sheet down / tapping outside already means "no change",

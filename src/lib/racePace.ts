@@ -20,9 +20,9 @@ import type {
 } from "@/features/program/programTypes";
 import type { RunPlan } from "@/features/program/runScheduler";
 import {
+  goalPaceHeldBack,
   paceTableFromFitness,
   prescriptivePaceTableFromFitness,
-  raceTargetBand,
   vdotFromRace,
   type RunFitnessInput,
 } from "./runPaces";
@@ -43,9 +43,10 @@ export interface RaceTarget {
    * fitness read (`paceTableFromFitness(...)?.vdot`), the same tier the
    * verdict surface uses, so the verdict's "long shot" and this gate's
    * "decline the pace" can never disagree for the same user. When the
-   * gap lands `long_shot` on the shared band scale, enrichment is
-   * withheld entirely (Daniels: train from current fitness, not
-   * aspiration — Garmin Coach refuses such targets outright). Null /
+   * gap lands `long_shot` on the shared band scale, or `stretch` with a
+   * goal pace faster than the runner's threshold (`goalPaceHeldBack`),
+   * enrichment is withheld entirely (Daniels: train from current fitness,
+   * not aspiration — Garmin Coach refuses such targets outright). Null /
    * absent = no benchmark = nothing to judge the goal against, so the
    * goal pace stands (Runna's cold-start behaviour).
    */
@@ -54,6 +55,16 @@ export interface RaceTarget {
    *  marathon with none, the middle of the marathon band their confirmed
    *  benchmark gives (Run24 (9)). The words name each for what it is. */
   source?: RacePaceSource;
+  /**
+   * A hot run's (`heatEasedRaceTarget`): the share the goal pace is slowed
+   * by, the middle of the heat's range. The goal is judged at its own time,
+   * as on a cool day, and only the pace it then sets is eased, so "Adjust
+   * for heat" only ever slows a session. Eased before it was judged, a hot
+   * day made a long shot look closer: a 1:42 half for a runner of VDOT 40
+   * was trained at 4:57 /km in 2–3% heat, past their cool threshold of
+   * 5:06 to 5:11 (engine audit, 1 December 2026, H8).
+   */
+  heatSlowdown?: number;
 }
 
 /** A typed goal time, or a marathon's band from a confirmed benchmark. */
@@ -105,22 +116,29 @@ export function resolveRaceEnrichment(
   ) {
     return null;
   }
-  // Feasibility gate (see `RaceTarget.currentVdot`): a long-shot goal
+  const coolPaceS = target.targetTimeS / RACE_GOAL_KM[target.distance];
+  // Feasibility gate (see `RaceTarget.currentVdot`): a long-shot goal, or a
+  // stretch whose pace is past the runner's threshold (`goalPaceHeldBack`),
   // must not set training paces. Sessions fall back to their
   // fitness-derived / template paces; the verdict line in the race-plan
-  // editor tells the user this is happening.
+  // editor tells the user this is happening. Judged on the goal's own time
+  // whatever the day's heat (`RaceTarget.heatSlowdown`).
   if (typeof target.currentVdot === "number" && target.currentVdot > 0) {
     const targetVdot = vdotFromRace(
       RACE_GOAL_KM[target.distance] * 1000,
       target.targetTimeS
     );
-    if (raceTargetBand(targetVdot - target.currentVdot) === "long_shot") {
+    if (goalPaceHeldBack(target.currentVdot, targetVdot, coolPaceS)) {
       return null;
     }
   }
+  const slowdown =
+    typeof target.heatSlowdown === "number" && target.heatSlowdown > 0
+      ? target.heatSlowdown
+      : 0;
   return {
     distance: target.distance,
-    goalPaceS: target.targetTimeS / RACE_GOAL_KM[target.distance],
+    goalPaceS: coolPaceS * (1 + slowdown),
     phase: getPhaseForWeek(
       plan.currentWeek,
       plan.totalWeeks,

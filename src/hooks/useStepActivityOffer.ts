@@ -42,9 +42,15 @@ export interface UseStepActivityOffer {
  *  written, so not put back. */
 function restorePatch(
   before: UserProfile,
-  from: ActivityLevel
+  from: ActivityLevel,
+  saved: Partial<UserProfile>
 ): Partial<UserProfile> {
   return {
+    // The learned target, when the change moved it with the goal's offset
+    // (`learnedTargetForGoal`: a legacy unsigned rate re-signed by the save).
+    ...(saved.adaptiveCapState && {
+      adaptiveCapState: before.adaptiveCapState ?? null,
+    }),
     activityLevel: before.activityLevel ?? from,
     goalWeightKg: before.goalWeightKg,
     weeklyRateKg: before.weeklyRateKg,
@@ -207,7 +213,9 @@ export function useStepActivityOffer(): UseStepActivityOffer {
       return;
     }
     const undo = async () => {
-      const back = await updateProfile(restorePatch(before, offer.from));
+      const back = await updateProfile(
+        restorePatch(before, offer.from, next.payload)
+      );
       if (!back.ok) return;
       // Undo is a "Keep": the offer stays away for its 30 days.
       await saveKeep(uid);

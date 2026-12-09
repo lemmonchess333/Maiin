@@ -5,6 +5,7 @@ import { CHART_TOOLTIP_STYLE, CHART_TOOLTIP_SEPARATOR } from "./chartStyles";
 import { percentagesSummingTo100 } from "@/utils/formatters";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 interface MacroDistributionProps {
   protein: number;
@@ -50,6 +51,12 @@ export default function MacroDistribution({
   const cCal = carbs * 4;
   const fCal = fat * 9;
   const total = pCal + cCal + fCal;
+  /* The three slices land one after another, once a visit. Recharts' own
+     entrance stays off (`isAnimationActive={false}`): it is a
+     requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("macro-distribution", {
+    ready: total > 0,
+  });
 
   if (total === 0) return null;
 
@@ -91,6 +98,7 @@ export default function MacroDistribution({
             1.35x text) the figure no longer fits the hole and is left to
             the Avg calories card above, which shows the same number. */}
         <div
+          ref={entrance}
           className="@container size-[96px] shrink-0 relative"
           aria-hidden="true"
         >

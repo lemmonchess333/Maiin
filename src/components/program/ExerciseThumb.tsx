@@ -43,7 +43,7 @@ export default function ExerciseThumb({
       data-thumb={cutout ? "drawing" : figure ? "muscles" : "icon"}
       className={cn(
         BOX[size],
-        "shrink-0 overflow-hidden bg-muted flex items-center justify-center",
+        "shrink-0 overflow-hidden flex items-center justify-center",
         className
       )}
     >

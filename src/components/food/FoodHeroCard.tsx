@@ -5,7 +5,8 @@ import {
   setCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
 import { m, AnimatePresence } from "framer-motion";
-import { ChevronRight, Share2 } from "lucide-react";
+import { EASE_OUT } from "@/lib/motion";
+import { Check, ChevronRight, Share2 } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
@@ -230,7 +231,7 @@ export default function FoodHeroCard({
   // number, not a briefing. The day type and its rationale still exist
   // on the targets and still render in the Details sheet, which is
   // where a person who wants the why goes.
-  const celebrationCaptionText = `Goal hit ✓`;
+  const celebrationCaptionText = "Goal hit";
 
   // Trajectory line — suppressed; can be reinstated by importing
   // computeTrajectory from "@/lib/foodTrajectory" and passing its result.
@@ -271,13 +272,14 @@ export default function FoodHeroCard({
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.3 }}
-                className="text-micro font-semibold"
+                transition={{ duration: 0.3, ease: EASE_OUT }}
+                className="inline-flex items-center gap-1 text-micro font-semibold"
                 style={{
                   color: "hsl(var(--success-strong))",
                 }}
               >
-                {celebrationCaptionText}
+                <span>{celebrationCaptionText}</span>
+                <Check className="size-3.5 shrink-0" aria-hidden="true" />
               </m.p>
             ) : null}
           </AnimatePresence>
@@ -293,7 +295,7 @@ export default function FoodHeroCard({
                 haptic("light");
                 setShareOpen(true);
               }}
-              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition-all"
+              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition"
             >
               <Share2 className="size-4" aria-hidden="true" />
             </button>
@@ -310,19 +312,25 @@ export default function FoodHeroCard({
             </p>
           </div>
         ) : (
-          <CalorieRing
-            consumed={holdWheel ? wheelCalories : dailyTotals.calories}
-            target={dailyTargets.finalTarget}
-            mode={mode}
-            onToggleMode={toggleMode}
-            trajectoryLabel={trajectoryLabel}
-            /* 350 ms and no wait of its own: on a log the page holds the
-               wheel for the flight's 250 ms first, so the wheel and the
-               macros (600 ms from the log) finish together. */
-            ringDurationMs={WHEEL_GROW_MS}
-            ringDelayMs={0}
-            drawIn={drawIn}
-          />
+          <div className="relative flex items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="food-hero-glow pointer-events-none absolute inset-0 rounded-full"
+            />
+            <CalorieRing
+              consumed={holdWheel ? wheelCalories : dailyTotals.calories}
+              target={dailyTargets.finalTarget}
+              mode={mode}
+              onToggleMode={toggleMode}
+              trajectoryLabel={trajectoryLabel}
+              /* 350 ms and no wait of its own: on a log the page holds the
+                 wheel for the flight's 250 ms first, so the wheel and the
+                 macros (600 ms from the log) finish together. */
+              ringDurationMs={WHEEL_GROW_MS}
+              ringDelayMs={0}
+              drawIn={drawIn}
+            />
+          </div>
         )}
 
         {/* The day's fuel label (App1 Q29), one line under the wheel:
@@ -349,7 +357,7 @@ export default function FoodHeroCard({
               haptic("light");
               onTapDrillDown();
             }}
-            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition-all"
+            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition"
           >
             {/* Named "Details", the word on it, then what it opens, unseen
                 (WCAG 2.5.3, Label in Name). */}

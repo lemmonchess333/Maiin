@@ -4,8 +4,8 @@ import type { TrainingWeek } from "../trainingWeek";
 
 /**
  * Home's "This week" card. Lifts and runs are the week every screen counts
- * (`trainingWeek`, tested there); this adds the week's food days
- * (`foodDay.ts`).
+ * (`trainingWeek`, tested there); this adds the week's days with food
+ * logged (`foodDay.ts`, `hasFoodLogged`).
  */
 
 /* The week of Monday 21 September 2026. */
@@ -24,20 +24,25 @@ describe("summariseWeek", () => {
     expect(counts.runs).toEqual({ done: 1, planned: 2 });
   });
 
-  it("counts the food days, 800 kcal or more, out of the seven", () => {
+  /* Owner's recording, 29 November 2026: Home said "Food logged 0 of 7
+     days" on a week with 468 kcal logged on the Wednesday. The owner: count
+     any day with food logged. */
+  it("counts every day with food logged, out of the seven", () => {
     const counts = summariseWeek({
       training,
       caloriesByDate: new Map([
         ["2026-09-21", 2400],
-        // A coffee and nothing else is not a day of eating.
+        // A coffee and nothing else is food logged.
         ["2026-09-22", 120],
-        ["2026-09-23", 800],
+        ["2026-09-23", 468],
         ["2026-09-24", 799],
+        // An entry of nothing is not.
+        ["2026-09-25", 0],
         // The Monday after: not this week.
         ["2026-09-28", 2600],
       ]),
     });
-    expect(counts.foodDays).toBe(2);
+    expect(counts.foodDays).toBe(4);
     expect(counts.foodDayTotal).toBe(7);
   });
 

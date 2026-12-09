@@ -101,6 +101,7 @@ interface FoodTimelineProps {
   setOpenRowId: (id: string | null) => void;
   onDelete: (mealIds: string[], foodName: string) => void;
   onEdit: (group: { id: string; foodName: string; meals: Meal[] }) => void;
+  onRepeat?: (group: { id: string; foodName: string; meals: Meal[] }) => void;
   /** The day on screen is today: an empty diary says where today's meals
    *  will show rather than that a past day had none. */
   isToday?: boolean;
@@ -112,6 +113,7 @@ export default function FoodTimeline({
   setOpenRowId,
   onDelete,
   onEdit,
+  onRepeat,
   isToday = true,
 }: FoodTimelineProps) {
   // A serving step must copy/remove an equivalent recorded portion.
@@ -266,7 +268,14 @@ export default function FoodTimeline({
                     .filter(Boolean)
                     .join(", ")
                 : undefined;
-            const portionCaption = mealPortionCaption(group.meals[0]);
+            /* One meal's portion, on a row of one meal. A row of several
+               says their total in its pill ("2 servings"), so a caption of
+               one of them ("1 serving") under it said a second, smaller
+               count (owner's recording, 29 November 2026). */
+            const portionCaption =
+              group.meals.length === 1
+                ? mealPortionCaption(group.meals[0])
+                : null;
             const rowGroup: FoodRowGroup = {
               id: group.id,
               foodName: group.foodName,
@@ -290,8 +299,7 @@ export default function FoodTimeline({
                   <>
                     {/* The portion leads ("1.5 servings · Lunch · 13:17"):
                         a wrong serving is spotted from the diary or not
-                        at all. Grouped rows share one portion, so the
-                        first meal's is every meal's. */}
+                        at all. A grouped row's total is its pill. */}
                     {portionCaption && (
                       <>
                         <span className="font-mono tabular-nums">
@@ -327,6 +335,18 @@ export default function FoodTimeline({
                     meals: group.meals,
                   });
                 }}
+                onRepeat={
+                  onRepeat
+                    ? () => {
+                        setOpenRowId(null);
+                        onRepeat({
+                          id: group.id,
+                          foodName: group.foodName,
+                          meals: group.meals,
+                        });
+                      }
+                    : undefined
+                }
               />
             );
           })}

@@ -59,6 +59,7 @@ import {
 } from "@/lib/workoutCompletion";
 import type { WorkoutExercise } from "@/lib/savedWorkouts";
 import { estimateSessionMinutes } from "@/features/program/expressSession";
+import { planEasyPace, runMinutesAtPace } from "@/features/program/planShape";
 import {
   lastSetsByExercise,
   lastSetsBySlot,
@@ -72,11 +73,16 @@ import {
   automaticStepUp,
   loadGridFor,
   loweredLoad,
+  lowerWithinKit,
   MISSES_BEFORE_LOWERING,
   type LoadGrid,
 } from "@/features/program/loadSteps";
 import { migrateProgramState } from "@/features/program/migrations";
 import { easeBackIn } from "@/features/program/programEngine";
+import {
+  deloadIsThisWeeks,
+  deloadWeekKey,
+} from "@/features/program/reductionWeek";
 import {
   normalizeProgramState,
   setInstanceIdSource,
@@ -255,6 +261,8 @@ export interface SeasonOptions {
     state: ProgramState;
     profile: UserProfile;
     recentRuns: readonly DatedRun[] | null;
+    /** The layoff the rollover was given (`useProgram`'s `recentLayoff`). */
+    recentLayoff: LayoffClass;
   }) => void;
   /** The plan and the saved sessions twice each day the app is opened: in
    *  the morning, with Home's card, after the rollover and the app's own
@@ -390,8 +398,13 @@ export interface RunWeekPlan {
   planned: string[];
   /** Their dates, in the same order. */
   plannedDates: string[];
-  /** The plan's minutes for the runner (`plannedRunMinutes`), its long
-   *  run, km, and its quality sessions (tempo, intervals). */
+  /** The plan's own minutes for the week, as the plan's shape draws them
+   *  (`runMinutesAtPace` at `planEasyPace`, the pace the plan sizes its
+   *  distances at): the trace's "plan N min". */
+  planMinutes: number;
+  /** The minutes the plan's runs take this runner, at their own easy pace
+   *  (`plannedRunMinutes`), which the coaching checks weigh; then its long
+   *  run, km and minutes, and its quality sessions (tempo, intervals). */
   plannedMinutes: number;
   longKm: number;
   longMinutes: number;
@@ -593,7 +606,7 @@ function rollOver(
       // week, where the calendar brings lighter weeks.
       const tookLighterWeek =
         state.currentPhase === "deload" &&
-        state.deloadSnapshot?.weekNumber === state.weekNumber &&
+        deloadIsThisWeeks(state) &&
         lighterWeeksScheduled(profile.experience, state.workouts.length);
       const expected = expectedWeekNumber(
         state.weekNumber,
@@ -791,7 +804,8 @@ function outcomeOf(
  *   person lifted more (the plan follows, and can step from there), or on
  *   a lowered lift's way back, a step a session that is not a miss;
  * - it comes down only when the person lifted less, or on the second miss
- *   in a row at the plan's weight, to 10% lighter by at least one step;
+ *   in a row at the plan's weight, to 10% lighter by at least one step,
+ *   and never under the empty bar or to nothing (`lowerWithinKit`);
  * - in a lighter week, or a session taken easier today, it never comes
  *   down;
  * - the reps climb only when every set hit its target.
@@ -842,7 +856,10 @@ export function unexplainedChange(
     const second =
       missed &&
       (before.consecutiveFailures ?? 0) + 1 >= MISSES_BEFORE_LOWERING &&
-      Math.abs(w1 - loweredLoad(grid, w0)) < e;
+      Math.abs(
+        w1 -
+          (lowerWithinKit(before.exerciseId, w0, loweredLoad(grid, w0)) ?? w0)
+      ) < e;
     if (!second) return `came down without a second miss in a row: ${what}`;
     return null;
   }
@@ -1040,6 +1057,7 @@ export function simulateLiftSeason(
           state,
           profile,
           recentRuns: runSide?.recentRuns() ?? null,
+          recentLayoff: runSide?.layoff(date) ?? "none",
         });
         const weekOpened = opened === null || weekOf(opened) !== weekOf(date);
         if (weekOpened) season.failures.push(...weekStartFailures(state, date));
@@ -1440,11 +1458,13 @@ export function simulateLiftSeason(
               templateId: swap.toTemplateId,
             })
           );
+          const weekKey = deloadWeekKey(state);
           send(
             date,
             {
               kind: "applyDeloadWeek",
               expectedWeekNumber: state.weekNumber,
+              ...(weekKey ? { expectedWeekKey: weekKey } : {}),
               ...(runSwaps.length > 0 ? { runSwaps } : {}),
             },
             `took a lighter week after ${String(misses)} misses`,
@@ -1525,6 +1545,15 @@ export function simulateLiftSeason(
                 : null,
         offered: runsOffered,
         plannedDates: days.map((rd) => rd.date!),
+        planMinutes: days.reduce(
+          (n, rd) =>
+            n +
+            runMinutesAtPace(
+              rd.userOverride || rd.templateId,
+              planEasyPace(profile, state)
+            ),
+          0
+        ),
         plannedMinutes: days.reduce(
           (n, rd) =>
             n + plannedRunMinutes(rd.userOverride || rd.templateId, easyPace),
@@ -1626,6 +1655,7 @@ export function simulateLiftSeason(
         dayIndex,
         dayIdentity: workoutCompletionDayIdentity(stored) ?? "",
         trainingBlockId: before.trainingBlock?.id,
+        ...(before.liftWeekKey ? { liftWeekKey: before.liftWeekKey } : {}),
       };
       // Over its length by more than the fit allows (`FIT_TOLERANCE`).
       const minutes = estimateSessionMinutes(prescription.exercises, rest);

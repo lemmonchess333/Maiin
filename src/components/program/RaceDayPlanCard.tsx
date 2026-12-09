@@ -30,18 +30,25 @@ export default function RaceDayPlanCard({
   distance,
   targetTimeS,
   runFitness,
+  recentWeeklyKm,
   currentWeek,
   totalWeeks,
 }: {
   distance: RaceDistance;
   targetTimeS?: number | null;
   runFitness?: RunFitnessInput | null;
+  recentWeeklyKm?: number | null;
   currentWeek: number | null;
   totalWeeks: number | null;
 }) {
   const unit = useDistanceUnit();
   if (!raceDayPlanVisible(currentWeek, totalWeeks, distance)) return null;
-  const vm = buildRaceDayPlan({ distance, targetTimeS, runFitness });
+  const vm = buildRaceDayPlan({
+    distance,
+    targetTimeS,
+    runFitness,
+    recentWeeklyKm,
+  });
   if (!vm) return null;
 
   return (

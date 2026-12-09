@@ -16,7 +16,8 @@
 import { useState } from "react";
 import { Trash2, RotateCcw, Utensils } from "lucide-react";
 import { toast } from "@/lib/toast";
-import { useMeals, type Meal } from "@/hooks/useMeals";
+import { type Meal } from "@/hooks/useMeals";
+import { restoreMealEntries, hardDeleteMealWithPhoto } from "@/lib/mealEntry";
 import { useDeletedMeals } from "@/hooks/useDeletedMeals";
 import { DELETED_MEAL_RETENTION_DAYS, purgeCountdown } from "@/lib/mealPurge";
 import { useUid } from "@/lib/auth";
@@ -77,16 +78,9 @@ function TimeLeft({
 
 export default function SettingsRecentlyDeleted() {
   const uid = useUid();
-  /* The LIST comes from its own query, ordered by deletion time — the
-     question this screen asks. `useMeals` answers a different one (the
-     newest 400 by `createdAt`), so a meal logged months ago and deleted
-     today was absent from it and could not be restored here at all.
-
-     The two writers still come from `useMeals`: both take a meal id and
-     write, so they are independent of which query loaded the row, and a
-     second copy of them is a second place for the soft-delete contract to
-     drift. */
-  const { restoreMeal, hardDeleteMeal } = useMeals();
+  /* The LIST comes from its own query ordered by deletion time. Restore and
+     permanent delete call the stateless writers in `src/lib/mealEntry.ts`
+     directly instead of mounting a wasted 400-doc `useMeals()` listener. */
   const { deletedMeals, loading } = useDeletedMeals(uid);
   const [pendingId, setPendingId] = useState<string | null>(null);
   // The days left are read against the time the page opened: a count in
@@ -99,11 +93,11 @@ export default function SettingsRecentlyDeleted() {
   );
 
   async function handleRestore(meal: Meal) {
-    if (pendingId) return;
+    if (pendingId || !uid) return;
     setPendingId(meal.id);
     haptic();
     try {
-      await restoreMeal(meal.id);
+      await restoreMealEntries(uid, [meal.id]);
       toast.success(`${meal.foodName || "Meal"} restored.`);
     } catch (e) {
       logger.error("[SettingsRecentlyDeleted] restore failed", e);
@@ -118,7 +112,8 @@ export default function SettingsRecentlyDeleted() {
     setPendingId(meal.id);
     haptic("error");
     try {
-      await hardDeleteMeal(meal.id);
+      if (!uid) throw new Error("Sign in again before deleting this meal.");
+      await hardDeleteMealWithPhoto(uid, meal.id);
       toast.success(`${meal.foodName || "Meal"} permanently deleted.`);
     } catch (e) {
       logger.error("[SettingsRecentlyDeleted] hard-delete failed", e);

@@ -1,0 +1,152 @@
+/** Calendar audit: what each opened morning should hold, read from the plan. */
+import type { UserProfile } from "@/lib/auth";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+  wholeWeeksBetween,
+} from "@/lib/dateHelpers";
+import type { ProgramState } from "@/features/program/programTypes";
+import { runWeekKeyOf } from "@/features/program/programMaintenance";
+import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
+import { isRunStepBackWeek } from "@/features/program/runPlanTiming";
+
+export const wk = (d: string) => localWeekKey(parseLocalDate(d));
+export const plus = (d: string, n: number) =>
+  localDateString(addLocalDays(parseLocalDate(d), n));
+
+export interface Morning {
+  date: string;
+  weekNumber: number;
+  phase: string;
+  raceWeekFlag: string;
+  liftWeekKey: string;
+  runWeek: string;
+  cw: number | undefined;
+  tw: number | undefined;
+  lead: string | undefined;
+  mode: string;
+  runMode: string;
+  /** Expected currentWeek from the race date, for the run week. */
+  honest: number | null;
+  done: number;
+  lifts: number;
+  runs: string;
+}
+
+export function describe(state: ProgramState, profile: UserProfile, date: string): Morning {
+  const rp = state.runPlan;
+  const runWeek = runWeekKeyOf(state) ?? "-";
+  let honest: number | null = null;
+  const race = rp?.mode === "race_prep" ? rp.raceGoal?.targetDate : undefined;
+  if (race && rp && typeof rp.totalWeeks === "number" && runWeek !== "-") {
+    honest = rp.totalWeeks - 1 - wholeWeeksBetween(runWeek, wk(race));
+  }
+  return {
+    date,
+    weekNumber: state.weekNumber,
+    phase: state.currentPhase,
+    raceWeekFlag: state.raceWeek ?? "-",
+    liftWeekKey: state.liftWeekKey ?? "-",
+    runWeek,
+    cw: rp?.currentWeek,
+    tw: rp?.totalWeeks,
+    lead: rp?.leadInWeek,
+    mode: rp?.mode ?? "-",
+    runMode: profile.runMode ?? "-",
+    honest,
+    done: state.workouts.filter((d) => d.completed).length,
+    lifts: state.workouts.length,
+    runs: (state.runDays ?? [])
+      .map((r) => `${r.date?.slice(5)}:${r.type === "race" ? "RACE" : r.templateId}${getScheduledRunStatus(r) !== "planned" ? `(${getScheduledRunStatus(r)})` : ""}`)
+      .join(" "),
+  };
+}
+
+export const line = (m: Morning) =>
+  `${m.date} lw=${m.liftWeekKey} rw=${m.runWeek} wkNo=${m.weekNumber} ${m.phase}${m.raceWeekFlag !== "-" ? `/${m.raceWeekFlag}` : ""} done=${m.done}/${m.lifts} | ${m.mode} cw=${m.cw}/${m.tw}${m.honest !== null ? ` honest=${m.honest}` : ""}${m.lead ? ` lead=${m.lead}` : ""} | ${m.runs}`;
+
+/**
+ * Checks on a morning after the rollover. `prev` is the last opened morning.
+ */
+export function checkMorning(
+  state: ProgramState,
+  profile: UserProfile,
+  date: string,
+  prev: Morning | null,
+  ctx: { setupDate: string; raceDate?: string; raceRun?: boolean }
+): string[] {
+  const out: string[] = [];
+  const m = describe(state, profile, date);
+  const today = wk(date);
+  const rp = state.runPlan;
+  // 1. The lift week is today's (or the long first week ahead of it).
+  if (m.liftWeekKey !== "-" && m.liftWeekKey < today)
+    out.push(`lift-week-stale lw=${m.liftWeekKey} today=${today}`);
+  if (m.liftWeekKey !== "-" && m.liftWeekKey > plus(today, 7))
+    out.push(`lift-week-far-ahead lw=${m.liftWeekKey}`);
+  // 2. The run week is today's (race / starter / rolling plans).
+  const runActive =
+    rp && (rp.mode !== "race_prep" || !ctx.raceDate || date <= ctx.raceDate) && rp.phase !== "recovery";
+  if (runActive && m.runWeek !== "-" && m.runWeek < today && rp?.mode !== "race_prep")
+    out.push(`run-week-stale rw=${m.runWeek} today=${today}`);
+  if (runActive && rp?.mode === "race_prep" && m.runWeek !== "-" && m.runWeek < today)
+    out.push(`race-run-week-stale rw=${m.runWeek} today=${today}`);
+  // 3. Race plan counter in step with the race date.
+  if (rp?.mode === "race_prep" && rp.phase !== "recovery" && m.honest !== null && ctx.raceDate && date <= ctx.raceDate) {
+    const leadInNow = m.lead && m.lead === m.runWeek;
+    const expect = leadInNow ? 0 : Math.max(0, m.honest);
+    if (m.cw !== expect)
+      out.push(`counter cw=${m.cw} expected=${expect} (tw=${m.tw}, rw=${m.runWeek}, race=${ctx.raceDate})`);
+  }
+  // 4. Race week: the lifts' race week is the race's calendar week.
+  if (ctx.raceDate && profile.runMode === "race_prep" && state.workouts.length > 0 && date <= ctx.raceDate) {
+    const raceWk = wk(ctx.raceDate);
+    const lw = m.liftWeekKey;
+    if (lw === raceWk && m.raceWeekFlag !== "race")
+      out.push(`lift-race-week-missing lw=${lw} flag=${m.raceWeekFlag}`);
+    if (m.raceWeekFlag === "race" && lw !== raceWk)
+      out.push(`lift-race-week-early lw=${lw} raceWk=${raceWk}`);
+    const toRace = wholeWeeksBetween(lw, raceWk);
+    if (m.raceWeekFlag === "taper" && !(toRace === 1 || toRace === 2))
+      out.push(`lift-taper-misplaced lw=${lw} weeksToRace=${toRace}`);
+    if ((toRace === 1 || toRace === 2) && m.raceWeekFlag !== "taper" && lw >= m.runWeek)
+      out.push(`lift-taper-missing lw=${lw} weeksToRace=${toRace} flag=${m.raceWeekFlag}`);
+  }
+  // 5. The race day run in race week, on the race date.
+  if (ctx.raceDate && ctx.raceRun !== false && profile.runMode === "race_prep" && today === wk(ctx.raceDate) && date <= ctx.raceDate && rp?.phase !== "recovery") {
+    const r = (state.runDays ?? []).find((x) => x.type === "race");
+    if (!r) out.push(`race-run-missing in race week`);
+    else if (r.date !== ctx.raceDate) out.push(`race-run-on ${r.date} not ${ctx.raceDate}`);
+  }
+  // 6. A week reached since the last open plans no run before today.
+  if (prev && m.runWeek !== prev.runWeek && m.runWeek === today) {
+    const before = (state.runDays ?? []).filter(
+      (r) => r.date && r.date < date && r.date >= (prev ? plus(prev.date, 1) : date) && getScheduledRunStatus(r) === "planned"
+    );
+    if (before.length) out.push(`runs-before-today ${before.map((r) => r.date + ":" + r.templateId).join(",")}`);
+  }
+  // 7. Runs before the plan was made.
+  const early = (state.runDays ?? []).filter((r) => r.date && r.date < ctx.setupDate);
+  if (early.length) out.push(`runs-before-setup ${early.map((r) => r.date).join(",")}`);
+  // 8. weekKey vs date.
+  for (const r of state.runDays ?? [])
+    if (r.date && r.weekKey && wk(r.date) !== r.weekKey) out.push(`run ${r.date} weekKey ${r.weekKey}`);
+  // 9. Week number: never back, at most +1 a calendar week (bar the race's "after").
+  if (prev) {
+    const cal = wholeWeeksBetween(prev.liftWeekKey === "-" ? today : prev.liftWeekKey, m.liftWeekKey === "-" ? today : m.liftWeekKey);
+    const step = m.weekNumber - prev.weekNumber;
+    if (step < 0 && !(prev.weekNumber >= 52 && m.weekNumber <= 2) && m.raceWeekFlag !== "after" && prev.raceWeekFlag !== "race")
+      out.push(`weekNumber-back ${prev.weekNumber}->${m.weekNumber}`);
+    if (step > Math.max(0, cal) && prev.raceWeekFlag !== "race" && m.raceWeekFlag !== "after")
+      out.push(`weekNumber-jump ${prev.weekNumber}->${m.weekNumber} over ${cal} weeks`);
+  }
+  // 10. A race plan's lighter week only on the run plan's step-back weeks or the race's weeks.
+  if (rp?.mode === "race_prep" && m.phase === "deload" && m.raceWeekFlag === "-" && typeof m.honest === "number" && typeof m.tw === "number" && rp.raceGoal) {
+    const idx = m.honest + wholeWeeksBetween(m.runWeek, m.liftWeekKey);
+    if (!state.deloadSnapshot && !isRunStepBackWeek(idx, m.tw, rp.raceGoal.distance as never))
+      out.push(`lighter-week-off-step-back idx=${idx}/${m.tw}`);
+  }
+  return out;
+}

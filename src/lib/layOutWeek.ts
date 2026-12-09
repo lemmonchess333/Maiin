@@ -78,8 +78,12 @@
  *   - No lift is laid on a race's rest days in any week: a race early in a
  *     week rests the last days of the week before it too (`raceRestSkips`).
  *   - A run filled a day late keeps its date and says when it was run
- *     (`doneOn`), as the claim map allows; a race the app found no run for
- *     is "not-recorded".
+ *     (`doneOn`), as the claim map allows, and so does one paired with a
+ *     run done earlier in its week or started from its own card (Eng2
+ *     call 2); a race the app found no run for is "not-recorded".
+ *   - A planned run whose day has passed is "missed" only once its week
+ *     has ended (Eng2 call 2). Until then it is still to do: it can still
+ *     be run a day late, or paired with a run done earlier in the week.
  *
  * The owner's two calls on what the prototype left open (TrainWk1's
  * STATUS line of the 15th):
@@ -657,7 +661,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
               ? "skipped"
               : resolved.status === "race_no_show"
                 ? "not-recorded"
-                : date < today
+                : date < today && weekKey < currentWeekKey
                   ? "missed"
                   : date === today
                     ? "today"

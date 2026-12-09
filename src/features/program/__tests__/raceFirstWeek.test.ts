@@ -158,3 +158,34 @@ describe("a race plan made after its week's last run day (Run19)", () => {
     expect(datesOf(monday.state)).toEqual(datesOf(state));
   });
 });
+
+/* Calendar audit, 30 November 2026 (K1): the rollover catching a race plan
+   up on a day after its week's last run day planned next week's runs and
+   kept this week's count, so the count fell a week behind the race date
+   for good, and the lifts stayed a week behind all the next week. Every
+   lifting week read from the race block came a week late. */
+describe("a race plan caught up after its week's last run day", () => {
+  /** The plan made on MONDAY, opened on each of `days` in turn. */
+  const openedOn = (days: readonly string[]) =>
+    days.reduce(
+      (state, day) =>
+        onDay(day, () => rollRunWeeks(state, profile, day, "none", null).state),
+      madeOn(MONDAY)
+    );
+  const everyMonday = (weeks: number) =>
+    Array.from({ length: weeks }, (_, k) => shift(MONDAY, (k + 1) * 7));
+
+  it("counts the week its runs are in, as a plan opened every week does", () => {
+    // Opened every Monday to the fourth, then not until the Sunday that
+    // ends the fifth week: its Tuesday, Wednesday and Saturday runs gone.
+    const back = shift(MONDAY, 5 * 7 + 6);
+    const sunday = openedOn([...everyMonday(4), back]);
+    const weekly = openedOn(everyMonday(6));
+    expect(sunday.runDays?.[0]?.weekKey).toBe(shift(MONDAY, 6 * 7));
+    expect(sunday.runPlan?.currentWeek).toBe(weekly.runPlan?.currentWeek);
+    // The Monday after, the lifts are in the runs' week too.
+    const monday = openedOn([...everyMonday(4), back, shift(MONDAY, 6 * 7)]);
+    expect(monday.liftWeekKey).toBe(weekly.liftWeekKey);
+    expect(monday.runPlan?.currentWeek).toBe(weekly.runPlan?.currentWeek);
+  });
+});

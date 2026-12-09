@@ -492,10 +492,13 @@ export function resolveAdaptiveTarget(
  * Client copy of the marker check in
  * functions/lib/calorieTargetResolution.js (`hasAppliedLearnedTarget`) —
  * pinned to it by adaptiveTargetMirror.cross.test.ts. `adaptiveCapState`
- * is persisted only by `applyWeeklyCap`, which runs after the warmup gate
+ * is first persisted by `applyWeeklyCap`, which runs after the warmup gate
  * clears, so a real (non-epoch) `lastAppliedAt` is the record that the
- * handoff happened. The epoch timestamp is the seed anchor used on first
- * engage and means "never applied".
+ * handoff happened. The one other writer, a goal change
+ * (`learnedTargetForGoal`), moves `lastApplied` only once one has been
+ * applied and keeps its `lastAppliedAt`, so the record still holds. The
+ * epoch timestamp is the seed anchor used on first engage and means "never
+ * applied".
  */
 export const CAP_STATE_EPOCH = "1970-01-01T00:00:00.000Z";
 
@@ -538,10 +541,17 @@ export function resolveSnapshotCalorieTarget(
     | undefined,
   isPro: boolean
 ): ResolvedTarget | null {
-  const formulaTarget =
-    profile && typeof profile.targetCalories === "number"
-      ? profile.targetCalories
+  const customTarget =
+    profile &&
+    typeof profile.customCalorieTarget === "number" &&
+    profile.customCalorieTarget > 0
+      ? profile.customCalorieTarget
       : null;
+  const formulaTarget =
+    customTarget ??
+    (profile && typeof profile.targetCalories === "number"
+      ? profile.targetCalories
+      : null);
   if (formulaTarget == null) return null;
 
   const capState = profile ? profile.adaptiveCapState : null;
@@ -551,7 +561,7 @@ export function resolveSnapshotCalorieTarget(
     ready: applied,
     formulaTarget,
     learnedApplied: applied ? (capState as CapState).lastApplied : null,
-    isManualOverride: !!(profile && profile.customCalorieTarget),
+    isManualOverride: customTarget !== null,
   });
   // Nutr3: an infeasible target is no target — mirror of the server's
   // resolveScoringCalorieTarget guard (calorieTargetResolution.js).

@@ -1,16 +1,16 @@
 /**
  * The weekly review email says what the review page says (App1 Q55).
  *
- * functions/lib/weeklyReviewEmail.js counts a week's food days and names
- * its dates on the server; the review page counts them in
- * `useWeeklyReview` (a day's active meals, summed, against `isFoodDay`)
+ * functions/lib/weeklyReviewEmail.js counts a week's days with food
+ * logged and names its dates on the server; the review page counts them in
+ * `useWeeklyReview` (a day's active meals, summed, against `hasFoodLogged`)
  * and names them with `formatWeekRange`. If the two drifted, Monday's email
  * would say "food on 5 of 7 days" over a review that says 4.
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 import { isActiveMealDoc } from "@/lib/mealTotals";
-import { isFoodDay } from "@/lib/foodDay";
+import { hasFoodLogged } from "@/lib/foodDay";
 import { formatWeekRange } from "@/lib/weeklyReviewViewModel";
 
 const require = createRequire(import.meta.url);
@@ -18,7 +18,8 @@ const server = require("../../../functions/lib/weeklyReviewEmail.js");
 
 type Meal = { date?: unknown; totalCalories?: unknown; deletedAt?: unknown };
 
-/** The review page's count: useWeeklyReview's day totals, then isFoodDay. */
+/** The review page's count: useWeeklyReview's day totals, then
+ *  hasFoodLogged (any food, as Home's week counts it). */
 function reviewFoodDays(meals: Meal[], start: string, end: string): number {
   const byDay = new Map<string, number>();
   for (const m of meals) {
@@ -28,15 +29,18 @@ function reviewFoodDays(meals: Meal[], start: string, end: string): number {
     const cals = typeof m.totalCalories === "number" ? m.totalCalories : 0;
     byDay.set(m.date, (byDay.get(m.date) || 0) + cals);
   }
-  return [...byDay.values()].filter((calories) => isFoodDay(calories)).length;
+  return [...byDay.values()].filter((calories) => hasFoodLogged(calories))
+    .length;
 }
 
 const WEEK = { start: "2026-11-09", end: "2026-11-15" };
 
 describe("the weekly review email and the review page agree", () => {
-  it("on the week's food days", () => {
+  it("on the week's days with food logged", () => {
     const cases: Meal[][] = [
       [],
+      [{ date: "2026-11-09", totalCalories: 0 }],
+      [{ date: "2026-11-09", totalCalories: 468 }],
       [{ date: "2026-11-09", totalCalories: 800 }],
       [{ date: "2026-11-09", totalCalories: 799 }],
       [

@@ -166,6 +166,11 @@ export interface SessionSegment {
    *  fitness-derived band (#18's band-first rule applies to template
    *  paces that a benchmark supersedes, not to a user-declared goal). */
   pacePinned?: boolean;
+  /** Run24 (4): the step is run with no pace on it, neither a target nor
+   *  the band: a time trial's distance, where the run is how the pace is
+   *  found. Its own flag rather than `pacePinned`, which promises a
+   *  `paceTarget` and which a hot day's effort-only swap strips. */
+  noPace?: boolean;
 }
 
 export interface IntervalShape {
@@ -260,7 +265,8 @@ export function stepEyebrow(seg: SessionSegment): string {
  * segment declares its bare effort (#18's band-first rule), else the built
  * label. A `pacePinned` segment keeps its built label: its pace IS the
  * prescription (the runner's own goal pace), not a template default the
- * fitness band should supersede.
+ * fitness band should supersede. A `noPace` one, a time trial, has no pace
+ * to show (Run24 (4)).
  */
 export function stepHeadline(
   seg: SessionSegment,
@@ -271,6 +277,7 @@ export function stepHeadline(
     band &&
     seg.effort &&
     !seg.pacePinned &&
+    !seg.noPace &&
     (seg.type === "hard" || seg.type === "moderate")
   ) {
     return `${seg.effort} at ${paceBandLabel(band, unit)}`;
@@ -598,7 +605,9 @@ export function segmentsFromTempo(
  * Run24 (4), deep dive D4: a time trial, the plan's benchmark session. An
  * easy warm-up, the distance as one hard segment with no pace on it (the
  * run is how the pace is found), and an easy cool-down. Its one work
- * segment is the run's work portion, which is read as a race.
+ * segment is the run's work portion, which is read as a race. The trial
+ * says it carries no pace (`noPace`) and has no bare `effort` for the band
+ * to follow, so neither the Run screen nor the Watch adds one (audit H7).
  */
 export function segmentsFromTimeTrial(
   shape: { distanceKm: number; warmupSec: number; cooldownSec: number },
@@ -620,7 +629,7 @@ export function segmentsFromTimeTrial(
       instruction: "As hard as you can hold evenly to the end",
       eyebrow: "TIME TRIAL",
       target: { kind: "distance", meters: shape.distanceKm * 1000 },
-      effort: `${km} time trial`,
+      noPace: true,
       cue: `${km} time trial. Start a little slower than feels right, then hold it to the end.`,
     },
     {

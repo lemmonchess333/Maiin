@@ -57,6 +57,7 @@ import { pinnedWorkPace, type SessionSegment } from "./runSegments";
 import { isTreadmillRun } from "./runGuards";
 import { elapsedSecondsOf } from "./runElapsed";
 import type { RunPlace } from "@/types/run";
+import type { RunStartWeather } from "./heatAdjustment";
 
 export interface RunSummaryItem {
   id: string;
@@ -130,6 +131,10 @@ export interface SavedRun extends RunSummaryItem {
   templateId?: string;
   /** Legacy run type, read by the claim map's race-day check. */
   type?: string;
+  /** The planned run day it was started as (`scheduledRunId`, P0-6), which
+   *  it fills on any day of that run's week (Eng2 call 2, C3). Absent for a
+   *  run started from no planned run. */
+  scheduledRunId?: string;
   /** When the run was saved, in epoch seconds: a legacy `createdAt` where
    *  one exists, else `completedAt`. Orders claims. */
   savedAtSeconds: number;
@@ -151,6 +156,10 @@ export interface SavedRun extends RunSummaryItem {
    *  never lowers a benchmark (`heatHoldsBenchmark`). Absent on any other
    *  day, and for a run whose weather could not be read. */
   hotDay?: boolean;
+  /** Eng3 call 4: the temperature and dew point the run started in, as the
+   *  run screen kept them with its config (`runConfig.startWeather`). Absent
+   *  when its weather was not read, and for runs saved before it was kept. */
+  startWeather?: RunStartWeather;
   /** Run28: seconds from the clock's start to the finish,
    *  `recordingEndedAt` less `recordingStartedAt` (`runElapsed.ts`); absent
    *  for a run saved without both. `duration` is the moving time. */
@@ -220,6 +229,19 @@ const finite = (value: unknown): number =>
 
 const measured = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/** The weather a saved run started in (Eng3 call 4), or null when it kept
+ *  none or the figures aren't a temperature and a dew point a run could
+ *  start in. */
+function startWeatherOf(value: unknown): RunStartWeather | null {
+  if (!value || typeof value !== "object") return null;
+  const { temperatureC, dewPointC } = value as Record<string, unknown>;
+  const plausible = (n: unknown): n is number =>
+    typeof n === "number" && Number.isFinite(n) && n >= -60 && n <= 60;
+  if (!plausible(temperatureC) || !plausible(dewPointC)) return null;
+  if (dewPointC > temperatureC + 0.5) return null;
+  return { temperatureC, dewPointC };
+}
 
 /** A saved run's work portion, or null when it has none or it can't be
  *  read as seconds and metres. */
@@ -380,6 +402,9 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
       text(data.plannedTemplateId) ??
       text(data.templateId),
     type: text(data.type),
+    ...(text(data.scheduledRunId)
+      ? { scheduledRunId: text(data.scheduledRunId) }
+      : {}),
     savedAtSeconds: Math.floor(savedAt.getTime() / 1000),
     shoeId: text(data.shoeId) ?? text(data.runConfig?.shoeId),
     workPortion: workPortionOf(data.workPortion),
@@ -387,6 +412,9 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
       Array.isArray(data.runConfig?.segments) &&
       pinnedWorkPace(data.runConfig.segments as SessionSegment[]) !== null,
     ...(data.runConfig?.hotDay === true ? { hotDay: true } : {}),
+    ...(startWeatherOf(data.runConfig?.startWeather)
+      ? { startWeather: startWeatherOf(data.runConfig?.startWeather)! }
+      : {}),
     ...(bestEfforts.length > 0 ? { bestEfforts } : {}),
     ...(elapsedSeconds !== null ? { elapsedSeconds } : {}),
     ...(data.racePrediction?.v === 1 ? { goalRace: true } : {}),
@@ -526,6 +554,7 @@ export function withQueuedRuns(
         if (!touched("runConfig")) {
           run.workPacePinned = base.workPacePinned ?? false;
           if (base.hotDay) run.hotDay = true;
+          if (base.startWeather) run.startWeather = base.startWeather;
         }
         if (!touched("splits")) run.kmSplitSeconds = base.kmSplitSeconds;
         if (!touched("createdAt") && !touched("completedAt"))

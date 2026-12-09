@@ -192,7 +192,7 @@
 
 /* ─── PRESSABLE (tap feedback) ──────────────────────────────── */
 .pressable {
-  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 150ms var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 .pressable:active {
@@ -451,8 +451,16 @@ select.ds-input:focus {
   position: relative;
   justify-content: flex-end;
   /* The stage's ground, fixed dark in both themes, behind photographs
-     that have not arrived yet and either side of them on a wide window. */
+     that have not arrived yet and either side of them on a wide window.
+     The three primary tokens below reach only what reads them directly:
+     a Tailwind colour class is worked out once, on the root, so it never
+     hears them. Get started takes the stage's colours by class
+     (`Login.tsx`), which is what keeps it light on the photograph when
+     the app is in light mode. */
   background: hsl(var(--stage));
+  --primary: var(--stage-foreground);
+  --primary-strong: var(--stage-foreground);
+  --primary-foreground: var(--stage);
   color-scheme: dark;
 }
 .welcome-photos {
@@ -470,7 +478,7 @@ select.ds-input:focus {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 1200ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 1200ms ease-in-out;
 }
 .welcome-photo[data-shown="true"][data-ready="true"] {
   opacity: 1;
@@ -480,17 +488,41 @@ select.ds-input:focus {
     transition: none;
   }
 }
-/* The top darkens a little under the status bar and the name, wherever
-   the photograph is bright there (a studio wall, a sky). */
+/* The top darkens under the status bar and the name, wherever the
+   photograph is bright there (a studio wall, a sky). It holds most of its
+   depth to the foot of the lockup and is gone 130px below the safe area,
+   above any face. */
 .welcome-photos::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 0.4) 0,
-    rgb(0 0 0 / 0) calc(var(--safe-top) + 100px)
+    rgb(0 0 0 / 0.5) 0,
+    rgb(0 0 0 / 0.38) calc(var(--safe-top) + 56px),
+    rgb(0 0 0 / 0) calc(var(--safe-top) + 130px)
   );
+}
+
+/* The lockup on the photographs is white, the mark included (owner,
+   30 November 2026). Brand purple is a mid-dark colour: on the pale walls
+   behind three of the photographs it measured 1.0 to 1.4:1, and no shade
+   light enough to keep the faces brings it to 3:1. White, with a shadow
+   that hugs the letters, measures 3.3:1 against the pixels just around
+   them on the palest (the underpass runner's sky) and 5.5:1 or more on the
+   rest, as the app icon's white T stands on its purple field. A soft shade
+   behind the whole lockup was tried and read as a smudge on plain sky.
+   Everywhere else the mark stays purple. The website's header over the
+   same photographs takes the same rule (website.css). */
+.welcome-lockup [data-brand-mark] {
+  color: hsl(var(--stage-foreground));
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.35))
+    drop-shadow(0 1px 8px rgb(0 0 0 / 0.55));
+}
+.welcome-lockup .ds-wordmark {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 0.35),
+    0 1px 12px rgb(0 0 0 / 0.6);
 }
 
 /* The column: the name at the top, the words at the foot. */
@@ -622,23 +654,29 @@ select.ds-input:focus {
    clock. Implemented as a soft gradient scrim (see below) so it never
    reads as a hard frosted bar at the top of the page. */
 .ds-safe-top-occluder {
-  /* Soft top SCRIM, not a flat bar. Opaque behind the status-bar clock,
-     fading to transparent at its lower edge — so there is NO hard
-     horizontal seam at the top of the page or over content scrolling
-     underneath. The earlier flat `hsl(bg / 0.47)` fill left a
-     visible frosted "bar" with a hard bottom edge, worst once scrolled.
-     The backdrop blur is masked to fade out together with the scrim so
-     the blur rect doesn't reintroduce an edge. */
+  /* Soft top SCRIM, not a flat bar. Solid through the full --safe-top band
+     (clock, Dynamic Island, signal/battery) and fading to transparent across
+     the extra 12px below it (Layout.tsx), so bright scrolled pills never bleed
+     behind the status bar and there is still no hard horizontal seam. The
+     backdrop blur is masked to fade out together with the scrim. */
   background: linear-gradient(
     to bottom,
     hsl(var(--background)) 0%,
-    hsl(var(--background)) 58%,
+    hsl(var(--background)) calc(100% - 12px),
     hsl(var(--background) / 0) 100%
   );
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  -webkit-mask-image: linear-gradient(to bottom, black 56%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 56%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 12px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 12px),
+    transparent 100%
+  );
   /* The occluder is decoration over live content, so it must not eat
      taps. It spans the full viewport width at z-40 — above the
      page-chrome tier — so without this every control that scrolls into
@@ -770,14 +808,6 @@ html.launching [data-brand-mark] {
   font-variant-numeric: tabular-nums;
 }
 
-/* The live workout's rest countdown (DS4 rule 6: a live screen's one
-   display element). 64-72 px by the screen's width: "1:14" is about 200
-   px of the wide cut at 72, so it keeps a 320 px phone's rest band to its
-   two rows. */
-.ds-display-figure.ds-display-rest {
-  font-size: clamp(64px, 18vw, 72px);
-}
-
 /* A finish's one figure (`FinishHero`): 64 px from a 388 px phone up, 54
    on a 320 px one, below the register's floor only there. A total of
    five characters ("7,470") then takes about 57% of a 393 px screen, so
@@ -808,31 +838,31 @@ html.launching [data-brand-mark] {
    phone's own setting, `src/lib/reducedTransparency.ts`, #3398), and in
    forced colours. */
 .dock-glass {
-  background-color: hsl(var(--card) / 0.94);
+  background-color: hsl(var(--frost) / 0.94);
   -webkit-backdrop-filter: blur(24px) saturate(1.3);
   backdrop-filter: blur(24px) saturate(1.3);
 }
 .dark .dock-glass {
-  background-color: hsl(var(--card) / 0.9);
+  background-color: hsl(var(--frost) / 0.9);
 }
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
   .dock-glass,
   .dark .dock-glass {
-    background-color: hsl(var(--card));
+    background-color: hsl(var(--frost));
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   .dock-glass,
   .dark .dock-glass {
-    background-color: hsl(var(--card));
+    background-color: hsl(var(--frost));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 :root[data-reduced-transparency] .dock-glass {
-  background-color: hsl(var(--card));
+  background-color: hsl(var(--frost));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -850,6 +880,22 @@ html.launching [data-brand-mark] {
    register's 120 px on a 393 px phone and 96 px on a 320 px one. */
 .ds-display-figure.ds-display-countdown {
   font-size: clamp(96px, 32vw, 120px);
+}
+
+/* The set in hand's weight and reps (`LoadStepper`), the live lift's
+   largest figures. Sized to the stepper's card (a size container) and to
+   the characters it holds (`--chars`), up to 64 px: "37.5" in a 170 px
+   card is about 60 px, and "137.5" still fits a 320 px phone's card,
+   whatever the text size. */
+.ds-display-figure.ds-display-stepper {
+  font-size: min(64px, calc(84cqi / (var(--chars, 2) * 0.72)));
+  line-height: 1.1;
+}
+
+/* The rest's time in the middle of its ring (`RestRing`), sized to the
+   ring (a size container): "2:00" sits inside it at any ring size. */
+.ds-display-figure.ds-display-ring {
+  font-size: min(72px, 24cqi);
 }
 
 /* Reduced-motion safety net for the shared primitives. The
@@ -882,11 +928,30 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Run plan's photograph cards (PhotoChoiceCards) and Train's race band
-   (RaceCockpitCard): the scrim under white words on a photograph, darkest
-   at the foot where the words sit. Fixed stops, the same in both themes,
-   as the words on it are. */
-.photo-choice-scrim,
+/* The scrim under a photograph card's name (PhotoChoiceCards): the
+   name's own background, so it covers the name's strip and no more, at
+   any line count or text size, and the photograph above it stays as it
+   is. Across the name it is never under 0.58 black, so the white name
+   holds 4.5:1 even over a white photograph (white under 0.58 black is
+   #6B6B6B, 4.85:1 against --stage-foreground); above it the scrim fades
+   out over the name's 1.5rem top padding. Fixed stops, the same in both
+   themes, as the name on it is. */
+.photo-choice-name {
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.62) 0,
+    rgb(0 0 0 / 0.58) calc(100% - 1.5rem),
+    rgb(0 0 0 / 0.47) calc(100% - 1.2rem),
+    rgb(0 0 0 / 0.31) calc(100% - 0.85rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
+    rgb(0 0 0 / 0.04) calc(100% - 0.2rem),
+    rgb(0 0 0 / 0) 100%
+  );
+}
+
+/* Train's race band (RaceCockpitCard): the scrim under white words on a
+   photograph, darkest at the foot where the words sit. Fixed stops, the
+   same in both themes, as the words on it are. */
 .race-band-scrim {
   position: absolute;
   inset: 0;
@@ -895,6 +960,21 @@ html.launching [data-brand-mark] {
     rgb(0 0 0 / 0.74) 0%,
     rgb(0 0 0 / 0.46) 55%,
     rgb(0 0 0 / 0.16) 100%
+  );
+}
+
+/* Tall editorial session and plan-reveal covers (SessionHero,
+   SessionCommandCard, Onboarding Plan Reveal): deeper bottom stop so both
+   the 36 px hero headline and its 14-16 px meta line hold WCAG AA over
+   any photograph in light and dark themes alike. */
+.photo-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.86) 0%,
+    rgb(0 0 0 / 0.56) 54%,
+    rgb(0 0 0 / 0.2) 100%
   );
 }
 
@@ -922,6 +1002,25 @@ html.launching [data-brand-mark] {
     closest-side,
     rgb(255 255 255 / 0.09),
     rgb(255 255 255 / 0.05) 55%,
+    transparent
+  );
+}
+
+/* Warm ambient radial glow behind Food's calorie wheel so the hero carries
+   the nutrition hue clearly in both themes, including at 0 kcal logged. */
+.food-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--nutrition) / 0.14),
+    hsl(var(--nutrition) / 0.05) 58%,
+    transparent
+  );
+}
+.dark .food-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--nutrition) / 0.2),
+    hsl(var(--nutrition) / 0.08) 58%,
     transparent
   );
 }

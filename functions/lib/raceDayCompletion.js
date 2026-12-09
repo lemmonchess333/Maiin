@@ -131,8 +131,12 @@ function recoveryWeeksFor(distanceKey) {
  *
  * This is the server counterpart of the client fix in
  * `src/lib/scheduledRunCompletion.ts`; the two remain a deliberate
- * non-mirror (95% here vs 70% there — the server writes a recovery block
- * off this answer, the client only draws a tick).
+ * non-mirror in shape (a date-scoped ANY here, a claim map there), but
+ * they share the share of the race: the client ticked race day at 70%,
+ * so a race measured at 70 to 95% showed done while this rule recorded
+ * it not run (engine audit, 30 November 2026, C4). The client's
+ * `RACE_DISTANCE_RATIO` is pinned to this one by
+ * `src/lib/__tests__/raceDayRatio.cross.test.ts`.
  *
  * UNIFICATION NOTE: the two inline copies this replaces disagreed on
  * exactly one input — race-templated run with a NON-numeric `distance`

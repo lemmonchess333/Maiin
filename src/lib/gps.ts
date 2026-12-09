@@ -750,6 +750,53 @@ export function splitsForDisplay(
 }
 
 /**
+ * Resolve a 1-indexed split ordinal (e.g. Km 3 or Mile 2) to the inclusive
+ * GPS point index range `[from, to]` that spans that lap along `points`.
+ * Uses the exact same distance accumulation (`segmentMetres` + `breakBefore`)
+ * as `calculateSplits`, so highlighting a split on the map matches the split
+ * table row. Returns `null` when the trace is too short or never reaches the
+ * requested split.
+ */
+export function splitPointRange(
+  points: readonly GPSPoint[] | null | undefined,
+  splitOrdinal: number,
+  lapUnit: DistanceUnit
+): { from: number; to: number } | null {
+  if (!points || points.length < 2) return null;
+  if (!Number.isInteger(splitOrdinal) || splitOrdinal < 1) return null;
+
+  const lapMetres = lapUnit === "mi" ? METRES_PER_MILE : 1000;
+  const startDist = (splitOrdinal - 1) * lapMetres;
+  const endDist = splitOrdinal * lapMetres;
+
+  let acc = 0;
+  let from = splitOrdinal === 1 ? 0 : -1;
+  let to = -1;
+
+  for (let i = 1; i < points.length; i++) {
+    const segDist = points[i].breakBefore
+      ? 0
+      : segmentMetres(points[i - 1], points[i]);
+    const nextAcc = acc + segDist;
+
+    if (from === -1 && nextAcc >= startDist) {
+      from = i - 1;
+    }
+    if (from !== -1 && nextAcc > startDist) {
+      to = i;
+    }
+    acc = nextAcc;
+    if (acc >= endDist) {
+      to = i;
+      break;
+    }
+  }
+
+  if (from === -1 || to <= from) return null;
+  return { from, to };
+}
+
+/**
  * Altitude samples averaged either side of each one before climbing is
  * counted: 7 each way, a 15-fix window — about fifteen seconds at the usual
  * one fix a second, forty-odd metres of running.

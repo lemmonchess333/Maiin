@@ -549,6 +549,23 @@ describe("takeMoreLine — whether you can take more (App1 Q10)", () => {
     }
   });
 
+  /* Owner's recording, 29 November 2026: "Recovering · Nothing logged in
+     these 7 days. Log when you're back", then "No sign to ease off. Carry
+     on with your plan". With nothing logged there is nothing to ease off
+     from, and the card says no more. */
+  it("says nothing under a window with nothing logged in it", () => {
+    const empty = { ...ZERO_SIGNALS, daysSinceLastTraining: 9 };
+    expect(getLine("recovering", empty)).toBe(
+      "Nothing logged in these 7 days. Log when you’re back"
+    );
+    expect(takeMoreLine("recovering", empty)).toBeNull();
+    // A light week with a session in it still says to carry on.
+    const light = { ...ZERO_SIGNALS, daysSinceLastTraining: 3 };
+    expect(takeMoreLine("recovering", light)).toBe(
+      "No sign to ease off. Carry on with your plan"
+    );
+  });
+
   it("while the baseline forms, says when the usual week will", () => {
     expect(takeMoreLine(null)).toBe(USUAL_WEEK_FORMING);
     expect(USUAL_WEEK_FORMING).toBe(

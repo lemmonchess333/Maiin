@@ -39,6 +39,7 @@ import {
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
+import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 /**
  * RunPlanSettings — the focused, run-ONLY plan editor (Run-Split, 2026-07).
  *
@@ -124,7 +125,10 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import StopSportDialog from "./StopSportDialog";
 import { buildPlan, freshLiftWeek } from "@/features/program/planBuilder";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import {
+  cameThroughStarter,
+  profileNewRunnerUntil,
+} from "@/features/program/newRunner";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
@@ -432,6 +436,47 @@ export default function RunPlanSettings({
   const [weeklyRunDays, setWeeklyRunDays] = useState<number>(() =>
     Math.max(minRunDays, storedDraft?.weeklyRunDays ?? saved.weeklyRunDays)
   );
+  /* A plan with no race date is the programme's alone (`rollingGoalOf`):
+     the profile says free running. `useProgram` can hand the programme
+     over after this editor first draws, so the cards above were chosen
+     from no plan, and read as No race. When the saved plan's card changes,
+     the editor moves to it unless the person has already chosen: a link
+     that asked for a card, or a card, goal or run-day count other than the
+     one it opened on. A draft that only repeats what the editor opened on
+     is no choice, as `dirty` reads it. */
+  const [opened, setOpened] = useState({
+    savedMode: saved.runMode,
+    savedRollingGoal,
+    runMode,
+    rollingGoal,
+    weeklyRunDays,
+  });
+  if (
+    opened.savedMode !== saved.runMode ||
+    opened.savedRollingGoal !== savedRollingGoal
+  ) {
+    const untouched =
+      !deepLink &&
+      !goalLink &&
+      runMode === opened.runMode &&
+      rollingGoal === opened.rollingGoal &&
+      weeklyRunDays === opened.weeklyRunDays;
+    const next = untouched
+      ? {
+          runMode: saved.runMode,
+          rollingGoal: savedRollingGoal ?? rollingGoal,
+          weeklyRunDays: Math.max(minRunDays, saved.weeklyRunDays),
+        }
+      : { runMode, rollingGoal, weeklyRunDays };
+    setOpened({
+      savedMode: saved.runMode,
+      savedRollingGoal,
+      ...next,
+    });
+    setRunMode(next.runMode);
+    setRollingGoal(next.rollingGoal);
+    setWeeklyRunDays(next.weeklyRunDays);
+  }
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     deepLink?.distance ??
       (goalLink === "5k" ? "5k" : undefined) ??
@@ -554,6 +599,13 @@ export default function RunPlanSettings({
     [programState, lifts, profile]
   );
   const today = useLocalDateKey();
+  // Eng3 call 3 (L1): a goal with no race date chosen during a race's
+  // recovery starts the Monday after it, said under the goal.
+  const rollingStart = rollingStartLine(
+    rollingGoal,
+    programState?.runPlan,
+    today
+  );
 
   /* R5: a race plan set up or changed with no starting point starts from
      the person's own running: the runs recorded here in the last four
@@ -566,16 +618,19 @@ export default function RunPlanSettings({
   } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
-  const recentStart = useMemo(
+  const recentContext = useMemo(
     () =>
       recentLoading || recentFailed
         ? null
-        : baselineFromRecentRunning(
-            recentRunningContext(recentRuns, new Date()),
-            today,
-            startExperience
-          ),
-    [recentRuns, recentLoading, recentFailed, today, startExperience]
+        : recentRunningContext(recentRuns, new Date()),
+    [recentRuns, recentLoading, recentFailed]
+  );
+  const recentStart = useMemo(
+    () =>
+      recentContext
+        ? baselineFromRecentRunning(recentContext, today, startExperience)
+        : null,
+    [recentContext, today, startExperience]
   );
   /* The same runs, for the plan to climb from what was done and to size
      its long runs at this runner's pace. */
@@ -652,17 +707,20 @@ export default function RunPlanSettings({
   /** The run mode the save writes: a plan with no race date is free
    *  running's (Run24 (3)). */
   const savedRunMode = runMode === "rolling" ? "freeform" : runMode;
+  const savedStarterGoal = starterGoalAfterSave(
+    profile.starterGoal,
+    savedRunMode,
+    starterStage,
+    today
+  );
   const newRunnerUntil = profileNewRunnerUntil({
     ...profile,
     // Adding running: the level the save writes is the one it builds on.
     ...(addingRunning && runLevel ? { runFrequency: runLevel } : {}),
-    starterGoal: starterGoalAfterSave(
-      profile.starterGoal,
-      savedRunMode,
-      starterStage,
-      today
-    ),
+    starterGoal: savedStarterGoal,
   });
+  /** Run24 (8): the plan's quality waits for a 40-minute run. */
+  const fromStarter = cameThroughStarter({ starterGoal: savedStarterGoal });
 
   /* The week the preview and the save build on. Adding running puts its
      days around the lift days, which keep theirs (`layoutWithSport`);
@@ -698,6 +756,7 @@ export default function RunPlanSettings({
         existingState: programState,
         recentLayoff,
         newRunnerUntil,
+        cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
         distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
         recentRuns: recentRunsDone,
@@ -717,6 +776,7 @@ export default function RunPlanSettings({
       programState,
       recentLayoff,
       newRunnerUntil,
+      fromStarter,
       planLayout,
       profile.preferredDistanceUnit,
       recentRunsDone,
@@ -904,6 +964,7 @@ export default function RunPlanSettings({
         recentLayoff,
         recentRuns: recentRunsDone,
         newRunnerUntil,
+        cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
         // Run17: the long-run ceiling is measured at the confirmed easy pace.
         runFitness: profile.runFitness ?? null,
@@ -1272,7 +1333,6 @@ export default function RunPlanSettings({
             <SectionHeading size="compact">Running goal</SectionHeading>
             <PhotoChoiceCards<RunMode>
               ariaLabel="Running goal"
-              tall
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
                 name: raceEventName.trim(),
@@ -1333,6 +1393,11 @@ export default function RunPlanSettings({
                   setRollingGoal(next);
                 }}
               />
+              {/* Eng3 call 3 (L1): chosen during a race's recovery, the
+                  goal waits for it. */}
+              {rollingStart && (
+                <p className="text-sm text-muted-foreground">{rollingStart}</p>
+              )}
             </div>
           )}
 
@@ -1399,6 +1464,10 @@ export default function RunPlanSettings({
                  against, and reading the unit from anywhere else could
                  disagree with the one being edited. */
                   unit: resolveDistanceUnit(profile.preferredDistanceUnit),
+                  avgWeeklyKm:
+                    recentContext && recentContext.count > 0
+                      ? recentContext.averageWeeklyKm
+                      : null,
                 });
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (

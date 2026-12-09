@@ -109,4 +109,36 @@ describe("requestPasswordReset", () => {
     );
     expect(h.logger.error).not.toHaveBeenCalled();
   });
+
+  it("throttles address spraying from a single caller IP before touching Auth or Resend", async () => {
+    const h = harness();
+    for (let i = 0; i < 10; i += 1) {
+      const reply = await requestPasswordReset({
+        data: { email: `user${i}@example.com` },
+        callerIp: "198.51.100.7",
+        firestore: h.firestore,
+        generateLink: h.generateLink,
+        sendEmail: h.sendEmail,
+        logger: h.logger,
+      });
+      expect(reply).toEqual({ ok: true });
+    }
+    h.generateLink.mockClear();
+    const blocked = await requestPasswordReset({
+      data: { email: "alice@example.com" },
+      callerIp: "198.51.100.7",
+      firestore: h.firestore,
+      generateLink: h.generateLink,
+      sendEmail: h.sendEmail,
+      logger: h.logger,
+    });
+    expect(blocked).toEqual({
+      refused: {
+        code: "resource-exhausted",
+        message: "Too many reset requests. Try again in a few minutes.",
+      },
+    });
+    expect(h.generateLink).not.toHaveBeenCalled();
+    expect(h.sendEmail).not.toHaveBeenCalled();
+  });
 });

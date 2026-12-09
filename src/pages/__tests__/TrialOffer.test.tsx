@@ -122,6 +122,26 @@ describe("the trial offer at the end of setup", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 
+  it("shows the product beside its words: a meal photo being read", () => {
+    phone();
+    show();
+    const tile = screen.getByRole("img", {
+      name: /^Sample: a meal photo of .+, read by Pro as \d+ kcal/,
+    });
+    const list = screen.getByRole("list", {
+      name: "What Pro adds from your first day",
+    });
+    // One row: the photo, then the list, the photo as tall as the list.
+    expect(tile.parentElement).toBe(list.parentElement);
+    expect(tile.parentElement).toHaveClass("flex", "items-stretch");
+    expect(
+      tile.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Where large text leaves the list no room, the photo gives way.
+    expect(tile.className).toMatch(/@max-\[16em\]:hidden/);
+    expect(tile.parentElement!.parentElement).toHaveClass("@container");
+  });
+
   it("Not now goes Home", async () => {
     phone();
     show();

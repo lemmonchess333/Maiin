@@ -779,7 +779,9 @@ export default function PrivacyPolicy() {
                 restricted too. A record of a password-reset request holds a
                 coded form of the email address a reset was asked for, never the
                 address itself, and is kept for up to a day after the last
-                request. When you open an invite link before you have an
+                request. Another, kept as long, holds a coded form of the IP
+                address the request came from, so that resets can’t be asked for
+                too often. When you open an invite link before you have an
                 account, our server keeps a coded form of your connection’s IP
                 address, never the address itself, for up to a day after the
                 last lookup, so that invite codes can’t be looked up too often.

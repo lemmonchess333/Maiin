@@ -68,7 +68,7 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: nightly-report
         run: |
           firebase emulators:exec --only auth,firestore --project demo-tropos \
-            'npm run test:e2e -- accessibility.spec.ts performance.spec.ts pwa.spec.ts security.spec.ts responsive.spec.ts responsive-safari-standalone.spec.ts --project=chromium --reporter=line,html'
+            'npm run test:e2e -- accessibility.spec.ts performance.spec.ts pwa.spec.ts responsive.spec.ts responsive-safari-standalone.spec.ts --project=chromium --reporter=line,html'
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

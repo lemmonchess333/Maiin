@@ -30,6 +30,9 @@ import { liftWeekDayNames } from "@/lib/liftDayLabel";
 /** Setup's screens (`Onboarding`). */
 export const SETUP = {
   continue: "Continue",
+  /** Setup's first question: the goals, photograph cards (owner, 30
+   *  November 2026). */
+  goals: "Training goal",
   activities: "Training activities",
   liftDays: "Lift sessions per week",
   liftMinutes: "Minutes per lift session",
@@ -86,9 +89,9 @@ export const TRIAL_OFFER = {
 } as const;
 
 /** The answers on setup's screens that the journeys give, by question.
- *  Each is a button or radio's name; an aim, a runner, the equipment and
- *  the experience are matched from the name's start (their buttons go on
- *  to describe themselves). */
+ *  Each is a button or radio's name; a runner, the equipment and the
+ *  experience are matched from the name's start (their buttons go on to
+ *  describe themselves). An aim is a radio named by its label alone. */
 export const SETUP_OPTIONS = {
   aims: [
     "Build muscle",
@@ -97,7 +100,8 @@ export const SETUP_OPTIONS = {
     "General fitness",
     "Support my running",
   ],
-  activities: ["Lifting", "Running", "Both"],
+  /** Setup's first question since DS12 call 2. */
+  activities: ["Strength first", "Running first", "Run + strength"],
   liftDays: ["2", "3", "4", "5", "6"],
   liftMinutes: ["30 min", "45 min", "60 min", "75+ min"],
   runners: ["New to running", "Occasional runner", "Regular runner"],
@@ -133,7 +137,12 @@ export const WORKOUT = {
   /** The choice a session longer than the person's minutes offers. */
   fullSession: /^Full session/,
   close: "Close workout",
-  markSet: "Mark set complete",
+  /** The screen's one button while a set is in hand ("Log set 2 · 60 kg
+   *  × 8", "Log warm-up 1 · 20 kg × 5"), then Next exercise and Finish
+   *  workout; the unit tests reach it through `src/test/workoutScreen.ts`. */
+  logSet: /^Log (set|warm-up)\b/,
+  nextExercise: "Next exercise",
+  finish: "Finish workout",
   /** The session's own Add exercise, and its picker's title
    *  (`WorkoutSessionAddExercise.test.tsx`). */
   addExercise: "Add exercise",

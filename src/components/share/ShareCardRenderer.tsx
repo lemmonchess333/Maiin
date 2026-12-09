@@ -101,6 +101,8 @@ export interface ShareCardRenderData {
   hiddenStats?: ReadonlySet<string>;
   /** Photo background source (background === "photo"). */
   photoUrl?: string;
+  /** Vertical framing when background === "photo" (keeps faces in frame on selfies). */
+  photoPosition?: "top" | "center" | "bottom";
 
   // ── RUN ──
   /** SVG path `d` from buildRoutePath (abstract route line). Empty/absent
@@ -167,28 +169,13 @@ const DIMS: Record<ShareFormat, { w: number; h: number }> = {
   square: { w: 1080, h: 1080 },
 };
 
-function bgStyle(
-  background: ShareBackground,
-  template: ShareTemplate
-): CSSProperties {
+function bgStyle(background: ShareBackground): CSSProperties {
   switch (background) {
     case "brand":
-      // The app's dark stage, flat, with no light behind the picture
-      // (DESIGN_GUIDE §14o): the session's meaning colour is on its route
-      // or drawing and its line. Nutrition and the hybrid and recap cards
-      // keep their own washes.
-      if (
-        template === "run" ||
-        template === "lift" ||
-        template === "anniversary"
-      )
-        return { backgroundColor: STAGE };
-      return {
-        backgroundImage:
-          template === "nutrition"
-            ? `linear-gradient(155deg, #15100a 0%, #221a10 55%, #33260f 100%)`
-            : `linear-gradient(155deg, #130f1a 0%, #1b1430 55%, #2a1a26 100%)`,
-      };
+      // The app's dark stage, flat, with no aurora gradient behind the art
+      // (DESIGN_GUIDE §14o): the session's meaning colour lives on its data,
+      // route or drawing rather than a background wash.
+      return { backgroundColor: STAGE };
     case "dark":
       return { backgroundColor: "#0a0a0f" };
     case "transparent":
@@ -585,7 +572,7 @@ function ShareCardRenderer({
     padding: 80 * scale,
     color: "#ffffff",
     fontFamily: TEXT_FACE,
-    ...bgStyle(data.background, data.template),
+    ...bgStyle(data.background),
   };
 
   return (
@@ -603,6 +590,12 @@ function ShareCardRenderer({
               width: "100%",
               height: "100%",
               objectFit: "cover",
+              objectPosition:
+                data.photoPosition === "top"
+                  ? "50% 15%"
+                  : data.photoPosition === "bottom"
+                    ? "50% 85%"
+                    : "50% 50%",
             }}
           />
           <div
@@ -754,13 +747,8 @@ function RecapTemplate({
           alignSelf: "center",
           fontFamily: TEXT_FACE,
           fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: 6 * scale,
           fontSize: 34 * scale,
-          backgroundImage: `linear-gradient(90deg, ${LIFT_PURPLE}, ${RUN_CORAL})`,
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
+          color: "rgba(255,255,255,0.78)",
         }}
       >
         {data.recapTitle ?? "This week"}
@@ -1081,13 +1069,8 @@ function HybridTemplate({
         style={{
           alignSelf: "center",
           fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: 4 * scale,
           fontSize: 30 * scale,
-          backgroundImage: `linear-gradient(90deg, ${LIFT_PURPLE}, ${RUN_CORAL})`,
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
+          color: "rgba(255,255,255,0.78)",
         }}
       >
         Lift + Run
@@ -1111,11 +1094,11 @@ function HybridTemplate({
         )}
         <div
           style={{
-            width: 6 * scale,
+            width: 2 * scale,
             alignSelf: "stretch",
             margin: `${24 * scale}px 0`,
             borderRadius: 999,
-            backgroundImage: `linear-gradient(180deg, ${LIFT_PURPLE}, ${RUN_CORAL})`,
+            backgroundColor: "rgba(255,255,255,0.16)",
           }}
         />
         {show("runDistance") && (

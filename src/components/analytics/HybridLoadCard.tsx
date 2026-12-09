@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { THEME } from "@/lib/theme";
 import { formatDayMonth } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -144,6 +145,13 @@ export default function HybridLoadCard({
     () => computeHybridTrainingLoad({ workouts, runs, todayKey, programState }),
     [workouts, runs, todayKey, programState]
   );
+  /* The days' loads rise, then fitness and fatigue draw across them; the
+     forecast's dashed lines fade in as they draw. Recharts' own entrance
+     stays off on every series below (`isAnimationActive={false}`): it is
+     a requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("hybrid-load", {
+    ready: load.status !== "insufficient",
+  });
 
   if (load.status === "insufficient") return null;
 
@@ -220,6 +228,7 @@ export default function HybridLoadCard({
       {chartRows.length >= 2 && (
         <div className="space-y-2">
           <div
+            ref={entrance}
             role="img"
             className="h-[152px] w-full"
             aria-label="Fitness and fatigue trajectory"
@@ -320,7 +329,7 @@ export default function HybridLoadCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="inline-block h-0.5 w-3 rounded-full bg-primary"
+                className="inline-block h-0.5 w-3 rounded-full bg-lifting"
                 aria-hidden="true"
               />
               Fitness
@@ -336,7 +345,7 @@ export default function HybridLoadCard({
               <>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block size-2 rounded-sm bg-primary/35"
+                    className="inline-block size-2 rounded-sm bg-lifting/35"
                     aria-hidden="true"
                   />
                   Lift

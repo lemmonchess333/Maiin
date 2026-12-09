@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef } from "react";
 import { m } from "framer-motion";
 import { Check, Ban } from "lucide-react";
@@ -93,8 +94,9 @@ export default function ProgrammeWeekSelector({
     cells.some((cell) => runStripLines(cell.bottomLabel).length > 1);
   /* Today and the selected day are chrome, so they are neutral, as every
      selected state is (DS10 call 1): a ring and a halo in the text colour
-     for today, the segmented control's grey under a white number for the
-     selected day. The sport stays in the done days' fill, which is the
+     for today, the segmented control's fill under its own ink for the
+     selected day (near-black under white on the light theme, near-white
+     under near-black on the dark one). The sport stays in the done days' fill, which is the
      person's data, as Home's week strip fills a logged day (DS3); the
      check takes the foreground, which reads on the tint in both themes. */
   const MARK = "hsl(var(--foreground))";
@@ -172,7 +174,7 @@ export default function ProgrammeWeekSelector({
             bColor = "transparent";
             glow = HALO;
             content = (
-              <span className="text-sm font-semibold font-mono tabular-nums text-white">
+              <span className="text-sm font-semibold font-mono tabular-nums text-segment-selected-foreground">
                 {cell.center}
               </span>
             );
@@ -196,7 +198,7 @@ export default function ProgrammeWeekSelector({
             bWidth = 0;
             bColor = "transparent";
             content = (
-              <span className="text-sm font-semibold font-mono tabular-nums text-white">
+              <span className="text-sm font-semibold font-mono tabular-nums text-segment-selected-foreground">
                 {cell.center}
               </span>
             );
@@ -288,7 +290,7 @@ export default function ProgrammeWeekSelector({
                   animate={{
                     boxShadow: glow ?? "0 0 0 0 transparent",
                   }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   style={{
                     width: CELL_PX,
                     height: CELL_PX,

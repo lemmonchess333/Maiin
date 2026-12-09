@@ -115,7 +115,7 @@ export default function BodyInputs({
     setPounds(remainder);
     setWeightAnswered(text.trim() !== "");
     const main = numeric(text);
-    const remaining = numeric(remainder);
+    const remaining = remainder.trim() === "" ? 0 : numeric(remainder);
     const kg =
       weightUnit === "st"
         ? stonePoundsToKg(main, remaining)
@@ -136,7 +136,7 @@ export default function BodyInputs({
     setInches(remainder);
     setHeightAnswered(text.trim() !== "");
     const main = numeric(text);
-    const remaining = numeric(remainder);
+    const remaining = remainder.trim() === "" ? 0 : numeric(remainder);
     const cm = heightUnit === "cm" ? main : (main * 12 + remaining) * 2.54;
     const valid =
       Number.isFinite(cm) &&

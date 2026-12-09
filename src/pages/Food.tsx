@@ -23,6 +23,7 @@ import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
+import { cn } from "@/lib/utils";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
   commitMealDeletes,
@@ -37,6 +38,7 @@ const ManualFoodLogger = lazyRetry(() =>
 );
 import { useMeals, type Meal, type MealItem } from "@/hooks/useMeals";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useDaySwipe } from "@/hooks/useDaySwipe";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
@@ -47,7 +49,7 @@ import { duplicatedServingPayload } from "@/lib/servingEdit";
 import { parseFoodText, getFoodSuggestions } from "@/lib/nlFoodParser";
 import type { ParsedFood, FoodSuggestion } from "@/lib/nlFoodParser";
 import { modelNumber, parseModelNumber, safeNum } from "@/lib/foodParseHelpers";
-import { Pencil, X } from "lucide-react";
+import { BookOpen, Pencil, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 const FoodAnalyzer = lazyRetry(() => import("@/components/FoodAnalyzer"));
 /* The sheets a tap opens load with the tap, not with the page: Food's
@@ -69,6 +71,15 @@ const QuickMealPortionSheet = lazyRetry(loadQuickMealPortionSheet);
 const HeroDrillDownSheet = lazyRetry(loadHeroDrillDownSheet);
 const ServingSizeDrawer = lazyRetry(loadServingSizeDrawer);
 const EditServingsSheet = lazyRetry(loadEditServingsSheet);
+const MyFoodsSheet = lazyRetry(
+  () => import("@/components/food/MyFoodsSheet")
+);
+const CustomFoodSheet = lazyRetry(
+  () => import("@/components/food/CustomFoodSheet")
+);
+const RecipeBuilderSheet = lazyRetry(
+  () => import("@/components/food/RecipeBuilderSheet")
+);
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
 /* The water row reads the water hook, which Home's glass reads too.
    Loaded on its own, the hook goes into a chunk of its own rather than
@@ -85,9 +96,15 @@ import {
   pickRepresentativeMeal,
   type QuickAddItem,
 } from "@/lib/quickAddOrder";
+import { isKeptFood } from "@/lib/recipeMath";
 import { isGenericAiFoodName } from "@/lib/aiFoodIdentification";
 import { isQuickAddName } from "@/lib/quickAddName";
-import { useFoodFavourites } from "@/hooks/useFoodFavourites";
+import {
+  useFoodFavourites,
+  type CustomFoodInput,
+  type FoodFavourite,
+  type RecipeInput,
+} from "@/hooks/useFoodFavourites";
 import { useSubscription } from "@/lib/subscription";
 import { useFoodAnalysis } from "@/hooks/useFoodAnalysis";
 import { useAiConsent } from "@/hooks/useAiConsent";
@@ -103,6 +120,8 @@ import FoodTimeline from "@/components/food/FoodTimeline";
 import FoodDateBar from "@/components/food/FoodDateBar";
 import FoodTargetsLink from "@/components/food/FoodTargetsLink";
 import FoodWeekStrip from "@/components/food/FoodWeekStrip";
+import { useIncompleteFoodDays } from "@/hooks/useIncompleteFoodDays";
+import { setFoodDayIncomplete } from "@/lib/incompleteFoodDays";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { foodWeek, foodWeekStart } from "@/lib/foodWeek";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -171,9 +190,8 @@ const DEFAULT_QUICK_MEALS = [
 const NL_EXAMPLE_PROMPTS = [
   "Search a food",
   "Describe a meal",
-  "Eggs",
-  "200g chicken",
-  "2 eggs on toast",
+  "Try “eggs on toast”",
+  "Try “200g chicken”",
 ];
 
 // Meal slot ordering + labels live in components/food/mealConstants
@@ -283,7 +301,12 @@ export default function Food() {
     setNlDraft((draft) => ({ text, revision: draft.revision + 1 }));
   }, []);
   const [nlParsing, setNlParsing] = useState(false);
-  const [suggestionsActive, setSuggestionsActive] = useState(true);
+  /* The list under the box is the focused field's: focusing turns it on
+     (FoodComposerCard's onFocus) and leaving the field turns it off. It
+     starts off, so a meal kept from earlier in the visit (`foodDraft`)
+     does not search the food database as the page opens and lay a list
+     over the page before the person has touched anything. */
+  const [suggestionsActive, setSuggestionsActive] = useState(false);
   // Rotating placeholder index — cycles through example meals every few
   // seconds when the input is empty and not focused. Teaches users what
   // kind of string the NL parser understands without needing a help doc.
@@ -363,7 +386,19 @@ export default function Food() {
     favourites,
     removeFavourite,
     restoreFavourite,
+    updateFavourite,
+    saveCustomFood,
+    saveRecipe,
   } = useFoodFavourites();
+  const [myFoodsOpen, setMyFoodsOpen] = useState(false);
+  const [customFoodSheet, setCustomFoodSheet] = useState<{
+    mode: "create" | "edit";
+    food?: FoodFavourite;
+  } | null>(null);
+  const [recipeSheet, setRecipeSheet] = useState<{
+    mode: "create" | "edit";
+    food?: FoodFavourite;
+  } | null>(null);
   const { isPro } = useSubscription();
   const { analyzeFoodText } = useFoodAnalysis();
   /* Permission before food goes to Google (src/lib/aiConsent.ts). One
@@ -382,6 +417,15 @@ export default function Food() {
      quickMeals useMemo reads from it — `useState` ordering matters. */
   const [pendingRemovalIds, setPendingRemovalIds] = useState<Set<string>>(
     () => new Set()
+  );
+  const visibleFavourites = useMemo(
+    () => favourites.filter((f) => !pendingRemovalIds.has(f.id)),
+    [favourites, pendingRemovalIds]
+  );
+  const keptFoodCount = useMemo(
+    () =>
+      visibleFavourites.filter((f) => isKeptFood(f) && f.name.trim()).length,
+    [visibleFavourites]
   );
   /* Stable order cache, one entry a day and a meal (`quickOrderKey`).
      The frequency map underneath would otherwise reshuffle chips on
@@ -590,12 +634,14 @@ export default function Food() {
   const todaysMeals = getMealsForDate(selectedDate);
 
   const [prevDate, setPrevDate] = useState(selectedDate);
+  const [dateDir, setDateDir] = useState<-1 | 0 | 1>(0);
   /* The hero draws in when Food opens. A day switch remounts it (the
      `key` below, which also resets its log haptic and celebration
      guards), and from then on it arrives at the day's figures rather
      than counting up from zero on every tap of the week strip. */
   const [heroDrawIn, setHeroDrawIn] = useState(true);
   if (prevDate !== selectedDate) {
+    setDateDir(selectedDate > prevDate ? 1 : -1);
     setPrevDate(selectedDate);
     if (heroDrawIn) setHeroDrawIn(false);
     // Clear any in-flight typed text on date change. Without this,
@@ -695,6 +741,8 @@ export default function Food() {
   /* The day the account began, as Home's strip and Analytics read it, so
      the week strip draws no ring before it (Food10 (3)). */
   const { profile: accountProfile } = useAuth();
+  const incompleteFoodDays = useIncompleteFoodDays(uid);
+  const dayMarkedIncomplete = incompleteFoodDays.has(selectedDate);
   const accountStartKey = useMemo(
     () => startDayKey(accountProfile?.createdAt),
     [accountProfile?.createdAt]
@@ -817,6 +865,11 @@ export default function Food() {
     : null;
   const canGoBack = selectedDate > minDateStr;
   const canGoForward = selectedDate < todayStr;
+  const daySwipe = useDaySwipe({
+    canGoBack,
+    canGoForward,
+    onStep: changeDate,
+  });
 
   // Swipe-to-delete: close any open row when the user taps outside a food row.
   // A row marks itself with `data-food-row` so we can detect the boundary via
@@ -852,7 +905,7 @@ export default function Food() {
     const lastPart = (parts[parts.length - 1] || "").trim();
     if (lastPart.length < 2) return [];
     const needle = lastPart.toLowerCase();
-    return favourites
+    return visibleFavourites
       .filter((f) => f.name.toLowerCase().includes(needle))
       .slice(0, 3)
       .map((f) => ({
@@ -865,8 +918,10 @@ export default function Food() {
         servingSize: f.servingSize,
         useCount: f.useCount,
         source: f.source,
+        ...(f.kind ? { kind: f.kind } : {}),
+        ...(f.recipe ? { recipe: f.recipe } : {}),
       }));
-  }, [nlInput, favourites]);
+  }, [nlInput, visibleFavourites]);
 
   const offSearchQuery = useMemo(() => {
     const parts = nlInput.split(/,/);
@@ -1508,6 +1563,39 @@ export default function Food() {
     }
   };
 
+  const repeatingGroupsRef = useRef<Set<string>>(new Set());
+  const handleRepeatMealGroup = async (group: {
+    id: string;
+    foodName: string;
+    meals: Meal[];
+  }) => {
+    if (!uid || group.meals.length === 0) return;
+    if (repeatingGroupsRef.current.has(group.id)) return;
+    repeatingGroupsRef.current.add(group.id);
+    try {
+      const source = group.meals[group.meals.length - 1];
+      const duplicate = duplicatedServingPayload(source, {
+        targetMeal: null,
+        targetName: null,
+        targetMacros: null,
+      });
+      const added = await createMealEntry(uid, {
+        date: selectedDate,
+        ...duplicate,
+        confidence: "duplicate",
+        createdAt: Timestamp.now(),
+      });
+      setOpenRowId(null);
+      notifyMealsLogged(uid, [added.id], `Added another ${group.foodName}`);
+    } catch {
+      toast.error("Couldn’t add another serving. Try again.", {
+        id: "food-repeat-error",
+      });
+    } finally {
+      repeatingGroupsRef.current.delete(group.id);
+    }
+  };
+
   const handleDeleteMeal = (mealIds: string[], foodName: string) => {
     /* Accepts a list of meal IDs because each FoodRow visually represents
        a *grouped* set of identical meal entries (e.g. "Rice ×3"). The
@@ -1626,6 +1714,8 @@ export default function Food() {
            defaults stay non-removable (no id to delete against
            — they re-derive from meal history each render). */
         favouriteId: f.id,
+        ...(f.kind ? { kind: f.kind } : {}),
+        ...(f.recipe ? { recipe: f.recipe } : {}),
       });
     }
 
@@ -1946,6 +2036,57 @@ export default function Food() {
     }
   };
 
+  const favouriteToQuickAdd = (fav: FoodFavourite): QuickAddItem => ({
+    key: fav.id,
+    name: fav.name,
+    portionSize: fav.servingSize || "1 serving",
+    cal: fav.calories,
+    pro: fav.protein,
+    carb: fav.carbs,
+    fat: fav.fat,
+    favouriteId: fav.id,
+    ...(fav.kind ? { kind: fav.kind } : {}),
+    ...(fav.recipe ? { recipe: fav.recipe } : {}),
+  });
+
+  const pantryToQuickAdd = (fav: PantrySuggestion): QuickAddItem => ({
+    key: fav.id,
+    name: fav.name,
+    portionSize: fav.servingSize || "1 serving",
+    cal: fav.calories,
+    pro: fav.protein,
+    carb: fav.carbs,
+    fat: fav.fat,
+    favouriteId: fav.id,
+    ...(fav.kind ? { kind: fav.kind } : {}),
+    ...(fav.recipe ? { recipe: fav.recipe } : {}),
+  });
+
+  /** Opens QuickMealPortionSheet, enriching with the pantry's recipe pot
+   *  when a usual or recent entry matches a saved recipe by id or name. */
+  const openPortionFor = (item: QuickAddItem) => {
+    if (item.recipe) {
+      setPortionMeal(item);
+      return;
+    }
+    const needle = item.name.toLowerCase().trim();
+    const match = visibleFavourites.find(
+      (f) =>
+        f.recipe &&
+        (f.id === item.favouriteId || f.name.toLowerCase().trim() === needle)
+    );
+    setPortionMeal(
+      match
+        ? {
+            ...item,
+            favouriteId: item.favouriteId ?? match.id,
+            kind: match.kind ?? "recipe",
+            recipe: match.recipe,
+          }
+        : item
+    );
+  };
+
   /* Typeahead pantry pick. Same persisted shape as a chip tap
      (full macros + servingSize known, no portion drawer needed),
      but routed through its own analytic so dashboards can split
@@ -1958,16 +2099,7 @@ export default function Food() {
     trackFoodEvent("food_pantry_typeahead_selected", {
       useCount: fav.useCount,
     });
-    const saved = await handleQuickMealAdd({
-      key: fav.id,
-      name: fav.name,
-      portionSize: fav.servingSize || "1 serving",
-      cal: fav.calories,
-      pro: fav.protein,
-      carb: fav.carbs,
-      fat: fav.fat,
-      favouriteId: fav.id,
-    });
+    const saved = await handleQuickMealAdd(pantryToQuickAdd(fav));
     if (saved) {
       void addFavourite({
         name: fav.name,
@@ -1981,6 +2113,121 @@ export default function Food() {
       setNlInput("");
       setSuggestionsActive(false);
     }
+  };
+
+  const handleLogMyFood = async (food: FoodFavourite): Promise<boolean> => {
+    const saved = await handleQuickMealAdd(
+      favouriteToQuickAdd(food),
+      targetMeal
+    );
+    if (saved) {
+      void addFavourite({
+        name: food.name,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        servingSize: food.servingSize,
+        source: food.source,
+      });
+    }
+    return saved;
+  };
+
+  const handleCreateCustomFood = async (
+    input: CustomFoodInput,
+    andLog: boolean
+  ): Promise<"saved" | "taken" | "failed"> => {
+    if (!saveCustomFood) return "failed";
+    const result = await saveCustomFood(input);
+    if (result !== "saved") return result;
+    if (andLog) {
+      await handleQuickMealAdd(
+        {
+          key: input.name.toLowerCase().trim(),
+          name: input.name,
+          cal: input.calories,
+          pro: input.protein,
+          carb: input.carbs,
+          fat: input.fat,
+          portionSize: input.servingSize || "1 serving",
+          kind: "custom",
+        },
+        targetMeal
+      );
+    } else {
+      toast.success(`Saved ${input.name}`, { id: "food-custom-saved" });
+    }
+    return "saved";
+  };
+
+  const handleUpdateCustomFood = async (
+    food: FoodFavourite,
+    input: CustomFoodInput
+  ): Promise<"saved" | "taken" | "failed"> => {
+    if (!updateFavourite) return "failed";
+    const result = await updateFavourite(food, {
+      name: input.name,
+      servingSize: input.servingSize,
+      calories: input.calories,
+      protein: input.protein,
+      carbs: input.carbs,
+      fat: input.fat,
+      fiber: input.fiber ?? null,
+    });
+    if (result === "saved") {
+      toast.success(`Saved ${input.name}`, { id: `food-saved-${food.id}` });
+    }
+    return result;
+  };
+
+  const handleCreateRecipe = async (
+    input: RecipeInput,
+    andLog: boolean
+  ): Promise<"saved" | "taken" | "failed"> => {
+    if (!saveRecipe) return "failed";
+    const result = await saveRecipe(input);
+    if (result !== "saved") return result;
+    if (andLog) {
+      await handleQuickMealAdd(
+        {
+          key: input.name.toLowerCase().trim(),
+          name: input.name,
+          cal: input.perServing.calories,
+          pro: input.perServing.protein,
+          carb: input.perServing.carbs,
+          fat: input.perServing.fat,
+          portionSize: "1 serving",
+          kind: "recipe",
+          recipe: input.recipe,
+        },
+        targetMeal
+      );
+    } else {
+      toast.success(`Saved ${input.name}`, { id: "food-recipe-saved" });
+    }
+    return "saved";
+  };
+
+  const handleUpdateRecipe = async (
+    food: FoodFavourite,
+    input: RecipeInput
+  ): Promise<"saved" | "taken" | "failed"> => {
+    if (!updateFavourite) return "failed";
+    const result = await updateFavourite(food, {
+      name: input.name,
+      servingSize: "1 serving",
+      calories: input.perServing.calories,
+      protein: input.perServing.protein,
+      carbs: input.perServing.carbs,
+      fat: input.perServing.fat,
+      fiber: input.perServing.fiber ?? null,
+      recipe: input.recipe,
+    });
+    if (result === "saved") {
+      toast.success(`Saved ${input.name}`, { id: `food-saved-${food.id}` });
+    }
+    return result;
   };
 
   /* wave2 D: empty-focus Quick Add payload. Non-null only while the
@@ -2014,7 +2261,7 @@ export default function Food() {
         asExamples: !hasStrongQuickAddSuggestions,
         adding: quickAdding,
         onAdd: handleQuickMealAdd,
-        onEditPortion: setPortionMeal,
+        onEditPortion: openPortionFor,
         onRemove: handleRemoveFavourite,
       }
     : null;
@@ -2116,50 +2363,61 @@ export default function Food() {
 
       {/* The wheel, then the week it belongs to, then the macros (Food11
           call 4), 8px apart as one group. The week strip sat above the
-          calorie card until then, a section of its own. */}
-      <m.div variants={pageItemVariant} className="space-y-2">
-        <FoodHeroCard
-          key={selectedDate}
-          drawIn={heroDrawIn}
-          holdWheel={logFlight.holdWheel}
-          selectedDate={selectedDate}
-          isToday={isToday}
-          dailyTargets={dailyTargets}
-          dailyTotals={{
-            calories: dailyTotals.calories,
-            protein: dailyTotals.protein,
-            carbs: dailyTotals.carbs,
-            fat: dailyTotals.fat,
-          }}
-          onTapDrillDown={() => {
-            setHeroSheetUsed(true);
-            setHeroSheetOpen(true);
-          }}
-        />
-        {/* Isolated as Home's strip is: a bad day's data costs the strip,
-            not the diary under it. Not inside the hero: that is remounted
-            on every day change, which would drop the focus from the day
-            just tapped. */}
-        <SectionErrorBoundary sectionName="food-week-strip">
-          <FoodWeekStrip days={weekDays} onSelect={setSelectedDate} />
-        </SectionErrorBoundary>
-        {/* No macros on a day before the account began with nothing
-            logged on it (Food10 (3)), as the hero draws no wheel for it. */}
-        {!(
-          beforeStart(selectedDate, accountStartKey) &&
-          dailyTotals.calories === 0
-        ) && (
-          <FoodMacroRow
-            key={selectedDate}
+          calorie card until then, a section of its own. The wheel and the
+          macros are remounted per day, each under a key of its own: as
+          siblings with the day alone as their key, React lost the old
+          wheel on a day change and its node stayed on the page, a wheel
+          more for each day visited (Food.dayHero.test.tsx). */}
+      <m.div variants={pageItemVariant}>
+        <m.div
+          data-testid="food-hero-swipe-zone"
+          className="space-y-2 touch-pan-y"
+          style={{ x: daySwipe.offsetX }}
+          {...daySwipe.bindProps}
+        >
+          <FoodHeroCard
+            key={`wheel-${selectedDate}`}
             drawIn={heroDrawIn}
+            holdWheel={logFlight.holdWheel}
+            selectedDate={selectedDate}
+            isToday={isToday}
             dailyTargets={dailyTargets}
             dailyTotals={{
+              calories: dailyTotals.calories,
               protein: dailyTotals.protein,
               carbs: dailyTotals.carbs,
               fat: dailyTotals.fat,
             }}
+            onTapDrillDown={() => {
+              setHeroSheetUsed(true);
+              setHeroSheetOpen(true);
+            }}
           />
-        )}
+          {/* Isolated as Home's strip is: a bad day's data costs the strip,
+              not the diary under it. Not inside the hero: that is remounted
+              on every day change, which would drop the focus from the day
+              just tapped. */}
+          <SectionErrorBoundary sectionName="food-week-strip">
+            <FoodWeekStrip days={weekDays} onSelect={setSelectedDate} />
+          </SectionErrorBoundary>
+          {/* No macros on a day before the account began with nothing
+              logged on it (Food10 (3)), as the hero draws no wheel for it. */}
+          {!(
+            beforeStart(selectedDate, accountStartKey) &&
+            dailyTotals.calories === 0
+          ) && (
+            <FoodMacroRow
+              key={`macros-${selectedDate}`}
+              drawIn={heroDrawIn}
+              dailyTargets={dailyTargets}
+              dailyTotals={{
+                protein: dailyTotals.protein,
+                carbs: dailyTotals.carbs,
+                fat: dailyTotals.fat,
+              }}
+            />
+          )}
+        </m.div>
       </m.div>
       <FoodLogFlight
         flight={foodFlight}
@@ -2185,6 +2443,7 @@ export default function Food() {
               sodium: dailyTotals.sodium,
             }}
             dailyTargets={dailyTargets}
+            weekDays={weekDays}
             onOpenWeek={() => {
               setHeroSheetOpen(false);
               navigate("/history?view=food&range=1W");
@@ -2290,7 +2549,13 @@ export default function Food() {
           placeholderPrompt={
             describeHint
               ? "What is this product?"
-              : NL_EXAMPLE_PROMPTS[placeholderIdx]
+              : /* Focused, the field asks for a search: an example left
+                   standing there ("Eggs", where the rotation stopped)
+                   read as a query over the unfiltered Log again list
+                   (owner's recording, 29 November 2026). */
+                inputFocused
+                ? NL_EXAMPLE_PROMPTS[0]
+                : NL_EXAMPLE_PROMPTS[placeholderIdx]
           }
           onParse={handleNLParse}
           inputRef={inputRef}
@@ -2304,6 +2569,16 @@ export default function Food() {
           onSelectSuggestion={handleSuggestionSelect}
           onSelectOff={handleOFFSelect}
           onSelectPantry={handlePantrySelect}
+          onEditPantryPortion={(fav) => {
+            setSuggestionsActive(false);
+            setInputFocused(false);
+            setPortionMeal(pantryToQuickAdd(fav));
+          }}
+          onOpenMyFoods={() => {
+            setSuggestionsActive(false);
+            setInputFocused(false);
+            setMyFoodsOpen(true);
+          }}
           scanUsage={scanUsage}
           scanOverrides={scanOverrides}
           onUpgrade={handleUpgrade}
@@ -2368,7 +2643,7 @@ export default function Food() {
             <IconButton
               aria-label="Adjust portion or meal"
               disabled={quickAdding !== null}
-              onClick={() => setPortionMeal(usual)}
+              onClick={() => openPortionFor(usual)}
               icon={<Pencil className="size-4" />}
             />
             {/* Logs to the slot the heading names. With no slot selected
@@ -2495,16 +2770,64 @@ export default function Food() {
           composer pills. */}
       <m.div variants={pageItemVariant} className="space-y-3">
         {/* Keyed by day, as the hero above is: a new day is a new list,
-            not the old day's rows folding away among the new ones. */}
-        <FoodTimeline
+            not the old day's rows folding away among the new ones, sliding
+            in from the direction stepped on the date bar. */}
+        <div
           key={selectedDate}
-          meals={visibleTodaysMeals}
-          openRowId={openRowId}
-          setOpenRowId={setOpenRowId}
-          onDelete={handleDeleteMeal}
-          onEdit={setEditingGroup}
-          isToday={isToday}
-        />
+          className={cn(
+            dateDir !== 0 &&
+              "motion-safe:transition-[opacity,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0",
+            dateDir > 0 && "motion-safe:starting:[transform:translateX(16px)]",
+            dateDir < 0 && "motion-safe:starting:[transform:translateX(-16px)]"
+          )}
+        >
+          <FoodTimeline
+            meals={visibleTodaysMeals}
+            openRowId={openRowId}
+            setOpenRowId={setOpenRowId}
+            onDelete={handleDeleteMeal}
+            onEdit={setEditingGroup}
+            onRepeat={(group) => {
+              void handleRepeatMealGroup(group);
+            }}
+            isToday={isToday}
+          />
+        </div>
+
+        {visibleTodaysMeals.length > 0 &&
+          uid &&
+          !accountProfile?.customCalorieTarget && (
+            <Button
+              variant="secondary"
+              fullWidth
+              aria-pressed={dayMarkedIncomplete}
+              onClick={() => {
+                haptic("light");
+                const nextIncomplete = !dayMarkedIncomplete;
+                void setFoodDayIncomplete(
+                  uid,
+                  selectedDate,
+                  nextIncomplete,
+                  todayStr
+                ).then(
+                  () => {
+                    toast.success(
+                      nextIncomplete
+                        ? "Day marked partial and left out of calorie learning"
+                        : "Day counted in calorie learning again"
+                    );
+                  },
+                  () => {
+                    toast.error("Couldn’t save day status. Try again.");
+                  }
+                );
+              }}
+            >
+              {dayMarkedIncomplete
+                ? "Partial day · tap to count in calorie learning"
+                : "Mark as partial day"}
+            </Button>
+          )}
 
         {visibleTodaysMeals.length === 0 &&
           !mealsLoading &&
@@ -2538,6 +2861,27 @@ export default function Food() {
             <FoodWaterRow date={selectedDate} />
           </Suspense>
         </SectionErrorBoundary>
+
+        {uid && (
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => {
+              haptic("light");
+              setMyFoodsOpen(true);
+            }}
+          >
+            <BookOpen className="size-4" aria-hidden="true" />
+            <span>
+              My foods &amp; recipes
+              {keptFoodCount > 0 && (
+                <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
+                  ({keptFoodCount})
+                </span>
+              )}
+            </span>
+          </Button>
+        )}
       </m.div>
 
       {/* The page's one Pro offer, under the diary (owner, 28 November
@@ -2606,11 +2950,114 @@ export default function Food() {
       {portionMeal && (
         <Suspense fallback={null}>
           <QuickMealPortionSheet
+            key={portionMeal.key}
             meal={portionMeal}
             onClose={() => setPortionMeal(null)}
             slot={usualSlot}
-            onLog={handleQuickMealAdd}
+            onLog={async (scaled, slot) => {
+              const ok = await handleQuickMealAdd(scaled, slot);
+              if (ok && scaled.favouriteId) {
+                void addFavourite({
+                  name: scaled.name,
+                  calories: scaled.cal,
+                  protein: scaled.pro,
+                  carbs: scaled.carb,
+                  fat: scaled.fat,
+                  servingSize: scaled.portionSize,
+                });
+              }
+              return ok;
+            }}
             day={dayBudget}
+          />
+        </Suspense>
+      )}
+      {myFoodsOpen && (
+        <Suspense fallback={null}>
+          <MyFoodsSheet
+            open
+            favourites={visibleFavourites}
+            onClose={() => setMyFoodsOpen(false)}
+            onLog={handleLogMyFood}
+            onChoosePortion={(food) => {
+              setMyFoodsOpen(false);
+              setPortionMeal(favouriteToQuickAdd(food));
+            }}
+            onCreateCustomFood={() => {
+              setMyFoodsOpen(false);
+              setCustomFoodSheet({ mode: "create" });
+            }}
+            onCreateRecipe={() => {
+              setMyFoodsOpen(false);
+              setRecipeSheet({ mode: "create" });
+            }}
+            onEdit={(food) => {
+              setMyFoodsOpen(false);
+              if (food.recipe || food.kind === "recipe") {
+                setRecipeSheet({ mode: "edit", food });
+              } else {
+                setCustomFoodSheet({ mode: "edit", food });
+              }
+            }}
+          />
+        </Suspense>
+      )}
+      {customFoodSheet && (
+        <Suspense fallback={null}>
+          <CustomFoodSheet
+            key={customFoodSheet.food?.id ?? "create-custom"}
+            open
+            initial={customFoodSheet.food ?? null}
+            onClose={() => setCustomFoodSheet(null)}
+            onSave={(input) =>
+              customFoodSheet.mode === "edit" && customFoodSheet.food
+                ? handleUpdateCustomFood(customFoodSheet.food, input)
+                : handleCreateCustomFood(input, false)
+            }
+            onSaveAndLog={
+              customFoodSheet.mode === "create"
+                ? (input) => handleCreateCustomFood(input, true)
+                : undefined
+            }
+            onDelete={
+              customFoodSheet.mode === "edit" && customFoodSheet.food
+                ? () => {
+                    const target = customFoodSheet.food!;
+                    setCustomFoodSheet(null);
+                    void handleRemoveFavourite(target.id, target.name);
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
+      )}
+      {recipeSheet && (
+        <Suspense fallback={null}>
+          <RecipeBuilderSheet
+            key={recipeSheet.food?.id ?? "create-recipe"}
+            open
+            initial={recipeSheet.food ?? null}
+            favourites={visibleFavourites}
+            onClose={() => setRecipeSheet(null)}
+            onSave={(input) =>
+              recipeSheet.mode === "edit" && recipeSheet.food
+                ? handleUpdateRecipe(recipeSheet.food, input)
+                : handleCreateRecipe(input, false)
+            }
+            onSaveAndLog={
+              recipeSheet.mode === "create"
+                ? (input) => handleCreateRecipe(input, true)
+                : undefined
+            }
+            onDelete={
+              recipeSheet.mode === "edit" && recipeSheet.food
+                ? () => {
+                    const target = recipeSheet.food!;
+                    setRecipeSheet(null);
+                    void handleRemoveFavourite(target.id, target.name);
+                  }
+                : undefined
+            }
           />
         </Suspense>
       )}

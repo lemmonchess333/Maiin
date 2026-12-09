@@ -474,7 +474,7 @@ export const SPACE_DEFS: SpaceDef[] = [
   {
     id: "loch-ness-marathon",
     name: "Loch Ness Marathon",
-    tagline: "Share the journey to a marathon in the Scottish Highlands.",
+    tagline: "Train together for a marathon in the Scottish Highlands.",
     kind: "race",
     accent: "running",
     icon: "flag",
@@ -610,7 +610,7 @@ export const SPACE_DEFS: SpaceDef[] = [
   {
     id: "boston-marathon",
     name: "Boston Marathon",
-    tagline: "Share the preparation for your journey to Boston.",
+    tagline: "Share your build-up and pacing prep for Boston.",
     kind: "race",
     accent: "running",
     icon: "flag",
@@ -1178,7 +1178,7 @@ export const SPACE_DEFS: SpaceDef[] = [
   {
     id: "race-to-the-king-100k",
     name: "Race to the King 100K",
-    tagline: "A continuous 100 km journey through the South Downs.",
+    tagline: "A continuous 100 km trail run across the South Downs.",
     kind: "race",
     accent: "running",
     icon: "mountain",

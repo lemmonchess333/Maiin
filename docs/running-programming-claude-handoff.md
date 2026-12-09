@@ -359,6 +359,22 @@ tempo read whole, is re-derived from the efforts (or cleared) when its run
 is in the 90-day window; an accepted one is left alone. Selector:
 `src/lib/benchmarkEfforts.ts`, shared with the simulator.
 
+STATUS 2026-12-01 (Run20 (1); the simulator's new marathoner): the run
+summary's verdict moves to the prescriptive tier. The 2026-08-09 split put
+it with the measurement surfaces, but it judges a run against the paces
+the plan set it, and its slow tone feeds the "Take this week easier?"
+nudge, so it has a prescription's consequence. A pending benchmark sets no
+paces, and Run20 (1) says a session without a prescriptive pace carries
+its effort words and no pace verdict. `plannedRunVerdict` now reads
+`prescriptivePaceTableFromFitness`: a run planned while the benchmark
+waits for the runner's acceptance gets no verdict, exactly as with no
+benchmark, and is judged once they accept it. The simulator's new
+marathoner, whose 5 km time trial derives VDOT 32.4 against a true 30.9,
+no longer has two tempos called slow, and the owner's persona, whose
+marathon read whole derives a benchmark over 6 VDOT under them, no longer has
+its recovery runs called too fast (`easy-nag`). The pace grid,
+predictions and the race-goal feasibility read keep the full table.
+
 > **Two run-relevant issues are ledgered on the LIFT side.** The Performance
 > Index is hybrid — run load is half its `loadScore` — and the deload it
 > recommends now has a run half (#1930), but neither appears anywhere in this

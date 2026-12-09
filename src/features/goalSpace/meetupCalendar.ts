@@ -113,16 +113,36 @@ export function meetupIcsFilename(meetup: CircleMeetup): string {
   return `tropos-${slug || "meetup"}-${datePart}.ics`;
 }
 
-/** Triggers a browser download of the meet-up's `.ics` calendar file. */
+/** Triggers a calendar export of the meet-up's `.ics` file. Uses the native
+ *  share sheet when file sharing is supported (iOS/WKWebView), falling back
+ *  to a browser download with deferred blob cleanup so Safari never aborts
+ *  the read before the sheet opens. */
 export function downloadMeetupIcs(meetup: CircleMeetup): void {
   const ics = meetupToIcs(meetup);
+  const filename = meetupIcsFilename(meetup);
   const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+
+  if (
+    typeof File === "function" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function"
+  ) {
+    const file = new File([blob], filename, { type: "text/calendar" });
+    if (navigator.canShare({ files: [file] })) {
+      void navigator.share({ files: [file], title: meetup.title }).catch(() => {
+        // User cancelled or share failed — no-op.
+      });
+      return;
+    }
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = meetupIcsFilename(meetup);
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }

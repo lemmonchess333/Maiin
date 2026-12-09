@@ -59,7 +59,7 @@ export default function CommentSheetFrame({
       open={open}
       onOpenChange={onOpenChange}
       title={`Comments${commentCount > 0 ? ` (${commentCount})` : ""}`}
-      maxHeight="max-h-[70vh]"
+      maxHeight="max-h-[70dvh]"
     >
       {panel ? (
         // Report, Block user and Delete happen in the sheet, in place of
@@ -150,7 +150,7 @@ export function CommentComposer({
               type="button"
               key={chip}
               onClick={() => onTextChange(chip)}
-              className="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition active:scale-95 bg-primary/10 text-foreground"
+              className="shrink-0 min-h-11 px-3.5 py-2 rounded-full text-xs font-medium transition active:scale-95 bg-primary/10 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {chip}
             </button>
