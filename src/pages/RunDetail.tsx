@@ -728,7 +728,7 @@ function RunDetailContent() {
               </div>
               <h1 className="mt-1 text-display font-extrabold font-figure tabular-nums leading-none text-foreground">
                 {distanceValue(run.distance, unit, 2)}{" "}
-                <span className="font-sans text-h3 font-bold text-muted-foreground">
+                <span className="font-sans text-h3 font-semibold text-muted-foreground">
                   {distanceUnitLabel(unit)}
                 </span>
               </h1>

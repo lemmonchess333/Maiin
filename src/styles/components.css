@@ -405,14 +405,14 @@ select.ds-input:focus {
   }
 }
 
-/* The name beside the mark (DS8 call 3): a logo, so it is the figure
-   face at its heaviest and a fixed size, like the mark it sits by. */
+/* The name beside the mark (DS8 call 3): crisp Barlow 700 at a fixed size
+   so the lockup renders on first paint with zero extra font fetch. */
 .ds-wordmark {
-  font-family: var(--font-figure);
+  font-family: var(--font-display);
   font-size: 23px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 /* The small lockup of a shared post's and card's page. */
 .ds-wordmark-small {
@@ -798,7 +798,7 @@ html.launching [data-brand-mark] {
    (`--display-scale`). Never above the 120 px the register allows. A
    finish sets its figure smaller (`.ds-display-finish`). */
 .ds-display-figure {
-  font-family: var(--font-figure);
+  font-family: var(--font-arena);
   font-style: italic;
   font-stretch: 125%;
   font-weight: 900;

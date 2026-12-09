@@ -178,39 +178,60 @@
   --radius-xl: calc(var(--radius) + 6px);
   --radius-2xl: calc(var(--radius) + 12px);
   /* "Barlow" is the @font-face family styles/barlow.css declares for the
-     self-hosted text face (owner, 23 November 2026). */
+     self-hosted UI face (4 weights: 400–700, calmer ladder, DESIGN_GUIDE §4).
+     Everyday screens — words, inline numbers (`font-mono`), and standalone
+     stat/tile figures (`font-figure`) — all share Barlow with tabular figures
+     for zero grotesque-on-grotesque drift and -39% first-paint font payload.
+     `--font-arena` reserves Archivo Variable (wide heavy italic, lazy-loaded)
+     for finish screens, live countdowns, rest rings, load steppers, medals,
+     and share cards. */
   --font-display: "Barlow", ui-sans-serif, system-ui, sans-serif;
-  /* Numbers come in two tiers (DESIGN_GUIDE §4).
-     `font-mono` is a number inside a line of text: "3 sets × 8 reps ·
-     52.5 kg", "about 59 min", "Last: 105 kg × 5". It is the text face,
-     Barlow, so the digits share the words' x-height, cap
-     height and weight; the rule further down gives them tabular figures.
-     The `mono` name means "this is a number", not a monospace face.
-     `font-figure` is a figure that stands on its own at display size:
-     the calorie ring's 2,336, a tile's 81.7, a hero stat, a timer, a set
-     log's inputs. It is Archivo, the numeral face from the brand bake-off
-     (docs/visual-audit/bakeoff/DECISION.md), with tabular figures too.
-     Sans fallbacks (NOT monospace) for the variable-font-fails case. */
   --font-mono: "Barlow", ui-sans-serif, system-ui, sans-serif;
-  --font-figure: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-  /* `font-sans` takes a unit or a word inside a figure back to the text
-     face ("81.7 kg", "5.02 km"). Left at Tailwind's default it would be
-     the system font, a third face. */
+  --font-figure: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-arena: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Calmer weight ceiling for UI chrome & everyday KPIs (Option B): maps
+     `font-extrabold` cleanly to real Barlow 700 (preventing synthetic faux-bold
+     after dropping barlow-800) while Arena display classes set explicit 900 in
+     Archivo Variable. */
+  --font-weight-extrabold: 700;
 
-  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.) */
+  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.).
+     Each step carries a paired line-height so non-heading elements (<p>, <span>)
+     using a scale token never inherit body's paragraph leading. Explicit
+     `leading-*` utilities still override per-element (e.g. `leading-none` on tiles). */
   --text-display: var(--ds-text-display);
+  --text-display--line-height: 1.05;
   --text-hero: var(--ds-text-hero);
+  --text-hero--line-height: 1.08;
   --text-h1: var(--ds-text-h1);
+  --text-h1--line-height: 1.15;
   --text-h2: var(--ds-text-h2);
+  --text-h2--line-height: 1.2;
   --text-h3: var(--ds-text-h3);
+  --text-h3--line-height: 1.25;
   --text-body: var(--ds-text-body);
+  --text-body--line-height: 1.5;
   --text-small: var(--ds-text-small);
+  --text-small--line-height: 1.45;
   --text-micro: var(--ds-text-micro);
+  --text-micro--line-height: 1.35;
   /* 11px dense-UI caption — official scale step + the app's hard minimum
      text size (see tokens.css). Use text-caption instead of text-[11px];
      never use arbitrary values below it. */
   --text-caption: var(--ds-text-caption);
+  --text-caption--line-height: 1.35;
+  /* Additive Dynamic Type for Tailwind's display sizes (2xl–5xl) used on KPI
+     figures: identical pixel sizes at 1x (24 / 30 / 36 / 48px), while at 2x
+     iOS text size they grow by +16px instead of doubling past text-h1 (47px). */
+  --text-2xl: calc(1rem + 8px);
+  --text-2xl--line-height: 1.2;
+  --text-3xl: calc(1rem + 14px);
+  --text-3xl--line-height: 1.15;
+  --text-4xl: var(--ds-text-hero);
+  --text-4xl--line-height: 1.08;
+  --text-5xl: var(--ds-text-display);
+  --text-5xl--line-height: 1.05;
 }
 
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
@@ -591,6 +612,15 @@
   }
 }
 
+/* Hanging punctuation on pull quotes and quoted copy (supported natively in
+   iOS Safari / WKWebView; harmlessly ignored where unsupported). */
+@layer base {
+  blockquote,
+  q {
+    hanging-punctuation: first allow-end last;
+  }
+}
+
 /* App-shell layout variables — single place to tune spacing math so
    pages don't hand-roll `pb-20` / `pt-6` values. Values assume the
    iPhone safe-area envs are set; desktop falls back to 0. */
@@ -714,8 +744,9 @@ body {
   color: hsl(var(--foreground));
   font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ds-text-body);
-  line-height: 1.6;
+  line-height: 1.5;
   font-kerning: normal;
+  font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* optimizeLegibility enables kerning pairs + common ligatures in body

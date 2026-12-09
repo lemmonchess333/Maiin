@@ -385,7 +385,7 @@ const MEMBERS_PLACEHOLDER = (
   >
     <div className="flex min-h-[44px] items-center">
       <LineBar
-        text="text-h3 font-bold tracking-tight leading-tight"
+        text="text-h3 font-semibold leading-tight"
         className="w-36"
       />
     </div>
