@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
   MEAL_ORDER,
   MEAL_LABELS,
@@ -9,9 +10,21 @@ import {
 } from "@/components/food/mealConstants";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 import { scaleQuickMeal } from "@/lib/quickMealEntry";
+import {
+  formatRecipeSummary,
+  MAX_RECIPE_SERVINGS,
+  scaleRecipePortion,
+} from "@/lib/recipeMath";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
 import type { DayBudget } from "@/lib/portionLeft";
+import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+
+type PortionMode = "servings" | "grams";
+const MAX_GRAMS = 10_000;
+const SERVING_PRESETS = ["0.5", "1", "1.5", "2"] as const;
+const GRAM_STEP = 50;
 
 export default function QuickMealPortionSheet({
   meal,
@@ -27,23 +40,121 @@ export default function QuickMealPortionSheet({
   /** The day the portion goes to, for the line under its figures. */
   day?: DayBudget | null;
 }) {
+  const recipe = meal.recipe;
+  const cookedGrams =
+    recipe?.cookedWeightGrams && recipe.cookedWeightGrams > 0
+      ? recipe.cookedWeightGrams
+      : null;
+
   const [selectedSlot, setSelectedSlot] = useState<MealKey>(slot ?? "lunch");
+  const [mode, setMode] = useState<PortionMode>("servings");
   const [amount, setAmount] = useState("1");
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
+
+  const handleModeChange = (next: PortionMode) => {
+    setMode(next);
+    if (next === "grams" && recipe && cookedGrams) {
+      setAmount(
+        String(Math.max(1, Math.round(cookedGrams / Math.max(1, recipe.servings))))
+      );
+    } else {
+      setAmount("1");
+    }
+  };
+
   const number = Number(amount.replace(",", "."));
-  const valid = /^\d+(?:[.,]\d+)?$/.test(amount) && number > 0 && number <= 20;
+  const numericFormat = /^\d+(?:[.,]\d+)?$/.test(amount);
+  const maxAmount =
+    recipe && mode === "grams"
+      ? MAX_GRAMS
+      : recipe
+        ? MAX_RECIPE_SERVINGS
+        : 20;
+  const valid = numericFormat && number > 0 && number <= maxAmount;
+
+  const recipeScaled =
+    recipe && valid
+      ? scaleRecipePortion(
+          recipe,
+          mode === "grams" && cookedGrams
+            ? { kind: "grams", grams: number }
+            : { kind: "servings", count: number }
+        )
+      : null;
+
   const save = async () => {
     if (!valid || pending.current) return;
     pending.current = true;
     setSaving(true);
     try {
-      if (await onLog(scaleQuickMeal(meal, number), selectedSlot)) onClose();
+      const nextMeal: QuickAddItem = recipeScaled
+        ? {
+            ...meal,
+            cal: recipeScaled.calories,
+            pro: recipeScaled.protein,
+            carb: recipeScaled.carbs,
+            fat: recipeScaled.fat,
+            portionSize: recipeScaled.servingSize,
+          }
+        : scaleQuickMeal(meal, number);
+      if (await onLog(nextMeal, selectedSlot)) onClose();
     } finally {
       pending.current = false;
       setSaving(false);
     }
   };
+
+  const inputLabel = recipe
+    ? mode === "grams"
+      ? "Portion weight (g)"
+      : "Servings"
+    : "Number of usual portions";
+
+  const errorCopy =
+    recipe && mode === "grams"
+      ? "Enter a weight greater than 0 and no more than 10,000 g."
+      : recipe
+        ? `Enter a portion greater than 0 and no more than ${MAX_RECIPE_SERVINGS}.`
+        : "Enter a portion greater than 0 and no more than 20.";
+
+  const stepGrams = (delta: number) => {
+    const base = valid ? number : 0;
+    const next = Math.min(MAX_GRAMS, Math.max(GRAM_STEP, Math.round(base + delta)));
+    haptic("select");
+    setAmount(String(next));
+  };
+
+  const scaledCal = recipeScaled
+    ? recipeScaled.calories
+    : valid
+      ? Math.round(meal.cal * number)
+      : 0;
+
+  // Subtle vertical tick on the live readout when the user scales the portion.
+  const [calTick, setCalTick] = useState<{
+    cal: number;
+    dir: "up" | "down" | null;
+    seq: number;
+  }>({ cal: scaledCal, dir: null, seq: 0 });
+  if (valid && scaledCal !== calTick.cal) {
+    setCalTick({
+      cal: scaledCal,
+      dir: scaledCal > calTick.cal ? "up" : "down",
+      seq: calTick.seq + 1,
+    });
+  }
+  const readoutTickClass =
+    calTick.dir === null
+      ? undefined
+      : calTick.dir === "up"
+        ? calTick.seq % 2 === 0
+          ? "ds-stepper-tick-up-a"
+          : "ds-stepper-tick-up-b"
+        : calTick.seq % 2 === 0
+          ? "ds-stepper-tick-down-a"
+          : "ds-stepper-tick-down-b";
+
   return (
     <BottomSheet
       open
@@ -55,12 +166,27 @@ export default function QuickMealPortionSheet({
       }}
     >
       <div className="px-4 pb-6 pt-3 space-y-3">
+        {recipe && cookedGrams && (
+          <SegmentedControl
+            ariaLabel="Portion unit"
+            value={mode}
+            onChange={handleModeChange}
+            disabled={saving}
+            options={[
+              { value: "servings", label: "Servings" },
+              { value: "grams", label: "Grams" },
+            ]}
+          />
+        )}
         <p className="text-sm text-muted-foreground">
-          Usual portion: {meal.portionSize}. This only changes the entry you log
-          now.
+          {recipe
+            ? mode === "grams" && cookedGrams
+              ? `Weighed from a ${cookedGrams} g cooked pot. This only changes the entry you log now.`
+              : `Recipe makes ${formatRecipeSummary(recipe)}. This only changes the entry you log now.`
+            : `Usual portion: ${meal.portionSize}. This only changes the entry you log now.`}
         </p>
         <label htmlFor="quick-portion" className="block text-sm">
-          Number of usual portions
+          {inputLabel}
         </label>
         <input
           id="quick-portion"
@@ -71,22 +197,100 @@ export default function QuickMealPortionSheet({
           onChange={(e) => setAmount(e.target.value)}
           aria-invalid={!valid}
         />
+        {/* One-tap portion multipliers (or ±50 g steps when weighing a pot). */}
+        {mode === "grams" && recipe && cookedGrams ? (
+          <div
+            role="group"
+            aria-label="Quick gram adjustments"
+            className="flex items-center gap-2"
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              className="flex-1"
+              disabled={saving || (valid && number <= GRAM_STEP)}
+              onClick={() => stepGrams(-GRAM_STEP)}
+            >
+              <span>
+                −<span className="font-mono tabular-nums">{GRAM_STEP}</span> g
+              </span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="flex-1"
+              disabled={saving || (valid && number >= MAX_GRAMS)}
+              onClick={() => stepGrams(GRAM_STEP)}
+            >
+              <span>
+                +<span className="font-mono tabular-nums">{GRAM_STEP}</span> g
+              </span>
+            </Button>
+          </div>
+        ) : (
+          <div
+            role="group"
+            aria-label="Quick portion multipliers"
+            className="grid grid-cols-4 gap-2"
+          >
+            {SERVING_PRESETS.map((preset) => {
+              const active = valid && number === Number(preset);
+              return (
+                <Button
+                  key={preset}
+                  variant="secondary"
+                  size="sm"
+                  aria-pressed={active}
+                  disabled={saving}
+                  className={cn(
+                    "font-mono tabular-nums",
+                    active &&
+                      "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected"
+                  )}
+                  onClick={() => {
+                    haptic("select");
+                    setAmount(preset);
+                  }}
+                >
+                  {preset}×
+                </Button>
+              );
+            })}
+          </div>
+        )}
         {valid ? (
-          <>
-            <p className="text-sm font-mono tabular-nums">
-              {Math.round(meal.cal * number)} {CALORIE_UNIT}
-            </p>
-            <PortionLeftLine
-              day={day}
-              portion={{
-                calories: meal.cal * number,
-                protein: meal.pro * number,
-              }}
-            />
-          </>
+          recipeScaled ? (
+            <>
+              <p className={cn("text-sm font-mono tabular-nums", readoutTickClass)}>
+                {recipeScaled.calories} {CALORIE_UNIT} · P{" "}
+                {recipeScaled.protein}g · C {recipeScaled.carbs}g · F{" "}
+                {recipeScaled.fat}g
+              </p>
+              <PortionLeftLine
+                day={day}
+                portion={{
+                  calories: recipeScaled.calories,
+                  protein: recipeScaled.protein,
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <p className={cn("text-sm font-mono tabular-nums", readoutTickClass)}>
+                {scaledCal} {CALORIE_UNIT}
+              </p>
+              <PortionLeftLine
+                day={day}
+                portion={{
+                  calories: meal.cal * number,
+                  protein: meal.pro * number,
+                }}
+              />
+            </>
+          )
         ) : (
           <p role="alert" className="text-sm text-destructive-strong">
-            Enter a portion greater than 0 and no more than 20.
+            {errorCopy}
           </p>
         )}
         <label htmlFor="quick-meal-slot" className="block text-sm">

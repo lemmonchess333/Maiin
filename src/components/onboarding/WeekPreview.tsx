@@ -39,7 +39,6 @@ export default function WeekPreview({
    *  session's minutes at it. */
   intervalPaceSPerKm?: number | null;
 }) {
-  const [selected, setSelected] = useState<number | null>(null);
   // `schedule` arrives in getDay() order (Sunday first). The week the
   // user is shown starts where every other week in the app starts
   // (`WEEK_STARTS_ON`) — Home's strip flipped to Monday and this preview
@@ -48,6 +47,29 @@ export default function WeekPreview({
   const orderedDays = [...schedule].sort(
     (a, b) => weekPosition(a.day) - weekPosition(b.day)
   );
+  const [selected, setSelected] = useState<number | null>(() => {
+    const hasDetails = workouts.length > 0 || runDays.length > 0;
+    if (!hasDetails) return null;
+    const firstActive = orderedDays.find((day) => {
+      if (day.type === "rest") return false;
+      if (
+        (day.type === "lift" || day.type === "both") &&
+        workouts[liftIndexForDayOfWeek(schedule, day.day)]
+      ) {
+        return true;
+      }
+      if (
+        (day.type === "run" || day.type === "both") &&
+        runDays.some(
+          (r) => r.date && parseLocalDate(r.date).getDay() === day.day
+        )
+      ) {
+        return true;
+      }
+      return false;
+    });
+    return firstActive?.day ?? null;
+  });
   const detail = schedule.find((day) => day.day === selected);
   const lifts = schedule.filter(
     (day) => day.type === "lift" || day.type === "both"
@@ -85,7 +107,7 @@ export default function WeekPreview({
       : null;
   return (
     <section
-      className="rounded-2xl bg-card card-shadow p-4 space-y-3"
+      className="rounded-2xl bg-card surface-flat p-4 space-y-3"
       aria-label={draft ? "Draft week" : "Your week shape"}
     >
       <div>
@@ -97,11 +119,19 @@ export default function WeekPreview({
             "Free running"
           ) : (
             <>
-              <span className="font-mono tabular-nums">{lifts}</span> lifts
+              {/* A week of runs alone says its runs, not "0 lifts" (the
+                  plan reveal shows this card to a runner, DS12). */}
+              {(lifts > 0 || runs === 0) && (
+                <>
+                  <span className="font-mono tabular-nums">{lifts}</span>{" "}
+                  {lifts === 1 ? "lift" : "lifts"}
+                </>
+              )}
               {runs > 0 && (
                 <>
-                  {" "}
-                  · <span className="font-mono tabular-nums">{runs}</span> runs
+                  {lifts > 0 && " · "}
+                  <span className="font-mono tabular-nums">{runs}</span>{" "}
+                  {runs === 1 ? "run" : "runs"}
                 </>
               )}
               {freeRunning && " · free running"}
@@ -112,29 +142,46 @@ export default function WeekPreview({
           <p className="text-sm text-muted-foreground">{liftNames}</p>
         )}
       </div>
-      <div className="flex gap-0.5 -mx-2 overflow-x-auto">
+      {/* The seven days share the card's width at every width and text
+          size, as Home's week strip does: they give way rather than scroll
+          a day out of sight. A day too narrow for its three letters shows
+          the first, and its place in the week tells the S's and T's apart.
+          The icons are px, so larger text does not widen them. */}
+      <div className="grid grid-cols-7 gap-[2px] -mx-2">
         {orderedDays.map(({ day, type }) => (
           <Button
             key={day}
             variant="ghost"
             aria-pressed={selected === day}
             aria-label={`${DAY_LABELS[day]}: ${openWeek ? "open day" : type === "both" ? "lift and run" : type}`}
-            onClick={() => setSelected(selected === day ? null : day)}
+            onClick={() =>
+              setSelected((prev) =>
+                prev === day && workouts.length === 0 && runDays.length === 0
+                  ? null
+                  : day
+              )
+            }
             className={cn(
-              "min-w-11 min-h-16 flex-1 px-0 flex-col gap-1 text-caption",
+              "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-micro",
               selected === day && "bg-muted ring-1 ring-primary"
             )}
           >
-            <span>{DAY_LABELS[day]}</span>
-            <span className="flex h-5 items-center gap-0.5" aria-hidden="true">
+            <span className="@max-[2.75em]:hidden">{DAY_LABELS[day]}</span>
+            <span className="hidden @max-[2.75em]:inline">
+              {DAY_LABELS[day].charAt(0)}
+            </span>
+            <span
+              className="flex min-h-[20px] flex-wrap items-center justify-center gap-[2px]"
+              aria-hidden="true"
+            >
               {(type === "lift" || type === "both") && (
-                <Dumbbell className="size-4 text-lifting-strong" />
+                <Dumbbell className="size-[16px] text-lifting-strong" />
               )}
               {(type === "run" || type === "both") && (
-                <Footprints className="size-4 text-running-strong" />
+                <Footprints className="size-[16px] text-running-strong" />
               )}
               {type === "rest" && (
-                <Minus className="size-4 text-muted-foreground" />
+                <Minus className="size-[16px] text-muted-foreground" />
               )}
             </span>
           </Button>
@@ -170,10 +217,12 @@ export default function WeekPreview({
                     size="sm"
                     className="@max-[16em]:hidden"
                   />
-                  <span className="min-w-0 flex-1">{exercise.name}</span>
-                  <span className="shrink-0 text-muted-foreground">
-                    <InlineNumerals>{`${exercise.sets} × ${formatRepTarget(exercise)}${exercise.repUnit === "seconds" ? "" : " reps"}`}</InlineNumerals>
-                  </span>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span className="min-w-0 max-w-full">{exercise.name}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      <InlineNumerals>{`${exercise.sets} × ${formatRepTarget(exercise)}${exercise.repUnit === "seconds" ? "" : " reps"}`}</InlineNumerals>
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>

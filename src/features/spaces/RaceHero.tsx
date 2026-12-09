@@ -44,33 +44,17 @@ export default function RaceHero() {
   return (
     <Link
       to={`/space/${race.def.id}`}
-      className="relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]"
-      style={
-        photo
-          ? undefined
-          : {
-              background: `linear-gradient(150deg, ${THEME.running}33 0%, ${THEME.running}10 55%, ${THEME.running}1A 100%)`,
-            }
-      }
+      className={`relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]${photo ? "" : " bg-running/10"}`}
       data-testid="race-hero"
     >
       {photo ? (
-        <>
-          <img
-            src={photo}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 size-full object-cover"
-            decoding="async"
-          />
-          <div
-            aria-hidden
-            className="absolute inset-0"
-            style={{
-              background: `linear-gradient(150deg, ${THEME.running}40 0%, ${THEME.running}14 55%, transparent 100%)`,
-            }}
-          />
-        </>
+        <img
+          src={photo}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 size-full object-cover"
+          decoding="async"
+        />
       ) : (
         <Flag
           size={160}

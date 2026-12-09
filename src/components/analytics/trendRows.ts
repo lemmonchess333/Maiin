@@ -8,7 +8,12 @@ import type { AnalyticsPage } from "@/components/analytics/AnalyticsGoDeeper";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { finishTimeLabel } from "@/lib/runLabels";
-import { formatWeightInUnit } from "@/lib/weightUnits";
+import {
+  formatBodyWeightDelta,
+  formatStonePounds,
+  formatWeightInUnit,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 import { THEME } from "@/lib/theme";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
@@ -49,7 +54,7 @@ export function weightRow({
   points: readonly WeightTrendPoint[];
   /** The range's first day, "YYYY-MM-DD". */
   sinceKey: string;
-  unit: "kg" | "lbs";
+  unit: BodyWeightUnit;
   /** #984: no weight figure anywhere, only which way it is going. */
   hideNumber: boolean;
 }): TrendRow | null {
@@ -72,6 +77,10 @@ export function weightRow({
     if (Math.abs(change) < STEADY_KG) detail = `Steady since ${since}`;
     else if (hideNumber)
       detail = `Trending ${change < 0 ? "down" : "up"} since ${since}`;
+    else if (unit === "st")
+      detail = `${change < 0 ? "Down" : "Up"} ${keepTogether(
+        formatBodyWeightDelta(change, "st", 1)
+      )} since ${since}`;
     else
       detail = `${change < 0 ? "Down" : "Up"} ${keepTogether(
         `${formatWeightInUnit(Math.abs(change), unit)} ${unit}`
@@ -82,8 +91,12 @@ export function weightRow({
     key: "weight",
     label: "Body weight",
     detail,
-    value: hideNumber ? "" : formatWeightInUnit(last.trend, unit),
-    unit: hideNumber ? undefined : unit,
+    value: hideNumber
+      ? ""
+      : unit === "st"
+        ? formatStonePounds(last.trend)
+        : formatWeightInUnit(last.trend, unit),
+    unit: hideNumber || unit === "st" ? undefined : unit,
     series: base ? inRange.map((p) => p.trend) : undefined,
     color: "hsl(var(--muted-foreground))",
     page: "body",
@@ -99,6 +112,7 @@ export function nutritionRows({
   showSeries,
   targetCalories,
   targetProtein,
+  proteinColor = THEME.macros.protein,
 }: {
   daysLogged: number;
   avgCalories: number;
@@ -109,6 +123,9 @@ export function nutritionRows({
   showSeries: boolean;
   targetCalories: number;
   targetProtein: number;
+  /** Protein's colour in the theme on screen (`useMacroPalette`): the
+   *  same colour Progress › Food draws it in (DS10 call 3). */
+  proteinColor?: string;
 }): TrendRow[] {
   if (daysLogged === 0) return [];
   const rows: TrendRow[] = [
@@ -141,7 +158,8 @@ export function nutritionRows({
       value: String(Math.round(avgProtein)),
       unit: "g",
       series: showSeries ? proteinSeries : undefined,
-      color: THEME.semantic.nutrition,
+      // Protein is protein's colour, as on its Food page (DS10 call 3).
+      color: proteinColor,
       page: "food",
     });
   }

@@ -71,9 +71,10 @@ export const SCHEDULE_TYPE_META: Record<
 /**
  * The order the week's days are filled in: Mon, Wed, Fri, Tue, Thu, Sat,
  * Sun. Both days take the highest-priority slots (most-used training days)
- * so the user's hardest sessions land early in the week.
+ * so the user's hardest sessions land early in the week. A sport added
+ * after setup breaks its ties in the same order (`layoutWithSport`).
  */
-const SLOT_ORDER = [1, 3, 5, 2, 4, 6, 0];
+export const SLOT_ORDER: readonly number[] = [1, 3, 5, 2, 4, 6, 0];
 
 /**
  * Generate a sensible weekly schedule given lift + run day counts.
@@ -194,7 +195,7 @@ export function generateSchedule(
  *  Mon/Wed/Fri). Lift days follow, then run days. */
 function assembleSlots(
   counts: { bothCount: number; liftOnlyCount: number; runOnlyCount: number },
-  slotOrder: number[]
+  slotOrder: readonly number[]
 ): ScheduleDay[] {
   const schedule: ScheduleDay[] = Array.from({ length: 7 }, (_, i) => ({
     day: i,
@@ -209,6 +210,69 @@ function assembleSlots(
     schedule[slotOrder[i]].type = types[i];
   }
   return schedule;
+}
+
+/**
+ * The fewest days a week of `liftDays` lifts and `runDays` runs fits on:
+ * a day holds a lift, a run, or one of each, so the larger count.
+ */
+export function fewestDaysFor(liftDays: number, runDays: number): number {
+  return Math.max(liftDays, runDays);
+}
+
+/**
+ * The week laid on the days a person said usually suit them (Eng1 call 2,
+ * 28 November 2026: setup asks the usual days on one screen, "Lay it out
+ * for me" the default). Their days take the sessions in the same priority
+ * as the default week (`SLOT_ORDER`: Mon, Wed, Fri, Tue, Thu, Sat, Sun)
+ * and the same rules (`generateSchedule`): lifts and runs alternate, a day
+ * holds one session while there are days enough, and the rest pair a lift
+ * with a run. A day they did not pick is a rest day. Null when the days
+ * cannot hold the week (fewer than `fewestDaysFor`).
+ */
+export function weekScheduleOnDays(
+  liftDays: number,
+  runDays: number,
+  days: readonly number[]
+): ScheduleDay[] | null {
+  const chosen = new Set(
+    days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+  );
+  if (chosen.size < fewestDaysFor(liftDays, runDays)) return null;
+  const order = SLOT_ORDER.filter((d) => chosen.has(d));
+  const total = liftDays + runDays;
+  if (total <= order.length) {
+    const schedule: ScheduleDay[] = Array.from({ length: 7 }, (_, i) => ({
+      day: i,
+      type: "rest" as DayType,
+    }));
+    const pattern: DayType[] = [];
+    let l = liftDays;
+    let r = runDays;
+    while (l > 0 || r > 0) {
+      if (l > 0) {
+        pattern.push("lift");
+        l--;
+      }
+      if (r > 0) {
+        pattern.push("run");
+        r--;
+      }
+    }
+    pattern.forEach((type, i) => {
+      schedule[order[i]].type = type;
+    });
+    return schedule;
+  }
+  const bothCount = total - order.length;
+  return assembleSlots(
+    {
+      bothCount,
+      liftOnlyCount: liftDays - bothCount,
+      runOnlyCount: runDays - bothCount,
+    },
+    order
+  );
 }
 
 /**

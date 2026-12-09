@@ -1,0 +1,98 @@
+/**
+ * A runner's session and long-run time limits against what the plan books,
+ * timed at the runner's own paces: does a session fit the time they said
+ * they have? Does a time trial survive the limit?
+ */
+import { it } from "vitest";
+import { generateRacePlanV2, generateRollingPlan } from "@/features/program/runScheduler";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { manualRunFitness, planningEasyPaceSPerKm, trainingBands, vdotFromRace, prescriptivePaceTableFromFitness } from "@/lib/runPaces";
+import { plannedIntervalPaceSPerKm } from "@/lib/intervalRest";
+import { runMinutesLine } from "@/lib/runDose";
+import { computePlanMetadata } from "@/lib/runPlanMetadata";
+import { defaultWeekSchedule } from "@/lib/scheduleUtils";
+import type { RunningBaseline } from "@/features/program/runningBaseline";
+
+const mid = (b: [number, number]) => (b[0] + b[1]) / 2;
+function raceTime(vdot: number, d: number) {
+  let lo = d / 10, hi = d;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (vdotFromRace(d, m) > vdot) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+/** The minutes the session takes when run at the runner's true paces. */
+function realMinutes(templateId: string, vdot: number, table: ReturnType<typeof prescriptivePaceTableFromFitness>): number {
+  const t = RUN_TEMPLATES.find((x) => x.id === templateId)!;
+  const bands = trainingBands(vdot);
+  const runDay = { id: "rd", dayIndex: 1, date: "2026-11-30", templateId, type: t.type, completed: false, status: "planned" } as never;
+  const { prefill } = computePlanMetadata({ displayUnit: "km", profileRunMode: "race_prep" as never, todayDayIndex: 1, todayDate: "2026-11-30", runPlan: { mode: "race_prep", currentWeek: 3, totalWeeks: 16 } as never, runDays: [runDay], urlTemplateId: templateId, urlType: null, urlScheduledRunId: "rd", paceTable: table, raceTarget: null });
+  let sec = 0;
+  for (const s of prefill.segments ?? []) {
+    if (s.target.kind === "duration") { sec += s.target.seconds; continue; }
+    let pace = s.paceTarget ?? 0;
+    if (!pace) pace = s.type === "hard" ? (t.config.timeTrial ? raceTime(vdot, s.target.meters) / (s.target.meters / 1000) : mid(bands.interval)) : s.type === "moderate" ? mid(bands.threshold) : mid(bands.easy);
+    sec += (s.target.meters / 1000) * pace;
+  }
+  if (!prefill.segments?.length) {
+    if (t.config.targetDistanceKm) sec = t.config.targetDistanceKm * mid(bands.easy);
+    else sec = (t.config.targetDurationMinutes ?? t.estimatedDuration) * 60;
+  }
+  return sec / 60;
+}
+
+it("time limits at the runner's own pace", () => {
+  const out: string[] = [];
+  const summary: Record<string, { plans: number; over: number; overRuns: number; runs: number; noTrial: number; trials: number }> = {};
+  const DAYS = [3, 4, 5];
+  for (const vdot of [26, 30, 34, 40, 46])
+    for (const confirmed of [true, false])
+      for (const limit of [null, 30, 45, 60] as const)
+        for (const longLimit of [null] as const)
+          for (const dist of ["5k", "10k", "half", "marathon", "rolling:build_10k", "rolling:faster_5k"] as const)
+            for (const days of DAYS) {
+              const fitness = confirmed ? manualRunFitness({ benchmark: { distanceM: 5000, timeS: Math.round(raceTime(vdot, 5000)) }, vdot }, new Date()) : null;
+              const easy = planningEasyPaceSPerKm(fitness);
+              const ivPace = plannedIntervalPaceSPerKm(fitness);
+              const table = prescriptivePaceTableFromFitness(fitness);
+              const sched = defaultWeekSchedule(0, days);
+              const bandsEasy = mid(trainingBands(vdot).easy);
+              const baseline: RunningBaseline = { version: 1, experience: vdot >= 40 ? "regular" : "building", weeklyMinutes: vdot >= 40 ? 200 : 90, longestRunMinutes: vdot >= 40 ? 70 : 40, confirmedAt: "2026-11-30", source: "self_reported" };
+              const limits = limit === null ? null : { sessionMinutes: limit, longRunMinutes: longLimit };
+              let weeks: { templateId: string; type: string; timeLimit?: unknown }[][];
+              if (dist.startsWith("rolling:")) {
+                weeks = generateRollingPlan({ goal: dist.slice(8) as never, weekSchedule: sched, weeklyRunDays: days, currentDate: "2026-11-30", weekStart: "2026-11-30", planWeek: 0, recentLayoff: "none", easyPaceSPerKm: easy, runningBaseline: baseline, runTimeLimits: limits, newRunnerUntil: null, recentRuns: [{ date: "2026-11-25", distance: 6000, duration: 6 * bandsEasy, avgPace: bandsEasy, activityType: "easy" } as never], weeks: 20 }) as never;
+              } else {
+                const plan = generateRacePlanV2({ weekSchedule: sched, raceGoal: { distance: dist as never, targetDate: "2027-03-21" }, weeklyRunDays: days, currentDate: "2026-11-30", weekStart: "2026-11-30", recentLayoff: "none", easyPaceSPerKm: easy, runningBaseline: baseline, runTimeLimits: limits, newRunnerUntil: null, recentRuns: [{ date: "2026-11-25", distance: 6000, duration: 6 * bandsEasy, avgPace: bandsEasy, activityType: "easy" } as never] });
+                weeks = plan.weeks as never;
+              }
+              const key = `limit ${limit}/${String(longLimit)} conf=${confirmed}`;
+              const s = (summary[key] ??= { plans: 0, over: 0, overRuns: 0, runs: 0, noTrial: 0, trials: 0 });
+              s.plans++;
+              let planOver = false;
+              let trials = 0;
+              for (const [wi, week] of weeks.entries())
+                for (const run of week) {
+                  if (run.type === "race") continue;
+                  const t = RUN_TEMPLATES.find((x) => x.id === run.templateId)!;
+                  if (t.config.timeTrial) trials++;
+                  const lim = t.type === "long" ? longLimit : limit;
+                  if (lim === null) continue;
+                  s.runs++;
+                  const real = realMinutes(run.templateId, vdot, table);
+                  const card = runMinutesLine(t, easy, ivPace);
+                  const cardMin = Number((card ?? "").replace(/[^0-9]/g, "")) || 0;
+                  if (cardMin > lim) { (s as Record<string, number>).cardOver = ((s as Record<string, number>).cardOver ?? 0) + 1; if (out.length < 600) out.push(`CARD OVER: VDOT ${vdot} conf=${confirmed} ${dist} ${days}d limit ${limit}: ${run.templateId} card "${String(card)}"`); }
+                  if (t.type !== "tempo" && t.type !== "intervals") continue;
+                  if (real > lim + 5) {
+                    s.overRuns++;
+                    planOver = true;
+                    if (out.length < 600 && days === 4) out.push(`VDOT ${vdot} conf=${confirmed} ${dist} ${days}d limit ${limit}/${String(longLimit)} wk${wi}: ${run.templateId} takes ${real.toFixed(0)} min at their pace; card says "${String(card)}"${run.timeLimit ? " (fitted)" : ""}`);
+                  }
+                }
+              if (planOver) s.over++;
+              s.trials += trials;
+              if (!confirmed && trials === 0) { s.noTrial++; out.push(`NO TRIAL: VDOT ${vdot} ${dist} ${days}d limit ${limit}`); }
+            }
+  console.log(out.join("\n"));
+  console.log(Object.entries(summary).map(([k, v]) => `${k}: plans ${v.plans}, with a run over the limit ${v.over}, quality runs over ${v.overRuns}/${v.runs}, card over ${(v as Record<string, number>).cardOver ?? 0}, plans with no trial ${v.noTrial}, trials ${v.trials}`).join("\n"));
+}, 600000);

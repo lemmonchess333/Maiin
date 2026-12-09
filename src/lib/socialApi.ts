@@ -43,19 +43,23 @@ export async function followUser(currentUid: string, targetUid: string) {
   const authedUid = getAuthUid();
   if (currentUid !== authedUid) throw new Error("Identity mismatch");
   const now = Timestamp.now();
-  await setDocGuarded(doc(db, "following", currentUid, "users", targetUid), {
+  const batch = writeBatch(db);
+  batch.set(doc(db, "following", currentUid, "users", targetUid), {
     followedAt: now,
   });
-  await setDocGuarded(doc(db, "followers", targetUid, "users", currentUid), {
+  batch.set(doc(db, "followers", targetUid, "users", currentUid), {
     followedAt: now,
   });
+  await batch.commit();
 }
 
 export async function unfollowUser(currentUid: string, targetUid: string) {
   const authedUid = getAuthUid();
   if (currentUid !== authedUid) throw new Error("Identity mismatch");
-  await deleteDocGuarded(doc(db, "following", currentUid, "users", targetUid));
-  await deleteDocGuarded(doc(db, "followers", targetUid, "users", currentUid));
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "following", currentUid, "users", targetUid));
+  batch.delete(doc(db, "followers", targetUid, "users", currentUid));
+  await batch.commit();
 }
 
 // ============================================
@@ -477,7 +481,9 @@ export async function giveHighFive(
 export async function getKudosList(
   activityId: string
 ): Promise<{ userId: string; userName: string; photoURL?: string }[]> {
-  const snap = await getDocs(collection(db, "kudos", activityId, "users"));
+  const snap = await getDocs(
+    query(collection(db, "kudos", activityId, "users"), limit(30))
+  );
   const userIds = snap.docs.map((d) => d.id);
   if (userIds.length === 0) return [];
   // Source from `users/{uid}/public/profile` (cross-user readable) —
@@ -840,36 +846,43 @@ export async function getSuggestedPeople(
   // same space is a far stronger follow candidate than a stranger who
   // posted recently, and the label gives the row a REASON a user can
   // feel ("Also in Runners"). Bounded: at most 4 spaces × 12 members,
-  // read only when the suggestion UI is actually open.
-  for (const spaceId of joinedSpaceIds.slice(0, 4)) {
-    if (candidates.size >= limitCount) break;
-    try {
-      const members = await getDocs(
-        query(collection(db, "spaces", spaceId, "members"), limit(12))
-      );
-      for (const d of members.docs) {
-        const memberUid = d.id;
-        if (excludeIds.has(memberUid)) continue;
-        if (candidates.has(memberUid)) continue;
-        const data = d.data() as {
-          displayName?: string;
-          photoURL?: string;
-        };
-        candidates.set(memberUid, {
-          uid: memberUid,
-          // Denormalised member identity pre-fills; the public-profile
-          // enrichment below still overrides with the fresh value.
-          displayName: data.displayName || "Athlete",
-          ...(data.photoURL ? { photoURL: data.photoURL } : {}),
-          reason: "shared_space",
-          sharedSpaceId: spaceId,
+  // fetched in parallel only when the suggestion UI is actually open.
+  const spaceIds = joinedSpaceIds.slice(0, 4);
+  const spaceSnapshots = await Promise.all(
+    spaceIds.map(async (spaceId) => {
+      try {
+        const snap = await getDocs(
+          query(collection(db, "spaces", spaceId, "members"), limit(12))
+        );
+        return { spaceId, docs: snap.docs };
+      } catch (e) {
+        captureError(e instanceof Error ? e : new Error(String(e)), "error", {
+          fn: "getSuggestedPeople.sharedSpaces",
         });
-        if (candidates.size >= limitCount) break;
+        return { spaceId, docs: [] };
       }
-    } catch (e) {
-      captureError(e instanceof Error ? e : new Error(String(e)), "error", {
-        fn: "getSuggestedPeople.sharedSpaces",
+    })
+  );
+  for (const { spaceId, docs } of spaceSnapshots) {
+    if (candidates.size >= limitCount) break;
+    for (const d of docs) {
+      const memberUid = d.id;
+      if (excludeIds.has(memberUid)) continue;
+      if (candidates.has(memberUid)) continue;
+      const data = d.data() as {
+        displayName?: string;
+        photoURL?: string;
+      };
+      candidates.set(memberUid, {
+        uid: memberUid,
+        // Denormalised member identity pre-fills; the public-profile
+        // enrichment below still overrides with the fresh value.
+        displayName: data.displayName || "Athlete",
+        ...(data.photoURL ? { photoURL: data.photoURL } : {}),
+        reason: "shared_space",
+        sharedSpaceId: spaceId,
       });
+      if (candidates.size >= limitCount) break;
     }
   }
 
@@ -1060,6 +1073,7 @@ export const REPORT_TARGET_TYPES = [
   "user",
   "space_post",
   "space_post_comment",
+  "segment",
 ] as const;
 
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];

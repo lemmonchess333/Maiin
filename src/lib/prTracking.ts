@@ -266,6 +266,54 @@ export function checkSetPR(
   return null;
 }
 
+export interface LiveSetPRPreview {
+  previousBest: ExercisePR;
+  bucket: RepBucket;
+}
+
+/**
+ * Live threshold preview while the lifter dials weight or reps before
+ * logging the set. Reuses `checkSetPR` verbatim so the preview only
+ * lights up when completing this exact set will earn a real all-time
+ * "best" moment (never warm-ups, timed holds, bucket-firsts, or
+ * exercises below the 3-session floor).
+ */
+export function liveSetPRPreview(params: {
+  exerciseName: string;
+  setType?: string;
+  repUnit?: "reps" | "seconds";
+  weight: number;
+  reps: number;
+  completed?: boolean;
+  prMap: PRMap;
+  sessionCounts: Record<string, number>;
+  minSessions?: number;
+}): LiveSetPRPreview | null {
+  const {
+    exerciseName,
+    setType,
+    repUnit,
+    weight,
+    reps,
+    completed = false,
+    prMap,
+    sessionCounts,
+    minSessions = 3,
+  } = params;
+  if (completed || !exerciseName) return null;
+  if (!isSetEligibleForStrengthPr(setType ?? "working", repUnit)) return null;
+  const pr = checkSetPR(
+    exerciseName,
+    weight,
+    reps,
+    prMap,
+    sessionCounts,
+    minSessions
+  );
+  if (!pr || pr.kind !== "best" || !pr.previousBest) return null;
+  return { previousBest: pr.previousBest, bucket: pr.bucket };
+}
+
 /** The sentence under a new best, its loads in the lifter's unit. */
 export function setPRDescription(
   result: SetPR,

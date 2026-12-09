@@ -98,6 +98,20 @@ describe("screenPhoto's rate limit", () => {
     });
     expect(visionReached).toBe(1);
   });
+
+  it("refuses screening while the caller's account is being deleted", async () => {
+    install(
+      memoryFirestore({
+        "accountDeletionRequests/u1": {
+          status: "running",
+        },
+      })
+    );
+    await expect(screenPhoto.run(photo, context)).rejects.toMatchObject({
+      code: "failed-precondition",
+    });
+    expect(visionReached).toBe(0);
+  });
 });
 
 describe("screenPhoto's day", () => {

@@ -19,6 +19,7 @@ import {
   pendingReads,
   releaseAllReads,
 } from "@/test/firestoreHarness";
+import { weekRolledOnSinceKept } from "../workoutCompletion";
 
 vi.mock("firebase/firestore");
 const { auth } = vi.hoisted(() => ({
@@ -121,6 +122,49 @@ describe("durable workout completion replay", () => {
       });
     }
   );
+
+  /* C9 (engine audit, 30 November 2026): a week rolled untrained keeps
+     its number, block and days, so a Sunday lift replayed on Monday marked
+     the new week's lift done with it and stepped its weights there. */
+  it("lands nothing on a later calendar week that kept the same number", async () => {
+    const receipt = queueWorkoutCompletion(
+      db,
+      "user-a",
+      "programme-one",
+      workout(),
+      { ...context, liftWeekKey: "2026-08-31" }
+    );
+    const nextWeek = {
+      weekNumber: 2,
+      liftWeekKey: "2026-09-07",
+      workouts: [day],
+    };
+    seedFirestore({ "users/user-a/programState/current": nextWeek });
+    await reconnect();
+    await expect(receipt).resolves.toBe("synced");
+    expect(readDoc("users/user-a/programState/current")).toEqual(nextWeek);
+    expect(readDoc("users/user-a/workouts/programme-one")).toMatchObject({
+      date: "2026-09-06",
+    });
+  });
+
+  it("lands on the calendar week it was saved for", async () => {
+    queueWorkoutCompletion(db, "user-a", "programme-one", workout(), {
+      ...context,
+      liftWeekKey: "2026-08-31",
+    });
+    seedFirestore({
+      "users/user-a/programState/current": {
+        weekNumber: 2,
+        liftWeekKey: "2026-08-31",
+        workouts: [day],
+      },
+    });
+    await reconnect();
+    expect(readDoc("users/user-a/programState/current")).toMatchObject({
+      workouts: [expect.objectContaining({ completed: true })],
+    });
+  });
 
   it("retires the original recovery draft after background sync across programme weeks", async () => {
     const key = "tropos_workout_draft:v2:user-a:old-week";
@@ -231,5 +275,32 @@ describe("durable workout completion replay", () => {
     expect(getQueueLength("user-a")).toBe(1);
     expect(getQueueLength("user-b")).toBe(0);
     expect(await flushQueue(db, "user-b")).toBe(0);
+  });
+});
+
+/* Audit H14: a session kept on the phone when the week rolled on untrained
+   lands on the plan's week as it now is (`WorkoutSession`). Only that: a
+   plan rebuilt under it keeps the kept place, which then lands nowhere. */
+describe("a kept session whose week rolled on untrained", () => {
+  const kept = { ...context, liftWeekKey: "2026-08-31" };
+  it("is the same day, block and week number a calendar week on", () => {
+    expect(
+      weekRolledOnSinceKept(kept, { ...kept, liftWeekKey: "2026-09-07" })
+    ).toBe(true);
+  });
+  it.each([
+    ["the same calendar week", { liftWeekKey: "2026-08-31" }],
+    ["an earlier calendar week", { liftWeekKey: "2026-08-24" }],
+    ["a week trained since", { liftWeekKey: "2026-09-07", weekNumber: 3 }],
+    ["another block", { liftWeekKey: "2026-09-07", trainingBlockId: "b2" }],
+    ["another day", { liftWeekKey: "2026-09-07", dayIdentity: "rebuilt" }],
+    ["a plan with no calendar week", { liftWeekKey: undefined }],
+  ])("is not %s", (_label, change) => {
+    expect(weekRolledOnSinceKept(kept, { ...kept, ...change })).toBe(false);
+  });
+  it("is not a draft kept before its week was", () => {
+    expect(
+      weekRolledOnSinceKept(context, { ...context, liftWeekKey: "2026-09-07" })
+    ).toBe(false);
   });
 });

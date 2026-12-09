@@ -289,6 +289,37 @@ describe("orderForAdjacency", () => {
     expect(orderForAdjacency(w, undefined)).toBe(w);
   });
 
+  /* Eng1 call 9: a new plan's order is chosen once its days are sized,
+     among the rotations of the builders' week, so the week's sequence
+     stays and only the session that opens it moves. */
+  it("weighs only rotations when asked, keeping the week's sequence", () => {
+    // Four days Mon to Thu: hinge, hinge, push, pull. One rotation splits
+    // the hinges (hinge, push, pull, hinge), and the search must land on a
+    // rotation, never a shuffle such as hinge, push, hinge, pull.
+    const four = [
+      { day: 1, type: "lift" },
+      { day: 2, type: "lift" },
+      { day: 3, type: "lift" },
+      { day: 4, type: "lift" },
+    ];
+    const w: WorkoutDay[] = [
+      day(ex("hip_dominant")),
+      day(ex("hip_dominant")),
+      day(ex("horizontal_push")),
+      day(ex("vertical_pull")),
+    ];
+    const out = orderForAdjacency(w, four, false, { rotationsOnly: true });
+    const at = out.map((d) => w.indexOf(d));
+    const start = at[0];
+    expect(at).toEqual([0, 1, 2, 3].map((i) => (i + start) % 4));
+    // A free search may shuffle the week to do better.
+    const free = orderForAdjacency(w, four).map((d) => w.indexOf(d));
+    const isRotation = [0, 1, 2, 3].some((r) =>
+      free.every((v, i) => v === (i + r) % 4)
+    );
+    expect(isRotation).toBe(false);
+  });
+
   it("separates the posterior-heavy days when the week IS consecutive", () => {
     const out = orderForAdjacency(week(), consecutive);
     const posterior = out.map((d) =>

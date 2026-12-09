@@ -13,14 +13,14 @@
  * more; Analytics' days logged and its averages any day with a meal.
  *
  * Today: a day that has reached 800 kcal is a food day, today too, since
- * logging only adds to it, so Home's week can read 7 of 7 on the Sunday
- * evening of a week logged every day. A day below it is not one, and
+ * logging only adds to it, so a week logged every day reads 7 of 7 on
+ * its Sunday evening. A day below it is not one, and
  * today below it is not yet anything: it is not over, so nothing judges
  * it short. What judges a day against its target (`foodDays.ts`) reads
  * finished days only, for the same reason.
  *
- * Readers: Home's week (`weekSummary.ts`), the weekly review
- * (`weeklyReviewViewModel.ts`), Analytics' Food page (`foodDays.ts`),
+ * Readers: the weekly review's average (`weeklyReviewViewModel.ts`),
+ * Analytics' Food page (`foodDays.ts`),
  * days logged and the averages (`historyFigures.ts`), the lifetime days
  * (`lifetimeMealDays.ts`), the calorie balance chart, the Meal Prep
  * Master badge's days (`useStreaks`) and the adaptive estimator's
@@ -32,6 +32,16 @@
  * Not a food day, on purpose: the streak's active day, which any logged
  * meal keeps (logging something is what a streak asks), and the first
  * meal a new account is asked for.
+ *
+ * A day with food logged (`hasFoodLogged`, owner, 29 November 2026) is
+ * the other rule here: any food at all. It is what the counts the person
+ * reads as "days with food logged" count: Home's week (`weekSummary.ts`),
+ * the weekly review's count (`weeklyReviewViewModel.ts`) and the review
+ * email's ("You logged food on 4 of 7 days", functions/lib/
+ * weeklyReviewEmail.js). Home said "Food logged 0 of 7 days" on a week
+ * with 468 kcal logged on the Wednesday. A day is still judged against
+ * its target, averaged and scored as a food day: the review's average,
+ * Analytics' Food page and days logged, the score.
  */
 
 /** The calories a day's logged food has to reach to be a food day. */
@@ -43,5 +53,13 @@ export function isFoodDay(calories: number | null | undefined): boolean {
     typeof calories === "number" &&
     Number.isFinite(calories) &&
     calories >= FOOD_DAY_KCAL
+  );
+}
+
+/** Whether a day has any food logged on it: a day with food logged, as
+ *  the "days with food logged" counts read it. */
+export function hasFoodLogged(calories: number | null | undefined): boolean {
+  return (
+    typeof calories === "number" && Number.isFinite(calories) && calories > 0
   );
 }

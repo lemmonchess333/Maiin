@@ -23,6 +23,12 @@ this repo's checks read from the change's own branch, measured on
 | `.husky/` hooks and `.claude/settings.json` hooks                                                                                                                                              | the committer's machine     | the branch                                              | change what runs before a commit                                                             |
 | `dependabot-auto-merge.yml`                                                                                                                                                                    | `pull_request_target`       | the BASE                                                | nothing: it checks out no code and runs none, which `workflowSupplyChainGuard.test.ts` holds |
 
+The table is as measured on 21 November 2026. #3815 (8 December) has since
+deleted `copyMechanics`, `requiredCheckComposition`, `claudeMdFreshness`,
+`captureSeedChain`, `autoUpdateNeedsPat`, `mirrorCrossTestGate` and the
+`*Treatment` tests, and moved the localStorage door and the skipped-test ban
+into `eslint.config.js`.
+
 The required status checks are bound to the `pull_request` event
 (`autoUpdateNeedsPat.test.ts`), and the ruleset that requires them is not
 in the repository, so a pull request cannot remove a required check from

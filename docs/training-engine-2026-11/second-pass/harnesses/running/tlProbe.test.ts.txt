@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { generateRacePlanV2 } from "@/features/program/runScheduler";
+import { manualRunFitness, planningEasyPaceSPerKm, trainingBands, vdotFromRace } from "@/lib/runPaces";
+import { defaultWeekSchedule } from "@/lib/scheduleUtils";
+function raceTime(vdot: number, d: number) { let lo = d / 10, hi = d; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (vdotFromRace(d, m) > vdot) lo = m; else hi = m; } return (lo + hi) / 2; }
+it("probe", () => {
+  for (const [vdot, conf, limit, baselineOn] of [[26, true, 40, true], [26, true, 40, false], [26, true, null, true], [40, false, 40, true]] as const) {
+    const fitness = conf ? manualRunFitness({ benchmark: { distanceM: 5000, timeS: Math.round(raceTime(vdot, 5000)) }, vdot }, new Date()) : null;
+    const easy = planningEasyPaceSPerKm(fitness);
+    const be = (trainingBands(vdot).easy[0] + trainingBands(vdot).easy[1]) / 2;
+    const plan = generateRacePlanV2({ weekSchedule: defaultWeekSchedule(0, 4), raceGoal: { distance: "10k", targetDate: "2027-03-21" }, weeklyRunDays: 4, currentDate: "2026-11-30", weekStart: "2026-11-30", recentLayoff: "none", easyPaceSPerKm: easy,
+      runningBaseline: baselineOn ? { version: 1, experience: "building", weeklyMinutes: 90, longestRunMinutes: 40, confirmedAt: "2026-11-30", source: "self_reported" } : null,
+      runTimeLimits: limit ? { sessionMinutes: limit, longRunMinutes: null } : null, newRunnerUntil: null,
+      recentRuns: [{ date: "2026-11-25", distance: 6000, duration: 6 * be, avgPace: be, activityType: "easy" } as never] });
+    console.log(`== VDOT ${vdot} conf ${conf} limit ${String(limit)} baseline ${baselineOn}`);
+    plan.weeks.forEach((w, i) => console.log(`  wk${i}: ${w.map((r) => `${r.dayIndex}:${r.templateId}${r.timeLimit ? `[was ${r.timeLimit.originalTemplateId}]` : ""}${r.trainingBasis ? `[basis ${r.trainingBasis.originalTemplateId}/${r.trainingBasis.reason}]` : ""}`).join(" ")}`));
+  }
+});

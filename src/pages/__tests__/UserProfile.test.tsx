@@ -24,6 +24,9 @@ const H = vi.hoisted(() => ({
   viewer: "viewer" as string | null,
   followers: {} as Record<string, number>,
   countsFail: false,
+  // The counts' read waits on this, so a test can look at the page before
+  // it lands.
+  countsGate: Promise.resolve() as Promise<void>,
   blocked: [] as string[],
   // Who has blocked the viewer, delivered live; `deliver` sends another.
   blockedBy: [] as string[],
@@ -35,6 +38,7 @@ vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ useUid: () => H.viewer }));
 vi.mock("@/lib/socialApi", () => ({
   getFollowCounts: async (uid: string) => {
+    await H.countsGate;
     if (H.countsFail) throw new Error("unavailable");
     return { followers: H.followers[uid] ?? 0, following: 0 };
   },
@@ -97,7 +101,10 @@ import {
 import {
   deferReads,
   failNextFirestore,
+  flushSnapshots,
+  pendingReads,
   releaseAllReads,
+  releaseRead,
   resetFirestore,
   resumeReads,
   seedFirestore,
@@ -154,6 +161,7 @@ beforeEach(() => {
   H.viewer = "viewer";
   H.followers = {};
   H.countsFail = false;
+  H.countsGate = Promise.resolve();
   H.blocked = [];
   H.blockedBy = [];
 });
@@ -244,7 +252,7 @@ describe("someone else's profile", () => {
       within(list)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toEqual(["Week Warrior", "First PR", "10K Club", "First 5K"]);
+    ).toEqual(["7 days in a row", "First PR", "First 10K", "First 5K"]);
     // The old page printed each badge's icon NAME ("trophy", "flame").
     expect(screen.queryByText(/^(trophy|target|flame|footprints)$/)).toBeNull();
   });
@@ -540,6 +548,98 @@ describe("moving from one profile to the next", () => {
   });
 });
 
+/* The week card's placeholder is the figures' shape. A card that is one
+   line of words once the sessions are read is shorter than that, and the
+   badges and posts under it move up the page. So the words, and the
+   placeholder, share a grid cell with the figures' own box, drawn with
+   nothing in it. jsdom lays nothing out: what is pinned is that box. */
+describe("the week card is one height, whatever it says", () => {
+  /** The figures' own box under `stack`: unseen, unread, three figures. */
+  const figuresBox = (stack: HTMLElement) => {
+    expect(stack).toHaveClass("grid");
+    expect(stack.children).toHaveLength(2);
+    const box = [...stack.children].find(
+      (el) => el.getAttribute("aria-hidden") === "true"
+    ) as HTMLElement;
+    expect(box).toHaveClass("invisible", "grid", "grid-cols-3");
+    expect(box.children).toHaveLength(3);
+    // Each figure is a value over its unit, as a drawn one is.
+    for (const figure of box.children) expect(figure.children).toHaveLength(2);
+    // Both in the one cell, so the cell is as tall as the taller.
+    for (const el of stack.children)
+      expect(el).toHaveClass("col-start-1", "row-start-1");
+    return box;
+  };
+
+  it("Nothing yet. stands over the figures' box", async () => {
+    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
+    renderAt("/user/alice");
+    const words = await screen.findByText("Nothing yet.");
+    figuresBox(words.parentElement as HTMLElement);
+    // The box says nothing a reader could meet.
+    expect(screen.queryByText("sessions")).toBeNull();
+  });
+
+  it("so does the line for a week that could not be read", async () => {
+    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
+    failNextFirestore("getDocs", { path: "activities" });
+    renderAt("/user/alice");
+    const words = await screen.findByText(
+      "Couldn’t load this week’s sessions."
+    );
+    figuresBox(words.parentElement as HTMLElement);
+  });
+
+  it("and so does the placeholder while the sessions are read", async () => {
+    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
+    deferReads();
+    renderAt("/user/alice");
+    // Everything but the sessions lands.
+    for (let turn = 0; turn < 40; turn++) {
+      const next = pendingReads().findIndex((path) => path !== "activities");
+      if (next >= 0) releaseRead(next);
+      await flushSnapshots();
+      if (
+        next < 0 &&
+        screen.queryByRole("status", {
+          name: "Loading this week’s shared sessions",
+        })
+      )
+        break;
+    }
+    const placeholder = screen.getByRole("status", {
+      name: "Loading this week’s shared sessions",
+    });
+    const box = figuresBox(placeholder);
+    const tiles = [...placeholder.children].find(
+      (el) => el !== box
+    ) as HTMLElement;
+    expect(tiles).toHaveClass("grid", "grid-cols-3");
+    expect(tiles.children).toHaveLength(3);
+  });
+
+  it("the figures themselves are drawn in the box the others borrow", async () => {
+    seedFirestore({
+      "users/alice/public/profile": { displayName: "Alice" },
+      ...post("r1", "alice", { distance: 5000 }),
+    });
+    renderAt("/user/alice");
+    const figures = (await screen.findByText("session")).parentElement
+      ?.parentElement as HTMLElement;
+    seedFirestore({ "users/bob/public/profile": { displayName: "Bob" } });
+    fireEvent.click(screen.getByRole("link", { name: "Open Bob" }));
+    const words = await screen.findByText("Nothing yet.");
+    const box = figuresBox(words.parentElement as HTMLElement);
+    const own = (el: HTMLElement) =>
+      el.className
+        .split(" ")
+        .filter(
+          (c) => !["invisible", "col-start-1", "row-start-1"].includes(c)
+        );
+    expect(own(box)).toEqual(own(figures));
+  });
+});
+
 describe("your own profile", () => {
   it("shows what other people see, so no private sessions", async () => {
     H.viewer = "alice";
@@ -556,8 +656,8 @@ describe("your own profile", () => {
       await screen.findByRole("heading", { level: 1, name: "Alice A" })
     ).toBeInTheDocument();
     expect(
-      screen.getByText("This is how your profile looks to other people.")
-    ).toBeInTheDocument();
+      screen.queryByText("This is how your profile looks to other people.")
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
       "href",
       "/settings/profile"
@@ -597,6 +697,65 @@ describe("your own profile", () => {
     expect(screen.queryByRole("link", { name: /following$/ })).toBeNull();
   });
 
+  /* While the counts are read the line is already drawn, with a place for
+     each figure. One 16 px bar where your own 44 px line of links is
+     coming lets the header grow when the counts land, and the page under
+     it drops. */
+  it("draws your own line before the counts land, links and all, with no number in it", async () => {
+    H.viewer = "alice";
+    H.followers = { alice: 2 };
+    let land = () => {};
+    H.countsGate = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
+    renderAt("/user/alice");
+
+    const followers = await screen.findByRole("link", { name: "followers" });
+    const line = followers.closest("p") as HTMLElement;
+    expect(followers).toHaveAttribute("href", "/followers");
+    expect(screen.getByRole("link", { name: "following" })).toHaveAttribute(
+      "href",
+      "/following"
+    );
+    expect(line).toHaveAttribute("aria-busy", "true");
+    expect(line.textContent).not.toMatch(/\d/);
+    const held = { line: line.className, link: followers.className };
+
+    land();
+    expect(await countsLine()).toHaveTextContent("2 followers · 0 following");
+    // The same line and the same links, with their figures filled in.
+    const landed = screen.getByRole("link", { name: "2 followers" });
+    expect(landed).toBe(followers);
+    expect(landed.closest("p")).toBe(line);
+    expect({ line: line.className, link: landed.className }).toEqual(held);
+    expect(line).not.toHaveAttribute("aria-busy");
+  });
+
+  it("draws someone else's line before the counts land, with no number in it", async () => {
+    H.followers = { bob: 2 };
+    let land = () => {};
+    H.countsGate = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    seedFirestore({ "users/bob/public/profile": { displayName: "Bob" } });
+    renderAt("/user/bob");
+
+    const line = await screen.findByText(
+      (_, el) =>
+        el?.tagName === "P" && /followers · /.test(el.textContent ?? "")
+    );
+    expect(line).toHaveAttribute("aria-busy", "true");
+    expect(line.textContent).not.toMatch(/\d/);
+    expect(screen.queryByRole("link", { name: /followers?$/ })).toBeNull();
+    const held = line.className;
+
+    land();
+    expect(await countsLine()).toBe(line);
+    expect(line).toHaveTextContent("2 followers · 0 following");
+    expect(line.className).toBe(held);
+  });
+
   it("asks for both kinds at once, which the owner may, and never private", () => {
     expect(profilePostVisibilities(true)).toEqual([["public", "followers"]]);
   });
@@ -630,8 +789,8 @@ describe("your own profile", () => {
       // As the streaks provider stores it: a list, unearned ones too.
       "users/alice/streaks/data": {
         badges: [
-          { id: "first_step", name: "First Step", earnedAt: "2026-01-01" },
-          { id: "three_day", name: "Getting Started", earnedAt: null },
+          { id: "first_step", name: "First log", earnedAt: "2026-01-01" },
+          { id: "three_day", name: "3 days in a row", earnedAt: null },
         ],
       },
     });
@@ -651,8 +810,8 @@ describe("your own profile", () => {
       // As the streaks provider stores it: a list, unearned ones too.
       "users/alice/streaks/data": {
         badges: [
-          { id: "first_step", name: "First Step", earnedAt: "2026-01-01" },
-          { id: "three_day", name: "Getting Started", earnedAt: null },
+          { id: "first_step", name: "First log", earnedAt: "2026-01-01" },
+          { id: "three_day", name: "3 days in a row", earnedAt: null },
         ],
       },
     });
@@ -665,7 +824,7 @@ describe("your own profile", () => {
       within(list)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toEqual(["First Step"]);
+    ).toEqual(["First log"]);
     // One shelf: badges, then medals.
     const badges = screen.getByRole("heading", { name: "Badges" });
     const medals = await screen.findByRole("heading", { name: "Medals" });

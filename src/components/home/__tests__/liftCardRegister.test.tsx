@@ -36,7 +36,6 @@ const workout = {
   dayName: "Push A",
   exercises: [{ name: "Bench press" }, { name: "Overhead press" }],
   completed: false,
-  skipped: false,
 };
 
 function renderLift(over: Record<string, unknown> = {}) {
@@ -46,43 +45,45 @@ function renderLift(over: Record<string, unknown> = {}) {
       navigate={vi.fn()}
       {...liftTargets(2)}
       isStartable
+      lastSetsOf={() => undefined}
       {...over}
     />
   );
 }
 
 describe("the lift card's line against last time", () => {
-  /* After a save the day holds next time's load and this session as
-     "last time" (applySessionProgression). */
+  /* After a save the day holds next time's load, and the saved session
+     is last time (`lastSetsOf`, as Train's "Last:" line reads it). */
   const progressed = {
     ...workout,
     exercises: [
       {
         name: "Barbell row",
+        exerciseId: "barbell-row",
         sets: 3,
         reps: 8,
         weight: 37.5,
-        lastPerformance: { weight: 35, reps: 8 },
       },
     ],
   };
+  const rowedAt35 = () => [8, 8, 8].map((reps) => ({ weightKg: 35, reps }));
 
   it("is drawn for a day still to train", () => {
-    renderLift({ nextWorkout: progressed, unit: "kg" });
+    renderLift({ nextWorkout: progressed, unit: "kg", lastSetsOf: rowedAt35 });
     expect(screen.getByText(/more than last time/)).toBeInTheDocument();
   });
 
-  it("is not drawn once the day is done or skipped", () => {
-    for (const status of ["completed", "skipped"]) {
-      const view = renderLift({
-        nextWorkout: { ...progressed, completed: status === "completed" },
-        status,
-        unit: "kg",
-      });
-      expect(screen.queryByText(/than last time/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/Barbell row 37/)).not.toBeInTheDocument();
-      view.unmount();
-    }
+  /* A skipped lift never reaches the card: the week lays the next one on
+     the day (`layOutWeek`), and `todaySession` gives it no skipped status. */
+  it("is not drawn once the day is done", () => {
+    renderLift({
+      nextWorkout: { ...progressed, completed: true },
+      status: "completed",
+      unit: "kg",
+      lastSetsOf: rowedAt35,
+    });
+    expect(screen.queryByText(/than last time/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Barbell row 37/)).not.toBeInTheDocument();
   });
 });
 

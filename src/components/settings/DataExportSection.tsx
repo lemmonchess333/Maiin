@@ -2,25 +2,30 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
-import {
-  exportWorkoutsCSV,
-  exportMealsCSV,
-  exportBodyweightCSV,
-  csvFile,
-} from "@/lib/export";
 import { shareFile } from "@/lib/shareFile";
 import type { User } from "firebase/auth";
 import { logger } from "@/lib/logger";
 import { localDateString } from "@/lib/dateHelpers";
+import {
+  EMAIL_UPDATES_LIVE,
+  emailConsentCsv,
+  type EmailConsentRecord,
+} from "@/lib/emailConsent";
 
 interface DataExportSectionProps {
   user: User | null;
+  /** The email consent record (App1 Q55), from the profile. */
+  emailConsent?: EmailConsentRecord | null;
+  /** Whether the emails are sent yet; tests set it. */
+  emailsLive?: boolean;
 }
 
 const EXPORTS = [
   { label: "Export workouts", key: "workouts", name: "Workouts" },
+  { label: "Export runs", key: "runs", name: "Runs" },
   { label: "Export meals", key: "meals", name: "Meals" },
   { label: "Export bodyweight", key: "bodyweight", name: "Bodyweight" },
+  { label: "Export all data", key: "all", name: "All data" },
 ] as const;
 
 /**
@@ -48,14 +53,20 @@ async function deliver(file: File, name: string): Promise<void> {
   }
 }
 
-export default function DataExportSection({ user }: DataExportSectionProps) {
+export default function DataExportSection({
+  user,
+  emailConsent,
+  emailsLive = EMAIL_UPDATES_LIVE,
+}: DataExportSectionProps) {
   const [exporting, setExporting] = useState<string | null>(null);
+  /* The email answers are part of the person's data (App1 Q55): when, how
+     and to which words they said yes or no. Offered once the emails can be
+     chosen, or whenever a record exists. Built from the profile already
+     loaded, so it reads nothing. */
+  const emailChoices = emailsLive || !!emailConsent;
 
   return (
-    <SettingsGroup
-      title="Export"
-      footer="Each export saves a CSV file you can open in a spreadsheet."
-    >
+    <SettingsGroup title="Export">
       {EXPORTS.map(({ label, key, name }) => (
         <SettingsRow
           key={key}
@@ -68,14 +79,30 @@ export default function DataExportSection({ user }: DataExportSectionProps) {
             if (!user) return;
             setExporting(key);
             try {
-              let csv: string;
-              if (key === "workouts") csv = await exportWorkoutsCSV(user.uid);
-              else if (key === "meals") csv = await exportMealsCSV(user.uid);
-              else csv = await exportBodyweightCSV(user.uid);
-              await deliver(
-                csvFile(csv, `tropos-${key}-${localDateString()}.csv`),
-                name
-              );
+              const exp = await import("@/lib/export");
+              if (key === "all") {
+                const json = await exp.exportAllDataJSON(user.uid);
+                await deliver(
+                  exp.jsonFile(
+                    json,
+                    `tropos-all-data-${localDateString()}.json`
+                  ),
+                  name
+                );
+              } else {
+                let csv: string;
+                if (key === "workouts")
+                  csv = await exp.exportWorkoutsCSV(user.uid);
+                else if (key === "runs")
+                  csv = await exp.exportRunsCSV(user.uid);
+                else if (key === "meals")
+                  csv = await exp.exportMealsCSV(user.uid);
+                else csv = await exp.exportBodyweightCSV(user.uid);
+                await deliver(
+                  exp.csvFile(csv, `tropos-${key}-${localDateString()}.csv`),
+                  name
+                );
+              }
             } catch (err) {
               toast.error("Couldn’t export your data. Try again.");
               logger.error(err);
@@ -84,6 +111,25 @@ export default function DataExportSection({ user }: DataExportSectionProps) {
           }}
         />
       ))}
+      {emailChoices && (
+        <SettingsRow
+          icon={Download}
+          label="Export email choices"
+          chevron={false}
+          disabled={exporting !== null || !user}
+          onClick={async () => {
+            if (!user) return;
+            const { csvFile } = await import("@/lib/export");
+            await deliver(
+              csvFile(
+                emailConsentCsv(emailConsent),
+                `tropos-email-choices-${localDateString()}.csv`
+              ),
+              "Email choices"
+            );
+          }}
+        />
+      )}
     </SettingsGroup>
   );
 }

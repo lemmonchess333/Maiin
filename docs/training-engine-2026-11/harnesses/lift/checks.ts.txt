@@ -1,0 +1,194 @@
+/** Scratch: invariants for a plan setup builds. Research only. */
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { getExerciseById } from "@/lib/exercises";
+import { isBodyweightExerciseId } from "@/lib/exercises";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { barWeight } from "@/features/program/warmupRamp";
+import { sessionFits } from "@/features/program/sessionFit";
+import { CONTRAINDICATED } from "@/features/program/injurySubstitutions";
+import {
+  NO_EQUIPMENT_EXERCISE_IDS,
+  BODYWEIGHT_EXERCISES_NEEDING_KIT,
+} from "@/features/program/noEquipment";
+import {
+  daysPerMuscle,
+  DIRECT_ONCE_MUSCLES,
+} from "@/features/program/weeklyFrequency";
+import {
+  primaryJudgementForExercise,
+  JUDGEMENT_MUSCLE_ORDER,
+} from "@/features/program/volumeModel";
+import { sessionsBeforeLongRuns, surplusExposures } from "@/features/program/overlapModel";
+import { legSets } from "@/features/program/legSets";
+import { HARD_BODYWEIGHT_EXERCISE_IDS } from "@/features/program/roleTable";
+import { exerciseRole } from "@/features/program/exerciseRole";
+import { estimateSessionSeconds } from "@/features/program/expressSession";
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
+
+export type Draft = Partial<OnboardingDraft> & Record<string, unknown>;
+export const BASE: Draft = {
+  step: 7,
+  primaryGoal: "general",
+  daysPerWeek: 3,
+  equipment: "full_gym",
+  runFrequency: "none",
+  runMode: "freeform",
+  weeklyRunDays: 0,
+  raceDistance: "10k",
+  raceTargetDate: "",
+  injuries: ["none"],
+  gender: "male",
+  heightCm: 178,
+  weightKg: 80,
+  heightUnit: "cm",
+  weightUnit: "kg",
+  trainingWhy: "",
+  experience: "beginner",
+};
+export const TODAY = "2026-11-30"; // a Monday
+
+export function build(d: Draft, today = TODAY) {
+  return buildOnboardingPlan({ ...BASE, ...d } as never, "recomp" as never, today);
+}
+
+const PULL_BAR = new Set(["pull-ups", "chin-ups", "leg-raise"]);
+const HOME: Record<string, Set<string>> = {
+  home_gym: new Set(["Dumbbells", "Bodyweight", "Kettlebell"]),
+  minimal: new Set(["Dumbbells", "Bodyweight"]),
+};
+
+export interface Violation {
+  key: string;
+  detail: string;
+}
+
+export function checkPlan(d0: Draft, plan: ReturnType<typeof build>): Violation[] {
+  const d = { ...BASE, ...d0 } as Draft;
+  const v: Violation[] = [];
+  const add = (key: string, detail: string) => v.push({ key, detail });
+  const st = plan.programState;
+  const days = st.workouts;
+  const unit = (st.settings?.loadUnit ?? "kg") as "kg" | "lbs";
+  const small = st.settings?.smallPlates ?? false;
+  const minutes = st.sessionMinutes ?? 60;
+  const injuries = ((d.injuries as string[]) ?? []).filter((i) => i !== "none");
+  const eq = d.equipment as string;
+  if (days.length !== d.daysPerWeek) add("day-count", `${days.length} lift days, asked ${String(d.daysPerWeek)}`);
+  const sched = plan.weekSchedule as { day: number; type: string }[];
+  const liftSlots = sched.filter((s) => s.type === "lift" || s.type === "both").length;
+  if (liftSlots !== d.daysPerWeek) add("schedule-lifts", `${liftSlots} lift slots for ${String(d.daysPerWeek)}`);
+  if (sched.length !== 7 || new Set(sched.map((s) => s.day)).size !== 7) add("schedule-shape", JSON.stringify(sched));
+  for (const day of days) {
+    if (!day.exercises?.length) add("empty-day", day.dayName);
+    const seen = new Set<string>();
+    for (const ex of day.exercises) {
+      const where = `${day.dayName} / ${ex.exerciseId}`;
+      const cat = getExerciseById(ex.exerciseId);
+      if (!cat) add("unknown-exercise", where);
+      if (seen.has(ex.exerciseId)) add("duplicate", where);
+      seen.add(ex.exerciseId);
+      const said = (ex.notes ?? "").includes("No safe substitute") || (ex.notes ?? "").includes("equipment you don’t have");
+      for (const inj of injuries) {
+        if ((CONTRAINDICATED[ex.exerciseId] ?? []).includes(inj as never))
+          add(said ? "injury-kept-with-note" : "injury", `${where} [${inj}]`);
+      }
+      // kit
+      const kit = cat?.equipment;
+      const pull = eq === "full_gym" ? true : !!d.pullUpBar;
+      let ok = true;
+      if (eq === "no_equipment") ok = NO_EQUIPMENT_EXERCISE_IDS.has(ex.exerciseId) || (pull && PULL_BAR.has(ex.exerciseId));
+      else if (eq !== "full_gym" && kit) {
+        const owned = new Set(HOME[eq]);
+        if (d.barbellAtHome) owned.add("Barbell");
+        ok = owned.has(kit);
+        if (!pull && PULL_BAR.has(ex.exerciseId)) ok = false;
+        if (!d.barbellAtHome && ex.exerciseId === "inverted-row") ok = false;
+      }
+      if (!ok) add(said ? "kit-kept-with-note" : "kit", `${where} needs ${String(kit)}`);
+      if (eq !== "full_gym" && BODYWEIGHT_EXERCISES_NEEDING_KIT[ex.exerciseId] && !(PULL_BAR.has(ex.exerciseId) && pull) && !(ex.exerciseId === "inverted-row" && d.barbellAtHome))
+        add("bw-needs-kit:" + eq + ":" + ex.exerciseId, `${where}: ${BODYWEIGHT_EXERCISES_NEEDING_KIT[ex.exerciseId]}`);
+      // numbers
+      if (!Number.isFinite(ex.weight) || ex.weight < 0) add("bad-weight", `${where}: ${String(ex.weight)}`);
+      if (!Number.isInteger(ex.sets) || ex.sets < 1 || ex.sets > 8) add("bad-sets", `${where}: ${String(ex.sets)}`);
+      if (!Number.isInteger(ex.reps) || ex.reps < 1 || ex.reps > 60) add("bad-reps", `${where}: ${String(ex.reps)} ${String(ex.repUnit ?? "")}`);
+      if (ex.repRangeMax !== undefined && ex.repRangeMax < ex.reps) add("range-inverted", `${where}: ${ex.reps}-${ex.repRangeMax}`);
+      const bw = isBodyweightExerciseId(ex.exerciseId);
+      if (!bw && ex.repUnit !== "seconds" && ex.weight === 0) add("no-load", where);
+      if (ex.weight > 0) {
+        const grid = loadGridFor(ex.exerciseId, small, unit);
+        if (Math.abs(grid.nearest(ex.weight) - ex.weight) > 1e-6) add("off-grid", `${where}: ${ex.weight} kg (${unit}${small ? ", small plates" : ""}) nearest ${grid.nearest(ex.weight)}`);
+        if (kit === "Barbell" && ex.weight < barWeight(unit) - 1e-6) add("below-bar", `${where}: ${ex.weight}`);
+        if (bw) add("bw-loaded-at-start", `${where}: ${ex.weight}`);
+      }
+      if (HARD_BODYWEIGHT_EXERCISE_IDS.has(ex.exerciseId) && ex.weight === 0 && ex.reps >= 8) add(`hard-bw-reps:${ex.exerciseId}:${d.experience}`, `${where}: ${ex.sets}x${ex.reps}${ex.repRangeMax ? "-" + ex.repRangeMax : ""}`);
+      if (ex.lastSuccessfulWeight !== ex.weight) add("seed-mismatch", `${where}: w ${ex.weight} lastOK ${String(ex.lastSuccessfulWeight)}`);
+    }
+    if (!sessionFits(day.exercises, minutes)) add("over-time", `${day.dayName}: ${day.exercises.reduce((n, e) => n + e.sets, 0)} sets in ${minutes} min`);
+    if (day.exercises.length < 3 && minutes >= 45) add("thin-day", `${day.dayName}: ${day.exercises.length} lifts in ${minutes} min`);
+  }
+  // frequency (Eng1 call 5)
+  if (days.length >= 2) {
+    const per = daysPerMuscle(days as never);
+    for (const m of JUDGEMENT_MUSCLE_ORDER) {
+      if (DIRECT_ONCE_MUSCLES.has(m)) {
+        const direct = days.some((dd) => dd.exercises.some((e) => e.sets > 0 && primaryJudgementForExercise(e as never) === m));
+        if (!direct) add("no-direct:" + m, `${days.length}d ${minutes}min`);
+      } else if ((per.get(m) ?? 0) < 2) add("freq<2:" + m, `${per.get(m) ?? 0} days`);
+    }
+  }
+  // push/pull (D-LIFT-3 / Lift6), as sessionSizing.test.ts counts it: compound lifts by movement
+  let push = 0, pull = 0;
+  for (const dd of days) for (const e of dd.exercises) {
+    if (exerciseRole(e as never) === "isolation") continue;
+    if (e.movementCategory === "horizontal_push" || e.movementCategory === "vertical_push") push += e.sets;
+    if (e.movementCategory === "horizontal_pull" || e.movementCategory === "vertical_pull") pull += e.sets;
+  }
+  if (days.length && pull === 0) add("no-pull", `push ${push} pull ${pull}`);
+  else if (days.length && pull < push * 0.7) add(minutes >= 45 ? "pull<0.7push" : "pull<0.7push@30", `push ${push} pull ${pull}`);
+  if (days.length && push === 0) add("no-press", `push ${push} pull ${pull}`);
+  for (const dd of days) {
+    const sec = estimateSessionSeconds(dd.exercises as never, { sessionMinutes: minutes });
+    const floor = d.experience === "beginner" ? 0.6 : 0.85;
+    if (sec < minutes * 60 * floor) add("short-day:" + (d.experience === "beginner" ? "beg" : "exp"), `${dd.dayName}: ${Math.round(sec / 60)} of ${minutes} min, ${dd.exercises.length} lifts`);
+  }
+  if (surplusExposures(days as never).length) add("hinge-surplus", `${surplusExposures(days as never).length} slots`);
+  const uses = new Map<string, number>();
+  for (const dd of days) for (const e of dd.exercises) uses.set(e.exerciseId, (uses.get(e.exerciseId) ?? 0) + 1);
+  for (const [id, n] of uses) if (n > 2) add("lift>2x:" + id, `${n} days`);
+  // leg day before the long run (Lift13 / Eng1 call 3)
+  const before = sessionsBeforeLongRuns(sched, days.length);
+  for (const at of before) {
+    const dd = days[at];
+    if (!dd) continue;
+    if (dd.dayType === "lower" || dd.dayType === "legs") add("legs-before-long-run", `${dd.dayName} (${legSets(dd)} leg sets) schedule ${letters(sched)}`);
+    else if (legSets(dd) > 0) add("info:leg-sets-before-long-run:" + dd.dayType, `${legSets(dd)}`);
+  }
+  // picked days
+  const picked = d.trainingDays as number[] | undefined;
+  if (picked?.length) {
+    const used = sched.filter((s) => s.type !== "rest").map((s) => s.day);
+    const outside = used.filter((x) => !picked.includes(x));
+    if (outside.length) add("off-picked-days", `picked ${picked.join("")} used ${used.join("")}`);
+  }
+  return v;
+}
+
+export class Tally {
+  counts = new Map<string, number>();
+  first = new Map<string, string[]>();
+  plans = 0;
+  add(label: string, vs: Violation[]) {
+    this.plans++;
+    for (const x of vs) {
+      this.counts.set(x.key, (this.counts.get(x.key) ?? 0) + 1);
+      const f = this.first.get(x.key) ?? [];
+      if (f.length < 6) { f.push(`${label} :: ${x.detail}`); this.first.set(x.key, f); }
+    }
+  }
+  report() {
+    return { plans: this.plans, counts: Object.fromEntries([...this.counts].sort((a, b) => b[1] - a[1])), first: Object.fromEntries(this.first) };
+  }
+}
+
+export const letters = (sched: { day: number; type: string }[]) =>
+  [1, 2, 3, 4, 5, 6, 0].map((dow) => ({ lift: "L", run: "R", both: "B", rest: "-" })[sched.find((x) => x.day === dow)?.type ?? "rest"] ?? "?").join("");

@@ -128,4 +128,21 @@ describe("createCheckoutSession auth ordering", () => {
 
     expect(res.statusCode).toBe(405);
   });
+
+  it("returns 403 when Origin is not allowlisted", async () => {
+    const { createCheckoutSession } = require("../index");
+
+    const req = {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+      body: {},
+    };
+    const { res, done } = makeMockRes();
+
+    createCheckoutSession(req, res);
+    await done;
+
+    expect(res.statusCode).toBe(403);
+    expect(res.body && res.body.error).toMatch(/origin/i);
+  });
 });

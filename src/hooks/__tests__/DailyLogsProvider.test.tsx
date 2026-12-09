@@ -28,7 +28,10 @@ vi.mock("@/lib/firebase", () => ({
 // One object for the session, as AuthProvider holds it: the provider
 // subscribes again whenever `user` changes.
 const session = vi.hoisted(() => ({ user: { uid: "u1" }, profile: null }));
-vi.mock("@/lib/auth", () => ({ useAuth: () => session }));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => session,
+  useUid: () => session.user?.uid ?? null,
+}));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 
 const log = (date: string, meals: number) => ({

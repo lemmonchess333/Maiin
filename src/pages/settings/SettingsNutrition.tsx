@@ -24,13 +24,20 @@ import { resolveProgramGoalMirror } from "./resolveProgramGoalMirror";
 import SettingsSection from "@/components/settings/SettingsSection";
 import NutritionSection from "@/components/settings/NutritionSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Refrigerator } from "lucide-react";
 
 export default function SettingsNutrition() {
   const { user, profile, updateProfile } = useAuth();
   const { isPro } = useSubscription();
   const navigate = useNavigate();
+  const location = useLocation();
+  const navState = location.state as {
+    backTo?: string;
+    backLabel?: string;
+  } | null;
+  const backTo = navState?.backTo === "/food" ? navState.backTo : undefined;
+  const backLabel = backTo ? (navState?.backLabel ?? "Food") : undefined;
   // `|| 70`, not `?? 70`: a legacy weightKg of 0 must read as the same
   // fallback every other consumer uses (phaseNutrition's `|| 70`), or the
   // pipeline splits — TDEE computes protein from 0 kg while the daily
@@ -124,13 +131,22 @@ export default function SettingsNutrition() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the three inputs the persisted plan derives from; `user`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
   }, [goalWeightKg, weeklyRateKg, tdee.targetCalories]);
 
-  if (!profile) return <SettingsSection title="Nutrition" />;
+  if (!profile)
+    return (
+      <SettingsSection
+        title="Nutrition"
+        backTo={backTo}
+        backLabel={backLabel}
+      />
+    );
 
   return (
     <SettingsSection
       title="Nutrition"
       subtitle="Goal weight, calorie targets, activity level"
       section="nutrition"
+      backTo={backTo}
+      backLabel={backLabel}
     >
       <NutritionSection
         inline
@@ -157,7 +173,7 @@ export default function SettingsNutrition() {
         <SettingsRow
           icon={Refrigerator}
           label="Your pantry"
-          description="Edit or remove the foods you’ve logged"
+          description="Custom foods, recipes, and foods you’ve logged"
           onClick={() => navigate("/settings/pantry")}
         />
       </SettingsGroup>

@@ -683,7 +683,7 @@ describe("gate files", () => {
       manifest.runGlobs.some((g) => globToRegExp(g).test(p));
     expect(runs("src/lib/__tests__/firestoreWriteGuard.test.ts")).toBe(true);
     expect(runs("src/styles/__tests__/paletteClassGuard.test.ts")).toBe(true);
-    expect(runs("src/utils/__tests__/dateTreatment.test.ts")).toBe(true);
+    expect(runs("src/lib/__tests__/npmScripts.test.ts")).toBe(true);
     // A behaviour test whose name holds "Guard" is not a rule test.
     expect(runs("src/lib/__tests__/firestoreGuards.test.ts")).toBe(false);
     expect(runs("src/hooks/__tests__/useInFlightGuard.test.ts")).toBe(false);
@@ -695,9 +695,7 @@ describe("gate files", () => {
   it("names edited gate files, and lists the rule tests that exist at the base to run", () => {
     const files = parseDiff(
       [
-        diffAdding("src/utils/__tests__/dateTreatment.test.ts", [
-          "  'allowed.ts',",
-        ]),
+        diffAdding("src/lib/__tests__/npmScripts.test.ts", ["  'allowed.ts',"]),
         diffAdding(
           "src/lib/__tests__/caseCollisionGuard.test.ts",
           ["it()"],
@@ -716,14 +714,14 @@ describe("gate files", () => {
       (p: string) => p !== "src/lib/__tests__/caseCollisionGuard.test.ts"
     );
     expect(result.touched.map((t: { path: string }) => t.path)).toEqual([
-      "src/utils/__tests__/dateTreatment.test.ts",
+      "src/lib/__tests__/npmScripts.test.ts",
       "src/lib/__tests__/caseCollisionGuard.test.ts",
       "src/lib/__tests__/racePrediction.cross.test.ts",
       "eslint.config.js",
     ]);
     // A new guard has no base copy, a cross test is named but not run, and
     // eslint.config.js is not a test.
-    expect(result.tests).toEqual(["src/utils/__tests__/dateTreatment.test.ts"]);
+    expect(result.tests).toEqual(["src/lib/__tests__/npmScripts.test.ts"]);
   });
 
   it("ignores comments and blank lines, and reads the run prefix", () => {

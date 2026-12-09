@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Trophy } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Button } from "@/components/ui/Button";
@@ -7,6 +8,7 @@ import { Skeleton } from "@/components/LoadingSkeleton";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { BADGE_ART, BADGE_ICONS, type EarnedBadge } from "./badges";
 import { BadgeHex } from "./BadgeHex";
+import BadgeSheet from "./BadgeSheet";
 
 /* The whole collection: the next badge, the streak figures and every
    badge with its progress. Loaded when someone asks for it, as it was
@@ -55,6 +57,7 @@ export default function BadgeShelf({
   settled?: boolean;
 }) {
   const showAll = isOwn && open;
+  const [inspecting, setInspecting] = useState<EarnedBadge | null>(null);
   const ref = useRef<HTMLElement>(null);
   /* Arriving on the open collection (the streak sheet's "See your
      badges", a saved link to the old tab) brings it to the top: it sits
@@ -86,11 +89,12 @@ export default function BadgeShelf({
             <Button
               variant="ghost"
               size="sm"
-              /* `lifting-strong`, not `primary-strong`: at this size
-                 the latter is 4.42:1 on the light page and 3.86:1 on the
-                 dark one, under the 4.5:1 small text needs (axe caught
-                 it here; the medals' link had the same class). */
-              className="-mr-2 min-h-[44px] text-lifting-strong"
+              /* See all opens the rest in place, so it ends in a
+                 chevron; Show fewer closes them and takes none. */
+              className={cn(
+                "-mr-2 min-h-[44px]",
+                showAll ? "text-foreground" : "link-standalone"
+              )}
               aria-expanded={showAll}
               onClick={() => onToggle?.(!showAll)}
             >
@@ -104,10 +108,10 @@ export default function BadgeShelf({
 
       {showAll ? (
         <SectionErrorBoundary sectionName="profile-badges">
-          {/* The page says it shows your profile as other people see it.
-              This part is the exception, so it says so. */}
+          {/* The whole collection is shown to its owner only: others see the
+              earned shelf. */}
           <p className="text-small text-muted-foreground">
-            Only you see this. Other people see the badges you have earned.
+            Others see only the badges you’ve earned.
           </p>
           <Suspense fallback={<Skeleton className="h-40 w-full rounded-2xl" />}>
             <BadgeGrid />
@@ -123,17 +127,38 @@ export default function BadgeShelf({
           {badges.length > 0 ? (
             <ul className="grid grid-cols-4 gap-2" aria-label="Recent badges">
               {badges.map((badge) => (
-                <li key={badge.id} className="flex flex-col items-center gap-1">
-                  <BadgeHex
-                    Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-                    tier={badge.tier}
-                    earned
-                    size={56}
-                    imageSrc={BADGE_ART[badge.id]}
-                  />
-                  <span className="text-xs text-muted-foreground text-center leading-tight">
-                    {badge.name}
-                  </span>
+                <li key={badge.id} className="min-w-0">
+                  {isOwn ? (
+                    <Button
+                      variant="ghost"
+                      className="w-full h-auto flex-col items-center justify-start gap-1 px-1 py-1.5 font-normal"
+                      onClick={() => setInspecting(badge)}
+                    >
+                      <BadgeHex
+                        Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+                        tier={badge.tier}
+                        earned
+                        size={56}
+                        imageSrc={BADGE_ART[badge.id]}
+                      />
+                      <span className="text-xs text-muted-foreground text-center leading-tight">
+                        {badge.name}
+                      </span>
+                    </Button>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1">
+                      <BadgeHex
+                        Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+                        tier={badge.tier}
+                        earned
+                        size={56}
+                        imageSrc={BADGE_ART[badge.id]}
+                      />
+                      <span className="text-xs text-muted-foreground text-center leading-tight">
+                        {badge.name}
+                      </span>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -146,6 +171,9 @@ export default function BadgeShelf({
             )
           )}
         </>
+      )}
+      {isOwn && (
+        <BadgeSheet badge={inspecting} onClose={() => setInspecting(null)} />
       )}
     </section>
   );

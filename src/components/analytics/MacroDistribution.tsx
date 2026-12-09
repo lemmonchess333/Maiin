@@ -1,10 +1,11 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { track as trackHistoryEvent } from "@/lib/historyAnalytics";
-import { THEME } from "@/lib/theme";
 import { CHART_TOOLTIP_STYLE, CHART_TOOLTIP_SEPARATOR } from "./chartStyles";
 import { percentagesSummingTo100 } from "@/utils/formatters";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
+import { useMacroPalette } from "@/hooks/useMacroPalette";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 interface MacroDistributionProps {
   protein: number;
@@ -45,10 +46,17 @@ export default function MacroDistribution({
   fat,
   avgCalories,
 }: MacroDistributionProps) {
+  const { accent } = useMacroPalette();
   const pCal = protein * 4;
   const cCal = carbs * 4;
   const fCal = fat * 9;
   const total = pCal + cCal + fCal;
+  /* The three slices land one after another, once a visit. Recharts' own
+     entrance stays off (`isAnimationActive={false}`): it is a
+     requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("macro-distribution", {
+    ready: total > 0,
+  });
 
   if (total === 0) return null;
 
@@ -56,11 +64,11 @@ export default function MacroDistribution({
     {
       name: "Protein",
       value: pCal,
-      color: THEME.macros.protein,
+      color: accent.protein,
       grams: protein,
     },
-    { name: "Carbs", value: cCal, color: THEME.macros.carbs, grams: carbs },
-    { name: "Fat", value: fCal, color: THEME.macros.fat, grams: fat },
+    { name: "Carbs", value: cCal, color: accent.carbs, grams: carbs },
+    { name: "Fat", value: fCal, color: accent.fat, grams: fat },
   ];
 
   // Largest-remainder rounding so the three slices always total
@@ -71,7 +79,7 @@ export default function MacroDistribution({
   const pct = (name: string) => pctByName.get(name) ?? 0;
 
   return (
-    <div className="p-4 rounded-2xl bg-card card-shadow">
+    <div className="p-4 rounded-2xl bg-card surface-flat">
       <SectionLabel className="mb-3">Macro distribution</SectionLabel>
       {/* The legend goes under the ring when the two no longer fit side
           by side (larger text): the ring is 6rem, and at double size it
@@ -90,6 +98,7 @@ export default function MacroDistribution({
             1.35x text) the figure no longer fits the hole and is left to
             the Avg calories card above, which shows the same number. */}
         <div
+          ref={entrance}
           className="@container size-[96px] shrink-0 relative"
           aria-hidden="true"
         >
@@ -171,12 +180,12 @@ export default function MacroDistribution({
             <p className="text-xs font-extrabold font-figure leading-none text-foreground">
               {formatCalories(avgCalories)}
             </p>
-            <p className="text-caption leading-none text-muted-foreground mt-0.5">
+            <p className="text-micro leading-none text-muted-foreground mt-0.5">
               {CALORIE_UNIT}/day
             </p>
           </div>
         </div>
-        <div className="min-w-[min(100%,10em)] flex-1 space-y-1.5">
+        <div className="min-w-[min(100%,10em)] flex-1 space-y-2">
           {data.map((d) => (
             <div
               key={d.name}

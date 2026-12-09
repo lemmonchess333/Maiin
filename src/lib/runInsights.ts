@@ -22,6 +22,12 @@ import { FASTEST_EFFORT_METERS } from "./postMoments";
 import { runEvidenceDate } from "./runExecutionEvidence";
 import { T2_DELTA_MIN_POINTS } from "./dataConfidence";
 import { usualBinAmount, type SummaryBin } from "./periodSummary";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "./dateHelpers";
+import { daysSinceStart } from "./startDay";
 
 /** The kinds pace is compared within. Intervals are not one: a whole
  *  session's average includes the recoveries between the reps. */
@@ -294,4 +300,58 @@ export function runningPageInsight({
         })
       : null,
   };
+}
+
+/** The days a runner's usual week is read over: the last four weeks. A
+ *  Tropos heuristic, long enough that one big or missed week does not
+ *  swing it, short enough to be this block's training. */
+export const RECENT_MILEAGE_DAYS = 28;
+
+/**
+ * Kilometres a week over the runner's last four weeks, from their own
+ * runs: the 28 days ending today, whatever range the page shows. The
+ * marathon range (Vickers & Vertosick 2016) reads it as weekly mileage,
+ * and was given the range's usual bar, which is a day on 1W and a month
+ * on 6M and 1Y (the 28 November audit, Appendix E).
+ *
+ * A runner with less than four weeks behind them, by the account's first
+ * day or their earliest run here (an import can be older than the
+ * account), is read over the days they have had, and never less than a
+ * week. Null when no run in the four weeks counts toward distance.
+ */
+export function recentWeeklyRunKm(
+  runs: readonly Pick<
+    InsightRun,
+    | "distance"
+    | "duration"
+    | "completedAt"
+    | "date"
+    | "isInvalid"
+    | "savedAnyway"
+  >[],
+  { todayKey, startKey }: { todayKey: string; startKey?: string | null }
+): number | null {
+  const today = parseLocalDate(todayKey);
+  if (Number.isNaN(today.getTime())) return null;
+  const sinceKey = localDateString(
+    rollingWindowStart(RECENT_MILEAGE_DAYS, today)
+  );
+  let meters = 0;
+  let earliest: string | null = null;
+  for (const run of runs) {
+    const day = runEvidenceDate(run);
+    if (day > todayKey) continue;
+    if (earliest === null || day < earliest) earliest = day;
+    if (day < sinceKey || !isVolumeEligible(run)) continue;
+    meters += run.distance;
+  }
+  if (!(meters > 0)) return null;
+  const accountDays = daysSinceStart(startKey, todayKey);
+  const runDays = daysSinceStart(earliest, todayKey);
+  const daysHad =
+    accountDays === null
+      ? RECENT_MILEAGE_DAYS
+      : Math.max(accountDays, runDays ?? 0);
+  const days = Math.min(RECENT_MILEAGE_DAYS, Math.max(7, daysHad));
+  return meters / 1000 / (days / 7);
 }

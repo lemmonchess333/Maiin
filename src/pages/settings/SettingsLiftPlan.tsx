@@ -25,13 +25,22 @@ import WeeklyVolumeCard from "@/components/program/WeeklyVolumeCard";
  * problems rather than a finding, and the fields that fix it were two
  * screens away. Here the finding and its remedy are on one page — it rates
  * the very days and focus this form edits — and Train keeps one fewer card.
+ *
+ * Someone with no lift days on their plan gets Add lifting in place of the
+ * editor (TrainWk1 step 6): before, a runner saw the whole editor with no
+ * lift days selected and no way to add any. The rest timer, the week's
+ * volume and Reset programme are lifting's, so they wait until it is on.
  */
-import { useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useProgram } from "@/features/program/useProgram";
 import SettingsSection from "@/components/settings/SettingsSection";
 import ProgrammeSettings from "@/components/program/ProgrammeSettings";
+import AddLiftingFlow from "@/components/program/AddLiftingFlow";
+import { useWorkouts } from "@/hooks/useWorkouts";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { trainingKind } from "@/lib/trainingKind";
 import RestTimerPrefs from "@/components/settings/RestTimerPrefs";
 import TrackSettingsSectionView from "@/components/settings/TrackSettingsSectionView";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
@@ -65,6 +74,32 @@ function readBlockHandoff(state: unknown): {
   };
 }
 
+/**
+ * Add lifting with the person's saved workouts read, so a lift done before
+ * Stop lifting starts from its last session (`withLastLoads`). Read here,
+ * on the one branch that needs it, not for every Lift plan.
+ */
+function AddLiftingWithHistory(
+  props: Omit<
+    ComponentProps<typeof AddLiftingFlow>,
+    "lastSets" | "historyPending"
+  >
+) {
+  const { workouts, loading, failed } = useWorkouts();
+  const lastSets = useMemo(
+    () =>
+      failed || workouts.length === 0 ? null : lastSetsByExercise(workouts),
+    [workouts, failed]
+  );
+  return (
+    <AddLiftingFlow
+      {...props}
+      lastSets={lastSets}
+      historyPending={loading && !failed}
+    />
+  );
+}
+
 export default function SettingsLiftPlan() {
   const { profile, updateProfile, refreshProfile } = useAuth();
   const {
@@ -78,11 +113,46 @@ export default function SettingsLiftPlan() {
   } = useProgram();
 
   const [editLayoutOpen, setEditLayoutOpen] = useState(false);
-  const { prefillGoal, blockTitle } = readBlockHandoff(useLocation().state);
+  const location = useLocation();
+  const { prefillGoal, blockTitle } = readBlockHandoff(location.state);
+  const navState = location.state as {
+    backTo?: string;
+    backLabel?: string;
+  } | null;
+  const backTo = navState?.backTo === "/program" ? navState.backTo : undefined;
+  const backLabel = backTo ? (navState?.backLabel ?? "Train") : undefined;
 
   if (!profile) {
     // Brief auth-resolution window; route guards keep signed-out users out.
-    return <SettingsSection title="Lift plan" />;
+    return (
+      <SettingsSection
+        title="Lift plan"
+        backTo={backTo}
+        backLabel={backLabel}
+      />
+    );
+  }
+
+  if (!trainingKind(profile, programState).lifts) {
+    return (
+      <SettingsSection
+        title="Lift plan"
+        subtitle="Focus, experience, lift days, equipment, injuries"
+        section="training"
+        backTo={backTo}
+        backLabel={backLabel}
+      >
+        <AddLiftingWithHistory
+          key={profile.uid}
+          profile={profile}
+          programState={programState}
+          readiness={readiness}
+          recentLayoff={recentLayoff}
+          recentRuns={recentRuns}
+          refreshProfile={refreshProfile}
+        />
+      </SettingsSection>
+    );
   }
 
   return (
@@ -91,11 +161,13 @@ export default function SettingsLiftPlan() {
         title="Lift plan"
         subtitle="Focus, experience, lift days, equipment, injuries"
         section="training"
+        backTo={backTo}
+        backLabel={backLabel}
       >
         {prefillGoal && (
           <p className="mb-3 px-3 py-2.5 rounded-xl bg-primary/10 text-xs text-foreground">
-            Prefilled for your{blockTitle ? ` ${blockTitle}` : ""} block —
-            review and save. Nothing changes until you save.
+            Prefilled for your{blockTitle ? ` ${blockTitle}` : ""} block.
+            Nothing changes until you save.
           </p>
         )}
         <ProgrammeSettings

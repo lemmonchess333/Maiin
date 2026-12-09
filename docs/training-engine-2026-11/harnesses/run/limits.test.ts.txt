@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+
+it("time limits", () => {
+  const today = "2026-11-30";
+  for (const [session, long] of [[null, null], [30, 60], [20, 30], [45, 90], [60, 150], [15, 15]] as const)
+    for (const distance of ["10k", "marathon"] as const) {
+      const limits = { sessionMinutes: session, longRunMinutes: long };
+      const s = getRaceGoalPlannerState({ distance, targetDate: "2027-03-21", currentDate: today, liftDays: 0, weeklyRunDays: 4, runTimeLimits: limits as never });
+      const plan = buildOnboardingPlan({ primaryGoal: "running", daysPerWeek: 0, equipment: "full_gym", gender: "male", experience: "beginner", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 4, raceDistance: distance, raceTargetDate: "2027-03-21", injuries: ["none"], weightKg: 75 } as never, "maintain" as never, today, { runTimeLimits: limits as never });
+      const runs = (plan.programState.runDays ?? []).map((r) => { const t = RUN_TEMPLATES.find((x) => x.id === r.templateId); return `${r.templateId}(${String(t?.estimatedDuration ?? "?")}m${r.timeLimit ? ` was ${r.timeLimit.originalTemplateId}` : ""})`; }).join(" ");
+      console.log(`limits ${String(session)}/${String(long)} ${distance} => "${s.statusTitle}" | "${s.statusDescription}" | timeLimitedRuns ${s.timeLimitedRuns} | short ${JSON.stringify(s.shortOfRace)} | wk1: ${runs}`);
+    }
+});

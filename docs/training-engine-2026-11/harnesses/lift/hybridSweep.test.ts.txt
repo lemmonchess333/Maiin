@@ -1,0 +1,46 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { build, checkPlan, Tally, letters, type Draft } from "./checks";
+import { longRunDaysOf } from "@/features/program/runPlacement";
+import { legSets } from "@/features/program/legSets";
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+const RUNS: Array<{ tag: string; d: Draft }> = [];
+for (const weeklyRunDays of [2, 3]) RUNS.push({ tag: `starter${weeklyRunDays}`, d: { runFrequency: "new", runMode: "starter", weeklyRunDays } });
+for (const rollingGoal of ["build_5k", "build_10k", "faster_5k", "keep_fit"]) for (const weeklyRunDays of [2, 3, 4, 5]) RUNS.push({ tag: `rolling-${rollingGoal}-${weeklyRunDays}`, d: { runFrequency: "regular", runMode: "freeform", rollingGoal, weeklyRunDays } });
+RUNS.push({ tag: "free", d: { runFrequency: "regular", runMode: "freeform", rollingGoal: null, weeklyRunDays: 3 } });
+for (const raceDistance of ["5k", "10k", "half", "marathon"]) for (const raceTargetDate of ["2026-12-20", "2027-01-24", "2027-03-21", "2027-06-13"]) for (const weeklyRunDays of [2, 3, 4, 5, 6]) for (const raceLegTrim of [true, false])
+  RUNS.push({ tag: `race-${raceDistance}-${raceTargetDate}-${weeklyRunDays}-${raceLegTrim ? "trim" : "notrim"}`, d: { runFrequency: "regular", runMode: "race_prep", raceDistance, raceTargetDate, weeklyRunDays, raceLegTrim } });
+const PICKS: Array<number[] | undefined> = [undefined, [0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [0, 6, 3], [0, 6], [1, 3, 5, 6], [2, 4, 6, 0, 1]];
+it("hybrid", () => {
+  const t = new Tally(); const lines: string[] = []; let threw = 0; const throws: string[] = [];
+  for (const primaryGoal of ["hypertrophy", "strength", "general", "running", "fat_loss"]) for (const daysPerWeek of [2, 3, 4, 5, 6]) for (const experience of ["beginner", "intermediate"]) for (const run of RUNS) for (const trainingDays of PICKS) {
+    const d = { primaryGoal, daysPerWeek, experience, trainingDays, ...run.d } as Draft;
+    const label = `${primaryGoal}/${daysPerWeek}d/${experience}/${run.tag}/${trainingDays ? trainingDays.join("") : "auto"}`;
+    try {
+      const p = build(d);
+      const vs = checkPlan(d, p).filter((x) => !x.key.startsWith("no-direct") && !x.key.startsWith("freq") && !x.key.startsWith("short-day") && !x.key.startsWith("pull<"));
+      const sched = p.weekSchedule as { day: number; type: string }[];
+      const runSlots = sched.filter((s) => s.type === "run" || s.type === "both").length;
+      const target = (p.profileUpdates as { weeklyRunDaysTarget?: number }).weeklyRunDaysTarget ?? 0;
+      if (runSlots !== target) vs.push({ key: "schedule-runs", detail: `${runSlots} run slots, target ${target}, ${letters(sched)}` });
+      const both = sched.filter((s) => s.type === "both").length;
+      const rest = sched.filter((s) => s.type === "rest").length;
+      if (both > 0 && rest > 0 && !trainingDays) vs.push({ key: "both-with-rest-free", detail: `${letters(sched)}` });
+      if (trainingDays && trainingDays.length < Math.max(daysPerWeek, target) && sched.some((s) => s.type !== "rest" && !trainingDays.includes(s.day))) vs.push({ key: "info:picked-too-few-fell-back", detail: `${trainingDays.join("")} for ${daysPerWeek}L+${target}R -> ${letters(sched)}` });
+      // the lift on the long run's eve, and the day after it
+      const long = longRunDaysOf(sched as never, false);
+      const pos = (dow: number) => (dow + 6) % 7;
+      const liftOrder = sched.filter((s) => s.type === "lift" || s.type === "both").map((s) => pos(s.day)).sort((a, b) => a - b);
+      const dayAt = (p2: number) => { const i = liftOrder.indexOf(p2); return i >= 0 ? p.programState.workouts[i] : undefined; };
+      for (const lr of long) {
+        const eve = dayAt((pos(lr) + 6) % 7), same = dayAt(pos(lr));
+        if (eve) vs.push({ key: `eve-of-long:${eve.dayType}`, detail: `${letters(sched)} long ${pos(lr)} ${eve.dayName} legsets ${legSets(eve)}` });
+        if (same) vs.push({ key: `same-day-as-long:${same.dayType}`, detail: `${letters(sched)} ${same.dayName} legsets ${legSets(same)}` });
+        if (eve && sched.filter((s) => s.type === "rest").length > 0) vs.push({ key: `eve-of-long-with-rest-days:${eve.dayType}`, detail: `${letters(sched)} long ${pos(lr)} ${eve.dayName}` });
+      }
+      t.add(label, vs); lines.push(label + "\t" + letters(sched) + "\t" + [...new Set(vs.map((x) => x.key))].join(","));
+    } catch (e) { threw++; if (throws.length < 10) throws.push(label + " :: " + String(e)); }
+  }
+  writeFileSync(OUT + "sweep-hybrid.tsv", lines.join("\n"));
+  writeFileSync(OUT + "sweep-hybrid.json", JSON.stringify({ threw, throws, ...t.report() }, null, 1));
+}, 3_600_000);

@@ -61,3 +61,55 @@ it("never supplies the previous account's follow count after an account switch",
   expect(result.current.count).toBeNull();
   expect(unfiredFailures()).toHaveLength(0);
 });
+
+/* What the phone kept is for a placeholder's shape on the next visit. The
+   fake's listener answers at once, so it is read here where the listener
+   gives no count: its read fails. */
+it("keeps the last count on the phone for the next visit, apart from the listener's answer", async () => {
+  seedFirestore({
+    "following/u1/users/p1": { followedAt: 1 },
+    "following/u1/users/p2": { followedAt: 2 },
+  });
+  const first = renderHook(useFollowingCount);
+  await waitFor(() => expect(first.result.current.count).toBe(2));
+  first.unmount();
+
+  // Social opened again, and this time the read fails.
+  failNextFirestore("onSnapshot", { path: "following/u1/users" });
+  const { result } = renderHook(useFollowingCount);
+  await flushSnapshots();
+  expect(unfiredFailures()).toHaveLength(0);
+  expect(result.current.kept).toBe(2);
+  // The kept count is not passed off as the listener's answer.
+  expect(result.current.count).toBeNull();
+  expect(result.current.failed).toBe(true);
+});
+
+it("keeps a count for one account only", async () => {
+  seedFirestore({ "following/u1/users/p1": { followedAt: 1 } });
+  const first = renderHook(useFollowingCount);
+  await waitFor(() => expect(first.result.current.count).toBe(1));
+  first.unmount();
+
+  uid = "u2";
+  failNextFirestore("onSnapshot", { path: "following/u2/users" });
+  const { result } = renderHook(useFollowingCount);
+  await flushSnapshots();
+  expect(result.current.kept).toBeNull();
+});
+
+it("reads a kept value that is not a count as none kept", async () => {
+  localStorage.setItem("u1:tropos.social.followingCount", "lots");
+  failNextFirestore("onSnapshot", { path: "following/u1/users" });
+  const { result } = renderHook(useFollowingCount);
+  await flushSnapshots();
+  expect(result.current.kept).toBeNull();
+});
+
+it("replaces the kept count with the listener's answer", async () => {
+  localStorage.setItem("u1:tropos.social.followingCount", "2");
+  seedFirestore({ "following/u1/users/p1": { followedAt: 1 } });
+  const { result } = renderHook(useFollowingCount);
+  await waitFor(() => expect(result.current.count).toBe(1));
+  expect(result.current.kept).toBe(1);
+});

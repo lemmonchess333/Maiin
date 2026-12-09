@@ -14,7 +14,10 @@
  */
 export type TabPath = "/" | "/program" | "/food" | "/social" | "/history";
 
-export function activeTabForPath(pathname: string): TabPath | null {
+export function activeTabForPath(
+  pathname: string,
+  opts?: { search?: string; from?: string | null }
+): TabPath | null {
   // Normalise a trailing slash (but keep root "/").
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
@@ -25,13 +28,20 @@ export function activeTabForPath(pathname: string): TabPath | null {
   if (p === "/program" || p.startsWith("/program/")) return "/program";
   // Analytics owns History + the per-exercise history drill-down.
   if (p === "/history" || p.startsWith("/history/")) return "/history";
+  if (p.startsWith("/user/")) {
+    if (
+      opts?.from === "home" ||
+      /(?:^|[?&])badges=all(?:&|$)/.test(opts?.search ?? "")
+    )
+      return null;
+    return "/social";
+  }
   // Social owns profiles, the weekly league, and community/race spaces
   // (including their posts). A space still belongs to Social when opened
   // from a training-plan card rather than the Together directory.
   if (
     p === "/social" ||
     p.startsWith("/social/") ||
-    p.startsWith("/user/") ||
     p === "/league" ||
     p.startsWith("/space/")
   )

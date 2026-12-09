@@ -201,7 +201,7 @@ w25 2026-08-24  plan week 25 progression  2/3 sessions  55–58 min
   sets/days: Chest 6/2 · FrontDelts 6/2 · SideDelts 2/1 · RearDelts 5/2 · Triceps 6/2 · Lats 5/2 · UpperBack 11/2 · LowerBack 6/2 · Biceps 7/2 · Quads 4/2 · Hamstrings 10/2 · Glutes 10/2 · Calves 2/1 · Abs 3/1
 
 w26 2026-08-31  plan week 26 progression  2/3 sessions  43–55 min
-  squat              plan 52.5 × 8 × 3  1RM 62.0 logged 56.0  52.5×[2] 42.5×[8] own | 37.5×[11,11] reps
+  squat              plan 50 × 8 × 3  1RM 61.9 logged 53.8  42.5×[8,8] own | 37.5×[11,11] reps
   bench-press        plan 32.5 × 8 × 3  1RM 37.8 logged 34.8  27.5×[8,8] own
   deadlift           plan 67.5 × 8 × 3  1RM 76.2 logged 76.0  60×[8,6,5] miss
   db-shoulder-press  plan 5 × 15 × 3  1RM 7.8 logged 7.5  5×[15,15,15] hold
@@ -210,7 +210,7 @@ w26 2026-08-31  plan week 26 progression  2/3 sessions  43–55 min
 
 summary
   sessions 68/78 · lighter weeks 0 · rule failures none
-  squat              1RM 45.0 → 62.0 (37.7%) · plan 35 → 52.5 kg · 46 sessions: 14 steps, 12 rep climbs, 0 holds, 3 misses, 1 lowered, 16 own weight
+  squat              1RM 45.0 → 61.9 (37.6%) · plan 35 → 50 kg · 46 sessions: 14 steps, 12 rep climbs, 0 holds, 3 misses, 1 lowered, 16 own weight
   bench-press        1RM 30.0 → 37.8 (25.9%) · plan 22.5 → 32.5 kg · 45 sessions: 11 steps, 12 rep climbs, 3 holds, 6 misses, 3 lowered, 10 own weight
   deadlift           1RM 55.7 → 76.2 (36.9%) · plan 40 → 67.5 kg · 45 sessions: 22 steps, 0 rep climbs, 0 holds, 6 misses, 1 lowered, 16 own weight
   db-shoulder-press  1RM 6.8 → 7.8 (14.3%) · plan 5 → 5 kg · 23 sessions: 0 steps, 7 rep climbs, 7 holds, 0 misses, 0 lowered, 9 own weight

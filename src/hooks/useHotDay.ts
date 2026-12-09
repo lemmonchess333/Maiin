@@ -28,9 +28,10 @@ export interface HotDay {
  * The weather for the places a run is started or looked at (the run page,
  * Home's day), and whether it is hot by the T+DP rule (heatAdjustment.ts).
  *
- * The weather is the setup strip's (`getCurrentWeather`): asked only once
- * location permission is already granted, kept ten minutes, and shared
- * between callers asking at once. A day whose weather can't be read (no
+ * The weather is the setup strip's (`getCurrentWeather`): it never asks for
+ * location (on the web it reads only once location is already allowed, and
+ * in the app from the native source, which never prompts), is kept ten
+ * minutes, and is shared between callers asking at once. A day whose weather can't be read (no
  * permission yet, no signal, the lookup failing) is not hot, so nothing
  * changes on it. Reads nothing while `enabled` is false.
  */

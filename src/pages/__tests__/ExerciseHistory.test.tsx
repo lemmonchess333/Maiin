@@ -4,18 +4,35 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
 // framer-motion → plain elements
-vi.mock("framer-motion", () => ({
-  motion: new Proxy(
+vi.mock("framer-motion", () => {
+  const motionProxy = new Proxy(
     {},
     {
       get: (_t: any, prop: string) => (props: any) => {
-        const { initial: _i, animate: _a, transition: _tr, ...rest } = props;
+        const {
+          initial: _i,
+          animate: _a,
+          exit: _e,
+          transition: _tr,
+          onAnimationStart: _os,
+          onAnimationComplete: _oc,
+          ...rest
+        } = props;
         const Tag = prop === "create" ? "div" : prop;
         return <Tag {...rest} />;
       },
     }
-  ),
-}));
+  );
+  return {
+    m: motionProxy,
+    motion: motionProxy,
+    AnimatePresence: ({ children }: any) => <>{children}</>,
+    useReducedMotion: () => false,
+    LazyMotion: ({ children }: any) => <>{children}</>,
+    domAnimation: {},
+    domMax: {},
+  };
+});
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/subscription", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/subscription")>()),
@@ -93,7 +110,7 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
     const { container } = renderAt("Totally Made Up Lift");
     expect(screen.getByText("Exercise not found")).toBeInTheDocument();
     expect(
-      screen.getByText(/isn’t in your logs or the exercise database/i)
+      screen.getByText(/isn’t in your logs or the exercise library/i)
     ).toBeInTheDocument();
     // Single action — the shared primitive's button (no separate top Back).
     expect(

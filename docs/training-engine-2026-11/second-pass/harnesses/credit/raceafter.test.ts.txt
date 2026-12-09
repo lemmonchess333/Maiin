@@ -1,0 +1,67 @@
+/**
+ * The weeks after a race whose saved run measured 90% of the race: the
+ * server's two rules (recovery entry, no-show sweep) given the run as
+ * measured, everything else the simulator's own. Compared with the same
+ * season where the run measured the full distance.
+ */
+import { createRequire } from "node:module";
+import { afterEach, describe, it } from "vitest";
+import { SUB_330, OWNER_MARATHON, HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { capture, day } from "./capture";
+
+const req = createRequire(import.meta.url);
+const recon = req("../../../functions/lib/raceReconciliation");
+const origEntry = recon.decideRecoveryEntry;
+const origSweep = recon.decideReconciliationActions;
+const short = (r: { distance?: number }) => ({ ...r, distance: (r.distance ?? 0) * 0.9 });
+
+afterEach(() => {
+  recon.decideRecoveryEntry = origEntry;
+  recon.decideReconciliationActions = origSweep;
+});
+
+const byId = new Map(RUN_TEMPLATES.map((t) => [t.id, t]));
+const label = (id: string) => byId.get(id)?.name ?? id;
+
+describe("after a race measured short", () => {
+  for (const [persona, weeks] of [
+    [SUB_330, 23],
+    [OWNER_MARATHON, 33],
+    [HYBRID_3_4_TRIM, 22],
+  ] as const) {
+    it(persona.name, () => {
+      const full = capture(persona, weeks);
+      recon.decideRecoveryEntry = (p: unknown, s: unknown, run: { distance?: number }) =>
+        origEntry(p, s, short(run));
+      recon.decideReconciliationActions = (p: unknown, s: unknown, runs: { distance?: number }[], now: number) =>
+        origSweep(p, s, (runs ?? []).map(short), now);
+      const cut = capture(persona, weeks);
+      const race = full.find((s) => s.state.runPlan?.raceGoal?.targetDate)!.state.runPlan!.raceGoal!.targetDate;
+      const lines: string[] = [];
+      for (const off of [1, 2, 3, 8, 9, 15, 22]) {
+        const d = day(race, off);
+        const a = full.find((s) => s.moment === "morning" && s.date === d);
+        const b = cut.find((s) => s.moment === "morning" && s.date === d);
+        if (!a || !b) continue;
+        const show = (s: typeof a) => {
+          const rd = (s.state.runDays ?? []).find((r) => r.date === d);
+          const lift = s.state.workouts?.length ? `${s.state.workouts.filter((w) => !w.completed && !w.skipped).length} lifts to do` : "";
+          return `${s.profile.runMode}/${s.state.runPlan?.phase ?? "-"} ${rd ? label(rd.userOverride || rd.templateId) : "no run"}${lift ? ", " + lift : ""}`;
+        };
+        lines.push(`race+${off} ${d}: full ${show(a)} | 90% ${show(b)}`);
+      }
+      // Each week's planned run minutes for four weeks after the race.
+      const weekMinutes = (snaps: typeof full) =>
+        [1, 8, 15, 22].map((off) => {
+          const mon = snaps.find((s) => s.moment === "morning" && s.date === day(race, off));
+          if (!mon) return "-";
+          const rds = (mon.state.runDays ?? []).filter((r) => r.date && r.date >= day(race, off) && r.date < day(race, off + 7));
+          const mins = rds.reduce((n, r) => n + (byId.get(r.userOverride || r.templateId)?.estimatedDuration ?? 0), 0);
+          const long = rds.map((r) => byId.get(r.userOverride || r.templateId)).filter((t) => t?.type === "long").map((t) => t!.name);
+          return `${rds.length} runs ${mins} min${long.length ? " long " + long.join("/") : ""}`;
+        });
+      console.log(`${persona.name}, race ${race}\n  ${lines.join("\n  ")}\n  weeks after, full: ${weekMinutes(full).join("; ")}\n  weeks after, 90%:  ${weekMinutes(cut).join("; ")}`);
+    }, 900_000);
+  }
+});

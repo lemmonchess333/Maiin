@@ -1,0 +1,30 @@
+/** "Marathon pace" in three places: the marathon band (long-run blocks with
+ *  no goal time, Run24 (9)), the race pace (Riegel, race day and the
+ *  prediction), and the goal-pace gate. Also a hot day's first time trial. */
+import { it } from "vitest";
+import { manualRunFitness, paceTableFromFitness, vdotFromRace, effortVdot } from "@/lib/runPaces";
+import { heatSlowdown } from "@/lib/heatAdjustment";
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function raceTime(vdot: number, d: number) { let lo = d / 10, hi = d; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (vdotFromRace(d, m) > vdot) lo = m; else hi = m; } return (lo + hi) / 2; }
+it("marathon pace three ways", () => {
+  for (const vdot of [30, 36, 40, 45, 50, 55, 60]) {
+    const t5 = Math.round(raceTime(vdot, 5000));
+    const table = paceTableFromFitness(manualRunFitness({ benchmark: { distanceM: 5000, timeS: t5 }, vdot }, new Date()))!;
+    const bandMid = (table.marathon[0] + table.marathon[1]) / 2;
+    const riegel = table.race.marathon;
+    const daniels = raceTime(vdot, 42195) / 42.195;
+    console.log(`VDOT ${vdot} (5K ${fmt(t5)}): marathon band ${fmt(table.marathon[0])}-${fmt(table.marathon[1])} mid ${fmt(bandMid)} (= ${fmt(bandMid * 42.195)}) | Riegel race pace ${fmt(riegel)} (= ${fmt(riegel * 42.195)}) | Daniels-Gilbert equivalent ${fmt(daniels)} (= ${fmt(daniels * 42.195)}) | half: T band ${fmt(table.threshold[0])}-${fmt(table.threshold[1])} vs half race pace ${fmt(table.race.half)}`);
+    // goal half at +g VDOT vs threshold fast edge
+    for (const g of [2, 3, 3.9]) {
+      const hmp = raceTime(vdot + g, 21097.5) / 21.0975;
+      if (hmp < table.threshold[0]) console.log(`   half goal at +${g} VDOT: ${fmt(hmp)}/km, faster than the T band's fast edge ${fmt(table.threshold[0])} by ${Math.round(table.threshold[0] - hmp)} s/km`);
+    }
+  }
+  for (const sumF of [135, 145, 155, 165, 175]) {
+    const s = heatSlowdown(sumF)!;
+    const mid = (s.from + s.to) / 2;
+    const t = 25 * 60;
+    const hot = { kind: "race" as const, distanceM: 5000, timeS: t * (1 + mid) };
+    console.log(`hot first trial at T+DP ${sumF}F: 25:00 reads ${fmt(hot.timeS)}, VDOT ${effortVdot(hot).toFixed(1)} against ${vdotFromRace(5000, t).toFixed(1)}`);
+  }
+});

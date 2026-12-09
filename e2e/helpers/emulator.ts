@@ -46,7 +46,7 @@ const __dirnameLocal = dirname(__filenameLocal);
 
 const firebaseJsonPath = join(__dirnameLocal, "..", "..", "firebase.json");
 const firebaseJson = JSON.parse(
-  readFileSync(firebaseJsonPath, "utf8"),
+  readFileSync(firebaseJsonPath, "utf8")
 ) as FirebaseJson;
 
 const authEmu = firebaseJson.emulators?.auth ?? {};
@@ -63,8 +63,10 @@ function normalizeHost(host: string | undefined): string | undefined {
 
 export const emulatorActive =
   process.env.E2E_AUTH_EMULATOR === "1" &&
-  normalizeHost(process.env.FIREBASE_AUTH_EMULATOR_HOST) === EXPECTED_AUTH_HOST &&
-  normalizeHost(process.env.FIRESTORE_EMULATOR_HOST) === EXPECTED_FIRESTORE_HOST;
+  normalizeHost(process.env.FIREBASE_AUTH_EMULATOR_HOST) ===
+    EXPECTED_AUTH_HOST &&
+  normalizeHost(process.env.FIRESTORE_EMULATOR_HOST) ===
+    EXPECTED_FIRESTORE_HOST;
 
 /**
  * Fail-loud variant for seed scripts. Silent skip is dangerous in
@@ -84,7 +86,7 @@ export function assertEmulatorEnvOrExit(): void {
       `  Received FIREBASE_AUTH_EMULATOR_HOST=${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "<unset>"}\n` +
       `  Received FIRESTORE_EMULATOR_HOST=${process.env.FIRESTORE_EMULATOR_HOST ?? "<unset>"}\n` +
       `  Boot emulators first via:\n` +
-      `    firebase emulators:start --only auth,firestore`,
+      `    firebase emulators:start --only auth,firestore`
   );
 
   process.exit(1);

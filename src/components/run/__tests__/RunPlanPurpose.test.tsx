@@ -108,6 +108,30 @@ describe("current run planning explanation", () => {
     ).toBeVisible();
   });
 
+  /* Eng1 call 13: a long run held to the runs done, with no starting
+     point, says it builds after each week run. */
+  it("says a long run held to the runs done builds after each week run", () => {
+    const run: ScheduledRunDay = {
+      id: "h",
+      dayIndex: 0,
+      date: "2026-11-08",
+      templateId: "long_14k",
+      type: "long",
+      trainingBasis: {
+        originalTemplateId: "long_18k",
+        confirmedAt: "2026-11-02",
+        reason: "runs",
+      },
+    };
+    render(<RunPlanPurpose run={run} runDays={[run]} />);
+    fireEvent.click(screen.getByText("Why this run"));
+    expect(
+      screen.getByText(
+        /^Shorter for now: the long run builds a step after each week you run\. You can review this in your run plan settings\./
+      )
+    ).toBeVisible();
+  });
+
   it("does not render an empty disclosure", () => {
     render(<RunPlanPurpose run={undefined} runDays={[]} />);
     expect(screen.queryByText("Why this run")).toBeNull();

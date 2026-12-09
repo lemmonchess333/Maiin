@@ -1,14 +1,14 @@
-import StatRow from "@/components/review/StatRow";
+import StatRow, { type StatJob } from "@/components/review/StatRow";
 import { Button } from "@/components/ui/Button";
 import { proLineWords, proNothingLine, type ProLine } from "@/lib/proReport";
 
-/** Each line's rule takes the colour of what it changed: food or running. */
-const RULE: Record<ProLine["kind"], string> = {
-  calories: "bg-nutrition",
-  photo_scans: "bg-nutrition",
-  typed_scans: "bg-nutrition",
-  paces: "bg-running",
-  race_plan: "bg-running",
+/** Each line's figure takes the colour of what it changed: food or running. */
+const JOB: Record<ProLine["kind"], StatJob> = {
+  calories: "nutrition",
+  photo_scans: "nutrition",
+  typed_scans: "nutrition",
+  paces: "running",
+  race_plan: "running",
 };
 
 /**
@@ -38,7 +38,7 @@ export function ProLines({
         return (
           <StatRow
             key={line.kind}
-            rule={RULE[line.kind]}
+            job={JOB[line.kind]}
             value={words.value}
             caption={words.caption}
           />

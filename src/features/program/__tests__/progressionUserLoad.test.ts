@@ -538,8 +538,9 @@ const three = (weight: number, reps: number) =>
 
 const autoOff = { settings: { autoProgression: false, smallPlates: false } };
 
-/** An easing block in its first week: progression is held. */
-const heldWeek: Partial<ProgramState> = {
+/** An "Easing back in" block in its first week, which held progression
+ *  until Eng1 call 8 (28 November 2026). */
+const easingWeek: Partial<ProgramState> = {
   trainingBlock: {
     id: "2026-10-05-1",
     owned: true,
@@ -607,17 +608,24 @@ describe("at the finish (applySessionProgression)", () => {
     expect(finish(stateWith(linear), three(60, 6)).weight).toBe(62.5);
   });
 
-  it("a held week keeps the prescription, auto-progression on or off", () => {
+  it("an easing block's first weeks progress as any week (Eng1 call 8)", () => {
+    /* Coming back has one way in, Welcome back's Ease back in (Lift4
+       (11)); the block's pace no longer holds the weights for two weeks.
+       Its first week finishes exactly as the same week with no block. */
     for (const settings of [
       { autoProgression: true, smallPlates: false },
       { autoProgression: false, smallPlates: false },
     ]) {
-      const out = finish(
-        stateWith(bench(), { ...heldWeek, settings }),
-        three(50, 6)
-      );
-      expect(out.weight).toBe(60);
-      expect(out.performanceHistory).toHaveLength(1); // recorded, as before
+      for (const sets of [three(50, 6), three(60, 6), three(62.5, 7)]) {
+        const plain = finish(stateWith(bench(), { settings }), sets);
+        expect(
+          finish(stateWith(bench(), { ...easingWeek, settings }), sets)
+        ).toEqual(plain);
+      }
+      expect(
+        finish(stateWith(bench(), { ...easingWeek, settings }), three(50, 6))
+          .weight
+      ).toBe(50);
     }
   });
 
@@ -721,11 +729,19 @@ describe("at the finish, a bodyweight lift follows the load added (Pgm8 L6)", ()
 
   it("the rep climb's prompt to add load goes once the plan carries some", () => {
     const prompt =
-      "Hitting 10+ reps — add load (weighted vest / band) to keep progressing.";
+      "Hitting 10+ reps. Add load (a weighted vest or band) to keep progressing.";
+    // A plan saved before the prompt lost its dash says it the old way.
+    const legacy =
+      "Hitting 10+ reps \u2014 add load (weighted vest / band) to keep progressing.";
+    for (const notes of [prompt, legacy]) {
+      const loaded = finish(
+        stateWith(pullUps({ reps: 10, notes })),
+        three(5, 8)
+      );
+      expect(loaded.weight).toBe(5);
+      expect(loaded.notes).toBeUndefined();
+    }
     const atTop = pullUps({ reps: 10, notes: prompt });
-    const loaded = finish(stateWith(atTop), three(5, 8));
-    expect(loaded.weight).toBe(5);
-    expect(loaded.notes).toBeUndefined();
     // Any other note stays, and so does the prompt while there is no load.
     const swapped = "Swapped from Lat Pulldown (shoulder limitation)";
     expect(

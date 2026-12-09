@@ -1,9 +1,17 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { EASE_OVERSHOOT } from "@/lib/motion";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
 import { startLabel } from "@/features/program/sessionStart";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
-import WeekPulseCard from "@/components/WeekPulseCard";
+import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import CompletionExtras from "@/components/workout/CompletionExtras";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
@@ -16,25 +24,30 @@ import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
-import { CATEGORY_DISPLAY } from "@/components/analytics/muscleGroupTaxonomy";
-import { movementCategoryLabel } from "@/lib/exerciseMovementCategory";
+import SessionMuscleMapCard from "@/components/workout/SessionMuscleMapCard";
+import { buildSessionMuscleMap } from "@/lib/sessionMuscleMap";
 import { liftDayLine } from "@/lib/liftDayLabel";
 import { liftSessionDay } from "@/lib/liftCompletion";
 import { sessionWork, setsFigure, workFigure } from "@/lib/liftFigures";
-import { ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
+import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
+import FinishWeek from "@/components/workout/FinishWeek";
+import { useSessionWeek } from "@/hooks/useSessionWeek";
 import {
   finishKicker,
   finishRegister,
   rewardLine,
+  rewardSentence,
   summaryLine,
+  type RewardLineContext,
 } from "@/lib/finishMoment";
 import type { PostMoment } from "@/lib/postMoments";
 import { liftUnitLabel } from "@/lib/liftLoad";
@@ -116,6 +129,11 @@ interface SessionCompleteScreenProps {
   /** The account's first workout though it has run before
    *  (`isFirstOfSport`): rewarded as a first. */
   firstOfSport?: boolean;
+  /** The saved workout's id, once saved: a shared card's page goes with
+   *  it (Soc17 call 1). */
+  savedWorkoutId?: string;
+  /** Optional host-specific post-save slot (e.g. routine template sync). */
+  completionExtras?: ReactNode;
 }
 
 export default function SessionCompleteScreen({
@@ -142,6 +160,8 @@ export default function SessionCompleteScreen({
   onRename,
   moments = null,
   firstOfSport = false,
+  savedWorkoutId,
+  completionExtras,
 }: SessionCompleteScreenProps) {
   const today = useLocalDateKey();
   /* The detail being changed: when it started, or its name. */
@@ -171,13 +191,20 @@ export default function SessionCompleteScreen({
           ? "Saved"
           : "Not saved yet";
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  const detailsOpen = detailsToggled ?? saved;
+
   /* Saving swaps the review's Save for the saved screen's Done, pinned at
-     the bottom (Pol1). The button that had focus goes with the review, so
-     a screen reader would start again from the top: focus moves to Done,
-     unless something else on the screen already holds it. */
+     the bottom (Pol1). Reset scroll to the top so the celebration hero lands
+     cleanly below the status bar, and move focus to Done unless something
+     else on the screen already holds it. */
   const doneRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!saved) return;
+    if (typeof scrollRef.current?.scrollTo === "function") {
+      scrollRef.current.scrollTo({ top: 0 });
+    }
     const active = document.activeElement;
     if (!active || active === document.body)
       doneRef.current?.focus({ preventScroll: true });
@@ -248,6 +275,10 @@ export default function SessionCompleteScreen({
   const bests = prRows.filter(({ result }) => result.kind === "best");
   const firsts = prRows.filter(({ result }) => result.kind !== "best");
 
+  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState<string | null>(
+    null
+  );
+
   /* Muscles worked: working sets per movement category, most first. The
      figure tints the same categories, from the front or the back as the
      session leans. */
@@ -264,6 +295,37 @@ export default function SessionCompleteScreen({
   });
   const muscleRows = [...setsByCategory.entries()].sort((a, b) => b[1] - a[1]);
   const muscleCategories = muscleRows.map(([category]) => category);
+
+  const muscleModel = useMemo(() => {
+    const bestNames = new Set<string>();
+    for (const [key, result] of prResults ?? []) {
+      if (result.kind === "best") {
+        bestNames.add(key.slice(0, key.lastIndexOf(":")));
+      }
+    }
+    return buildSessionMuscleMap(
+      exercises.map((ex, exIdx) => ({
+        name: ex.name,
+        exerciseId: ex.exerciseId,
+        movementCategory: ex.movementCategory,
+        repUnit: ex.repUnit,
+        sets: (setLogs[exIdx] ?? [])
+          .filter((s) => s.completed)
+          .map((s) => ({
+            reps: s.reps,
+            weightKg: s.weight,
+            type: s.type,
+          })),
+        hasBest: bestNames.has(ex.name),
+      }))
+    );
+  }, [exercises, setLogs, prResults]);
+  const activeMuscleGroup =
+    selectedMuscleGroup &&
+    muscleModel.groups.some((g) => g.group === selectedMuscleGroup)
+      ? selectedMuscleGroup
+      : null;
+
   /* The card's picture is the session's main lift, drawn, as Train and
      Home picture the day: the first exercise with a drawing that got a
      working set. The muscle figure stands in when none has one. */
@@ -298,6 +360,7 @@ export default function SessionCompleteScreen({
         totalSets: ex.sets,
         bestWeight: bestSet?.weight || 0,
         bestReps: bestSet?.reps || 0,
+        muscleGroup: muscleModel.exerciseGroupByIndex[exIdx] ?? null,
       };
     })
     .filter((e) => e.setsCompleted > 0);
@@ -321,31 +384,51 @@ export default function SessionCompleteScreen({
     : undefined;
   const rewardExerciseId = rewardPrRow?.exerciseId;
   const bestBefore = rewardPrRow?.result.bestBeforeSession;
-  const line = reward
-    ? rewardLine(reward.moment, {
-        sport: "lift",
-        distanceUnit: "km",
-        loadIn: (kg) => kitLoadIn(kg, liftUnit, rewardExerciseId),
-        loadUnit: liftUnitLabel(liftUnit),
-        prBefore: bestBefore
-          ? { weightKg: bestBefore.weight, reps: bestBefore.reps }
-          : null,
-      })
-    : null;
+  /* The first screen's line is the reward's one sentence (§14m rule 30),
+     so it stays. A session's only best, when that line already says it
+     and what it beat, is not listed again under it; from two bests the
+     list sums the session up, the one in the line included. */
+  const listedBests =
+    bests.length === 1 && rewardPrRow?.key === bests[0].key ? [] : bests;
+  const lineContext: RewardLineContext = {
+    sport: "lift",
+    distanceUnit: "km",
+    loadIn: (kg) => kitLoadIn(kg, liftUnit, rewardExerciseId),
+    loadUnit: liftUnitLabel(liftUnit),
+    prBefore: bestBefore
+      ? { weightKg: bestBefore.weight, reps: bestBefore.reps }
+      : null,
+  };
+  const line = reward ? rewardLine(reward.moment, lineContext) : null;
+  /* The share card's form of it, which names no one ("Rowed …"). */
+  const cardLine = reward
+    ? rewardSentence(
+        rewardLine(reward.moment, { ...lineContext, voice: "card" })
+      )
+    : undefined;
+  /* The week the lift counts for, on the first screen under its line
+     (owner, 29 November 2026): the day it started, which a session begun
+     on Sunday night keeps past midnight. Read once the session is saved,
+     so it is in the week. What comes next is the week's caption; if the
+     week cannot be read, the line says it, as before. */
+  const sessionDay = liftSessionDay(startedAt);
+  const weekRead = useSessionWeek(saved ? sessionDay : null);
+  const weekShown = saved && weekRead.status !== "failed";
   /* The routine session's one line: a plan's week done, else what comes
-     next. Either way it is said once on the screen. */
+     next when the week is not there to say it. Either way it is said once
+     on the screen. */
   const quietLine = saved
-    ? (summaryLine(moments) ?? planContext?.next ?? null)
+    ? (summaryLine(moments) ?? (weekShown ? null : (planContext?.next ?? null)))
     : null;
   /* The first screen's line: a reward's, else the routine one. What comes
-     next is said below whenever this line did not say it, so a new best
-     or a first never takes it off the screen. */
+     next is said under the week, or below whenever neither said it, so a
+     new best or a first never takes it off the screen. */
   const heroLine = line ?? quietLine;
   const variantNote =
     sessionVariant === "easier_today"
       ? "Easier session. Your regular plan stays in place."
       : sessionVariant === "time_budget"
-        ? "Session prepared for your usual time. Your full programme stays in place."
+        ? "Session prepared for your usual time."
         : sessionVariant
           ? `Express ${sessionVariant === "express45" ? "45" : "30"}: the essentials, done.`
           : null;
@@ -355,18 +438,18 @@ export default function SessionCompleteScreen({
   const prCutout =
     rewardPr && rewardExerciseId ? getFormArtCutout(rewardExerciseId) : null;
   const object =
-    prCutout && rewardPr
-      ? { cutout: prCutout, exerciseName: rewardPr.exercise }
+    prCutout && rewardPr && rewardExerciseId
+      ? {
+          cutout: prCutout,
+          exerciseName: rewardPr.exercise,
+          exerciseId: rewardExerciseId,
+        }
       : leadArt;
   const picture = object ? (
-    <img
+    <FinishFigure
       src={formArtCutoutUrl(object.cutout)}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      decoding="async"
-      data-lead-drawing={object.exerciseName}
-      className="exercise-drawing h-full max-h-80 w-[min(70%,17rem)] object-contain"
+      leadDrawing={object.exerciseName}
+      className="exercise-drawing"
     />
   ) : hasMuscleFigure(muscleCategories) ? (
     <MiniMuscleFigure
@@ -386,421 +469,480 @@ export default function SessionCompleteScreen({
     : `${dayLabel} · ${finishKicker(startedAt, endedAt)}`;
 
   return (
-    <motion.div
+    <m.div
       /* No fade under Reduce Motion: the screen is there at once, as every
-         entrance inside it already is. */
+         entrance inside it already is. Keeping `pt-[var(--safe-top)]` on
+         the outer non-scrolling shell keeps the iOS status bar / Dynamic
+         Island shielded from scrolled content underneath. */
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       role="region"
       aria-label="Session completion"
-      className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
+      className="fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top)]"
     >
-      {/* A column at least the screen's height, so the saved screen's
-          Done can sit at the bottom of a short one and stay pinned there
-          on a long one. The footer owns the safe area once it shows. */}
-      <div
-        className={cn(
-          "max-w-md mx-auto px-5 min-h-full flex flex-col",
-          !saved && "pb-[calc(2rem+var(--safe-bottom))]"
-        )}
-      >
-        {/* The first screen (DS4, §14m rule 30): the kicker, the object,
-            the session done, one figure and one line, then Share and Done
-            pinned under them. Saved, it fills the screen above the footer
-            (5.75rem) less 4.5rem, so the next section's heading and the top
-            of its card peek above Share and Done as the cue that there is
-            more (owner, 7 November 2026: no empty band, no seventh block).
-            The object's area takes the height the rest leaves. */}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        {/* A column at least the screen's height, so the saved screen's
+            Done can sit at the bottom of a short one and stay pinned there
+            on a long one. The footer owns the safe area once it shows. */}
         <div
           className={cn(
-            "flex flex-col pt-6",
-            saved &&
-              "min-h-[calc(100svh-var(--safe-top)-var(--safe-bottom)-10.25rem)]"
+            "max-w-md md:max-w-lg mx-auto px-5 min-h-full flex flex-col",
+            !saved && "pb-[calc(2rem+var(--safe-bottom))]"
           )}
         >
-          <FinishHero
-            fill={saved}
-            kicker={kicker}
-            tone={reward?.tone ?? null}
-            confetti={reward?.confetti ?? false}
-            picture={picture}
-            title={heading}
-            figure={{ to: work.to, format: work.format }}
-            caption={`${work.unit} in ${durationWords}`}
-            line={heroLine ?? (saved ? null : variantNote)}
-            lineIcon={
-              reward?.tone === "achievement"
-                ? "trophy"
-                : reward?.moment.kind === "streak"
-                  ? "flame"
-                  : null
-            }
-          />
-        </div>
+          {/* The first screen (DS4, §14m rule 30): the kicker, the object,
+              the session done with its figure, one line, the week with what
+              comes next (once saved), then Share and Done pinned under them:
+              six blocks at most, since what comes next is the week's caption
+              and no longer a line of its own. Saved, it fills the screen
+              above the footer (5.75rem) less 4.5rem, so the next section's heading and the top
+              of its card peek above Share and Done as the cue that there is
+              more (owner, 7 November 2026: no empty band, no seventh block).
+              The object's area takes the height the rest leaves. */}
+          <div
+            className={cn(
+              "flex flex-col",
+              saved
+                ? "pt-6 min-h-[calc(100svh-var(--safe-top)-var(--safe-bottom)-10.25rem)]"
+                : "pt-4"
+            )}
+          >
+            <FinishHero
+              fill={saved}
+              review={!saved}
+              kicker={kicker}
+              tone={reward?.tone ?? null}
+              confetti={reward?.confetti ?? false}
+              picture={picture}
+              title={heading}
+              figure={{ to: work.to, format: work.format }}
+              caption={`${work.unit} in ${durationWords}`}
+              line={heroLine ?? (saved ? null : variantNote)}
+              lineIcon={
+                reward?.tone === "achievement"
+                  ? "trophy"
+                  : reward?.moment.kind === "streak"
+                    ? "flame"
+                    : null
+              }
+              week={
+                weekShown ? (
+                  <FinishWeek
+                    read={weekRead}
+                    sessionDay={sessionDay}
+                    next={planContext?.next ?? null}
+                  />
+                ) : null
+              }
+            />
+          </div>
 
-        <div className="space-y-6 pt-6 pb-6">
-          {/* Before saving, the decision comes before the session's
+          <div className="space-y-6 pt-6 pb-6">
+            {/* Before saving, the decision comes before the session's
               detail. First what the save says about the session that can
               still be changed: when it started, and an empty workout's
               name. */}
-          {!saved && (onChangeStart || onRename) && (
-            <Card padded={false} className="divide-y divide-border">
-              {onRename && (
-                <DetailRow
-                  label="Name"
-                  value={dayLabel}
-                  action="Rename"
-                  disabled={completing}
-                  onClick={() => setChanging("name")}
-                />
-              )}
-              {onChangeStart && startedAt !== undefined && (
-                <DetailRow
-                  label="Started"
-                  value={startLabel(startedAt, today)}
-                  action="Change"
-                  numeric
-                  disabled={completing}
-                  onClick={() => setChanging("start")}
-                />
-              )}
-            </Card>
-          )}
-          {changing === "start" && onChangeStart && startedAt !== undefined && (
-            <StartTimeSheet
-              startedAt={startedAt}
-              accountStart={accountStart}
-              planWeek={planWeek}
-              onSave={(at) => {
-                onChangeStart(at);
-                setChanging(null);
-              }}
-              onClose={() => setChanging(null)}
-            />
-          )}
-          {changing === "name" && onRename && (
-            <RenameWorkoutSheet
-              name={dayName}
-              onSave={(name) => {
-                onRename(name);
-                setChanging(null);
-              }}
-              onClose={() => setChanging(null)}
-            />
-          )}
-          {!saved && (
-            <div className="space-y-2">
-              <p
-                role="status"
-                className="text-center text-sm text-muted-foreground"
+            {!saved && (onChangeStart || onRename) && (
+              <Card
+                padded={false}
+                tone="flat"
+                className="divide-y divide-border"
               >
-                {status}
-              </p>
-              {onEdit && unticked > 0 && (
-                <p className="text-center text-sm text-muted-foreground">
-                  <InlineNumerals>
-                    {`${unticked} ${unticked === 1 ? "set" : "sets"} you haven’t ticked won’t be saved.`}
-                  </InlineNumerals>
-                </p>
-              )}
-              <Button
-                fullWidth
-                variant="neutral"
-                aria-label={
-                  saveStatus === "needs-attention"
-                    ? "Retry sync"
-                    : "Save workout"
-                }
-                onClick={onFinish}
-                loading={completing}
-              >
-                {saveStatus === "needs-attention"
-                  ? "Retry sync"
-                  : "Save workout"}
-              </Button>
-              {onEdit && (
-                <Button
-                  fullWidth
-                  variant="secondary"
-                  onClick={onEdit}
-                  disabled={completing}
-                >
-                  Edit workout
-                </Button>
-              )}
-              <Button
-                fullWidth
-                variant="ghost"
-                onClick={onClose}
-                disabled={completing}
-              >
-                {saveStatus === "needs-attention"
-                  ? "Close"
-                  : "Close without saving"}
-              </Button>
-            </div>
-          )}
-
-          {/* Below the first screen: the session's new bests in full, the
-              badge it earned, what comes next, the week, sharing, and the
-              muscles it worked. The bests land a beat after the screen, a
-              little large and settling, and their trophy after them
-              (Pol1). */}
-          {bests.length > 0 && (
-            <motion.section
-              aria-labelledby="session-new-bests"
-              className="space-y-2 origin-top"
-              initial={reduce ? false : { opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{
-                delay: 0.45,
-                duration: 0.46,
-                ease: [0.34, 1.56, 0.64, 1],
-              }}
-            >
-              <SectionHeading
-                size="compact"
-                id="session-new-bests"
-                className="flex items-center gap-2"
-              >
-                New bests
-                <span className="rounded-full bg-achievement/15 px-2 text-sm font-bold font-mono tabular-nums text-achievement-strong">
-                  {bests.length}
-                </span>
-              </SectionHeading>
-              <Card padded={false} className="divide-y divide-border">
-                {bests.map(({ key, name, exerciseId, result }) => (
-                  <div key={key} className="flex items-center gap-3 p-3">
-                    <ExerciseThumb exerciseId={exerciseId ?? ""} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {name}
-                      </p>
-                      <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
-                        {formatKitLoad(result.weight, liftUnit, exerciseId)} ×{" "}
-                        {result.reps}
-                      </p>
-                      {result.bestBeforeSession && (
-                        <p className="text-xs text-muted-foreground">
-                          Was{" "}
-                          <span className="font-mono tabular-nums">
-                            {formatKitLoad(
-                              result.bestBeforeSession.weight,
-                              liftUnit,
-                              exerciseId
-                            )}{" "}
-                            × {result.bestBeforeSession.reps}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                    <motion.span
-                      className="shrink-0"
-                      initial={
-                        reduce ? false : { opacity: 0, scale: 0.4, rotate: -18 }
-                      }
-                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                      transition={{
-                        delay: 0.7,
-                        duration: 0.52,
-                        ease: [0.34, 1.56, 0.64, 1],
-                      }}
-                    >
-                      <Trophy
-                        className="size-5 text-achievement"
-                        aria-hidden="true"
-                      />
-                    </motion.span>
-                  </div>
-                ))}
-              </Card>
-            </motion.section>
-          )}
-
-          {/* The badge this session earned sits with its new bests, the
-              first thing under the first screen (Pol1, DS4). */}
-          {saved && <SessionBadge />}
-
-          {firsts.length > 0 && (
-            <Card size="compact" tone="muted" className="space-y-1">
-              {firsts.map(({ key, name, exerciseId, result }) => (
-                <p key={key} className="text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">{name}</span>
-                  {" · "}
-                  <InlineNumerals>
-                    {setPRDescription(result, liftUnit, exerciseId)}
-                  </InlineNumerals>
-                </p>
-              ))}
-            </Card>
-          )}
-
-          {/* What comes next, when the first screen's line said something
-              else; and a shorter session's note, said once. */}
-          {saved && planContext && heroLine !== planContext.next && (
-            <p className="text-sm text-muted-foreground">
-              <InlineNumerals>{planContext.next}</InlineNumerals>
-            </p>
-          )}
-          {saved && variantNote && (
-            <p className="text-sm text-muted-foreground">{variantNote}</p>
-          )}
-          {/* The week the lift counts for: the day it started, which a
-              session begun on Sunday night keeps past midnight. */}
-          {saved && <WeekPulseCard sessionDay={liftSessionDay(startedAt)} />}
-          {saved && (
-            <CompletionExtras share={share} badge={false} kind="lift" />
-          )}
-          {/* Someone the lifter follows trained today too: give them
-              props, as the run's finish offers (App1 Q30). Mounted once the
-              session is saved; nothing shows otherwise. */}
-          {saved && (
-            <OptionalSummaryBoundary>
-              <Suspense fallback={null}>
-                <SavedSessionKudos
-                  uid={user?.uid}
-                  fromName={profile?.displayName}
-                />
-              </Suspense>
-            </OptionalSummaryBoundary>
-          )}
-
-          {hasMuscleFigure(muscleCategories) && (
-            <Card className="@container">
-              {/* The session's drawing is the first screen's, so the
-                  muscles figure stands here, unless it already stands up
-                  there. At larger text sizes it goes above the list, so it
-                  cannot squeeze the names or set counts out. */}
-              <div className="flex items-center gap-4 @max-[16em]:flex-col @max-[16em]:items-stretch">
-                {object && (
-                  <MiniMuscleFigure
-                    categories={muscleCategories}
-                    className="h-32 w-auto shrink-0 self-center"
+                {onRename && (
+                  <DetailRow
+                    label="Name"
+                    value={dayLabel}
+                    action="Rename"
+                    disabled={completing}
+                    onClick={() => setChanging("name")}
                   />
                 )}
-                <div className="min-w-0 flex-1">
-                  <SectionHeading size="compact" as="h3">
-                    Muscles worked
-                  </SectionHeading>
-                  <ul className="mt-2 space-y-1">
-                    {muscleRows.slice(0, 4).map(([category, count]) => (
-                      <li
-                        key={category}
-                        className="flex items-baseline justify-between gap-3 text-sm"
+                {onChangeStart && startedAt !== undefined && (
+                  <DetailRow
+                    label="Started"
+                    value={startLabel(startedAt, today)}
+                    action="Change"
+                    numeric
+                    disabled={completing}
+                    onClick={() => setChanging("start")}
+                  />
+                )}
+              </Card>
+            )}
+            {changing === "start" &&
+              onChangeStart &&
+              startedAt !== undefined && (
+                <StartTimeSheet
+                  startedAt={startedAt}
+                  accountStart={accountStart}
+                  planWeek={planWeek}
+                  onSave={(at) => {
+                    onChangeStart(at);
+                    setChanging(null);
+                  }}
+                  onClose={() => setChanging(null)}
+                />
+              )}
+            {changing === "name" && onRename && (
+              <RenameWorkoutSheet
+                name={dayName}
+                onSave={(name) => {
+                  onRename(name);
+                  setChanging(null);
+                }}
+                onClose={() => setChanging(null)}
+              />
+            )}
+            {!saved && (
+              <div className="space-y-2">
+                <p
+                  role="status"
+                  className="text-center text-sm text-muted-foreground"
+                >
+                  {status}
+                </p>
+                {onEdit && unticked > 0 && (
+                  <p className="text-center text-sm text-muted-foreground">
+                    <InlineNumerals>
+                      {`${unticked} ${unticked === 1 ? "set" : "sets"} you haven’t ticked won’t be saved.`}
+                    </InlineNumerals>
+                  </p>
+                )}
+                <Button
+                  fullWidth
+                  variant="neutral"
+                  aria-label={
+                    saveStatus === "needs-attention"
+                      ? "Retry sync"
+                      : "Save workout"
+                  }
+                  onClick={onFinish}
+                  loading={completing}
+                >
+                  {saveStatus === "needs-attention"
+                    ? "Retry sync"
+                    : "Save workout"}
+                </Button>
+                {onEdit && (
+                  <Button
+                    fullWidth
+                    variant="secondary"
+                    onClick={onEdit}
+                    disabled={completing}
+                  >
+                    Edit workout
+                  </Button>
+                )}
+                <Button
+                  fullWidth
+                  variant="ghost"
+                  onClick={onClose}
+                  disabled={completing}
+                >
+                  {saveStatus === "needs-attention"
+                    ? "Close"
+                    : "Close without saving"}
+                </Button>
+              </div>
+            )}
+
+            {/* Below the first screen: the session's new bests in full, the
+              badge it earned, sharing, and the muscles it worked. The week
+              is on the first screen, so "Your week so far" no longer
+              repeats it here. The bests land a beat after the screen, a
+              little large and settling, and their trophy after them
+              (Pol1). */}
+            {listedBests.length > 0 && (
+              <m.section
+                aria-labelledby="session-new-bests"
+                className="space-y-2 origin-top"
+                initial={reduce ? false : { opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{
+                  delay: 0.45,
+                  duration: 0.46,
+                  ease: EASE_OVERSHOOT,
+                }}
+              >
+                <SectionHeading
+                  size="compact"
+                  id="session-new-bests"
+                  className="flex items-center gap-2"
+                >
+                  New bests
+                  <span className="rounded-full bg-achievement/15 px-2 text-sm font-bold font-mono tabular-nums text-achievement-strong">
+                    {listedBests.length}
+                  </span>
+                </SectionHeading>
+                <Card
+                  padded={false}
+                  tone="flat"
+                  className="divide-y divide-border"
+                >
+                  {listedBests.map(({ key, name, exerciseId, result }) => (
+                    <div key={key} className="flex items-center gap-3 p-3">
+                      <ExerciseThumb exerciseId={exerciseId ?? ""} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {name}
+                        </p>
+                        <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
+                          {formatKitLoad(result.weight, liftUnit, exerciseId)} ×{" "}
+                          {result.reps}
+                        </p>
+                        {result.bestBeforeSession && (
+                          <p className="text-xs text-muted-foreground">
+                            Was{" "}
+                            <span className="font-mono tabular-nums">
+                              {formatKitLoad(
+                                result.bestBeforeSession.weight,
+                                liftUnit,
+                                exerciseId
+                              )}{" "}
+                              × {result.bestBeforeSession.reps}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                      <m.span
+                        className="shrink-0"
+                        initial={
+                          reduce
+                            ? false
+                            : { opacity: 0, scale: 0.4, rotate: -18 }
+                        }
+                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                        transition={{
+                          delay: 0.7,
+                          duration: 0.52,
+                          ease: EASE_OVERSHOOT,
+                        }}
                       >
-                        <span className="min-w-0 break-words text-foreground">
-                          {CATEGORY_DISPLAY[category] ??
-                            movementCategoryLabel(category)}
-                        </span>
-                        <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                          {count} {count === 1 ? "set" : "sets"}
-                        </span>
-                      </li>
+                        <Trophy
+                          className="size-5 text-achievement"
+                          aria-hidden="true"
+                        />
+                      </m.span>
+                    </div>
+                  ))}
+                </Card>
+              </m.section>
+            )}
+
+            {/* The badge this session earned sits with its new bests, the
+              first thing under the first screen (Pol1, DS4). */}
+            {saved && <SessionBadge />}
+
+            {firsts.length > 0 && (
+              <Card size="compact" tone="muted" className="space-y-1">
+                {firsts.map(({ key, name, exerciseId, result }) => (
+                  <p key={key} className="text-sm text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      {name}
+                    </span>
+                    {" · "}
+                    <InlineNumerals>
+                      {setPRDescription(result, liftUnit, exerciseId)}
+                    </InlineNumerals>
+                  </p>
+                ))}
+              </Card>
+            )}
+
+            {/* What comes next, when neither the week nor the first
+              screen's line said it; and a shorter session's note, said
+              once. */}
+            {saved &&
+              planContext &&
+              !weekShown &&
+              heroLine !== planContext.next && (
+                <p className="text-sm text-muted-foreground">
+                  <InlineNumerals>{planContext.next}</InlineNumerals>
+                </p>
+              )}
+            {saved && variantNote && (
+              <p className="text-sm text-muted-foreground">{variantNote}</p>
+            )}
+            {/* The league line (Run30 call 2): mounted from the review, so it
+              reads the group before the save, and drawn only when the
+              saved session raised your place. */}
+            <LeagueRiseLine
+              stage={
+                saved
+                  ? saveStatus === "synced"
+                    ? "onServer"
+                    : "saving"
+                  : completing || saveStatus !== undefined
+                    ? "saving"
+                    : "before"
+              }
+            />
+            {muscleModel.groups.length > 0 && (
+              <SessionMuscleMapCard
+                model={muscleModel}
+                selectedGroup={activeMuscleGroup}
+                showFigure={Boolean(object)}
+                onSelectGroup={(group) => {
+                  setSelectedMuscleGroup(group);
+                  if (group && !detailsOpen) setDetailsToggled(true);
+                }}
+              />
+            )}
+
+            <details open={detailsOpen} className="group space-y-3">
+              <summary
+                onClick={(event) => {
+                  event.preventDefault();
+                  setDetailsToggled(!detailsOpen);
+                }}
+                className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
+              >
+                Session details
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              {/* Exercise Breakdown. Open by default once saved so the lifter's
+                sets are immediately scannable without an extra tap; collapsed
+                during pre-save review so the save decision leads. */}
+              <div className="rounded-2xl bg-card overflow-hidden surface-flat">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
+                  <div className="flex items-baseline gap-2.5">
+                    <SectionHeading size="compact">
+                      {activeMuscleGroup
+                        ? `${activeMuscleGroup} exercises`
+                        : "Exercises"}
+                    </SectionHeading>
+                    {/* Working sets only, as every set count here. */}
+                    <span
+                      data-session-sets
+                      className="text-sm font-mono tabular-nums text-muted-foreground"
+                    >
+                      {sets.format(sets.to)} {sets.unit}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {activeMuscleGroup && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-my-2 px-2 text-xs font-semibold text-foreground"
+                        onClick={() => setSelectedMuscleGroup(null)}
+                      >
+                        Show all
+                      </Button>
+                    )}
+                    {saved && onViewWorkout && (
+                      <Button
+                        variant="ghost"
+                        className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                        onClick={onViewWorkout}
+                      >
+                        View workout
+                        <ChevronRight className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="divide-y divide-border/30">
+                  {exerciseSummary
+                    .filter(
+                      (ex) =>
+                        !activeMuscleGroup ||
+                        ex.muscleGroup === activeMuscleGroup
+                    )
+                    .map((ex) => (
+                      <div
+                        key={ex.name}
+                        className={cn(
+                          "flex items-center justify-between px-4 py-3",
+                          activeMuscleGroup && "bg-lifting/5"
+                        )}
+                      >
+                        <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+                          {ex.name}
+                        </p>
+                        <div className="text-right shrink-0 ml-3">
+                          <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
+                            {ex.bestWeight > 0
+                              ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
+                              : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ex.setsCompleted}/{ex.totalSets} sets
+                          </p>
+                        </div>
+                      </div>
                     ))}
-                  </ul>
                 </div>
               </div>
-            </Card>
-          )}
+            </details>
 
-          <details className="group space-y-4">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
-              Session details
-              <ChevronDown
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-            {/* Exercise Breakdown. No entrance: it sits in a closed
-                <details>, so its rows played their stagger unseen. */}
-            <div className="rounded-2xl bg-card overflow-hidden">
-              <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
-                <SectionHeading size="compact">Exercises</SectionHeading>
-                {/* Working sets only, as every set count here. */}
-                <span
-                  data-session-sets
-                  className="text-sm font-mono tabular-nums text-muted-foreground"
-                >
-                  {sets.format(sets.to)} {sets.unit}
-                </span>
-              </div>
-              <div className="divide-y divide-border/30">
-                {exerciseSummary.map((ex) => (
-                  <div
-                    key={ex.name}
-                    className="flex items-center justify-between px-4 py-3"
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <p className="text-sm text-foreground truncate">
-                        {ex.name}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0 ml-3">
-                      <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
-                        {ex.bestWeight > 0
-                          ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
-                          : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
-                      </p>
-                      <p
-                        className="text-xs"
-                        style={{ color: "hsl(var(--muted-foreground))" }}
-                      >
-                        {ex.setsCompleted}/{ex.totalSets} sets
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </details>
-          {/* The saved workout, where it can be changed or deleted, and the
-              food log for a recovery meal, as after a run (App1 Q30). */}
-          {saved && (onViewWorkout || onLogFood) && (
-            <div className="space-y-2">
-              {onViewWorkout && (
-                <Button fullWidth variant="secondary" onClick={onViewWorkout}>
-                  View workout
-                </Button>
-              )}
-              {onLogFood && <RecoveryFoodButton onClick={onLogFood} />}
-            </div>
-          )}
-        </div>
+            {saved && (
+              <CompletionExtras share={share} badge={false} kind="lift" />
+            )}
+            {/* Someone the lifter follows trained today too: give them
+              props, as the run's finish offers (App1 Q30). Mounted once the
+              session is saved; nothing shows otherwise. */}
+            {saved && (
+              <OptionalSummaryBoundary>
+                <Suspense fallback={null}>
+                  <SavedSessionKudos
+                    uid={user?.uid}
+                    fromName={profile?.displayName}
+                  />
+                </Suspense>
+              </OptionalSummaryBoundary>
+            )}
+            {/* Optional host-specific post-save prompt (e.g. routine template sync). */}
+            {saved && completionExtras}
 
-        {/* Saved, Share and Done come last and stay in thumb reach (Pol1):
+            {/* Food log for a recovery meal, as after a run (App1 Q30). */}
+            {saved && onLogFood && <RecoveryFoodButton onClick={onLogFood} />}
+          </div>
+
+          {/* Saved, Share and Done come last and stay in thumb reach (Pol1):
             at the bottom of a short screen, pinned to the bottom of a long
             one, with the save's state under them. Done is the screen's one
             filled button, neutral (DS4 call 1a); Share is its outline, and
             opens the session's card. */}
-        {saved && (
-          <div className="sticky bottom-0 z-10 -mx-5 mt-auto bg-background px-5 pt-3 pb-[calc(0.5rem+var(--safe-bottom))]">
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setShareOpen(true)}
-                leftIcon={<Share className="size-4" aria-hidden="true" />}
+          {saved && (
+            <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setShareOpen(true)}
+                  leftIcon={<Share className="size-4" aria-hidden="true" />}
+                >
+                  Share
+                </Button>
+                <Button
+                  ref={doneRef}
+                  variant="neutral"
+                  className="flex-[1.4]"
+                  aria-label="Done"
+                  onClick={onClose}
+                >
+                  Done
+                </Button>
+              </div>
+              <p
+                role="status"
+                className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
               >
-                Share
-              </Button>
-              <Button
-                ref={doneRef}
-                variant="neutral"
-                className="flex-[1.4]"
-                aria-label="Done"
-                onClick={onClose}
-              >
-                Done
-              </Button>
+                {status === "Saved" && (
+                  <Check
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{status}</span>
+              </p>
             </div>
-            <p
-              role="status"
-              className="mt-2 text-center text-sm text-muted-foreground"
-            >
-              {status}
-            </p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {shareOpen && (
         <Suspense fallback={null}>
@@ -815,6 +957,8 @@ export default function SessionCompleteScreen({
               date: finishKicker(undefined, startedAt ?? openedAt),
               // Posted to the feed: the card links to the post while public.
               postId: postedActivityId(share),
+              // Saved: any other card's page goes with the workout (Soc17).
+              workoutId: saved ? savedWorkoutId : undefined,
               totalVolumeKg: totalVolume,
               totalReps,
               exerciseCount: exerciseSummary.length,
@@ -822,11 +966,11 @@ export default function SessionCompleteScreen({
               prExercise: bests[0]?.name,
               durationSec: Math.round(sessionDurationMinutes * 60),
               headline: heading,
-              line: line
-                ? `${line.before}${line.figure}${line.after}`
-                : undefined,
+              line: cardLine,
               tone: reward?.tone,
               artSrc: object ? formArtCutoutUrl(object.cutout) : undefined,
+              // The same drawing on the card's own page (Soc17).
+              artId: object?.exerciseId,
             }}
             /* CIRCLE-SESSION-01, as on the run's finish: a planned
                session, saved, can tell a Circle it was done. Only
@@ -857,7 +1001,7 @@ export default function SessionCompleteScreen({
           />
         </Suspense>
       )}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -898,7 +1042,7 @@ function DetailRow({
           {value}
         </span>
       </span>
-      <span className="ml-auto flex shrink-0 items-center gap-1 text-sm font-semibold text-lifting-strong">
+      <span className="ml-auto flex shrink-0 items-center gap-1 text-sm font-semibold text-foreground">
         {action}
         <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
       </span>

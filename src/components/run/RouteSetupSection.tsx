@@ -156,45 +156,46 @@ export default function RouteSetupSection({
 
   return (
     <div className="space-y-3">
-      {/* Route planner v1 (running roadmap P2): build a route on the map
-          before running — straight segments, live distance, close-the-loop —
-          saved as source "planned" and followed like any other route. */}
-      <Button
-        variant="sport-tinted"
-        fullWidth
-        leftIcon={<Route className="size-4" />}
-        onClick={() => setPlannerOpen(true)}
-      >
-        Plan a route
-      </Button>
-
-      <div>
-        <GpxImportButton
-          className="w-full"
-          onRoute={(points, gpxName) =>
-            setPreview({
-              points,
-              name: gpxName || "Imported route",
-              source: "gpx",
-              showSave: true,
-            })
-          }
-        />
-        <p className="mt-1 px-1 text-xs text-muted-foreground">
-          A GPX file from another app or a friend
+      {/* Route planner v1 (running roadmap P2) + GPX import side-by-side so
+          route actions take one calm row instead of two full-width stacked
+          boxes; falls back to 1 column at narrow/large-text widths. */}
+      <div className="@container space-y-1">
+        <div className="grid grid-cols-2 gap-2 @max-[18em]:grid-cols-1">
+          <Button
+            variant="sport-tinted"
+            fullWidth
+            leftIcon={<Route className="size-4" />}
+            onClick={() => setPlannerOpen(true)}
+          >
+            Plan a route
+          </Button>
+          <GpxImportButton
+            className="w-full"
+            onRoute={(points, gpxName) =>
+              setPreview({
+                points,
+                name: gpxName || "Imported route",
+                source: "gpx",
+                showSave: true,
+              })
+            }
+          />
+        </div>
+        <p className="px-1 text-xs text-muted-foreground">
+          Build on the map or import a GPX file from another app or friend
         </p>
       </div>
 
       {routes.length > 0 && (
-        <div>
-          <SectionHeading size="compact" className="mb-1.5 px-1">
+        <div className="space-y-2">
+          <SectionHeading size="compact" className="px-1">
             Saved routes
           </SectionHeading>
-          <ul className="space-y-1.5">
+          <ul className="space-y-2">
             {routes.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center gap-1 rounded-xl bg-card px-2 card-shadow"
+                className="flex items-center gap-1 rounded-xl bg-card px-2 surface-flat"
               >
                 <button
                   type="button"

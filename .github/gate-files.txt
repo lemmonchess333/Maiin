@@ -16,10 +16,16 @@
 # test enumerates, or moved a helper the base's copy imports.
 #
 # Tests that pin BEHAVIOUR (the `.cross.test.ts` mirror pins) or ENUMERATE
-# the codebase (`mirrorCrossTestGate`, `claudeMdFreshness`) change with the
-# code they pin, so their base copies fail on ordinary changes. They are
-# named, not run. So are the `functions/` guards: the root suite does not
-# run `functions/`. Measured on main's history in docs/agents/review.md.
+# the codebase (`stateMachinesDoc`) change with the code they pin, so their
+# base copies fail on ordinary changes. They are named, not run. So are the
+# `functions/` guards: the root suite does not run `functions/`. Measured on
+# main's history in docs/agents/review.md.
+#
+# #3815 (8 December 2026) deleted copyMechanics, requiredCheckComposition,
+# autoUpdateNeedsPat, captureSeedChain, eslintConfigPaths, claudeMdFreshness,
+# mirrorCrossTestGate and the *Treatment tests, and moved the localStorage
+# door and the ban on skipped tests into eslint.config.js (listed below), so
+# they are no longer named here.
 
 # The checklist, the standards it is mined from, and this list
 REVIEW.md
@@ -39,7 +45,6 @@ package.json
 vitest.config.ts
 src/test/setup.ts
 eslint.config.js
-run src/lib/__tests__/eslintConfigPaths.test.ts
 
 # The bundle ratchet and the audit gate
 scripts/dist-size.baseline.json
@@ -55,14 +60,8 @@ run scripts/ci/audit-gate.test.ts
 # Rule tests: scans the code is held to
 run src/lib/__tests__/*Guard.test.ts
 run src/styles/__tests__/*Guard.test.ts
-run src/components/analytics/__tests__/*Guard.test.ts
-run src/utils/__tests__/*Treatment.test.ts
-run src/lib/__tests__/copyMechanics.test.ts
 run src/lib/__tests__/workflow*.test.ts
-run src/lib/__tests__/requiredCheckComposition.test.ts
-run src/lib/__tests__/autoUpdateNeedsPat.test.ts
 run src/lib/__tests__/npmScripts.test.ts
-run src/lib/__tests__/captureSeedChain.test.ts
 run src/lib/__tests__/hostingSecurityHeaders.test.ts
 run src/lib/__tests__/prRowUnits.test.ts
 
@@ -70,7 +69,5 @@ run src/lib/__tests__/prRowUnits.test.ts
 functions/__tests__/utcDateConvention.test.js
 
 # Pins that move with the code they pin: named, not run
-src/lib/__tests__/claudeMdFreshness.test.ts
-src/lib/__tests__/mirrorCrossTestGate.test.ts
 src/lib/__tests__/stateMachinesDoc.test.ts
 src/**/*.cross.test.ts

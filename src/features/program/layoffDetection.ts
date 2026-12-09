@@ -80,6 +80,13 @@ export const LAYOFF_GAP_DAYS = 7;
  */
 export const LAYOFF_REENTRY_DAYS = 21;
 
+/** How many recent runs the layoff and the return are read from
+ *  (`fetchRecentRunning`). Home's return check reads the same window
+ *  (`useTrainingReturn`), and the race plan reads a week ahead as that read
+ *  will hold it (the long-run cap). See "why the cap is safe" in
+ *  `fetchRecentLayoff.ts`. */
+export const RECENT_RUN_SCAN_LIMIT = 20;
+
 /**
  * How the plan should treat the runner's absence.
  *
@@ -297,6 +304,56 @@ export function returnWeekKey(
   return null;
 }
 
+/**
+ * Eng3 call 5 (running 13): the Mondays of the weeks a runner came back in
+ * after a break, oldest first. A break is `LAYOFF_GAP_DAYS` or more between
+ * runs, the line the app's `gap` already draws, and under
+ * `LAYOFF_DETRAINED_DAYS`: a longer one is the return week's
+ * (`returnWeekKey`), and its plan holds no time trial until the runner has
+ * come back. The week of the first run after each break, and the week of
+ * `asOfKey` while the runner is away on one (they come back in it).
+ */
+export function breakReturnWeekKeys(
+  days: readonly string[],
+  asOfKey: string
+): string[] {
+  const dates = [...new Set(days.filter((d) => d <= asOfKey))].sort();
+  const isBreak = (from: string, to: string) => {
+    const away = wholeDaysTo(from, to);
+    return away >= LAYOFF_GAP_DAYS && away < LAYOFF_DETRAINED_DAYS;
+  };
+  const weeks: string[] = [];
+  for (let i = 1; i < dates.length; i++)
+    if (isBreak(dates[i - 1], dates[i]))
+      weeks.push(localWeekKey(parseLocalDate(dates[i])));
+  const last = dates[dates.length - 1];
+  if (last !== undefined && isBreak(last, asOfKey))
+    weeks.push(localWeekKey(parseLocalDate(asOfKey)));
+  return [...new Set(weeks)];
+}
+
+/** The break returns (`breakReturnWeekKeys`) of a runner's saved runs. */
+export function breakReturnWeeksFromRuns(
+  runs: readonly DatedRun[],
+  asOfKey: string
+): string[] {
+  return breakReturnWeekKeys(runSessionDays(runs), asOfKey);
+}
+
+/** Eng3 call 5: whether week `weekKey` (a Monday) is one of the first two
+ *  weeks of running after a break: the week the runner came back in, or
+ *  the week after it. */
+export function inFirstWeeksBack(
+  returnWeeks: readonly string[],
+  weekKey: string
+): boolean {
+  return returnWeeks.some(
+    (back) =>
+      weekKey === back ||
+      weekKey === localDateString(addLocalDays(parseLocalDate(back), 7))
+  );
+}
+
 /*
  * What the recent runs say was done, for a running starting point that
  * climbs from what was done rather than from the calendar
@@ -313,6 +370,20 @@ const eligibleRuns = (runs: readonly DatedRun[]) =>
   runs.filter((run) => !!run?.date && isVolumeEligible(run));
 
 /**
+ * Whether the runs read show the person runs with Tropos at all: one or
+ * more saved (or imported) runs that count. The read is the latest
+ * `RECENT_RUN_SCAN_LIMIT` with no date window, so none means none, ever.
+ * Eng1 call 13 STATUS (owner, 29 November 2026): with none, a long run
+ * climbs by the plan's calendar, as it always has; only saved runs that
+ * show a gap hold it (`climbFromDone`). Null (not read) is none known.
+ */
+export function hasSavedRuns(
+  runs: readonly DatedRun[] | null | undefined
+): runs is readonly DatedRun[] {
+  return !!runs && eligibleRuns(runs).length > 0;
+}
+
+/**
  * A week is done with two or more saved runs dated in it, as Run9a's
  * starter counts a week ("with two a week, both"). One definition, read by
  * the running starting point's climb and there for the starter's stages.
@@ -320,8 +391,31 @@ const eligibleRuns = (runs: readonly DatedRun[]) =>
 export const DONE_WEEK_RUNS = 2;
 
 /** How far back a run counts as recent: four weeks, the window the running
- *  starting point is filled from (`recentRunningContext`). */
+ *  starting point's weekly minutes are filled from (`recentRunningContext`). */
 export const RECENT_RUN_DAYS = 28;
+
+/**
+ * How far back the runner's longest recent run is read: 30 days, everywhere
+ * the plan asks it (Eng1 call 15): the long-run cap for a runner coming
+ * back (`longestCompletedRunInWindow`), the climb from what was done and the
+ * plan's start from the runner's own week (`recentRunning`), the weekly
+ * long-run check (`raceLongRunCheck`) and the starting point filled from
+ * recorded runs (`recentRunningContext`). The window is the evidence's: a
+ * single run more than 10% longer than the longest of the 30 days before it
+ * raised overuse injury, where the week-to-week change did not (Frandsen
+ * 2025, 5,205 runners; running-evidence). The 10% is not taken from it: the
+ * plan's step is its own rung (Run24 (6)).
+ *
+ * The 30 days are the ones before the run the plan is sizing, as the
+ * evidence counts them: for a week's long run, the 30 days before its own
+ * day, so a Sunday long run reads the 24 days before its Monday (the days
+ * of its own week are not run yet). Counted from the Monday instead, a long
+ * run last done 29 days before it is 35 days before the Sunday, outside
+ * the evidence's month, and the plan would build on it as if it were in.
+ * A reading for today (the long-run check, the starting point) is the 30
+ * days to today.
+ */
+export const LONGEST_RECENT_RUN_DAYS = 30;
 
 /** Whether the week starting `weekKey` was done: `DONE_WEEK_RUNS` or more
  *  saved runs dated in it, or every run of a plan with fewer run days
@@ -341,9 +435,12 @@ export function isWeekDone(
 }
 
 /**
- * The runs of the `RECENT_RUN_DAYS` before `beforeKey`: the longest one's
- * minutes, the farthest one's km, the most minutes one of its four weeks
- * ran besides that week's longest run, and the pace of those run at the
+ * What the recent runs before `beforeKey` say: the longest one's minutes
+ * and the farthest one's km, from the `LONGEST_RECENT_RUN_DAYS` before
+ * `longestFor` (the day of the run being sized; `beforeKey` by default),
+ * up to `beforeKey`;
+ * the most minutes one of the four weeks before it ran besides that week's
+ * longest run, and the pace of the runs of those four weeks run at the
  * runner's own pace together (`runsAtOwnPace`, seconds a km), each null
  * with none; and whether the last of those weeks was done (`isWeekDone`,
  * for a plan of `runDays` run days a week). The weeks are the seven days
@@ -353,7 +450,8 @@ export function isWeekDone(
 export function recentRunning(
   runs: readonly DatedRun[],
   beforeKey: string,
-  runDays: number = DONE_WEEK_RUNS
+  runDays: number = DONE_WEEK_RUNS,
+  longestFor: string = beforeKey
 ): {
   longestMinutes: number | null;
   longestKm: number | null;
@@ -363,10 +461,11 @@ export function recentRunning(
 } {
   const from = shiftDays(beforeKey, -RECENT_RUN_DAYS);
   const lastWeekDone = isWeekDone(runs, shiftDays(beforeKey, -7), runDays);
-  const recent = eligibleRuns(runs).filter(
-    (run) => run.date! >= from && run.date! < beforeKey
-  );
-  if (recent.length === 0)
+  const longFrom = shiftDays(longestFor, -LONGEST_RECENT_RUN_DAYS);
+  const eligible = eligibleRuns(runs).filter((run) => run.date! < beforeKey);
+  const longWindow = eligible.filter((run) => run.date! >= longFrom);
+  const recent = eligible.filter((run) => run.date! >= from);
+  if (longWindow.length === 0 && recent.length === 0)
     return {
       longestMinutes: null,
       longestKm: null,
@@ -388,15 +487,22 @@ export function recentRunning(
       .map(minutes);
   });
   return {
-    longestMinutes: Math.max(...recent.map(minutes)),
-    longestKm: Math.max(...recent.map((run) => (run.distance ?? 0) / 1000)),
-    otherMinutes: Math.max(
-      ...weeks.map((week) =>
-        week.length === 0
-          ? 0
-          : week.reduce((sum, m) => sum + m, 0) - Math.max(...week)
-      )
-    ),
+    longestMinutes:
+      longWindow.length === 0 ? null : Math.max(...longWindow.map(minutes)),
+    longestKm:
+      longWindow.length === 0
+        ? null
+        : Math.max(...longWindow.map((run) => (run.distance ?? 0) / 1000)),
+    otherMinutes:
+      recent.length === 0
+        ? null
+        : Math.max(
+            ...weeks.map((week) =>
+              week.length === 0
+                ? 0
+                : week.reduce((sum, m) => sum + m, 0) - Math.max(...week)
+            )
+          ),
     paceSPerKm: pace >= 150 && pace <= 1200 ? pace : null,
     lastWeekDone,
   };
@@ -409,4 +515,35 @@ export function recentPace(
   todayKey: string
 ): number | null {
   return recentRunning(runs, shiftDays(todayKey, 1)).paceSPerKm;
+}
+
+/**
+ * Longest eligible completed run of the `LONGEST_RECENT_RUN_DAYS` before
+ * `runOn` (the day of the long run being capped; `beforeKey` by default),
+ * strictly before `beforeKey`, or null when no eligible runs exist in that
+ * window. Caps a returning runner's long runs against sudden spikes (the
+ * long-run cap, `generateRacePlanV2`).
+ */
+export function longestCompletedRunInWindow(
+  runs: readonly DatedRun[],
+  beforeKey: string,
+  runOn: string = beforeKey
+): { longestKm: number; longestMinutes: number } | null {
+  const from = shiftDays(runOn, -LONGEST_RECENT_RUN_DAYS);
+  const recent = eligibleRuns(runs).filter(
+    (run) => run.date! >= from && run.date! < beforeKey
+  );
+  if (recent.length === 0) return null;
+  const longestKm = Math.max(
+    ...recent.map(
+      (run) => (typeof run.distance === "number" ? run.distance : 0) / 1000
+    )
+  );
+  const longestMinutes = Math.max(
+    ...recent.map(
+      (run) => (typeof run.duration === "number" ? run.duration : 0) / 60
+    )
+  );
+  if (longestKm <= 0 && longestMinutes <= 0) return null;
+  return { longestKm, longestMinutes };
 }

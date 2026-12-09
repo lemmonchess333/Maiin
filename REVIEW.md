@@ -95,7 +95,7 @@ pruned items keep their ids, listed under "Pruned" at the end.
 ### R09. Who is signed in, and what is kept per account
 
 - **Trigger:** paths `src/**/*.{ts,tsx}`; not `**/__tests__/**`; added `onAuthStateChanged\(` `/\b(localStorage|sessionStorage)\.(setItem|getItem)\(/` `indexedDB\.`
-- **Check:** Work that should run once per sign-in waits out the settle (the listener fires several times), and anything stored, queued or cached is scoped by uid, so nothing crosses an account switch on a shared phone. `localStorageGuard.test.ts` gained no exemption.
+- **Check:** Work that should run once per sign-in waits out the settle (the listener fires several times), and anything stored, queued or cached is scoped by uid, so nothing crosses an account switch on a shared phone. `eslint.config.js`'s localStorage rule (`no-restricted-globals`, which replaced `localStorageGuard.test.ts` in #3815) gained no exemption.
 - **Behind:** #859 (`9ae124767`), #820 (`ccf175370`, a merge), #1533 (`0ecf52b0b`), #1554 (`06a5e552c`), #1608 (`f7ec3bf6f`), #1677 (`138117af8`).
 
 ### R10. An answer that can arrive after a newer one
@@ -120,10 +120,16 @@ pruned items keep their ids, listed under "Pruned" at the end.
 - **Check:** A day or week a person reads is bucketed with the local helpers (`localDayKey`, `localWeekKey`), the server pins its days to UTC on purpose, and one calculation never mixes the two.
 - **Behind:** `5ad57949e`, #1509 (`e76d66313`), #1738 (`517aa5589`), #2054 (`dc3534c76`), #2344 (`709cbd06a`), #2372 (`2f76bf993`).
 
+### R12. A date, a time of day or a unit shown to a person
+
+- **Trigger:** paths `src/**/*.{ts,tsx}`; not `**/__tests__/**` `src/utils/formatters.ts`; added `toLocaleDateString\(` `toLocaleTimeString\(` `["'](MMM d|MMMM d|h:mm a|HH:mm)` `hour:\s*["'](numeric|2-digit)["']` `\$\{[^}]+\}(kg|km|lb|mi)\b` `\d(kg|km)\b`
+- **Check:** Dates through the `formatters.ts` helpers (day before month), times through `formatTimeOfDay` (24-hour), units spaced ("60 kg", "5:34 /km"); grams on Food and the share card's compact forms are the named exceptions. No test holds this since #3815 deleted `dateTreatment`, `timeTreatment` and `unitTreatment`, so read each match.
+- **Behind:** a `toLocaleDateString(undefined, …)` showed every saved workout's date in the device's order (caught when `unit-locale` was added), #2344 (`709cbd06a`), #2152 (`0fdf6bfd6`). Pruned on 21 November while those three tests held it; restored on 9 December after #3815 deleted them.
+
 ### R13. Words in the app
 
 - **Trigger:** paths `src/**/*.{ts,tsx}`; not `**/__tests__/**` `src/lib/runCueCopy.ts`; added `toast\.(success|error|info|message)\(\s*["'][^"']*!["']` `["'][^"']*\.\.\.["']` `/\b(unlock|elevate|seamless|your journey)\b/i` `/^(?!\s*(\*|\/\/|\/\*)).*"[^"\n]*\w'\w[^"\n]*"/` `/^(?!\s*(\*|\/\/|\/\*)).*>[^<{\n]*\w'\w[^<{\n]*</`
-- **Check:** The house voice (CODING_STANDARDS.md): no exclamation mark in chrome, "…" as one character, ’ for an apostrophe, sentence-case buttons of a verb and its object, no AI tells, one number and its comparison in a coach line. The content libraries and spoken run cues keep their register. `copyMechanics.test.ts` gained no exemption.
+- **Check:** The house voice (CODING_STANDARDS.md): no exclamation mark in chrome, "…" as one character, ’ for an apostrophe, sentence-case buttons of a verb and its object, no AI tells, one number and its comparison in a coach line. The content libraries and spoken run cues keep their register. No test holds this since #3815 deleted `copyMechanics.test.ts`, so read every string the change adds.
 - **Behind:** the 2026-08-22 copy sweep, #2375 (`560f3258d`), #2397 (`cc66186de`), #3175 (`9faba46fb`).
 
 ### R14. A label over a number
@@ -201,7 +207,7 @@ pruned items keep their ids, listed under "Pruned" at the end.
 ### R26. A seed or an npm script
 
 - **Trigger:** paths `package.json` `scripts/seed-*.ts`; added `"(seed|test|build|check|verify|review)[\w:-]*"\s*:`
-- **Check:** The script's binary is in a fresh `npm ci` tree (`npmScripts.test.ts`). A seed the capture specs need is in BOTH `emulator-tests.yml` and `app-screenshots.yml` (`captureSeedChain.test.ts`).
+- **Check:** The script's binary is in a fresh `npm ci` tree (`npmScripts.test.ts`). A seed the capture specs need is in BOTH `emulator-tests.yml` and `app-screenshots.yml`; compare the two chains by hand, since #3815 deleted `captureSeedChain.test.ts`, which pinned them together.
 - **Behind:** #1881 (`4a9069903`, `seed:fellbehind` ran a binary the repo never had, and the capture channel was dead), #2200 (`02be41740`, the two seed chains pinned together), `captureSeedChain.test.ts`.
 
 ## Native app and the web shell
@@ -227,7 +233,7 @@ pruned items keep their ids, listed under "Pruned" at the end.
 ### R30. A new route
 
 - **Trigger:** paths `src/App.tsx`; added `\bpath=` `lazyRetry\(`
-- **Check:** CLAUDE.md's Pages table has the row (`claudeMdFreshness.test.ts` pins both ways), the page sits in the right route set (signed out, onboarding, signed in), and it renders on the web and is wired for iOS.
+- **Check:** CLAUDE.md's Pages table has the row, and every row still names a route (check both ways by hand: #3815 deleted `claudeMdFreshness.test.ts`, which pinned them), the page sits in the right route set (signed out, onboarding, signed in), and it renders on the web and is wired for iOS.
 - **Behind:** `937c1cd41` (a row for a deleted page), #2143 (`a14b8eefa`, the freshness gate widened to what it missed), #2385 (`af06d4ec4`), CLAUDE.md's "Build for the iOS app" rules.
 
 ## Cloud Functions
@@ -328,5 +334,4 @@ R38 (52), R19 (50), R35 (50, the plan file), R39 (49), R24 (48) and R18
 Ids stay with the item, so a citation of one never points at another.
 
 - **R01, a raw Firestore SDK write.** Held by `firestoreWriteGuard.test.ts`, which fails CI on any raw `setDoc` / `addDoc` / `updateDoc` / `deleteDoc` outside `src/lib/firestoreWrite.ts`; it matched no change in main's last 250. An exemption added to that guard is R38's.
-- **R12, a date, a time of day or a unit shown to a person.** Held by `dateTreatment`, `timeTreatment` and `unitTreatment`, which fail CI on each form it named; an exemption is R38's.
 - **R16, unit factors defined again.** One pull request behind it (#2152), and it matched no change in main's last 250.

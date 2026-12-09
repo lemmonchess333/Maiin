@@ -34,6 +34,14 @@ import {
 
 const REMINDERS = "users/u1/settings/reminders";
 
+/** A minute ago, but never yesterday: a run in the first minute after
+ *  midnight (a local verify reached this file at 00:00 on 8 December
+ *  2026) would otherwise seed a reminder from the day before, which is
+ *  rightly not answered by opening the app today. */
+function sentEarlierToday(): number {
+  return Math.max(new Date().setHours(0, 0, 0, 0), Date.now() - 60_000);
+}
+
 function switches(on: Partial<Record<string, boolean>> = {}) {
   const make = (kind: string): ReminderSwitch => ({
     ready: true,
@@ -63,7 +71,7 @@ afterEach(() => {
 describe("useReminderAttention", () => {
   it("answers a push reminder sent earlier today, because the app is open", async () => {
     seedFirestore({
-      [REMINDERS]: { streakSentAt: Date.now() - 60_000, streakEnabled: true },
+      [REMINDERS]: { streakSentAt: sentEarlierToday(), streakEnabled: true },
     });
     renderHook(() => useReminderAttention("u1", "a", switches()));
     await waitFor(() =>
@@ -129,7 +137,7 @@ describe("useReminderAttention", () => {
   });
 
   it("waits until every reminder's settings are read", async () => {
-    seedFirestore({ [REMINDERS]: { streakSentAt: Date.now() - 60_000 } });
+    seedFirestore({ [REMINDERS]: { streakSentAt: sentEarlierToday() } });
     const loading = switches();
     loading.meals.ready = false;
     const { rerender } = renderHook(

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import Collapse from "@/components/ui/Collapse";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import Sparkline from "./Sparkline";
 import ChartReading from "./ChartReading";
@@ -15,6 +16,7 @@ import { THEME } from "@/lib/theme";
 import { T1_SPARKLINE_MIN_POINTS } from "@/lib/dataConfidence";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { cn } from "@/lib/utils";
 
 /* Each fact stays whole when the line wraps: "26 Aug", "17 sessions",
    "72.5 kg". */
@@ -64,15 +66,73 @@ export default function LiftProgressCard({
   hasSessions?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const moreId = useId();
   const liftUnit = useLiftUnit();
   if (rows.length === 0 && !hasSessions) return null;
-  const shown = showAll ? rows : rows.slice(0, LIFT_PROGRESS_SHOWN);
-  const hidden = rows.length - LIFT_PROGRESS_SHOWN;
+  const primaryRows = rows.slice(0, LIFT_PROGRESS_SHOWN);
+  const extraRows = rows.slice(LIFT_PROGRESS_SHOWN);
+  const hidden = extraRows.length;
   const readingText = liftProgressReading(rows, subtitle);
   const reading = readingText ? { text: readingText, waiting: false } : null;
 
+  const renderRow = (row: LiftProgressRow) => (
+    <li key={row.exerciseId || row.name}>
+      <Link
+        to={`/history/exercise/${encodeURIComponent(row.name)}`}
+        className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors"
+      >
+        <ExerciseThumb
+          exerciseId={row.exerciseId || row.name}
+          size="sm"
+          className="@max-[16em]:hidden"
+        />
+        <div className="min-w-[min(100%,8em)] flex-1">
+          {/* The name wraps and the chip moves under it: truncated
+              beside a "New best" chip, "Romanian Deadlift" read
+              "Romanian D…" on a phone. */}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words text-sm font-semibold text-foreground">
+              {row.name}
+            </span>
+            {row.newBest && <NewRecordChip label="New best" />}
+          </p>
+          <p
+            className="mt-0.5 text-xs text-muted-foreground"
+            data-testid="lift-status"
+          >
+            {statusLine(row, liftUnit)}
+          </p>
+        </div>
+        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+          <span className="text-sm font-bold font-mono tabular-nums text-foreground">
+            {setText(row.latest, liftUnit)}
+          </span>
+          {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
+            <Sparkline
+              values={row.series}
+              color={THEME.lifting}
+              width={56}
+              height={16}
+              endDot
+              entranceId={`lift-progress-${row.exerciseId || row.name}`}
+            />
+          )}
+        </div>
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </Link>
+    </li>
+  );
+
   return (
-    <Card as="section" aria-label="Your lifts" className="space-y-3">
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Your lifts"
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-base font-bold text-foreground">Your lifts</h2>
         <p className="text-sm text-muted-foreground">
@@ -91,63 +151,30 @@ export default function LiftProgressCard({
       {/* At larger text the picture gives way under 16em and the top set
           drops under the lift's line, rather than squeezing it to a word
           a line. Wide-first. */}
-      <ul className="@container -mx-2">
-        {shown.map((row) => (
-          <li key={row.exerciseId || row.name}>
-            <Link
-              to={`/history/exercise/${encodeURIComponent(row.name)}`}
-              className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors"
-            >
-              <ExerciseThumb
-                exerciseId={row.exerciseId || row.name}
-                size="sm"
-                className="@max-[16em]:hidden"
-              />
-              <div className="min-w-[min(100%,8em)] flex-1">
-                {/* The name wraps and the chip moves under it: truncated
-                    beside a "New best" chip, "Romanian Deadlift" read
-                    "Romanian D…" on a phone. */}
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="min-w-0 break-words text-sm font-semibold text-foreground">
-                    {row.name}
-                  </span>
-                  {row.newBest && <NewRecordChip label="New best" />}
-                </p>
-                <p
-                  className="mt-0.5 text-xs text-muted-foreground"
-                  data-testid="lift-status"
-                >
-                  {statusLine(row, liftUnit)}
-                </p>
-              </div>
-              <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                <span className="text-sm font-bold font-mono tabular-nums text-foreground">
-                  {setText(row.latest, liftUnit)}
-                </span>
-                {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
-                  <Sparkline
-                    values={row.series}
-                    color={THEME.lifting}
-                    width={56}
-                    height={16}
-                    endDot
-                  />
-                )}
-              </div>
-              <ChevronRight
-                className="size-4 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="@container -mx-2">
+        <ul>{primaryRows.map(renderRow)}</ul>
+        {hidden > 0 && (
+          <Collapse open={showAll} id={moreId}>
+            <ul>{extraRows.map(renderRow)}</ul>
+          </Collapse>
+        )}
+      </div>
       {hidden > 0 && (
         <Button
           variant="ghost"
           size="md"
           fullWidth
           aria-expanded={showAll}
+          aria-controls={moreId}
+          rightIcon={
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "size-4 transition-transform duration-200 motion-reduce:transition-none",
+                showAll && "rotate-180"
+              )}
+            />
+          }
           onClick={() => setShowAll((v) => !v)}
         >
           {showAll ? "Show fewer" : `Show all ${rows.length} lifts`}

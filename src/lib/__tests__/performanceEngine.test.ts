@@ -411,44 +411,44 @@ describe("computeLoadBand", () => {
 
 describe("shouldRecommendDeload", () => {
   it("returns true when PI >= 80 and recovery < 45", () => {
-    expect(shouldRecommendDeload(80, 44, 60)).toBe(true);
-    expect(shouldRecommendDeload(90, 30, 70)).toBe(true);
+    expect(shouldRecommendDeload(80, 44)).toBe(true);
+    expect(shouldRecommendDeload(90, 30)).toBe(true);
   });
 
   it("returns false when PI >= 80 but recovery >= 45", () => {
-    expect(shouldRecommendDeload(80, 45, 60)).toBe(false);
+    expect(shouldRecommendDeload(80, 45)).toBe(false);
   });
 
   it("returns true for sustained overreach (two weeks >= 85)", () => {
-    expect(shouldRecommendDeload(85, 60, 60, 85)).toBe(true);
-    expect(shouldRecommendDeload(90, 60, 60, 90)).toBe(true);
+    expect(shouldRecommendDeload(85, 60, 85)).toBe(true);
+    expect(shouldRecommendDeload(90, 60, 90)).toBe(true);
   });
 
   it("returns false for sustained high but below 85", () => {
     // PI 75-84 for two weeks should NOT trigger deload anymore (raised threshold)
-    expect(shouldRecommendDeload(75, 60, 60, 75)).toBe(false);
-    expect(shouldRecommendDeload(80, 60, 60, 80)).toBe(false);
+    expect(shouldRecommendDeload(75, 60, 75)).toBe(false);
+    expect(shouldRecommendDeload(80, 60, 80)).toBe(false);
   });
 
   it("returns false if only current week is high but previous is not", () => {
-    expect(shouldRecommendDeload(85, 60, 60, 60)).toBe(false);
+    expect(shouldRecommendDeload(85, 60, 60)).toBe(false);
   });
 
   it("returns false if previous week PI is undefined", () => {
-    expect(shouldRecommendDeload(85, 60, 60, undefined)).toBe(false);
+    expect(shouldRecommendDeload(85, 60, undefined)).toBe(false);
   });
 
-  it("returns true when PI >= 70 and adherence < 50 (burning out)", () => {
-    expect(shouldRecommendDeload(70, 60, 49)).toBe(true);
-    expect(shouldRecommendDeload(75, 60, 30)).toBe(true);
-  });
-
-  it("returns false when PI >= 70 but adherence >= 50", () => {
-    expect(shouldRecommendDeload(70, 60, 50)).toBe(false);
+  it("has no adherence branch any more (Eng1 call 7, LIFT-EV-09)", () => {
+    // 70 or more with adherence under 50 recommended a deload until
+    // 28 November 2026, when it was removed. The predicate takes no
+    // adherence at all now.
+    expect(shouldRecommendDeload.length).toBe(4);
+    expect(shouldRecommendDeload(70, 60)).toBe(false);
+    expect(shouldRecommendDeload(79, 60)).toBe(false);
   });
 
   it("returns false when all conditions are fine", () => {
-    expect(shouldRecommendDeload(60, 60, 60, 50)).toBe(false);
+    expect(shouldRecommendDeload(60, 60, 50)).toBe(false);
   });
 });
 

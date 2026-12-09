@@ -31,8 +31,9 @@
  *    (`isRunStepBackWeek`), where advanceWeek puts the lighter week then.
  *    advanceWeek withholds the lighter recipe after a week with no training
  *    in it, so the lighter week is "planned", never promised.
- *  - The hold is `isProgressionHeld`, called exactly as session completion
- *    calls it, so the sentence appears in the weeks progression is held.
+ *  - No hold sentence: an "Easing back in" block held its weights for two
+ *    weeks until Eng1 call 8 (28 November 2026) made Welcome back the one
+ *    way back, so there is no held week to say.
  */
 import {
   generateWeekPrescription,
@@ -56,11 +57,7 @@ import type {
   ProgramState,
   WorkoutDay,
 } from "@/features/program/programTypes";
-import {
-  blockWeekOf,
-  EASING_HOLD_WEEKS,
-  isProgressionHeld,
-} from "@/features/program/trainingBlock";
+import { blockWeekOf } from "@/features/program/trainingBlock";
 
 export type LiftPurposeProgramme = Partial<
   Pick<
@@ -226,8 +223,6 @@ function lighterWeeksAhead(
   return generateWeekPrescription(week).deload ? null : CYCLE;
 }
 
-export const HOLD = `Your weights hold for the first ${count(EASING_HOLD_WEEKS)} weeks of the block while you ease back in.`;
-
 /**
  * @param date the day's local YYYY-MM-DD — the date the session falls on
  *   where the surface has one, today on Train's split-ordered lift tab.
@@ -250,7 +245,6 @@ export function liftSessionPurpose(
 
   const block = programme.trainingBlock;
   const blockWeek = block ? blockWeekOf(block, date) : null;
-  const held = isProgressionHeld(block, blockWeek);
   const sentences: string[] = [];
 
   if (programme.currentPhase === "deload") {
@@ -298,6 +292,5 @@ export function liftSessionPurpose(
     const run = demandingRunNextDay(programme, date);
     if (run) sentences.push(legsBefore(run));
   }
-  if (held) sentences.push(HOLD);
   return sentences.length > 0 ? sentences.join(" ") : null;
 }

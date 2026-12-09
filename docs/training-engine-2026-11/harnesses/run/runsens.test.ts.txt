@@ -1,0 +1,36 @@
+import { it } from "vitest";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { isRunningBaseline } from "@/features/program/runningBaseline";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { benchmarkFromRaceTime, manualRunFitness } from "@/lib/runPaces";
+
+const TODAY = "2026-11-30";
+const base = { primaryGoal: "running", daysPerWeek: 0, equipment: "full_gym", gender: "male", experience: "beginner", injuries: ["none"], weightKg: 75, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 4, raceDistance: "half", raceTargetDate: "2027-03-21" };
+const mins = (id: string) => RUN_TEMPLATES.find((t) => t.id === id)?.estimatedDuration ?? 0;
+
+it("running answers one at a time", () => {
+  const show = (label: string, d: Record<string, unknown>, prefs?: Record<string, unknown>) => {
+    const plan = buildOnboardingPlan({ ...base, ...d } as never, "maintain" as never, TODAY, prefs as never);
+    const runs = plan.programState.runDays ?? [];
+    const rp = plan.programState.runPlan as Record<string, unknown> | undefined;
+    console.log(`=> ${label.padEnd(46)} wk1: ${runs.map((r) => r.templateId + (r.trainingBasis ? "*" : "")).join(" ").padEnd(58)} ~${runs.reduce((n, r) => n + mins(r.templateId), 0)} min | plan ${String(rp?.totalWeeks)} wk, peak long ${String(rp?.peakLongRunKm)} km${rp?.belowFloor ? " BELOW-FLOOR" : ""}${rp?.compressed ? " compressed" : ""}`);
+  };
+  show("regular, no starting point", {});
+  show("occasional, no starting point", { runFrequency: "occasional" });
+  show("new", { runFrequency: "new" });
+  for (const [w, l] of [[30, 20], [60, 30], [120, 45], [200, 70], [300, 120], [450, 150], [600, 180], [900, 240], [60, 120], [200, 20], [10, 10], [0, 0]]) {
+    const b = { version: 1, experience: "regular", weeklyMinutes: w, longestRunMinutes: l, confirmedAt: TODAY, source: "self_reported" };
+    show(`runs ${w} min/wk, longest ${l} min${isRunningBaseline(b) ? "" : " [REFUSED]"}`, {}, { runningBaseline: b });
+  }
+  for (const [dist, time] of [["5k", "16:00"], ["5k", "22:00"], ["5k", "30:00"], ["5k", "45:00"], ["10k", "70:00"]] as const) {
+    const bm = benchmarkFromRaceTime(dist as never, time);
+    if ("error" in bm) { console.log("=> refused", dist, time); continue; }
+    show(`recent ${dist} in ${time} (no starting point)`, {}, { runFitness: manualRunFitness(bm, new Date(TODAY + "T12:00:00")) });
+  }
+  for (const days of [2, 3, 4, 5, 6, 7]) show(`run days = ${days}`, { weeklyRunDays: days });
+  for (const dist of ["5k", "10k", "half", "marathon", "50k", "50mi", "100k"]) show(`race = ${dist}`, { raceDistance: dist });
+  show("half with 800 m of climb", { raceClimbM: 800 });
+  show("half with 2500 m of climb", { raceClimbM: 2500 });
+  for (const goal of ["keep_fit", "build_5k", "build_10k", "faster_5k"]) show(`no race: ${goal}`, { runMode: "freeform", rollingGoal: goal, raceTargetDate: "" });
+  show("free running", { runMode: "freeform", raceTargetDate: "" });
+});
