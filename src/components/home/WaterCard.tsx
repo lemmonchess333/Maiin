@@ -589,7 +589,7 @@ export default function WaterCard({
         {hasWater && <WaterWave fillPercent={fillPercent} splash={rippleKey} />}
       </m.div>
       {ml > 2 * GLASS_ML && <WaterBubbles />}
-      <div className="relative z-10 flex items-center gap-4">
+      <div className="relative z-10 flex flex-wrap items-center gap-4">
         {/* Left cluster (drop + reading) opens the size sheet. */}
         <button
           type="button"

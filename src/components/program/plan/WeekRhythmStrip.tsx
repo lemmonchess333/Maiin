@@ -44,57 +44,58 @@ export default function WeekRhythmStrip({
       className="space-y-3"
       data-testid="week-rhythm-strip"
     >
-      <div className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-muted-foreground">
         <span className="font-semibold text-foreground">
           This week’s rhythm
         </span>
         <span>Tap any day</span>
       </div>
 
-      <div
-        role="group"
-        aria-label="This week’s rhythm"
-        className="grid grid-cols-7 gap-1"
-      >
-        {model.days.map((day) => {
-          const isFocused = focusedDateKey === day.dateKey;
-          const liftPx =
-            !held && day.hasLift ? Math.max(7, Math.round(day.liftRatio * 30)) : 0;
-          const runPx =
-            !held && day.hasRun ? Math.max(7, Math.round(day.runRatio * 30)) : 0;
-          const summaryParts: string[] = [];
-          if (!held && !day.beforeStart) {
-            if (day.hasLift) summaryParts.push(day.liftDone ? "lift done" : "lift");
-            if (day.hasRun) summaryParts.push(day.runDone ? "run done" : "run");
-            if (day.isRest) summaryParts.push("rest day");
-          }
+      <div className="-mx-3 overflow-x-auto px-3 pb-0.5">
+        <div
+          role="group"
+          aria-label="This week’s rhythm"
+          className="grid min-w-[332px] grid-cols-7 gap-[4px]"
+        >
+          {model.days.map((day) => {
+            const isFocused = focusedDateKey === day.dateKey;
+            const liftPx =
+              !held && day.hasLift ? Math.max(7, Math.round(day.liftRatio * 30)) : 0;
+            const runPx =
+              !held && day.hasRun ? Math.max(7, Math.round(day.runRatio * 30)) : 0;
+            const summaryParts: string[] = [];
+            if (!held && !day.beforeStart) {
+              if (day.hasLift) summaryParts.push(day.liftDone ? "lift done" : "lift");
+              if (day.hasRun) summaryParts.push(day.runDone ? "run done" : "run");
+              if (day.isRest) summaryParts.push("rest day");
+            }
 
-          return (
-            <Button
-              key={day.dateKey}
-              type="button"
-              variant="ghost"
-              aria-pressed={isFocused}
-              aria-label={[
-                `${day.shortLabel} ${day.dayNumber}`,
-                day.isToday ? "Today" : null,
-                summaryParts.length > 0 ? summaryParts.join(", ") : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              onClick={() => {
-                haptic("select");
-                onSelectDay(day.dateKey);
-              }}
-              className={cn(
-                "h-auto min-h-[72px] flex-col items-center justify-between gap-1 rounded-xl border px-1 py-2 font-normal",
-                day.isToday
-                  ? "border-foreground bg-muted/60"
-                  : isFocused
-                    ? "border-foreground/50 bg-muted/50"
-                    : "border-border/60 bg-transparent hover:bg-muted/40"
-              )}
-            >
+            return (
+              <Button
+                key={day.dateKey}
+                type="button"
+                variant="ghost"
+                aria-pressed={isFocused}
+                aria-label={[
+                  `${day.shortLabel} ${day.dayNumber}`,
+                  day.isToday ? "Today" : null,
+                  summaryParts.length > 0 ? summaryParts.join(", ") : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                onClick={() => {
+                  haptic("select");
+                  onSelectDay(day.dateKey);
+                }}
+                className={cn(
+                  "h-auto min-h-[72px] min-w-[44px] flex-col items-center justify-between gap-[4px] rounded-xl border px-[4px] py-[8px] font-normal",
+                  day.isToday
+                    ? "border-foreground bg-muted/60"
+                    : isFocused
+                      ? "border-foreground/50 bg-muted/50"
+                      : "border-border/60 bg-transparent hover:bg-muted/40"
+                )}
+              >
               <span
                 className={cn(
                   "text-micro font-semibold leading-none",
@@ -158,6 +159,7 @@ export default function WeekRhythmStrip({
             </Button>
           );
         })}
+        </div>
       </div>
 
       {insight && (

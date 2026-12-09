@@ -227,7 +227,7 @@ export default function WeightTile({
                 style={{ color: THEME.chrome.text }}
                 aria-hidden="true"
               />
-              <p className="text-lg font-bold leading-none text-foreground">
+              <p className="text-lg font-bold leading-snug text-foreground">
                 {trendPhrase}
               </p>
             </div>
@@ -280,8 +280,10 @@ export default function WeightTile({
             </p>
           )}
           {showSparkline && (
-            <div className="mt-auto pt-2 flex items-center justify-between gap-2">
-              <WeightSparkline points={sparklinePoints} />
+            <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="@max-[10em]:hidden">
+                <WeightSparkline points={sparklinePoints} />
+              </span>
               {deltaText && (
                 <span
                   className="text-caption font-mono tabular-nums text-muted-foreground whitespace-nowrap"

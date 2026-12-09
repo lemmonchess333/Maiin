@@ -38,19 +38,20 @@ describe("CalorieRing — the two sizes", () => {
   }
 
   it("keeps the Food page's wheel as the default, its figure the largest text", () => {
-    // 264px, the figure sized from the ring up to the display size.
+    // 264px, the figure and caption sized from the ring so neither overflows at 2x text.
     const hero = draw();
     expect(hero.ring).toContain("w-[264px]");
     expect(hero.ring).toContain("max-w-full");
     expect(hero.number).toContain("var(--text-display)");
-    expect(hero.label).toContain("text-sm");
+    expect(hero.label).toContain("7.5cqw");
   });
 
-  it("draws Home's ring smaller, with the label still at 12px", () => {
+  it("draws Home's ring in fixed px with container-clamped text so 2x text never overflows", () => {
     const compact = draw("compact");
-    expect(compact.ring).toContain("w-26");
+    expect(compact.ring).toContain("w-[104px]");
+    expect(compact.ring).toContain("@container");
     expect(compact.ring).not.toContain("w-[264px]");
-    expect(compact.number).toContain("text-2xl");
-    expect(compact.label).toContain("text-xs");
+    expect(compact.number).toContain("var(--text-2xl)");
+    expect(compact.label).toContain("11.5cqw");
   });
 });

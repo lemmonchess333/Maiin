@@ -2975,7 +2975,7 @@ export default function WorkoutSession({
           the sets left and has Edit workout to go back for them. When
           none remain, the bar's own Finish workout takes over, so there
           is one Finish at a time. */}
-        <div className="grid min-h-14 grid-cols-[minmax(2.75rem,1fr)_minmax(0,auto)_minmax(2.75rem,1fr)] items-center gap-2 px-2 pt-1">
+        <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-1">
           <IconButton
             variant="ghost"
             aria-label="Close workout"
@@ -3070,7 +3070,7 @@ export default function WorkoutSession({
               tabIndex={-1}
               className="scroll-mt-3 pt-1"
             >
-              <div className="relative h-[clamp(9rem,22dvh,14rem)] short:h-[7.5rem]">
+              <div className="relative h-[clamp(144px,22dvh,224px)] short:h-[120px]">
                 <AnimatePresence initial={false}>
                   {rest ? (
                     <m.div
@@ -3298,106 +3298,108 @@ export default function WorkoutSession({
                 {/* Weight and reps as the screen's largest figures, each
                   typed into or stepped a plate or a rep at a time. A done
                   set's figures stay at full strength: they are its record. */}
-                <div
-                  ref={figuresRef}
-                  data-set-figures
-                  className="grid grid-cols-2 gap-3"
-                >
-                  <LoadStepper
-                    caption="Weight"
-                    unit={
-                      focusBodyweight
-                        ? `${liftUnitLabel(liftUnit)} added`
-                        : liftUnitLabel(liftUnit)
-                    }
-                    value={kitLoadIn(
-                      focusSet.weight,
-                      liftUnit,
-                      currentExercise.exerciseId
-                    )}
-                    placeholder={focusSet.weight === 0 ? emptyWeight : ""}
-                    inputLabel={`${focusName} weight`}
-                    inputMode="decimal"
-                    lessLabel="Less weight"
-                    moreLabel="More weight"
-                    disabled={!focusOpen}
-                    canLess={focusSet.weight > 0}
-                    onChange={(value) =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        kitLoadToKg(value, liftUnit, currentExercise.exerciseId)
-                      )
-                    }
-                    onLess={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        loadGrid.below(focusSet.weight)
-                      )
-                    }
-                    onMore={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        loadGrid.above(focusSet.weight)
-                      )
-                    }
-                    accessory={
-                      isBarbell ? (
-                        <button
-                          type="button"
-                          aria-label="Plate calculator"
-                          onClick={() => {
-                            haptic("light");
-                            setShowPlates(true);
-                          }}
-                          className="flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        >
-                          <Disc className="size-4" aria-hidden="true" />
-                        </button>
-                      ) : undefined
-                    }
-                  />
-                  <LoadStepper
-                    caption={focusTimed ? "Time" : "Reps"}
-                    unit={focusTimed ? "seconds" : "reps"}
-                    value={focusSet.reps}
-                    placeholder="0"
-                    inputLabel={`${focusName} ${focusTimed ? "seconds" : "reps"}`}
-                    inputMode="numeric"
-                    lessLabel={focusTimed ? "Fewer seconds" : "Fewer reps"}
-                    moreLabel={focusTimed ? "More seconds" : "More reps"}
-                    disabled={!focusOpen}
-                    canLess={focusSet.reps > 0}
-                    onChange={(value) =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        value
-                      )
-                    }
-                    onLess={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        Math.max(0, focusSet.reps - repStep)
-                      )
-                    }
-                    onMore={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        focusSet.reps + repStep
-                      )
-                    }
-                  />
+                <div className="@container">
+                  <div
+                    ref={figuresRef}
+                    data-set-figures
+                    className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-3"
+                  >
+                    <LoadStepper
+                      caption="Weight"
+                      unit={
+                        focusBodyweight
+                          ? `${liftUnitLabel(liftUnit)} added`
+                          : liftUnitLabel(liftUnit)
+                      }
+                      value={kitLoadIn(
+                        focusSet.weight,
+                        liftUnit,
+                        currentExercise.exerciseId
+                      )}
+                      placeholder={focusSet.weight === 0 ? emptyWeight : ""}
+                      inputLabel={`${focusName} weight`}
+                      inputMode="decimal"
+                      lessLabel="Less weight"
+                      moreLabel="More weight"
+                      disabled={!focusOpen}
+                      canLess={focusSet.weight > 0}
+                      onChange={(value) =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          kitLoadToKg(value, liftUnit, currentExercise.exerciseId)
+                        )
+                      }
+                      onLess={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          loadGrid.below(focusSet.weight)
+                        )
+                      }
+                      onMore={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          loadGrid.above(focusSet.weight)
+                        )
+                      }
+                      accessory={
+                        isBarbell ? (
+                          <button
+                            type="button"
+                            aria-label="Plate calculator"
+                            onClick={() => {
+                              haptic("light");
+                              setShowPlates(true);
+                            }}
+                            className="flex size-[44px] shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            <Disc className="size-[16px]" aria-hidden="true" />
+                          </button>
+                        ) : undefined
+                      }
+                    />
+                    <LoadStepper
+                      caption={focusTimed ? "Time" : "Reps"}
+                      unit={focusTimed ? "seconds" : "reps"}
+                      value={focusSet.reps}
+                      placeholder="0"
+                      inputLabel={`${focusName} ${focusTimed ? "seconds" : "reps"}`}
+                      inputMode="numeric"
+                      lessLabel={focusTimed ? "Fewer seconds" : "Fewer reps"}
+                      moreLabel={focusTimed ? "More seconds" : "More reps"}
+                      disabled={!focusOpen}
+                      canLess={focusSet.reps > 0}
+                      onChange={(value) =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "reps",
+                          value
+                        )
+                      }
+                      onLess={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "reps",
+                          Math.max(0, focusSet.reps - repStep)
+                        )
+                      }
+                      onMore={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "reps",
+                          focusSet.reps + repStep
+                        )
+                      }
+                    />
+                  </div>
                 </div>
 
                 {/* Live threshold preview: acknowledges a record attempt the
@@ -3490,7 +3492,7 @@ export default function WorkoutSession({
                 {/* Effort, picked before the set is logged so it reaches
                   the progression call made when the last set is. */}
                 {showRPE && focusOpen && focusType !== "warmup" && (
-                  <div data-rpe-row className="space-y-1">
+                  <div data-rpe-row className="@container space-y-1">
                     <SegmentedControl
                       ariaLabel={`RPE for ${lowerFirst(focusName)}`}
                       value={focusSet.rpe ?? null}
@@ -3951,7 +3953,7 @@ export default function WorkoutSession({
                     <span className="font-mono tabular-nums">
                       {setOrdinal(currentSets, currentSetIndex)}
                     </span>{" "}
-                    <span className="whitespace-nowrap text-base font-semibold opacity-70">
+                    <span className="text-base font-semibold opacity-70">
                       ·{" "}
                       <span className="font-mono tabular-nums">
                         {nextSetLoad(focusSet, currentExercise, liftUnit)}

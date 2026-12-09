@@ -1709,8 +1709,9 @@ export default function Home() {
             transition: { duration: 0.3, ease: EASE_OUT },
           },
         }}
-        className="grid grid-cols-2 gap-2 items-stretch"
+        className="@container"
       >
+        <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
         <SectionErrorBoundary sectionName="water">
           <WaterCard
             compact
@@ -1746,6 +1747,7 @@ export default function Home() {
             deltaPeriod={weightDeltaPeriod}
           />
         </SectionErrorBoundary>
+        </div>
       </m.div>
 
       {/* The page's one Pro offer, after everything the person came to

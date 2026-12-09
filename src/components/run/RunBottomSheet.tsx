@@ -236,7 +236,7 @@ function SplitSparkline({
                   fontWeight: isBest ? 700 : 500,
                   color: isBest
                     ? "rgba(255,255,255,0.9)"
-                    : "rgba(255,255,255,0.45)",
+                    : HUD_SECONDARY.color,
                   fontFamily: "var(--font-mono)",
                   fontVariantNumeric: "tabular-nums",
                 }}
@@ -362,10 +362,10 @@ export function SplitsList({
                 textAlign: "right",
                 color:
                   delta === null
-                    ? "rgba(255,255,255,0.35)"
+                    ? HUD_SECONDARY.color
                     : delta < 0
                       ? THEME.success
-                      : "rgba(255,255,255,0.45)",
+                      : HUD_SECONDARY.color,
                 fontVariantNumeric: "tabular-nums",
                 fontFamily: "var(--font-mono)",
               }}
@@ -691,7 +691,7 @@ export default function RunBottomSheet({
                   ? { duration: 0 }
                   : { duration: 0.24, ease: EASE_OUT }
               }
-              className="pointer-events-auto flex min-h-[44px] items-center gap-2.5 whitespace-nowrap rounded-full border border-white/15 bg-stage-raised/95 px-4 py-2 text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
+              className="pointer-events-auto flex min-h-[44px] max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-2xl border border-white/15 bg-stage-raised/95 px-4 py-2 text-center text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
             >
               <span className="text-xs font-semibold text-white/70">
                 {distanceUnitLabel(unit)} {splitBanner.split.km}
@@ -841,7 +841,7 @@ export default function RunBottomSheet({
               .map((k) => metricItems[k]);
 
             return (
-              <div className="flex-1 flex flex-col px-5 pb-6 overflow-hidden">
+              <div className="flex-1 flex flex-col px-[20px] pb-6 overflow-y-auto">
                 {paceZone && (
                   <div className="-mx-2 mb-1 flex-shrink-0">
                     <PaceZoneBar
@@ -875,7 +875,7 @@ export default function RunBottomSheet({
                           hero.key === "time" ? "run-hud-time" : undefined
                         }
                         style={{
-                          fontSize: 70,
+                          fontSize: "clamp(44px, 16vw, 70px)",
                           fontWeight: 900,
                           fontStyle: "italic",
                           fontStretch: "125%",
@@ -1163,7 +1163,7 @@ export default function RunBottomSheet({
                 is the correct posture for an active-run surface
                 where the user is moving and eyes are off-screen. */}
             {!isPaused ? (
-              <div className="flex items-center justify-center gap-[40px] flex-shrink-0">
+              <div className="flex w-full items-center justify-evenly gap-3 flex-shrink-0">
                 {/* Lock */}
                 <RunControlButton
                   aria-label="Lock screen"
@@ -1439,7 +1439,7 @@ export default function RunBottomSheet({
           >
             End run?
           </h3>
-          <div className="flex justify-around mb-6">
+          <div className="flex flex-wrap justify-around gap-3 mb-6">
             <div className="text-center">
               <p
                 className="text-2xl font-bold font-figure text-white"
@@ -1488,7 +1488,7 @@ export default function RunBottomSheet({
                   setShowStopConfirm(false);
                   onDiscard();
                 }}
-                className="w-full py-3.5 rounded-xl font-semibold text-white text-sm"
+                className="w-full py-3.5 rounded-xl font-semibold text-destructive-foreground text-sm"
                 style={{ background: "hsl(var(--destructive))" }}
               >
                 Discard run
