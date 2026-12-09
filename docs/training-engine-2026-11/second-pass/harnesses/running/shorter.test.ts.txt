@@ -1,0 +1,35 @@
+/** A runner who does 75% of every planned run: the plan week by week, and
+ *  whether Run24 (11)'s long-run check (`raceLongRunCheck`) ever speaks. */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { VirtualRunner, type RunSegment } from "@/test/sim/runner";
+import { raceLongRunCheck } from "@/features/program/raceLongRunCheck";
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+let share = 1;
+const original = VirtualRunner.prototype.run;
+VirtualRunner.prototype.run = function (segments: readonly RunSegment[], options?: { afterHeavyLegs?: boolean }) {
+  const segs = segments.map((s) => ({ ...s, ...(s.minutes ? { minutes: s.minutes * share } : {}), ...(s.km ? { km: s.km * share } : {}) }));
+  return original.call(this, segs, options);
+};
+it("does 75%", () => {
+  for (const [key, freq, vdot, wm, rw] of [["occ", "occasional", 34, 60, 20], ["reg", "regular", 44, 200, 150], ["new", "new", 26, 0, 0]] as const)
+    for (const dist of ["half", "marathon"] as const)
+      for (const s of [0.75, 0.85, 1]) {
+        share = s;
+        const persona = { name: `sh-${key}-${dist}-${s}`, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: freq, runMode: "race_prep", raceDistance: dist, raceTargetDate: at(18, 6), weeklyRunDays: 4, experience: "beginner" } as never,
+          nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot, weeklyMinutes: wm, runningWeeks: rw }, runShare: 1 } } as unknown as LiftPersona;
+        const checks: string[] = [];
+        const season = simulateLiftSeason(persona, { weeks: 19, seed: 7, observeHome: ({ date, state, profile, recentRuns }) => {
+          const c = raceLongRunCheck({ profile, programState: state, recentRuns, today: date });
+          if (c && !checks.includes(c.weekKey)) checks.push(c.weekKey);
+        } });
+        const weeks = season.runWeeks.map((w) => `${Math.round(w.plannedMinutes)}m/${w.longKm}`).join(" ");
+        const longestRun = Math.max(...season.runs.filter((x) => x.type !== "race").map((x) => x.done.km));
+        const race = season.runs.find((x) => x.type === "race");
+        console.log(`${key} ${dist} ${s * 100}%: ${weeks} | longest run done ${longestRun.toFixed(1)} km | long-run check spoke in ${checks.length} weeks ${checks.join(",")} | race ${race ? Math.round(race.done.minutes) : "-"} min`);
+      }
+  share = 1;
+}, 1_800_000);

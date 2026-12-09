@@ -379,7 +379,18 @@ suite("firestore.rules — invites", () => {
     await assertFails(batch.commit());
   });
 
-  it("an edge the server wrote from an invite is read like any other", async () => {
+  it("accepting a request without deleting the followRequests doc fails", async () => {
+    await ask(db(BOB));
+    const alice = db(ALICE);
+    const batch = writeBatch(alice);
+    const edge = { followedAt: Timestamp.now(), fromRequest: true };
+    batch.set(doc(alice, "following", BOB, "users", ALICE), edge);
+    batch.set(doc(alice, "followers", ALICE, "users", BOB), edge);
+    // Intentionally omit deleting followRequests/${ALICE}/users/${BOB}.
+    await assertFails(batch.commit());
+  });
+
+  it("an edge the server wrote from an invite is readable by its participants, not third parties", async () => {
     await seed(`following/${BOB}/users/${ALICE}`, {
       followedAt: Timestamp.now(),
       fromInvite: true,
@@ -392,6 +403,9 @@ suite("firestore.rules — invites", () => {
       getDoc(doc(db(ALICE), "following", BOB, "users", ALICE))
     );
     await assertFails(getDoc(doc(db(CAROL), "following", BOB, "users", ALICE)));
+    await assertFails(
+      getDocs(collection(db(CAROL), "following", BOB, "users"))
+    );
     // And either person can still end it.
     await assertSucceeds(
       deleteDoc(doc(db(BOB), "following", BOB, "users", ALICE))

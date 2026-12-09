@@ -1,5 +1,4 @@
-import { verifySignupEmail } from "../helpers/verifySignupEmail";
-import { openSignUpForm } from "../helpers/auth";
+import { newAccountAtSetup } from "../helpers/auth";
 /**
  * Feed activity cards, light + dark — the surface the 2026-08-21 numeric
  * hierarchy pass changed and NOTHING could look at.
@@ -239,15 +238,9 @@ test.describe("feed activity card screenshots", () => {
     const email = `feedcard-${stamp}@tropos.test`;
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await openSignUpForm(page);
-    await page.fill("#login-email", email);
-    await page.fill("#login-password", "test-password-123");
+    await newAccountAtSetup(page, email, "test-password-123");
     await page
-      .getByRole("button", { name: /create account/i })
-      .click({ timeout: 8000 });
-    await verifySignupEmail(page, email);
-    await page
-      .getByRole("button", { name: /build muscle/i })
+      .getByRole("radio", { name: /strength first/i })
       .waitFor({ state: "visible", timeout: 30_000 });
 
     const uid = await uidByEmail(email);
@@ -263,9 +256,8 @@ test.describe("feed activity card screenshots", () => {
     await page
       .getByRole("navigation", { name: /main navigation/i })
       .waitFor({ state: "visible", timeout: 25_000 });
-    // Social opens on Feed for someone who follows anyone (Mob2 call 6);
-    // the tap holds it there whichever it opened on (SegmentedControl →
-    // role=radio, the standing gotcha).
+    // Social opens on Together (owner, 29 November 2026); the tap moves
+    // it to Feed (SegmentedControl → role=radio, the standing gotcha).
     await page.getByRole("radio", { name: /feed/i }).click({ timeout: 20_000 });
     // This account follows the author, but the fixture has no fan-out feed
     // docs. Explore reads the public activities directly.

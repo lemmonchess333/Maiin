@@ -80,10 +80,13 @@ import {
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
 import { useAuth } from "@/lib/auth";
+import { takeTrialOfferWebCheckout } from "@/lib/trialOffer";
 import { track, type PaywallSource } from "@/lib/paywallAnalytics";
 import { THEME } from "@/lib/theme";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import IconButton from "@/components/ui/IconButton";
 import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -121,8 +124,7 @@ function checkoutBanner(status: string | null): CheckoutBanner | null {
   if (status === "success") {
     return {
       kind: "success",
-      message:
-        "Payment received. Your Pro access is being activated — this usually takes a few seconds.",
+      message: "Payment received. Pro turns on within a few seconds.",
     };
   }
   if (status === "cancelled") {
@@ -252,6 +254,16 @@ export default function Upgrade() {
         platform,
       });
     }
+    // A checkout begun from the trial offer that ends setup goes on Home,
+    // as every way off that offer does (A6): the banner's words as a toast.
+    if (user && takeTrialOfferWebCheckout(user.uid)) {
+      const banner = checkoutBanner(checkoutStatus);
+      if (banner?.kind === "success") toast.success(banner.message);
+      else if (banner) toast(banner.message);
+      window.scrollTo(0, 0);
+      navigate("/", { replace: true });
+      return;
+    }
     // Strip the query param after one render so a refresh doesn't
     // re-render the banner. Keep the rest of the search params.
     const params = new URLSearchParams(searchParams);
@@ -359,27 +371,23 @@ export default function Upgrade() {
       {/* Header: back on the plans beat, close on the offer beat. */}
       <header className="flex items-center justify-between min-h-11">
         {shownBeat === "plans" ? (
-          <button
+          <IconButton
             onClick={() => setBeat("offer")}
-            type="button"
-            className="size-11 inline-flex items-center justify-center -ml-2 rounded-lg hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             aria-label="Back to the Pro overview"
-          >
-            <ArrowLeft className="size-5 text-foreground" />
-          </button>
+            className="-ml-2"
+            icon={<ArrowLeft className="size-5 text-foreground" />}
+          />
         ) : (
           <span aria-hidden="true" />
         )}
         {/* Same exit as the text button below; a distinct name so the two
             are not one control announced twice. */}
-        <button
+        <IconButton
           onClick={leave}
-          type="button"
-          className="size-11 inline-flex items-center justify-center -mr-2 rounded-lg hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           aria-label="Close"
-        >
-          <X className="size-5 text-muted-foreground" />
-        </button>
+          className="-mr-2"
+          icon={<X className="size-5 text-muted-foreground" />}
+        />
       </header>
 
       {/* Checkout round-trip status banner */}
@@ -389,8 +397,7 @@ export default function Upgrade() {
           aria-live="polite"
           className={cn(
             "flex items-start gap-3 p-3 rounded-xl",
-            statusBanner.kind === "success" &&
-              "bg-success-bg text-success-foreground",
+            statusBanner.kind === "success" && "bg-muted text-foreground",
             statusBanner.kind === "cancelled" &&
               "bg-muted text-muted-foreground",
             statusBanner.kind === "error" &&
@@ -399,7 +406,7 @@ export default function Upgrade() {
         >
           {statusBanner.kind === "success" && (
             <CheckCircle2
-              className="size-4 mt-0.5 shrink-0"
+              className="size-4 mt-0.5 shrink-0 text-success-strong"
               aria-hidden="true"
             />
           )}
@@ -421,12 +428,9 @@ export default function Upgrade() {
           Same visual frame as the regular Pro tile (consistent layout)
           but the copy + action route them to the correct platform. */}
       {crossPlatformPro === "ios_iap" && (
-        <div
-          className="bg-card rounded-2xl border-l-4 border-primary p-4 space-y-3"
-          role="note"
-        >
+        <Card tone="flat" role="note" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Crown className="size-5 text-primary" aria-hidden="true" />
+            <Crown className="size-5 text-foreground" aria-hidden="true" />
             <p className="text-base font-semibold text-foreground">
               You’re a Pro member via the App Store
             </p>
@@ -442,39 +446,36 @@ export default function Upgrade() {
             rel="noopener noreferrer"
             className={cn(
               "w-full flex items-center justify-center gap-2 min-h-[44px] mt-1 rounded-xl",
-              "bg-muted text-foreground text-sm font-semibold",
+              "bg-muted chip-edge text-foreground text-sm font-semibold",
               "hover:bg-muted/80 active:scale-[0.98] transition-transform duration-150"
             )}
           >
             <ExternalLink className="size-4" aria-hidden="true" />
             <span>Open App Store subscriptions</span>
           </a>
-        </div>
+        </Card>
       )}
 
       {crossPlatformPro === "stripe" && (
-        <div
-          className="bg-card rounded-2xl border-l-4 border-primary p-4 space-y-3"
-          role="note"
-        >
+        <Card tone="flat" role="note" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Crown className="size-5 text-primary" aria-hidden="true" />
+            <Crown className="size-5 text-foreground" aria-hidden="true" />
             <p className="text-base font-semibold text-foreground">
               You’re a Pro member on the web
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
-            Manage your subscription at troposfit.com — Apple’s App Store isn’t
-            the billing platform for this account.
+            Manage your subscription at troposfit.com. This account isn’t billed
+            through the App Store.
           </p>
-        </div>
+        </Card>
       )}
 
       {/* Already-Pro state — same-platform Pro user, standard Manage flow */}
       {!crossPlatformPro && tier === "pro" && !isInTrial && (
-        <div className="bg-card rounded-2xl border-l-4 border-primary p-4 space-y-3">
+        <Card tone="flat" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Crown className="size-5 text-primary" aria-hidden="true" />
+            <Crown className="size-5 text-foreground" aria-hidden="true" />
             <p className="text-base font-semibold text-foreground">
               You’re on Pro
             </p>
@@ -484,17 +485,17 @@ export default function Upgrade() {
           </p>
           {storeTrial && <TrialDetails trial={storeTrial} />}
           <ProIncludes />
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            fullWidth
             onClick={handleManageSubscription}
             disabled={manageLoading}
-            className={cn(
-              "w-full flex items-center justify-center gap-2 min-h-[44px] mt-1 rounded-xl",
-              "bg-muted text-foreground text-sm font-semibold",
-              "hover:bg-muted/80 active:scale-[0.98] transition-transform duration-150",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              "disabled:opacity-60 disabled:cursor-not-allowed"
-            )}
+            className="mt-1"
+            leftIcon={
+              manageLoading ? undefined : (
+                <ExternalLink className="size-4" aria-hidden="true" />
+              )
+            }
           >
             {manageLoading ? (
               <Spinner
@@ -503,20 +504,20 @@ export default function Upgrade() {
                 label="Opening subscription management"
               />
             ) : (
-              <>
-                <ExternalLink className="size-4" aria-hidden="true" />
-                <span>Manage subscription</span>
-              </>
+              <span>Manage subscription</span>
             )}
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
       {/* Trial state */}
       {isInTrial && (
-        <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 space-y-2">
+        <Card tone="flat" className="space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <Sparkles
+              className="size-4 text-foreground"
+              aria-hidden="true"
+            />
             <p className="text-sm font-medium text-foreground">
               Full Pro access
             </p>
@@ -525,45 +526,80 @@ export default function Upgrade() {
             {trialDaysLeft} day{trialDaysLeft !== 1 ? "s" : ""} left on your
             free trial. Subscribe any time to keep all Pro features.
           </p>
-        </div>
+        </Card>
       )}
 
       {/* ── Beat 1: the offer ─────────────────────────────────────── */}
-      {canBuy && shownBeat === "offer" && (
+      {canBuy && shownBeat === "offer" && (() => {
+        const offerCopy = (() => {
+          switch (source) {
+            case "onboarding":
+              return {
+                heading: "Your plan is ready",
+                sub: "Pro logs meals from a photo and keeps your calorie target up to date.",
+                feature: undefined,
+              };
+            case "personal_target":
+              return {
+                heading: "Your calorie target, kept up to date",
+                sub: "Pro learns your maintenance from your weight and food logs and updates your target each week.",
+                feature: "adaptive_tdee" as const,
+              };
+            case "history":
+              return {
+                heading: "See your full training history",
+                sub: "See every time range, plus photo meal logging and weekly adaptive calorie targets.",
+                feature: undefined,
+              };
+            case "race_plan":
+            case "paces":
+              return {
+                heading: "Keep your fuel matched to your training",
+                sub: "Pro logs meals from a photo and adapts your calorie target as your mileage climbs.",
+                feature: "adaptive_tdee" as const,
+              };
+            case "trial_end":
+            case "trial_strip":
+              return {
+                heading: "Keep your Pro tools",
+                sub: "Keep photo meal logging and your weekly adaptive calorie target running.",
+                feature: "adaptive_tdee" as const,
+              };
+            case "food_page":
+              return {
+                heading: "Log a meal from a photo",
+                sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                feature: "ai_food_logging" as const,
+              };
+            default:
+              return {
+                heading: "Log a meal from a photo",
+                sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                feature: undefined,
+              };
+          }
+        })();
+        return (
         <section className="space-y-4" aria-labelledby="pro-offer-heading">
           <div className="text-center space-y-2 pt-2">
             <h1
               id="pro-offer-heading"
               className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance"
             >
-              {/* Straight after Start my plan the page answers what the
-                  person just did before it offers anything: a runner who
-                  never mentioned food would otherwise land on a heading
-                  about meal photos. */}
-              {fromOnboarding
-                ? "Your plan is ready"
-                : "Log a meal from a photo"}
+              {offerCopy.heading}
             </h1>
             <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-              {fromOnboarding
-                ? "Pro logs your meals from a photo, and keeps your calorie target honest as your weight moves."
-                : "Pro reads the plate and fills in the macros, then keeps your calorie target honest as your weight moves."}
+              {offerCopy.sub}
             </p>
           </div>
 
           {/* The recording of the real app when there is one to play; the
               drawn frames otherwise, and as the poster meanwhile. The
-              feature that brought the user leads the rail. Only the Food
-              entry names one today; the contextual sheet (ProModal) covers
-              the per-feature gates. */}
+              feature that brought the user leads the rail. */}
           <ProDemoVideo
             label="Sample: Tropos reading a meal photo and filling in the macros, then the calorie target on Home"
             fallback={
-              <ProPreview
-                frames={framesForFeature(
-                  source === "food_page" ? "ai_food_logging" : undefined
-                )}
-              />
+              <ProPreview frames={framesForFeature(offerCopy.feature)} />
             }
           />
 
@@ -640,7 +676,8 @@ export default function Upgrade() {
           )}
           {footer}
         </section>
-      )}
+        );
+      })()}
 
       {/* ── Beat 2: choose a plan ─────────────────────────────────── */}
       {canBuy && onSale && plans && selected && shownBeat === "plans" && (

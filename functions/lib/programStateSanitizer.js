@@ -94,6 +94,11 @@ const PROGRAM_STATE_KEYS = new Set([
   // `applyProgramCommand` REJECTS on any dropped key, so every removal would
   // hard-error rather than merely losing the undo.
   "lastRemovedExercise",
+  // Engine audit C6: the last run weeks as they ended, kept by the client's
+  // rollover so the weekly review counts last week's runs as Home did on
+  // Sunday. Unlisted, every command on a plan that carries it would be
+  // refused for the dropped key.
+  "runWeekHistory",
 ]);
 
 /**

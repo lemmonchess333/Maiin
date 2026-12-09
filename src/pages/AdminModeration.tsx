@@ -32,7 +32,7 @@
  * Out of v1: pagination beyond 50, status filters
  * (pending/resolved), ban-user flow. Each is a small follow-up.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { isAdminUid } from "@/lib/adminAuth";
@@ -67,7 +67,8 @@ interface ReportTarget {
   name?: string | null;
   segmentId?: string;
   /** A reported post's photos (Soc15 call 2): the download URLs of its own
-   *  uploads only, resolved by the server (functions/lib/postPhotos.js). */
+   *  uploads only, resolved by the server (functions/lib/postPhotos.js, and
+   *  for a Space post functions/lib/spacePostPhoto.js). */
   photos?: string[];
 }
 
@@ -176,7 +177,7 @@ function targetPhotos(report: Report): string[] {
     .slice(0, 4);
 }
 
-function targetPreview(report: Report): string {
+function targetPreview(report: Report): ReactNode {
   const t = report.target;
   if (!t) return "(target unavailable)";
   if (
@@ -185,8 +186,17 @@ function targetPreview(report: Report): string {
   )
     return t.text || "(empty comment)";
   if (report.targetType === "user") return t.displayName || "(user)";
-  if (report.targetType === "space_post")
-    return t.title || t.body || "(empty post)";
+  // A Space post can have both, and the body is what was written: the
+  // moderator reads the post as its readers did.
+  if (report.targetType === "space_post") {
+    if (!t.title || !t.body) return t.title || t.body || "(empty post)";
+    return (
+      <>
+        <span className="block font-medium">{t.title}</span>
+        <span className="block">{t.body}</span>
+      </>
+    );
+  }
   if (report.targetType === "segment") return t.name || "(segment)";
   return (
     t.caption ||
@@ -322,18 +332,22 @@ export default function AdminModeration() {
 
   if (!uid) {
     return (
-      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md mx-auto">
-        <h1 className="text-xl font-extrabold mb-2">Moderation</h1>
+      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md md:max-w-lg mx-auto">
+        <h1 className="text-h1 leading-tight tracking-tight font-extrabold mb-2">
+          Moderation
+        </h1>
         <p className="text-sm text-muted-foreground">Sign in to continue.</p>
       </div>
     );
   }
   if (!isAdmin) {
     return (
-      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md mx-auto">
-        <div className="rounded-xl border border-border bg-card p-6 text-center">
+      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md md:max-w-lg mx-auto">
+        <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <ShieldAlert className="size-8 text-muted-foreground mx-auto mb-3" />
-          <h1 className="text-xl font-extrabold">Not authorised</h1>
+          <h1 className="text-h1 leading-tight tracking-tight font-extrabold">
+            Not authorised
+          </h1>
           <p className="text-sm text-muted-foreground mt-2">
             This page is for Tropos moderators only.
           </p>
@@ -344,8 +358,10 @@ export default function AdminModeration() {
 
   return (
     <div className="px-4 pt-[calc(var(--safe-top)+1.5rem)] pb-6 max-w-2xl mx-auto space-y-4">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-extrabold">Moderation queue</h1>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-h1 leading-tight tracking-tight font-extrabold">
+          Moderation queue
+        </h1>
         <button
           type="button"
           onClick={refreshReports}
@@ -366,13 +382,16 @@ export default function AdminModeration() {
 
       {reports === null && !error && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <Loader2
+            className="size-4 motion-safe:animate-spin"
+            aria-hidden="true"
+          />
           <span>Loading pending reports…</span>
         </div>
       )}
 
       {reports && reports.length === 0 && (
-        <div className="rounded-xl border border-border bg-card p-6 text-center">
+        <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <Check className="size-8 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm font-semibold">All clear.</p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -388,7 +407,7 @@ export default function AdminModeration() {
             return (
               <li
                 key={report.reportId}
-                className="rounded-xl border border-border bg-card p-4 space-y-3"
+                className="rounded-2xl border border-border bg-card p-4 space-y-3"
               >
                 <header className="flex items-center justify-between gap-3">
                   <div>
@@ -437,7 +456,7 @@ export default function AdminModeration() {
                     </ul>
                   )}
                   {report.target?.flagged === true && (
-                    <p className="text-caption text-warning-strong mt-1.5 font-medium">
+                    <p className="text-micro text-warning-strong mt-1.5 font-medium">
                       Already flagged by auto-filter
                     </p>
                   )}
@@ -482,7 +501,7 @@ export default function AdminModeration() {
                     Dismiss
                   </button>
                   {!report.targetActionable && (
-                    <p className="text-caption text-muted-foreground mt-1.5 basis-full">
+                    <p className="text-micro text-muted-foreground mt-1.5 basis-full">
                       Target could not be revalidated. Dismiss only; no content
                       action can be applied.
                     </p>
@@ -508,7 +527,7 @@ export default function AdminModeration() {
                       type="button"
                       disabled={busy}
                       onClick={() => void resolveReport(report, false, true)}
-                      aria-label="Restrict user — they can’t post, comment or follow anyone until the restriction is lifted."
+                      aria-label="Restrict user. They can’t post, comment or follow anyone until the restriction is lifted."
                       className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-destructive/80 text-destructive-foreground active:scale-95 transition-transform disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
                     >
                       <UserX className="size-3.5" aria-hidden="true" />
@@ -559,7 +578,7 @@ export default function AdminModeration() {
             {restricted.map((account) => (
               <li
                 key={account.uid}
-                className="rounded-xl border border-border bg-card p-4 flex flex-wrap items-center gap-3"
+                className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center gap-3"
               >
                 <div className="flex-1 basis-[12em] min-w-0">
                   <p className="text-sm font-semibold text-foreground break-words">
@@ -569,7 +588,7 @@ export default function AdminModeration() {
                     {account.uid}
                   </p>
                   {account.restrictedAt !== null && (
-                    <p className="text-caption text-muted-foreground mt-0.5">
+                    <p className="text-micro text-muted-foreground mt-0.5">
                       Restricted{" "}
                       {formatDayMonthYear(new Date(account.restrictedAt))}
                     </p>

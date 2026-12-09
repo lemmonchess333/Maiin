@@ -89,7 +89,7 @@ const PALETTE_TABLES = [
 ];
 
 export default defineConfig([
-  globalIgnores(["dist", "functions", ".claude", "ios"]),
+  globalIgnores(["dist", "functions/node_modules", ".claude", "ios"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -181,6 +181,111 @@ export default defineConfig([
           selector: "TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}/]",
           message:
             "A palette table names THEME tokens (THEME.purpleRamp, THEME.tier.platinum), never a hex.",
+        },
+      ],
+    },
+  },
+  // ── Single-door localStorage enforcement (replaces localStorageGuard.test.ts) ──
+  // src/lib/localStore.ts is the sole browser wrapper around localStorage so
+  // private-mode, quota, and blocked-storage errors are handled in one place.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/lib/localStore.ts",
+      "src/test/**",
+      "src/**/__tests__/**",
+      "src/**/*.test.{ts,tsx}",
+      "src/**/*.spec.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "localStorage",
+          message:
+            "Use src/lib/localStore.ts (readString/writeString/remove/readJson/writeJson) instead of touching localStorage directly.",
+        },
+      ],
+    },
+  },
+  // ── No unconditionally disabled unit/rules tests (replaces noDisabledTests.test.ts) ──
+  // Conditional skips (describe.skipIf, ternary describe.skip) remain allowed.
+  {
+    files: [
+      "src/**/*.test.{ts,tsx}",
+      "scripts/**/*.test.{ts,tsx}",
+      "firestore.*.test.ts",
+      "storage.rules.test.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RESTRICTED_SYNTAX,
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|todo)$/]",
+          message:
+            "Do not commit unconditionally skipped or todo tests. Fix and enable, delete, or use a conditional guard like describe.skipIf(...).",
+        },
+        {
+          selector: "CallExpression[callee.name=/^(xit|xdescribe)$/]",
+          message:
+            "Do not commit xit()/xdescribe() disabled tests. Fix and enable, or delete.",
+        },
+      ],
+    },
+  },
+  // ── Cloud Functions (CommonJS runtime) ──────────────────────────────
+  {
+    files: ["functions/**/*.js"],
+    ignores: ["functions/vitest.config.js", "functions/__tests__/**/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "commonjs",
+      globals: globals.node,
+    },
+    rules: {
+      "no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
+  // ── Cloud Functions tests & Vitest config (ESM) ─────────────────────
+  {
+    files: ["functions/vitest.config.js", "functions/__tests__/**/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: globals.node,
+    },
+    rules: {
+      "no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|todo)$/]",
+          message:
+            "Do not commit unconditionally skipped or todo tests. Fix and enable, delete, or use a conditional guard like describe.skipIf(...).",
+        },
+        {
+          selector: "CallExpression[callee.name=/^(xit|xdescribe)$/]",
+          message:
+            "Do not commit xit()/xdescribe() disabled tests. Fix and enable, or delete.",
         },
       ],
     },

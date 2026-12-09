@@ -39,10 +39,12 @@
  */
 import { useEffect, useEffectEvent, useId } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
+import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -129,6 +131,7 @@ export function Dialog({
   const generatedDescId = useId();
   const titleId = title ? generatedTitleId : labelledBy;
   const descId = description ? generatedDescId : undefined;
+  const reducedMotion = useReducedMotion();
 
   // Device/browser BACK closes the dialog when Escape would (back ≈ escape);
   // a forced-choice dialog (closeOnEscape=false) traps back instead of letting
@@ -170,16 +173,20 @@ export function Dialog({
     <AnimatePresence>
       {open ? (
         <>
-          <motion.div
+          <m.div
             className={cn("fixed inset-0 bg-black/50 z-50", overlayClassName)}
             role="presentation"
             onClick={closeOnBackdrop ? onClose : undefined}
-            initial={{ opacity: 0 }}
+            initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.18, ease: EASE_OUT }
+            }
           />
-          <motion.div
+          <m.div
             ref={ref}
             role={role}
             aria-modal="true"
@@ -193,17 +200,21 @@ export function Dialog({
               SIZE_CLASSES[size],
               className
             )}
-            initial={{ opacity: 0, scale: 0.96 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.15 }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: EASE_OUT }
+            }
           >
             {closeButton ? (
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute top-3 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="absolute top-3 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -233,7 +244,7 @@ export function Dialog({
             <div className={cn(title || description ? "mt-3" : null)}>
               {children}
             </div>
-          </motion.div>
+          </m.div>
         </>
       ) : null}
     </AnimatePresence>

@@ -135,11 +135,20 @@ describe("skeleton shimmer — theme flip", () => {
     expect(swept).toEqual(base);
   });
 
-  it("the component reads the token rather than a literal", () => {
+  it("the sweep reads the token rather than a literal", () => {
+    /* The band is `.ds-skeleton::after` in animations.css, slid by a
+       transform; the block itself carries no picture. */
+    const animations = readFileSync(
+      resolve(repoRoot, "src/styles/animations.css"),
+      "utf8"
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    const band = /\.ds-skeleton::after\s*\{([^}]*)\}/.exec(animations)?.[1];
+    expect(band, "no .ds-skeleton::after rule").toBeDefined();
+    expect(band).toContain("var(--skeleton-shimmer)");
+    expect(band).not.toMatch(/rgba\(/);
     const { container } = render(<Skeleton />);
     const el = container.firstElementChild as HTMLElement;
-    const image = el.style.backgroundImage;
-    expect(image).toContain("var(--skeleton-shimmer)");
-    expect(image).not.toMatch(/rgba\(/);
+    expect(el.style.backgroundImage).toBe("");
+    expect(el).toHaveClass("relative", "overflow-hidden");
   });
 });

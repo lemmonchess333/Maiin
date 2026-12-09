@@ -79,7 +79,7 @@ function ExperienceScale({
   onChange: (next: number | null) => void;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <p className="text-sm font-semibold text-foreground">{label}</p>
       <div className="flex gap-2" role="group" aria-label={label}>
         {EXPERIENCE_SCALE.map((n) => (
@@ -103,7 +103,7 @@ function ExperienceScale({
           </button>
         ))}
       </div>
-      <div className="flex justify-between text-caption text-muted-foreground">
+      <div className="flex justify-between text-micro text-muted-foreground">
         <span>Not at all</span>
         <span>Completely</span>
       </div>
@@ -221,15 +221,16 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
       ? FOCUS_OPTIONS.find((o) => o.value === existing.focus)?.label
       : null;
     return (
-      <div className="p-4 rounded-2xl bg-card space-y-2 dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card space-y-2 surface-flat">
         <SectionLabel as="h2">Momentum check-in</SectionLabel>
-        <div className="flex items-start gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 shrink-0">
-            <CheckCircle2 className="size-4 text-primary" aria-hidden="true" />
-          </div>
+        <div className="flex items-start gap-2.5">
+          <CheckCircle2
+            className="mt-0.5 size-4 shrink-0 text-foreground"
+            aria-hidden="true"
+          />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-foreground">
-              Checked in — {feelLabel}
+              Checked in: {feelLabel}
             </p>
             {focusLabel && (
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -257,12 +258,13 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
 
   // Question state.
   return (
-    <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 shrink-0">
-            <CalendarCheck className="size-4 text-primary" aria-hidden="true" />
-          </div>
+        <div className="flex items-start gap-2.5">
+          <CalendarCheck
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
           <div>
             <SectionLabel as="h2">Momentum check-in</SectionLabel>
             <p className="text-sm font-semibold text-foreground">
@@ -290,7 +292,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
       {feel && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            One focus for next week — optional, pick what’s realistic.
+            One focus for next week (optional).
           </p>
           <div
             className="grid grid-cols-2 gap-2"
@@ -319,8 +321,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
                   and "the app was hard to follow" are different
                   complaints, and merging them loses both. */}
               <p className="text-xs text-muted-foreground">
-                Two quick ones about the app — asked about once a month, both
-                optional.
+                Two questions about the app. Both optional.
               </p>
               <ExperienceScale
                 label="Did this week’s plan make sense?"

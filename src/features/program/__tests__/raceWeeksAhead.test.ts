@@ -240,14 +240,19 @@ describe("a race plan's coming weeks", () => {
       } as UserProfile,
     };
     const runs = outline(withTime).flatMap(named);
-    const racePaceLongs = runs.filter((run) =>
-      run.name.endsWith(" with race pace")
+    // Eng1 call 12: race pace in a long run is the plan's alone. The
+    // plan's race-pace long runs are named for it by their template; a
+    // plain long run is named as itself, never "with race pace".
+    expect(runs.some((run) => run.name.endsWith(" with race pace"))).toBe(
+      false
     );
-    expect(racePaceLongs.length).toBeGreaterThan(0);
-    for (const run of racePaceLongs) {
-      expect(run.name).toBe(`${template(run.templateId).name} with race pace`);
-      expect(km(run.templateId)).toBeGreaterThanOrEqual(12);
-    }
+    for (const run of runs.filter(
+      (r) => template(r.templateId).type === "long"
+    ))
+      expect(run.name).toBe(template(run.templateId).name);
+    expect(runs.some((run) => run.name.endsWith(" with marathon pace"))).toBe(
+      true
+    );
     expect(runs.some((run) => / Min Tempo at race pace$/.test(run.name))).toBe(
       true
     );
@@ -302,7 +307,7 @@ describe("a race plan's coming weeks", () => {
   });
 
   it("is the same once the plan has moved on to next week early", () => {
-    // "Start next week" moves the runs on before the calendar does: the
+    // A week whose run days are all gone plans next week's (Run19): the
     // plan already holds next week's, which is the first week ahead.
     const plan = racePlan({ weeksOut: 10 });
     const before = outline(plan);

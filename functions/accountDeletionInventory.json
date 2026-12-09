@@ -781,6 +781,24 @@
       "implementation": "functions/accountDeletion.js"
     },
     {
+      "key": "sharedCardsOwn",
+      "domain": "D_crossUserEdge",
+      "type": "topLevelQueryByField",
+      "path": "sharedCards",
+      "where": ["ownerUid", "==", "{uid}"],
+      "aliases": [],
+      "containsPersonalData": true,
+      "piiCategory": "uid",
+      "recordPurpose": "userContent",
+      "strategy": "deleteQueryInBatches",
+      "lockNeeded": "callable-actor",
+      "hasNestedSubcollections": false,
+      "reason": "A shared card's stored copy (Soc17 call 1): sharedCards/{token} = { ownerUid, postId | workoutId | runId, card, inviteCode, createdAt, expiresAt }, the figures and words a card showed, read by anyone with its link through sharedCardPage. Written only by the sharedCard callable (functions/lib/sharedCards.js), which checks the deletion lock and reads the freeze in its transaction. The uid sits under a random token, so the users/{uid} and uid-keyed sweeps miss it; deleted by a query on the field. Each copy also goes with the post or session it shows (the delete triggers), one that shows neither by the TTL policy on expiresAt 30 days on, and the page refuses an account being deleted.",
+      "testCoverageKey": "smoke::topLevelQuery::sharedCards",
+      "testCoverageStatus": "implemented",
+      "implementation": "functions/accountDeletion.js"
+    },
+    {
       "key": "leagueMembersOwn",
       "domain": "D_crossUserEdge",
       "type": "topLevelByUid",
@@ -1446,6 +1464,42 @@
       "testCoverageKey": "unit::segments.removeSegmentTracesForUser.entries",
       "testCoverageStatus": "implemented",
       "implementation": "functions/lib/segments.js"
+    },
+    {
+      "key": "userLiftEfforts",
+      "domain": "A_private",
+      "type": "userSubcollection",
+      "path": "users/{uid}/liftEfforts",
+      "aliases": [],
+      "containsPersonalData": true,
+      "piiCategory": "healthFitness",
+      "recordPurpose": "private",
+      "strategy": "deleteSubcollection",
+      "lockNeeded": "system-writer",
+      "hasNestedSubcollections": false,
+      "reason": "A workout's heaviest set of each barbell lift (functions/lib/liftBoards.js, Run30 call 3): the lift, the workout, the weight, the reps and the day. Server-written only by the workout triggers, which read the deletion freeze in the transaction that writes; no client reads or writes it. In USER_SUBCOLLECTIONS.",
+      "testCoverageKey": "smoke::userSubcollections::liftEfforts",
+      "testCoverageStatus": "implemented",
+      "implementation": "functions/accountDeletion.js"
+    },
+    {
+      "key": "liftBoardEntries",
+      "domain": "E_fanout",
+      "type": "collectionGroupByField",
+      "collectionGroup": "lifters",
+      "where": ["uid", "==", "{uid}"],
+      "pathFilter": "liftBoards/*/lifters",
+      "aliases": [],
+      "containsPersonalData": true,
+      "piiCategory": "healthFitness",
+      "recordPurpose": "userContent",
+      "strategy": "deleteCollectionGroupInBatches",
+      "lockNeeded": "system-writer",
+      "hasNestedSubcollections": false,
+      "reason": "The account's heaviest shown set on each barbell lift it has done (liftBoards/{exerciseId}/lifters/{uid}): the weight, the reps, the day, the workout and its post. Server-only; written by refreshBoardEntry, which reads the deletion freeze in its transaction. Queried by lifters.uid across all lifts and path-filtered (collection-group index in firestore.indexes.json).",
+      "testCoverageKey": "unit::liftBoards.removeLiftBoardTracesForUser.entries",
+      "testCoverageStatus": "implemented",
+      "implementation": "functions/lib/liftBoards.js"
     }
   ],
   "excluded": [

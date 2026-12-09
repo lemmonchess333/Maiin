@@ -19,6 +19,8 @@ import {
   useChallenges,
   type Challenge,
 } from "./useChallenges";
+import { TOGETHER_SECTION, TOGETHER_STACK } from "./challengeBoxes";
+import WeekTop from "./WeekTop";
 import { featuredChallengesFirst } from "./challengeOrder";
 import {
   cardsShowingTimeLeft,
@@ -30,6 +32,7 @@ import JoinedChallengeRow from "./JoinedChallengeRow";
 import WeeklyChallengeCard from "./WeeklyChallengeCard";
 import { ChallengeFinaleCard } from "./ChallengeFinaleCard";
 import CollectivePulse from "./CollectivePulse";
+import { useChallengeReach } from "./useChallengeReach";
 
 /* The full card is drawn only in the sheet a row opens, so it loads on
    that first tap rather than with the page. */
@@ -39,17 +42,17 @@ const ChallengeCard = lazyRetry(() =>
 
 const LIST_CARD = cardClasses({
   size: "compact",
+  tone: "flat",
   padded: false,
   className: "@container overflow-hidden divide-y divide-border/40",
 });
 
 /**
  * The Together page (Soc16), around the challenges it reads once
- * (`useChallenges`):
+ * (`useChallenges`). The person's race, while they train for one, stands
+ * above it: `CommunityView` draws that hero itself, since it needs none
+ * of this code or these reads. Under it:
  *
- *   hero       `hero`, the person's race while they train for one (the
- *              race's photo, name and weeks to go); without one the
- *              weekly challenge's photo card leads
  *   This week  the weekly challenge (`WeeklyChallengeCard`), the
  *              challenges the person joined, each with the medal it is
  *              working toward and its progress, any that ended this week,
@@ -68,10 +71,14 @@ const LIST_CARD = cardClasses({
  * Every section is drawn from the person's first day, however few people
  * are on Tropos (App1 Q6, `src/lib/fillingUp.ts`): a challenge, a Space or
  * the league that is still small says it is filling up, and Join stays.
+ *
+ * A challenge that needs more training days than it has left, counting the
+ * days already trained, is not offered in Discover, and a joined one stays
+ * with its progress but no countdown (`useChallengeReach`, owner's
+ * recording of 23 Nov 2026). Only a count of days can run out like that.
  */
 export function ChallengeList({
   refreshRef,
-  hero,
   circles,
   spaces,
   league,
@@ -80,9 +87,6 @@ export function ChallengeList({
   /** CommunityView's pull-to-refresh awaits this section's progress
    *  refetch (challenge docs are already a live subscription). */
   refreshRef?: MutableRefObject<(() => Promise<void>) | null>;
-  /** The top of the page: the person's race (Soc16). Renders nothing
-   *  without one, and the weekly challenge's card leads. */
-  hero?: ReactNode;
   /** The Circles section, under This week. */
   circles?: ReactNode;
   /** The head of Discover: the races and Spaces directory. */
@@ -102,12 +106,16 @@ export function ChallengeList({
     myProgress,
     leaderboards,
     loading,
+    listUnconfirmed,
+    boardsLoading,
     joinChallenge,
     leaveChallenge,
     refreshProgress,
     restricted,
   } = useChallenges();
   const [openId, setOpenId] = useState<string | null>(null);
+  /* The challenges whose first goal needs more days than are left. */
+  const outOfReach = useChallengeReach(challenges, myProgress);
   const weekId = useId();
   const circlesId = useId();
   const discoverId = useId();
@@ -135,10 +143,15 @@ export function ChallengeList({
   const listed = (c: Challenge) =>
     c.id !== weeklyCh?.id && c.id !== collectiveCh?.id;
   const joined = featuredChallengesFirst(myChallenges.filter(listed));
-  const discover = featuredChallengesFirst(availableChallenges.filter(listed));
+  const discover = featuredChallengesFirst(
+    availableChallenges.filter((c) => listed(c) && !outOfReach.has(c.id))
+  );
   // Time left is said once for the month in each list, and again only by
-  // a challenge that ends on another day.
-  const joinedTimeLeft = cardsShowingTimeLeft(joined);
+  // a challenge that ends on another day. A joined challenge out of reach
+  // counts nothing down, so another row says the month's.
+  const joinedTimeLeft = cardsShowingTimeLeft(
+    joined.filter((c) => !outOfReach.has(c.id))
+  );
   /* Discover says the month's time left once, on its heading; a row says
      its own only when it ends on another day. */
   const discoverAnchor = timeLeftAnchor(discover);
@@ -159,60 +172,70 @@ export function ChallengeList({
   );
 
   return (
-    <div className="space-y-8">
-      {hero}
-
-      <section aria-labelledby={weekId} className="space-y-3">
+    <div className={TOGETHER_STACK}>
+      <section aria-labelledby={weekId} className={TOGETHER_SECTION}>
         <SectionHeading id={weekId}>This week</SectionHeading>
         {/* A restricted account can follow its challenges and leave them,
             but not join one (S4e). Said once, above the first Join. */}
         {restricted && availableChallenges.length > 0 && <RestrictedNotice />}
-        {loading ? (
-          skeleton("h-32")
-        ) : (
-          <WeeklyChallengeCard
-            weekly={weeklyCh}
-            joined={!!(weeklyCh && myProgress[weeklyCh.id])}
-            progress={weeklyCh ? myProgress[weeklyCh.id] : undefined}
-            leaderboard={weeklyCh ? leaderboards[weeklyCh.id] : undefined}
-            hasChallenges={challenges.length > 0}
-            leads={weeklyLeads}
-            onJoin={join}
-            onLeave={async (ch) => {
-              await leaveChallenge(ch.id);
-            }}
-          />
-        )}
-        {!loading && joined.length > 0 && (
-          <ul aria-label="Your challenges" className={LIST_CARD}>
-            {joined.map((ch) => (
-              <JoinedChallengeRow
+        {/* The weekly card and the rows under it, in the box that keeps
+            their height while they are read (`WeekTop`), so the league
+            under them stays where it is. The card draws its own loading
+            shape, and stays mounted through it: its own count of the
+            week is read alongside the challenges. */}
+        <WeekTop
+          uid={user?.uid}
+          loading={loading}
+          weekly={
+            <WeeklyChallengeCard
+              loading={loading}
+              boardPending={boardsLoading}
+              weekly={weeklyCh}
+              joined={!!(weeklyCh && myProgress[weeklyCh.id])}
+              progress={weeklyCh ? myProgress[weeklyCh.id] : undefined}
+              leaderboard={weeklyCh ? leaderboards[weeklyCh.id] : undefined}
+              hasChallenges={challenges.length > 0}
+              listUnconfirmed={listUnconfirmed}
+              leads={weeklyLeads}
+              onJoin={join}
+              onLeave={async (ch) => {
+                await leaveChallenge(ch.id);
+              }}
+            />
+          }
+        >
+          {!loading && joined.length > 0 && (
+            <ul aria-label="Your challenges" className={LIST_CARD}>
+              {joined.map((ch) => (
+                <JoinedChallengeRow
+                  key={ch.id}
+                  challenge={ch}
+                  progress={myProgress[ch.id]}
+                  onOpen={() => setOpenId(ch.id)}
+                  showTimeLeft={joinedTimeLeft.has(ch.id)}
+                  outOfReach={outOfReach.has(ch.id)}
+                />
+              ))}
+            </ul>
+          )}
+          {/* Challenges the person took part in that ended within the last
+              7 days. Closure for the effort; dismiss-once per id. */}
+          {!loading &&
+            myEndedChallenges.map((ch) => (
+              <ChallengeFinaleCard
                 key={ch.id}
                 challenge={ch}
-                progress={myProgress[ch.id]}
-                onOpen={() => setOpenId(ch.id)}
-                showTimeLeft={joinedTimeLeft.has(ch.id)}
+                myProgress={myProgress[ch.id]}
+                leaderboard={leaderboards[ch.id]}
+                selfUid={user?.uid}
               />
             ))}
-          </ul>
-        )}
-        {/* Challenges the person took part in that ended within the last
-            7 days. Closure for the effort; dismiss-once per id. */}
-        {!loading &&
-          myEndedChallenges.map((ch) => (
-            <ChallengeFinaleCard
-              key={ch.id}
-              challenge={ch}
-              myProgress={myProgress[ch.id]}
-              leaderboard={leaderboards[ch.id]}
-              selfUid={user?.uid}
-            />
-          ))}
+        </WeekTop>
         {league}
       </section>
 
       {circles && (
-        <section aria-labelledby={circlesId} className="space-y-3">
+        <section aria-labelledby={circlesId} className={TOGETHER_SECTION}>
           <SectionHeading id={circlesId}>Circles</SectionHeading>
           {circles}
         </section>
@@ -238,7 +261,12 @@ export function ChallengeList({
                   </div>
                 )}
                 {/* The community goal: drawn once someone has added to it. */}
-                {collectiveCh && <CollectivePulse challenge={collectiveCh} />}
+                {collectiveCh && (
+                  <CollectivePulse
+                    challenge={collectiveCh}
+                    onOpen={() => setOpenId(collectiveCh.id)}
+                  />
+                )}
                 {discover.length > 0 && (
                   <ul aria-label="Challenges to join" className={LIST_CARD}>
                     {discover.map((ch) => (
@@ -265,7 +293,7 @@ export function ChallengeList({
         title={opened?.name ?? ""}
       >
         {opened && (
-          <div className="px-4 pb-2">
+          <div className="overflow-y-auto min-h-0 px-4 pb-2">
             <Suspense
               fallback={
                 <div className="flex justify-center py-6">
@@ -278,6 +306,7 @@ export function ChallengeList({
                 myProgress={myProgress[opened.id]}
                 leaderboard={leaderboards[opened.id]}
                 joined={!!myProgress[opened.id]}
+                outOfReach={outOfReach.has(opened.id)}
                 onJoin={() => join(opened)}
                 onLeave={async () => {
                   await leaveChallenge(opened.id);

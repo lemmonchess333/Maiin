@@ -24,7 +24,7 @@ import { useEffect, useState } from "react";
 import { Copy, RefreshCw, Share } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
-import { THEME } from "@/lib/theme";
+import { Card } from "@/components/ui/Card";
 import { toast } from "@/lib/toast";
 import { appInviteUrl } from "@/lib/publicLinks";
 import { formatInviteCode, normaliseInviteCode } from "@/lib/inviteCode";
@@ -47,27 +47,33 @@ export default function InviteFriendCard({
   const [code, setCode] = useState<string | null>(() =>
     normaliseInviteCode(profile?.inviteCode)
   );
+  const [fetchSettled, setFetchSettled] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [renewing, setRenewing] = useState(false);
 
-  /* The code shows as soon as People opens, from the profile, and the
-     server's answer replaces it: a block may have renewed it since the
-     profile was read. Made on the first open after setup. A failure keeps
-     the profile's; Share asks again when there is none. */
+  /* Ask the server for the current code when People opens (a block may have
+     renewed it since sign-in). While waiting on a first-ever code, show a
+     compact skeleton instead of leaving the card blank. */
   useEffect(() => {
     if (!active || disabled) return;
     let live = true;
     fetchMyInviteCode()
       .then((next) => {
-        if (live) setCode(next);
+        if (live) {
+          setCode(next);
+          setFetchSettled(true);
+        }
       })
       .catch(() => {
         /* Share asks again and says so if it fails. */
+        if (live) setFetchSettled(true);
       });
     return () => {
       live = false;
     };
   }, [active, disabled]);
+
+  const loadingCode = active && !disabled && !code && !fetchSettled;
 
   const ensureCode = async (): Promise<string | null> => {
     if (code) return code;
@@ -130,21 +136,11 @@ export default function InviteFriendCard({
   };
 
   return (
-    <div
-      className="p-3 rounded-2xl border space-y-3"
-      style={{
-        background: `linear-gradient(135deg, ${THEME.brand}18, ${THEME.brand}08)`,
-        borderColor: `${THEME.brand}33`,
-      }}
-    >
+    <Card size="compact" tone="flat" className="space-y-3">
       <div className="flex items-start gap-3">
-        <div
-          className="size-9 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: `${THEME.brand}25` }}
-        >
+        <div className="size-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
           <Share
-            className="size-4"
-            style={{ color: THEME.brand }}
+            className="size-4 text-foreground"
             aria-hidden="true"
           />
         </div>
@@ -159,6 +155,12 @@ export default function InviteFriendCard({
           </p>
         </div>
       </div>
+      {!disabled && loadingCode && !code && (
+        <div
+          className="h-11 w-36 rounded-xl bg-muted motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
+      )}
       {code && !disabled && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex-1 min-w-[min(100%,10em)]">
@@ -186,10 +188,12 @@ export default function InviteFriendCard({
           </Button>
         </div>
       )}
-      <p className="text-small text-muted-foreground">
-        If your friend needs to install Tropos, ask them to copy the code first
-        and paste it into “Invited by a friend?” during setup.
-      </p>
+      {code && !disabled && (
+        <p className="text-small text-muted-foreground">
+          If your friend needs to install Tropos, ask them to copy the code
+          first and paste it into “Invited by a friend?” during setup.
+        </p>
+      )}
       <Button
         fullWidth
         onClick={() => void share()}
@@ -203,6 +207,6 @@ export default function InviteFriendCard({
       >
         Share invite link
       </Button>
-    </div>
+    </Card>
   );
 }

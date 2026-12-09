@@ -6,6 +6,7 @@
  * same assembly. `liftPlanRebuild.ts` saves what this builds.
  */
 
+import type { LastSetsMap } from "./carriedLoads";
 import { rollingGoalOf } from "./programMaintenance";
 import type { UserProfile } from "@/lib/auth";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
@@ -13,7 +14,7 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { localDateString } from "@/lib/dateHelpers";
 import { toExperience } from "./experienceModel";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import { cameThroughStarter, profileNewRunnerUntil } from "./newRunner";
 import type { PlanBuilderInput } from "./planBuilder";
 import type {
   Equipment,
@@ -56,6 +57,14 @@ export interface SavedLiftPlan {
   raceDistance: RaceDistance;
   raceTargetDate: string;
   raceEventName?: string;
+  /** Run26 (2): a trail race's climb in metres, which makes its plan a
+   *  trail plan (`isTrailRace`). */
+  raceClimbM?: number;
+  /** A2: the goal finish time in seconds. */
+  raceTargetTimeS?: number;
+  /** Lift4 (10): lighter legs while the runs build, as the race was set up;
+   *  absent for a race set up before the question, which reads as no. */
+  raceLegTrim?: boolean;
   runVolume: ReturnType<typeof runTuningFromProfile>["volume"];
   runDifficulty: ReturnType<typeof runTuningFromProfile>["difficulty"];
 }
@@ -87,6 +96,19 @@ export function savedLiftPlan(profile: UserProfile): SavedLiftPlan {
     // Optional event name, carried through the rebuild so a lifting-only
     // edit (configurePlan) can never wipe it off the stored raceGoal.
     raceEventName: profile.raceGoal?.eventName,
+    // The same for the rest of the race the run plan is built for: without
+    // them a lifting save rebuilt a trail race's week as a road week, and
+    // gave a race build week back the leg sets its trim had taken off
+    // (engine audit, 30 November 2026, F1 and F2).
+    ...(profile.raceGoal?.climbM !== undefined
+      ? { raceClimbM: profile.raceGoal.climbM }
+      : {}),
+    ...(profile.raceGoal?.targetTimeS !== undefined
+      ? { raceTargetTimeS: profile.raceGoal.targetTimeS }
+      : {}),
+    ...(profile.raceLegTrim !== undefined
+      ? { raceLegTrim: profile.raceLegTrim }
+      : {}),
     // Pgm6 knobs: missing means standard, the engine's own lazy default.
     runVolume: runTuningFromProfile(profile).volume,
     runDifficulty: runTuningFromProfile(profile).difficulty,
@@ -124,6 +146,7 @@ export function liftPlanInput({
   recentLayoff,
   recentRuns,
   rebuildLiftDays = false,
+  lastSets,
 }: {
   profile: UserProfile;
   programState: ProgramState | null;
@@ -132,6 +155,9 @@ export function liftPlanInput({
   recentLayoff: LayoffClass;
   recentRuns: readonly DatedRun[] | null;
   rebuildLiftDays?: boolean;
+  /** The person's last session of each lift (`fetchLastSets`): a lift the
+   *  save builds with no history starts from it (owner, 29 Nov 2026). */
+  lastSets?: LastSetsMap;
 }): PlanBuilderInput {
   // Free running has no run days, unless it holds a plan with no race date
   // (Run24 (3)), which buildPlan keeps through a lifting save.
@@ -140,6 +166,7 @@ export function liftPlanInput({
       ? 0
       : saved.weeklyRunDays;
   return {
+    ...(lastSets ? { lastSets } : {}),
     // Blk2 / H2: the STANDING focus, never a block's; `buildPlan` pins
     // `programState.primaryGoal` from a carried block itself.
     primaryGoal: draft.primaryGoal,
@@ -170,6 +197,7 @@ export function liftPlanInput({
     recentLayoff,
     recentRuns,
     newRunnerUntil: profileNewRunnerUntil(profile),
+    cameThroughStarter: cameThroughStarter(profile),
     weekSchedule: profile.weekSchedule,
     ...(saved.runMode === "race_prep" && saved.raceTargetDate
       ? {
@@ -177,7 +205,14 @@ export function liftPlanInput({
             distance: saved.raceDistance,
             targetDate: saved.raceTargetDate,
             ...(saved.raceEventName ? { eventName: saved.raceEventName } : {}),
+            ...(saved.raceClimbM ? { climbM: saved.raceClimbM } : {}),
+            ...(saved.raceTargetTimeS
+              ? { targetTimeS: saved.raceTargetTimeS }
+              : {}),
           },
+          ...(saved.raceLegTrim !== undefined
+            ? { raceLegTrim: saved.raceLegTrim }
+            : {}),
         }
       : {}),
     equipment: draft.equipment,

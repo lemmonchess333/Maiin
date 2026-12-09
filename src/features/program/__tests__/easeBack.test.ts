@@ -102,10 +102,11 @@ describe("easeBackIn — what the plan comes down to", () => {
   });
 
   it("takes at least one step, however small the share", () => {
+    // 10% of 22.5 kg rounds to nothing; a barbell lift stops at the bar.
     const light = state({
-      workouts: [day([ex({ weight: 20, exerciseId: "bench-press" })])],
+      workouts: [day([ex({ weight: 22.5, exerciseId: "bench-press" })])],
     });
-    expect(lifts(easeBackIn(light, 0.1)).bench.weight).toBe(17.5);
+    expect(lifts(easeBackIn(light, 0.1)).bench.weight).toBe(20);
   });
 
   it("shortens a bodyweight lift's reps and a hold's seconds instead, with no load added", () => {

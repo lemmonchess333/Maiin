@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -65,10 +66,12 @@ export default function TrophyCase({
             <Button
               variant="ghost"
               size="sm"
-              /* `lifting-strong`: see the badges' link above it on the
-                 shelf (`BadgeShelf`). `primary-strong` is under 4.5:1 as
-                 small text on the page in both themes. */
-              className="-mr-2 min-h-[44px] text-lifting-strong"
+              /* As the badges' link above it on the shelf: a chevron
+                 on See all, none on Show fewer. */
+              className={cn(
+                "-mr-2 min-h-[44px]",
+                showAll ? "text-foreground" : "link-standalone"
+              )}
               aria-expanded={showAll}
               onClick={() => setShowAll((all) => !all)}
             >
@@ -80,27 +83,27 @@ export default function TrophyCase({
         Medals
       </SectionHeading>
       <ul
-        className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2"
+        className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2.5"
         aria-label="Medals"
       >
         {shown.map((medal) => (
           <li key={medal.challengeId} className="min-w-0">
             <Button
               variant="ghost"
-              className="w-full h-auto flex-col items-center justify-start gap-1 px-1 py-2 font-normal"
+              className="w-full h-full flex-col items-center justify-start gap-1.5 rounded-2xl bg-card surface-flat border border-border/50 px-2 py-3 font-normal transition-transform duration-150 motion-safe:hover:-translate-y-0.5 active:scale-[0.97]"
               onClick={() => setOpen(medal)}
             >
               <MedalArt
                 {...medalFace(medal, liftUnit, distanceUnit)}
-                size={64}
+                size={70}
               />
               <span
                 dir="auto"
-                className="w-full text-xs font-semibold text-foreground text-center leading-tight break-words line-clamp-3"
+                className="w-full text-xs font-semibold text-foreground text-center leading-tight break-words line-clamp-2"
               >
                 {medal.name}
               </span>
-              <span className="w-full text-xs text-muted-foreground text-center leading-tight break-words">
+              <span className="w-full text-micro text-muted-foreground text-center leading-tight break-words">
                 {MEDAL_TIER_LABEL[medal.tier]} · {medalEdition(medal)}
               </span>
             </Button>

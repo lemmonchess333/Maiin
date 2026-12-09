@@ -19,6 +19,11 @@ export function nativePostRoute(input: unknown): string | null {
     }
     const post = /^\/activity\/([A-Za-z0-9_-]{1,64})\/?$/.exec(url.pathname);
     if (post) return `/activity/${post[1]}`;
+    const spacePost =
+      /^\/space\/([a-z0-9-]{1,64})\/post\/([A-Za-z0-9_-]{1,64})\/?$/.exec(
+        url.pathname
+      );
+    if (spacePost) return `/space/${spacePost[1]}/post/${spacePost[2]}`;
     const space = /^\/space\/([a-z0-9-]{1,64})\/?$/.exec(url.pathname);
     if (space) return `/space/${space[1]}`;
     if (url.searchParams.get("from") === "email") {

@@ -140,15 +140,19 @@ async function firstPlanWritten(uid: string): Promise<void> {
   );
 }
 
-/** Seed `uid`'s runs: a trained history ending `daysAgo` days back. */
+/** Seed `uid`'s runs: a trained history ending `daysAgo` days back, with
+ *  one 24 km long run, as a runner mid-block has run (Eng1 call 13: a long
+ *  run comes a rung past the month's longest run). */
 function seedRunHistory(uid: string, daysAgo: number, count = 10): void {
   const tree: Record<string, Record<string, unknown>> = {};
   for (let i = 0; i < count; i++) {
     const date = shift(TODAY, -(daysAgo + i * 3));
-    tree[`users/${uid}/runs/r${i}`] = savedRunDoc(date, {
-      distance: 9000,
-      duration: 3000,
-    });
+    tree[`users/${uid}/runs/r${i}`] = savedRunDoc(
+      date,
+      i === 1
+        ? { distance: 24000, duration: 8400 }
+        : { distance: 9000, duration: 3000 }
+    );
   }
   seedFirestore(tree);
 }
@@ -671,11 +675,14 @@ describe("a rebuild the person asks for waits for the layoff read", () => {
   function seedHistoryBefore(daysAway: number): void {
     const today = localDateString(new Date());
     const tree: Record<string, Record<string, unknown>> = {};
+    // One 24 km long run among them, as `seedRunHistory` holds.
     for (let i = 0; i < 10; i++) {
-      tree[`${RUNS}/r${i}`] = savedRunDoc(shift(today, -(daysAway + i * 3)), {
-        distance: 9000,
-        duration: 3000,
-      });
+      tree[`${RUNS}/r${i}`] = savedRunDoc(
+        shift(today, -(daysAway + i * 3)),
+        i === 1
+          ? { distance: 24000, duration: 8400 }
+          : { distance: 9000, duration: 3000 }
+      );
     }
     seedFirestore(tree);
   }
@@ -828,7 +835,7 @@ describe("a rebuild the person asks for waits for the layoff read", () => {
       expect(strides(week)).toBe(0);
     }));
 
-  it("Start next week: a returner's next week is a re-entry week", () =>
+  it("Start next week: waits for the read, and leaves the runs where they are", () =>
     onMonday(async () => {
       // Every lift session done, so the week can be advanced.
       const allDone = (doc: Record<string, unknown>) => ({
@@ -838,13 +845,25 @@ describe("a rebuild the person asks for waits for the layoff read", () => {
           completed: true,
         })),
       });
-      const week = await weekAfter(
-        70,
-        (hook) => hook.result.current.advanceToNextWeek(),
-        allDone
+      const hook = await midBlockWithTheReadHeld(70, allDone);
+      const before = readDoc(PROGRAM) as {
+        runDays?: unknown[];
+        weekNumber?: number;
+      };
+      expect(before.runDays?.length).toBeGreaterThan(0);
+      const tapped = await tapWhileHeld(() =>
+        hook.result.current.advanceToNextWeek()
       );
-      expect(week.length).toBeGreaterThan(0);
-      expect(hardCount(week)).toBe(0);
-      expect(longestKm(week)).toBeLessThanOrEqual(14);
+      // The lifts read next week's runs (where the race block lands, which
+      // days hold quality runs), so the tap waits for the read as the
+      // rollover does; the runs themselves move on Monday (H21).
+      expect(tapped.early).toEqual({ settled: false, writes: 0 });
+      expect(tapped.writes).toBeGreaterThan(0);
+      const after = readDoc(PROGRAM) as typeof before & {
+        runPlan?: { currentWeek?: number };
+      };
+      expect(after.weekNumber).toBe((before.weekNumber ?? 0) + 1);
+      expect(after.runDays).toEqual(before.runDays);
+      expect(after.runPlan?.currentWeek).toBe(9);
     }));
 });

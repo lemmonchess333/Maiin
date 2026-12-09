@@ -21,10 +21,11 @@
  *                          ("You marked 1 planned run done"), by the day it
  *                          was marked, since the review counts it by the
  *                          day the plan held it on.
- *   food days              a day whose active meals reach 800 kcal
- *                          (FULL_FOOD_DAY_KCAL, the score's copy of
- *                          foodDay.ts), as the review counts its days
- *                          logged.
+ *   food days              a day with any active food logged
+ *                          (src/lib/foodDay.ts, `hasFoodLogged`), as the
+ *                          review and Home's week count their days with
+ *                          food logged (owner, 29 November 2026; it was a
+ *                          day of 800 kcal or more).
  *
  * The food days and the week's dates mirror src/lib/foodDay.ts and
  * formatWeekRange in src/lib/weeklyReviewViewModel.ts;
@@ -41,7 +42,6 @@
 
 const { tallyWeek, weekKeyOf } = require("./weekTally");
 const { localDateKeyInTz } = require("./streakNudge");
-const { FULL_FOOD_DAY_KCAL } = require("./perfScoring");
 const { appUrl, renderEmail } = require("./updateEmailLayout");
 
 const DAY_MS = 86400000;
@@ -75,7 +75,9 @@ function reviewedWeek(nowMs, timezone) {
   return { start: addDays(next, -7), end: addDays(next, -1), next };
 }
 
-/** Days in the week whose active meals reach a food day's calories. */
+/** Days in the week with any active food logged: the days the review and
+ *  Home's week count as days with food logged (src/lib/foodDay.ts,
+ *  `hasFoodLogged`; owner, 29 November 2026). */
 function foodDaysIn(meals, week) {
   const byDay = new Map();
   for (const meal of meals) {
@@ -88,7 +90,7 @@ function foodDaysIn(meals, week) {
   }
   let days = 0;
   for (const calories of byDay.values()) {
-    if (calories >= FULL_FOOD_DAY_KCAL) days += 1;
+    if (calories > 0) days += 1;
   }
   return days;
 }

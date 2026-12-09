@@ -269,10 +269,21 @@ export function deloadLoadScore(
   return hasLift ? liftLoadScore : runLoadScore;
 }
 
+/**
+ * Whether the week's reading says back off, for two reasons: a high
+ * reading with poor recovery, and a second very high week in a row.
+ *
+ * A third branch, "high load with poor adherence" (70 or more with
+ * adherence under 50), was removed on 28 November 2026 (Eng1 call 7,
+ * LIFT-EV-09). Beyond the sessions, what it read was food logging, which
+ * is not the completed work, repeated regression or feedback a deload
+ * keys on (`docs/lift-programming-claude-handoff.md`).
+ * `deloadTriggerReachability.test.ts` has the measurements. The server's
+ * copy is `functions/lib/perfScoring.js`.
+ */
 export function shouldRecommendDeload(
   currentPI: number,
   recoveryScore: number,
-  adherenceScore: number,
   previousWeekPI?: number,
   weekBeforePreviousPI?: number
 ): boolean {
@@ -305,8 +316,6 @@ export function shouldRecommendDeload(
     !(weekBeforePreviousPI != null && weekBeforePreviousPI >= 85)
   )
     return true;
-  // High load with poor adherence (burning out)
-  if (currentPI >= 70 && adherenceScore < 50) return true;
   return false;
 }
 
@@ -573,7 +582,6 @@ export function scorePerformance(
       ? shouldRecommendDeload(
           deloadIndex,
           recoveryScore,
-          adherenceScore,
           previousWeekPI,
           weekBeforePreviousPI
         )

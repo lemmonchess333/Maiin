@@ -55,7 +55,7 @@ describe("someone else's profile", () => {
       within(section)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toEqual(["First Step", "Week Warrior"]);
+    ).toEqual(["First log", "7 days in a row"]);
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -89,16 +89,16 @@ describe("your own profile", () => {
     const onToggle = vi.fn();
     shelf({ isOwn: true, open: true, onToggle });
     expect(await screen.findByTestId("badge-collection")).toBeTruthy();
-    // The page shows your profile as others see it; this part they do not.
+    // Others see the earned shelf; the whole collection is the owner's.
     expect(
-      screen.getByText(
-        "Only you see this. Other people see the badges you have earned."
-      )
+      screen.getByText("Others see only the badges you’ve earned.")
     ).toBeTruthy();
     // The collection holds every badge: the newest are not listed twice.
     expect(screen.queryByRole("list", { name: "Recent badges" })).toBeNull();
     const fewer = screen.getByRole("button", { name: "Show fewer" });
     expect(fewer).toHaveAttribute("aria-expanded", "true");
+    // It closes the collection, so it ends in no chevron.
+    expect(fewer).not.toHaveClass("link-standalone");
     fireEvent.click(fewer);
     expect(onToggle).toHaveBeenCalledWith(false);
   });
@@ -124,6 +124,13 @@ describe("your own profile", () => {
     shelf({ isOwn: true, badges: [], failed: true });
     expect(screen.getByText("Couldn’t load badges.")).toBeTruthy();
     expect(screen.queryByText(/earn your first/)).toBeNull();
+  });
+
+  it("opens the badge inspection sheet when tapping an earned badge", async () => {
+    shelf({ isOwn: true });
+    fireEvent.click(screen.getByRole("button", { name: "First log" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("First log")).toBeInTheDocument();
   });
 });
 

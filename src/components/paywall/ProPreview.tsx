@@ -14,7 +14,7 @@ interface Props {
 function TargetFrame() {
   return (
     <div
-      className="rounded-2xl border border-border bg-card p-3 space-y-3 dark:card-shadow dark:border-transparent"
+      className="rounded-xl border border-border bg-card p-3 space-y-3 surface-flat dark:border-transparent"
       role="img"
       aria-label={`Sample: a calorie target of 2,336 ${CALORIE_UNIT}, adapted down by 120 ${CALORIE_UNIT} this week from the weight trend`}
     >
@@ -32,12 +32,12 @@ function TargetFrame() {
       </div>
       <div
         className="flex items-start gap-2 rounded-xl p-2.5"
-        style={{ background: `${THEME.brand}14` }}
+        style={{ background: THEME.chrome.tint }}
         aria-hidden="true"
       >
         <span
           className="size-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: `${THEME.brand}1F`, color: THEME.brand }}
+          style={{ background: THEME.chrome.tint, color: THEME.chrome.text }}
         >
           <TrendingDown className="size-4" strokeWidth={2.25} />
         </span>
@@ -53,14 +53,14 @@ function TargetFrame() {
         </div>
       </div>
       <div className="space-y-1" aria-hidden="true">
-        <div className="flex justify-between text-caption text-muted-foreground">
+        <div className="flex justify-between text-micro text-muted-foreground">
           <span>Logged today</span>
           <span className="font-mono tabular-nums">1,412 / 2,336</span>
         </div>
         <div className="h-1.5 rounded-full track-cut overflow-hidden">
           <div
             className="h-full rounded-full"
-            style={{ width: "60%", background: THEME.brand }}
+            style={{ width: "60%", background: THEME.semantic.nutrition }}
           />
         </div>
       </div>

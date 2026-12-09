@@ -39,6 +39,42 @@ describe("startingSetRows — each set starts from what it did last time (Lift4)
     expect(values(out)).toEqual(["100x3", "92.5x5", "92.5x5"]);
   });
 
+  /* Engine audit, 30 November 2026 (S1): a heavier set last time started
+     again in every session the plan made lighter on purpose, after a
+     warm-up built for the lighter weight. */
+  it("starts no row heavier than a plan that came down from last time", () => {
+    const last = [
+      { weight: 102.5, reps: 5 },
+      { weight: 92.5, reps: 5 },
+      { weight: 92.5, reps: 5 },
+      { weight: 92.5, reps: 5 },
+    ];
+    // Eased back 20%, two misses lowered, race week, Easier today.
+    for (const weight of [75, 82.5, 47.5, 80]) {
+      const out = startingSetRows(
+        rows(weight, 5, 4),
+        { weight, reps: 5 },
+        last
+      );
+      expect(values(out), `plan ${String(weight)}`).toEqual(
+        Array(4).fill(`${String(weight)}x5`)
+      );
+    }
+    // Two misses at 65 lowered the press to 57.5: last time's 60 back-off
+    // starts at 57.5 too, and its lighter set as lifted.
+    const lowered = startingSetRows(
+      rows(57.5, 5, 4),
+      { weight: 57.5, reps: 5 },
+      [
+        { weight: 65, reps: 5 },
+        { weight: 60, reps: 5 },
+        { weight: 52.5, reps: 5 },
+        { weight: 65, reps: 1 },
+      ]
+    );
+    expect(values(lowered)).toEqual(["57.5x5", "57.5x5", "52.5x5", "57.5x5"]);
+  });
+
   it("keeps a lighter last set as lifted", () => {
     const out = startingSetRows(rows(60, 11), { weight: 60, reps: 11 }, [
       { weight: 60, reps: 10 },

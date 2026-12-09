@@ -27,13 +27,14 @@ function luminance(hex: string): number {
 const contrast = (a: number, b: number) =>
   (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-/** The pill is `bg-card`: read the card surface of each theme from the
- *  stylesheet rather than copying it. */
+/** The pill's fill is `--frost` (the card's colour in light, the DS3 card
+ *  on dark; StreakFlame.tsx): read it from the stylesheet rather than
+ *  copying it. */
 function cardLuminance(theme: "light" | "dark"): number {
   const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
   const dark = css.indexOf(".dark {");
   const block = theme === "light" ? css.slice(0, dark) : css.slice(dark);
-  const m = /--card:\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/.exec(block)!;
+  const m = /--frost:\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/.exec(block)!;
   const [h, s, l] = [Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100];
   const k = (n: number) => (n + h / 30) % 12;
   const a = s * Math.min(l, 1 - l);

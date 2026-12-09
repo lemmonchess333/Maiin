@@ -87,7 +87,7 @@ test("a runner adds lifting mid-week, lifts that week, and can stop again", asyn
     account = await signUp(page, "add-lifting");
     await setUpPlan(page, {
       aim: "Support my running",
-      activity: "Running",
+      activity: "Running first",
       runner: "New to running",
       weightKg: 70,
       heightCm: 172,
@@ -198,7 +198,7 @@ test("a lifter adds running as someone new to it, runs on its days, and can stop
     account = await signUp(page, "add-running");
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Lifting",
+      activity: "Strength first",
       liftDays: "3",
       liftMinutes: "45 min",
       weightKg: 80,

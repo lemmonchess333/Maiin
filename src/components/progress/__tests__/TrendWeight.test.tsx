@@ -91,6 +91,23 @@ describe("TrendWeight — #984 hide the number", function () {
     expect(screen.getAllByText(/kg/).length).toBeGreaterThan(0);
   });
 
+  it("renders stone and pounds in the header when preferredWeightUnit is st", async function () {
+    profileRef.current = {
+      preferredWeightUnit: "st",
+      hideWeightNumber: false,
+      goalWeightKg: 75,
+      weeklyRateKg: -0.5,
+      program: { goal: "cut" },
+    };
+    render(<TrendWeight />);
+    await waitFor(function () {
+      expect(screen.getByText(/Trending at/i)).toBeInTheDocument();
+    });
+    const header = screen.getByText(/Trending at/i).textContent ?? "";
+    expect(header).toMatch(/\d+ st [\d.]+ lb/);
+    expect(header).toMatch(/to goal/);
+  });
+
   it("with hideWeightNumber on: no raw weight figure, qualitative direction shown, projection date still rendered", async function () {
     profileRef.current = {
       preferredWeightUnit: "kg",

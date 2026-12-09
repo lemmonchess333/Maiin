@@ -1,5 +1,6 @@
-import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronRight } from "lucide-react";
+import { EASE_OUT } from "@/lib/motion";
+import { m, AnimatePresence } from "framer-motion";
+import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -79,7 +80,7 @@ export default function ContextualTipBanner({
   return (
     <AnimatePresence>
       {shouldRender && (
-        <motion.div
+        <m.div
           initial={
             prefersReducedMotion ? false : { opacity: 0, y: -6, height: 0 }
           }
@@ -92,7 +93,7 @@ export default function ContextualTipBanner({
           transition={
             prefersReducedMotion
               ? { duration: 0 }
-              : { duration: 0.25, ease: "easeOut" }
+              : { duration: 0.25, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >
@@ -108,22 +109,21 @@ export default function ContextualTipBanner({
               <Link
                 to={ctaHref}
                 onClick={() => haptic("light")}
-                className="inline-flex items-center gap-0.5 mt-1 -mb-1 min-h-[44px] text-xs font-semibold text-lifting-strong hover:text-lifting-strong/80 transition-colors"
+                className="inline-flex items-center mt-1 -mb-1 min-h-[44px] text-xs font-semibold link-standalone hover:text-foreground/80 transition-colors"
               >
                 {ctaLabel}
-                <ChevronRight aria-hidden="true" className="size-3" />
               </Link>
             </div>
             <button
               type="button"
               onClick={handleDismiss}
               aria-label={`Dismiss tip: ${title}`}
-              className="size-11 -m-2 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition-all shrink-0"
+              className="size-11 -m-2 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition shrink-0"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

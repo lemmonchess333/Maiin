@@ -32,6 +32,7 @@ import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
 import {
   segmentsFromRunWalk,
   segmentsFromIntervals,
+  segmentsFromTimeTrial,
   type SessionSegment,
 } from "@/lib/runSegments";
 import { sessionPlayerSignature } from "@/lib/sessionPlayerCheckpoint";
@@ -51,7 +52,9 @@ const h = vi.hoisted(() => ({
   warms: 0,
   cools: 0,
   pauseSince: [] as (number | undefined)[],
-  timer: { isRunning: false, elapsed: 600 },
+  /** `elapsed` is the second last drawn; `clock`, when set, is the clock
+   *  as it stands, which a locked screen leaves ahead of it. */
+  timer: { isRunning: false, elapsed: 600, clock: null as number | null },
   unit: "mi" as "km" | "mi",
   timerPause: vi.fn(),
   timerResume: vi.fn(),
@@ -63,6 +66,8 @@ const h = vi.hoisted(() => ({
   timeCue: vi.fn(),
   speak: vi.fn(),
   hr: { bpm: null as number | null, maxHr: 0 },
+  /** The runner's benchmark, which gives a session its pace band. */
+  runFitness: undefined as import("@/lib/runPaces").RunFitnessInput | undefined,
   easyHeartRate: vi.fn(),
   easyCeiling: vi.fn(),
 }));
@@ -96,7 +101,13 @@ const gpsControls = {
 };
 
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ profile: { uid: "recording-test", runMode: "freeform" } }),
+  useAuth: () => ({
+    profile: {
+      uid: "recording-test",
+      runMode: "freeform",
+      ...(h.runFitness ? { runFitness: h.runFitness } : {}),
+    },
+  }),
   // The first-run hint's seen flags, and its run count (read only while
   // the hint is owed, which it never is here: no walk has been seen).
   useUidForStorageKey: () => "recording-test",
@@ -139,7 +150,7 @@ vi.mock("@/hooks/useRunTimer", () => ({
     },
     recalcNow: () => {},
     formatTime: () => "10:00",
-    getAccumulatedSeconds: () => h.timer.elapsed,
+    getAccumulatedSeconds: () => h.timer.clock ?? h.timer.elapsed,
   }),
 }));
 vi.mock("@/hooks/useRunMotion", () => ({
@@ -191,6 +202,8 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onResume,
     onLock,
     onStop,
+    onLap,
+    onDiscard,
     intervalDisplay,
     isPaused,
   }: {
@@ -198,6 +211,8 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
     onResume: () => void;
     onLock: () => void;
     onStop: () => void;
+    onLap?: () => void;
+    onDiscard: () => void;
     intervalDisplay?: import("react").ReactNode;
     isPaused: boolean;
   }) => (
@@ -209,7 +224,9 @@ vi.mock("@/components/run/RunBottomSheet", () => ({
         <button onClick={onPause}>Pause</button>
       )}
       <button onClick={onLock}>Lock</button>
+      {onLap && <button onClick={onLap}>Lap</button>}
       <button onClick={onStop}>Finish</button>
+      <button onClick={onDiscard}>Discard</button>
     </>
   ),
 }));
@@ -357,6 +374,7 @@ beforeEach(() => {
   h.pauseSince.length = 0;
   h.timer.isRunning = false;
   h.timer.elapsed = 600;
+  h.timer.clock = null;
   h.motion = null;
   h.motionSessions.length = 0;
   h.unit = "mi";
@@ -373,6 +391,7 @@ beforeEach(() => {
   h.timeCue.mockReset();
   h.speak.mockReset();
   h.hr = { bpm: null, maxHr: 0 };
+  h.runFitness = undefined;
   h.easyHeartRate.mockReset();
   h.easyCeiling.mockReset();
 });
@@ -476,6 +495,8 @@ describe("recovering coaching and checkpoint durability", () => {
         h.gps.points = [point(0, T0), point(metres, T0 + elapsed * 1000)];
         view.rerender(tree());
       }
+      // Advance the 5s periodic checkpoint after the final mid-segment tick.
+      act(() => vi.advanceTimersByTime(5000));
       expect(
         screen.getByText("Recovery two", { selector: "p.text-lg.font-bold" })
       ).toBeInTheDocument();
@@ -650,6 +671,10 @@ describe("recovering coaching and checkpoint durability", () => {
       try {
         h.timer.elapsed = 900;
         view.rerender(tree());
+        // Steady-state 1s timer ticks stay on the 5s interval instead of
+        // synchronously writing localStorage on every second.
+        expect(refused).not.toHaveBeenCalled();
+        act(() => vi.advanceTimersByTime(5000));
         const notice = screen.getByText(
           /Latest progress couldn’t be saved for recovery/
         );
@@ -666,6 +691,7 @@ describe("recovering coaching and checkpoint durability", () => {
         refused.mockRestore();
         h.timer.elapsed = 901;
         view.rerender(tree());
+        act(() => vi.advanceTimersByTime(5000));
         expect(
           screen.queryByText(/Latest progress couldn’t be saved for recovery/)
         ).toBeNull();
@@ -718,6 +744,44 @@ describe("a structured run's real player", () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+/* Run24 (4): no pace on a time trial. The Run screen handed every
+   interval-type run its interval band, so a VDOT 40 runner read "5 km time
+   trial at 4:36–4:43 /km" (audit H7). A trial's step now says it carries no
+   pace; this is one started before it did, resumed. */
+describe("a time trial on the run screen", () => {
+  it("shows no pace on a trial whose steps were saved before they said so", async () => {
+    h.runFitness = {
+      benchmark: { distanceM: 5000, timeS: 24 * 60 + 5 },
+      vdot: 40,
+    };
+    const saved = segmentsFromTimeTrial({
+      distanceKm: 5,
+      warmupSec: 900,
+      cooldownSec: 600,
+    }).map(({ noPace: _noPace, ...segment }) =>
+      segment.label === "5 km time trial"
+        ? { ...segment, effort: "5 km time trial" }
+        : segment
+    );
+    await resumeFromSnapshot("active", {
+      activityType: "intervals",
+      segments: saved,
+      planMetadata: {
+        ...freeformPlanMetadata("race_prep"),
+        planSource: "today_plan",
+        plannedTemplateId: "time_trial_5k",
+        plannedTemplateType: "intervals",
+        actualTemplateId: "time_trial_5k",
+      },
+    });
+    expect(
+      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("5 km time trial")).toBeInTheDocument();
+    expect(screen.queryByText(/time trial at/)).toBeNull();
   });
 });
 
@@ -1325,6 +1389,103 @@ describe("a run with auto-pause off keeps its moving time (Run28 call 1)", () =>
     const finish = payload();
     expect(finish.elapsed).toBe(160);
     expect(finish.points).toEqual(trace);
+  });
+});
+
+/* Audit H1: with the screen locked the phone holds back the interval that
+   draws the clock, while the background watcher's GPS points keep coming
+   and auto-pause stops the clock on one. The second drawn is then minutes
+   old: these read 15 s drawn on a run whose clock says 25 minutes. */
+describe("a run's time is its clock's, not the second last drawn", () => {
+  async function lockedFor25Minutes(config: Partial<StoredRun["config"]> = {}) {
+    const resumed = await resumeFromSnapshot("active", config);
+    h.timer.elapsed = 15;
+    h.timer.clock = 1515;
+    h.gps.distance = 4000;
+    resumed.view.rerender(tree());
+    return resumed;
+  }
+
+  const finishPayload = () =>
+    JSON.parse(screen.getByTestId("finish-payload").textContent!) as {
+      elapsed: number;
+      lapSplits?: { durationSeconds: number }[];
+    };
+
+  it("saves the clock's time at the finish", async () => {
+    await lockedFor25Minutes();
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(finishPayload().elapsed).toBe(1515);
+  });
+
+  it("asks before discarding a run the clock says is long enough", async () => {
+    await lockedFor25Minutes();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByText("Discard this run?")).toBeInTheDocument();
+    expect(readStoredRun("recording-test")).not.toBeNull();
+  });
+
+  it("tells the cues the clock's time", async () => {
+    await lockedFor25Minutes();
+    expect(h.distanceCue).toHaveBeenLastCalledWith(4000, 1515);
+    expect(h.timeCue).toHaveBeenLastCalledWith(1515, 4000);
+  });
+
+  it("marks a lap at the clock's time", async () => {
+    const { view } = await lockedFor25Minutes();
+    fireEvent.click(screen.getByRole("button", { name: "Lap" }));
+    h.timer.clock = 1600;
+    view.rerender(tree());
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(
+      finishPayload().lapSplits?.map((lap) => lap.durationSeconds)
+    ).toEqual([1515, 85]);
+  });
+
+  it("ends a timed step on the clock's time", async () => {
+    const seed = saveInterruptedRun("active", {
+      activityType: "intervals",
+      segments: [
+        {
+          type: "warmup",
+          label: "Warm-up",
+          instruction: "Warm up",
+          target: { kind: "duration", seconds: 60 },
+        },
+        {
+          type: "hard",
+          label: "Rep one",
+          instruction: "Run",
+          target: { kind: "distance", meters: 400 },
+          rep: 1,
+          totalReps: 1,
+        },
+      ],
+    });
+    expect(
+      writeStoredRun("recording-test", {
+        ...seed,
+        accumulatedSeconds: 0,
+        points: [point(0, T0)],
+        lastWriteAt: T0,
+      })
+    ).toBe(true);
+    h.timer.elapsed = 0;
+    h.gps.points = [point(0, T0)];
+    const view = render(tree());
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Resume run" }))
+    );
+    expect(
+      screen.getByText("Warm-up", { selector: "p.text-lg.font-bold" })
+    ).toBeInTheDocument();
+    h.timer.elapsed = 15;
+    h.timer.clock = 75;
+    h.gps.distance = 200;
+    view.rerender(tree());
+    expect(
+      screen.getByText("Rep one", { selector: "p.text-lg.font-bold" })
+    ).toBeInTheDocument();
   });
 });
 

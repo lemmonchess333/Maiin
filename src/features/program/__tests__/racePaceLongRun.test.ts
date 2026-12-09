@@ -164,7 +164,7 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
     ).toEqual([]);
   });
 
-  it("stays plain in a week the starting point's climb holds short", () => {
+  it("stays plain where the starting point's climb holds the long run short", () => {
     const out = plan("marathon", 20, 4, {
       runningBaseline: {
         version: 1,
@@ -176,15 +176,88 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
       },
     });
     const held = out.weeks.filter((week) =>
-      week.some((run) => run.trainingBasis)
+      week.some((run) =>
+        run.trainingBasis?.originalTemplateId.startsWith("long_")
+      )
     );
-    // The climb holds this runner's later weeks short, and none of those
-    // holds blocks; the plain plan held two.
+    // The climb holds this runner's later long runs short, and none of
+    // those weeks holds blocks; the plain plan held two.
     expect(held.length).toBeGreaterThan(0);
     for (const week of held)
       expect(week.some((run) => isTwin(run.templateId))).toBe(false);
     expect(twinWeeks(plan("marathon", 20, 4))).toHaveLength(2);
     expect(twinWeeks(out).length).toBeLessThan(2);
+  });
+
+  /* Eng1 call 12: the blocks are the only race pace a long run holds, so a
+     climb that holds an easy run or a session short, with the long run at
+     the plan's own rung, no longer keeps them out: read from every run, a
+     runner with a starting point never ran them. */
+  it("holds them where the climb holds another run short and the long run is the plan's", () => {
+    const out = plan("marathon", 20, 4, {
+      runningBaseline: {
+        version: 1,
+        experience: "regular",
+        weeklyMinutes: 170,
+        longestRunMinutes: 150,
+        confirmedAt: "2026-03-01",
+        source: "self_reported",
+      },
+    });
+    const twins = out.weeks.filter((week) =>
+      week.some((run) => isTwin(run.templateId))
+    );
+    expect(twins.length).toBeGreaterThan(0);
+    // The climb holds the week's other runs short in those weeks.
+    for (const week of twins)
+      expect(week.some((run) => run.trainingBasis)).toBe(true);
+    for (const week of twins)
+      expect(week.some((run) => run.type === "long" && run.trainingBasis)).toBe(
+        false
+      );
+  });
+
+  /* Engine audit, 1 December 2026, M17c: on the way back from a gap the
+     long run is held to a rung over the longest run of the last 30 days
+     (`longRunCapFor`), and in a week that holds blocks it took them at the
+     rung it was cut to: a 28 km long run with blocks became 22 km with
+     blocks, a week after ten days off. */
+  it("stays plain where a return from a gap caps the long run", () => {
+    const day = (offset: number) =>
+      localDateString(addLocalDays(parseLocalDate(START), offset));
+    for (const w of [12, 14]) {
+      const today = day(w * 7);
+      // Every other day until ten days ago, a 20 km long run among them.
+      const runs = Array.from({ length: 25 }, (_, i) => 10 + 2 * i).map(
+        (ago) => ({
+          date: day(w * 7 - ago),
+          distance: ago === 14 ? 20_000 : 8_000,
+          duration: ago === 14 ? 7_200 : 2_880,
+        })
+      );
+      const at = (recentLayoff: RacePlanV2Input["recentLayoff"]) =>
+        plan("marathon", 20, 4, {
+          recentLayoff,
+          currentDate: today,
+          weekStart: today,
+          planTotalWeeks: 20,
+          recentRuns: runs,
+          recentRunsAsOf: today,
+          runningBaseline: {
+            version: 1,
+            experience: "regular",
+            weeklyMinutes: 300,
+            longestRunMinutes: 180,
+            confirmedAt: "2026-03-01",
+            source: "self_reported",
+          },
+        }).weeks[0];
+      // Running all along, the week holds its blocks.
+      expect(isTwin(longOf(at("none"))), `week ${String(w)}`).toBe(true);
+      // Back from ten days off, the long run is a rung over the 20 km.
+      const back = at("gap");
+      expect(longOf(back), `week ${String(w)}`).toBe("long_22k");
+    }
   });
 });
 

@@ -40,6 +40,7 @@ import type { DatedRun } from "@/features/program/layoffDetection";
 import { buildPlan } from "@/features/program/planBuilder";
 import { localDateString } from "@/lib/dateHelpers";
 import { SPORT_CHANGE } from "@/test/journeyScreens";
+import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 
 const configureSpy = vi.fn(async (..._args: unknown[]) => ({ data: {} }));
 vi.mock("firebase/functions", () => ({
@@ -579,6 +580,35 @@ describe("ProgrammeSettings — the reset, at the editor's foot", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^reset$/i }));
     expect(regenerateProgram).toHaveBeenCalledTimes(1);
+    // The lifts only: a run plan stays where it is (H9).
+    expect(regenerateProgram).toHaveBeenCalledWith();
+  });
+
+  it("Reset says the run plan stays where it is, when there is one", () => {
+    const raceGoal = { distance: "half" as const, targetDate: "2099-06-07" };
+    setup({ runMode: "race_prep", raceGoal }, {
+      ...programState,
+      runPlan: { mode: "race_prep", raceGoal, currentWeek: 9, totalWeeks: 16 },
+    } as ProgramState);
+    expect(
+      screen.getByText(/your run plan stays where it is/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /reset programme/i }));
+    const dialog = within(screen.getByRole("alertdialog"));
+    expect(
+      dialog.getByText(/lifting starts again at week 1/i)
+    ).toBeInTheDocument();
+    expect(
+      dialog.getByText(/your run plan stays where it is/i)
+    ).toBeInTheDocument();
+  });
+
+  it("Reset says nothing of a run plan when there is none", () => {
+    setup({});
+    fireEvent.click(screen.getByRole("button", { name: /reset programme/i }));
+    const dialog = within(screen.getByRole("alertdialog"));
+    expect(dialog.getByText(/you start again at week 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/run plan stays/i)).toBeNull();
   });
 
   it("the confirmation is named, takes focus, and Escape cancels it", async () => {
@@ -748,6 +778,25 @@ describe("ProgrammeSettings — injuries mutual exclusion", () => {
       );
       expect(payload.profileUpdates.injuries).not.toContain("none");
     });
+  });
+});
+
+describe("ProgrammeSettings — the exercise warning", () => {
+  it("sits under the injury choices, after the last one", () => {
+    // The Terms send people to "the warnings in the app"; Lift plan is
+    // where injuries are changed after setup.
+    setup();
+    const warning = screen.getByText(EXERCISE_WARNING);
+    const options = screen.getAllByText(
+      /^(No injuries|Lower back|Shoulder|Knee|Elbow)$/
+    );
+    for (const option of options) {
+      expect(
+        option.compareDocumentPosition(warning) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+    expect(options.length).toBeGreaterThanOrEqual(5);
   });
 });
 
@@ -949,6 +998,128 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
       screen.queryByRole("button", { name: /save and update sessions/i })
     ).toBeNull();
     expect(screen.getByRole("button", { name: /^save$/i })).toBeInTheDocument();
+  });
+});
+
+/* Eng1 call 6: moving up a level offers once, in the save, to give the
+   supporting lifts the new level's sets. Sets only, never a rebuild. */
+describe("ProgrammeSettings — supporting sets when the level goes up (Eng1 call 6)", () => {
+  /** A beginner's four-day plan, fitted to an hour, as setup builds it. */
+  function beginner(): { profile: UserProfile; programState: ProgramState } {
+    const plan = buildPlan({
+      primaryGoal: "general",
+      nutritionPhase: "recomp",
+      experience: "beginner",
+      liftDays: 4,
+      preferredSplit: "upper_lower",
+      runMode: "freeform",
+      weeklyRunDays: 0,
+      equipment: "full_gym",
+      injuries: [],
+      sessionMinutes: 60,
+      bodyweightKg: 80,
+      currentDate: localDateString(new Date()),
+      preserveHistory: false,
+    });
+    vi.mocked(buildPlan).mockClear();
+    return {
+      profile: makeProfile({
+        ...plan.profileUpdates,
+        experience: "beginner",
+      } as Partial<UserProfile>),
+      programState: plan.programState,
+    };
+  }
+  const accessorySets = (workouts: ProgramState["workouts"]) =>
+    workouts.flatMap((d) =>
+      d.exercises.filter((e) => e.isAccessory === true).map((e) => e.sets)
+    );
+  const lifts = (workouts: ProgramState["workouts"]) =>
+    workouts.map((d) => d.exercises.map((e) => e.exerciseId));
+
+  it("asks in the save, with what changes and what stays", () => {
+    const { profile, programState: plan } = beginner();
+    setup(profile, plan);
+    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(
+      within(dialog).getByText(
+        /supporting lifts? to 3 sets, fitted to your 60 min sessions, or keep their sets/
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: /save and update sets/i })
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: /save, keep sets/i })
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: /^save$/i })
+    ).toBeNull();
+  });
+
+  it("'update sets' gives the supporting lifts their sets, and nothing else moves", async () => {
+    const { profile, programState: plan } = beginner();
+    setup(profile, plan);
+    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /save and update sets/i })
+    );
+    await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    const sent = (
+      configureSpy.mock.calls[0][0] as {
+        programState: { workouts: ProgramState["workouts"] };
+      }
+    ).programState.workouts;
+    expect(lifts(sent)).toEqual(lifts(plan.workouts));
+    const before = accessorySets(plan.workouts);
+    const after = accessorySets(sent);
+    expect(after.every((n, k) => n >= before[k])).toBe(true);
+    expect(after.some((n, k) => n > before[k])).toBe(true);
+    expect(after.every((n) => n <= 3)).toBe(true);
+    // The main lifts keep their sets: a level change re-aims their reps.
+    const mains = (w: ProgramState["workouts"]) =>
+      w.flatMap((d) =>
+        d.exercises.filter((e) => e.isAccessory !== true).map((e) => e.sets)
+      );
+    expect(mains(sent)).toEqual(mains(plan.workouts));
+  });
+
+  it("'keep sets' saves the level and leaves every set as it was", async () => {
+    const { profile, programState: plan } = beginner();
+    setup(profile, plan);
+    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save, keep sets/i }));
+    await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    const payload = configureSpy.mock.calls[0][0] as {
+      programState: { workouts: ProgramState["workouts"] };
+      profileUpdates: Record<string, unknown>;
+    };
+    expect(payload.profileUpdates.experience).toBe("intermediate");
+    expect(accessorySets(payload.programState.workouts)).toEqual(
+      accessorySets(plan.workouts)
+    );
+  });
+
+  it("asks nothing when the level goes down, or with new lift days", () => {
+    const { profile, programState: plan } = beginner();
+    setup({ ...profile, experience: "intermediate" }, plan);
+    fireEvent.click(screen.getByRole("button", { name: /^beginner/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    expect(
+      screen.queryByRole("button", { name: /save and update sets/i })
+    ).toBeNull();
+    cleanup();
+    setup(profile, plan);
+    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    fireEvent.click(screen.getByRole("radio", { name: "5" }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    expect(
+      screen.queryByRole("button", { name: /save and update sets/i })
+    ).toBeNull();
   });
 });
 

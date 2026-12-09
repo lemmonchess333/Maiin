@@ -72,7 +72,7 @@ function FoodDateBar({
         aria-label="Previous day"
         /* 44×44 hit area; the icon stays 16px so the cluster reads as
            one pill rather than three buttons. */
-        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition-all disabled:opacity-40 disabled:active:scale-100"
+        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition disabled:opacity-40 disabled:active:scale-100"
       >
         <ChevronLeft
           aria-hidden="true"
@@ -128,7 +128,7 @@ function FoodDateBar({
         }}
         disabled={!canGoForward}
         aria-label="Next day"
-        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition-all disabled:opacity-40 disabled:active:scale-100"
+        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition disabled:opacity-40 disabled:active:scale-100"
       >
         <ChevronRight
           aria-hidden="true"

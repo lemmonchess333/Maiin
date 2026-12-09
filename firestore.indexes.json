@@ -663,6 +663,18 @@
       "indexes": []
     },
     {
+      "collectionGroup": "setupCounts",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sharedCards",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "segmentEfforts",
       "fieldPath": "segmentId",
       "indexes": [
@@ -682,6 +694,24 @@
     },
     {
       "collectionGroup": "board",
+      "fieldPath": "uid",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "lifters",
       "fieldPath": "uid",
       "indexes": [
         {

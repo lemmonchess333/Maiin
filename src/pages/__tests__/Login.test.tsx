@@ -34,10 +34,12 @@ vi.mock("@/lib/auth", () => ({
   hasSignedInOnThisDevice: () => h.signedInBefore,
 }));
 vi.mock("@/lib/lifecycleAnalytics", () => ({ track: vi.fn() }));
+vi.mock("@/lib/setupCounts", () => ({ countSetupStep: vi.fn() }));
 vi.mock("@/lib/platform", () => ({ isNativePlatform: () => h.native }));
 
 import Login from "../Login";
 import { track } from "@/lib/lifecycleAnalytics";
+import { countSetupStep } from "@/lib/setupCounts";
 import { traceBoot } from "@/lib/bootTrace";
 
 const show = () =>
@@ -115,6 +117,16 @@ describe("Login — after deleting the account", () => {
 });
 
 describe("Login — who sees which screen", () => {
+  /* The welcome is a dark photograph in either theme, so its button is
+     filled in the stage's colours. The theme's fill is near-black in
+     light: a dark button on a dark photograph, on the first screen. */
+  it("fills Get started in the stage's colours, not the theme's", () => {
+    show();
+    const getStarted = screen.getByRole("button", { name: "Get started" });
+    expect(getStarted).toHaveClass("bg-stage-foreground", "text-stage");
+    expect(getStarted).not.toHaveClass("bg-foreground");
+  });
+
   it("a first visit opens on the welcome screen, not on Welcome back", () => {
     show();
     expect(
@@ -127,13 +139,43 @@ describe("Login — who sees which screen", () => {
     expect(screens()).toEqual(["welcome"]);
   });
 
-  it("Get started opens the sign-up form", () => {
-    show();
+  /* A6: the account is made at the end of setup, on Save your plan, so
+     Get started opens setup's first question, with no form before it. */
+  it("Get started opens setup, before any account", () => {
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="*" element={<Login />} />
+          <Route path="/setup" element={<p>Setup</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    expect(
-      screen.getByRole("heading", { name: "Create your account" })
-    ).toBeInTheDocument();
-    expect(screens()).toEqual(["welcome", "sign_up"]);
+    expect(screen.getByText("Setup")).toBeInTheDocument();
+    expect(screens()).toEqual(["welcome"]);
+  });
+
+  it("Sign in's way for someone with no account opens setup too", () => {
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="*" element={<Login />} />
+          <Route path="/setup" element={<p>Setup</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.queryByText("Create account")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(screen.getByText("Setup")).toBeInTheDocument();
+  });
+
+  it("counts the welcome on Tropos's server and sends Google nothing of it", () => {
+    show();
+    expect(vi.mocked(countSetupStep)).toHaveBeenCalledWith("welcome_viewed");
+    expect(vi.mocked(track).mock.calls.map(([e]) => e as string)).not.toContain(
+      "welcome_viewed"
+    );
   });
 
   it("Sign in opens the sign-in form", () => {
@@ -205,23 +247,17 @@ describe("Login — what the signed-out screens show", () => {
     ).toHaveClass("text-stage-foreground");
   });
 
-  it("sign-in and sign-up share one lifter, which is not drawn again on the way across", () => {
+  it("sign-in opens on the lockup and the lifter", () => {
     const { container } = showSignIn();
     expect(screen.getByText("Tropos")).toHaveClass("ds-wordmark");
-    const lifter = container.querySelector(".signin-figure");
-    expect(lifter).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-    expect(
-      screen.getByRole("heading", { name: "Create your account" })
-    ).toBeInTheDocument();
-    // The same node: a new one would play its rep from the start.
-    expect(container.querySelector(".signin-figure")).toBe(lifter);
+    expect(container.querySelector(".signin-figure")).not.toBeNull();
   });
 });
 
 /* App Review 1.2: whoever creates an account agrees to the Terms. Every
-   button on the two forms can create one (the email form on Sign up;
-   Apple and Google on either screen, the first time they are used). */
+   button on the form can create one (Apple and Google, the first time they
+   are used); Save your plan's form is held to the same line
+   (`SaveYourPlan.test.tsx`). */
 describe("Login — agreeing to the Terms", () => {
   const AGREEMENT =
     /^By continuing, you agree to the Terms and Privacy Policy\.$/;
@@ -250,12 +286,6 @@ describe("Login — agreeing to the Terms", () => {
       ).toBeTruthy();
     }
   }
-
-  it("is on the sign-up form", () => {
-    show();
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    expectAgreementUnderEveryButton("Create account");
-  });
 
   it("is on the sign-in form, where Apple and Google can create an account too", () => {
     showSignIn();
@@ -294,15 +324,29 @@ describe("Login — Apple and Google come before the email form (A1)", () => {
     }
   }
 
-  it("on Sign up", () => {
-    show();
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    expectOrder();
-  });
-
   it("on Sign in", () => {
     showSignIn();
     expectOrder();
+  });
+});
+
+describe("Login — a sign-in from here is not Save your plan's", () => {
+  it("drops a mark left by a Save your plan sign-in that never came back", async () => {
+    // A sign-in sheet opened from Save your plan, then the app was killed.
+    localStorage.setItem(
+      "tropos.setupSave",
+      JSON.stringify({ emailOptIn: false, inviteCode: "", at: Date.now() })
+    );
+    h.signInWithGoogle.mockResolvedValueOnce(undefined);
+    showSignIn();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Continue with Google" })
+      );
+    });
+    // Without the mark, the account that appears drops the answers given
+    // signed out instead of building a plan from someone else's.
+    expect(localStorage.getItem("tropos.setupSave")).toBeNull();
   });
 });
 
@@ -372,6 +416,110 @@ describe("Login — closing the Google or Apple sheet", () => {
   });
 });
 
+describe("Login — a message stays until the next answer", () => {
+  /* The message's box heads the form, so one that closed as a try began
+     and opened again when it failed moved every field and button up and
+     then down, a second apart. */
+  const offline = () =>
+    new Error("Firebase: Error (auth/network-request-failed).");
+  const tapGoogle = async () => {
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Continue with Google" })
+      );
+    });
+  };
+
+  it("keeps it, dimmed, while the next try is out, then says the new answer", async () => {
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    showSignIn();
+    await tapGoogle();
+    const first = screen.getByRole("alert");
+    expect(first).toHaveTextContent(/Network issue/);
+    expect(first).not.toHaveClass("opacity-60");
+
+    let fail: (error: Error) => void = () => {};
+    h.signInWithGoogle.mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    await tapGoogle();
+    // Still there while Google is asked again: nothing under it moves.
+    expect(screen.getByRole("alert")).toHaveTextContent(/Network issue/);
+    expect(screen.getByRole("alert")).toHaveClass("opacity-60");
+
+    await act(async () => {
+      fail(offline());
+    });
+    const second = screen.getByRole("alert");
+    expect(second).toHaveTextContent(/Network issue/);
+    expect(second).not.toHaveClass("opacity-60");
+    // The same words are drawn afresh, so a screen reader says them again.
+    expect(second).not.toBe(first);
+  });
+
+  it("drops it when the next try is backed out of", async () => {
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    showSignIn();
+    await tapGoogle();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    h.signInWithGoogle.mockRejectedValueOnce(
+      Object.assign(new Error("Firebase: Error (auth/popup-closed-by-user)."), {
+        code: "auth/popup-closed-by-user",
+      })
+    );
+    await tapGoogle();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  /* The first message used to open a box above Apple's button and push
+     every way in and every field down 62 px. It now takes the place of the
+     line under the heading, so the page gains nothing above the form. */
+  it("takes the place of the line under the heading, adding nothing above the form", async () => {
+    showSignIn();
+    const stack = () => document.querySelector(".ds-page-stack") as HTMLElement;
+    const before = stack().children.length;
+    const tagline = screen.getByText("Sign in to your Tropos account.");
+    expect(tagline).toBeVisible();
+
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    await tapGoogle();
+    const alert = screen.getByRole("alert");
+    expect(alert.closest("[data-account-form-lead]")).toBe(
+      tagline.closest("[data-account-form-lead]")
+    );
+    // The tagline keeps its room, unseen, so the cell is no shorter.
+    expect(tagline).toHaveClass("invisible");
+    expect(tagline).toHaveAttribute("aria-hidden", "true");
+    expect(stack().children.length).toBe(before);
+    // The two cross by opacity in the one cell, rather than blink.
+    expect(tagline).toHaveClass("opacity-0");
+    expect(alert).toHaveClass("starting:opacity-0");
+  });
+
+  it("a reset link's notice takes an error's place, and the other way round", async () => {
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    h.resetPassword.mockResolvedValue(undefined);
+    showSignIn();
+    await tapGoogle();
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "alice@example.com" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/reset link/);
+
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    await tapGoogle();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Network issue/);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
 describe("Login — the way in this phone last used (Polish2 call 3)", () => {
   it("marks it, and only it", () => {
     localStorage.setItem("tropos.last_sign_in_method", "apple");
@@ -421,7 +569,7 @@ describe("Login — reading the Terms and coming back", () => {
 
   it("keeps the screen and the email, not the password", () => {
     withLegalPages();
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     fireEvent.change(screen.getByLabelText(/email/i), {
       target: { value: "sam@example.com" },
     });
@@ -433,7 +581,7 @@ describe("Login — reading the Terms and coming back", () => {
     expect(JSON.stringify({ ...sessionStorage })).not.toContain("secret-pass");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(
-      screen.getByRole("heading", { name: "Create your account" })
+      screen.getByRole("heading", { name: "Welcome back" })
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toHaveValue("sam@example.com");
     expect(screen.getByLabelText("Password")).toHaveValue("");
@@ -468,6 +616,20 @@ function BackLink() {
    account, so the screen says the same either way. What it can refuse is
    the request itself, and its "Too many" line says when to try again. */
 describe("Login — Forgot password", () => {
+  /* The message heads the form, above the email field: "above" pointed
+     the wrong way. */
+  it("asks for the address in the field, with no address typed", async () => {
+    showSignIn();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    });
+    expect(
+      screen.getByText("Enter your email, then tap Forgot password")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toHaveFocus();
+    expect(h.resetPassword).not.toHaveBeenCalled();
+  });
+
   async function askForReset() {
     showSignIn();
     fireEvent.change(screen.getByLabelText("Email address"), {

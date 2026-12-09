@@ -329,7 +329,7 @@ describe("FoodTimeline — portion identity", () => {
 
 describe("FoodTimeline — the portion on each row", () => {
   const caption = (name: string) =>
-    rowFor(name)?.querySelector("p.text-caption")?.textContent ?? null;
+    rowFor(name)?.querySelector("p.text-micro")?.textContent ?? null;
   const one = (portionSize: string) => [
     {
       name: "Food",
@@ -356,6 +356,26 @@ describe("FoodTimeline — the portion on each row", () => {
       ])
     );
     expect(caption("Granola")).toBe("1.5 servings · Lunch · 12:30");
+  });
+
+  /* Owner's recording, 29 November 2026: "Eggs whites (x3) · 2 servings"
+     over "1 serving · Lunch · 11:43", two counts that disagree. A row of
+     several meals says their total once, in its pill. */
+  it("says a grouped row's servings once, in its pill", () => {
+    render(
+      diary([
+        meal("m1", "Egg whites", {
+          items: one("1 serving"),
+          createdAt: at(11, 43),
+        }),
+        meal("m2", "Egg whites", {
+          items: one("1 serving"),
+          createdAt: at(11, 43),
+        }),
+      ])
+    );
+    expect(rowFor("Egg whites")?.textContent).toContain("2 servings");
+    expect(caption("Egg whites")).toBe("Lunch · 11:43");
   });
 
   it("says grams unspaced, as the food surface does", () => {

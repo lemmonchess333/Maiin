@@ -1,10 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { planEasierWeek, EASY_TEMPLATE_ID } from "../adjustWeek";
+import {
+  easierLongRunId,
+  planEasierWeek,
+  EASY_TEMPLATE_ID,
+} from "../adjustWeek";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
 /* Run13 (RUN-02) — the "take it easier" planner. Only THIS week's remaining,
- * still-planned QUALITY days ease to easy_30; race day, easy days, completed/
- * skipped days, and past days never move. */
+ * still-planned QUALITY days ease to easy_30, and the long run to the rung
+ * under the highest (Eng1 call 16); race day, easy days, completed/skipped
+ * days, and past days never move. */
 
 const TODAY = "2026-07-10";
 
@@ -22,7 +27,7 @@ function day(over: Partial<ScheduledRunDay>): ScheduledRunDay {
 }
 
 describe("planEasierWeek", () => {
-  it("eases remaining planned quality days to easy_30", () => {
+  it("eases remaining planned quality days to easy_30, and keeps the long run a rung under", () => {
     const swaps = planEasierWeek(
       [
         day({ id: "a", templateId: "tempo_20", date: "2026-07-11" }),
@@ -30,8 +35,10 @@ describe("planEasierWeek", () => {
       ],
       TODAY
     );
-    expect(swaps.map((s) => s.key)).toEqual(["a", "b"]);
-    expect(swaps.every((s) => s.toTemplateId === EASY_TEMPLATE_ID)).toBe(true);
+    expect(swaps.map((s) => [s.key, s.toTemplateId])).toEqual([
+      ["a", EASY_TEMPLATE_ID],
+      ["b", "long_8k"],
+    ]);
   });
 
   it("NEVER touches race day (type-based, not id matching)", () => {
@@ -126,5 +133,56 @@ describe("planEasierWeek — a new runner", () => {
       planEasierWeek([firstWeekAfter("8x400")], "2026-07-14", null)[0]
         .toTemplateId
     ).toBe(EASY_TEMPLATE_ID);
+  });
+});
+
+/* Eng1 call 16 (owner, 28 November 2026): an easier week keeps a long run.
+   Quality becomes easy and the long run drops to the rung under the
+   highest the block has held, as a step-back week does (Run24 (6)). It
+   used to become an easy 30: a 28 km long run, 30 minutes. */
+describe("planEasierWeek — the long run is kept, a rung under the highest", () => {
+  it("takes a marathon's 28 km long run to 26 km, not an easy 30", () => {
+    const [swap] = planEasierWeek(
+      [day({ id: "l", templateId: "long_28k", date: "2026-07-12" })],
+      TODAY,
+      null,
+      { km: 28 }
+    );
+    expect(swap).toMatchObject({
+      fromTemplateId: "long_28k",
+      toTemplateId: "long_26k",
+    });
+  });
+
+  it("steps from the highest the block has held, never above the run planned", () => {
+    // The block has held 24 km; this week's 20 km is under the rung under
+    // it, so it stays.
+    expect(easierLongRunId("long_20k", { km: 24 })).toBeNull();
+    // This week's 24 km is the highest: 22 km.
+    expect(easierLongRunId("long_24k", { km: 24 })).toBe("long_22k");
+    // A step-back week's 22 km, the block at 24 km, is already the rung.
+    expect(easierLongRunId("long_22k", { km: 24 })).toBeNull();
+    // Without the block's record, the week's own long run is the highest.
+    expect(easierLongRunId("long_16k")).toBe("long_14k");
+  });
+
+  it("drops the race-pace blocks: the easier week holds no quality", () => {
+    expect(easierLongRunId("long_24k_mp", { km: 24 })).toBe("long_22k");
+    // A race-pace long run under the rung keeps its distance, plain.
+    expect(easierLongRunId("long_16k_mp", { km: 24 })).toBe("long_16k");
+  });
+
+  it("steps a long run off the ladder onto it, and keeps the first rung", () => {
+    expect(easierLongRunId("long_15k", { km: 15 })).toBe("long_14k");
+    expect(easierLongRunId("long_25k", { km: 25 })).toBe("long_24k");
+    expect(easierLongRunId("long_6k", { km: 6 })).toBeNull();
+  });
+
+  it("steps a long run in time on feet 15 minutes under the highest", () => {
+    expect(easierLongRunId("long_time_180", { minutes: 180 })).toBe(
+      "long_time_165"
+    );
+    expect(easierLongRunId("long_time_150", { minutes: 180 })).toBeNull();
+    expect(easierLongRunId("long_time_45")).toBeNull();
   });
 });

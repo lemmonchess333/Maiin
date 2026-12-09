@@ -1,0 +1,31 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { SUB_330, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
+import { day, runsLine, openOn, type Person } from "./lib";
+import { capture, personFrom } from "./snapshots";
+import { runSave } from "./runSave";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+it("date move: are recent runs read", () => {
+  for (const [persona, weeks] of [[SUB_330, 23], [HALF_ON_3_DAYS, 20]] as const) {
+    const snaps = capture(persona, weeks, "2026-03-09");
+    const g = snaps[0].profile.raceGoal!;
+    const s = snaps.find((x) => x.date === day(g.targetDate, -34))!; // Monday after the long run
+    const raw = s.runs as unknown as Record<string, unknown>[];
+    P(`keys of a sim run: ${Object.keys(raw[0]).join(",")}`);
+    const fixed = raw.slice(0, 30).map((r) => ({ ...r, day: (r.day ?? r.date) as string }));
+    const recent = datedRuns(fixed as never);
+    P(`${g.distance} race ${g.targetDate}, today ${s.date}; last 6 runs: ${recent.slice(0, 6).map((r) => `${r.date}:${(Number(r.distance) / (Number(r.distance) > 1000 ? 1000 : 1)).toFixed(1)}km`).join(" ")}`);
+    P(`  as planned: ${runsLine(s.state)}`);
+    for (const shift of [7, 14, -7]) {
+      const p: Person = personFrom(s, "x");
+      runSave(p, { runMode: "race_prep", raceDistance: g.distance, raceTargetDate: day(g.targetDate, shift), recentRuns: recent } as never, "move");
+      const rp = p.state.runPlan as { totalWeeks?: number; currentWeek?: number };
+      let line = `  race ${shift > 0 ? "+" : ""}${shift}d: week ${rp.currentWeek} of ${rp.totalWeeks}: ${runsLine(p.state)}`;
+      for (let w = 1; w <= 6; w++) { openOn(p, day(s.date, 7 * w), "none", recent); line += `\n      wk+${w}: ${runsLine(p.state)}`; }
+      P(line);
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro7.out", out.join("\n"));
+}, 600000);

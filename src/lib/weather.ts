@@ -21,6 +21,9 @@
  * description is MET's own wording.
  */
 import { getFunctions, httpsCallable } from "firebase/functions";
+import type { LocationWatch } from "./locationTypes";
+import { nativeLocationSource } from "./nativeLocationSource";
+import { isNativePlatform } from "./platform";
 
 /** One forecast hour ahead (Run26 (5), today's coolest hour). */
 export interface WeatherHour {
@@ -127,23 +130,97 @@ export async function getCurrentWeather(): Promise<WeatherData | null> {
   return pendingWeather;
 }
 
-async function readCurrentWeather(): Promise<WeatherData | null> {
-  // Only fetch if geo permission is already granted
+/** The oldest fix a forecast is read for, and how long to wait for one:
+ *  the web's `maximumAge` and `timeout` below, and the app's alike. */
+const MAX_FIX_AGE_MS = 5 * 60 * 1000;
+const FIX_TIMEOUT_MS = 5000;
+
+function isFreshFix(pos: GeolocationPosition): boolean {
+  return Date.now() - pos.timestamp <= MAX_FIX_AGE_MS;
+}
+
+/** On the web: the position, only once location is already allowed. */
+async function webPosition(): Promise<GeolocationPosition | null> {
   try {
     const perm = await navigator.permissions.query({ name: "geolocation" });
     if (perm.state !== "granted") return null;
   } catch {
     return null;
   }
-
   try {
-    const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+    return await new Promise<GeolocationPosition>((resolve, reject) =>
       navigator.geolocation.getCurrentPosition(resolve, reject, {
-        timeout: 5000,
-        maximumAge: 300000,
+        timeout: FIX_TIMEOUT_MS,
+        maximumAge: MAX_FIX_AGE_MS,
       })
     );
+  } catch {
+    return null;
+  }
+}
 
+/**
+ * In the app: the position from the native location source, which never
+ * asks for permission. The web's check can't be used there: WKWebView's
+ * `navigator.permissions.query` reads "prompt" for location whatever the
+ * person chose (WebKit asks a private delegate method Capacitor doesn't
+ * implement), and before iOS 16 there is no `navigator.permissions` at
+ * all, so no iPhone run ever had weather, or a hot day.
+ *
+ * The one-shot fix may be CoreLocation's last-known one (`stale: true`),
+ * hours old and in another city. As the web's `maximumAge` does, one older
+ * than five minutes is not used: a fresh one is waited for, from a watch
+ * that never asks either, for what is left of the five seconds. While
+ * location is undecided nothing comes and the wait runs out; once it is
+ * refused the source says so. Either way there is no weather, quietly.
+ */
+function nativePosition(): Promise<GeolocationPosition | null> {
+  const deadline = Date.now() + FIX_TIMEOUT_MS;
+  return new Promise((resolve) => {
+    nativeLocationSource.getCurrent(
+      { timeout: FIX_TIMEOUT_MS },
+      (pos) =>
+        resolve(
+          isFreshFix(pos) ? pos : freshNativePosition(deadline - Date.now())
+        ),
+      () => resolve(null)
+    );
+  });
+}
+
+/** The first fresh fix within `waitMs`, or null. */
+function freshNativePosition(
+  waitMs: number
+): Promise<GeolocationPosition | null> {
+  if (waitMs <= 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let done = false;
+    let watch: LocationWatch | null = null;
+    const finish = (pos: GeolocationPosition | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      watch?.clear();
+      resolve(pos);
+    };
+    const timer = setTimeout(() => finish(null), waitMs);
+    watch = nativeLocationSource.watch(
+      {},
+      (pos) => {
+        if (isFreshFix(pos)) finish(pos);
+      },
+      () => finish(null),
+      "warm"
+    );
+    if (done) watch.clear();
+  });
+}
+
+async function readCurrentWeather(): Promise<WeatherData | null> {
+  const pos = await (isNativePlatform() ? nativePosition() : webPosition());
+  if (!pos) return null;
+
+  try {
     const lookup = httpsCallable<{ lat: number; lon: number }, unknown>(
       getFunctions(),
       "getCurrentWeather"
@@ -206,13 +283,13 @@ export function getRunningTip(
   // Rain
   if (weatherCode >= 61 && weatherCode <= 65) {
     return activityType === "intervals"
-      ? "Wet track — watch your footing on turns"
-      : "Rainy — wear a light shell, avoid cotton";
+      ? "Wet track, so watch your footing on turns"
+      : "Rainy. Wear a light shell, not cotton";
   }
 
   // Snow
   if (weatherCode >= 71 && weatherCode <= 75) {
-    return "Snowy — trail shoes and shorter stride for grip";
+    return "Snowy. Trail shoes and a shorter stride for grip";
   }
 
   // Thunderstorm
@@ -222,7 +299,7 @@ export function getRunningTip(
 
   // Windy
   if (windSpeed >= 30) {
-    return "Very windy — start into the wind, finish with it behind you";
+    return "Very windy. Start into the wind and finish with it behind you";
   }
   if (windSpeed >= 20) {
     return "Windy, so expect a slower pace for the same effort";
@@ -230,10 +307,10 @@ export function getRunningTip(
 
   // Cold
   if (temperature <= 0) {
-    return "Freezing — layer up, gloves are a must, warm up indoors";
+    return "Freezing. Layer up, wear gloves and warm up indoors";
   }
   if (temperature <= 5) {
-    return "Cold — extra warm-up time, breathe through your nose";
+    return "Cold. Warm up for longer and breathe through your nose";
   }
 
   // Perfect conditions

@@ -7,7 +7,30 @@ const {
   sourceActivityDateKey,
   challengeContainsActivityDate,
 } = require("./challengeActivityWindow");
+const { isTimedExerciseId } = require("./timedExerciseIds");
+const { isBodyweightExerciseId } = require("./bodyweightExerciseIds");
 const { FieldValue } = require("firebase-admin/firestore");
+
+/** Mirror of src/lib/exerciseSummary.ts `formatExerciseSummary(..., "kg")` so a
+ *  corrected workout's feed post formats bodyweight (`3×10 BW` / `3×10`) and
+ *  weighted holds (`3×30 s × 20 kg`) identically to initial post creation. */
+function formatCorrectedExerciseSummary(ex) {
+  const sets = Math.max(0, Math.round(ex.sets?.length || 0));
+  const reps = Math.max(0, Math.round(ex.sets?.[0]?.reps || 0));
+  const weight = Math.max(0, Number(ex.sets?.[0]?.weightKg) || 0);
+  if (sets === 0 && reps === 0) return "—";
+  if (reps === 0) return `${sets} set${sets === 1 ? "" : "s"}`;
+  const timed = ex.repUnit === "seconds" || isTimedExerciseId(ex.exerciseId);
+  const count = `${sets}×${reps}${timed ? " s" : ""}`;
+  if (weight === 0) {
+    if (timed) return count;
+    return isBodyweightExerciseId(ex.exerciseId)
+      ? `${sets}×${reps} BW`
+      : `${sets}×${reps}`;
+  }
+  const weightStr = Number.isInteger(weight) ? String(weight) : weight.toFixed(1);
+  return `${count}${timed ? " × " : "×"}${weightStr} kg`;
+}
 
 /**
  * What a correction leaves of a post's moments (Soc15, src/lib/postMoments.ts).
@@ -95,10 +118,7 @@ async function reconcileWorkoutMetrics(db, uid, workoutId) {
         setCount: ex.sets.length,
         targetReps: ex.sets[0].reps,
         targetWeightKg: ex.sets[0].weightKg,
-        summary:
-          ex.repUnit === "seconds"
-            ? `${ex.sets.length}×${ex.sets[0].reps} s`
-            : `${ex.sets.length}×${ex.sets[0].reps}×${ex.sets[0].weightKg} kg`,
+        summary: formatCorrectedExerciseSummary(ex),
         ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
         // The superset it was done in, as the app's post rows carry it.
         ...(typeof ex.superset === "number" ? { superset: ex.superset } : {}),
@@ -155,4 +175,9 @@ async function reconcileWorkoutMetrics(db, uid, workoutId) {
     });
   }
 }
-module.exports = { reconcileWorkoutMetrics, correctedPostMoments };
+module.exports = {
+  reconcileWorkoutMetrics,
+  correctedPostMoments,
+  formatCorrectedExerciseSummary,
+};
+

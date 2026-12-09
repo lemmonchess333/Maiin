@@ -24,19 +24,26 @@ const read = (path: string) => readFileSync(resolve(repoRoot, path), "utf8");
 
 const rules = read("firestore.rules");
 
-/** The `allow read` of one follow collection's block, as written. */
+/**
+ * The read rules of one follow collection's block, as written: its
+ * `allow read`, or the `allow get` and `allow list` that split it (#3814
+ * wrote them that way), up to the next `match`.
+ */
 function readRuleOf(collection: "followers" | "following"): string {
   const start = rules.indexOf(`match /${collection}/{uid}/users/{`);
   expect(start, `firestore.rules has no ${collection} block`).toBeGreaterThan(
     -1
   );
-  const from = rules.indexOf("allow read:", start);
-  return rules.slice(from, rules.indexOf(";", from) + 1);
+  const end = rules.indexOf("match /", start + 1);
+  const block = rules.slice(start, end === -1 ? undefined : end);
+  const reads = block.match(/allow (?:read|get|list)\b[^;]*;/g) ?? [];
+  expect(reads, `the ${collection} block has no read rule`).not.toEqual([]);
+  return reads.join("\n");
 }
 
 /** Open to any signed-in account, as the lists were before Polish4. */
 const openToAnyone = (rule: string) =>
-  /^allow read:\s*if request\.auth != null;$/.test(rule.trim());
+  /allow (?:read|list):\s*if request\.auth != null;/.test(rule);
 
 const closed = (["followers", "following"] as const).filter(
   (collection) => !openToAnyone(readRuleOf(collection))

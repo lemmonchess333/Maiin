@@ -8,7 +8,7 @@ export type SportLight = "lifting" | "running" | "nutrition" | "primary";
 /**
  * A product page's hero: a kicker in the sport's colour, the page's
  * headline, one or two sentences and the App Store badge, beside the
- * app's own drawing of the sport in one soft light of its colour
+ * app's own drawing of the sport standing cleanly on the dark canvas
  * (DESIGN_GUIDE §14o). On a phone the drawing comes first and the badge
  * still lands in the first screen.
  */

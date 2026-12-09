@@ -34,7 +34,6 @@ import {
 } from "@/lib/performanceWeekBreakdown";
 import { getCardColour } from "@/lib/performanceColour";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const PerformanceDetails = lazyRetry(
@@ -60,6 +59,12 @@ const LEAD_EXPLAINER =
 interface PerformanceSectionProps {
   /** Whether anything is logged at all: see `performanceEmptyCopy`. */
   hasLoggedSession?: boolean;
+  /** Whether the page has read what is logged. Until it has, a week with
+   *  no score keeps the loading shape: which of the empty card's two
+   *  sentences applies is `hasLoggedSession`, not yet known, and on day
+   *  one the page draws no Performance at all. A week that has a score
+   *  needs neither and is drawn as soon as it is read. */
+  sessionsKnown?: boolean;
   /** The reader's distance unit, for the running figures. History passes
    *  its own; `km` stands in only where nothing does. */
   distanceUnit?: DistanceUnit;
@@ -113,6 +118,7 @@ function Heading() {
  */
 export default function PerformanceSection({
   hasLoggedSession = false,
+  sessionsKnown = true,
   distanceUnit = "km",
   detailsOpen = false,
   onToggleDetails,
@@ -122,13 +128,17 @@ export default function PerformanceSection({
   const { currentWeek, docsAvailable, loading, failed, refresh } =
     usePerformanceWeeks();
   const liftUnit = useLiftUnit();
-  const arrival = useArrivedAfterLoading(loading);
+  /* The week is being read, or it has no score and the page cannot yet
+     say what is logged (`sessionsKnown`). A read that failed says so at
+     once. */
+  const waiting = loading || (!failed && !sessionsKnown && !currentWeek);
+  const arrival = useArrivedAfterLoading(waiting);
   const detailsId = useId();
 
   /* While the week loads, the heading is already the loaded one and the
      card holds the loaded card's shape (Pol1), so the week arriving moves
      nothing under it. */
-  if (loading) {
+  if (waiting) {
     return (
       <section aria-label="Performance" className="space-y-2">
         <Heading />
@@ -161,7 +171,6 @@ export default function PerformanceSection({
             <EmptyState
               compact
               icon={Activity}
-              accent={THEME.brand}
               headline={copy.headline}
               sub={copy.sub}
               action={
@@ -195,7 +204,7 @@ export default function PerformanceSection({
      to the brand's: a first week is not told to back off in amber. */
   const label = establishing ? EARLY_READ : verb.label;
   const { textHue } = establishing
-    ? { textHue: "hsl(var(--primary-strong))" }
+    ? { textHue: "hsl(var(--lifting-strong))" }
     : getCardColour(pi, loadBand, deloadRecommended);
   const line = establishing
     ? getEstablishingLine(currentWeek.signals)
@@ -204,6 +213,10 @@ export default function PerformanceSection({
         currentWeek.signals,
         leadEvidence(currentWeek, plan, new Date())
       );
+  const takeMore = takeMoreLine(
+    establishing ? null : verb.state,
+    currentWeek.signals
+  );
   const { measures } = performanceWeekBreakdown(currentWeek, {
     distanceUnit,
     liftUnit,
@@ -248,13 +261,16 @@ export default function PerformanceSection({
             <p className="text-sm text-muted-foreground">{line}</p>
           </div>
           <LoadAgainstUsual measures={measures} />
-          {/* Whether you can take more (Q10), in the engine's own terms. */}
-          <p
-            className="text-sm font-semibold text-foreground"
-            data-take-more=""
-          >
-            {takeMoreLine(establishing ? null : verb.state)}
-          </p>
+          {/* Whether you can take more (Q10), in the engine's own terms;
+              nothing, when the window holds nothing. */}
+          {takeMore && (
+            <p
+              className="text-sm font-semibold text-foreground"
+              data-take-more=""
+            >
+              {takeMore}
+            </p>
+          )}
         </Card>
       </ArrivalFade>
 
@@ -272,7 +288,7 @@ export default function PerformanceSection({
         aria-controls={detailsLocked ? undefined : detailsId}
         className={cn(
           "flex w-full items-center justify-between gap-2 min-h-11 rounded-lg text-sm font-semibold text-foreground",
-          "hover:text-lifting-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          "hover:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         )}
       >
         {/* A space in the text, so "Score details Pro" reads as the
@@ -300,7 +316,7 @@ export default function PerformanceSection({
           <SectionErrorBoundary sectionName="performance-details">
             <Suspense
               fallback={
-                <div className="p-4 rounded-2xl bg-card motion-safe:animate-pulse h-48 dark:card-shadow" />
+                <div className="p-4 rounded-2xl bg-card motion-safe:animate-pulse h-48 surface-flat" />
               }
             >
               <PerformanceDetails distanceUnit={distanceUnit} />

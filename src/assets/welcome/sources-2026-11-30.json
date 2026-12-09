@@ -1,0 +1,60 @@
+{
+  "updatedOn": "2026-11-30",
+  "notes": "Two of the welcome's five photographs replaced (owner, 2026-11-30), so the five read as one set: one muted grade, the colour in the clothes rather than the background, as the reference apps' welcomes are on Mobbin (WHOOP, Tonal, Future, Equinox+, On, Tempo, Nike). The pull-up (welcome-4-pull-up.webp) stood on a pale wall the white lockup could barely hold; the runner against a blue sky (welcome-5-runner.webp, retired) measured 0.65 saturation with 77% of the frame vivid, against 0.21 to 0.40 and 1 to 5% for the other four. The pull-up's file stays for the website's About page. Same rules as sources-2026-11-12.json: Unsplash+ only, full source height cut to 9:19.5, 1080 x 2340 WebP at quality 68, original colour, no retouching.",
+  "images": [
+    {
+      "asset": "welcome-4-overhead.webp",
+      "sourceUrl": "https://unsplash.com/photos/smiling-young-blonde-woman-in-exercise-clothing-holding-a-heavy-barbell-over-her-head-while-working-out-alone-in-a-gym-ncIFK0M24ro",
+      "unsplashId": "ncIFK0M24ro",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman holding a barbell overhead in a dark gym, smiling, black vest and shorts; the bar and a plate across the top of the frame. Licensed editorial photograph; not Tropos members.",
+      "markCheck": "No marks on the vest, shorts or background at 3x brightness. The plate's rim carries faint raised lettering, black on black and unreadable even at 3.5x brightness; the blurred row behind her is a rack, unreadable. A round wall target at the top left, plain.",
+      "sourceSize": [4702, 6966],
+      "crop": {
+        "rect": [744, 0, 3959, 6966],
+        "rule": "Full source height, cut to 9:19.5 (a full-screen iPhone) around the subject."
+      },
+      "output": {
+        "size": [1080, 2340],
+        "format": "WebP",
+        "quality": 68,
+        "method": 6,
+        "bytes": 55548
+      },
+      "sourceSha256": "298a7b0c8727b09cbd40dfedd15a95505f9dd8785a4a2a2fbea830aeacf434ce",
+      "outputSha256": "89f88caf95feab7436434ec4fa096219f4c2cb93e2b333a506c9260e0ed46d78",
+      "retouching": "none"
+    },
+    {
+      "asset": "welcome-5-underpass.webp",
+      "sourceUrl": "https://unsplash.com/photos/sporty-young-man-jogging-with-music-from-headphones-morning-routine-healthy-lifestyle-concept-personal-trainer-Oz2TK4O6080",
+      "unsplashId": "Oz2TK4O6080",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-11-30, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A man running toward the camera under concrete beams, black vest and shorts, grey headphones. Licensed editorial photograph; not Tropos members.",
+      "markCheck": "No marks on the headphones (plain grey cups), vest, shorts or shoes at native size and 3x brightness.",
+      "sourceSize": [4336, 6500],
+      "crop": {
+        "rect": [668, 0, 3668, 6500],
+        "rule": "Full source height, cut to 9:19.5 (a full-screen iPhone) around the subject."
+      },
+      "output": {
+        "size": [1080, 2340],
+        "format": "WebP",
+        "quality": 68,
+        "method": 6,
+        "bytes": 114302
+      },
+      "sourceSha256": "70deb943eacaba50d70490959d0ee1826b183667a17ad6720fe5422746975c02",
+      "outputSha256": "750023d17812517d0d3e2969898dc2e2fc568154736f2df2ab0abdf89d5b81e2",
+      "retouching": "none"
+    }
+  ]
+}

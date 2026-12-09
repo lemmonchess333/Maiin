@@ -1,0 +1,73 @@
+/**
+ * A race whose saved run measures short of 95% of the race (a phone that
+ * died at 40 km, GPS that read a city's streets short): the client's tick
+ * (70%) against the server's no-show sweep and recovery entry (95%).
+ * Race-day evening of each race persona in the simulator.
+ */
+import { createRequire } from "node:module";
+import { describe, it } from "vitest";
+import { RUN_PERSONAS, ULTRA_PERSONAS } from "@/test/sim/runPersonas";
+import { claimableRuns, claimMapFor } from "@/lib/runClaims";
+import { layOutWeek } from "@/lib/layOutWeek";
+import { capture, day, mondayOf } from "./capture";
+
+const req = createRequire(import.meta.url);
+const recon = req("../../../functions/lib/raceReconciliation") as {
+  decideReconciliationActions: (p: unknown, s: unknown, r: unknown[], now: number) => {
+    noShowWritten: boolean;
+    payload: { runDays?: unknown[] } | null;
+  };
+  decideRecoveryEntry: (p: unknown, s: unknown, r: unknown) => { write: boolean; recoveryEndDate?: string };
+};
+
+describe("race measured short", () => {
+  it("client tick vs server no-show", () => {
+    for (const { persona, weeks } of [...RUN_PERSONAS, ...ULTRA_PERSONAS]) {
+      const snaps = capture(persona, weeks);
+      const race = snaps.find((s) => s.state.runPlan?.raceGoal?.targetDate)?.state.runPlan?.raceGoal;
+      if (!race?.targetDate) continue;
+      const eve = snaps.find((s) => s.moment === "evening" && s.date === race.targetDate);
+      if (!eve) continue;
+      const raceDay = (eve.state.runDays ?? []).find((r) => r.date === race.targetDate && r.type === "race");
+      const raceRun = eve.runs.find((r) => r.day === race.targetDate);
+      if (!raceDay?.id || !raceRun) continue;
+      const lines: string[] = [];
+      for (const share of [0.9, 0.94]) {
+        const short = { ...raceRun, distance: raceRun.distance * share };
+        const runs = eve.runs.map((r) => (r.id === raceRun.id ? short : r));
+        const map = claimMapFor(eve.state.runDays ?? [], claimableRuns(runs), eve.state.manualCompletions ?? {}, eve.date);
+        const raw = {
+          date: race.targetDate,
+          distance: short.distance,
+          duration: short.duration,
+          actualTemplateId: raceDay.templateId,
+          activityType: "race",
+          isInvalid: false,
+          savedAnyway: false,
+          place: null,
+        };
+        const entry = recon.decideRecoveryEntry(eve.profile, eve.state, raw);
+        const later = new Date(day(race.targetDate, 4) + "T05:00Z").getTime();
+        const sweep = recon.decideReconciliationActions(eve.profile, eve.state, [raw], later);
+        const swept = {
+          ...eve.state,
+          runDays: (sweep.payload?.runDays as typeof eve.state.runDays) ?? eve.state.runDays,
+        };
+        const layout = layOutWeek({
+          weekKey: mondayOf(race.targetDate),
+          today: race.targetDate,
+          profile: eve.profile,
+          programState: swept,
+          workouts: eve.workouts,
+          runs,
+          claimMap: claimMapFor(swept.runDays ?? [], claimableRuns(runs), swept.manualCompletions ?? {}, eve.date),
+        });
+        const slot = layout.entries.find((e) => e.sport === "run" && e.plan && e.runDay?.date === race.targetDate);
+        lines.push(
+          `${Math.round(share * 100)}%: tick ${map.get(raceDay.id)?.claimedSavedRunId ? "yes" : "no"}; recovery entry ${entry.write ? "yes" : "no"}; sweep no-show ${sweep.noShowWritten ? "yes" : "no"}; strip after the sweep "${slot?.state}"`
+        );
+      }
+      console.log(`${persona.name} ${race.distance} ${race.targetDate} (${(raceRun.distance / 1000).toFixed(1)} km run)\n  ` + lines.join("\n  "));
+    }
+  }, 900_000);
+});

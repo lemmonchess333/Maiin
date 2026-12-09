@@ -1,3 +1,4 @@
+import { EASE_OUT_CSS } from "@/lib/motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
@@ -41,7 +42,7 @@ const GROUND_MS = 300;
 /** Leaving anywhere else, the mark lifts a little as it fades. */
 const FADE_MS = 280;
 const LIFT_TO = "translateY(-5%)";
-const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+const EASE_OUT = EASE_OUT_CSS;
 /** Once the app is ready, how long the landing waits for Home to say its
  *  content has loaded (`data-page-ready`), so the mark sets down on the
  *  page and not on its loading placeholders. Home's own target for that
