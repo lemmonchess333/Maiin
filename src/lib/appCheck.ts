@@ -38,6 +38,14 @@ let appCheckHandle: AppCheck | null = null;
 export function initAppCheck(app: FirebaseApp): boolean {
   if (appCheckHandle) return true;
 
+  // An emulator build attests nothing, as the web rig's builds already do
+  // (they have no reCAPTCHA key). The emulators check no App Check, and
+  // the iOS Simulator cannot attest: App Attest refused every request,
+  // while the account's first read timed out ("Could not reach Cloud
+  // Firestore backend"), on the iPhone Simulator screens
+  // (ios-screens.yml, 29 November 2026).
+  if (import.meta.env.VITE_USE_EMULATORS === "true") return false;
+
   // Native path — App Attest (iOS) / Play Integrity (Android).
   // Routed through the injection point so the plugin wrapper can
   // wire its CustomProvider once at app boot. When no factory is
