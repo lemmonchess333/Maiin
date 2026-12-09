@@ -19,6 +19,11 @@ import {
 } from "@/lib/goalWeightPlan";
 import { HEIGHT_CM, WEIGHT_KG, formatHeight } from "@/lib/bodyMetrics";
 import { logger } from "@/lib/logger";
+import {
+  readSessionJson,
+  removeSessionKey,
+  writeSessionJson,
+} from "@/lib/sessionStore";
 import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
@@ -377,8 +382,28 @@ export default function Onboarding() {
       agreementAskedAgain: true,
     };
   });
+  /* Keep Save your plan open (with its mode and typed email) across a
+     trip to Terms or Privacy Policy — same read-once pattern Login uses. */
+  const [returningSaveForm] = useState(() => {
+    if (user) return null;
+    const saved = readSessionJson<{ mode?: unknown; email?: unknown }>(
+      "tropos.setupSave.form"
+    );
+    removeSessionKey("tropos.setupSave.form");
+    if (!saved) return null;
+    const mode: "signUp" | "signIn" =
+      saved.mode === "signIn" ? "signIn" : "signUp";
+    return {
+      mode,
+      email: typeof saved.email === "string" ? saved.email : "",
+    };
+  });
   /* Signed out, the review's button opens Save your plan in its place. */
-  const [saveView, setSaveView] = useState(false);
+  const [saveView, setSaveView] = useState(() => returningSaveForm !== null);
+  const [saveMode, setSaveMode] = useState<"signUp" | "signIn">(
+    () => returningSaveForm?.mode ?? "signUp"
+  );
+  const [saveEmail] = useState(() => returningSaveForm?.email ?? "");
   /* Save your plan's form message, drawn in place of its lead line. */
   const [saveMessage, setSaveMessage] = useState<AccountFormMessage | null>(
     null
@@ -1797,7 +1822,7 @@ export default function Onboarding() {
     askRunningNow && runningStart ? (
       <div className="space-y-2">
         <p className="text-sm">Your running now</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
           {(
             [
               {
@@ -1968,7 +1993,11 @@ export default function Onboarding() {
                       : "text-muted-foreground"
                   )}
                   onDark={!!revealCover}
-                  lead={SAVE_PLAN_COPY.lead}
+                  lead={
+                    saveMode === "signIn"
+                      ? SAVE_PLAN_COPY.signInLead
+                      : SAVE_PLAN_COPY.lead
+                  }
                   message={saveMessage}
                 />
               ) : (
@@ -1998,6 +2027,12 @@ export default function Onboarding() {
           <div key="save-your-plan" className={stepEnters}>
             <Suspense fallback={null}>
               <SaveYourPlan
+                initialMode={saveMode}
+                initialEmail={saveEmail}
+                onModeChange={setSaveMode}
+                onLegalLink={(state) =>
+                  writeSessionJson("tropos.setupSave.form", state)
+                }
                 onStart={() =>
                   startSetupSave({
                     emailOptIn: askEmail && emailOptIn,
@@ -2369,19 +2404,18 @@ export default function Onboarding() {
                       {hasLifting &&
                         legTrimCut > 0 &&
                         racePreview.status !== "empty" && (
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-sm text-foreground">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1 basis-40">
+                              <p className="text-sm text-foreground break-words">
                                 Lighten leg sessions while your runs build
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground break-words">
                                 {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
                               </p>
                             </div>
                             <Toggle
                               checked={raceLegTrim ?? true}
                               label="Lighten leg sessions while your runs build"
-                              className="ml-3"
                               onChange={() =>
                                 setRaceLegTrim(!(raceLegTrim ?? true))
                               }
@@ -2884,7 +2918,10 @@ export default function Onboarding() {
                 )}
 
               {validBody && <DailyTarget {...dailyTarget} />}
-              <details className="rounded-2xl bg-card surface-flat px-4">
+              <details
+                open={!answersValid || undefined}
+                className="rounded-2xl bg-card surface-flat px-4"
+              >
                 <summary className="min-h-11 py-3 cursor-pointer text-base font-semibold">
                   Your answers
                 </summary>
@@ -2896,6 +2933,7 @@ export default function Onboarding() {
                         ACTIVITIES.find((a) => a.value === trainingActivity)
                           ?.label ?? "",
                       target: SPORT_STEP,
+                      invalid: !activityConfirmed,
                     },
                     {
                       label: "Training focus",
@@ -2903,6 +2941,7 @@ export default function Onboarding() {
                         ? goalLabel(primaryGoal)
                         : "Choose your goal",
                       target: 0,
+                      invalid: !goalConfirmed,
                     },
                     {
                       label: "Lift sessions",
@@ -2910,16 +2949,19 @@ export default function Onboarding() {
                         ? `${daysPerWeek} per week`
                         : "No lifting planned",
                       target: hasLifting ? 1 : SPORT_STEP,
+                      invalid: !usualDaysOnRunStep && !usualDaysHold,
                     },
                     {
                       label: "Running",
                       value: runSummary,
                       target: trainingActivity === "lifting" ? SPORT_STEP : 3,
+                      invalid: !validRun || (usualDaysOnRunStep && !usualDaysHold),
                     },
                     {
                       label: "Setup",
                       value: `${equipmentLabel(equipment)} · ${experienceLabel(experience)}`,
                       target: 2,
+                      invalid: false,
                     },
                     {
                       label: "Limitations",
@@ -2931,11 +2973,13 @@ export default function Onboarding() {
                             .join(", ")
                         : "Choose limitations or None",
                       target: 4,
+                      invalid: injuries.length === 0,
                     },
                     {
                       label: "About you",
                       value: `${weightDisplayUnit === "st" ? formatStonePounds(weightKg) : `${formatWeightInUnit(weightKg, weightUnit)} ${weightUnit === "lbs" ? "lb" : "kg"}`} · ${formatHeight(heightCm, heightUnit)} · ${birthYear !== null ? `born ${birthYear}` : "add your year of birth"}`,
                       target: 5,
+                      invalid: !validBody,
                     },
                   ]
                     /* Running first has no lifting goal, kit or limits to
@@ -2960,7 +3004,14 @@ export default function Onboarding() {
                           <p className="text-sm text-muted-foreground">
                             {row.label}
                           </p>
-                          <p className="text-sm font-semibold">{row.value}</p>
+                          <p
+                            className={cn(
+                              "text-sm font-semibold",
+                              row.invalid && "text-destructive-strong"
+                            )}
+                          >
+                            {row.value}
+                          </p>
                         </div>
                         <Button
                           variant="ghost"
@@ -3083,6 +3134,20 @@ export default function Onboarding() {
       ) : (
         !declinedHere && (
           <footer className="@container shrink-0 border-t border-border pt-4 space-y-2">
+            {step === 5 && buttonDisabled && (() => {
+              const missing: string[] = [];
+              if (!bodyAnswered || !metricsValid) missing.push("weight and height");
+              if (birthYear === null || birthYearIssue !== null)
+                missing.push("year of birth");
+              if (goalWeightMissing || goalWeightInvalid || goalWeightNotBelow)
+                missing.push("goal weight");
+              if (missing.length === 0) return null;
+              return (
+                <p className="text-xs text-muted-foreground">
+                  Enter your {missing.join(", ")} to continue.
+                </p>
+              );
+            })()}
             {step === 7 && !user && (
               <p className="text-sm text-muted-foreground">
                 Next, save your plan to an account.

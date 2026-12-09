@@ -349,38 +349,49 @@ export default function AccountForm({
             />
           </div>
 
-          <div className="relative">
-            <label htmlFor="login-password" className="sr-only">
-              Password
-            </label>
-            <Lock
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              id="login-password"
-              type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              className="ds-input pl-10 pr-12 py-3"
-            />
-            {/* size="md" is the iOS HIG 44pt floor — the password
-                toggle is a standalone control inside the input, so
-                the IconButton docs' "sm acceptable only when the
-                parent row provides extra tap area" caveat doesn't
-                apply here. The input already has pr-12, so 44px
-                fits without overlapping typed text. */}
-            <IconButton
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              size="md"
-              className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
-              icon={showPassword ? <EyeOff /> : <Eye />}
-            />
+          <div>
+            <div className="relative">
+              <label htmlFor="login-password" className="sr-only">
+                Password
+              </label>
+              <Lock
+                className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                aria-describedby={isSignUp ? "login-password-hint" : undefined}
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                className="ds-input pl-10 pr-12 py-3"
+              />
+              {/* size="md" is the iOS HIG 44pt floor — the password
+                  toggle is a standalone control inside the input, so
+                  the IconButton docs' "sm acceptable only when the
+                  parent row provides extra tap area" caveat doesn't
+                  apply here. The input already has pr-12, so 44px
+                  fits without overlapping typed text. */}
+              <IconButton
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                size="md"
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                icon={showPassword ? <EyeOff /> : <Eye />}
+              />
+            </div>
+            {isSignUp && (
+              <p
+                id="login-password-hint"
+                className="mt-1.5 text-xs text-muted-foreground"
+              >
+                At least 6 characters.
+              </p>
+            )}
           </div>
 
           {/* Forgot password — sign-in only. Sends a reset link to the

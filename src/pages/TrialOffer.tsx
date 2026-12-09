@@ -45,6 +45,7 @@ import {
   meetsTrialOffer,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -59,6 +60,12 @@ import StepDetails from "@/components/StepDetails";
 /** The analytics source of every paywall event this screen sends: the
  *  offer that follows setup. */
 const SOURCE = "onboarding" as const;
+
+const PRO_RACE_LABELS: Record<string, string> = {
+  half: "Your full half marathon plan beyond week 1",
+  marathon: "Your full marathon plan beyond week 1",
+  ultra: "Your full ultra plan beyond week 1",
+};
 
 export default function TrialOffer() {
   const { user, profile } = useAuth();
@@ -125,9 +132,11 @@ export default function TrialOffer() {
     if (!outcome) return;
     // The web checkout has the window; its return goes Home (Upgrade).
     if (outcome.kind === "redirected") return;
+    // Sheet dismissed or checkout failed: stay on the offer so the person can
+    // switch plan, read the inline error, or retry. "Not now" always goes Home.
+    if (outcome.kind === "cancelled" || outcome.kind === "failed") return;
     if (outcome.kind === "pending")
       toast.success(PENDING_MESSAGE[outcome.pending]);
-    // Bought, closed or failed (useProCheckout's toast says why): Home.
     goHome();
   };
 
@@ -144,6 +153,12 @@ export default function TrialOffer() {
   };
 
   const canBuy = onSale && !!plans && !!selected;
+  const raceGoalBullet = profile?.raceGoal?.distance
+    ? PRO_RACE_LABELS[profile.raceGoal.distance]
+    : undefined;
+  const dayOneBullets = raceGoalBullet
+    ? [...TRIAL_OFFER_COPY.dayOne, raceGoalBullet]
+    : TRIAL_OFFER_COPY.dayOne;
 
   return (
     <div
@@ -179,7 +194,7 @@ export default function TrialOffer() {
                 aria-label="What Pro adds from your first day"
                 className="min-w-0 flex-1 space-y-2 self-center"
               >
-                {TRIAL_OFFER_COPY.dayOne.map((line) => (
+                {dayOneBullets.map((line) => (
                   <li key={line} className="flex items-start gap-2 text-sm">
                     <Check
                       className="size-4 text-primary mt-0.5 shrink-0"
@@ -192,6 +207,7 @@ export default function TrialOffer() {
               </ul>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
         </section>
 
         {!onSale ? (

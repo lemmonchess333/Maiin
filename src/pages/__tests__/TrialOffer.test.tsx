@@ -150,16 +150,9 @@ describe("the trial offer at the end of setup", () => {
     expect(h.startCheckout).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["the trial is started", { kind: "bought" }],
-    ["the store's sheet is closed", { kind: "cancelled" }],
-    [
-      "the purchase fails",
-      { kind: "failed", message: "Couldn’t start checkout. Try again." },
-    ],
-  ])("goes Home when %s, never stranding anyone", async (_, outcome) => {
+  it("goes Home when the trial is started", async () => {
     phone();
-    h.startCheckout.mockResolvedValue(outcome);
+    h.startCheckout.mockResolvedValue({ kind: "bought" });
     show();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
     await atHome();
@@ -169,6 +162,40 @@ describe("the trial offer at the end of setup", () => {
       withTrial: true,
       fromTrialOffer: true,
     });
+  });
+
+  it.each([
+    ["the store's sheet is closed", { kind: "cancelled" }],
+    [
+      "the purchase fails",
+      { kind: "failed", message: "Couldn’t start checkout. Try again." },
+    ],
+  ])(
+    "stays on the offer when %s so the person can switch plans or retry, with Not now enabled",
+    async (_, outcome) => {
+      phone();
+      h.startCheckout.mockResolvedValue(outcome);
+      show();
+      fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+      await vi.waitFor(() => expect(h.startCheckout).toHaveBeenCalled());
+      expect(screen.queryByTestId("home")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: TRIAL_OFFER.notNow })
+      ).toBeEnabled();
+      fireEvent.click(
+        screen.getByRole("button", { name: TRIAL_OFFER.notNow })
+      );
+      await atHome();
+    }
+  );
+
+  it("adds the runner's race plan beyond week 1 when they set up a half, marathon, or ultra", () => {
+    phone();
+    h.profile = { ...h.profile, raceGoal: { distance: "half" } };
+    show();
+    expect(
+      screen.getByText("Your full half marathon plan beyond week 1")
+    ).toBeInTheDocument();
   });
 
   it("a purchase waiting on approval goes Home and says so", async () => {

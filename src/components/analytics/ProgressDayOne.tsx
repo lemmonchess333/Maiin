@@ -5,6 +5,10 @@ import WeekSummary from "@/components/home/WeekSummary";
 import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useFirstWeek, type FirstWeekRead } from "@/hooks/useFirstWeek";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
+import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { drawnSessions } from "@/lib/firstWeekPicture";
 import type { LayoutSession } from "@/lib/layOutWeek";
@@ -155,7 +159,7 @@ export function DayOneWeek({
                               )}
                               style={riseAt(index)}
                             >
-                              <Icon className="size-4 shrink-0" />
+                              <Icon className="size-[16px] shrink-0" />
                             </span>
                           );
                         })
@@ -206,10 +210,30 @@ export function DayOneWeek({
 export function ProgressDayOneView({
   read,
   today,
+  liftUnit = "kg",
+  distanceUnit = "km",
 }: {
   read: FirstWeekRead;
   today: string;
+  liftUnit?: LiftUnit;
+  distanceUnit?: DistanceUnit;
 }) {
+  const week = read.status === "ready" ? read.week : null;
+  const hasLiftPlan = (week?.lifts.planned ?? 0) > 0;
+  const hasRunPlan = (week?.runs.planned ?? 0) > 0 || Boolean(week?.runner);
+  const runnerOnly = Boolean(week && !hasLiftPlan && hasRunPlan);
+  const liftOnly = Boolean(week && hasLiftPlan && !hasRunPlan);
+  const liftU = liftUnitLabel(liftUnit);
+  const distU = distanceUnitLabel(distanceUnit);
+
+  const summaryLine = runnerOnly
+    ? `Finish your first run and this page draws your sessions and ${distU} run.`
+    : liftOnly
+      ? `Finish your first workout and this page draws your sessions and ${liftU} lifted.`
+      : `Finish your first workout and this page draws your sessions, ${liftU} lifted and ${distU} run.`;
+  const ctaTo = runnerOnly ? "/program?tab=run" : "/program";
+  const ctaLabel = runnerOnly ? "Start a run" : "Start a workout";
+
   return (
     <div className="space-y-6 pb-10 pt-2 text-center">
       <DayOneWeek read={read} today={today} />
@@ -222,14 +246,13 @@ export function ProgressDayOneView({
             Your first week starts here
           </p>
           <p className="text-small text-muted-foreground max-w-[260px] mx-auto leading-relaxed text-pretty">
-            Finish your first workout and this page draws your sessions, kg
-            lifted and km run.
+            {summaryLine}
           </p>
         </div>
         {/* The screen's one filled button is neutral, as Home's and
             Train's Start are (§14m rule 12). */}
-        <Link to="/program" className={buttonClasses({ variant: "neutral" })}>
-          Start a workout
+        <Link to={ctaTo} className={buttonClasses({ variant: "neutral" })}>
+          {ctaLabel}
         </Link>
       </div>
     </div>
@@ -242,5 +265,14 @@ export function ProgressDayOneView({
  */
 export default function ProgressDayOne() {
   const { read, today } = useFirstWeek();
-  return <ProgressDayOneView read={read} today={today} />;
+  const liftUnit = useLiftUnit();
+  const distanceUnit = useDistanceUnit();
+  return (
+    <ProgressDayOneView
+      read={read}
+      today={today}
+      liftUnit={liftUnit}
+      distanceUnit={distanceUnit}
+    />
+  );
 }
