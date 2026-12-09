@@ -31,6 +31,10 @@ export interface ServingSource {
   totalProtein?: number;
   totalCarbs?: number;
   totalFat?: number;
+  totalFiber?: number;
+  totalSugar?: number;
+  totalSodium?: number;
+  totalMicros?: Record<string, number>;
   meal?: string;
 }
 
@@ -57,11 +61,19 @@ export interface DuplicatedServing {
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
+  totalFiber?: number;
+  totalSugar?: number;
+  totalSodium?: number;
+  totalMicros?: Record<string, number>;
   meal?: string;
 }
 
 function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function optNum(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 /**
@@ -87,6 +99,15 @@ export function duplicatedServingPayload(
     totalCarbs: macros.totalCarbs ?? num(source.totalCarbs),
     totalFat: macros.totalFat ?? num(source.totalFat),
   };
+  const fiber = optNum(source.totalFiber);
+  if (fiber !== undefined) payload.totalFiber = fiber;
+  const sugar = optNum(source.totalSugar);
+  if (sugar !== undefined) payload.totalSugar = sugar;
+  const sodium = optNum(source.totalSodium);
+  if (sodium !== undefined) payload.totalSodium = sodium;
+  if (source.totalMicros && Object.keys(source.totalMicros).length > 0) {
+    payload.totalMicros = { ...source.totalMicros };
+  }
   const meal = changes.targetMeal ?? source.meal;
   if (meal) payload.meal = meal;
   return payload;

@@ -63,6 +63,7 @@ export default function PrivacySection({
 }: PrivacySectionProps) {
   const [pendingZoneRemoval, setPendingZoneRemoval] =
     useState<PrivacyZone | null>(null);
+  const [addingZone, setAddingZone] = useState(false);
   const { removeBlocked } = useBlockedUsers();
   const [blockedUsersList, setBlockedUsersList] = useState<
     { uid: string; displayName: string | null }[]
@@ -241,30 +242,50 @@ export default function PrivacySection({
           <Button
             variant="primary"
             fullWidth
+            loading={addingZone}
             leftIcon={<Plus className="size-3.5" />}
             onClick={async () => {
+              if (addingZone) return;
               if (!newZoneName.trim()) {
                 toast.error("Enter a zone name");
                 return;
               }
+              setAddingZone(true);
               try {
-                const pos = await new Promise<GeolocationPosition>(
-                  (resolve, reject) =>
-                    navigator.geolocation.getCurrentPosition(resolve, reject, {
-                      enableHighAccuracy: true,
-                      timeout: 10000,
-                    })
-                );
-                await addZone({
-                  name: newZoneName.trim(),
-                  lat: pos.coords.latitude,
-                  lon: pos.coords.longitude,
-                  radiusMeters: newZoneRadius,
-                });
-                setNewZoneName("");
-                toast.success("Privacy zone added");
-              } catch {
-                toast.error("Couldn’t get your location");
+                let pos: GeolocationPosition;
+                try {
+                  if (!navigator.geolocation) {
+                    throw new Error("Geolocation unavailable");
+                  }
+                  pos = await new Promise<GeolocationPosition>(
+                    (resolve, reject) =>
+                      navigator.geolocation.getCurrentPosition(
+                        resolve,
+                        reject,
+                        {
+                          enableHighAccuracy: true,
+                          timeout: 10000,
+                        }
+                      )
+                  );
+                } catch {
+                  toast.error("Couldn’t get your location");
+                  return;
+                }
+                try {
+                  await addZone({
+                    name: newZoneName.trim(),
+                    lat: pos.coords.latitude,
+                    lon: pos.coords.longitude,
+                    radiusMeters: newZoneRadius,
+                  });
+                  setNewZoneName("");
+                  toast.success("Privacy zone added");
+                } catch {
+                  toast.error("Couldn’t save privacy zone. Try again.");
+                }
+              } finally {
+                setAddingZone(false);
               }
             }}
           >
@@ -291,7 +312,7 @@ export default function PrivacySection({
             {!blockedUsersLoaded && (
               <Button
                 variant="outline"
-                size="sm"
+                size="md"
                 className="ml-auto"
                 loading={blockedUsersLoading}
                 onClick={async () => {
@@ -352,8 +373,10 @@ export default function PrivacySection({
                     <span className="text-xs font-medium text-foreground">
                       {bu.displayName ?? "Name unavailable"}
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={async () => {
                         if (!user) return;
                         try {
@@ -379,10 +402,10 @@ export default function PrivacySection({
                           toast.error("Couldn’t unblock. Try again.");
                         }
                       }}
-                      className="px-2.5 py-1 rounded-lg text-xs font-medium bg-muted chip-edge text-foreground hover:bg-destructive/10 hover:text-destructive-strong transition-colors"
+                      className="min-h-[44px] hover:bg-destructive/10 hover:text-destructive-strong"
                     >
                       Unblock
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>

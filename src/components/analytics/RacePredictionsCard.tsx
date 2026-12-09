@@ -1,3 +1,4 @@
+import { Suspense, useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Link } from "react-router-dom";
 import { Timer } from "lucide-react";
@@ -12,6 +13,20 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { paceUnitLabel } from "@/lib/distanceUnits";
 import { THEME } from "@/lib/theme";
 import EmptyState from "@/components/ui/EmptyState";
+import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
+import { lazyRetry } from "@/lib/lazyRetry";
+
+const RaceStrategySheet = lazyRetry(
+  () => import("@/components/run/RaceStrategySheet")
+);
+
+const ROAD_KEYS: ReadonlySet<string> = new Set([
+  "5k",
+  "10k",
+  "half",
+  "marathon",
+]);
 
 /**
  * Race predictions — "Your predicted 5K / 10K / Half / Marathon" from the
@@ -64,6 +79,7 @@ export default function RacePredictionsCard({
 } = {}) {
   const { profile } = useAuth();
   const unit = useDistanceUnit();
+  const [strategyOpen, setStrategyOpen] = useState(false);
   const fitness = profile?.runFitness ?? null;
   const times = predictedRaceTimesFromFitness(fitness);
   const durability = marathonDurabilityRange(fitness, recentWeeklyKm);
@@ -89,14 +105,30 @@ export default function RacePredictionsCard({
 
   const benchmark = fitness?.benchmark ?? null;
   const sourceLabel = fitness?.source ? SOURCE_LABEL[fitness.source] : null;
+  const goalDist = profile?.raceGoal?.distance;
+  const strategyDistance: RaceDistanceKey =
+    goalDist && ROAD_KEYS.has(goalDist) ? (goalDist as RaceDistanceKey) : "half";
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
-      <div className="flex items-center gap-2 mb-3">
-        <Timer className="size-4 text-running" aria-hidden="true" />
-        <h3 className="text-base font-bold text-foreground">
-          Race predictions
-        </h3>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Timer className="size-4 shrink-0 text-running" aria-hidden="true" />
+          <h3 className="text-base font-bold text-foreground">
+            Race predictions
+          </h3>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            haptic("light");
+            setStrategyOpen(true);
+          }}
+          className="min-h-[44px] -my-2 -mr-2 text-running-strong shrink-0"
+        >
+          Splits &amp; fueling
+        </Button>
       </div>
 
       {/* Two across while 13em of card allows, one per row below that:
@@ -153,6 +185,17 @@ export default function RacePredictionsCard({
       </p>
       {/* Range carve-out (Hist5c): predictions are a today-snapshot. */}
       <p className="text-xs text-muted-foreground mt-1">As of today.</p>
+
+      {strategyOpen && (
+        <Suspense fallback={null}>
+          <RaceStrategySheet
+            open
+            onClose={() => setStrategyOpen(false)}
+            initialDistance={strategyDistance}
+            initialTargetTimeS={times[strategyDistance]}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

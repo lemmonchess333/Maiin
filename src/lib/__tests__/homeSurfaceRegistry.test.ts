@@ -91,6 +91,7 @@ describe("Home's tier-4 surface registry", () => {
         "lift-return",
         "race-check",
         "run-return",
+        "steps-priming",
         "trial-expired",
       ].sort()
     );
@@ -107,6 +108,7 @@ describe("Home's tier-4 surface registry", () => {
     const byId = Object.fromEntries(regs.map((r) => [r.id, r.priority]));
     expect(byId["trial-expired"]).toBeGreaterThan(byId["fell-behind"]);
     expect(byId["fell-behind"]).toBeGreaterThan(byId["lift-return"]);
+    expect(byId["goal-reached"]).toBeGreaterThan(byId["steps-priming"]);
   });
 
   it("never lets one absence produce two welcome-backs in a visit", () => {

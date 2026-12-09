@@ -297,11 +297,11 @@ function LiftPRList({
                   <Button
                     key={option}
                     type="button"
-                    size="sm"
+                    size="md"
                     variant="secondary"
                     aria-pressed={selected}
                     className={cn(
-                      "px-3 text-xs",
+                      "min-h-11 px-3 text-xs",
                       selected &&
                         "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                     )}

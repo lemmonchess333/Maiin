@@ -440,3 +440,28 @@ describe("FoodComposerCard keyboard focus", () => {
     expect(props.setSuggestionsActive).not.toHaveBeenCalledWith(false);
   });
 });
+
+describe("FoodComposerCard — voice dictation", () => {
+  it("places the mic before the camera when supported and keeps the camera last", () => {
+    const onToggle = vi.fn();
+    renderComposer({
+      voice: { supported: true, listening: false, onToggle },
+    });
+    const labels = screen
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual(["Enter manually", "Dictate a meal", "Scan a meal"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dictate a meal" }));
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
+
+  it("shows listening status and stop control while recording", () => {
+    renderComposer({
+      voice: { supported: true, listening: true, onToggle: vi.fn() },
+    });
+    const stopBtn = screen.getByRole("button", { name: "Stop voice input" });
+    expect(stopBtn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent(/Listening/i);
+  });
+});

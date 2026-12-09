@@ -414,6 +414,15 @@ describe("Training history", () => {
     );
   });
 
+  it("offers Search all time when a narrowed search has no matches and widens the date range", async () => {
+    const router = open("?from=2026-10-20&to=2026-10-29&sport=lifts&q=missing");
+    await screen.findByText("No matching sessions");
+    fireEvent.click(screen.getByRole("button", { name: "Search all time" }));
+    expect(router.state.location.search).toContain("from=2021-10-30");
+    expect(router.state.location.search).toContain("to=2026-10-29");
+    expect(router.state.location.search).toContain("q=missing");
+  });
+
   it("cancels date changes and prevents a reversed range from being applied", async () => {
     const router = open("?from=2026-10-20&to=2026-10-29");
     await screen.findByText("2 sessions");

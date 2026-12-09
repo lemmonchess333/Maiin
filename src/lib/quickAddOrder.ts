@@ -38,6 +38,10 @@ export interface QuickAddBundleItem {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Record<string, number>;
 }
 
 export interface QuickAddItem {
@@ -50,6 +54,10 @@ export interface QuickAddItem {
   pro: number;
   carb: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Record<string, number>;
   portionSize: string;
   /** Set when the chip originates from the user's favourites pool
    *  (useFoodFavourites). Long-press → remove fires only on chips
@@ -101,6 +109,12 @@ export function buildQuickAddMealPayload(item: QuickAddItem): {
         protein: item.pro,
         carbs: item.carb,
         fat: item.fat,
+        ...(item.fiber !== undefined ? { fiber: item.fiber } : {}),
+        ...(item.sugar !== undefined ? { sugar: item.sugar } : {}),
+        ...(item.sodium !== undefined ? { sodium: item.sodium } : {}),
+        ...(item.micros && Object.keys(item.micros).length > 0
+          ? { micros: item.micros }
+          : {}),
       },
     ],
   };

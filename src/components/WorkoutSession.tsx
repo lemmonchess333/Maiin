@@ -52,8 +52,15 @@ import {
   Plus,
   MoreHorizontal,
   ChevronDown,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
+import { useCustomExercises } from "@/lib/customExercises";
+import {
+  readAllPinnedCues,
+  writePinnedCue,
+} from "@/lib/exercisePinnedNotes";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
 import { addedLiftWeightFromSets } from "@/features/program/carriedLoads";
 import { accountStartMs, startDayKey } from "@/lib/startDay";
@@ -456,6 +463,8 @@ interface Props {
   initialDayName?: string;
   /** Optional host-specific post-save slot (e.g. routine template sync). */
   completionExtras?: ReactNode;
+  /** Active gym profile equipment override (when overriding profile?.equipment for this session). */
+  equipmentOverride?: string;
 }
 
 export default function WorkoutSession({
@@ -483,8 +492,10 @@ export default function WorkoutSession({
   initialExercises,
   initialDayName,
   completionExtras,
+  equipmentOverride,
 }: Props) {
   const { user, profile } = useAuth();
+  useCustomExercises(user?.uid);
   // Loads are stored in kg; the lifter reads and types them in this unit.
   const liftUnit = useLiftUnit();
   const [initialDay] = useState(incomingDay);
@@ -549,7 +560,7 @@ export default function WorkoutSession({
         seedDay,
         initialCompletionId,
         progressionBaseline,
-        profile?.equipment
+        equipmentOverride ?? profile?.equipment
       );
       return initialDayName ? { ...base, dayName: initialDayName } : base;
     }
@@ -1334,12 +1345,20 @@ export default function WorkoutSession({
   const isBarbell = currentExercise
     ? getExerciseById(currentExercise.exerciseId)?.equipment === "Barbell"
     : false;
-  // Barbell plate breakdown for the prescribed weight, a read-only hint.
+  // Barbell plate breakdown: tracks the active working/top/drop/failure set's
+  // live weight so stepped or adjusted sets show accurate plates immediately,
+  // falling back to the target weight while warming up.
+  const activePlateSet = setLogs[safeExIndex]?.[currentSetIndex];
+  const plateWeightKg =
+    activePlateSet &&
+    activePlateSet.type !== "warmup" &&
+    activePlateSet.weight > 0
+      ? activePlateSet.weight
+      : (currentExercise?.weight ?? 0);
   const plateLoad = useMemo(() => {
-    if (!currentExercise || currentExercise.weight <= 0 || !isBarbell)
-      return null;
-    return platesInKit(currentExercise.weight, liftUnit, { smallPlates });
-  }, [currentExercise, isBarbell, liftUnit, smallPlates]);
+    if (!currentExercise || plateWeightKg <= 0 || !isBarbell) return null;
+    return platesInKit(plateWeightKg, liftUnit, { smallPlates });
+  }, [currentExercise, plateWeightKg, isBarbell, liftUnit, smallPlates]);
 
   const currentSets = setLogs[currentExIndex] ?? [];
   // Warm-ups are optional, so the session's progress counts the sets that
@@ -1452,6 +1471,23 @@ export default function WorkoutSession({
     (exerciseId: string, seconds: number | null) => {
       const next = writeExerciseRestOverride(user?.uid, exerciseId, seconds);
       setRestOverridesByUid((prev) => ({ ...prev, [restOverrideUid]: next }));
+    },
+    [user?.uid, restOverrideUid]
+  );
+
+  // Permanent per-exercise setup cues (seat height, pin number, grip width),
+  // separated from one-off session notes so machine settings stay pinned.
+  const [pinnedCuesByUid, setPinnedCuesByUid] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const pinnedCues = useMemo(
+    () => pinnedCuesByUid[restOverrideUid] ?? readAllPinnedCues(user?.uid),
+    [pinnedCuesByUid, restOverrideUid, user?.uid]
+  );
+  const savePinnedCue = useCallback(
+    (exerciseId: string, cue: string) => {
+      const next = writePinnedCue(user?.uid, exerciseId, cue);
+      setPinnedCuesByUid((prev) => ({ ...prev, [restOverrideUid]: next }));
     },
     [user?.uid, restOverrideUid]
   );
@@ -2059,6 +2095,12 @@ export default function WorkoutSession({
     setPrResults(next.results);
     setFiredPRs(next.fired);
     setVolumeBest(next.volumeBest);
+    const rebuiltVolumeFired = new Set<string>();
+    for (const [name, entry] of Object.entries(next.volumeBest)) {
+      const baseVol = volumeBaseline.current[name]?.volume ?? 0;
+      if (entry.volume > baseVol) rebuiltVolumeFired.add(name);
+    }
+    firedVolumePRs.current = rebuiltVolumeFired;
   };
 
   /** The finish screen's "Started" (Mob2 call 12): the session began
@@ -2202,6 +2244,9 @@ export default function WorkoutSession({
         i === index ? startingSetRows(rows, exercise, last) : current
       )
     );
+    setSkippedRows(({ [index]: _cleared, ...rest }) => rest);
+    const replaced = day.exercises[index];
+    if (replaced) firedVolumePRs.current.delete(replaced.name);
     setLastCompleted(null);
     setCurrentExIndex(index);
     setCurrentSetIndex(0);
@@ -3234,13 +3279,13 @@ export default function WorkoutSession({
                   {currentExercise && (
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="md"
                       aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(focusRestSeconds)}`}
                       onClick={() => {
                         haptic("light");
                         setRestSheetOpen(true);
                       }}
-                      className="-mr-1 gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground"
+                      className="-mr-1 min-h-11 gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground"
                     >
                       <Timer className="size-3.5" aria-hidden="true" />
                       <span className="font-mono tabular-nums">
@@ -3497,8 +3542,9 @@ export default function WorkoutSession({
             )}
 
             {/* Live stopwatch for timed holds (planks, dead hangs, wall
-              sits): loaded only when the exercise is timed. */}
-            {focusTimed && focusSet && (
+              sits): loaded only when the exercise is timed and the focused
+              set is still open so completed sets cannot be silently mutated. */}
+            {focusTimed && focusOpen && focusSet && (
               <Suspense fallback={null}>
                 <IsometricHoldTimer
                   key={`${safeExIndex}-${currentSetIndex}`}
@@ -3576,8 +3622,8 @@ export default function WorkoutSession({
                 </div>
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="-mr-2 -mt-2 text-muted-foreground"
+                  size="md"
+                  className="-mr-2 -mt-2 min-h-11 text-xs text-muted-foreground"
                   onClick={() => setShowRPE(!showRPE)}
                 >
                   {showRPE ? "Hide RPE" : "Show RPE"}
@@ -3585,21 +3631,69 @@ export default function WorkoutSession({
               </div>
             )}
 
-            <input
-              ref={notesInputRef}
-              type="text"
-              placeholder="Add a note for next time"
-              aria-label="Exercise notes"
-              value={exerciseNotes[currentExIndex] || ""}
-              onChange={(e) => {
-                hasEnteredValues.current = true;
-                setExerciseNotes((prev) => ({
-                  ...prev,
-                  [currentExIndex]: e.target.value,
-                }));
-              }}
-              className="ds-input min-h-11 w-full text-sm"
-            />
+            {currentExercise && pinnedCues[currentExercise.exerciseId] && (
+              <div className="flex items-center gap-2 rounded-xl bg-muted/60 pl-3 pr-1 py-1 text-xs text-foreground">
+                <Pin
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 flex-1 break-words py-2">
+                  {pinnedCues[currentExercise.exerciseId]}
+                </p>
+                <IconButton
+                  variant="ghost"
+                  aria-label="Unpin setup cue"
+                  icon={<PinOff className="size-3.5" aria-hidden="true" />}
+                  onClick={() => {
+                    haptic("light");
+                    savePinnedCue(currentExercise.exerciseId, "");
+                    toast.success("Setup cue removed", {
+                      id: "pinned-cue-removed",
+                    });
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <input
+                ref={notesInputRef}
+                type="text"
+                placeholder="Add a note for next time"
+                aria-label="Exercise notes"
+                value={exerciseNotes[currentExIndex] || ""}
+                onChange={(e) => {
+                  hasEnteredValues.current = true;
+                  setExerciseNotes((prev) => ({
+                    ...prev,
+                    [currentExIndex]: e.target.value,
+                  }));
+                }}
+                className="ds-input min-h-11 min-w-0 flex-1 text-sm"
+              />
+              {currentExercise && exerciseNotes[currentExIndex]?.trim() && (
+                <IconButton
+                  variant="ghost"
+                  aria-label="Pin note as permanent setup cue"
+                  title="Pin as permanent setup cue"
+                  icon={<Pin className="size-4" aria-hidden="true" />}
+                  onClick={() => {
+                    const text = (exerciseNotes[currentExIndex] || "").trim();
+                    if (!text) return;
+                    haptic("light");
+                    savePinnedCue(currentExercise.exerciseId, text);
+                    setExerciseNotes((prev) => {
+                      const next = { ...prev };
+                      delete next[currentExIndex];
+                      return next;
+                    });
+                    toast.success("Setup cue pinned for future sessions", {
+                      id: "pinned-cue-saved",
+                    });
+                  }}
+                />
+              )}
+            </div>
 
             {/* A set's type, as Hevy and MacroFactor ask it: tap the set's
               badge and pick. Each type says what it does here, because the
@@ -3728,10 +3822,10 @@ export default function WorkoutSession({
               <div data-dock-undo className="mb-3 flex justify-center">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   onClick={handleUndo}
                   leftIcon={<RotateCcw className="size-3.5" />}
-                  className="pointer-events-auto dock-glass"
+                  className="pointer-events-auto min-h-11 dock-glass"
                 >
                   Undo last set
                 </Button>

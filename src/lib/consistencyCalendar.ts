@@ -263,3 +263,46 @@ export function buildConsistencyCalendar({
     defaultSelectedKey: lastActiveKey ?? todayKey,
   };
 }
+
+/** A month's name placed in the calendar's row of week columns. */
+export interface ConsistencyMonthLabelColumns extends ConsistencyMonthLabel {
+  /** First column of the name's box, 0-based. */
+  start: number;
+  /** Column after the box's last (exclusive). */
+  end: number;
+  /** The box was widened back into the month before, so the name sits at
+   *  its end, over this month's own weeks. */
+  alignEnd: boolean;
+}
+
+/** The fewest week columns the last month's name is given. */
+export const LAST_MONTH_LABEL_MIN_WEEKS = 2;
+
+/**
+ * Where each month's name sits: from its own week to the next name's, so
+ * a name has its whole month to fit in rather than two columns. The last
+ * month, which starts in the window's final week or two, is given
+ * LAST_MONTH_LABEL_MIN_WEEKS by taking them from the month before it, and
+ * set at the end. Without that it had one column, 19 px on a 320 px phone,
+ * and "Dec" ran past it even at ordinary text.
+ */
+export function monthLabelColumns(
+  labels: readonly ConsistencyMonthLabel[],
+  weeks: number = CONSISTENCY_WEEKS
+): ConsistencyMonthLabelColumns[] {
+  const starts = labels.map((m) => m.weekIndex);
+  const last = labels.length - 1;
+  if (last >= 0) {
+    const floor = last > 0 ? starts[last - 1] + 1 : 0;
+    starts[last] = Math.max(
+      floor,
+      Math.min(starts[last], weeks - LAST_MONTH_LABEL_MIN_WEEKS)
+    );
+  }
+  return labels.map((m, i) => ({
+    ...m,
+    start: starts[i],
+    end: i < last ? starts[i + 1] : weeks,
+    alignEnd: starts[i] < m.weekIndex,
+  }));
+}

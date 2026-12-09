@@ -21,6 +21,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import type { FoodSuggestion } from "@/lib/nlFoodParser";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 import type { FoodKind, RecipeData } from "@/lib/recipeMath";
+import type { AthleteMicroKey } from "@/lib/microTargets";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { OFF_CREDIT } from "@/lib/offNutrition";
 
@@ -96,6 +97,10 @@ export interface PantrySuggestion {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Partial<Record<AthleteMicroKey, number>>;
   servingSize: string;
   useCount: number;
   source: "manual" | "photo" | "barcode" | "search" | "nl";
@@ -110,6 +115,10 @@ export interface OFFResult {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: import("@/hooks/useMeals").MealMicros;
   servingSize: string;
   /** F2: signal from the OFF mapper that a real serving size was
    *  available ('high') vs the fall-back per-100g default ('low').
@@ -327,7 +336,7 @@ function FoodSuggestionsDropdown({
               the same rows framed as EXAMPLES, not as their own history. */}
           <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
             {!quickAdd.asExamples && (
-              <Star aria-hidden="true" className="size-3 text-achievement" />
+              <Star aria-hidden="true" className="size-3 text-muted-foreground" />
             )}
             <SectionLabel as="span" tier="section">
               {quickAdd.asExamples ? "Examples" : "Log again"}

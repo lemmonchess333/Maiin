@@ -186,7 +186,7 @@ export default function IsometricHoldTimer({
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
           leftIcon={
             running ? (
               <Pause className="size-4" aria-hidden="true" />
@@ -202,7 +202,7 @@ export default function IsometricHoldTimer({
           <>
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               leftIcon={<Check className="size-4" aria-hidden="true" />}
               onClick={apply}
             >

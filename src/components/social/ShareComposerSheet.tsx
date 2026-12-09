@@ -118,7 +118,13 @@ export default function ShareComposerSheet() {
     };
   }, [isOnline, uid]);
 
-  if (!state.preview || !state.type) {
+  useEffect(() => {
+    if (state.open && state.uid && state.uid !== uid) {
+      resolveCompose(null);
+    }
+  }, [state.open, state.uid, uid]);
+
+  if (!state.preview || !state.type || (state.uid && state.uid !== uid)) {
     return null;
   }
 
@@ -139,6 +145,10 @@ export default function ShareComposerSheet() {
     // The buttons are disabled while gated; this keeps a stale click or a
     // keyboard activation from resolving a post the rules will refuse.
     if (held || unchecked) return;
+    if (state.uid && state.uid !== uid) {
+      resolveCompose(null);
+      return;
+    }
     if (captionIsProfane) {
       haptic("error");
       return;
