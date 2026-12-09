@@ -207,7 +207,7 @@ describe("useTodayReadiness — bidirectional leg interference and feel sync", (
           restSeconds: 120,
         },
       ],
-    };
+    } as Parameters<typeof useTodayReadiness>[0];
     const { result } = renderHook(() =>
       useTodayReadiness(upperDay, null, {
         todayHardRun: true,

@@ -4201,6 +4201,10 @@ exports.hourlyChallengeAnnouncements = functions
             )
           )
             return;
+          const wantAnnouncement = challengeAnnouncements.isSweepWindow(now);
+          const wantReminder =
+            challengeAnnouncements.isReminderSweepWindow(now);
+          if (!wantAnnouncement && !wantReminder) return;
           if (
             await accountDeletionLocks.shouldSystemWriteProceed(
               db,
@@ -4208,9 +4212,9 @@ exports.hourlyChallengeAnnouncements = functions
               "hourlyChallengeAnnouncements"
             )
           ) {
-            if (challengeAnnouncements.isSweepWindow(now))
+            if (wantAnnouncement)
               await maybeSendChallengeAnnouncement(uid, now, profile);
-            if (challengeAnnouncements.isReminderSweepWindow(now))
+            if (wantReminder)
               await maybeSendChallengeReminder(uid, now, profile);
           }
         },

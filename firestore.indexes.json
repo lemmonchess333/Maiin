@@ -675,6 +675,12 @@
       "indexes": []
     },
     {
+      "collectionGroup": "fcmTokenClaims",
+      "fieldPath": "revocationExpiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "segmentEfforts",
       "fieldPath": "segmentId",
       "indexes": [
