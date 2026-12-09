@@ -16,10 +16,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { toast } from "@/lib/toast";
 import GpxImportButton from "./GpxImportButton";
 import RoutePreviewSheet from "./RoutePreviewSheet";
+import RevealBoundary from "@/components/RevealBoundary";
 
 // Lazy: the planner owns its own MapLibre instance — keep the maplibre chunk
 // out of the run-setup path until the user actually opens the builder.
-const RoutePlannerSheet = lazyRetry(() => import("./RoutePlannerSheet"));
+const RoutePlannerSheet = lazyRetry(() => import("./RoutePlannerSheet"), {
+  reloadOnChunkError: false,
+});
 
 interface RouteSetupSectionProps {
   targetRoute: GPSPoint[] | null;
@@ -256,16 +259,23 @@ export default function RouteSetupSection({
       )}
 
       {plannerOpen && (
-        <Suspense fallback={null}>
-          <RoutePlannerSheet
-            open
-            onClose={() => setPlannerOpen(false)}
-            initialCenter={currentPosition}
-            darkMode={darkTheme}
-            onSave={(n, points) => save({ name: n, points, source: "planned" })}
-            onFollow={(points) => onLoadRoute(points, "planned")}
-          />
-        </Suspense>
+        <RevealBoundary
+          onError={() => {
+            setPlannerOpen(false);
+            toast.error("Needs a connection to load the route planner.");
+          }}
+        >
+          <Suspense fallback={null}>
+            <RoutePlannerSheet
+              open
+              onClose={() => setPlannerOpen(false)}
+              initialCenter={currentPosition}
+              darkMode={darkTheme}
+              onSave={(n, points) => save({ name: n, points, source: "planned" })}
+              onFollow={(points) => onLoadRoute(points, "planned")}
+            />
+          </Suspense>
+        </RevealBoundary>
       )}
     </div>
   );

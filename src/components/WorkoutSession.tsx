@@ -239,23 +239,29 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
 import { liftArtFor } from "@/lib/liveActivityArt";
+import RevealBoundary from "@/components/RevealBoundary";
+const NO_RELOAD = { reloadOnChunkError: false } as const;
 // An exercise's menu (swap, skip, superset), loaded when it is first
 // opened: the workout screen's chunk has no room to spare.
 const ExerciseMenuSheet = lazyRetry(
-  () => import("@/components/workout/ExerciseMenuSheet")
+  () => import("@/components/workout/ExerciseMenuSheet"),
+  NO_RELOAD
 );
 const PlateCalculatorSheet = lazyRetry(
-  () => import("@/components/workout/PlateCalculatorSheet")
+  () => import("@/components/workout/PlateCalculatorSheet"),
+  NO_RELOAD
 );
 // The screen of a session with no exercises yet, which most never show.
 const EmptySessionScreen = lazyRetry(
-  () => import("@/components/workout/EmptySessionScreen")
+  () => import("@/components/workout/EmptySessionScreen"),
+  NO_RELOAD
 );
 // The exercise list for "Swap for today" and "Add exercise", loaded when
 // it is opened.
 
 const ExercisePicker = lazyRetry(
-  () => import("@/components/program/ExercisePicker")
+  () => import("@/components/program/ExercisePicker"),
+  NO_RELOAD
 );
 // The finish screen, and Finish's question about today's swaps, load
 // beside the workout screen rather than in it. Both are fetched as soon as
@@ -266,13 +272,15 @@ const loadCompleteScreen = () =>
 const loadKeepSwapSheet = () => import("@/components/workout/KeepSwapSheet");
 void loadCompleteScreen().catch(() => {});
 void loadKeepSwapSheet().catch(() => {});
-const SessionCompleteScreen = lazyRetry(loadCompleteScreen);
-const KeepSwapSheet = lazyRetry(loadKeepSwapSheet);
+const SessionCompleteScreen = lazyRetry(loadCompleteScreen, NO_RELOAD);
+const KeepSwapSheet = lazyRetry(loadKeepSwapSheet, NO_RELOAD);
 const IsometricHoldTimer = lazyRetry(
-  () => import("@/components/workout/IsometricHoldTimer")
+  () => import("@/components/workout/IsometricHoldTimer"),
+  NO_RELOAD
 );
 const ExerciseRestSheet = lazyRetry(
-  () => import("@/components/workout/ExerciseRestSheet")
+  () => import("@/components/workout/ExerciseRestSheet"),
+  NO_RELOAD
 );
 
 interface WorkoutDay {
@@ -2648,15 +2656,22 @@ export default function WorkoutSession({
 
   /* The picker for "Add exercise", in add mode: as many as are ticked. */
   const addPicker = adding && (
-    <Suspense fallback={null}>
-      <ExercisePicker
-        open
-        headerTitle="Add exercise"
-        onSelect={(picked) => addExercises([picked])}
-        onMultiSelect={addExercises}
-        onClose={() => setAdding(false)}
-      />
-    </Suspense>
+    <RevealBoundary
+      onError={() => {
+        setAdding(false);
+        toast.error("Needs a connection to load the exercise list.");
+      }}
+    >
+      <Suspense fallback={null}>
+        <ExercisePicker
+          open
+          headerTitle="Add exercise"
+          onSelect={(picked) => addExercises([picked])}
+          onMultiSelect={addExercises}
+          onClose={() => setAdding(false)}
+        />
+      </Suspense>
+    </RevealBoundary>
   );
   const openAddPicker = () => {
     haptic("light");
@@ -3547,20 +3562,22 @@ export default function WorkoutSession({
               sits): loaded only when the exercise is timed and the focused
               set is still open so completed sets cannot be silently mutated. */}
             {focusTimed && focusOpen && focusSet && (
-              <Suspense fallback={null}>
-                <IsometricHoldTimer
-                  key={`${safeExIndex}-${currentSetIndex}`}
-                  targetSeconds={focusSet.reps || currentExercise.reps}
-                  onApplySeconds={(seconds) =>
-                    updateSetLog(
-                      currentExIndex,
-                      currentSetIndex,
-                      "reps",
-                      seconds
-                    )
-                  }
-                />
-              </Suspense>
+              <RevealBoundary onError={() => {}}>
+                <Suspense fallback={null}>
+                  <IsometricHoldTimer
+                    key={`${safeExIndex}-${currentSetIndex}`}
+                    targetSeconds={focusSet.reps || currentExercise.reps}
+                    onApplySeconds={(seconds) =>
+                      updateSetLog(
+                        currentExIndex,
+                        currentSetIndex,
+                        "reps",
+                        seconds
+                      )
+                    }
+                  />
+                </Suspense>
+              </RevealBoundary>
             )}
 
             {/* Below the set: the last note on this exercise (usually a
@@ -4011,121 +4028,149 @@ export default function WorkoutSession({
         />
 
         {menuFor !== null && day.exercises[menuFor] && (
-          <Suspense fallback={null}>
-            <ExerciseMenuSheet
-              open
-              onClose={() => setMenuFor(null)}
-              exerciseName={day.exercises[menuFor].name}
-              onHelp={() => setSetHelpRequest((request) => request + 1)}
-              nothingDone={
-                !(setLogs[menuFor] ?? []).some((set) => set.completed)
-              }
-              swappedFor={
-                swapAt(menuFor) ? plannedAt(menuFor)?.name : undefined
-              }
-              skipped={skippedRows[menuFor] !== undefined}
-              // An exercise added today stands in for nothing: there is no
-              // planned lift to swap it for.
-              onSwap={
-                plannedAt(menuFor) ? () => setSwapFor(menuFor) : undefined
-              }
-              onSwapBack={() => {
-                const planned = plannedAt(menuFor);
-                if (planned) swapForToday(menuFor, planned.exerciseId);
-              }}
-              onSkip={() => skipExercise(menuFor)}
-              session={{
-                exercises: day.exercises,
-                supersets: prescription.supersets,
-                index: menuFor,
-              }}
-              onSuperset={(withNext) => regroup(menuFor, withNext)}
-              onUnskip={() => unskipExercise(menuFor)}
-              onRemove={
-                isAddedToday(menuFor, initialDay.exercises.length)
-                  ? () => {
-                      // Its done sets go with it, so that is asked first,
-                      // once the menu has gone.
-                      const sets = doneSetsOf(menuFor);
-                      if (sets === 0) removeExercise(menuFor);
-                      else
-                        setRemoving({
-                          index: menuFor,
-                          name: day.exercises[menuFor].name,
-                          sets,
-                          open: true,
-                        });
-                    }
-                  : undefined
-              }
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setMenuFor(null);
+              toast.error("Needs a connection to load this tool.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <ExerciseMenuSheet
+                open
+                onClose={() => setMenuFor(null)}
+                exerciseName={day.exercises[menuFor].name}
+                onHelp={() => setSetHelpRequest((request) => request + 1)}
+                nothingDone={
+                  !(setLogs[menuFor] ?? []).some((set) => set.completed)
+                }
+                swappedFor={
+                  swapAt(menuFor) ? plannedAt(menuFor)?.name : undefined
+                }
+                skipped={skippedRows[menuFor] !== undefined}
+                // An exercise added today stands in for nothing: there is no
+                // planned lift to swap it for.
+                onSwap={
+                  plannedAt(menuFor) ? () => setSwapFor(menuFor) : undefined
+                }
+                onSwapBack={() => {
+                  const planned = plannedAt(menuFor);
+                  if (planned) swapForToday(menuFor, planned.exerciseId);
+                }}
+                onSkip={() => skipExercise(menuFor)}
+                session={{
+                  exercises: day.exercises,
+                  supersets: prescription.supersets,
+                  index: menuFor,
+                }}
+                onSuperset={(withNext) => regroup(menuFor, withNext)}
+                onUnskip={() => unskipExercise(menuFor)}
+                onRemove={
+                  isAddedToday(menuFor, initialDay.exercises.length)
+                    ? () => {
+                        // Its done sets go with it, so that is asked first,
+                        // once the menu has gone.
+                        const sets = doneSetsOf(menuFor);
+                        if (sets === 0) removeExercise(menuFor);
+                        else
+                          setRemoving({
+                            index: menuFor,
+                            name: day.exercises[menuFor].name,
+                            sets,
+                            open: true,
+                          });
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
 
         {swapFor !== null && day.exercises[swapFor] && (
-          <Suspense fallback={null}>
-            <ExercisePicker
-              open
-              headerTitle={`Swap ${day.exercises[swapFor].name} for today`}
-              pickAction="Swap for today"
-              currentExerciseId={day.exercises[swapFor].exerciseId}
-              onSelect={(picked) => {
-                swapForToday(swapFor, picked.id);
-                setSwapFor(null);
-              }}
-              onClose={() => setSwapFor(null)}
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setSwapFor(null);
+              toast.error("Needs a connection to load the exercise list.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <ExercisePicker
+                open
+                headerTitle={`Swap ${day.exercises[swapFor].name} for today`}
+                pickAction="Swap for today"
+                currentExerciseId={day.exercises[swapFor].exerciseId}
+                onSelect={(picked) => {
+                  swapForToday(swapFor, picked.id);
+                  setSwapFor(null);
+                }}
+                onClose={() => setSwapFor(null)}
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
         {addPicker}
 
         {showPlates && (
-          <Suspense fallback={null}>
-            <PlateCalculatorSheet
-              open
-              onClose={() => setShowPlates(false)}
-              weightKg={
-                currentSets[currentSetIndex]?.weight ||
-                currentSets.find((st) => st.weight > 0)?.weight ||
-                0
-              }
-              smallPlates={smallPlates}
-              warmups={currentSets
-                .filter((set) => set.type === "warmup")
-                .map(({ weight, reps }) => ({ weight, reps }))}
-              onApplyWeight={
-                focusOpen
-                  ? (nextWeightKg) =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        nextWeightKg
-                      )
-                  : undefined
-              }
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setShowPlates(false);
+              toast.error("Needs a connection to load the plate calculator.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <PlateCalculatorSheet
+                open
+                onClose={() => setShowPlates(false)}
+                weightKg={
+                  currentSets[currentSetIndex]?.weight ||
+                  currentSets.find((st) => st.weight > 0)?.weight ||
+                  0
+                }
+                smallPlates={smallPlates}
+                warmups={currentSets
+                  .filter((set) => set.type === "warmup")
+                  .map(({ weight, reps }) => ({ weight, reps }))}
+                onApplyWeight={
+                  focusOpen
+                    ? (nextWeightKg) =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          nextWeightKg
+                        )
+                    : undefined
+                }
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
 
         {restSheetOpen && currentExercise && (
-          <Suspense fallback={null}>
-            <ExerciseRestSheet
-              open
-              exerciseName={currentExercise.name}
-              defaultSeconds={restSecondsFor(currentExercise, {
-                fixedRest,
-                sessionMinutes,
-              })}
-              overrideSeconds={
-                restOverrides[currentExercise.exerciseId] ?? null
-              }
-              onSelect={(seconds) =>
-                updateExerciseRest(currentExercise.exerciseId, seconds)
-              }
-              onClose={() => setRestSheetOpen(false)}
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setRestSheetOpen(false);
+              toast.error("Needs a connection to load rest settings.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <ExerciseRestSheet
+                open
+                exerciseName={currentExercise.name}
+                defaultSeconds={restSecondsFor(currentExercise, {
+                  fixedRest,
+                  sessionMinutes,
+                })}
+                overrideSeconds={
+                  restOverrides[currentExercise.exerciseId] ?? null
+                }
+                onSelect={(seconds) =>
+                  updateExerciseRest(currentExercise.exerciseId, seconds)
+                }
+                onClose={() => setRestSheetOpen(false)}
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
 
         {currentExercise?.name && (
