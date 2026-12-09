@@ -356,7 +356,7 @@ function BestMoment({
           <Trophy className="size-4" aria-hidden="true" />
           New best
         </span>
-        <p className="text-h2 font-extrabold text-foreground">
+        <p className="text-h2 font-extrabold text-foreground text-balance">
           {best.exerciseName}
         </p>
         <p className="text-foreground">

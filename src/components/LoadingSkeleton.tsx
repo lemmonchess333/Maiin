@@ -613,7 +613,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
         <>
           <div data-skeleton-for="performance" className="space-y-2">
             <LineBar
-              text="text-h3 font-bold tracking-tight leading-tight"
+              text="text-h3 font-bold leading-tight"
               className="w-36"
             />
             <PerformanceCardSkeleton />
@@ -624,7 +624,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
               and the range card inside the same section. */}
           <div data-skeleton-for="range" className="space-y-3 pt-4">
             <LineBar
-              text="text-h3 font-bold tracking-tight leading-tight"
+              text="text-h3 font-bold leading-tight"
               className="w-32"
             />
             <TrackBar />

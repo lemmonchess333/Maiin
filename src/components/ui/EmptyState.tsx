@@ -152,7 +152,7 @@ export function EmptyState({
       <div className="space-y-2">
         {/* A word wider than the screen breaks rather than spilling past
             it; the margins above are what keep the words in use whole. */}
-        <p className="text-h3 font-bold text-foreground break-words">
+        <p className="text-h3 font-bold text-foreground break-words text-balance">
           {headline}
         </p>
         {sub && (

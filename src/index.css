@@ -198,19 +198,42 @@
      the system font, a third face. */
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
 
-  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.) */
+  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.).
+     Each step carries a paired line-height so non-heading elements (<p>, <span>)
+     using a scale token never inherit body's paragraph leading. Explicit
+     `leading-*` utilities still override per-element (e.g. `leading-none` on tiles). */
   --text-display: var(--ds-text-display);
+  --text-display--line-height: 1.05;
   --text-hero: var(--ds-text-hero);
+  --text-hero--line-height: 1.08;
   --text-h1: var(--ds-text-h1);
+  --text-h1--line-height: 1.15;
   --text-h2: var(--ds-text-h2);
+  --text-h2--line-height: 1.2;
   --text-h3: var(--ds-text-h3);
+  --text-h3--line-height: 1.25;
   --text-body: var(--ds-text-body);
+  --text-body--line-height: 1.5;
   --text-small: var(--ds-text-small);
+  --text-small--line-height: 1.45;
   --text-micro: var(--ds-text-micro);
+  --text-micro--line-height: 1.35;
   /* 11px dense-UI caption — official scale step + the app's hard minimum
      text size (see tokens.css). Use text-caption instead of text-[11px];
      never use arbitrary values below it. */
   --text-caption: var(--ds-text-caption);
+  --text-caption--line-height: 1.35;
+  /* Additive Dynamic Type for Tailwind's display sizes (2xl–5xl) used on KPI
+     figures: identical pixel sizes at 1x (24 / 30 / 36 / 48px), while at 2x
+     iOS text size they grow by +16px instead of doubling past text-h1 (47px). */
+  --text-2xl: calc(1rem + 8px);
+  --text-2xl--line-height: 1.2;
+  --text-3xl: calc(1rem + 14px);
+  --text-3xl--line-height: 1.15;
+  --text-4xl: var(--ds-text-hero);
+  --text-4xl--line-height: 1.08;
+  --text-5xl: var(--ds-text-display);
+  --text-5xl--line-height: 1.05;
 }
 
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
@@ -591,6 +614,15 @@
   }
 }
 
+/* Hanging punctuation on pull quotes and quoted copy (supported natively in
+   iOS Safari / WKWebView; harmlessly ignored where unsupported). */
+@layer base {
+  blockquote,
+  q {
+    hanging-punctuation: first allow-end last;
+  }
+}
+
 /* App-shell layout variables — single place to tune spacing math so
    pages don't hand-roll `pb-20` / `pt-6` values. Values assume the
    iPhone safe-area envs are set; desktop falls back to 0. */
@@ -714,7 +746,7 @@ body {
   color: hsl(var(--foreground));
   font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ds-text-body);
-  line-height: 1.6;
+  line-height: 1.5;
   font-kerning: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

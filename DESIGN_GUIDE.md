@@ -447,11 +447,23 @@ on any other em dash in a string, template or JSX text under `src/`.
 | `text-small`   | 14px  | Secondary descriptions                                           |
 | `text-micro`   | 12px  | Labels and captions, sentence case (floor)                       |
 
-Sizes are at the designed text size. The iPhone app follows the phone's
-text size (`systemTextSize.ts`, 1× to 2×): body and small text grow in
-proportion, while the four heading steps grow by the same amount as body
-text, as iOS titles do under Dynamic Type (`tokens.css`). At double text
-a page title is 47px, not 62px.
+Sizes are at the designed text size. Each custom scale token in `index.css`
+carries a paired `--text-*--line-height` (`1.05` display through `1.5` body
+and `1.35` micro/caption), so non-heading elements (`<p>`, `<span>`) never
+inherit paragraph leading. The iPhone app follows the phone's text size
+(`systemTextSize.ts`, 1× to 2×): body and small text grow in proportion,
+while the heading steps (`text-h3` through `text-display`) and Tailwind's
+display sizes (`text-2xl` through `text-5xl`) grow additively by the same
+amount as body text, as iOS titles do under Dynamic Type (`tokens.css`,
+`index.css`). At double text a page title is 47px, not 62px, and a `text-2xl`
+KPI figure is 40px, never inverting the page title.
+
+Negative tracking is reserved for display headings (`-0.01em` on `h2`–`h4`,
+`-0.02em` on `h1` and `hero`); small Barlow text (`16px` and under) stays at
+`0`. Long-form reading pages (`TermsOfService`, `PrivacyPolicy`, `Support`)
+set `text-body` (16px) capped at `max-w-prose` (65ch). `blockquote` and `q`
+enable `hanging-punctuation: first allow-end last`. Pinned by
+`src/styles/__tests__/typographyScale.test.ts`.
 
 **Onboarding question role (approved first release, 7 September 2026):**
 The question heading uses the existing `text-h1` token with `font-extrabold`,

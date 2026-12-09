@@ -415,7 +415,7 @@ export default function RunSetupModal({
             so the sticky-CTA gradient overlay can't fade into
             content on short viewports. */}
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight">
+          <h2 className="text-h2 font-extrabold leading-tight tracking-tight">
             Ready to run?
           </h2>
         </div>

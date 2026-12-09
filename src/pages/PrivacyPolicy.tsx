@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
           </p>
         </div>
 
-        <div className="space-y-5 text-sm text-foreground/80 leading-relaxed">
+        <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
           {/* Data controller. UK GDPR Art. 13(1)(a) requires the identity
               and contact details of the controller, and "Tropos" alone
               cannot satisfy it — a trading name is not a legal person, so
@@ -35,7 +35,7 @@ export default function PrivacyPolicy() {
               simply vanish; the test cannot know which is currently true,
               so this comment is the reminder. */}
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               Who we are
             </h2>
             <p>
@@ -50,7 +50,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               1. Information We Collect
             </h2>
             <p>
@@ -205,7 +205,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               2. How We Use Your Data
             </h2>
             <p>We use your data to:</p>
@@ -245,7 +245,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               3. Data Storage & Security
             </h2>
             <p>
@@ -274,7 +274,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               4. Data Sharing
             </h2>
             <p>
@@ -318,7 +318,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               5. Your Rights
             </h2>
             <p>You have the right to:</p>
@@ -341,7 +341,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               6. GDPR Compliance
             </h2>
             <p>
@@ -433,7 +433,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               7. Third-Party Services
             </h2>
             <p>
@@ -566,7 +566,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               8. Health & Fitness Data
             </h2>
             <p>
@@ -629,7 +629,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               9. Children’s Privacy
             </h2>
             <p>
@@ -639,7 +639,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               10. Changes to This Policy
             </h2>
             <p>
@@ -649,7 +649,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-bold text-foreground">
               11. Contact
             </h2>
             <p>
