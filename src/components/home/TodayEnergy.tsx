@@ -221,14 +221,14 @@ export default function TodayEnergy({
         </div>
       )}
       {!hideUnknownTotals && (
-        <div className="mt-3 flex items-center gap-2.5 @max-[12em]:flex-col">
+        <div className="mt-3 flex items-center gap-2.5 @max-[18em]:flex-col">
           {caloriesPending ? (
             <span
               role="status"
               aria-label="Today’s calories still loading"
               className="shrink-0"
             >
-              <Skeleton className="size-26 rounded-full" />
+              <Skeleton className="size-[104px] rounded-full" />
             </span>
           ) : (
             <CalorieRing
@@ -244,7 +244,7 @@ export default function TodayEnergy({
               ringDurationMs={600}
             />
           )}
-          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[12em]:w-full">
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[18em]:w-full @max-[14em]:grid-cols-1">
             {macros.map((m) => (
               <div key={m.key} className="flex min-w-0 px-0.5 py-1">
                 {caloriesPending ? (

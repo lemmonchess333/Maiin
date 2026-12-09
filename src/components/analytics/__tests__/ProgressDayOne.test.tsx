@@ -51,8 +51,9 @@ const bars = (root: ParentNode, sport?: "lift" | "run") => [
 ];
 
 describe("ProgressDayOne", () => {
-  it("keeps the first-week card's words and its one button", () => {
-    draw(ready({}));
+  it("tailors the first-week card's words and button to the plan's sport and reader's units", () => {
+    // Hybrid default (kg / km)
+    draw(ready(HYBRID));
     expect(screen.getByText("Your first week starts here")).toBeTruthy();
     expect(
       screen.getByText(
@@ -63,6 +64,52 @@ describe("ProgressDayOne", () => {
     expect(start.getAttribute("href")).toBe("/program");
     expect(start.className).toBe(buttonClasses({ variant: "neutral" }));
     expect(screen.getAllByRole("link")).toHaveLength(1);
+    cleanup();
+
+    // Imperial units (lbs / mi)
+    render(
+      <MemoryRouter>
+        <ProgressDayOneView
+          read={ready(HYBRID)}
+          today={monday}
+          liftUnit="lbs"
+          distanceUnit="mi"
+        />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByText(
+        "Finish your first workout and this page draws your sessions, lb lifted and mi run."
+      )
+    ).toBeTruthy();
+    cleanup();
+
+    // Running-only plan routes directly to the Run tab with run copy
+    render(
+      <MemoryRouter>
+        <ProgressDayOneView
+          read={ready({
+            trainingActivity: "running",
+            primaryGoal: "running",
+            daysPerWeek: 0,
+            runFrequency: "regular",
+            runMode: "freeform",
+            rollingGoal: "build_10k",
+            weeklyRunDays: 3,
+          })}
+          today={monday}
+          liftUnit="lbs"
+          distanceUnit="mi"
+        />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByText(
+        "Finish your first run and this page draws your sessions and mi run."
+      )
+    ).toBeTruthy();
+    const runStart = screen.getByRole("link", { name: "Start a run" });
+    expect(runStart.getAttribute("href")).toBe("/program?tab=run");
   });
 
   it("draws the person's own week: a bar for every session it plans", () => {

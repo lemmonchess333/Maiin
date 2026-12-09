@@ -480,4 +480,21 @@ describe("HealthSection", () => {
       screen.getByRole("switch", { name: "Save workouts to Apple Health" })
     ).toBeChecked();
   });
+
+  it("reconciles pending Health exports immediately after Allow access grants permission", async () => {
+    platform.native = true;
+    prefs.value.prefs.saveWorkoutsToHealth = true;
+    health.authorization = "notDetermined";
+    health.request.mockImplementation(async () => {
+      health.authorization = "authorized";
+      return true;
+    });
+    render(<HealthSection />);
+    const allowBtn = await screen.findByRole("button", {
+      name: "Allow access",
+    });
+    fireEvent.click(allowBtn);
+    await waitFor(() => expect(health.request).toHaveBeenCalled());
+    await waitFor(() => expect(exports.reconcile).toHaveBeenCalledWith("u1"));
+  });
 });

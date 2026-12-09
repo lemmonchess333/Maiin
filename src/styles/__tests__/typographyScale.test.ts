@@ -85,7 +85,9 @@ describe("typography scale contracts", () => {
     }
   });
 
-  it("scales display-size Tailwind utilities (2xl-5xl) additively for Dynamic Type", () => {
+  it("scales display-size Tailwind utilities (xl-5xl) additively for Dynamic Type", () => {
+    expect(indexCss).toMatch(/--text-xl:\s*calc\(1rem \+ 4px\);/);
+    expect(indexCss).toMatch(/--text-xl--line-height:\s*[0-9.]+;/);
     expect(indexCss).toMatch(/--text-2xl:\s*calc\(1rem \+ 8px\);/);
     expect(indexCss).toMatch(/--text-2xl--line-height:\s*[0-9.]+;/);
     expect(indexCss).toMatch(/--text-3xl:\s*calc\(1rem \+ 14px\);/);

@@ -320,7 +320,7 @@ function SegmentedControl<T extends string | number>({
                  md track. Equal parts end a label in "…" as there. */
               <span
                 className={cn(
-                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-2",
+                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-[4px]",
                   selected && !animateSlide && "bg-segment-selected"
                 )}
               >

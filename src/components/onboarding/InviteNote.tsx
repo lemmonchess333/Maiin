@@ -18,7 +18,7 @@ import { isNativePlatform } from "@/lib/platform";
 import { Button } from "@/components/ui/Button";
 import { lookupInviterName } from "@/lib/invites";
 
-export default function InviteNote() {
+export default function InviteNote({ onStage = false }: { onStage?: boolean }) {
   const code = usePendingInvite();
   const [inviter, setInviter] = useState<{
     code: string;
@@ -57,54 +57,72 @@ export default function InviteNote() {
       });
     }
   };
+  const fg = onStage ? "text-stage-foreground" : "text-foreground";
+  const muted = onStage ? "text-stage-muted" : "text-muted-foreground";
   return (
-    <div className="p-[12px] rounded-xl bg-primary/8 border border-primary/15 text-sm">
+    <div
+      className={
+        onStage
+          ? "p-[12px] rounded-xl bg-stage-raised border border-white/15 text-sm text-stage-foreground"
+          : "p-[12px] rounded-xl bg-primary/8 border border-primary/15 text-sm"
+      }
+    >
       <div className="flex items-start gap-2.5">
         <UserPlus
-          className="size-4 shrink-0 mt-0.5 text-primary"
+          className={
+            onStage
+              ? "size-4 shrink-0 mt-0.5 text-stage-foreground"
+              : "size-4 shrink-0 mt-0.5 text-primary"
+          }
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
-          <p role="status" className="font-semibold text-foreground">
+          <p role="status" className={`font-semibold ${fg}`}>
             {name
               ? `${name} invited you to Tropos`
               : "A friend invited you to Tropos"}
           </p>
-          <p className="text-muted-foreground">
+          <p className={muted}>
             They’ll follow you once you’ve set up your plan.
           </p>
         </div>
       </div>
       {!isNativePlatform() && (
         <div className="mt-3 space-y-2">
-          <p className="text-sm text-foreground">
+          <p className={`text-sm ${fg}`}>
             Installing Tropos on your iPhone? Copy this code first.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-mono tabular-nums font-semibold select-all">
+            <p className={`font-mono tabular-nums font-semibold select-all ${fg}`}>
               {formatInviteCode(code)}
             </p>
             <Button
               variant="outline"
-              className="max-w-full"
+              className={
+                onStage
+                  ? "max-w-full border-white/25 bg-white/10 text-stage-foreground hover:bg-white/15"
+                  : "max-w-full"
+              }
               onClick={() => void copyCode()}
               leftIcon={<Copy className="size-4" aria-hidden="true" />}
             >
               Copy invite code
             </Button>
           </div>
-          <p className="text-muted-foreground">
+          <p className={muted}>
             After installing, paste it into “Invited by a friend?” during setup.
             Already finished setup? Open Social, then Find people to use it
             within your account’s first 14 days.
           </p>
-          <p className="text-muted-foreground">
+          <p className={muted}>
             The code won’t transfer automatically when you install the app. You
             can also return to the original message and tap its invite link
             again after installing.
           </p>
           {copyResult?.code === code && (
-            <p role="status">{copyResult.message}</p>
+            <p role="status" className={fg}>
+              {copyResult.message}
+            </p>
           )}
         </div>
       )}

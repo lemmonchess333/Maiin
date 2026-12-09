@@ -221,9 +221,11 @@
      never use arbitrary values below it. */
   --text-caption: var(--ds-text-caption);
   --text-caption--line-height: 1.35;
-  /* Additive Dynamic Type for Tailwind's display sizes (2xl–5xl) used on KPI
-     figures: identical pixel sizes at 1x (24 / 30 / 36 / 48px), while at 2x
-     iOS text size they grow by +16px instead of doubling past text-h1 (47px). */
+  /* Additive Dynamic Type for Tailwind's large sizes (xl–5xl) used on KPI
+     figures: identical pixel sizes at 1x (20 / 24 / 30 / 36 / 48px), while at
+     2x iOS text size they grow by +16px instead of doubling past text-h3/h1. */
+  --text-xl: calc(1rem + 4px);
+  --text-xl--line-height: 1.25;
   --text-2xl: calc(1rem + 8px);
   --text-2xl--line-height: 1.2;
   --text-3xl: calc(1rem + 14px);

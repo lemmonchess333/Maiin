@@ -111,7 +111,7 @@ export default function RacePredictionsCard({
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
-      <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <Timer className="size-4 shrink-0 text-running" aria-hidden="true" />
           <h3 className="text-base font-bold text-foreground">

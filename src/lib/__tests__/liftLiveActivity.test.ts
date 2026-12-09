@@ -226,6 +226,38 @@ describe("a rest", () => {
       pose: "deadlift-pose-1",
     });
   });
+
+  it("defers layout recreation while backgrounded and updates when the app returns to foreground", async () => {
+    const desc = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    const setVisibility = (state: DocumentVisibilityState) =>
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => state,
+      });
+    try {
+      setVisibility("visible");
+      await showLiftSession(SET_2);
+      expect(plugin.startActivity).toHaveBeenCalledTimes(1);
+
+      // Backgrounded when a rest starts: keep the live card intact rather than
+      // ending it and hitting ActivityKit's background start failure.
+      setVisibility("hidden");
+      await showLiftRest({ endsAt: Date.now() + 60_000 });
+      expect(plugin.endActivity).not.toHaveBeenCalled();
+      expect(plugin.startActivity).toHaveBeenCalledTimes(1);
+
+      // Foregrounded: visibilitychange flushes the deferred layout recreation.
+      setVisibility("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.waitFor(() =>
+        expect(plugin.startActivity).toHaveBeenCalledTimes(2)
+      );
+      expect(started().data.kicker).toBe("REST");
+    } finally {
+      if (desc) Object.defineProperty(document, "visibilityState", desc);
+      else delete (document as { visibilityState?: unknown }).visibilityState;
+    }
+  });
 });
 
 describe("the end", () => {

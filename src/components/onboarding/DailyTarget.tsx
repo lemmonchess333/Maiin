@@ -36,9 +36,9 @@ export default function DailyTarget({
         </span>
       </p>
       <p className="text-sm text-muted-foreground">
-        <span className="font-mono tabular-nums">{protein} g</span> protein ·{" "}
-        <span className="font-mono tabular-nums">{carbs} g</span> carbs ·{" "}
-        <span className="font-mono tabular-nums">{fat} g</span> fat
+        <span className="font-mono tabular-nums">{protein}g</span> protein ·{" "}
+        <span className="font-mono tabular-nums">{carbs}g</span> carbs ·{" "}
+        <span className="font-mono tabular-nums">{fat}g</span> fat
       </p>
       <p className="text-sm text-muted-foreground">{note}</p>
     </section>

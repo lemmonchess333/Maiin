@@ -232,11 +232,11 @@ export default function PerformanceSection({
             {/* The window, and the number at caption rank beside it:
                 free (owner, 18 November), never a second hero. */}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="text-xs font-semibold text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {scoreWindowLabel(currentWeek.weekKey, new Date())}
               </p>
               <p
-                className="text-xs font-semibold text-muted-foreground"
+                className="text-xs font-medium text-muted-foreground"
                 data-lead-score=""
               >
                 Your score{" "}

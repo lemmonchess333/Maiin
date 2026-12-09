@@ -175,7 +175,7 @@ export default function SessionCommandCard({
                 className="absolute right-2 top-2 text-stage-foreground hover:bg-white/15"
               />
             )}
-            <div className="min-w-0 pr-8">
+            <div className={cn("min-w-0", onManage && "pr-[44px]")}>
               <p className="inline-flex items-center gap-1.5 text-sm font-bold text-stage-foreground/90">
                 <span
                   aria-hidden="true"
@@ -198,7 +198,7 @@ export default function SessionCommandCard({
                 <div className="mt-1.5">
                   <MetaLine
                     items={meta}
-                    className="font-medium text-foreground text-stage-foreground/85"
+                    className="font-medium text-stage-foreground/85"
                   />
                 </div>
               )}

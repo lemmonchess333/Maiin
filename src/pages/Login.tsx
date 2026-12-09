@@ -117,7 +117,7 @@ export default function Login() {
               </p>
             </div>
             {/* Soc15: arrived from a friend's invite link. */}
-            <InviteNote />
+            <InviteNote onStage />
             {/* The filled button, as Create account, Sign In and setup's
                 Continue are: one way in, from here to the plan. Under it,
                 one quiet way back in for an account, as Strava's and

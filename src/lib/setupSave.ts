@@ -40,6 +40,7 @@ export interface SetupSave {
 export const SAVE_PLAN_COPY = {
   title: "Save your plan",
   lead: "Create an account to keep your plan on any phone.",
+  signInLead: "Sign in to your account. If you already have a plan, we’ll keep it.",
   haveAccount: "Already have an account?",
   signIn: "Sign in",
   newAccount: "New to Tropos?",

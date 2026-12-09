@@ -1042,4 +1042,8 @@ html.launching [data-brand-mark] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .bottom-nav-label {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
 }

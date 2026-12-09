@@ -63,6 +63,7 @@ import {
   withoutPaceTargets,
 } from "../components/run/runConfigDefaults";
 import RunSetupSkeleton from "../components/run/RunSetupSkeleton";
+import { HUD_DESTRUCTIVE } from "../components/run/runHudTypography";
 import RunResumePrompt from "../components/run/RunResumePrompt";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -2044,17 +2045,19 @@ export default function Run() {
       typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
         ?.name,
     });
+    const isPaused = phase === "paused" || autoPaused;
     const data = {
       distance: distanceLabel(gps.distance, unit),
       pace: paceS !== null ? paceLabel(paceS, unit) : "—",
       elapsed: timer.formatTime(clockSeconds()),
-      label: phase === "paused" ? "Paused" : name,
-      paused: phase === "paused",
+      label: isPaused ? "Paused" : name,
+      paused: isPaused,
     };
     void startRunActivity(data);
     void updateRunActivity(data);
   }, [
     phase,
+    autoPaused,
     timer,
     timer.elapsed,
     clockSeconds,
@@ -2767,10 +2770,10 @@ export default function Run() {
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
         </div>
-        <p className="text-5xl font-figure tabular-nums text-white/40 font-bold">
+        <p className="text-5xl font-figure tabular-nums text-white/75 font-bold">
           {timer.formatTime(timer.elapsed)}
         </p>
-        <p className="text-2xl font-figure tabular-nums text-white/30 mt-3">
+        <p className="text-2xl font-figure tabular-nums text-white/65 mt-3">
           {/* In the reader's unit, as the sheet under it reads: this said
               "km" over a kilometre figure to a runner who reads miles. */}
           {distanceValue(
@@ -2813,7 +2816,7 @@ export default function Run() {
           />
           {/* Still: a hint that pulsed for as long as the screen stayed
               locked, a whole run, was motion with nothing to say. */}
-          <p className="text-white/40 text-xs">Double-tap to unlock</p>
+          <p className="text-white/60 text-xs">Double-tap to unlock</p>
         </div>
       </div>
     );
@@ -3043,9 +3046,10 @@ export default function Run() {
             const { lit: bars, colour: barColor } = gpsSignalBars(quality);
             return (
               <div
-                className="flex-1 flex flex-col items-center justify-center px-8"
+                className="flex-1 min-h-0 overflow-y-auto px-[24px] py-6"
                 style={{ background: THEME.bg }}
               >
+                <div className="min-h-full flex flex-col items-center justify-center">
                 {/* Signal rings */}
                 <div className="relative size-28 flex items-center justify-center mb-8">
                   <div
@@ -3152,7 +3156,10 @@ export default function Run() {
                     </div>
                   )
                 ) : gps.error ? (
-                  <p className="text-xs text-destructive-strong mt-2 text-center max-w-[280px]">
+                  <p
+                    className="text-xs mt-2 text-center max-w-[280px]"
+                    style={{ color: HUD_DESTRUCTIVE }}
+                  >
                     Can’t get a GPS signal right now. Move outside, or track
                     without GPS below.
                   </p>
@@ -3241,6 +3248,7 @@ export default function Run() {
                   >
                     Cancel
                   </Button>
+                </div>
                 </div>
               </div>
             );
@@ -3392,11 +3400,11 @@ export default function Run() {
 
                 {autoPaused && (
                   <div
-                    className="max-w-full whitespace-nowrap rounded-full bg-warning-bg px-3 py-2 text-center"
+                    className="max-w-full rounded-2xl bg-warning-bg px-3 py-2 text-center"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-warning-strong">
+                    <p className="text-xs text-balance text-warning-strong">
                       Auto-paused · start moving to resume
                     </p>
                   </div>
@@ -3404,11 +3412,13 @@ export default function Run() {
 
                 {bgGapBanner && (
                   <div
-                    className="max-w-full whitespace-nowrap rounded-full bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                    className="max-w-full rounded-2xl bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-warning-strong">{bgGapBanner}</p>
+                    <p className="text-xs text-balance text-warning-strong">
+                      {bgGapBanner}
+                    </p>
                   </div>
                 )}
 
@@ -3452,11 +3462,11 @@ export default function Run() {
                   if (gapSeconds < 8) return null;
                   return (
                     <div
-                      className="max-w-full whitespace-nowrap rounded-full bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                      className="max-w-full rounded-2xl bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
                       role="status"
                       aria-live="polite"
                     >
-                      <p className="text-xs text-destructive-strong">
+                      <p className="text-xs text-balance text-destructive-strong">
                         GPS recovering · last fix {Math.round(gapSeconds)}s ago
                       </p>
                     </div>

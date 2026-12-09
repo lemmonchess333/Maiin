@@ -152,51 +152,52 @@ export default function LiftKitQuestion({
               </p>
             </div>
             {takesBarbellAtHome(equipment) && (
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-foreground">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="text-sm text-foreground break-words">
                     A barbell and a rack
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground break-words">
                     Squats, deadlifts and presses with the bar.
                   </p>
                 </div>
                 <Toggle
                   checked={barbellAtHome}
                   label="A barbell and a rack"
-                  className="ml-3"
                   onChange={() => onBarbellAtHomeChange(!barbellAtHome)}
                 />
               </div>
             )}
             {takesPullUpBar(equipment) && (
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-foreground">A pull-up bar</p>
-                  <p className="text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="text-sm text-foreground break-words">
+                    A pull-up bar
+                  </p>
+                  <p className="text-xs text-muted-foreground break-words">
                     A doorway bar works. Pull-ups and chin-ups.
                   </p>
                 </div>
                 <Toggle
                   checked={pullUpBar}
                   label="A pull-up bar"
-                  className="ml-3"
                   onChange={() => onPullUpBarChange(!pullUpBar)}
                 />
               </div>
             )}
             {takesSmallPlates(equipment) && (
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-foreground">Small plates</p>
-                  <p className="text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="text-sm text-foreground break-words">
+                    Small plates
+                  </p>
+                  <p className="text-xs text-muted-foreground break-words">
                     {smallPlatesHint(liftUnit)}
                   </p>
                 </div>
                 <Toggle
                   checked={smallPlates}
                   label="Small plates"
-                  className="ml-3"
                   onChange={() => onSmallPlatesChange(!smallPlates)}
                 />
               </div>
