@@ -3648,6 +3648,7 @@ The marketing site on top of Q52's page (`docs/website/design.md`): Home, Liftin
 - [ ] **No trailing slash.** `https://troposfit.com/lifting/` and `/privacy/` redirect (301) to `/lifting` and `/privacy`; `/privacy`, the App Store listing's address, answers 200 with no redirect.
 - [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "There’s no page at this address"; `/settings/account` and `/space/<id>` still answer 200 with Home, and `/upgrade` with the Pro page.
 - [ ] **`/upgrade` and the search engines.** `https://troposfit.com/upgrade?checkout=success` opens the Pro page with "If you just paid, Pro is on for your account in the Tropos app." above its headline; DevTools, Network shows `X-Robots-Tag: noindex` on `/upgrade` and `/settings/account`, and none on `/pro` or `/`.
+- [ ] **The Smart App Banner.** In Safari on an iPhone, `https://troposfit.com/lifting` shows Tropos's banner above the page (Install, or Open with the app on the phone) and `https://troposfit.com` shows none; a shared post's link shows one that opens the post.
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
@@ -8356,7 +8357,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
