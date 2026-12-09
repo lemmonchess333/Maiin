@@ -852,23 +852,16 @@ function ProgramInner() {
           />
         )
       }
-      /* Overflow, plus a "Done" exit only while reordering. The "Your plan"
-         header link appears only when PlanShapeStrip isn't already linking
-         to /program/plan right below the header. */
+      /* Overflow, plus a "Done" exit only while reordering. */
       actions={
         <>
-          {!(
-            planShapeView.outline &&
-            planShapeBelongsOn(planShapeView.outline.kind, activeTab)
-          ) && (
-            <Link
-              to="/program/plan"
-              state={yourPlanState}
-              className={buttonClasses({ variant: "ghost" })}
-            >
-              Your plan
-            </Link>
-          )}
+          <Link
+            to="/program/plan"
+            state={yourPlanState}
+            className={buttonClasses({ variant: "ghost" })}
+          >
+            Your plan
+          </Link>
           {activeTab === "lift" &&
             (programState?.workouts?.length ?? 0) > 0 &&
             reorderMode && (
