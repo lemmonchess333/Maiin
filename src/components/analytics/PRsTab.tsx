@@ -1,26 +1,64 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import SectionLabel from "@/components/ui/SectionLabel";
+import { Button } from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
 import { Link } from "react-router-dom";
-import { Trophy, ChevronRight, Footprints } from "lucide-react";
+import { Trophy, ChevronRight, Search } from "lucide-react";
 import { THEME } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { findCatalogueExercise } from "@/lib/exercises";
 import { estimate1RMRange, formatOneRepMaxRange } from "@/lib/analytics";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth } from "@/utils/formatters";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
-import PRCard, { NewRecordChip } from "@/components/analytics/PRCard";
+import PRCard, {
+  NewRecordChip,
+  type RunnerUp,
+} from "@/components/analytics/PRCard";
 import { samePRSet, runningPRKey, liftPRKey } from "@/lib/prSetIdentity";
 
-/* PR 7b follow-up — collapse the lifetime Lifting bests list to the
-   most-recently-set N entries by default. A serious lifter logs
-   30-60+ distinct exercises over time; rendering all of them
-   produces a wall of rows that's not glanceable. Default N shows
-   the lifts with momentum (recent date); a "Show all" tap expands
-   the rest. Recent-bests (rolling 30d) already has its own scope
-   limit so isn't affected. */
 const LIFT_PR_DEFAULT_LIMIT = 8;
+/** No weight to show: the dash every figure without a value takes. */
+const NO_VALUE = "—";
+
+const MUSCLE_BUCKETS = [
+  "All",
+  "Chest",
+  "Back",
+  "Legs",
+  "Shoulders",
+  "Arms",
+  "Core",
+] as const;
+type MuscleBucket = (typeof MUSCLE_BUCKETS)[number];
+
+function muscleBucketFor(
+  exerciseName: string
+): Exclude<MuscleBucket, "All"> | null {
+  const group =
+    findCatalogueExercise(exerciseName)?.muscleGroup?.toLowerCase() ?? "";
+  if (group.includes("chest")) return "Chest";
+  if (group.includes("back") || group.includes("lat")) return "Back";
+  if (
+    group.includes("leg") ||
+    group.includes("quad") ||
+    group.includes("hamstring") ||
+    group.includes("glute") ||
+    group.includes("calf")
+  )
+    return "Legs";
+  if (group.includes("shoulder") || group.includes("delt")) return "Shoulders";
+  if (
+    group.includes("arm") ||
+    group.includes("bicep") ||
+    group.includes("tricep") ||
+    group.includes("forearm")
+  )
+    return "Arms";
+  if (group.includes("core") || group.includes("ab")) return "Core";
+  return null;
+}
 
 /* Hist5b pin 4 + 5 — dedicated PRs tab body. Two sport-coded
    sections (Running + Lifting), each with up to three sublabeled
@@ -60,6 +98,8 @@ interface RunningPR {
   /** The run that holds this record, when one does. Absent on a bucket
    *  with nothing in it, where the row renders a "--" placeholder. */
   runId?: string;
+  /** A Fastest row's 2nd and 3rd fastest (Run29). */
+  runnersUp?: RunnerUp[];
 }
 
 interface RunningPRBuckets {
@@ -106,7 +146,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
     <Link
       key={pr.name}
       to={`/history/exercise/${encodeURIComponent(pr.name)}`}
-      className="flex items-center gap-3 px-4 py-3 active:bg-muted/40 transition-colors"
+      className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-muted transition-colors"
     >
       {/* The exercise's drawing, as Train's rows and the finish screen's
           new bests show it (DS3). A faded orange bolt stood here on every
@@ -123,7 +163,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
       </div>
       <div className="text-right flex-shrink-0 flex items-center gap-2">
         <div>
-          <p className="text-sm font-bold font-mono tabular-nums text-lifting-strong">
+          <p className="text-sm font-bold font-mono tabular-nums tracking-tight text-foreground">
             {isBW && pr.weight === 0 ? (
               "BW"
             ) : isBW && pr.weight > 0 ? (
@@ -132,7 +172,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
               formatLoad(pr.weight, liftUnit)
             ) : (
               <span className="text-muted-foreground">
-                — {liftUnitLabel(liftUnit)}
+                {NO_VALUE} {liftUnitLabel(liftUnit)}
               </span>
             )}{" "}
             × {pr.reps}
@@ -179,52 +219,138 @@ function LiftPRList({
    *  scope); Lifetime does (a serious lifter accumulates dozens
    *  of distinct exercises). */
   collapseAfter,
+  searchable = false,
 }: {
   prs: LiftPR[];
   title: string;
   subtitle: string;
   emptyText?: string;
   collapseAfter?: number;
+  searchable?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState("");
+  const [bucket, setBucket] = useState<MuscleBucket>("All");
+
+  const showFilterControls = searchable && prs.length > 5;
+  const availableBuckets = useMemo(() => {
+    if (!showFilterControls) return [] as MuscleBucket[];
+    const present = new Set<MuscleBucket>();
+    for (const pr of prs) {
+      const b = muscleBucketFor(pr.name);
+      if (b) present.add(b);
+    }
+    return present.size > 1
+      ? MUSCLE_BUCKETS.filter((b) => b === "All" || present.has(b))
+      : [];
+  }, [prs, showFilterControls]);
+
+  const filtered = useMemo(() => {
+    if (!showFilterControls) return prs;
+    const q = query.trim().toLowerCase();
+    return prs.filter((pr) => {
+      if (bucket !== "All" && muscleBucketFor(pr.name) !== bucket) return false;
+      if (q && !pr.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [prs, showFilterControls, query, bucket]);
+
+  const isFiltered = query.trim().length > 0 || bucket !== "All";
   const collapsed =
-    collapseAfter != null && !expanded && prs.length > collapseAfter;
-  const visible = collapsed ? prs.slice(0, collapseAfter) : prs;
-  const hiddenCount = prs.length - visible.length;
+    !isFiltered &&
+    collapseAfter != null &&
+    !expanded &&
+    filtered.length > collapseAfter;
+  const visible = collapsed ? filtered.slice(0, collapseAfter) : filtered;
+  const hiddenCount = filtered.length - visible.length;
 
   return (
-    <div className="rounded-2xl bg-card overflow-hidden card-shadow">
-      <div className="px-4 pt-4 pb-3 flex items-center gap-2 border-b border-border/30">
-        <Trophy size={16} className="text-achievement" />
-        <h3 className="text-base font-bold text-foreground flex-1">{title}</h3>
+    <div className="rounded-2xl bg-card overflow-hidden surface-flat">
+      <div className="px-4 pt-4 pb-3 flex flex-wrap items-center gap-2 border-b border-border/40">
+        <Trophy size={16} className="text-achievement shrink-0" />
+        <h3 className="text-base font-bold text-foreground flex-1 min-w-0">
+          {title}
+        </h3>
         <span className="text-xs text-muted-foreground">{subtitle}</span>
       </div>
-      {prs.length > 0 ? (
+      {showFilterControls && (
+        <div className="px-4 py-3 space-y-2 border-b border-border/40">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Filter lifting bests"
+              placeholder="Search exercises"
+              className="ds-input pl-9 text-sm"
+            />
+          </div>
+          {availableBuckets.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {availableBuckets.map((option) => {
+                const selected = bucket === option;
+                return (
+                  <Button
+                    key={option}
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    aria-pressed={selected}
+                    className={cn(
+                      "px-3 text-xs",
+                      selected &&
+                        "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
+                    )}
+                    onClick={() => setBucket(option)}
+                  >
+                    {option}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {filtered.length > 0 ? (
         <>
-          <div className="divide-y divide-border/20">
+          <div className="divide-y divide-border/40">
             {visible.map((pr) => (
               <LiftPRRow key={pr.name} pr={pr} />
             ))}
           </div>
           {hiddenCount > 0 && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              fullWidth
               onClick={() => setExpanded(true)}
-              className="w-full px-4 py-3 text-xs font-medium border-t border-border/20 active:bg-muted/40 transition-colors text-lifting-strong"
+              className="rounded-none border-t border-border/40 text-xs font-medium text-foreground"
             >
-              Show all ({prs.length})
-            </button>
+              Show all ({filtered.length})
+            </Button>
           )}
-          {expanded && prs.length > (collapseAfter ?? Infinity) && (
-            <button
-              type="button"
-              onClick={() => setExpanded(false)}
-              className="w-full px-4 py-3 text-xs font-medium text-muted-foreground border-t border-border/20 active:bg-muted/40 transition-colors"
-            >
-              Show fewer
-            </button>
-          )}
+          {!isFiltered &&
+            expanded &&
+            filtered.length > (collapseAfter ?? Infinity) && (
+              <Button
+                type="button"
+                variant="ghost"
+                fullWidth
+                onClick={() => setExpanded(false)}
+                className="rounded-none border-t border-border/40 text-xs font-medium text-muted-foreground"
+              >
+                Show fewer
+              </Button>
+            )}
         </>
+      ) : isFiltered ? (
+        <div className="px-4 py-6 text-center">
+          <p className="text-xs text-muted-foreground">No matching exercises</p>
+        </div>
       ) : emptyText ? (
         <div className="px-4 py-6 text-center">
           <p className="text-xs text-muted-foreground">{emptyText}</p>
@@ -243,12 +369,6 @@ export default function PRsTab({
 }: PRsTabProps) {
   const hasNoPRs = !hasAnyLifetimeRun && !hasAnyLifetimeWorkout;
 
-  /* Until a user's history outgrows the 30-day window, "Recent bests"
-     holds the same records as the all-time card and the tab prints each
-     row twice. Rather than hide the fact, the single card says both
-     things in its subtitle — these ARE the all-time bests, and they were
-     all set inside the window. The second card returns the day the two
-     sets diverge, which is the day it starts carrying news. */
   const runningRecentIsDuplicate = samePRSet(
     runningPRs.lifetime,
     runningPRs.recent30d,
@@ -260,62 +380,27 @@ export default function PRsTab({
     liftPRKey
   );
 
-  /* Hist5d Stress 6 — cold-state designed as onboarding, not as a
-     fallback. Cohesive single surface (not stacked empty cards)
-     with both Start run + Start lift CTAs side-by-side. The
-     return-link toast on PR-eligible save (Hist5d Stress 19) lives
-     in RunSummary + workout-save flows, not here — that's how the
-     user comes BACK to this tab to celebrate their first PR. */
   if (hasNoPRs) {
     return (
-      <section aria-label="Bests" className="space-y-3 mt-4">
-        <div className="p-6 rounded-2xl bg-card text-center space-y-3">
-          <div
-            className="size-12 rounded-xl flex items-center justify-center mx-auto"
-            style={{ background: `${THEME.brand}15` }}
-          >
-            <Trophy size={24} style={{ color: THEME.brand }} />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">
-              Your bests appear here
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Log your first run or workout to set your first bests.
-            </p>
-          </div>
-          <div className="flex gap-2 justify-center pt-1">
-            <Link
-              to="/run"
-              className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-white bg-running-fill inline-flex items-center"
-            >
-              <Footprints
-                className="size-3.5 inline-block mr-1"
-                aria-hidden="true"
-              />
-              Start run
-            </Link>
-            <Link
-              to="/program"
-              className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-white bg-lifting-fill inline-flex items-center"
-            >
-              Start lift
-            </Link>
-          </div>
-        </div>
+      <section aria-label="Bests" className="mt-4">
+        <EmptyState
+          icon={Trophy}
+          headline="Your bests appear here"
+          sub="Finish your first workout or run and every record you set lands here."
+          action={{
+            label: "Start a workout",
+            href: "/program",
+            variant: "neutral",
+          }}
+        />
       </section>
     );
   }
 
   return (
     <section aria-label="Bests" className="space-y-5 mt-4">
-      {/* Running bests — three subsections per Hist5b pin 4 + 5:
-          Lifetime (outdoor GPS, always shown when user has run),
-          Last 30 days (only when user has recent activity),
-          Indoor (only when user has treadmill / manual runs). */}
       {hasAnyLifetimeRun && (
         <section aria-label="Running bests" className="space-y-3">
-          <SectionLabel className="text-running-strong">Running</SectionLabel>
           <PRCard
             title="Running bests"
             subtitle={
@@ -345,14 +430,8 @@ export default function PRsTab({
         </section>
       )}
 
-      {/* Lifting bests — two subsections: Lifetime + Last 30 days.
-          Lifting has no "indoor" analogue — every workout counts.
-          Recent bests subsection suppresses when no lifts in the
-          last 30 days (returning users see lifetime only without
-          a confusing empty recent-window). */}
       {hasAnyLifetimeWorkout && (
         <section aria-label="Lifting bests" className="space-y-3">
-          <SectionLabel className="text-lifting-strong">Lifting</SectionLabel>
           <LiftPRList
             prs={lifetimePRs}
             title="Lifting bests"
@@ -361,6 +440,7 @@ export default function PRsTab({
             }
             emptyText="Log your first workout to set your first bests."
             collapseAfter={LIFT_PR_DEFAULT_LIMIT}
+            searchable
           />
           {recentLiftPRs.length > 0 && !liftRecentIsDuplicate && (
             <LiftPRList

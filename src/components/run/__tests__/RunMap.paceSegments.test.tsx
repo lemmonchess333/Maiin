@@ -106,7 +106,7 @@ it("gives the line across a pause no pace colour", () => {
   // the middle step; the sixth line, the one across the pause, is not
   // among them.
   expect(colours).toHaveLength(5);
-  expect(new Set(colours)).toEqual(new Set([THEME.warning]));
+  expect(new Set(colours)).toEqual(new Set([THEME.routePace.average]));
 });
 
 it("draws the line across a pause faint and dashed, not as a hole", () => {

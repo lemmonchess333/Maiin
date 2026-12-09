@@ -78,6 +78,16 @@ describe("RunTilePicker", () => {
     expect(column).not.toBeNull();
     expect(column).not.toHaveClass("justify-center");
   });
+
+  it("draws tiles on the card surface with unboxed coral icons rather than pink washes", () => {
+    setup({ repeatType: "easy" });
+    const tile = screen.getByText("Tempo run").closest("button")!;
+    expect(tile).toHaveClass("bg-card", "surface-flat");
+    expect(tile.className).not.toContain("bg-running/");
+    const repeat = screen.getByText("Repeat easy run").closest("button")!;
+    expect(repeat).toHaveClass("bg-card", "surface-flat");
+    expect(repeat.className).not.toContain("bg-running/");
+  });
 });
 
 it("offers repeatable run help without starting or changing setup", () => {

@@ -1,0 +1,57 @@
+/**
+ * Goal times through a season: tempos at goal pace, their verdicts, and
+ * the easier-week nudge the verdicts feed (A6 pace-miss trigger).
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { raceTimeS } from "@/test/sim/runSeason";
+import { vdotFromRace } from "@/lib/runPaces";
+import { evaluateEaseWeekNudge, type EaseWeekNudgeRun } from "@/lib/easeWeekNudge";
+import { getPhaseForWeek } from "@/features/program/runPlanTiming";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+const DIST_M = { half: 21097.5, marathon: 42195 } as const;
+
+function timeAtVdot(vdot: number, d: number) {
+  let lo = d / 10, hi = d;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (vdotFromRace(d, m) > vdot) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+it("goal-pace tempos and the nudge", () => {
+  const lines: string[] = [];
+  for (const dist of ["half", "marathon"] as const)
+    for (const vdot of [36, 44, 52])
+      for (const gap of [0, 1.5, 3, 3.9, 5])
+        for (const seed of [7, 11]) {
+          const goalTimeS = Math.round(timeAtVdot(vdot + gap, DIST_M[dist]));
+          const persona = {
+            name: `goal-${dist}-${vdot}-${gap}-${seed}`, start: at(0, 0),
+            answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 5, raceDistance: dist, raceTargetDate: at(16, 6), experience: "beginner" } as never,
+            nutrition: "maintain", ...NO_LIFTING,
+            running: { runner: { vdot, weeklyMinutes: 200, runningWeeks: 150 }, runShare: 1, benchmark: { distanceM: 10000, timeS: Math.round(raceTimeS(vdot, 10000, 0)) }, goalTimeS },
+          } as unknown as LiftPersona;
+          const shownOn: string[] = [];
+          let lastShownAt: string | null = null;
+          const season = simulateLiftSeason(persona, {
+            weeks: 17, seed,
+            observeDay: ({ moment, date, state, runs: saved }) => {
+              if (moment !== "morning") return;
+              const plan = state.runPlan;
+              const phase = plan && typeof plan.currentWeek === "number" && typeof plan.totalWeeks === "number" ? getPhaseForWeek(plan.currentWeek, plan.totalWeeks, dist, plan.shortBase) : "base";
+              const runs: EaseWeekNudgeRun[] = saved.map((r) => ({ id: r.id, date: r.day, relativeEffort: r.relativeEffort, activityType: r.activityType, paceVerdictTone: r.paceVerdictTone ?? null, distance: r.distance, duration: r.duration }));
+              const res = evaluateEaseWeekNudge({ hasRunPlan: true, runs, today: date, phaseSuppressed: phase === "taper" || phase === "race" || plan?.phase === "recovery", weekAlreadyEased: false, fellBehindPending: false, dismissedWeekKey: null, lastShownAt });
+              if (res.show) { shownOn.push(`${date.slice(5)}(${phase}:${res.trigger})`); lastShownAt = date; }
+            },
+          });
+          const tempos = season.runs.filter((r) => r.type === "tempo");
+          const tones = tempos.map((r) => `${r.date.slice(5)}:${r.templateId}:${r.verdict}${r.done.tooFast ? "!" : ""}`);
+          const slow = tempos.filter((r) => r.verdict === "slow").length;
+          lines.push(`${dist} VDOT ${vdot} gap +${gap} (goal ${Math.floor(goalTimeS / 3600)}:${String(Math.floor((goalTimeS % 3600) / 60)).padStart(2, "0")}) seed ${seed}: tempos ${tempos.length}, slow ${slow}, tooFast ${tempos.filter((r) => r.done.tooFast).length} | nudges ${shownOn.join(",")} | ${tones.join(" ")}`);
+          void shownOn;
+        }
+  console.log(lines.join("\n"));
+}, 1_200_000);

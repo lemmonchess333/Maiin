@@ -3,6 +3,10 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import InteractiveMedalStage from "@/features/streaks/InteractiveMedalStage";
+import { formatEarnedDate } from "@/features/streaks/medalDate";
+import { SPORT_ACCENT } from "./challengeSport";
 import MedalArt from "./MedalArt";
 import {
   MEDAL_TIER_LABEL,
@@ -15,6 +19,9 @@ import {
   medalValueParts,
   type Medal,
 } from "./medals";
+
+const SHEET_MEDAL_W = 160;
+const SHEET_MEDAL_H = Math.round((SHEET_MEDAL_W * 4) / 3);
 
 /**
  * One medal, large (Soc15): the medal, the challenge it is from, the
@@ -67,12 +74,36 @@ function MedalSheetBody({
   distanceUnit: ReturnType<typeof useDistanceUnit>;
   trophyCaseHref?: string;
 }) {
+  const reduce = useReducedMotion();
+  const face = medalFace(medal, liftUnit, distanceUnit);
   const value = medalValueParts(medal, liftUnit, distanceUnit);
+  const valueLabel = value.unit ? `${value.figure} ${value.unit}` : value.figure;
   const goal = medalGoalLine(medal, liftUnit, distanceUnit);
   return (
     <div className="px-4 pt-4 pb-6 space-y-4 overflow-y-auto">
-      <div className="flex justify-center">
-        <MedalArt {...medalFace(medal, liftUnit, distanceUnit)} size={152} />
+      <div className="flex justify-center" data-vaul-no-drag="">
+        <InteractiveMedalStage
+          enabled={!reduce}
+          preload={!reduce}
+          width={SHEET_MEDAL_W}
+          height={SHEET_MEDAL_H}
+          surface="surface"
+          spec={{
+            shape: "round",
+            tier: medal.tier,
+            title: medal.name,
+            subtitle: valueLabel,
+            earnedLabel:
+              formatEarnedDate(medal.earnedAt) ?? medalEditionDates(medal),
+            figure: face.figure,
+            unit: face.unit,
+            edition: face.edition,
+            accentColor: SPORT_ACCENT[face.sport],
+            imageSrc: face.imageSrc,
+          }}
+        >
+          <MedalArt {...face} size={SHEET_MEDAL_W} />
+        </InteractiveMedalStage>
       </div>
       <div className="text-center space-y-1 min-w-0">
         <p className="text-small text-muted-foreground break-words">

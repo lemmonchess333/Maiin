@@ -11,11 +11,16 @@
  * the key), so the key cannot describe a different set of colours from
  * the one on the route: a step added here appears in both.
  *
- * Three steps, green to amber to coral, so the colours read as one scale
- * from faster to slower. A brand-purple step around the average sat
- * between green and amber until 2026-10-04: purple is the lifting colour,
- * and in the middle of a fast-to-slow scale it read as a fourth thing
- * rather than a step between two others.
+ * Three steps within the running coral (`THEME.routePace`; owner, 29
+ * November 2026): deeper than the coral where the stretch was faster, the
+ * coral itself around the run's average, lighter where it was slower. One
+ * hue, so the route stays the run's colour (rule 13), and a step apart in
+ * lightness each, so the scale reads in any colour vision (DS10 call 2).
+ * The splits' bars under the map take the same steps (`SplitsTable`).
+ * Until then the steps were light yellow, amber and blue, which kept the
+ * route off the coral and gave the finish screen two hues more; a
+ * brand-purple step around the average sat between green and amber until
+ * 2026-10-04.
  */
 import { THEME } from "@/lib/theme";
 import {
@@ -33,12 +38,12 @@ export interface RoutePaceStep {
 
 /** Fastest first: the order the key reads, "Faster" to "Slower". */
 export const ROUTE_PACE_STEPS: readonly RoutePaceStep[] = [
-  // More than 8% quicker than the run's average.
-  { below: 0.92, color: THEME.paceFast },
-  // Around the average: from 8% quicker to 10% slower.
-  { below: 1.1, color: THEME.warning },
-  // Slower than that.
-  { below: Infinity, color: THEME.paceSlow },
+  // More than 8% quicker than the run's average: the deep coral.
+  { below: 0.92, color: THEME.routePace.fast },
+  // Around the average: from 8% quicker to 10% slower. The coral itself.
+  { below: 1.1, color: THEME.routePace.average },
+  // Slower than that: the light coral.
+  { below: Infinity, color: THEME.routePace.slow },
 ];
 
 /** The colour of a stretch whose pace is `ratio` times the average. A

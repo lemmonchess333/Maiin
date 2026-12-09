@@ -311,7 +311,7 @@ describe("the run's post", () => {
     ): FinishedRun["runConfig"] =>
       ({
         activityType,
-        planMetadata: { ...freeformPlanMetadata("structured"), ...plan },
+        planMetadata: { ...freeformPlanMetadata("starter"), ...plan },
       }) as FinishedRun["runConfig"];
     const at = (hour: number, minute = 0) => {
       const d = new Date(START);
@@ -333,15 +333,15 @@ describe("the run's post", () => {
       ).toBe("Easy 30");
     });
 
-    it("names a long run in the runner's unit, and a race-pace finish", () => {
+    it("names a long run in the runner's unit, and a tempo at race pace", () => {
       const long = config("long", { actualTemplateId: "long_8k" });
       expect(name(long, at(7), { unit: "mi" })).toBe("Long 5.0 mi");
       expect(
-        name(long, at(7), {
+        name(config("tempo", { actualTemplateId: "tempo_20" }), at(7), {
           unit: "km",
-          racePace: { kind: "finish" } as RacePaceWork,
+          racePace: { kind: "tempo", goalPaceS: 300 } as RacePaceWork,
         })
-      ).toBe("Long 8K with race pace");
+      ).toMatch(/at race pace$/);
     });
 
     it("leaves the plan's name to a run that was something else", () => {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
+import Collapse from "@/components/ui/Collapse";
 import { haptic } from "@/lib/haptic";
 import { useHeartRate } from "@/hooks/useHeartRate";
 import { ZONE_NAMES } from "@/lib/hrZones";
@@ -47,7 +48,7 @@ export default function HeartRateZonesSection({
       setEditing(false);
       setValue("");
     } catch {
-      setError("Couldn’t save — check your connection and try again.");
+      setError("Couldn’t save. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -66,7 +67,7 @@ export default function HeartRateZonesSection({
     <div className="space-y-3">
       <SectionHeading size="compact">Heart-rate zones</SectionHeading>
 
-      <div className="rounded-xl bg-card border border-border/40 p-3 space-y-3">
+      <div className="rounded-xl bg-card border border-border/40 p-3 space-y-3 surface-flat dark:border-transparent">
         {maxHr > 0 ? (
           <>
             {/* The button drops under the words, at the right, once they
@@ -105,7 +106,7 @@ export default function HeartRateZonesSection({
                 at the right, when the two no longer fit on one line (double
                 text on a 320px phone), rather than stacking "93–", "112"
                 and "bpm" a piece a line. */}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {zones.map((z) => (
                 <div
                   key={z.zone}
@@ -144,44 +145,45 @@ export default function HeartRateZonesSection({
           </div>
         )}
 
-        {editing && (
-          <div className="space-y-2 pt-1">
-            <label htmlFor="max-hr" className="text-xs text-muted-foreground">
-              Max heart rate (bpm)
-            </label>
-            <input
-              id="max-hr"
-              type="text"
-              inputMode="numeric"
-              placeholder="188"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              className="ds-input text-sm font-mono tabular-nums"
-            />
-            {error && (
-              <p className="text-xs text-destructive-strong">{error}</p>
-            )}
-            <div className="flex gap-2">
+        <Collapse open={editing} className="space-y-2 pt-1">
+          <label htmlFor="max-hr" className="text-xs text-muted-foreground">
+            Max heart rate (bpm)
+          </label>
+          <input
+            id="max-hr"
+            type="text"
+            inputMode="numeric"
+            /* The estimate the header shows, never a number of its own:
+               a fixed "188" here sat under "Max heart rate 207 bpm"
+               (owner's recording, 23 November 2026). */
+            placeholder={
+              maxHrSource === "estimate" ? String(maxHr) : undefined
+            }
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="ds-input text-sm font-mono tabular-nums"
+          />
+          {error && <p className="text-xs text-destructive-strong">{error}</p>}
+          <div className="flex gap-2">
+            <Button
+              variant="sport"
+              fullWidth
+              loading={saving}
+              onClick={handleSubmit}
+            >
+              Save max HR
+            </Button>
+            {maxHrSource === "measured" && (
               <Button
-                variant="sport"
-                fullWidth
+                variant="ghost"
                 loading={saving}
-                onClick={handleSubmit}
+                onClick={() => void handleSave(null)}
               >
-                Save max HR
+                Use estimate
               </Button>
-              {maxHrSource === "measured" && (
-                <Button
-                  variant="ghost"
-                  loading={saving}
-                  onClick={() => void handleSave(null)}
-                >
-                  Use estimate
-                </Button>
-              )}
-            </div>
+            )}
           </div>
-        )}
+        </Collapse>
       </div>
     </div>
   );

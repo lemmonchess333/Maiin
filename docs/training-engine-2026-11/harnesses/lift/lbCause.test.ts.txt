@@ -1,0 +1,42 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { simulateLiftSeason } from "@/test/sim/liftSeason";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { barWeight } from "@/features/program/warmupRamp";
+import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
+import { person } from "./seasonSweep.test";
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+it("lb causes", () => {
+  const count = new Map<string, number>(); const first = new Map<string, string[]>();
+  const add = (k: string, d: string) => { count.set(k, (count.get(k) ?? 0) + 1); const f = first.get(k) ?? []; if (f.length < 8) { f.push(d); first.set(k, f); } };
+  let seasons = 0;
+  for (let i = 0; i < 1500; i++) {
+    const { persona, start, weeks } = person(i);
+    const a = persona.answers as { weightDisplayUnit?: string; smallPlates?: boolean };
+    const unit = a.weightDisplayUnit === "lbs" ? "lbs" : "kg";
+    const small = a.smallPlates === true;
+    seasons++;
+    const on = (id: string, w: number) => !(w > 0) || isBodyweightExerciseId(id) || Math.abs(loadGridFor(id, small, unit as never).nearest(w) - w) < 1e-6;
+    const bar = (id: string, w: number) => getExerciseById(id)?.equipment === "Barbell" && w > 0 && w < barWeight(unit as never) - 1e-6;
+    let prev = new Map<string, number>();
+    simulateLiftSeason(persona, { weeks, seed: i, start,
+      progressionVariant: { name: "watch", start: () => (lift) => {
+        const id = lift.after.exerciseId, b = lift.before.weight, w = lift.after.weight;
+        const tag = `gen-${i} ${lift.date} ${id}: plan ${b} lifted ${lift.lifted} [${lift.reps.join(",")}]${lift.lighter ? " lighter" : ""} -> ${w} (${unit}${small ? " small" : ""})`;
+        if (lift.before.exerciseId === id) {
+          if (!on(id, w)) add(on(id, lift.lifted) ? (Math.abs(lift.lifted - b) < 1e-6 ? `${unit}:finish-app-off-grid` : `${unit}:finish-app-off-grid-after-own-weight`) : `${unit}:finish-followed-person-off-grid`, tag);
+          if (bar(id, w) && !bar(id, b)) add(bar(id, lift.lifted) ? `${unit}:finish-followed-person-under-bar` : `${unit}:finish-app-under-bar`, tag);
+          if (!isBodyweightExerciseId(id) && lift.before.repUnit !== "seconds" && b > 0 && w === 0) add(`${unit}:finish-app-to-zero`, tag);
+        }
+        return lift.after;
+      } },
+      observeDay: (day) => {
+        const now = new Map<string, number>();
+        for (const d of day.state.workouts) for (const ex of d.exercises) now.set(d.dayName + "|" + (ex.instanceId ?? ex.exerciseId) + "|" + ex.exerciseId, ex.weight);
+        if (day.moment === "morning") for (const [k, w] of now) { const p = prev.get(k); const id = k.split("|")[2]; if (p !== undefined && p !== w) { if (!on(id, w)) add(`${unit}:rollover-off-grid`, `gen-${i} ${day.date} ${id}: ${p} -> ${w} phase ${day.state.currentPhase} ${day.state.raceWeek ?? ""} ${day.state.easingBack ? "easingBack" : ""}`); if (bar(id, w) && !bar(id, p)) add(`${unit}:rollover-under-bar:${day.state.raceWeek ?? (day.state.easingBack ? "easingBack" : day.state.currentPhase)}`, `gen-${i} ${day.date} ${id}: ${p} -> ${w}`); } }
+        prev = now;
+      },
+    });
+  }
+  writeFileSync(OUT + "lb-causes.json", JSON.stringify({ seasons, count: Object.fromEntries(count), first: Object.fromEntries(first) }, null, 1));
+}, 7_200_000);

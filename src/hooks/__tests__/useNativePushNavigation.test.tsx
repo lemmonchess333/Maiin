@@ -73,4 +73,20 @@ describe("native notification tap navigation", () => {
     unmount();
     expect(h.stop).toHaveBeenCalled();
   });
+  it("keeps one cold-start listener mounted across uid and ready transitions", async () => {
+    const { result, rerender, unmount } = renderHook(useFixture, {
+      wrapper,
+      initialProps: { uid: null as string | null, ready: false },
+    });
+    rerender({ uid: "me", ready: false });
+    rerender({ uid: "me", ready: true });
+    expect(h.callbacks).toHaveLength(1);
+    expect(h.stop).not.toHaveBeenCalled();
+    await act(async () => {
+      h.callbacks[0]?.({ ownerUid: "me", route: "/social" });
+    });
+    expect(result.current).toBe("/social?tab=together");
+    unmount();
+    expect(h.stop).toHaveBeenCalledOnce();
+  });
 });

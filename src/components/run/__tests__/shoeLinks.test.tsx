@@ -1,8 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ShoeSelector from "../ShoeSelector";
 import ShoeMileageSection from "../ShoeMileageSection";
+
+afterEach(cleanup);
 
 /* Shoe mileage now reads the display unit, which resolves from the auth
    profile — and `useAuth` throws outside an AuthProvider, which this suite
@@ -61,6 +63,52 @@ describe("shoe surfaces deep-link to /settings/shoes", () => {
     const add = screen.getByText("Add shoes");
     expect(add.className).toContain("text-running-strong");
     expect(add.className).not.toContain("text-lifting-strong");
+  });
+
+  it("ShoeSelector opens a BottomSheet picker instead of a native select", () => {
+    const onSelect = vi.fn();
+    shoesMock.mockReturnValue({
+      activeShoes: [
+        {
+          id: "s1",
+          name: "Alphafly 3",
+          totalKm: 7,
+          maxKm: 500,
+          isDefault: true,
+        },
+        {
+          id: "s2",
+          name: "Pegasus 41",
+          totalKm: 120,
+          maxKm: 800,
+          isDefault: false,
+        },
+      ],
+      defaultShoe: {
+        id: "s1",
+        name: "Alphafly 3",
+        totalKm: 7,
+        maxKm: 500,
+        isDefault: true,
+      },
+      loading: false,
+    });
+    const { container } = render(
+      <MemoryRouter>
+        <ShoeSelector selectedShoeId="s1" onSelect={onSelect} />
+      </MemoryRouter>
+    );
+    expect(container.querySelector("select")).toBeNull();
+    const trigger = screen.getByRole("button", { name: /Shoe: Alphafly 3/i });
+    fireEvent.click(trigger);
+
+    const pegasusBtn = screen.getByRole("button", { name: /Pegasus 41/i });
+    fireEvent.click(pegasusBtn);
+    expect(onSelect).toHaveBeenCalledWith("s2");
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /Manage shoes/i }));
+    expect(navigateMock).toHaveBeenCalledWith("/settings/shoes");
   });
 
   it("ShoeMileageSection card links to the shoes page", () => {

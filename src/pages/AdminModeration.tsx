@@ -18,7 +18,10 @@
  *   - "Hide content" — mark resolved AND take the reported content out
  *     of the app: an activity is flagged and made private; a comment
  *     (activity or Space post) or a Space post is deleted. The server
- *     says which reports it can act on (`targetHideable`).
+ *     says which reports it can act on (`targetHideable`). On a segment
+ *     it reads "Remove segment": the segment goes as its maker's Delete
+ *     takes it, with every time anyone has on it. A segment's card names
+ *     its maker and links to its page.
  *   - "Restrict user" — mark resolved AND restrict the target's author
  *   - Restricted accounts, each with Lift (S4e, STATUS 2026-10-06). Once a
  *     restriction stops posts, comments, props and follows, a mistaken one
@@ -29,13 +32,15 @@
  * Out of v1: pagination beyond 50, status filters
  * (pending/resolved), ban-user flow. Each is a small follow-up.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { isAdminUid } from "@/lib/adminAuth";
 import { functions } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
-import type { ReportTargetType } from "@/lib/socialApi";
+import type { ReportCategory, ReportTargetType } from "@/lib/socialApi";
+import { REPORT_CATEGORY_OPTIONS } from "@/lib/reportCategories";
 import { formatDayMonthYear } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -58,8 +63,12 @@ interface ReportTarget {
   body?: string | null;
   spaceId?: string;
   postId?: string;
+  /** A reported segment's name, and its id for the link to its page. */
+  name?: string | null;
+  segmentId?: string;
   /** A reported post's photos (Soc15 call 2): the download URLs of its own
-   *  uploads only, resolved by the server (functions/lib/postPhotos.js). */
+   *  uploads only, resolved by the server (functions/lib/postPhotos.js, and
+   *  for a Space post functions/lib/spacePostPhoto.js). */
   photos?: string[];
 }
 
@@ -83,6 +92,10 @@ interface Report {
   reportedTargetType: string | null;
   reportedTargetId: string | null;
   reason: "spam" | "harassment" | "inappropriate" | "other";
+  /** What the reporter picked, from a server that sends it: the form's
+   *  category and its sub-reason ("Child safety"). */
+  category?: ReportCategory | null;
+  subReason?: string | null;
   details: string | null;
   createdAt: number | null;
   target: ReportTarget | null;
@@ -103,7 +116,18 @@ const TARGET_LABEL: Record<ReportTargetType, string> = {
   user: "Profile",
   space_post: "Space post",
   space_post_comment: "Space comment",
+  segment: "Segment",
 };
+
+/** The reason as the reporter picked it, as the alert email words it
+ *  ("Inappropriate content: Child safety"), or the legacy reason from a
+ *  report or server without the category. */
+function reasonText(report: Report): string {
+  const label =
+    REPORT_CATEGORY_OPTIONS.find((c) => c.value === report.category)?.label ??
+    REASON_LABEL[report.reason];
+  return report.subReason ? `${label}: ${report.subReason}` : label;
+}
 
 /** Whether Hide content applies. The server decides; a server older than
  *  `targetHideable` could hide activities only. */
@@ -153,7 +177,7 @@ function targetPhotos(report: Report): string[] {
     .slice(0, 4);
 }
 
-function targetPreview(report: Report): string {
+function targetPreview(report: Report): ReactNode {
   const t = report.target;
   if (!t) return "(target unavailable)";
   if (
@@ -162,8 +186,18 @@ function targetPreview(report: Report): string {
   )
     return t.text || "(empty comment)";
   if (report.targetType === "user") return t.displayName || "(user)";
-  if (report.targetType === "space_post")
-    return t.title || t.body || "(empty post)";
+  // A Space post can have both, and the body is what was written: the
+  // moderator reads the post as its readers did.
+  if (report.targetType === "space_post") {
+    if (!t.title || !t.body) return t.title || t.body || "(empty post)";
+    return (
+      <>
+        <span className="block font-medium">{t.title}</span>
+        <span className="block">{t.body}</span>
+      </>
+    );
+  }
+  if (report.targetType === "segment") return t.name || "(segment)";
   return (
     t.caption ||
     t.workoutName ||
@@ -259,10 +293,13 @@ export default function AdminModeration() {
      Dismiss + Hide content. Restricting writes to globalRestrictedUids/
      {targetUid} atomically with the report resolution. */
   const resolveReport = async (
-    reportId: string,
+    report: Report,
     hideActivity: boolean,
     restrictUser: boolean = false
   ) => {
+    const { reportId } = report;
+    // A segment is removed, not hidden: it goes for everyone.
+    const hidden = report.targetType === "segment" ? "Removed" : "Hidden";
     setBusyReportId(reportId);
     try {
       const callable = httpsCallable<
@@ -272,10 +309,10 @@ export default function AdminModeration() {
       await callable({ reportId, hideActivity, restrictUser });
       const msg = restrictUser
         ? hideActivity
-          ? "Hidden, user restricted, and resolved."
+          ? `${hidden}, user restricted, and resolved.`
           : "User restricted and resolved."
         : hideActivity
-          ? "Hidden and resolved."
+          ? `${hidden} and resolved.`
           : "Resolved.";
       toast.success(msg);
       // Optimistic: drop the report from the visible list rather
@@ -295,18 +332,22 @@ export default function AdminModeration() {
 
   if (!uid) {
     return (
-      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md mx-auto">
-        <h1 className="text-xl font-extrabold mb-2">Moderation</h1>
+      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md md:max-w-lg mx-auto">
+        <h1 className="text-h1 leading-tight tracking-tight font-extrabold mb-2">
+          Moderation
+        </h1>
         <p className="text-sm text-muted-foreground">Sign in to continue.</p>
       </div>
     );
   }
   if (!isAdmin) {
     return (
-      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md mx-auto">
-        <div className="rounded-xl border border-border bg-card p-6 text-center">
+      <div className="px-4 pt-[calc(var(--safe-top)+2rem)] pb-8 max-w-md md:max-w-lg mx-auto">
+        <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <ShieldAlert className="size-8 text-muted-foreground mx-auto mb-3" />
-          <h1 className="text-xl font-extrabold">Not authorised</h1>
+          <h1 className="text-h1 leading-tight tracking-tight font-extrabold">
+            Not authorised
+          </h1>
           <p className="text-sm text-muted-foreground mt-2">
             This page is for Tropos moderators only.
           </p>
@@ -317,8 +358,10 @@ export default function AdminModeration() {
 
   return (
     <div className="px-4 pt-[calc(var(--safe-top)+1.5rem)] pb-6 max-w-2xl mx-auto space-y-4">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-extrabold">Moderation queue</h1>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-h1 leading-tight tracking-tight font-extrabold">
+          Moderation queue
+        </h1>
         <button
           type="button"
           onClick={refreshReports}
@@ -339,13 +382,16 @@ export default function AdminModeration() {
 
       {reports === null && !error && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <Loader2
+            className="size-4 motion-safe:animate-spin"
+            aria-hidden="true"
+          />
           <span>Loading pending reports…</span>
         </div>
       )}
 
       {reports && reports.length === 0 && (
-        <div className="rounded-xl border border-border bg-card p-6 text-center">
+        <div className="rounded-2xl border border-border bg-card p-4 text-center">
           <Check className="size-8 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm font-semibold">All clear.</p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -361,7 +407,7 @@ export default function AdminModeration() {
             return (
               <li
                 key={report.reportId}
-                className="rounded-xl border border-border bg-card p-4 space-y-3"
+                className="rounded-2xl border border-border bg-card p-4 space-y-3"
               >
                 <header className="flex items-center justify-between gap-3">
                   <div>
@@ -369,7 +415,7 @@ export default function AdminModeration() {
                       {report.targetType
                         ? TARGET_LABEL[report.targetType]
                         : (report.reportedTargetType ?? "unknown")}{" "}
-                      · {REASON_LABEL[report.reason]}
+                      · {reasonText(report)}
                     </p>
                     <p className="text-caption font-mono tabular-nums text-muted-foreground mt-0.5">
                       {report.createdAt
@@ -410,9 +456,27 @@ export default function AdminModeration() {
                     </ul>
                   )}
                   {report.target?.flagged === true && (
-                    <p className="text-caption text-warning-strong mt-1.5 font-medium">
+                    <p className="text-micro text-warning-strong mt-1.5 font-medium">
                       Already flagged by auto-filter
                     </p>
+                  )}
+                  {report.targetType === "segment" && report.target && (
+                    <>
+                      <p className="text-xs text-muted-foreground mt-1.5 break-words">
+                        Made by {report.target.authorName ?? "(no name)"}{" "}
+                        <span className="font-mono break-all">
+                          {report.target.authorId}
+                        </span>
+                      </p>
+                      {report.target.segmentId && (
+                        <Link
+                          to={`/segment/${report.target.segmentId}`}
+                          className="mt-1.5 inline-flex min-h-[44px] items-center text-sm font-semibold text-primary-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+                        >
+                          Open segment
+                        </Link>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -431,13 +495,13 @@ export default function AdminModeration() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void resolveReport(report.reportId, false)}
+                    onClick={() => void resolveReport(report, false)}
                     className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-muted text-foreground active:scale-95 transition-transform disabled:opacity-50"
                   >
                     Dismiss
                   </button>
                   {!report.targetActionable && (
-                    <p className="text-caption text-muted-foreground mt-1.5 basis-full">
+                    <p className="text-micro text-muted-foreground mt-1.5 basis-full">
                       Target could not be revalidated. Dismiss only; no content
                       action can be applied.
                     </p>
@@ -446,11 +510,13 @@ export default function AdminModeration() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void resolveReport(report.reportId, true)}
+                      onClick={() => void resolveReport(report, true)}
                       className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-destructive text-destructive-foreground active:scale-95 transition-transform disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
                     >
                       <EyeOff className="size-3.5" aria-hidden="true" />
-                      Hide content
+                      {report.targetType === "segment"
+                        ? "Remove segment"
+                        : "Hide content"}
                     </button>
                   )}
                   {/* Restrict user — writes globalRestrictedUids/{targetUid}
@@ -460,15 +526,19 @@ export default function AdminModeration() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() =>
-                        void resolveReport(report.reportId, false, true)
-                      }
-                      aria-label="Restrict user — they can’t post, comment or follow anyone until the restriction is lifted."
+                      onClick={() => void resolveReport(report, false, true)}
+                      aria-label="Restrict user. They can’t post, comment or follow anyone until the restriction is lifted."
                       className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-destructive/80 text-destructive-foreground active:scale-95 transition-transform disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
                     >
                       <UserX className="size-3.5" aria-hidden="true" />
                       Restrict user
                     </button>
+                  )}
+                  {canHide(report) && report.targetType === "segment" && (
+                    <p className="text-micro text-muted-foreground basis-full">
+                      Remove segment deletes it for everyone, with every time
+                      anyone has on it, as its maker’s Delete does.
+                    </p>
                   )}
                 </div>
               </li>
@@ -508,7 +578,7 @@ export default function AdminModeration() {
             {restricted.map((account) => (
               <li
                 key={account.uid}
-                className="rounded-xl border border-border bg-card p-4 flex flex-wrap items-center gap-3"
+                className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center gap-3"
               >
                 <div className="flex-1 basis-[12em] min-w-0">
                   <p className="text-sm font-semibold text-foreground break-words">
@@ -518,7 +588,7 @@ export default function AdminModeration() {
                     {account.uid}
                   </p>
                   {account.restrictedAt !== null && (
-                    <p className="text-caption text-muted-foreground mt-0.5">
+                    <p className="text-micro text-muted-foreground mt-0.5">
                       Restricted{" "}
                       {formatDayMonthYear(new Date(account.restrictedAt))}
                     </p>

@@ -1,4 +1,5 @@
 import type { ProgramExercise } from "./programTypes";
+import { sessionMinutesFor } from "./sessionFit";
 
 /**
  * A day of a plan someone has that runs well past the session length it was
@@ -16,6 +17,26 @@ import type { ProgramExercise } from "./programTypes";
 /** How far past its length a day runs before Train says so: past a
  *  quarter, so a day a few minutes long never raises it. */
 export const OUTGROWN_SHARE = 1.25;
+
+/**
+ * The length a day is judged against, and whether the person chose it. A
+ * plan fitted to a length is judged against it. A plan built before plans
+ * were fitted to time has none, and slice 4's notice never reached it: the
+ * owner's Pull A priced at 152 minutes with nothing said (29 November 2026).
+ * Such a plan is judged against the length a plan is built for when none
+ * is chosen (`sessionMinutesFor`: the person's answer, or an hour), so a day
+ * past 75 minutes is said too.
+ */
+export function judgedLength(
+  planMinutes: number | null | undefined,
+  answer: unknown
+): { length: number; chosen: boolean } {
+  return typeof planMinutes === "number" &&
+    Number.isFinite(planMinutes) &&
+    planMinutes > 0
+    ? { length: planMinutes, chosen: true }
+    : { length: sessionMinutesFor(answer), chosen: false };
+}
 
 /** Whether a day priced at `minutes` has outgrown `length`, the session
  *  length its plan is fitted to. A plan fitted to no length never has. */

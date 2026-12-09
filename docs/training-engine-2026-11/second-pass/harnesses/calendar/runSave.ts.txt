@@ -1,0 +1,107 @@
+/** Run plan's Save, as RunPlanSettings.tsx builds it (lines 870-1000). */
+import { buildPlan, type PlanBuilderOutput } from "@/features/program/planBuilder";
+import { getNutritionPhase } from "@/lib/nutritionPhase";
+import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { rollingGoalOf } from "@/features/program/programMaintenance";
+import { runTuningFromProfile } from "@/features/program/runScheduler";
+import { setStarterGoalPatch, starterGoalAfterSave, starterGoalIsActive } from "@/features/program/runModeResolution";
+import { layoutWithSport, runningAdded, type RunLevel } from "@/lib/sportChange";
+import { weekScheduleFor } from "@/lib/trainingResolver";
+import { trainingKind } from "@/lib/trainingKind";
+import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import type { RollingGoal, RaceDistance } from "@/features/program/programTypes";
+import { savePlan, type Person } from "./lib";
+
+export interface RunDraft {
+  runMode: "freeform" | "rolling" | "starter" | "race_prep";
+  rollingGoal?: RollingGoal;
+  weeklyRunDays?: number;
+  raceDistance?: RaceDistance;
+  raceTargetDate?: string;
+  raceClimbM?: number;
+  raceLegTrim?: boolean;
+  runVolume?: string;
+  runDifficulty?: string;
+  runLevel?: RunLevel;
+  recentRuns?: readonly unknown[] | null;
+}
+
+export function runSave(p: Person, d: RunDraft, what: string): PlanBuilderOutput | null {
+  const { profile, state } = p;
+  const kind = trainingKind(profile, state);
+  const addingRunning = !kind.runs;
+  const added = addingRunning ? runningAdded(profile, state, d.runLevel ?? "occasional") : null;
+  if (added && !added.ok) { p.issues.push(`${what}: add running refused ${added.refusal}`); return null; }
+  const lifts = (profile.weeklyWorkoutsTarget ?? 0) > 0;
+  const savedRunMode = d.runMode === "rolling" ? "freeform" : d.runMode;
+  const tuning = runTuningFromProfile(profile);
+  const savedRolling = rollingGoalOf(state, profile);
+  const savedMode = profile.runMode ?? "freeform";
+  const savedDays = getWeeklyRunTarget(profile) || 2;
+  const minRunDays = savedMode === "race_prep" || savedRolling ? Math.min(2, savedDays) : 2;
+  const weeklyRunDays = Math.max(minRunDays, d.weeklyRunDays ?? savedDays);
+  const starterStage = state.runPlan?.mode === "starter" ? (state.runPlan.stage ?? 1) : 1;
+  const today = p.today;
+  const newRunnerUntil = profileNewRunnerUntil({
+    ...profile,
+    ...(addingRunning && d.runLevel ? { runFrequency: d.runLevel } : {}),
+    starterGoal: starterGoalAfterSave(profile.starterGoal, savedRunMode, starterStage, today),
+  } as never);
+  const planLayout = addingRunning
+    ? layoutWithSport(weekScheduleFor(profile), "running", d.runMode === "freeform" ? 0 : weeklyRunDays)
+    : profile.weekSchedule;
+  const raceDistance = d.raceDistance ?? (profile.raceGoal?.distance as RaceDistance) ?? "10k";
+  const raceTargetDate = d.raceTargetDate ?? profile.raceGoal?.targetDate ?? "";
+  const raceClimbM = d.raceClimbM ?? profile.raceGoal?.climbM ?? 0;
+  const raceLegTrim = d.raceLegTrim ?? profile.raceLegTrim ?? profile.runMode !== "race_prep";
+  let plan: PlanBuilderOutput;
+  try {
+    plan = buildPlan({
+      primaryGoal: (profile.primaryGoal ?? "general") as never,
+      nutritionPhase: getNutritionPhase(profile),
+      experience: (profile.experience ?? "beginner") as never,
+      previousExperience: profile.experience ?? "beginner",
+      bodyweightKg: profile.weightKg,
+      sex: profile.sex,
+      liftDays: profile.weeklyWorkoutsTarget ?? 0,
+      preferredSplit: (!profile.preferredSplit || profile.preferredSplit === "auto" ? "full_body" : profile.preferredSplit) as never,
+      runMode: savedRunMode,
+      rollingGoal: d.runMode === "rolling" ? (d.rollingGoal ?? savedRolling ?? "keep_fit") : null,
+      weeklyRunDays,
+      runTuning: { volume: (d.runVolume ?? tuning.volume) as never, difficulty: (d.runDifficulty ?? tuning.difficulty) as never },
+      recentLayoff: "none",
+      recentRuns: (d.recentRuns ?? null) as never,
+      newRunnerUntil,
+      weekSchedule: planLayout as never,
+      runFitness: profile.runFitness ?? null,
+      runTimeLimits: profile.runTimeLimits ?? null,
+      runningBaseline: profile.runningBaseline ?? null,
+      ...(d.runMode === "race_prep"
+        ? { raceGoal: { distance: raceDistance, targetDate: raceTargetDate, ...(raceClimbM ? { climbM: raceClimbM } : {}) } }
+        : {}),
+      equipment: (profile.equipment ?? "full_gym") as never,
+      barbellAtHome: profile.barbellAtHome,
+      pullUpBar: profile.pullUpBar,
+      injuries: profile.injuries ?? [],
+      ...(d.runMode === "race_prep" && lifts ? { raceLegTrim } : {}),
+      currentDate: today,
+      existingState: state ?? undefined,
+      preserveHistory: true,
+    });
+  } catch (e) {
+    p.issues.push(`THROW buildPlan ${what}: ${(e as Error).message}`);
+    return null;
+  }
+  plan.profileUpdates.nonRaceGoal = d.runMode === "freeform" ? null : (profile.nonRaceGoal as never);
+  if (added?.ok) Object.assign(plan.profileUpdates, { runFrequency: added.patch.runFrequency });
+  const starterRunning = starterGoalIsActive(profile.starterGoal);
+  if (d.runMode === "starter" && !starterRunning) {
+    plan.profileUpdates.starterGoal = setStarterGoalPatch(today).starterGoal;
+  } else if (d.runMode !== "starter" && starterRunning && profile.starterGoal) {
+    plan.profileUpdates.starterGoal = starterGoalAfterSave(profile.starterGoal, savedRunMode, starterStage, today) ?? undefined;
+  }
+  if (d.runMode !== "race_prep") plan.profileUpdates.raceGoal = null;
+  if (plan.profileUpdates.nonRaceGoal === undefined) delete plan.profileUpdates.nonRaceGoal;
+  savePlan(p, plan, what);
+  return plan;
+}

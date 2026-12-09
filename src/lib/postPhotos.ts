@@ -28,6 +28,11 @@ export interface PostPhoto {
 /** A photo's id as the rules and storage.rules take it. */
 const PHOTO_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
+/** Project-scoped Firebase Storage prefix for post photos (defense-in-depth
+ *  matching `firestore.rules` `isPostPhotoUrl`). */
+const POST_PHOTO_URL_RE =
+  /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/adaptive-fitness-af8bb\.(?:firebasestorage\.app|appspot\.com)\/o\/post-photos%2F[A-Za-z0-9_-]{1,128}%2F[A-Za-z0-9_-]{1,128}%2F[A-Za-z0-9_-]{8,64}\.jpg(?:[?#].*)?$/;
+
 /** The largest side, in pixels, the rules take. */
 const MAX_SIDE = 4096;
 
@@ -42,7 +47,14 @@ function postPhotoOf(value: unknown): PostPhoto | null {
   if (!value || typeof value !== "object") return null;
   const { id, url, w, h } = value as Record<string, unknown>;
   if (typeof id !== "string" || !PHOTO_ID.test(id)) return null;
-  if (typeof url !== "string" || !url.startsWith("https://")) return null;
+  if (
+    typeof url !== "string" ||
+    url.length > 2048 ||
+    url.includes("..") ||
+    !POST_PHOTO_URL_RE.test(url)
+  ) {
+    return null;
+  }
   if (!isSide(w) || !isSide(h)) return null;
   return { id, url, w, h };
 }

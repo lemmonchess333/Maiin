@@ -49,27 +49,32 @@ own and are not listed.
 ## emilkowalski/skills
 
 - **Skills:** animate, animate-expo, animation-performance,
-  animation-vocabulary, apple-design, ask-sonner, break-ui, choreograph,
-  emil-design-eng, find-animation-opportunities, gestures,
-  improve-animations, mobile-native, pick-ui-library, prototype (here
-  `prototype-emil`), remove-animations, review-animations, write-swift
+  animation-vocabulary, apple-design, ask-emil, ask-sonner, break-ui,
+  choreograph, emil-design-eng, find-animation-opportunities,
+  fix-layout-shift, gestures, improve-animations, learn-taste,
+  mobile-native, pick-ui-library, prototype (here `prototype-emil`),
+  remove-animations, review-animations, write-swift
 - **Source:** [emilkowalski/skills](https://github.com/emilkowalski/skills),
-  updated 2026-11-18 to commit `64eb3de` (2026-11-15; upstream's "Fix wrong
-  APIs and cross-skill contradictions" pass, `0f2e23b`, changed every copy);
-  before that 2026-11-09 at `715c180` (four new skills:
-  animation-performance, choreograph, gestures, remove-animations); first
-  installed 2026-10-05 with `npx skills@latest add emilkowalski/skills
---agent claude-code --copy`. `skills-lock.json` records each skill's
-  source, hash and, since the CLI's lock format 2 (2026-11-18), the commit.
-- **Local changes:** his `prototype` is renamed `prototype-emil` (folder and
-  `name:`), because Matt's `prototype` already holds that name. Its entry is
-  left out of `skills-lock.json`, so the CLI won't write it back over Matt's.
-- **New upstream, not copied (2026-11-18):** `ask-emil`, a router over his
-  skills, which names `/prototype` (Matt's here) for his `prototype-emil`,
-  so it would need a local change to send people to the right one; and
-  `learn-taste`, which turns a session's design corrections into rules,
-  where this repo already has `retro` and the owner's dated decisions in
-  DESIGN_GUIDE §14. Both only run when called by name.
+  updated 2026-12-06 to commit `f2a50de` (every skill here, and three new
+  ones added by name the same day: ask-emil, fix-layout-shift, learn-taste);
+  before that 2026-11-09 to commit `715c180` (four
+  new skills: animation-performance, choreograph, gestures,
+  remove-animations); first installed 2026-10-05 with
+  `npx skills@latest add emilkowalski/skills --agent claude-code --copy`.
+  `skills-lock.json` records each skill's source, hash and, since the
+  2026-12-06 update, the commit it was copied at.
+- **Not copied:** nothing. Every skill upstream had at `f2a50de` is here.
+- **Local changes:**
+  - His `prototype` is renamed `prototype-emil` (folder and `name:`),
+    because Matt's `prototype` already holds that name. Its entry is left
+    out of `skills-lock.json`, so the CLI won't write it back over Matt's.
+  - `ask-emil` says `/prototype-emil` in the two places upstream says
+    `/prototype`, so its router sends a session to Emil's, not Matt's.
+  - `learn-taste` opens with one line naming `DESIGN_GUIDE.md` as this
+    repo's design rules file. Upstream writes to a `DESIGN.md` and creates
+    one where it is missing, which here would be a second rule file.
+  - `fix-layout-shift/Untitled` is upstream's own stray file, kept so the
+    copy still matches.
 
 ## graphify
 
@@ -166,7 +171,6 @@ does not contradict CLAUDE.md.
 | capawesome-team/skills (Capacitor)                      | Leads with adding the vendor's hosted MCP servers and its paid cloud for builds and store publishing; Tropos's native release is `deploy-ios.yml`                                                                                                                                                                                                                              |
 | ionic-team/capacitor-skills                             | No licence, so it cannot be copied                                                                                                                                                                                                                                                                                                                                             |
 | rorkai/app-store-connect-cli-skills                     | Drives App Store Connect through a third-party CLI with an API key; App Store Connect changes here are the owner's                                                                                                                                                                                                                                                             |
-| emilkowalski/skills `ask-emil`, `learn-taste`           | Above, under emilkowalski/skills                                                                                                                                                                                                                                                                                                                                               |
 | pbakaus/impeccable                                      | Added once and reverted (`228065c57`)                                                                                                                                                                                                                                                                                                                                          |
 | firebase/agent-skills `firebase-security-rules-auditor` | 85 generic lines (an allowance for one hardcoded admin email, a forced JSON score) that know nothing of the server-written collections, `isRestricted()`, `isEmailVerified()` or the `firestore.*.rules.test.ts` suites; it tells the agent to fix the rules; and it triggers on its own. Copied at `99954a3` (Apache-2.0) in this PR's first draft and taken out after review |
 | firebase/agent-skills, the rest                         | `firebase-firestore`, `firestore-rules-creation` and `firebase-basics` deploy rules with `npx -y firebase-tools@latest deploy`, where this repo deploys only through Deploy production and pins firebase-tools; the others are for products Tropos does not use                                                                                                                |
@@ -194,11 +198,15 @@ does not contradict CLAUDE.md.
   upstream's `prototype` over `prototype-emil` by hand and set its `name:`
   again. Check `git status` afterwards: the CLI installs any skill it finds
   under its own name, so a new upstream skill that shares a name with one
-  here will overwrite it. Since 2026-11 the CLI also writes a second copy of
-  each skill under `.agents/skills/`; delete that folder, as the copies here
-  live in `.claude/skills/`. `update` only refreshes skills already in
-  `skills-lock.json`; a new upstream skill is added with `add` after reading
-  it.
+  here will overwrite it. It also writes a second copy of every skill to
+  `.agents/skills/`, which this repo does not keep: delete `.agents/`. Then
+  check that each skill a copy points to is here:
+  `grep -rhoE '\.\./[a-z-]+/SKILL\.md' .claude/skills | sort -u`.
+  The update writes upstream's text back over `ask-emil` and `learn-taste`,
+  so re-apply their local changes above. Add a new upstream skill by name,
+  `npx skills@latest add emilkowalski/skills --agent claude-code --copy -s <name> -y`,
+  never with `update --discover`: that installs upstream's `prototype`
+  too, over Matt's.
 - **graphify:** either re-run its installer, which rewrites the hooks in
   `.claude/settings.json` and the CLAUDE.md graphify section (diff both
   before committing), or, as on 2026-11-18, `pip download graphifyy` into

@@ -5,14 +5,13 @@ import path from "path";
 import { shrinkFormFrames } from "./scripts/art/shrink-form-frames.ts";
 import { universalLinksPlugin } from "./scripts/ios/universal-links.ts";
 import { firstPaintFontPreloads } from "./scripts/first-paint-fonts.ts";
+import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
 
 const isCapacitor = process.env.CAPACITOR_BUILD === "true";
-// Firebase Hosting serves from the domain root, AND from the same origin as the
-// Firebase auth handler (PROJECT.firebaseapp.com/__/auth/handler) — which is
-// what makes OAuth sign-in (Apple/Google popup) work on iOS Safari. GitHub
-// Pages serves under /Maiin/ on a *different* domain (…github.io), so its
-// cross-origin auth popup is severed by Safari ITP. Build with HOSTING_TARGET
-// =firebase for the root-based, same-origin Hosting bundle.
+// Firebase Hosting serves troposfit.com from the domain root. Since App1 Q52
+// (owner, 15 Nov 2026) it serves the website, not the app: build with
+// HOSTING_TARGET=firebase for the root-based website (websiteEntryPlugin).
+// GitHub Pages serves the whole app under /Maiin/, the development surface.
 const isFirebaseHosting = process.env.HOSTING_TARGET === "firebase";
 
 /**
@@ -78,7 +77,7 @@ function shrinkFormFramesPlugin(): Plugin {
   };
 }
 
-/** Preloads the two font files the first screen draws with from
+/** Preloads the font files the first screen draws with from
  * `dist/index.html` (`scripts/first-paint-fonts.ts`), so a first visit on
  * the web fetches them with the stylesheet instead of after it. */
 function firstPaintFontsPlugin(): Plugin {
@@ -144,6 +143,10 @@ export default defineConfig(({ mode }) => ({
       process.env.IOS_APP_ID_PREFIX,
       isFirebaseHosting && !isCapacitor
     ),
+    // troposfit.com is the website, not the app (App1 Q52): the Hosting
+    // build's index.html is website.html. Pages and the iPhone app keep
+    // the app's index.html.
+    websiteEntryPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
     shrinkFormFramesPlugin(),
     firstPaintFontsPlugin(),
     react(),
@@ -164,8 +167,8 @@ export default defineConfig(({ mode }) => ({
 
     // Inline assets smaller than Vite's 4KB default, keep larger ones as
     // separate files, and never inline a font: index.html's CSP takes fonts
-    // from 'self' only, so a font inlined as a data: URL is refused (Plus
-    // Jakarta Sans's extended-Cyrillic subset, 2.3KB, was). cspFonts.test.ts.
+    // from 'self' only, so a font inlined as a data: URL is refused (the
+    // old text face's extended-Cyrillic subset, 2.3KB, was). cspFonts.test.ts.
     assetsInlineLimit: (file) =>
       /\.(woff2?|ttf|otf|eot)$/i.test(file) ? false : undefined,
 
@@ -203,10 +206,13 @@ export default defineConfig(({ mode }) => ({
  *  Only packages are pinned: the app's own code follows its imports. */
 function chunkFor(id: string) {
   if (!id.includes("node_modules")) return undefined;
-  if (id.includes("node_modules/recharts/")) return "charts";
+  if (/node_modules\/(recharts|victory-vendor|d3-[^/]+)\//.test(id))
+    return "charts";
   if (id.includes("node_modules/maplibre-gl/")) return "maplibre";
-  if (/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(id))
-    return "motion";
+  if (id.includes("node_modules/three/")) return "three";
+  // framer-motion / motion-dom / motion-utils are left unpinned so Rolldown
+  // naturally splits `domAnimation` (loaded by MotionRoot) from `domMax`
+  // drag/layout projection (loaded only by MotionMaxRoot on Food/Comments).
   if (id.includes("node_modules/date-fns/")) return "date-fns";
   if (id.includes("node_modules/@zxing/")) return "barcode";
   if (id.includes("node_modules/react-body-highlighter/"))

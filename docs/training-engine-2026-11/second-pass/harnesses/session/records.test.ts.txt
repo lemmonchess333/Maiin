@@ -1,0 +1,64 @@
+/** Scratch (research only): what the session calls a new best. */
+import { it } from "vitest";
+import { sessionRecords } from "@/features/program/sessionRecords";
+import { buildPRMap, setPRDescription } from "@/lib/prTracking";
+import { bestSetPerExercise } from "@/lib/liftRecords";
+import { build } from "./checks";
+
+const run = (label: string, name: string, history: { date: string; sets: { weightKg: number; reps: number; type?: string }[] }[], today: { weight: number; reps: number; type?: string }[]) => {
+  const workouts = history.map((h) => ({ date: h.date, exercises: [{ exerciseName: name, sets: h.sets }] }));
+  const map = buildPRMap(workouts);
+  const counts = { [name]: history.length };
+  const res = sessionRecords(map, {}, counts, [{ name }], [today.map((s) => ({ ...s, completed: true, type: s.type ?? "working" }))], "2026-12-01");
+  const lines = [...res.results.values()].map((r) => `${r.kind}: ${setPRDescription(r, "kg", undefined)}`);
+  console.log(`## ${label}\n   history ${history.map((h) => h.sets.map((s) => `${s.weightKg}x${s.reps}`).join(",")).join(" | ")}\n   today ${today.map((s) => `${s.weight}x${s.reps}${s.type ? "(" + s.type + ")" : ""}`).join(", ")}\n   -> ${lines.join(" / ") || "nothing"}`);
+};
+
+it("bests", () => {
+  // Weighted pull-ups: the stored weight is the load added (Pgm8 L6).
+  run("pull-ups, +5 kg x 10 before, +10 kg x 3 today (bodyweight 80 kg: 85x10 is e1RM 113, 90x3 is 99)", "Pull-Ups",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 5, reps: 10 }, { weightKg: 5, reps: 10 }] })),
+    [{ weight: 10, reps: 3 }]);
+  run("pull-ups, belt step: +2.5 x 12 before, +5 x 8 today (82.5x12 = 115.5, 85x8 = 107.7)", "Pull-Ups",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 2.5, reps: 12 }, { weightKg: 2.5, reps: 12 }, { weightKg: 2.5, reps: 12 }] })),
+    [{ weight: 5, reps: 8 }, { weight: 5, reps: 8 }, { weight: 5, reps: 8 }]);
+  run("dips, first set with a plate after bodyweight-only history", "Tricep Dips",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 0, reps: 15 }, { weightKg: 0, reps: 14 }] })),
+    [{ weight: 2.5, reps: 6 }]);
+  run("bench, a drop set after the work", "Bench Press",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 60, reps: 8 }, { weightKg: 60, reps: 8 }] })),
+    [{ weight: 60, reps: 8 }, { weight: 40, reps: 20, type: "dropset" }]);
+  run("bench, a lighter set at many reps (back-off) after 5s", "Bench Press",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 80, reps: 5 }, { weightKg: 80, reps: 5 }] })),
+    [{ weight: 80, reps: 5 }, { weight: 50, reps: 22 }]);
+  run("bench, a set lighter than the plan, at a new rep count", "Bench Press",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 80, reps: 5 }] })),
+    [{ weight: 40, reps: 12 }]);
+
+  // Bests list for the weighted pull-ups (App1 Q15's one record book)
+  const rec = bestSetPerExercise([
+    { date: "2026-11-01", exercises: [{ exerciseName: "Pull-Ups", sets: [{ weightKg: 5, reps: 10 }] }] },
+    { date: "2026-11-20", exercises: [{ exerciseName: "Pull-Ups", sets: [{ weightKg: 10, reps: 3 }] }] },
+  ], { newSinceKey: "2026-11-24" });
+  console.log("Bests row for Pull-Ups:", JSON.stringify(rec));
+});
+
+it("one lift, two names: records split", () => {
+  const home = build({ equipment: "home_gym", experience: "beginner", primaryGoal: "hypertrophy", daysPerWeek: 4, pullUpBar: true } as never);
+  const hurt = build({ equipment: "full_gym", experience: "beginner", primaryGoal: "strength", daysPerWeek: 2, injuries: ["lower_back"] } as never);
+  const names = (p: ReturnType<typeof build>) => [...new Set(p.programState.workouts.flatMap((d) => d.exercises.filter((e) => e.exerciseId === "db-shoulder-press").map((e) => e.name)))];
+  console.log("db-shoulder-press named, home gym plan:", names(home), " full gym + lower back plan:", names(hurt));
+  // Three sessions under the plan's name, then the same lift added in a session (catalogue name)
+  const history = [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, exercises: [{ exerciseName: "Seated DB Press", sets: [{ weightKg: 20, reps: 10 }] }] }));
+  history.push(...[4, 5, 6].map((i) => ({ date: `2026-11-0${i}`, exercises: [{ exerciseName: "Dumbbell Shoulder Press", sets: [{ weightKg: 12.5, reps: 10 }] }] })));
+  const map = buildPRMap(history);
+  const res = sessionRecords(map, {}, { "Seated DB Press": 3, "Dumbbell Shoulder Press": 3 }, [{ name: "Dumbbell Shoulder Press" }], [[{ weight: 15, reps: 10, completed: true, type: "working" }]], "2026-12-01");
+  console.log("PR map keys:", Object.keys(map), "\n15 kg x 10 as 'Dumbbell Shoulder Press' after 20 kg x 10 as 'Seated DB Press':", [...res.results.values()].map((r) => `${r.kind}: ${setPRDescription(r, "kg")}`));
+  console.log("Bests rows:", JSON.stringify(bestSetPerExercise(history, { newSinceKey: "2026-11-01" }).map((r) => `${r.name} ${r.weight}x${r.reps}`)));
+});
+
+it("the heaviest weight ever lifted, as a single", () => {
+  run("squat 100x5 before, 110x1 today", "Barbell Squat",
+    [1, 2, 3].map((i) => ({ date: `2026-11-0${i}`, sets: [{ weightKg: 100, reps: 5 }, { weightKg: 100, reps: 5 }] })),
+    [{ weight: 110, reps: 1 }]);
+});

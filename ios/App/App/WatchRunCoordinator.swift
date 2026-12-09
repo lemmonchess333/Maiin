@@ -1,5 +1,10 @@
 import Foundation
 import WatchConnectivity
+import os
+
+/// Where a state the Watch never got, or one not kept, is written down:
+/// both failed silently, so a Watch showing an old run left no trace.
+private let watchLog = Logger(subsystem: "app.tropos", category: "watch-run")
 
 /// The phone owns the run. This class only moves snapshots and commands across
 /// WatchConnectivity and retains unhandled input until the web run engine acks it.
@@ -457,7 +462,11 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
                 // All callers of state sends hold `lock` while this value is
                 // read, so the context and direct message carry one version.
                 outbound["transportGeneration"] = transportGeneration
-                try? session.updateApplicationContext(outbound)
+                do {
+                    try session.updateApplicationContext(outbound)
+                } catch {
+                    watchLog.error("Run state not sent to the Watch: \(error.localizedDescription, privacy: .public)")
+                }
             } else {
                 session.transferUserInfo(outbound)
             }
@@ -496,7 +505,10 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             "commands": commands,
             "heartRates": heartRates
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: state) else { return false }
+        guard let data = try? JSONSerialization.data(withJSONObject: state) else {
+            watchLog.error("Run state could not be written as JSON")
+            return false
+        }
         let folder = stateURL.deletingLastPathComponent()
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -505,6 +517,7 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             try data.write(to: stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch {
+            watchLog.error("Run state not kept: \(error.localizedDescription, privacy: .public)")
             return false
         }
     }

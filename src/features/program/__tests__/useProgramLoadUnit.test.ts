@@ -121,8 +121,13 @@ import { __resetCommandOutboxForTests } from "../commandOutbox";
 
 const PROGRAM = "users/test-user-1/programState/current";
 
-function seed(loadUnit?: "kg" | "lbs"): void {
+function seed(loadUnit?: "kg" | "lbs", benchKg?: number): void {
   const state = {
+    // A plan on today's schema, so no load-time repair moves its weights;
+    // the older suites seed one from before it.
+    ...(benchKg !== undefined
+      ? { programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION }
+      : {}),
     weekNumber: 1,
     splitType: "upper_lower",
     goal: "recomp",
@@ -139,7 +144,7 @@ function seed(loadUnit?: "kg" | "lbs"): void {
             movementCategory: "horizontal_push",
             sets: 3,
             reps: 8,
-            weight: 60,
+            weight: benchKg ?? 60,
             progressionType: "double",
           },
         ],
@@ -160,8 +165,8 @@ const settingsSent = () =>
     .map(([command]) => command as Record<string, unknown>)
     .filter((command) => command.kind === "setProgramSettings");
 
-async function mounted(loadUnit?: "kg" | "lbs") {
-  seed(loadUnit);
+async function mounted(loadUnit?: "kg" | "lbs", benchKg?: number) {
+  seed(loadUnit, benchKg);
   const hook = renderHook(() => useProgram());
   await waitFor(() =>
     expect(
@@ -235,5 +240,29 @@ describe("the plan's copy of the lifting unit", () => {
     });
     expect(settingsSent()).toHaveLength(1);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Small plates put away mid-plan (engine audit, 30 November 2026, S13): the
+ * plan's weights come down onto the plates left as the setting is sent,
+ * here as on the server (`withProgramSettings`), so a 61.25 kg bench is
+ * 60 kg on Train at once rather than after the next step or lowering.
+ */
+describe("small plates put away", () => {
+  const benchWeight = (hook: { result: { current: unknown } }) =>
+    (hook.result.current as { programState: ProgramState | null }).programState
+      ?.workouts[0].exercises[0].weight;
+
+  it("brings the plan's weights onto the plates as the setting is sent", async () => {
+    // Offline, so the change the screen shows is the one this phone made.
+    sendProgramCommand.mockRejectedValue(new Error("offline"));
+    const hook = await mounted(undefined, 61.25);
+    expect(benchWeight(hook)).toBe(61.25);
+    await act(async () => {
+      await hook.result.current.updateSettings({ smallPlates: false });
+    });
+    expect(settingsSent()[0].settings).toMatchObject({ smallPlates: false });
+    expect(benchWeight(hook)).toBe(60);
   });
 });

@@ -31,7 +31,11 @@ import {
  * A restricted account can take a like back but not give one (S4e): the
  * tap says why rather than flipping.
  */
-export function useSpacePostLikes(spaceId: string, postIds: string[]) {
+export function useSpacePostLikes(
+  spaceId: string,
+  postIds: string[],
+  reloadNonce = 0
+) {
   const { user, profile } = useAuth();
   const uid = user?.uid ?? null;
   const { isRestricted } = useRestrictedStatus(uid ?? undefined);
@@ -39,29 +43,36 @@ export function useSpacePostLikes(spaceId: string, postIds: string[]) {
   const [deltas, setDeltas] = useState<Record<string, number>>({});
   const busyRef = useRef<Set<string>>(new Set());
 
-  // Reset on account switch (adjust-during-render idiom is overkill
-  // here — the page remounts per space; an effect keyed on uid is
-  // enough and keeps the read below in one place).
-  const seededForRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (seededForRef.current === uid) return;
-    seededForRef.current = uid;
-    setLiked(new Set());
-    setDeltas({});
-  }, [uid]);
+  // Track which (uid, spaceId) pair the seeded set belongs to so account
+  // or space switches clear all state, while pagination ("Load more") only
+  // reads likes/{uid} for the newly appended post IDs.
+  const scopeRef = useRef<string | null>(null);
+  const seededIdsRef = useRef<Set<string>>(new Set());
+  const reloadRef = useRef<number>(reloadNonce);
 
-  // Seed liked state once per (uid, post list). Missing docs are the
-  // common case — getDoc(exists=false) is still one read each, bounded
-  // by the page's post list.
-  const seededPostsRef = useRef<string>("");
+  useEffect(() => {
+    const scope = `${uid ?? ""}:${spaceId}`;
+    const scopeChanged = scopeRef.current !== scope;
+    const reloaded = reloadRef.current !== reloadNonce;
+    if (!scopeChanged && !reloaded) return;
+    scopeRef.current = scope;
+    reloadRef.current = reloadNonce;
+    setDeltas({});
+    if (scopeChanged) {
+      seededIdsRef.current = new Set();
+      setLiked(new Set());
+    }
+  }, [uid, spaceId, reloadNonce]);
+
+  // Seed liked state once per unseen postId within the current (uid, space).
   useEffect(() => {
     if (!uid || postIds.length === 0) return;
-    const key = `${uid}:${postIds.join(",")}`;
-    if (seededPostsRef.current === key) return;
-    seededPostsRef.current = key;
+    const unseen = postIds.filter((id) => !seededIdsRef.current.has(id));
+    if (unseen.length === 0) return;
+    for (const id of unseen) seededIdsRef.current.add(id);
     let cancelled = false;
     Promise.all(
-      postIds.map(async (postId) => {
+      unseen.map(async (postId) => {
         try {
           const snap = await getDoc(
             doc(db, "spaces", spaceId, "posts", postId, "likes", uid)
@@ -73,7 +84,13 @@ export function useSpacePostLikes(spaceId: string, postIds: string[]) {
       })
     ).then((results) => {
       if (cancelled) return;
-      setLiked(new Set(results.filter((r): r is string => r !== null)));
+      const found = results.filter((r): r is string => r !== null);
+      if (found.length === 0) return;
+      setLiked((prev) => {
+        const next = new Set(prev);
+        for (const id of found) next.add(id);
+        return next;
+      });
     });
     return () => {
       cancelled = true;

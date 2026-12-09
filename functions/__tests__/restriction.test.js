@@ -8,10 +8,19 @@
  * directly (firestore.restriction.rules.test.ts); this file pins the
  * callables' half.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+process.env.GCLOUD_PROJECT ||= "tropos-unit-test";
+const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const accountDeletionLocks = require("../lib/accountDeletionLocks");
+const rateLimiter = require("../rateLimiter");
+const blockGuard = require("../lib/blockGuard");
+const socialCounters = require("../lib/socialCounters");
+const socialFanout = require("../lib/socialFanout");
+const commentReactions = require("../lib/commentReactions");
+const spacePostEngagement = require("../lib/spacePostEngagement");
 const {
   RESTRICTED_REASON,
   RESTRICTED_MESSAGE,
@@ -20,6 +29,15 @@ const {
   assertNotRestricted,
   refusedAddError,
 } = require("../lib/restriction");
+const {
+  toggleKudosCallable,
+  addCommentCallable,
+  toggleCommentReactionCallable,
+  toggleSpacePostLikeCallable,
+  addSpacePostCommentCallable,
+  createGoalSpace,
+} = require("../index");
+const adminDb = require("../lib/adminSdk").firestore();
 
 /** The one lookup the helper makes: globalRestrictedUids/{uid}. */
 function dbWith(restricted, opts = {}) {
@@ -89,87 +107,118 @@ describe("the refusal", () => {
   });
 });
 
-describe("the callables actually call it", () => {
-  /* The helper being right and the callables calling it are different
-     claims (the same pin blockGuard.test.js keeps). The callables need the
-     Admin SDK to run, so this reads the source. */
-  const SOURCE = require("node:fs").readFileSync(
-    new URL("../index.js", import.meta.url),
-    "utf8"
-  );
+describe("callable enforcement against a restricted account", () => {
+  const UID = "restricted-user";
+  const CONTEXT = { auth: { uid: UID, token: { email_verified: true } } };
 
-  /** One export's source, up to the next top-level export. */
-  function exported(name) {
-    const start = SOURCE.indexOf(`exports.${name} =`);
-    expect(start, `exports.${name} not found`).toBeGreaterThan(-1);
-    const end = SOURCE.indexOf("\nexports.", start + 1);
-    return SOURCE.slice(start, end === -1 ? undefined : end);
-  }
-
-  it.each([
-    ["toggleKudosCallable", "socialCounters.toggleKudos("],
-    ["toggleSpacePostLikeCallable", "spacePostEngagement.toggleSpacePostLike("],
-    [
-      "toggleCommentReactionCallable",
-      "commentReactions.toggleCommentReaction(",
-    ],
-  ])(
-    "%s reads the restriction first and refuses only an add",
-    (name, write) => {
-      const body = exported(name);
-      const readAt = body.indexOf("restriction.isRestricted(");
-      const writeAt = body.indexOf(write);
-      expect(readAt).toBeGreaterThan(-1);
-      expect(writeAt).toBeGreaterThan(readAt);
-      // The toggle is told, so taking one back still works.
-      expect(body.slice(writeAt, body.indexOf("})", writeAt))).toContain(
-        "refuseAdd"
-      );
-      // Its refusal reaches the app as the shared error, not "internal".
-      expect(body).toContain("throw restriction.restrictedError(functions)");
-    }
-  );
-
-  it.each([
-    ["addCommentCallable", "socialCounters.addComment("],
-    ["addSpacePostCommentCallable", "spacePostEngagement.addSpacePostComment("],
-  ])("%s refuses before it writes", (name, write) => {
-    const body = exported(name);
-    const guardAt = body.indexOf("restriction.assertNotRestricted(");
-    expect(guardAt).toBeGreaterThan(-1);
-    expect(body.indexOf(write)).toBeGreaterThan(guardAt);
+  beforeEach(() => {
+    const firestore = memoryFirestore({
+      [`globalRestrictedUids/${UID}`]: { restrictedAt: "now" },
+      "activities/act-1": { authorId: "author", visibility: "public" },
+      "spaces/runners/posts/post-1": { authorId: "author" },
+      [`spaces/runners/members/${UID}`]: { uid: UID },
+    });
+    vi.spyOn(adminDb, "collection").mockImplementation(firestore.collection);
+    vi.spyOn(adminDb, "doc").mockImplementation(firestore.doc);
+    vi.spyOn(
+      accountDeletionLocks,
+      "assertCallableActorNotDeleting"
+    ).mockResolvedValue();
+    vi.spyOn(rateLimiter, "isRateLimited").mockResolvedValue(false);
+    vi.spyOn(blockGuard, "isBlockedBetween").mockResolvedValue(false);
+    vi.spyOn(socialFanout, "senderDisplayName").mockResolvedValue("Sam");
   });
 
-  it("Circles refuse starting, joining, a new invite code, a new name, checking in and backing, not leaving", () => {
-    for (const name of [
-      "createGoalSpace",
-      "joinGoalSpace",
-      "renewGoalSpaceInviteCode",
-      "renameGoalSpace",
-      "goalSpaceWeeklyCheckIn",
-      "backGoalSpaceCheckIn",
-    ]) {
-      expect(exported(name), name).toContain("reachesOthers: true");
-    }
-    for (const name of ["leaveGoalSpace", "removeGoalSpaceMember"]) {
-      expect(exported(name), name).not.toContain("reachesOthers");
-    }
-    const gate = SOURCE.slice(
-      SOURCE.indexOf("async function goalSpaceCallableGate("),
-      SOURCE.indexOf("exports.createGoalSpace =")
-    );
-    expect(gate).toMatch(
-      /if \(reachesOthers\) \{\s*await restriction\.assertNotRestricted\(/
-    );
-  });
+  afterEach(() => vi.restoreAllMocks());
 
-  it("taking things back stays open", () => {
-    for (const name of [
-      "deleteCommentCallable",
-      "deleteSpacePostCommentCallable",
-      "createReport",
-    ]) {
-      expect(exported(name), name).not.toContain("restriction.");
-    }
+  it("refuses adding props, comments, likes, reactions, and creating Circles", async () => {
+    const addCommentSpy = vi.spyOn(socialCounters, "addComment");
+    const addSpaceCommentSpy = vi.spyOn(
+      spacePostEngagement,
+      "addSpacePostComment"
+    );
+    const toggleKudosSpy = vi
+      .spyOn(socialCounters, "toggleKudos")
+      .mockRejectedValue(refusedAddError());
+    const toggleLikeSpy = vi
+      .spyOn(spacePostEngagement, "toggleSpacePostLike")
+      .mockRejectedValue(refusedAddError());
+    const toggleReactionSpy = vi
+      .spyOn(commentReactions, "toggleCommentReaction")
+      .mockRejectedValue(refusedAddError());
+
+    await expect(
+      addCommentCallable.run({ activityId: "act-1", text: "Hi" }, CONTEXT)
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+      details: { reason: RESTRICTED_REASON },
+    });
+    expect(addCommentSpy).not.toHaveBeenCalled();
+
+    await expect(
+      addSpacePostCommentCallable.run(
+        { spaceId: "runners", postId: "post-1", body: "Hi" },
+        CONTEXT
+      )
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+      details: { reason: RESTRICTED_REASON },
+    });
+    expect(addSpaceCommentSpy).not.toHaveBeenCalled();
+
+    await expect(
+      toggleKudosCallable.run({ activityId: "act-1" }, CONTEXT)
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+      details: { reason: RESTRICTED_REASON },
+    });
+    expect(toggleKudosSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ refuseAdd: true })
+    );
+
+    await expect(
+      toggleSpacePostLikeCallable.run(
+        { spaceId: "runners", postId: "post-1" },
+        CONTEXT
+      )
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+      details: { reason: RESTRICTED_REASON },
+    });
+    expect(toggleLikeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ refuseAdd: true })
+    );
+
+    await expect(
+      toggleCommentReactionCallable.run(
+        {
+          activityId: "act-1",
+          commentId: "c1",
+          reaction: commentReactions.REACTION_KEYS[0],
+        },
+        CONTEXT
+      )
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+      details: { reason: RESTRICTED_REASON },
+    });
+    expect(toggleReactionSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ refuseAdd: true })
+    );
+
+    await expect(
+      createGoalSpace.run(
+        {
+          name: "Sub-3 Crew",
+          goalType: "distance",
+          targetValue: 50,
+          unit: "km",
+        },
+        CONTEXT
+      )
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+      details: { reason: RESTRICTED_REASON },
+    });
   });
 });

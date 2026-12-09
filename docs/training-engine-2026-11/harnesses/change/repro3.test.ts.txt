@@ -1,0 +1,43 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { layOutWeek } from "@/lib/layOutWeek";
+import { HYBRID_3_4_TRIM, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
+import { INTERMEDIATE_MAN } from "@/test/sim/liftPersonas";
+import { check, day, openOn, runsLine, weekOf, weekLine, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+import { runSave } from "./runSave";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const ids = ["squat", "deadlift", "bench-press"];
+const lifts = (st: Person["state"]) => st.workouts.map((d) => `${d.completed ? "[done]" : d.skipped ? "[skipped]" : ""}${d.dayName.replace("Full Body — ", "FB ")}: ${d.exercises.filter((e) => ids.includes(e.exerciseId)).map((e) => `${e.exerciseId} ${e.sets}x${e.reps}@${e.weight}${e.preDeloadWeight !== undefined ? `(stash ${e.preDeloadWeight})` : ""}`).join(", ")}`).join(" | ");
+const home = (p: Person, s: Snap) => { const lay = layOutWeek({ weekKey: weekOf(p.today), today: p.today, profile: p.profile, programState: p.state, workouts: s.workouts as never, runs: s.runs as never, claimMap: new Map() }); return `toDo=${lay.stillToDo.length} raceRest=${lay.raceRest.length} next=${lay.next?.dayName ?? "none"} days=[${lay.days.map((d) => d.sessions.map((x) => (x.sport === "lift" ? "L" : "R") + (x.state ? `:${x.state}` : "")).join("+") || ".").join(" ")}]`; };
+const at = (snaps: Snap[], date: string) => snaps.find((s) => s.date === date)!;
+it("race lifecycle repros", () => {
+  const snaps = capture(HYBRID_3_4_TRIM, 22, "2026-03-09");
+  const race = snaps[0].profile.raceGoal!.targetDate; // Sunday
+  P(`race ${race}`);
+  // R7: the race cancelled in its week.
+  for (const off of [-6, -4]) {
+    const s = at(snaps, day(race, off));
+    const p = personFrom(s, "cancel");
+    P(`\nR7 ${s.date} (race ${off}) raceWeek=${p.state.raceWeek} phase=${p.state.currentPhase}\n   lifts ${lifts(p.state)}\n   runs ${runsLine(p.state)}`);
+    runSave(p, { runMode: "freeform" }, "race removed");
+    P(`  race removed -> raceWeek=${p.state.raceWeek} phase=${p.state.currentPhase} mode=${p.profile.runMode} raceGoal=${JSON.stringify(p.profile.raceGoal)} legTrim=${String(p.profile.raceLegTrim)}\n   lifts ${lifts(p.state)}\n   runs ${runsLine(p.state)}\n   home ${home(p, s)}`);
+    for (const later of [7, 14]) { openOn(p, day(s.date, later)); P(`  +${later}d raceWeek=${p.state.raceWeek} phase=${p.state.currentPhase} wk=${p.state.weekNumber}: ${lifts(p.state)}`); }
+    P(`  issues ${p.issues.join("; ")}`);
+  }
+  // R8: a lifter adds a race very close.
+  const ls = capture(INTERMEDIATE_MAN, 6, "2026-03-09");
+  for (const [date, label] of [["2026-04-01", "Wed"], ["2026-04-03", "Fri"], ["2026-04-05", "Sun"]] as const) {
+    const s = at(ls, date);
+    for (const off of [0, 1, 2, 3, 6, 8]) {
+      const p = personFrom(s, `race in ${off}`);
+      const before = lifts(p.state);
+      runSave(p, { runMode: "race_prep", raceDistance: "10k", raceTargetDate: day(date, off), weeklyRunDays: 3, runLevel: "regular" }, "race added");
+      P(`\nR8 lifter (4 days) on ${label} ${date} adds a 10K in ${off} days (${day(date, off)}): week=${weekLine(p.profile)} raceWeek=${p.state.raceWeek} phase=${p.state.currentPhase} plan=${JSON.stringify({ tw: p.state.runPlan?.totalWeeks, cw: p.state.runPlan?.currentWeek, lead: p.state.runPlan?.leadInWeek, below: p.state.runPlan?.belowFloor, comp: p.state.runPlan?.compressed })}\n   before ${before}\n   lifts  ${lifts(p.state)}\n   runs   ${runsLine(p.state)}\n   home   ${home(p, s)}\n   issues ${[...check(p, "x"), ...p.issues].join("; ")}`);
+      p.issues.length = 0;
+      for (const later of [off + 1, off + 8]) { openOn(p, day(date, later)); P(`   ${p.today} (race +${later - off}): mode=${p.profile.runMode} plan.phase=${p.state.runPlan?.phase} raceWeek=${p.state.raceWeek} runs ${runsLine(p.state)} | ${lifts(p.state)} ${[...check(p, "x"), ...p.issues].join("; ")}`); p.issues.length = 0; }
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro3.out", out.join("\n"));
+}, 600000);

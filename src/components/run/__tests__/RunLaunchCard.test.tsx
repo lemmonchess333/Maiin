@@ -8,7 +8,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { RUN } from "@/test/journeyScreens";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import RunLaunchCard from "../RunLaunchCard";
-import type { RunTemplate } from "@/lib/workoutTemplates";
+import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 
 /* These components read the display unit, which resolves from the auth
    profile — and `useAuth` throws outside an AuthProvider, which none of
@@ -107,34 +107,21 @@ describe("RunLaunchCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("Run21 (2): names a long run's race-pace finish, on the card and its Start", () => {
+  it("Run24 (5): names a long run's race-pace blocks, with their size and pace", () => {
+    // Eng1 call 12: the one long run that runs race pace is the plan's
+    // race-pace long run; a plain long run no longer finishes at it.
+    const twin = RUN_TEMPLATES.find((t) => t.id === "long_16k_hmp")!;
+    const blocks = twin.config.racePaceBlocks!;
     setup({
-      workout: {
-        id: "long_15k",
-        name: "Long 15K",
-        type: "long",
-        icon: "mountain",
-        description: "Easy-to-moderate effort, time on feet",
-        estimatedDuration: 85,
-        config: { targetDistanceKm: 15 },
-      },
-      racePace: { kind: "finish" as const, blockKm: 5, goalPaceS: 300 },
-      purpose:
-        "It rehearses race day on tired legs: your pace, your fuelling and your focus.",
+      workout: twin,
+      racePace: { kind: "blocks" as const, goalPaceS: 300 },
     });
     expect(
-      screen.getByRole("heading", { name: "Long 15K with race pace" })
+      screen.getByRole("heading", { name: twin.name })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Start Long 15K with race pace/ })
+      screen.getByText(`${blocks.reps} × ${blocks.blockKm} km at 5:00 /km`)
     ).toBeInTheDocument();
-    // Its size and pace, which the name and lines leave out.
-    expect(screen.getByText("Last 5 km at 5:00 /km")).toBeInTheDocument();
-    const why = screen.getByText("Why this run").closest("details")!;
-    expect(why).toHaveTextContent(
-      /What it is.*finishing at your goal race pace/
-    );
-    expect(why).toHaveTextContent(/If it feels wrong.*Run the rest easy/);
   });
 
   it("Run21 (3): names a tempo at the goal race pace, with its own lines", () => {
@@ -170,6 +157,11 @@ describe("RunLaunchCard", () => {
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
     expect(screen.getByText("5 km")).toBeInTheDocument();
     expect(screen.getByText("Today · Run day")).toBeInTheDocument();
+    const card = screen
+      .getByRole("heading", { name: "Easy 30" })
+      .closest("div.rounded-2xl")!;
+    expect(card).toHaveClass("bg-card", "surface-flat");
+    expect(card.parentElement).not.toHaveClass("justify-center");
   });
 
   it("Start fires onStart once", () => {

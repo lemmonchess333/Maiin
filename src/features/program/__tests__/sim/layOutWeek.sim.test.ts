@@ -21,7 +21,8 @@
  *     day card names on a later day of the strip, else the one its
  *     "tomorrow" line names for next week, is Train's "Up next";
  *   - runs keep their dates: every planned run of the week once, on its
- *     date, missed only once its day has passed, and every saved run once;
+ *     date, never missed while its week runs (Eng2 call 2: a passed one is
+ *     still to do until the week ends), and every saved run once;
  *   - the sessions drawn done are the sessions the week's count counts.
  *
  * Seed 1 for every lifting, action and running persona, at its own season
@@ -33,9 +34,15 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { nextUpIndex } from "@/features/program/nextUpCursor";
+import { legSets } from "@/features/program/legSets";
+import { isLongScheduledRun } from "@/lib/runSpacing";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";
 import { trainingWeek } from "@/lib/trainingWeek";
@@ -45,6 +52,7 @@ import {
   type LayoutLift,
   type LayoutRun,
   type WeekLayout,
+  nextPlanLiftIndex,
 } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { scheduledDaysSinceStart } from "@/lib/startDay";
@@ -305,8 +313,43 @@ function check(day: ObservedDay, tally: Tally): string[] {
     .concat(w.stillToDo)
     .map((l) => l.index!);
   const order = cursorSequence(day);
-  if (laid.join() !== order.join())
+  /* Eng1 call 3: the one way the laid order leaves the cursor's is a leg
+     day that slid onto a long run's eve giving the day to a lighter lift
+     waiting behind it, so every lift laid ahead of one the cursor puts
+     first sits on a long run's eve with fewer leg sets. */
+  const longRunEves = new Set(
+    w.days
+      .filter((d) =>
+        d.sessions.some(
+          (s) =>
+            s.sport === "run" &&
+            s.plan &&
+            !!s.runDay &&
+            isLongScheduledRun(s.runDay)
+        )
+      )
+      .map((d) => localDateString(addLocalDays(parseLocalDate(d.date), -1)))
+  );
+  const laidLifts = planLifts
+    .filter((l) => l.state === "today" || l.state === "planned")
+    .sort((a, b) => (a.date! < b.date! ? -1 : 1));
+  const rank = new Map(order.map((index, k) => [index, k]));
+  if ([...laid].sort().join() !== [...order].sort().join())
     fail(`lifts to do laid ${laid.join()}, the cursor's order ${order.join()}`);
+  laidLifts.forEach((l, p) => {
+    const jumped = laid
+      .slice(p + 1)
+      .filter((later) => (rank.get(later) ?? 0) < (rank.get(l.index!) ?? 0));
+    if (jumped.length === 0) return;
+    const legs = legSets(state.workouts[l.index!]);
+    if (
+      !longRunEves.has(l.date!) ||
+      jumped.some((j) => legSets(state.workouts[j]) <= legs)
+    )
+      fail(
+        `lifts to do laid ${laid.join()}, the cursor's order ${order.join()}: ${String(l.index)} on ${l.date} is no long run's eve give-way`
+      );
+  });
   // One lift of the plan to do per day.
   for (const d of w.days) {
     const toDo = d.sessions.filter(
@@ -327,8 +370,8 @@ function check(day: ObservedDay, tally: Tally): string[] {
       tally.doubleDays++;
   }
 
-  // Train's "Up next".
-  const up = nextUpIndex(state);
+  // Train's "Up next", by the week's own rule (Eng1 call 3).
+  const up = nextPlanLiftIndex(state, profile, date, workouts);
   if ((w.next?.index ?? -1) !== up)
     fail(
       `the layout's next is ${String(w.next?.index)}, Train's ${String(up)}`
@@ -400,10 +443,13 @@ function check(day: ObservedDay, tally: Tally): string[] {
     const r = shown[0];
     if (!r) continue;
     tally.runs++;
-    if (r.state === "missed" && r.date >= date)
-      fail(`run ${r.date} missed early`);
-    if ((r.state === "today" || r.state === "planned") && r.date < date)
-      fail(`run ${r.date} still to do after its day`);
+    // The week laid out is the one holding today, which has not ended.
+    if (r.state === "missed")
+      fail(`run ${r.date} missed before its week ended`);
+    if (r.state === "today" && r.date !== date)
+      fail(`run ${r.date} read as today on ${date}`);
+    if (r.state === "planned" && r.date === date)
+      fail(`run ${r.date} not read as today on its day`);
   }
   for (const run of runs.filter((r) => inWeek(r.day))) {
     const shown = w.entries.filter(

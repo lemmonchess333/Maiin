@@ -1,0 +1,9 @@
+import { it } from "vitest";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+it("dump", () => {
+  for (const t of RUN_TEMPLATES) {
+    const c = t.config as Record<string, unknown>;
+    const keys = Object.keys(c).filter((k) => !["target"].includes(k));
+    console.log(`${t.id} | ${t.type} | est ${t.estimatedDuration} | ${JSON.stringify(Object.fromEntries(keys.map((k) => [k, c[k]])))}`.slice(0, 600));
+  }
+});

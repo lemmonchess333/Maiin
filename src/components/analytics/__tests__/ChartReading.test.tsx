@@ -142,3 +142,114 @@ describe("a sport's weeks", () => {
     expect(line.className).not.toMatch(/success|warning|destructive/);
   });
 });
+
+/* The range before comes from a read that lands after the card is drawn.
+   Its sentence used to land with it: on the overview a one-line
+   "Compared with…" became a two-line sentence, and on a sport's page a
+   line appeared under the title, each pushing the rest of the page down.
+   While the read is out the line holds a sentence's place instead. */
+describe("a reading still being worked out", () => {
+  const HELD = {
+    text: "You trained 16 more sessions than the 30 days before.",
+    waiting: false,
+    pending: true,
+  };
+
+  it("holds the sentence's place on the overview, and says nothing yet", () => {
+    summary({
+      figures: FIGURES.map((f) =>
+        f.metric === "sessions" ? { ...f, change: null, reading: HELD } : f
+      ),
+    });
+    const line = screen.getByTestId("chart-reading-pending");
+    // The stand-in words size the line and are not there to be read.
+    const words = line.firstElementChild!;
+    expect(words).toHaveTextContent(HELD.text);
+    expect(words).toHaveAttribute("aria-hidden", "true");
+    expect(words.className).toMatch(/\btext-transparent\b/);
+    expect(screen.queryByTestId("chart-reading")).not.toBeInTheDocument();
+    // In the sentence's place, not beside the line it replaces.
+    expect(
+      screen.queryByText("Compared with the 30 days before")
+    ).not.toBeInTheDocument();
+  });
+
+  it("is set in the type the sentence will be", () => {
+    const { unmount } = summary({
+      figures: FIGURES.map((f) =>
+        f.metric === "sessions" ? { ...f, reading: HELD } : f
+      ),
+    });
+    const held = screen
+      .getByTestId("chart-reading-pending")
+      .className.split(" ")
+      .filter((token) => /^(text-(xs|sm|base|pretty)|font-|mt-)/.test(token))
+      .sort();
+    unmount();
+    summary();
+    const real = screen
+      .getByTestId("chart-reading")
+      .className.split(" ")
+      .filter((token) => /^(text-(xs|sm|base|pretty)|font-|mt-)/.test(token))
+      .sort();
+    expect(held).toEqual(real);
+  });
+
+  it("holds the figure's change line with it", () => {
+    /* A runner with no lifting has no change under any figure until the
+       range before is read, and the figures' row grew a line when it
+       landed. */
+    const { unmount } = summary({
+      figures: FIGURES.map((f) => ({
+        ...f,
+        change: null,
+        reading: f.metric === "sessions" ? HELD : null,
+      })),
+    });
+    const held = screen.getByTestId("change-pending");
+    expect(held.closest("button")).toHaveTextContent(/sessions/);
+    expect(held).toHaveAttribute("aria-hidden", "true");
+    const type = (el: Element) =>
+      el.className
+        .split(" ")
+        .filter((token) => /^(block|text-(xs|sm|base)|font-)/.test(token))
+        .sort();
+    const heldType = type(held);
+    unmount();
+    // The real line, in the same type.
+    summary();
+    const real = screen
+      .getByRole("radio", { name: /sessions/ })
+      .querySelector("span.text-xs")!;
+    expect(heldType).toEqual(type(real));
+    expect(screen.queryByTestId("change-pending")).toBeNull();
+  });
+
+  it("holds a sport's verdict line under its title", () => {
+    render(
+      <TrainingWeeksCard
+        title="Distance"
+        subtitle="Last 30 days"
+        figures={runningFigures({
+          distanceM: 52_000,
+          runs: 3,
+          seconds: 18_000,
+          unit: "km",
+        })}
+        bins={BINS}
+        granularity="weekly"
+        sport="running"
+        reading={runningBins("km")}
+        average={null}
+        averageText=""
+        verdict={{
+          text: "You ran 52.0 km more than the 30 days before.",
+          waiting: false,
+          pending: true,
+        }}
+      />
+    );
+    expect(screen.getByTestId("chart-reading-pending")).toBeInTheDocument();
+    expect(screen.queryByTestId("chart-reading")).not.toBeInTheDocument();
+  });
+});

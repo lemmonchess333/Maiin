@@ -95,6 +95,22 @@ describe("sanitizeProgramState", () => {
     expect(value.settings.junk).toBe(1);
   });
 
+  it("keeps a plan with no race date's first quality week (Run24 (8))", () => {
+    const runPlan = {
+      mode: "rolling",
+      rollingGoal: "build_10k",
+      currentWeek: 6,
+      rollingWeekKey: "2026-10-19",
+      qualityFrom: "2026-09-14",
+    };
+    const { value, dropped } = sanitizeProgramState({
+      ...realProgramState,
+      runPlan,
+    });
+    expect(dropped).toEqual([]);
+    expect(value.runPlan).toEqual(runPlan);
+  });
+
   it("returns non-object input unchanged with no drops", () => {
     expect(sanitizeProgramState(null)).toEqual({ value: null, dropped: [] });
     expect(sanitizeProgramState(undefined)).toEqual({

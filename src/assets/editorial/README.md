@@ -11,6 +11,28 @@ imagery (route scenes, muscle figures) by design. See `GLOSSARY.md` →
 "Editorial imagery" and `src/lib/editorialImages.ts` for the resolution
 logic.
 
+### Covers with recognisable people — 2026-11-30
+
+DS12 call 4: a cover on the free Unsplash licence that shows someone who
+could be recognised goes, since the free licence does not cover a
+recognisable person. Every cover was looked at whole and its people at
+native size. Two showed faces near the camera, and are replaced:
+
+| Asset                    | Photographer | Was                                            | Now                                           |
+| ------------------------ | ------------ | ---------------------------------------------- | --------------------------------------------- |
+| `space-chester-marathon` | Jonny Gios   | Eastgate Street crowded, faces and shop names  | The Eastgate Clock against a blue sky, no one |
+| `space-sheffield-half`   | Raygar He    | Two passers-by near the camera, a hotel's sign | The Town Hall's tower over the Peace Gardens  |
+
+No Unsplash+ photograph of either city could be found, so both are free
+photographs of the landmark with no one recognisable in them, as the other
+landmark covers are; 1200 × 600 WebP under 120 KB, original colour. Kept:
+Trail Running and Destination Races (runners seen from behind, far off;
+the owner kept both on 2026-11-12), crowds no one can be picked out of
+(Copenhagen's quay, Seville's plaza, Honolulu's beach), and London 10,000
+and the Big Half, which the owner supplied and keeps. Records, with
+location evidence, are in
+[`sources-2026-11-30-free-covers.json`](./sources-2026-11-30-free-covers.json).
+
 ### Unsplash+ Space covers — 2026-11-12
 
 With Unsplash+ licensed for the welcome (DS9), the owner asked for the

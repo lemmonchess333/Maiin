@@ -1,8 +1,8 @@
 import { useState, type ComponentType, type CSSProperties } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import {
-  Users,
   Clock,
   Trophy,
   ChevronDown,
@@ -34,14 +34,18 @@ import { Button } from "@/components/ui/Button";
 import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import PhotoCaption from "@/components/ui/PhotoCaption";
 import SectionLabel from "@/components/ui/SectionLabel";
+import ProfileLink from "@/components/social/ProfileLink";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import { useChallengePercentile } from "./useChallengePercentile";
 import { challengeSport, SPORT_ACCENT, SPORT_BAR_FILL } from "./challengeSport";
 import ChallengeSportTag from "./ChallengeSportTag";
 import ChallengeMedalBand from "./ChallengeMedalBand";
+import ChallengePeople from "./ChallengePeople";
+import { PEOPLE_COUNT_MIN_VISIBLE, roomPeople } from "@/lib/fillingUp";
 import { challengeHasMedal } from "./rowMedal";
 import { collectiveTotal as goalTotal } from "./collectiveGoal";
+import { OUT_OF_REACH_SHEET_LINE } from "./challengeReach";
 
 interface ChallengeCardProps {
   challenge: Challenge;
@@ -56,6 +60,9 @@ interface ChallengeCardProps {
   /** Off when another card already says how long this one has left:
    *  the monthly challenges all end on the same day. */
   showTimeLeft?: boolean;
+  /** Joined, and its first goal needs more days than are left
+   *  (`useChallengeReach`): the aim at Bronze gives way to that fact. */
+  outOfReach?: boolean;
 }
 
 const TIER_LABELS: Record<ChallengeTier, string> = {
@@ -63,12 +70,6 @@ const TIER_LABELS: Record<ChallengeTier, string> = {
   silver: "Silver",
   gold: "Gold",
 };
-
-/* Below this many participants the meta row says nothing about who has
-   joined: "0 joined" is the loudest empty-lobby signal on the Social tab
-   and the most-seen state for every cold-start user. Counts are real or
-   withheld, never inflated, and nothing stands in for one. */
-const FOUNDING_COUNT_MIN = 3;
 
 /** A tier's metal as a ring around something drawn in the text colour,
  *  the leaderboard's rank treatment: as a fill or as text, silver and gold
@@ -184,6 +185,7 @@ export function ChallengeCard({
   onJoin,
   onLeave,
   showTimeLeft = true,
+  outOfReach = false,
 }: ChallengeCardProps) {
   const liftUnit = useLiftUnit();
   const distanceUnit = useDistanceUnit();
@@ -222,10 +224,10 @@ export function ChallengeCard({
   const pct = Math.min((currentValue / maxTier) * 100, 100);
   const timeLeft = showTimeLeft ? getTimeRemaining(challenge.endDate) : "";
   const goal = challengeGoal(challenge, liftUnit, distanceUnit);
-  const joinedCount =
-    challenge.participantCount >= FOUNDING_COUNT_MIN
-      ? challenge.participantCount
-      : null;
+  /* Who is in it (App1 Q6): "12 joined" from 3, "Filling up" under it,
+     nothing while the count is not a number (`ChallengePeople`). */
+  const hasPeople =
+    roomPeople(challenge.participantCount, PEOPLE_COUNT_MIN_VISIBLE) !== null;
   /* The card wears its sport (`challengeSport`): the hero band, the icon,
      the sport tag and the bar's fill. The tier metal never fills the bar. */
   const sport = challengeSport(challenge.metric);
@@ -252,7 +254,7 @@ export function ChallengeCard({
     /* No entrance of its own: the card is shown only inside a bottom
        sheet (ChallengeList), whose slide is the entrance; a rise inside
        it was a second one. */
-    <div className="rounded-2xl bg-card border border-border/50 overflow-hidden">
+    <div className="rounded-2xl bg-card border border-border/50 overflow-hidden surface-flat dark:border-transparent">
       {/* The header (Soc16): the medal the challenge is working toward,
           at poster size, beside its name and time left. A challenge
           carries no photograph; its picture is its own medal. The
@@ -281,9 +283,7 @@ export function ChallengeCard({
       ) : (
         <div
           className="relative overflow-hidden border-b border-border/50 h-24"
-          style={{
-            background: `linear-gradient(150deg, ${accent}24 0%, ${accent}0A 55%, ${accent}12 100%)`,
-          }}
+          style={{ backgroundColor: `${accent}14` }}
         >
           <HeroIcon
             size={104}
@@ -339,32 +339,22 @@ export function ChallengeCard({
           )}
         </p>
 
-        {/* Meta row: the facts (a real joined count, the season) on one
-            line, and the person's STANDING as a status pill in the shared
-            chip form. Drawn only when it has one of them. */}
-        {(joinedCount !== null || challenge.season || percentile !== null) && (
+        {/* Meta row: the facts (who is in it, the season) on one line,
+            and the person's STANDING as a status pill in the shared chip
+            form. Drawn only when it has one of them. */}
+        {(hasPeople || challenge.season || percentile !== null) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted-foreground">
-            {(joinedCount !== null || challenge.season) && (
+            {(hasPeople || challenge.season) && (
               <span className="flex items-center gap-1">
-                {joinedCount !== null && (
-                  <>
-                    <Users className="size-3.5" aria-hidden="true" />
-                    <span>
-                      <span className="font-mono tabular-nums">
-                        {joinedCount.toLocaleString()}
-                      </span>{" "}
-                      joined
-                    </span>
-                  </>
-                )}
-                {joinedCount !== null && challenge.season && (
+                <ChallengePeople count={challenge.participantCount} />
+                {hasPeople && challenge.season && (
                   <span aria-hidden="true">·</span>
                 )}
                 {challenge.season && <span>{challenge.season}</span>}
               </span>
             )}
             {percentile !== null && (
-              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-lifting-strong text-xs font-semibold font-mono tabular-nums">
+              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-foreground text-xs font-semibold font-mono tabular-nums">
                 Top {percentile}%
               </span>
             )}
@@ -453,13 +443,17 @@ export function ChallengeCard({
               <div className="space-y-2">
                 <div className="relative pt-1 pb-1">
                   <div className="h-2 rounded-full track-cut overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${collPct}%` }}
-                      transition={{ duration: 0.6 }}
+                    {/* A full-width fill slid into place: a transform,
+                        so the browser moves it without laying the card
+                        out each frame. It stands at its value when the
+                        card opens, and moves when the total does. */}
+                    <m.div
+                      initial={false}
+                      animate={{ x: `${collPct - 100}%` }}
+                      transition={{ duration: 0.6, ease: EASE_OUT }}
                       /* The sport's colour, reached or not: a full bar says
                          it, and gold is kept for a new best. */
-                      className={`h-full rounded-full ${barFill}`}
+                      className={`h-full w-full rounded-full ${barFill}`}
                     />
                   </div>
                 </div>
@@ -481,7 +475,7 @@ export function ChallengeCard({
                   )}{" "}
                   together
                 </p>
-                <p className="text-caption text-center text-muted-foreground">
+                <p className="text-micro text-center text-muted-foreground">
                   You contributed{" "}
                   {formatChallengeValue(
                     challenge.metric,
@@ -504,8 +498,12 @@ export function ChallengeCard({
              target, so a card with a goal adds nothing here; one
              without gets the next-tier hint. The full progress bar
              appears the moment the user has any progress to show. */
-          goal ? null : (
-            <div className="space-y-1.5">
+          outOfReach ? (
+            <p className="text-sm text-muted-foreground">
+              {OUT_OF_REACH_SHEET_LINE}
+            </p>
+          ) : goal ? null : (
+            <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 {nextTier && nextValue
                   ? `${TIER_LABELS[nextTier]} at ${formatChallengeValue(challenge.metric, nextValue, liftUnit, distanceUnit)}`
@@ -529,19 +527,26 @@ export function ChallengeCard({
                 bar. */}
             <div className="relative pt-1 pb-7">
               <div className="h-2 rounded-full track-cut overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
+                {/* Slid, not widened, as the group goal's bar is. */}
+                <m.div
+                  initial={false}
                   animate={{
-                    width:
-                      challenge.metric === "fastest_effort"
-                        ? `${currentValue > 0 ? Math.min((maxTier / Math.max(currentValue, 1)) * 100, 100) : 0}%`
-                        : `${pct}%`,
+                    x: `${
+                      (challenge.metric === "fastest_effort"
+                        ? currentValue > 0
+                          ? Math.min(
+                              (maxTier / Math.max(currentValue, 1)) * 100,
+                              100
+                            )
+                          : 0
+                        : pct) - 100
+                    }%`,
                   }}
-                  transition={{ duration: 0.6 }}
+                  transition={{ duration: 0.6, ease: EASE_OUT }}
                   /* The sport's colour at every tier. The tier shows on its
                      marker below and on the badge, never as the fill: a
                      bronze bar beside purple and coral read as food. */
-                  className={`h-full rounded-full ${barFill}`}
+                  className={`h-full w-full rounded-full ${barFill}`}
                 />
               </div>
               {/* Tier markers — `isTierAchieved` encapsulates the
@@ -617,6 +622,20 @@ export function ChallengeCard({
                     distanceUnit
                   )}
                 </span>
+              ) : outOfReach ? (
+                <span>
+                  You’re at{" "}
+                  <span className="font-semibold text-foreground">
+                    {formatChallengeValue(
+                      challenge.metric,
+                      currentValue,
+                      liftUnit,
+                      distanceUnit
+                    )}
+                  </span>
+                  {" · "}
+                  {OUT_OF_REACH_SHEET_LINE}
+                </span>
               ) : nextTier && nextValue ? (
                 <span>
                   You’re at{" "}
@@ -672,13 +691,14 @@ export function ChallengeCard({
       {/* Expanded leaderboard */}
       <AnimatePresence>
         {expanded && (
-          <motion.div
+          <m.div
             initial={motionSafe({ height: 0, opacity: 0 })}
             animate={{ height: "auto", opacity: 1 }}
             exit={motionSafe({ height: 0, opacity: 0 })}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
             className="overflow-hidden border-t border-border/50"
           >
-            <div className="p-4 space-y-1.5 max-h-60 overflow-y-auto">
+            <div className="p-4 space-y-2 max-h-60 overflow-y-auto">
               {leaderboard.map((p, i) => {
                 const tier = resolveTier(
                   p.currentValue,
@@ -688,20 +708,25 @@ export function ChallengeCard({
                 return (
                   <div
                     key={p.uid || i}
-                    className="flex items-center gap-2 text-xs"
+                    className="flex items-center gap-2 text-xs min-h-[44px]"
                   >
                     <span className="w-5 text-right font-medium text-muted-foreground">
                       {p.rank ?? i + 1}
                     </span>
-                    <BlockAwareAvatar
+                    <ProfileLink
                       uid={p.uid}
-                      photoURL={p.photoURL}
-                      displayName={p.displayName || "Athlete"}
-                      size="xs"
-                    />
-                    <span className="flex-1 truncate text-foreground">
-                      {p.displayName || "Athlete"}
-                    </span>
+                      className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+                    >
+                      <BlockAwareAvatar
+                        uid={p.uid}
+                        photoURL={p.photoURL}
+                        displayName={p.displayName || "Athlete"}
+                        size="xs"
+                      />
+                      <span className="flex-1 truncate text-foreground">
+                        {p.displayName || "Athlete"}
+                      </span>
+                    </ProfileLink>
                     <span className="font-medium font-mono tabular-nums">
                       {formatChallengeValue(
                         challenge.metric,
@@ -722,7 +747,7 @@ export function ChallengeCard({
                 );
               })}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 

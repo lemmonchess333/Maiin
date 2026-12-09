@@ -11,9 +11,13 @@ import type { PaceInsight } from "@/lib/runPaces";
  *   not a feature (deep dive D4: in plan G the frozen interval pace became
  *   faster than the detrained runner could hold in 5 sessions).
  *
- * - A runner's first paces, after the plan's time trial or another effort
- *   (Run24 (4)), are the same adaptive part, so they are Pro too: without
- *   them the plan speaks in effort words, which is not a wrong plan.
+ * - A runner's first paces are free (Eng1 call 11, owner, 28 November
+ *   2026; they were Pro from 13 November). The plan books a time trial in
+ *   week 2 for every account with no paces (Run24 (4)) and the run summary
+ *   then offered its result behind Pro, while Settings took the same pace,
+ *   or a typed race time, for free. First paces, from the trial or another
+ *   effort, are a plan's starting point; paces that follow fitness after
+ *   them are the adaptive part.
  *
  * A free account still sees a faster offer, with what it would change, and
  * Pro is one tap away; Settings' continuous insight stays Pro (§10).
@@ -22,7 +26,7 @@ export function paceUpdateLocked(
   direction: PaceInsight["direction"],
   isPro: boolean
 ): boolean {
-  return !isPro && direction !== "slower";
+  return !isPro && direction === "faster";
 }
 
 /** Where a locked pace offer goes: the Pro page, counted as `paces`. */

@@ -50,6 +50,15 @@ describe("WeekSummary", () => {
     expect(parts()).toEqual(["Food logged 1 of 7 days"]);
   });
 
+  it("counts a new account's first day as one day", () => {
+    render(
+      <WeekSummary
+        counts={{ ...counts([0, 3], [0, null], 0), foodDayTotal: 1 }}
+      />
+    );
+    expect(parts()).toEqual(["Food logged 0 of 1 day"]);
+  });
+
   it("leaves out a discipline the week neither planned nor logged", () => {
     // A runner who does not lift is not shown "Lifts 0" every week.
     render(<WeekSummary counts={counts([0, null], [2, 3], 1)} />);
@@ -90,6 +99,30 @@ describe("WeekSummary", () => {
     // Not "0 of 7": the meals are being read, or could not be.
     render(<WeekSummary counts={counts([2, 4], [1, 3], null)} />);
     expect(parts()).toEqual(["Lifts 2 of 4", "Runs 1 of 3"]);
+  });
+
+  /* The line's place is kept while the meals are read, so the card is
+     the height it will be: arriving later, the food line pushed Home's
+     food card down a line. Its count is left out, and a screen reader is
+     not read a sentence with a hole in it. */
+  it("holds the food line's place while the week's meals are read", () => {
+    const { container } = render(
+      <WeekSummary counts={counts([2, 4], [1, 3], null)} foodPending />
+    );
+    expect(parts()).toEqual(["Lifts 2 of 4", "Runs 1 of 3"]);
+    const held = container.querySelector("[data-week-part='food-pending']");
+    expect(held).toHaveAttribute("aria-hidden", "true");
+    expect(held?.textContent).toMatch(/^Food logged .+ of 7 days$/);
+  });
+
+  it("lists food, not its placeholder, once the meals are known", () => {
+    const { container } = render(
+      <WeekSummary counts={counts([2, 4], [1, 3], 5)} foodPending />
+    );
+    expect(parts()).toContain("Food logged 5 of 7 days");
+    expect(
+      container.querySelector("[data-week-part='food-pending']")
+    ).toBeNull();
   });
 
   it("draws no bars: the week's segments are the picture", () => {

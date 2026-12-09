@@ -1,0 +1,273 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildMoveRunPreview,
+  buildWeekRhythm,
+  weekRoleNote,
+} from "@/lib/hybridTrainingPath";
+import type { ScheduledRunDay } from "@/features/program/programTypes";
+import type { ScheduleDay } from "@/lib/scheduleUtils";
+import type { WorkspaceDay } from "@/lib/trainingPlanWorkspace";
+
+function makeDay(
+  dateKey: string,
+  dayIndex: number,
+  overrides: Partial<WorkspaceDay> = {}
+): WorkspaceDay {
+  return {
+    dateKey,
+    dayIndex,
+    isToday: false,
+    beforeStart: false,
+    plannedLift: false,
+    activities: [],
+    isEmpty: true,
+    ...overrides,
+  };
+}
+
+describe("weekRoleNote", () => {
+  it("explains hybrid taper, race week, and combined step-back weeks", () => {
+    expect(
+      weekRoleNote(
+        { kind: "race" },
+        {
+          phase: "taper",
+          raceWeek: false,
+          lighter: true,
+          runStepBack: false,
+          liftSessions: 2,
+          runs: 4,
+          longKm: 12,
+        }
+      )
+    ).toMatch(/Taper.*running mileage and lifting sets/i);
+
+    expect(
+      weekRoleNote(
+        { kind: "race" },
+        {
+          phase: "race",
+          raceWeek: true,
+          lighter: true,
+          runStepBack: false,
+          liftSessions: 0,
+          runs: 3,
+          longKm: null,
+        }
+      )
+    ).toMatch(/Race week.*shakeouts/i);
+
+    expect(
+      weekRoleNote(
+        { kind: "race" },
+        {
+          phase: "build",
+          raceWeek: false,
+          lighter: true,
+          runStepBack: true,
+          liftSessions: 3,
+          runs: 4,
+          longKm: 16,
+        }
+      )
+    ).toMatch(/Step-back week.*half lifting sets and lighter running/i);
+  });
+
+  it("handles lift-only cycles and returns null for empty weeks", () => {
+    expect(
+      weekRoleNote(
+        { kind: "cycle" },
+        {
+          phase: null,
+          raceWeek: false,
+          lighter: true,
+          runStepBack: false,
+          liftSessions: 4,
+          runs: 0,
+          longKm: null,
+        }
+      )
+    ).toMatch(/Lighter week.*half sets/i);
+
+    expect(
+      weekRoleNote(
+        { kind: "cycle" },
+        {
+          phase: null,
+          raceWeek: false,
+          lighter: false,
+          runStepBack: false,
+          liftSessions: 0,
+          runs: 0,
+          longKm: null,
+        }
+      )
+    ).toBeNull();
+  });
+});
+
+describe("buildWeekRhythm", () => {
+  it("marks double days, completion states, and flags stacked hard day + recovery buffer", () => {
+    const days: WorkspaceDay[] = [
+      makeDay("2026-07-13", 1, {
+        isEmpty: false,
+        activities: [
+          {
+            id: "w1",
+            kind: "lift",
+            title: "Lower Squat",
+            meta: "Completed",
+            href: "/workout/w1",
+            completed: true,
+            canMove: false,
+          },
+        ],
+      }),
+      makeDay("2026-07-14", 2, {
+        isToday: true,
+        isEmpty: false,
+        activities: [
+          {
+            id: "r1",
+            kind: "run",
+            title: "Tempo 10 km",
+            meta: "Planned",
+            href: "/program?tab=run",
+            completed: false,
+            canMove: true,
+            runDay: {
+              id: "r1",
+              dayIndex: 2,
+              type: "tempo",
+              completed: false,
+            } as ScheduledRunDay,
+          },
+          {
+            id: "l2",
+            kind: "lift",
+            title: "Lower Hinge",
+            meta: "Planned",
+            href: "/program?tab=lift",
+            completed: false,
+            canMove: false,
+          },
+        ],
+      }),
+      makeDay("2026-07-15", 3), // Rest day after double hard day
+    ];
+
+    const model = buildWeekRhythm(days);
+    expect(model.hasAnyLift).toBe(true);
+    expect(model.hasAnyRun).toBe(true);
+    expect(model.days[0].allDone).toBe(true);
+    expect(model.days[1].isDouble).toBe(true);
+    expect(model.days[2].isRest).toBe(true);
+    expect(model.spacingInsight?.tone).toBe("hybrid");
+    expect(model.spacingInsight?.text).toMatch(/pairs a demanding run and a lift/i);
+  });
+
+  it("warns when demanding runs land on back-to-back days", () => {
+    const days: WorkspaceDay[] = [
+      makeDay("2026-07-18", 6, {
+        isEmpty: false,
+        activities: [
+          {
+            id: "r-sat",
+            kind: "run",
+            title: "Tempo",
+            meta: "Planned",
+            href: "/program?tab=run",
+            completed: false,
+            canMove: true,
+            runDay: { id: "r-sat", dayIndex: 6, type: "tempo", completed: false } as ScheduledRunDay,
+          },
+        ],
+      }),
+      makeDay("2026-07-19", 0, {
+        isEmpty: false,
+        activities: [
+          {
+            id: "r-sun",
+            kind: "run",
+            title: "Long Run",
+            meta: "Planned",
+            href: "/program?tab=run",
+            completed: false,
+            canMove: true,
+            runDay: { id: "r-sun", dayIndex: 0, type: "long", completed: false } as ScheduledRunDay,
+          },
+        ],
+      }),
+    ];
+
+    const model = buildWeekRhythm(days);
+    expect(model.spacingInsight?.tone).toBe("warn");
+    expect(model.spacingInsight?.text).toMatch(/back-to-back/i);
+  });
+
+  it("collapses cleanly to lift-only spacing when no runs are scheduled", () => {
+    const days: WorkspaceDay[] = [
+      makeDay("2026-07-13", 1, {
+        isEmpty: false,
+        activities: [
+          {
+            id: "l1",
+            kind: "lift",
+            title: "Upper A",
+            meta: "Planned",
+            href: "/program?tab=lift",
+            completed: false,
+            canMove: false,
+          },
+        ],
+      }),
+      makeDay("2026-07-14", 2),
+    ];
+
+    const model = buildWeekRhythm(days);
+    expect(model.hasAnyLift).toBe(true);
+    expect(model.hasAnyRun).toBe(false);
+    expect(model.spacingInsight?.tone).toBe("lift");
+  });
+});
+
+describe("buildMoveRunPreview", () => {
+  it("projects the moved run from its original day onto the selected target day", () => {
+    const tempo = {
+      id: "tempo",
+      dayIndex: 4,
+      type: "tempo",
+      completed: false,
+    } as ScheduledRunDay;
+    const longRun = {
+      id: "long",
+      dayIndex: 0,
+      type: "long",
+      completed: false,
+    } as ScheduledRunDay;
+    const schedule: ScheduleDay[] = [1, 2, 3, 4, 5, 6, 0].map((day) => ({
+      day,
+      type: day === 1 || day === 5 ? "lift" : "rest",
+    }));
+
+    const preview = buildMoveRunPreview([tempo, longRun], schedule, tempo, 5);
+    expect(preview.map((s) => s.shortLabel)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+    const thu = preview.find((s) => s.dayIndex === 4)!;
+    const fri = preview.find((s) => s.dayIndex === 5)!;
+    const sun = preview.find((s) => s.dayIndex === 0)!;
+    expect(thu.hasRun).toBe(false);
+    expect(thu.isSource).toBe(true);
+    expect(fri.hasRun).toBe(true);
+    expect(fri.hasLift).toBe(true);
+    expect(fri.isTarget).toBe(true);
+    expect(sun.hasRun).toBe(true);
+  });
+});

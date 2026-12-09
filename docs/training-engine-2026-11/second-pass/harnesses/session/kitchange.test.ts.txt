@@ -1,0 +1,70 @@
+/** Scratch (research only): kit settings changed mid-plan. A full-gym plan
+ *  whose loads have grown is moved to a home gym or minimal kit
+ *  (`applyEquipmentFilterToWorkouts`, the swap every kit change runs), and
+ *  the lb display's round trip against the plan's "same weight". */
+import { it } from "vitest";
+import { build, Tally, type Violation } from "./checks";
+import { applyEquipmentFilterToWorkouts } from "@/features/program/matchTemplate";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { getExerciseById } from "@/lib/exercises";
+import { loadContextFrom } from "@/features/program/startingLoads";
+import { loadIn, loadToKg } from "@/lib/liftLoad";
+import { sessionOutcome, readSessionSets, sameWeight } from "@/features/program/sessionSets";
+import { kgToLb } from "@/lib/weightUnits";
+
+it("full gym -> home gym / minimal: the swapped lifts' weights on the new kit", () => {
+  const tally = new Tally();
+  for (const experience of ["beginner", "intermediate", "advanced"] as const)
+    for (const primaryGoal of ["strength", "hypertrophy", "general"])
+      for (const daysPerWeek of [2, 3, 4, 5])
+        for (const [gender, bw] of [["male", 85], ["female", 60]] as const)
+          for (const grown of [0, 2.5, 5, 7.5, 10, 15, 20]) {
+            const p = build({ experience, primaryGoal, daysPerWeek, gender, weightKg: bw } as never);
+            // Loads grown by `grown` kg on every loaded lift, on its grid.
+            const workouts = p.programState.workouts.map((d) => ({ ...d, exercises: d.exercises.map((e) => (e.weight > 0 ? { ...e, weight: loadGridFor(e.exerciseId, false, "kg").nearest(e.weight + grown), performanceHistory: [{ date: "2026-11-01", weight: e.weight, repsCompleted: e.reps, setsCompleted: e.sets } as never] } : e)) }));
+            const ctx = loadContextFrom({ weightKg: bw, gender, experience } as never);
+            for (const equipment of ["home_gym", "minimal"]) {
+              const after = applyEquipmentFilterToWorkouts(workouts, equipment, [], experience, ctx, false, true);
+              const v: Violation[] = [];
+              after.forEach((d, di) => d.exercises.forEach((ex, ei) => {
+                const before = workouts[di].exercises[ei];
+                if (before.exerciseId === ex.exerciseId || !(ex.weight > 0)) return;
+                const eq = getExerciseById(ex.exerciseId)?.equipment;
+                const g = loadGridFor(ex.exerciseId, false, "kg");
+                if (Math.abs(g.nearest(ex.weight) - ex.weight) > 1e-6)
+                  v.push({ key: `kit change: swapped lift off its kit (${eq})`, detail: `${before.exerciseId} ${before.weight} kg -> ${ex.exerciseId} ${ex.weight} kg (rack's nearest ${g.nearest(ex.weight)})` });
+              }));
+              tally.add(`${experience} ${primaryGoal} ${daysPerWeek}d ${gender} +${grown} -> ${equipment}`, v);
+            }
+          }
+  console.log(JSON.stringify(tally.report(), null, 1));
+});
+
+it("lb display round trip against sameWeight", () => {
+  const out: string[] = [];
+  let off = 0, n = 0;
+  // Plan weights from the kg kit (a plan from before a switch to lb): 20 to 200 kg by 1.25
+  for (let kg = 20; kg <= 200; kg += 1.25) {
+    n++;
+    const shown = loadIn(kg, "lbs");
+    const typed = loadToKg(shown, "lbs");
+    if (!sameWeight(typed, kg)) {
+      off++;
+      if (out.length < 6) {
+        const read = readSessionSets([4, 4, 4].map((reps) => ({ weight: typed, reps, completed: true, type: "working" })), 3)!;
+        out.push(`plan ${kg} kg shows "${shown} lb"; typed back = ${typed.toFixed(4)} kg; sameWeight false; 3x5 plan, did 4,4,4 at the shown weight -> ${sessionOutcome(read, { weight: kg, reps: 5, sets: 3 })} (at the plan's own kg: ${sessionOutcome({ ...read, weight: kg }, { weight: kg, reps: 5, sets: 3 })})`);
+      }
+    }
+  }
+  console.log(`${off} of ${n} kg-grid plan weights do not survive being typed back as shown in lb\n` + out.join("\n"));
+  // The lb kit itself
+  let offLb = 0, nLb = 0;
+  for (let lb = 45; lb <= 400; lb += 2.5) {
+    nLb++;
+    const kg = loadToKg(lb, "lbs");
+    if (!sameWeight(loadToKg(loadIn(kg, "lbs"), "lbs"), kg)) offLb++;
+  }
+  console.log(`${offLb} of ${nLb} lb-kit weights fail the round trip`);
+  // Off-kit lb weights the engine itself writes (Add exercise in lb: kg-grid rounding)
+  for (const kg of [2.5, 5, 7.5, 12.5, 15, 25]) console.log(`kg-grid ${kg} kg shows ${loadIn(kg, "lbs")} lb; typed back ${loadToKg(loadIn(kg, "lbs"), "lbs").toFixed(4)} -> sameWeight ${sameWeight(loadToKg(loadIn(kg, "lbs"), "lbs"), kg)} (${kgToLb(kg).toFixed(3)} lb exact)`);
+});

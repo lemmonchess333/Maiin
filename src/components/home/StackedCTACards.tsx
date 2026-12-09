@@ -1,4 +1,5 @@
-import { motion } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
+import { m } from "framer-motion";
 import type { TodaySession } from "@/lib/todaySession";
 import LiftCTACard from "@/components/home/LiftCTACard";
 import RunCTACard from "@/components/home/RunCTACard";
@@ -11,7 +12,13 @@ import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { heroLead, type HeroLine } from "@/lib/homeHero";
+import {
+  heroLead,
+  type HeroLine,
+  type HeroWeek,
+  type LastSetsOf,
+} from "@/lib/homeHero";
+import type { CoverPhoto } from "@/lib/planPhotos";
 import type { ComponentProps } from "react";
 
 const stagger = {
@@ -23,7 +30,7 @@ const fadeUp = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.25, ease: [0, 0, 0.2, 1] as const },
+    transition: { duration: 0.25, ease: EASE_OUT },
   },
 };
 
@@ -46,7 +53,11 @@ export default function StackedCTACards({
   liftUnit = "kg",
   freeRunLine = null,
   liftReadiness = null,
-  runPlanLocked = null,
+  runReadiness = null,
+  lastSetsOf,
+  week = null,
+  liftCoverPhoto = null,
+  runCoverPhoto = null,
 }: {
   /** Today's session, as `todaySession` decided it. */
   session: TodaySession;
@@ -61,9 +72,19 @@ export default function StackedCTACards({
   /** Readiness for the lift hero (`useTodayReadiness`); the compact card
    *  under a run hero shows none. */
   liftReadiness?: ComponentProps<typeof LiftCTACard>["readiness"];
-  /** The half, marathon or ultra plan is past its free first week (Q85):
-   *  today's planned run offers Pro (`RunCTACard`). */
-  runPlanLocked?: ComponentProps<typeof RunCTACard>["planLocked"];
+  /** Readiness for the run hero (`useTodayReadiness`); the compact card
+   *  under a lift hero shows none. */
+  runReadiness?: ComponentProps<typeof RunCTACard>["readiness"];
+  /** Last time's counted sets for each lift, as Train's "Last:" line
+   *  reads them (`lastSetsBySlot`), for the lift hero's line. */
+  lastSetsOf: LastSetsOf;
+  /** On a day with no session, the week the hero leads with
+   *  (`heroWeek`): a rest day's, or a free run's. Null on any other day. */
+  week?: HeroWeek | null;
+  /** Editorial session cover photo for a primary lift hero. */
+  liftCoverPhoto?: CoverPhoto | null;
+  /** Editorial session cover photo for a primary run hero. */
+  runCoverPhoto?: CoverPhoto | null;
 }) {
   const { lift, run, rest } = session;
   // On a day with both, the run leads when running is the person's aim,
@@ -71,7 +92,7 @@ export default function StackedCTACards({
   // the run is not (`heroLead`, which the label beside the date reads too).
   const runLeads = !!run && heroLead(session) === "run";
   const runCard = run && (
-    <motion.div key="run" variants={fadeUp}>
+    <m.div key="run" variants={fadeUp}>
       <RunCTACard
         todayRun={run.runDay}
         racePace={run.racePace}
@@ -85,12 +106,14 @@ export default function StackedCTACards({
         intervalPaceSPerKm={run.intervalPaceSPerKm}
         freeLine={freeRunLine}
         variant={runLeads ? "hero" : "compact"}
-        planLocked={runPlanLocked}
+        readiness={runLeads ? runReadiness : null}
+        week={runLeads ? week : null}
+        coverPhoto={runLeads ? runCoverPhoto : null}
       />
-    </motion.div>
+    </m.div>
   );
   const liftCard = lift?.workout ? (
-    <motion.div key="lift" variants={fadeUp}>
+    <m.div key="lift" variants={fadeUp}>
       <LiftCTACard
         nextWorkout={lift.workout}
         dayLabel={lift.name ?? undefined}
@@ -105,10 +128,12 @@ export default function StackedCTACards({
         unit={liftUnit}
         variant={runLeads ? "compact" : "hero"}
         readiness={runLeads ? null : liftReadiness}
+        lastSetsOf={lastSetsOf}
+        coverPhoto={runLeads ? null : liftCoverPhoto}
       />
-    </motion.div>
+    </m.div>
   ) : lift ? (
-    <motion.div key="lift-recovery" variants={fadeUp}>
+    <m.div key="lift-recovery" variants={fadeUp}>
       {/* Legacy schedules can outnumber the programme's workouts.
           Keep the next-session choice with Programme's rotation
           (ADR-0002), without deep-linking to an overflow index. */}
@@ -132,18 +157,18 @@ export default function StackedCTACards({
           </Button>
         }
       />
-    </motion.div>
+    </m.div>
   ) : null;
 
   return (
-    <motion.div
+    <m.div
       className="space-y-3"
       initial={false}
       animate="visible"
       variants={stagger}
     >
       {session.inProgressElsewhere?.map((strip) => (
-        <motion.div key={`in-progress-${strip.sport}`} variants={fadeUp}>
+        <m.div key={`in-progress-${strip.sport}`} variants={fadeUp}>
           <InProgressStrip
             session={strip}
             onResume={() => {
@@ -154,7 +179,7 @@ export default function StackedCTACards({
               navigate(strip.resumeTarget);
             }}
           />
-        </motion.div>
+        </m.div>
       ))}
       {runLeads ? (
         <>
@@ -168,7 +193,7 @@ export default function StackedCTACards({
         </>
       )}
       {rest && (
-        <motion.div key="rest" variants={fadeUp}>
+        <m.div key="rest" variants={fadeUp}>
           {/* Rest-day hero. Previously neither lift nor run rendered on
               rest days and the page looked half-empty — users couldn't
               distinguish "scheduled rest" from "something broke". The
@@ -185,6 +210,8 @@ export default function StackedCTACards({
               startTarget={rest.startTarget}
               inProgress={rest.inProgress}
               unit={liftUnit}
+              lastSetsOf={lastSetsOf}
+              coverPhoto={liftCoverPhoto}
             />
           ) : rest.kind === "free-run" ? (
             <RunCTACard
@@ -194,14 +221,19 @@ export default function StackedCTACards({
               inProgress={rest.inProgress}
               startTarget={rest.startTarget}
               freeLine={freeRunLine}
+              week={week}
             />
           ) : rest.kind === "first-meal" ? (
             <FirstMealCard navigate={navigate} />
           ) : (
-            <RestDayCard tomorrow={rest.tomorrow} navigate={navigate} />
+            <RestDayCard
+              tomorrow={rest.tomorrow}
+              navigate={navigate}
+              week={week}
+            />
           )}
-        </motion.div>
+        </m.div>
       )}
-    </motion.div>
+    </m.div>
   );
 }

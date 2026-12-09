@@ -6,8 +6,8 @@
 import { describe, it, expect } from "vitest";
 import { runInProgressName } from "../runPlanMetadata";
 
-/** A long run's race-pace finish, as `racePaceWorkFor` gives one. */
-const FINISH = { kind: "finish" as const, blockKm: 5, goalPaceS: 300 };
+/** A tempo at the goal race pace, as `racePaceWorkFor` gives one. */
+const AT_RACE_PACE = { kind: "tempo" as const, goalPaceS: 300 };
 const noLaunch = { templateId: null, racePace: null };
 
 describe("runInProgressName", () => {
@@ -22,18 +22,22 @@ describe("runInProgressName", () => {
     ).toBe("Easy 30");
   });
 
-  it("names a long run in the reader's unit, with its race-pace finish", () => {
+  it("names a long run in the reader's unit, and a tempo at race pace", () => {
     const run = {
       metadata: { actualTemplateId: "long_15k" },
-      launch: { templateId: "long_15k", racePace: FINISH },
+      launch: { templateId: "long_15k", racePace: null },
       typeName: "Long run",
     };
-    expect(runInProgressName({ ...run, unit: "km" })).toBe(
-      "Long 15K with race pace"
-    );
-    expect(runInProgressName({ ...run, unit: "mi" })).toBe(
-      "Long 9.3 mi with race pace"
-    );
+    expect(runInProgressName({ ...run, unit: "km" })).toBe("Long 15K");
+    expect(runInProgressName({ ...run, unit: "mi" })).toBe("Long 9.3 mi");
+    expect(
+      runInProgressName({
+        metadata: { actualTemplateId: "tempo_20" },
+        launch: { templateId: "tempo_20", racePace: AT_RACE_PACE },
+        unit: "km",
+        typeName: "Tempo",
+      })
+    ).toMatch(/at race pace$/);
   });
 
   it("leaves the race pace off a session the launch card did not offer", () => {
@@ -42,7 +46,7 @@ describe("runInProgressName", () => {
     expect(
       runInProgressName({
         metadata: { actualTemplateId: "easy_30" },
-        launch: { templateId: "long_15k", racePace: FINISH },
+        launch: { templateId: "tempo_20", racePace: AT_RACE_PACE },
         unit: "km",
         typeName: "Easy run",
       })

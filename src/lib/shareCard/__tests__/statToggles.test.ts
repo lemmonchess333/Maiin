@@ -49,4 +49,11 @@ describe("statToggles", () => {
     expect(TOGGLEABLE_STATS.lift.length).toBeGreaterThan(0);
     expect(TOGGLEABLE_STATS.hybrid.length).toBeGreaterThan(0);
   });
+
+  it("counts only availableKeys when optional stats lack data (prevents hiding the last rendered stat)", () => {
+    const available = ["distance", "duration", "pace"];
+    const hidden = new Set<string>(["distance", "pace"]);
+    expect(visibleStatCount("run", hidden)).toBe(3); // includes unrendered splits + elevation
+    expect(visibleStatCount("run", hidden, available)).toBe(1);
+  });
 });

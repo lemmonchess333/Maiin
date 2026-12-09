@@ -61,4 +61,10 @@ describe("activeTabForPath", () => {
     expect(activeTabForPath("/upgrade/")).toBeNull();
     expect(activeTabForPath("/")).toBe("/");
   });
+
+  it("keeps the tab bar neutral for own badges or a profile opened from Home", () => {
+    expect(activeTabForPath("/user/abc123", { search: "?badges=all" })).toBeNull();
+    expect(activeTabForPath("/user/abc123", { from: "home" })).toBeNull();
+    expect(activeTabForPath("/user/abc123", { from: "social" })).toBe("/social");
+  });
 });

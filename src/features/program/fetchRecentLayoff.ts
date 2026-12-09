@@ -22,14 +22,16 @@ import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
 import { logger } from "@/lib/logger";
 import {
   layoffFromRuns,
+  RECENT_RUN_SCAN_LIMIT,
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
 
-/** How many recent runs to inspect. See "why the cap is safe" above. Home's
- *  return check reads the same window (`useTrainingReturn`), so the welcome back
- *  it shows and the re-entry plan a rebuild makes measure the same runs. */
-export const RECENT_RUN_SCAN_LIMIT = 20;
+/** How many recent runs to inspect (`layoffDetection.ts` holds the number).
+ *  See "why the cap is safe" above. Home's return check reads the same
+ *  window (`useTrainingReturn`), so the welcome back it shows and the
+ *  re-entry plan a rebuild makes measure the same runs. */
+export { RECENT_RUN_SCAN_LIMIT };
 
 /**
  * Saved runs as layoff detection reads them: each dated by its Lift3 day,

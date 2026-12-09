@@ -70,4 +70,28 @@ describe("plan pages go back to Settings", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/settings");
     expect(screen.getByTestId("where")).not.toHaveTextContent("/settings/");
   });
+
+  it.each([
+    ["/settings/lift-plan", <SettingsLiftPlan key="lift" />],
+    ["/settings/run-plan", <SettingsRunPlan key="run" />],
+  ])("%s returns to Train when opened from Train", (path, page) => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: path,
+            state: { backTo: "/program", backLabel: "Train" },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path={path} element={page} />
+          <Route path="*" element={null} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to train" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/program");
+  });
 });

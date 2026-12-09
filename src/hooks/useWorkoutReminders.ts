@@ -1,5 +1,5 @@
 import type { ReminderActivity } from "./useReminderActivity";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useReminderPreferences } from "./useReminderPreferences";
 import { useAuth } from "@/lib/auth";
 import {
@@ -151,19 +151,34 @@ export function useWorkoutRemindersInternal(
     };
   }, [uid, reminders, profile, loading, failed, activity, liftName]);
 
+  const resolvedLiftName = liftName ?? null;
+  const doneDay = activity?.workout ? activity.dateKey : null;
+
   // Permission request is a stable module-level function — no wrapper needed.
-  return {
-    reminders,
-    loading,
-    failed,
-    saving,
-    retry,
-    updateReminders,
-    requestPermission: requestNotificationPermission,
-    /** The programme's next workout, as the reminders name it. */
-    liftName: liftName ?? null,
-    /** The day a session was saved, today's or null: its reminder is not
-     *  sent, so a preview must not name it (`reminderAtOn`). */
-    doneDay: activity?.workout ? activity.dateKey : null,
-  };
+  return useMemo(
+    () => ({
+      reminders,
+      loading,
+      failed,
+      saving,
+      retry,
+      updateReminders,
+      requestPermission: requestNotificationPermission,
+      /** The programme's next workout, as the reminders name it. */
+      liftName: resolvedLiftName,
+      /** The day a session was saved, today's or null: its reminder is not
+       *  sent, so a preview must not name it (`reminderAtOn`). */
+      doneDay,
+    }),
+    [
+      reminders,
+      loading,
+      failed,
+      saving,
+      retry,
+      updateReminders,
+      resolvedLiftName,
+      doneDay,
+    ]
+  );
 }

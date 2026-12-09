@@ -105,11 +105,14 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     // Named by the count it shows (WCAG 2.5.3).
     const btn = screen.getByRole("button", { name: "2 props, give props" });
     expect(btn).toHaveAttribute("aria-pressed", "false");
+    expect(btn.querySelector("[data-props-halo]")).toBeNull();
     fireEvent.click(btn);
     expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(btn.querySelector("[data-props-halo]")).not.toBeNull();
+    expect(btn.querySelector(".ds-props-pop")).not.toBeNull();
   });
 
-  it("shows the stored count plus the optimistic delta", () => {
+  it("shows the stored count plus the optimistic delta in unified amber props tint", () => {
     render(
       <SpacePostCard
         spaceId="runners"
@@ -124,6 +127,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "3 props, remove yours" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(btn.textContent).toContain("3");
+    // Unified with ActivityCard's THEME.amberLight (#F59E0B), not running coral.
+    expect(btn.style.color).toBe("rgb(245, 158, 11)");
   });
 
   it("stays read-only without onToggleLike (no button, count still shows)", () => {
@@ -137,6 +142,39 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     );
     expect(screen.queryByRole("button", { name: /props/i })).toBeNull();
     expect(screen.getByText("4")).toBeInTheDocument();
+  });
+
+  it("double-tapping the card body gives props with a centered flame burst and never unlikes", () => {
+    const onToggleLike = vi.fn();
+    const { rerender } = render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ likeCount: 2 })}
+        onRemoved={() => {}}
+        liked={false}
+        onToggleLike={onToggleLike}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText("First 10K done this morning."));
+    expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
+
+    // Double-tapping an already-liked post replays the burst without unliking.
+    rerender(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ likeCount: 2 })}
+        onRemoved={() => {}}
+        liked
+        likeDelta={1}
+        onToggleLike={onToggleLike}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText("First 10K done this morning."));
+    expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
   });
 });
 
@@ -182,5 +220,41 @@ describe("SpacePostCard — an attached workout's picture", () => {
       })
     );
     expect(container.querySelector("img[data-lead-drawing]")).toBeNull();
+  });
+});
+
+describe("SpacePostCard — an attached circuit (Circ1)", () => {
+  it("counts its moves as moves, as the feed does", () => {
+    renderCard(
+      makePost({
+        activity: {
+          type: "workout",
+          totalVolume: 0,
+          exerciseCount: 5,
+          muscleGroups: [],
+          leadExerciseId: "plank",
+          circuit: true,
+        },
+      })
+    );
+    expect(screen.getByText("moves").previousElementSibling).toHaveTextContent(
+      "5"
+    );
+    expect(screen.queryByText("exercises")).toBeNull();
+  });
+
+  it("keeps a lift's count as exercises", () => {
+    renderCard(
+      makePost({
+        activity: {
+          type: "workout",
+          exerciseCount: 1,
+          muscleGroups: ["quads"],
+          leadExerciseId: "squat",
+        },
+      })
+    );
+    expect(screen.getByText("exercise")).toBeInTheDocument();
+    expect(screen.queryByText(/^moves?$/)).toBeNull();
   });
 });

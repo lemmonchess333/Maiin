@@ -67,3 +67,30 @@ it("counts intake up to yesterday and weigh-ins up to today", async () => {
   ]);
   expect(result.current.weighIns.map((w) => w.dateKey)).toEqual(["2026-09-22"]);
 });
+
+it("leaves days marked partial out of intakeByDay while keeping other days intact", async () => {
+  const { setFoodDayIncomplete } = await import("@/lib/incompleteFoodDays");
+  seedFirestore({
+    "users/u1/meals/full": { date: "2026-09-20", totalCalories: 2300 },
+    "users/u1/meals/partial": { date: "2026-09-21", totalCalories: 950 },
+    "users/u1/bodyweightLogs/2026-09-22": { date: "2026-09-22", weight: 80 },
+    "users/u1/settings/incompleteFoodDays": { dates: ["2026-09-21"] },
+  });
+  const { result, unmount } = renderHook(() =>
+    useAdaptiveEvidence("u1", "2026-09-22")
+  );
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  expect(result.current.intakeByDay).toEqual([
+    { dateKey: "2026-09-20", kcal: 2300 },
+  ]);
+
+  await act(async () => {
+    await setFoodDayIncomplete("u1", "2026-09-21", false, "2026-09-22");
+  });
+  await flushSnapshots();
+  expect(result.current.intakeByDay.map((d) => d.dateKey).sort()).toEqual([
+    "2026-09-20",
+    "2026-09-21",
+  ]);
+  unmount();
+});

@@ -6,6 +6,7 @@ import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   continuedBlockWeeks,
+  continuingRacePlan,
   rebuiltWeekFromToday,
 } from "../racePlanContinuation";
 import type { ScheduledRunDay } from "../programTypes";
@@ -47,6 +48,122 @@ function midBlock() {
     },
   };
 }
+
+/* Engine audit, 30 November 2026 (docs/training-engine-2026-11, item 5):
+   moving the race's date started the plan again from a lead-in week, its
+   long run from 28 km to 14 with no faster session, under "Race plan
+   saved". The same race, moved while it is ahead, keeps its block. */
+describe("a race moved to another date", () => {
+  const longRunMinutes = (runs: readonly ScheduledRunDay[] | undefined) =>
+    Math.max(
+      0,
+      ...(runs ?? [])
+        .filter((run) => run.type === "long")
+        .map(
+          (run) =>
+            RUN_TEMPLATES.find((template) => template.id === run.templateId)
+              ?.estimatedDuration ?? 0
+        )
+    );
+  const quality = (runs: readonly ScheduledRunDay[] | undefined) =>
+    (runs ?? []).some((run) => ["tempo", "intervals"].includes(run.type));
+  const moved = (targetDate: string) => {
+    const existing = midBlock();
+    const saved = buildPlan({
+      ...base,
+      raceGoal: { ...goal, targetDate },
+      currentDate: today,
+      preserveHistory: true,
+      existingState: existing,
+    });
+    return { existing, saved: saved.programState };
+  };
+
+  it("a week later keeps the block, a week back in it", () => {
+    const { existing, saved } = moved("2026-12-06");
+    expect(saved.runPlan?.raceGoal?.targetDate).toBe("2026-12-06");
+    expect(saved.runPlan?.totalWeeks).toBe(existing.runPlan.totalWeeks);
+    expect(saved.runPlan?.currentWeek).toBe(existing.runPlan.currentWeek! - 1);
+    expect(saved.runPlan?.leadInWeek ?? null).toBe(
+      existing.runPlan.leadInWeek ?? null
+    );
+    expect(quality(saved.runDays)).toBe(true);
+    expect(longRunMinutes(existing.runDays)).toBeGreaterThan(0);
+    expect(longRunMinutes(saved.runDays)).toBeGreaterThan(
+      longRunMinutes(existing.runDays) * 0.75
+    );
+  });
+
+  it("a week sooner keeps the block, a week on in it", () => {
+    const { existing, saved } = moved("2026-11-22");
+    expect(saved.runPlan?.totalWeeks).toBe(existing.runPlan.totalWeeks);
+    expect(saved.runPlan?.currentWeek).toBe(existing.runPlan.currentWeek! + 1);
+  });
+
+  it("matches what Settings' planner shows before the save", () => {
+    const { existing, saved } = moved("2026-12-06");
+    const preview = getRaceGoalPlannerState({
+      distance: goal.distance,
+      targetDate: "2026-12-06",
+      currentDate: today,
+      liftDays: 2,
+      weeklyRunDays: 4,
+      existingState: existing,
+    });
+    expect(preview.firstWeekMinutes).toBe(
+      saved.runDays!.reduce(
+        (sum, run) =>
+          sum +
+          RUN_TEMPLATES.find((template) => template.id === run.templateId)!
+            .estimatedDuration,
+        0
+      )
+    );
+  });
+
+  it("carries a move of up to four weeks either way, and no further", () => {
+    const plan = midBlock().runPlan;
+    expect(
+      continuingRacePlan(plan, { ...goal, targetDate: "2026-12-27" }, today)
+    ).toBe(plan);
+    expect(
+      continuingRacePlan(plan, { ...goal, targetDate: "2026-11-01" }, today)
+    ).toBe(plan);
+    expect(
+      continuingRacePlan(plan, { ...goal, targetDate: "2027-01-03" }, today)
+    ).toBeUndefined();
+  });
+
+  it("starts a new plan for another distance, a race already run, or a plan in recovery", () => {
+    const plan = midBlock().runPlan;
+    expect(
+      continuingRacePlan(
+        plan,
+        { distance: "half", targetDate: "2026-12-06" },
+        today
+      )
+    ).toBeUndefined();
+    expect(
+      continuingRacePlan(
+        plan,
+        { ...goal, targetDate: "2026-12-20" },
+        "2026-12-01"
+      )
+    ).toBeUndefined();
+    expect(
+      continuingRacePlan(
+        { ...plan, phase: "recovery" },
+        { ...goal, targetDate: "2026-12-20" },
+        today
+      )
+    ).toBeUndefined();
+    // With no day given, only the same date carries on, as before.
+    expect(
+      continuingRacePlan(plan, { ...goal, targetDate: "2026-12-06" })
+    ).toBeUndefined();
+    expect(continuingRacePlan(plan, goal)).toBe(plan);
+  });
+});
 
 describe("same-race plan edits", () => {
   it("keeps chosen weekdays and the returning-runner guard in preview and save", () => {
@@ -303,5 +420,41 @@ describe("a week rebuilt by a change to its layout (Run19)", () => {
     expect(rebuiltWeekFromToday([lastWeek], rebuilt, saturday, monday)).toEqual(
       rebuilt
     );
+  });
+});
+
+/* K2 (engine audit, 30 November 2026): a plan saved before its week rolled
+   (a session still on the phone holds the rollover) kept last week's runs
+   beside this week's, and the plan's week was read from the first of
+   them, so the count stayed a week ahead for good and the lifts went into
+   taper or race week weeks early. */
+describe("a race plan saved before its week has rolled", () => {
+  const shift = (date: string | undefined, days: number) => {
+    const d = new Date(`${date}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString("sv-SE");
+  };
+
+  it("keeps none of last week's runs, and leaves the lift week for the rollover", () => {
+    const current = midBlock();
+    const stale = {
+      ...current,
+      liftWeekKey: "2026-10-05",
+      runDays: (current.runDays ?? []).map((run) => ({
+        ...run,
+        date: shift(run.date, -7),
+        weekKey: "2026-10-05",
+      })),
+    };
+    const saved = buildPlan({
+      ...base,
+      currentDate: today,
+      existingState: stale,
+      preserveHistory: true,
+    }).programState;
+    expect(saved.runDays?.every((run) => !run.date || run.date >= today)).toBe(
+      true
+    );
+    expect(saved.liftWeekKey).toBe("2026-10-05");
   });
 });

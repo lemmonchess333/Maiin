@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import { runCoachingFindings } from "@/test/sim/runCoaching";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("usual days and race weekday", () => {
+  const mk = (name: string, answers: Record<string, unknown>, weeks: number): [LiftPersona, number] => [{
+    name, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "regular", runMode: "race_prep", experience: "beginner", ...answers } as never,
+    nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot: 44, weeklyMinutes: 200, runningWeeks: 150 }, runShare: 1 },
+  } as LiftPersona, weeks];
+  const cases = [
+    mk("tue-thu, half on a Saturday 8w", { weeklyRunDays: 2, trainingDays: [2, 4], raceDistance: "half", raceTargetDate: at(8, 5) }, 10),
+    mk("mon-wed-fri, 10k on a Wednesday 6w", { weeklyRunDays: 3, trainingDays: [1, 3, 5], raceDistance: "10k", raceTargetDate: at(6, 2) }, 8),
+    mk("sat-sun only, marathon Sunday 12w", { weeklyRunDays: 2, trainingDays: [6, 0], raceDistance: "marathon", raceTargetDate: at(12, 6) }, 14),
+    mk("7 days, 5k on a Monday 5w", { weeklyRunDays: 7, raceDistance: "5k", raceTargetDate: at(5, 0) }, 7),
+    mk("4 days lay out, half on a Thursday 10w", { weeklyRunDays: 4, raceDistance: "half", raceTargetDate: at(10, 3) }, 12),
+  ];
+  for (const [persona, weeks] of cases) {
+    const season = simulateLiftSeason(persona, { weeks, seed: 7 });
+    console.log(`== ${persona.name} | failures ${JSON.stringify(season.failures.map((f) => f.rule + "@" + f.at))} | coaching ${JSON.stringify(runCoachingFindings(season, persona))}`);
+    for (const w of season.runWeeks) console.log(`   ${String(w.week).padStart(2)} ${w.weekStart} ${String(w.phase).padEnd(9)} ${w.planned.map((p) => p.slice(0, 2) + p.slice(3)).join(" ")}  [${Math.round(w.plannedMinutes)} min]`);
+  }
+}, 600000);

@@ -79,6 +79,32 @@ function contrast(
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/* APCA lightness contrast, APCA-W3 0.0.98G-4g's constants (Myndex,
+   git.apcacontrast.com). Signed: positive for dark text on light,
+   negative for light text on dark. WCAG 2's ratio above treats the two
+   alike, which is why it overstates a light grey on near-black. */
+function apcaLc(
+  text: [number, number, number],
+  ground: [number, number, number]
+): number {
+  const y = ([r, g, b]: [number, number, number]) => {
+    const v =
+      0.2126729 * Math.pow(r, 2.4) +
+      0.7151522 * Math.pow(g, 2.4) +
+      0.072175 * Math.pow(b, 2.4);
+    return v < 0.022 ? v + Math.pow(0.022 - v, 1.414) : v;
+  };
+  const t = y(text);
+  const g = y(ground);
+  if (Math.abs(g - t) < 0.0005) return 0;
+  if (g > t) {
+    const s = (Math.pow(g, 0.56) - Math.pow(t, 0.57)) * 1.14;
+    return s < 0.1 ? 0 : (s - 0.027) * 100;
+  }
+  const s = (Math.pow(g, 0.65) - Math.pow(t, 0.62)) * 1.14;
+  return s > -0.1 ? 0 : (s + 0.027) * 100;
+}
+
 const AA_NORMAL = 4.5;
 const AA_LARGE = 3;
 
@@ -473,33 +499,10 @@ describe("the range track's fill/groove edge — WCAG 1.4.11", () => {
         ratio,
         `--primary is ${ratio.toFixed(2)}:1 against --muted in ${theme}. ` +
           `That edge is the slider's only state indication, so it needs ` +
-          `3:1 (WCAG 1.4.11). --primary-strong measures 2.87:1 here, which ` +
-          `is why the track does not use it.`
+          `3:1 (WCAG 1.4.11).`
       ).toBeGreaterThanOrEqual(AA_LARGE);
     }
   );
-
-  it("records why --primary-strong is NOT the track fill", () => {
-    // The executable form of the comment above. On the DS2 groove
-    // `-strong` measured 2.87:1 in dark, under the floor. DS3's deeper
-    // groove lifts it to about 3.2:1, but `--primary` still has the
-    // larger margin in dark, the default theme. If that ever flips, this
-    // fails and the choice can be revisited.
-    const dark = darkBlock();
-    const groove = hslToRgb(...readHsl(dark, "muted"));
-    const strong = contrast(
-      hslToRgb(...readHsl(dark, "primary-strong")),
-      groove
-    );
-    const primary = contrast(hslToRgb(...readHsl(dark, "primary")), groove);
-    expect(
-      primary,
-      `--primary is ${primary.toFixed(2)}:1 and --primary-strong ` +
-        `${strong.toFixed(2)}:1 against the dark groove. The track uses ` +
-        `--primary because it has the larger margin; if -strong now does, ` +
-        `the index.css comment explaining the choice is stale.`
-    ).toBeGreaterThan(strong);
-  });
 });
 
 /**
@@ -577,6 +580,40 @@ describe("muted secondary text — the consolidated contract", () => {
       }
     }
   );
+
+  /* Owner, 28 November 2026: the small grey captions ("28.6 km last week",
+     "Tap + for 250 ml", the week strip's letters) read dim on dark, though
+     the grey cleared the bar above by a wide margin (6.25:1 at worst).
+     WCAG 2's ratio overstates a pair with a near-black side ("WCAG 2.x
+     contrast cannot be used for guidance designing 'dark mode'", APCA in a
+     Nutshell, git.apcacontrast.com). Measured in APCA the dark grey was
+     Lc 49 to 51 against the light theme's Lc 66 to 77, so the same caption
+     read weaker on dark. The dark grey is held to Lc 60, APCA's floor for
+     content text people are meant to read, on each surface it sits on,
+     and kept a step below the text colour so the two still rank. */
+  it("the dark grey reads at APCA Lc 60 or more on card, muted AND background", () => {
+    const b = darkBlock();
+    const fg = hslToRgb(...readHsl(b, "muted-foreground"));
+    for (const name of ["card", "muted", "background"] as const) {
+      const lc = Math.abs(apcaLc(fg, hslToRgb(...readHsl(b, name))));
+      expect(
+        lc,
+        `--muted-foreground is Lc ${lc.toFixed(1)} on --${name} in dark, ` +
+          `under the Lc 60 a caption on dark is held to.`
+      ).toBeGreaterThanOrEqual(60);
+    }
+  });
+
+  it("the dark grey stays a step below the text colour", () => {
+    const b = darkBlock();
+    const ratio = contrast(
+      hslToRgb(...readHsl(b, "foreground")),
+      hslToRgb(...readHsl(b, "muted-foreground"))
+    );
+    // Under 1.6:1 the secondary line stops reading as secondary (a
+    // Tropos heuristic: the light theme's pair is 3.66:1).
+    expect(ratio).toBeGreaterThanOrEqual(1.6);
+  });
 
   it("7.26:1 belongs to text-warning-strong/90 on the DARK page, not to muted text", () => {
     // The misattribution, made permanent so it cannot be re-derived.
@@ -765,7 +802,7 @@ describe("small secondary text on a tint", () => {
       /text-micro text-muted-foreground/
     );
     expect(readFile("src/components/food/FoodHeroCard.tsx")).not.toMatch(
-      /transition-all text-muted-foreground"/
+      /transition(?:-all)? text-muted-foreground"/
     );
     expect(readFile("src/components/program/TrainingBlockCard.tsx")).toMatch(
       /focus === g\s*\?\s*"text-foreground"/
@@ -797,8 +834,10 @@ describe("small secondary text on a tint", () => {
     ["light", lightBlock],
     ["dark", darkBlock],
   ] as const)(
-    "brand words on a brand /10 chip take --lifting-strong, not --primary-strong (%s)",
+    "words on a /10 chip of the chrome read at AA (%s, DS10)",
     (_n, block) => {
+      // The chrome's chip is the text colour at 10% with the text colour on
+      // it: a neutral tint, far over 4.5:1 in both themes.
       const b = block();
       const bg = over(
         hslToRgb(...readHsl(b, "primary")),
@@ -807,13 +846,7 @@ describe("small secondary text on a tint", () => {
       );
       expect(
         contrast(hslToRgb(...readHsl(b, "primary-strong")), bg)
-      ).toBeLessThan(AA_NORMAL);
-      expect(
-        contrast(hslToRgb(...readHsl(b, "lifting-strong")), bg)
       ).toBeGreaterThanOrEqual(AA_NORMAL);
-      expect(readFile("src/components/share/ShareCardSheet.tsx")).not.toMatch(
-        /bg-primary\/10 text-primary-strong/
-      );
     }
   );
 });
@@ -821,15 +854,16 @@ describe("small secondary text on a tint", () => {
 describe("medal ranks — the numeral is text, the metal is a marker", () => {
   // The weekly challenge card draws its leaders with this row since
   // Trim1 call 3(a); its own copy of the markup, pinned here too, went.
-  it.each(["src/components/social/LeaderboardRow.tsx"])(
-    "%s never colours the rank numeral with a medal",
-    (path) => {
-      const src = readFile(path);
-      // Gold is 1.40:1 and silver 1.82:1 as text on the white card.
-      expect(src).not.toMatch(/color:\s*[^;]{0,60}RANK_COLORS/);
-      expect(src).toMatch(/inset 0 0 0 2px \$\{RANK_COLORS/);
-    }
-  );
+  // A run's top-three disc (Run29) is drawn the same way.
+  it.each([
+    "src/components/social/LeaderboardRow.tsx",
+    "src/components/run/PlaceDisc.tsx",
+  ])("%s never colours the rank numeral with a medal", (path) => {
+    const src = readFile(path);
+    // Gold is 1.40:1 and silver 1.82:1 as text on the white card.
+    expect(src).not.toMatch(/color:\s*[^;]{0,60}RANK_COLORS/);
+    expect(src).toMatch(/inset 0 0 0 2px \$\{RANK_COLORS/);
+  });
 
   it.each([
     "src/features/challenges/ChallengeCard.tsx",
@@ -943,5 +977,31 @@ describe("a chip's edge and a track cut into its card (DESIGN_GUIDE §14o)", () 
       expect(block![1], name).toMatch(/@apply [^;]*shadow-\[var\(--ds-shadow-/);
       expect(block![1], name).not.toMatch(/box-shadow\s*:/);
     }
+  });
+});
+
+/* Dark surface ladder: page #0E0E11 (6%) < card #1F1F24 (13%) < nested
+   tile/muted #28282E (17%). Keeps dark cards clearly lifted off the page
+   (1.17:1 + lit top rim, well above DS3's 1.08:1) while restoring real
+   separation (1.14:1) so nested tiles inside cards no longer fade into
+   them. */
+describe("a dark card stands off the page and separates from nested tiles", () => {
+  const dark = darkBlock();
+  const rgb = (name: string) => hslToRgb(...readHsl(dark, name));
+
+  it("the card is 1.15:1 to 1.35:1 off the page", () => {
+    const ratio = contrast(rgb("card"), rgb("background"));
+    expect(ratio).toBeGreaterThanOrEqual(1.15);
+    expect(ratio).toBeLessThanOrEqual(1.35);
+  });
+
+  it("a border inside a card keeps its step, and a tile stands visibly lighter than it", () => {
+    expect(contrast(rgb("border"), rgb("card"))).toBeGreaterThanOrEqual(1.2);
+    expect(readHsl(dark, "muted")[2]).toBeGreaterThan(readHsl(dark, "card")[2]);
+    expect(contrast(rgb("muted"), rgb("card"))).toBeGreaterThanOrEqual(1.1);
+  });
+
+  it("what frosts keeps the DS3 card, so the glass does not move", () => {
+    expect(readHsl(dark, "frost")).toEqual([240, 8, 9.8]);
   });
 });

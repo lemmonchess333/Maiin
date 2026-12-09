@@ -1,4 +1,5 @@
 import type { ProgramState } from "@/features/program/programTypes";
+import { deloadIsThisWeeks } from "@/features/program/reductionWeek";
 
 /**
  * How many runs the active deload actually stepped down.
@@ -31,7 +32,14 @@ import type { ProgramState } from "@/features/program/programTypes";
  */
 export function deloadRunSwapCount(
   state:
-    | Pick<ProgramState, "runDays" | "deloadSnapshot" | "weekNumber">
+    | Pick<
+        ProgramState,
+        | "runDays"
+        | "runPlan"
+        | "liftWeekKey"
+        | "deloadSnapshot"
+        | "weekNumber"
+      >
     | null
     | undefined
 ): number {
@@ -39,7 +47,7 @@ export function deloadRunSwapCount(
   const snap = state.deloadSnapshot;
   // Scoped to this week, like every other read of the snapshot: one
   // stranded by a rollover describes a week the athlete has left.
-  if (!snap || snap.weekNumber !== state.weekNumber) return 0;
+  if (!snap || !deloadIsThisWeeks(state)) return 0;
   const before = snap.runDays;
   const now = state.runDays;
   if (!Array.isArray(before) || !Array.isArray(now)) return 0;

@@ -56,7 +56,9 @@ vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
   default: () => <div data-testid="focus-sheet" />,
 }));
 
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import CirclesSection from "../CirclesSection";
+import { CIRCLES_CARD_HEIGHT } from "../CirclesCardHeld";
 
 function circle(id: string, title: string, active = true): CircleSummary {
   return {
@@ -100,7 +102,11 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
+});
 
 /** The goal choices open from the empty state's Start a circle. */
 function openChooser() {
@@ -154,7 +160,7 @@ describe("CirclesSection (SOCIAL-HOME-01 Together surface)", () => {
        cross-check below is what holds the two ends together. */
     for (const label of [
       "Strength Block",
-      "Race Journey",
+      "Race Prep",
       "Consistency Reset",
       "Hybrid",
       "Private progress",
@@ -183,7 +189,7 @@ describe("CirclesSection (SOCIAL-HOME-01 Together surface)", () => {
        this a behaviour check rather than a restatement of the spread. */
     for (const type of [
       "Strength Block",
-      "Race Journey",
+      "Race Prep",
       "Consistency Reset",
       "Hybrid",
     ]) {
@@ -336,7 +342,7 @@ describe("the name suggestion follows the chosen template", () => {
     // The cold-start pick arrives confirmed, so the full picker is behind
     // "Change" — the same two taps a user makes to switch goal.
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    fireEvent.click(screen.getByRole("button", { name: /Race Journey/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Race Prep/ }));
     expect(name).toHaveAttribute(
       "placeholder",
       "Name it (e.g. Spring half marathon)"
@@ -418,6 +424,61 @@ describe("featured circle change", () => {
     expect(
       screen.getByRole("button", { name: "Check in" })
     ).toBeInTheDocument();
+  });
+});
+
+/* The first Circle's line, its next meet-up and who is focusing, is read
+   after the list is drawn and adds to its row. */
+describe("the list while the first Circle's detail is read", () => {
+  const card = () =>
+    screen.getByRole("list", { name: "Your circles" })
+      .parentElement as HTMLElement;
+  const rememberCardAt = (height: number) =>
+    localStorage.setItem(
+      `tropos.height.${CIRCLES_CARD_HEIGHT}:me`,
+      JSON.stringify({ height, width: window.innerWidth, text: 16 })
+    );
+
+  it("keeps the height the card last had, and lets go when the detail is in", async () => {
+    rememberCardAt(213);
+    let land: (detail: {
+      members: never[];
+      events: never[];
+      meetups: never[];
+    }) => void = () => {};
+    const loadDetail = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          land = resolve;
+        })
+    );
+    mockUseGoalSpaces.mockReturnValue(
+      hookValue({ circles: [circle("c1", "Spring block")], loadDetail })
+    );
+    render(
+      <MemoryRouter>
+        <CirclesSection uid="me" />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(loadDetail).toHaveBeenCalledWith("c1"));
+    expect(card().style.minHeight).toBe("213px");
+
+    land({ members: [], events: [], meetups: [] });
+    await waitFor(() => expect(card().style.minHeight).toBe(""));
+  });
+
+  it("keeps nothing the first time", async () => {
+    const loadDetail = vi.fn(() => new Promise(() => {}));
+    mockUseGoalSpaces.mockReturnValue(
+      hookValue({ circles: [circle("c1", "Spring block")], loadDetail })
+    );
+    render(
+      <MemoryRouter>
+        <CirclesSection uid="me" />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(loadDetail).toHaveBeenCalledWith("c1"));
+    expect(card().style.minHeight).toBe("");
   });
 });
 

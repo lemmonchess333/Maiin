@@ -1,3 +1,4 @@
+import { EASE_OUT_CSS } from "@/lib/motion";
 import { useEffect, useId, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
@@ -65,7 +66,7 @@ const SPLASH: Keyframe[] = [
 ];
 const SPLASH_OPTIONS: KeyframeAnimationOptions = {
   duration: 1400,
-  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+  easing: EASE_OUT_CSS,
 };
 
 function play(

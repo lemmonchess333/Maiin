@@ -1,0 +1,31 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { liftPlanInput, savedLiftPlan } from "@/features/program/liftPlanInput";
+import { TRAIL_50K } from "@/test/sim/runPersonas";
+import { rebuild, runsLine, setup, day } from "./lib";
+import { capture, personFrom } from "./snapshots";
+const out: string[] = [];
+it("trail control", () => {
+  const snaps = capture(TRAIL_50K, 14, "2026-03-09");
+  let diff = 0, n = 0;
+  for (const s of snaps) {
+    if (new Date(s.date).getDay() !== 1 && new Date(s.date).getDay() !== 3) continue; // Mon, Wed
+    const mk = (withClimb: boolean) => {
+      const p = personFrom(s, withClimb ? "control" : "as-built"); const saved = savedLiftPlan(p.profile);
+      const input = liftPlanInput({ profile: p.profile, programState: p.state, saved, draft: { ...saved, injuries: ["wrist"] }, recentLayoff: "none", recentRuns: null });
+      rebuild(p, withClimb ? ({ ...input, raceGoal: { ...input.raceGoal!, climbM: p.profile.raceGoal!.climbM } } as never) : input, "x");
+      return runsLine(p.state);
+    };
+    const a = mk(false), c = mk(true); n++;
+    if (a !== c) { diff++; out.push(`${s.date}\n  stored   ${runsLine(s.state)}\n  lift save ${a}\n  control   ${c}  (same save with the climb passed)`); }
+  }
+  out.push(`trail 50K: ${diff} of ${n} Monday/Wednesday lift saves gave different runs from the control`);
+  // A road half with 1200 m of climb.
+  const p = setup("trail-half", { daysPerWeek: 3, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 4, raceDistance: "half", raceTargetDate: day("2026-03-09", 7 * 16 + 6), raceClimbM: 1200 }, "2026-03-09");
+  (p.profile as unknown as Record<string, unknown>).raceGoal = { ...p.profile.raceGoal, climbM: 1200 };
+  out.push(`trail half setup: ${runsLine(p.state)} goal=${JSON.stringify(p.state.runPlan?.raceGoal)}`);
+  const saved = savedLiftPlan(p.profile);
+  rebuild(p, liftPlanInput({ profile: p.profile, programState: p.state, saved, draft: { ...saved, sessionMinutes: 45 }, recentLayoff: "none", recentRuns: null }), "x");
+  out.push(`  after lift save: ${runsLine(p.state)} goal=${JSON.stringify(p.state.runPlan?.raceGoal)} issues=${p.issues.join(";")}`);
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro2.out", out.join("\n"));
+}, 600000);
