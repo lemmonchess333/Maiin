@@ -16,22 +16,24 @@ export default function Support() {
   const version =
     typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "unknown";
   const mailto = `mailto:support@troposfit.com?subject=${encodeURIComponent(
-    `Tropos support — v${version}`
+    `Tropos support, v${version}`
   )}`;
 
   return (
     <main className="min-h-screen bg-background pt-[var(--safe-top)]">
-      <div className="max-w-md mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-4 py-6 space-y-6">
         <LegalBack />
 
         <div>
-          <h1 className="text-xl font-extrabold text-foreground">Support</h1>
+          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">
+            Support
+          </h1>
           <p className="text-xs text-muted-foreground mt-1">
             We usually reply within a couple of days.
           </p>
         </div>
 
-        <div className="space-y-5 text-sm text-foreground/80 leading-relaxed">
+        <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
           <section className="space-y-3">
             <p>
               Something broken, confusing, or missing? Email us and we’ll get
@@ -47,7 +49,7 @@ export default function Support() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Help us help you
             </h2>
             <p>Including these makes most issues a one-reply fix:</p>
@@ -60,7 +62,7 @@ export default function Support() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Sign-in problems
             </h2>
             <p>

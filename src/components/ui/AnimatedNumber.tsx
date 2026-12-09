@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { motion, useMotionValue, useTransform, animate } from "framer-motion";
+import { m, useMotionValue, useTransform, animate } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { EASE_DRAWER } from "@/lib/motion";
 
 interface Props {
   value: number;
@@ -8,14 +9,12 @@ interface Props {
   format?: (n: number) => string;
   /** Animation duration in seconds. Default 1.2. */
   duration?: number;
-  /** Easing curve. Default [0.32, 0.72, 0, 1]. */
-  ease?: [number, number, number, number];
+  /** Easing curve. Default `EASE_DRAWER`, the rings' own settle. */
+  ease?: readonly [number, number, number, number];
   /** Count up from zero when it first appears (the default). False
    *  starts at `value`, for a number replacing one already on screen. */
   fromZero?: boolean;
 }
-
-const DEFAULT_EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
 
 /**
  * A number that counts to its value: from zero when it first appears
@@ -32,7 +31,7 @@ export function AnimatedNumber({
   className,
   format,
   duration = 1.2,
-  ease = DEFAULT_EASE,
+  ease = EASE_DRAWER,
   fromZero = true,
 }: Props) {
   const reduce = useReducedMotion();
@@ -51,5 +50,5 @@ export function AnimatedNumber({
   }, [value, reduce, count, duration, ease]);
 
   if (reduce) return <span className={className}>{formatted(value)}</span>;
-  return <motion.span className={className}>{display}</motion.span>;
+  return <m.span className={className}>{display}</m.span>;
 }

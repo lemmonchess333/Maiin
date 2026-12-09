@@ -139,11 +139,31 @@ const EXPECTED = {
     kind: "http",
     maxInstances: 100,
     secrets: [],
+    timeoutSeconds: 60,
   },
   // A shared post's public page behind Hosting's /activity/** rewrite
   // (App1 Q51). No key: it reads with the Admin SDK and needs no sign-in.
+  // Setup counts (owner, 23 November 2026): a day's anonymous totals,
+  // sent signed out, on the ten-instance tier (lib/setupCounts.js).
+  countSetupStep: {
+    kind: "http",
+    maxInstances: 10,
+    secrets: [],
+  },
   publicPostPage: {
     kind: "http",
+    maxInstances: 100,
+    secrets: [],
+  },
+  // A shared card's page behind Hosting's /card/** rewrite (Soc17 call 1),
+  // and the share sheet's callable that keeps and takes back its copy.
+  sharedCardPage: {
+    kind: "http",
+    maxInstances: 100,
+    secrets: [],
+  },
+  sharedCard: {
+    kind: "callable",
     maxInstances: 100,
     secrets: [],
   },
@@ -575,11 +595,28 @@ const EXPECTED = {
     maxInstances: 100,
     secrets: ["RESEND_API_KEY"],
   },
+  setEmailConsent: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  hourlyEmailSweep: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: ["RESEND_API_KEY"],
+    schedule: "0 * * * *",
+    timeoutSeconds: 540,
+  },
+  emailUnsubscribe: {
+    kind: "http",
+    maxInstances: 100,
+    secrets: [],
+  },
   weeklyFellBehindCheck: {
     kind: "schedule",
     maxInstances: 1,
     secrets: [],
-    schedule: "0 5 * * 1",
+    schedule: "0 * * * 0,1",
     timeoutSeconds: 540,
   },
   createGoalSpace: {
@@ -634,6 +671,16 @@ const EXPECTED = {
     maxInstances: 1,
     secrets: [],
     schedule: "30 * * * *",
+    timeoutSeconds: 540,
+  },
+  // F5c (STATUS 2026-11-21): a soft-deleted meal is removed for good 30
+  // days after it was deleted (lib/mealPurge.js). At quarter to, clear of
+  // the jobs on the hour and the meet-up sweep at half past.
+  purgeSoftDeletedMeals: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: [],
+    schedule: "45 * * * *",
     timeoutSeconds: 540,
   },
   // Run27 call 11: the owner renames a Circle.
@@ -693,6 +740,22 @@ const EXPECTED = {
     eventType: "providers/cloud.firestore/eventTypes/document.write",
     resource:
       "projects/{project}/databases/(default)/documents/users/{uid}/privacyZones/{zoneId}",
+  },
+  // Lift boards (Run30 call 3, lib/liftBoards.js).
+  getLiftBoard: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: [],
+  },
+  // A lift post made, deleted or seen by different people recomputes the
+  // entries of the workouts linked to it.
+  onLiftPostWritten: {
+    kind: "event",
+    maxInstances: 50,
+    secrets: [],
+    eventType: "providers/cloud.firestore/eventTypes/document.write",
+    resource:
+      "projects/{project}/databases/(default)/documents/activities/{activityId}",
   },
   weeklyLeagueTurn: {
     kind: "schedule",
@@ -968,5 +1031,9 @@ describe("functions trigger metadata snapshot", () => {
     expect(fns.weeklyLeagueTurn.__endpoint.scheduleTrigger.timeZone).toBe(
       "Etc/UTC"
     );
+  });
+
+  it("analyzeFood allocates 512MB for base64 image handling", () => {
+    expect(fns.analyzeFood.__endpoint.availableMemoryMb).toBe(512);
   });
 });

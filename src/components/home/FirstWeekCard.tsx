@@ -60,6 +60,7 @@ export default function FirstWeekCard({
   return (
     <Card
       as="section"
+      tone="flat"
       aria-labelledby="first-week-title"
       className="space-y-3 rounded-xl"
     >
@@ -103,7 +104,7 @@ export default function FirstWeekCard({
                   haptic();
                   onOpen(item.key);
                 }}
-                className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ItemRow item={item} />
                 <ChevronRight

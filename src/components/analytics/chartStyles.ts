@@ -15,15 +15,14 @@
  * analytics chart now imports these instead of re-declaring them.
  */
 
-import { THEME } from "@/lib/theme";
-
 export const CHART_TOOLTIP_STYLE = {
-  background: THEME.chartTooltipBg,
-  border: "none" as const,
+  background: "hsl(var(--card))",
+  border: "1px solid hsl(var(--border))",
   borderRadius: 12,
   fontSize: 12,
-  color: THEME.textPrimary,
+  color: "hsl(var(--foreground))",
   padding: "8px 12px",
+  boxShadow: "var(--ds-shadow-elevated)",
 };
 
 /**

@@ -57,7 +57,6 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import NotificationsSection from "../NotificationsSection";
-import { REVIEW_NOTIFICATION_ID } from "@/lib/reviewReminder";
 
 function renderSection(
   reviewReminder: { enabled: boolean } | undefined,
@@ -103,9 +102,7 @@ describe("NotificationsSection — the weekly review", () => {
   it("has its own switch, on once notifications are allowed, saying when it comes", async () => {
     renderSection({ enabled: true });
     expect(screen.getByText("Weekly review")).toBeInTheDocument();
-    expect(
-      screen.getByText("Monday at 09:00, when last week’s review is ready")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Monday at 09:00")).toBeInTheDocument();
     await waitFor(() => expect(reviewSwitch()).toBeChecked());
   });
 
@@ -154,28 +151,10 @@ describe("NotificationsSection — the weekly review", () => {
     expect(update).toHaveBeenCalledWith({ enabled: true });
   });
 
-  it("shows when it next comes, found by its id", async () => {
-    state.pending = [
-      {
-        id: REVIEW_NOTIFICATION_ID,
-        title: "Your week, reviewed",
-        body: "Last week in a few cards, and the week ahead.",
-        scheduleAt: new Date(
-          Date.now() + 3 * 24 * 60 * 60_000 + 60_000
-        ).toISOString(),
-      },
-    ];
+  it("omits inline developer diagnostics and Send test controls", async () => {
     renderSection({ enabled: true });
-    expect(await screen.findByText("in 3 days")).toBeInTheDocument();
-  });
-
-  it("sends a test of itself, which the web can show", async () => {
-    renderSection({ enabled: true });
-    // Only the review's block is open: the other reminders are off.
-    const send = await screen.findByRole("button", { name: "Send test" });
-    await act(async () => {
-      fireEvent.click(send);
-    });
-    expect(state.sendTest).toHaveBeenCalledWith("review");
+    await waitFor(() => expect(reviewSwitch()).toBeChecked());
+    expect(screen.queryByRole("button", { name: "Send test" })).toBeNull();
+    expect(screen.queryByText(/^Next:/)).toBeNull();
   });
 });

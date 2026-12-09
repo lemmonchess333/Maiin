@@ -7,7 +7,7 @@ import {
   INJURY_SWAP_LOAD_SHARE,
 } from "./injurySubstitutions";
 import { repUnitForExerciseId } from "./repUnits";
-import { loadGridFor } from "./loadSteps";
+import { loadGridFor, noLighterThanTheBar } from "./loadSteps";
 import { offerableTo, toExperience, type Experience } from "./experienceModel";
 import {
   exerciseBank,
@@ -92,7 +92,6 @@ function swapOrder(workouts: readonly WorkoutDay[]): Array<[number, number]> {
 function replaceExercise(
   ex: ProgramExercise,
   exerciseId: string,
-  name: string,
   loadCtx: StartingLoadContext | undefined,
   notes: string,
   /** Of the mapped load, the share the new lift starts at: less than all of
@@ -101,10 +100,15 @@ function replaceExercise(
 ): ProgramExercise {
   if (exerciseId === ex.exerciseId) return { ...ex, notes };
   const calibrated = weightAfterExerciseSwap(ex, exerciseId, loadCtx);
+  const unit = loadCtx?.unit ?? "kg";
   const weight =
     loadShare < 1 && calibrated.weight > 0
-      ? loadGridFor(exerciseId, false, loadCtx?.unit ?? "kg").nearest(
-          calibrated.weight * loadShare
+      ? noLighterThanTheBar(
+          exerciseId,
+          loadGridFor(exerciseId, false, unit).nearest(
+            calibrated.weight * loadShare
+          ),
+          unit
         )
       : calibrated.weight;
   // A hold and a lift counted in reps don't share numbers: a crunch's 12
@@ -127,7 +131,8 @@ function replaceExercise(
     ...(unitChanged ? { baseReps: counted.reps } : {}),
     ...(repUnit !== undefined ? { repUnit } : {}),
     exerciseId,
-    name,
+    // The catalogue's name, never a caller's copy (11b, S5).
+    name: exerciseDisplayName(exerciseId),
     movementCategory: calibrated.movementCategory,
     weight,
     lastSuccessfulWeight: weight,
@@ -179,13 +184,7 @@ export function restoreSwappedLifts(
         }
         ids.delete(ex.exerciseId);
         ids.add(back);
-        const restored = replaceExercise(
-          ex,
-          back,
-          exerciseDisplayName(back),
-          loadCtx,
-          ""
-        );
+        const restored = replaceExercise(ex, back, loadCtx, "");
         delete restored.swappedFrom;
         delete restored.notes;
         return restored;
@@ -286,7 +285,6 @@ export function applyInjuryFiltersToWorkouts(
       out[d].exercises[e] = replaceExercise(
         ex,
         safe.id,
-        safe.name,
         loadCtx,
         `Swapped from ${ex.name} (${relevant.join(", ")}): ${safe.rationale}.`,
         INJURY_SWAP_LOAD_SHARE
@@ -298,7 +296,7 @@ export function applyInjuryFiltersToWorkouts(
       ...ex,
       notes:
         `No safe substitute for ${ex.name} given your ${relevant.join(" + ")} ` +
-        `limitation — consider replacing it manually or reducing load.`,
+        `limitation. Replace it yourself or lower the weight.`,
     };
   }
   return out;
@@ -345,9 +343,15 @@ export const PULL_UP_BAR_EXERCISE_IDS: ReadonlySet<string> = new Set([
 export const RACK_EXERCISE_IDS: ReadonlySet<string> = new Set(["inverted-row"]);
 
 /** The end of the note a lift swapped for the kit carries in a plan the
- *  person has: "Swapped from Barbell Row — not available with your
- *  equipment." */
-const KIT_SWAP_NOTE_TAIL = " — not available with your equipment.";
+ *  person has: "Swapped from Barbell Row, not available with your
+ *  equipment." A plan saved before carries the dashed tail, which is read
+ *  the same way. */
+const KIT_SWAP_NOTE_TAIL = ", not available with your equipment.";
+const LEGACY_KIT_SWAP_NOTE_TAIL = " \u2014 not available with your equipment.";
+const isKitSwapNote = (notes: string | undefined): boolean =>
+  !!notes &&
+  (notes.endsWith(KIT_SWAP_NOTE_TAIL) ||
+    notes.endsWith(LEGACY_KIT_SWAP_NOTE_TAIL));
 
 /**
  * A new plan without the kit swaps' notes. Its lifts were chosen for the
@@ -360,11 +364,11 @@ export function withoutKitSwapNotes(
   workouts: readonly WorkoutDay[]
 ): WorkoutDay[] {
   return workouts.map((day) =>
-    day.exercises.some((ex) => ex.notes?.endsWith(KIT_SWAP_NOTE_TAIL))
+    day.exercises.some((ex) => isKitSwapNote(ex.notes))
       ? {
           ...day,
           exercises: day.exercises.map((ex) => {
-            if (!ex.notes?.endsWith(KIT_SWAP_NOTE_TAIL)) return ex;
+            if (!isKitSwapNote(ex.notes)) return ex;
             const { notes: _swap, ...rest } = ex;
             return rest;
           }),
@@ -467,7 +471,6 @@ export function applyEquipmentFilterToWorkouts(
       return replaceExercise(
         ex,
         id,
-        exerciseDisplayName(id),
         loadCtx,
         `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`
       );
@@ -587,7 +590,7 @@ export function applyEquipmentFilterToWorkouts(
     return {
       ...ex,
       notes:
-        `${ex.name} needs equipment you don’t have — replace it manually ` +
+        `${ex.name} needs equipment you don’t have. Replace it yourself ` +
         `or use a bodyweight variation.`,
     };
   };
@@ -695,7 +698,6 @@ export function standInForMissingKit(
     out[d].exercises[e] = replaceExercise(
       ex,
       id,
-      exerciseDisplayName(id),
       loadCtx,
       `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`
     );

@@ -1,0 +1,126 @@
+/** Scratch (research only): loads moved to new reps by `scaleLoadForReps`
+ *  (Add exercise on Train and in a session, Add lifting, a block's focus, a
+ *  rebuilt plan's carried loads) against the lift's own kit. */
+import { it } from "vitest";
+import { build, Tally, type Violation } from "./checks";
+import { exerciseAddedToday } from "@/features/program/sessionAdd";
+import { withRoleNumbers, represcribeWorkouts } from "@/features/program/represcribe";
+import { lastLoadFor, withLastLoads, addedLiftWeight } from "@/features/program/carriedLoads";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { barWeight } from "@/features/program/warmupRamp";
+import { EXERCISES, getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
+import { kgToLb } from "@/lib/weightUnits";
+import { loadContextFrom } from "@/features/program/startingLoads";
+import type { ProgramExercise, WorkoutDay } from "@/features/program/programTypes";
+
+const show = (kg: number, unit: "kg" | "lbs") => (unit === "lbs" ? `${Math.round(kgToLb(kg) * 100) / 100} lb` : `${kg} kg`);
+const onKit = (id: string, kg: number, unit: "kg" | "lbs", small = false) => {
+  const g = loadGridFor(id, small, unit);
+  return Math.abs(g.nearest(kg) - kg) < 1e-6;
+};
+const loaded = EXERCISES.filter((e) => ["Barbell", "Dumbbells", "Machine", "Cable Machine", "Kettlebell"].includes(e.equipment as string) && !isBodyweightExerciseId(e.id));
+
+it("Add exercise (session and Train): the first weight on the lifter's kit", () => {
+  const tally = new Tally();
+  for (const unit of ["kg", "lbs"] as const)
+    for (const experience of ["beginner", "intermediate", "advanced"] as const)
+      for (const goal of ["strength", "hypertrophy", "general"] as const)
+        for (const [bw, sex] of [[85, "male"], [60, "female"]] as const) {
+          const loadContext = loadContextFrom({ weightKg: bw, gender: sex, experience, liftingWeightUnit: unit } as never);
+          for (const ex of loaded) {
+            // no history: the profile's guess, moved to the role's reps
+            const v: Violation[] = [];
+            const added = exerciseAddedToday(ex.id, { instanceId: "x", goal, experience, loadContext });
+            const eq = ex.equipment;
+            if (added.weight > 0 && !onKit(ex.id, added.weight, unit))
+              v.push({ key: `no history: off the kit (${unit}, ${eq})`, detail: `${ex.id} ${added.sets}x${added.reps} at ${show(added.weight, unit)}; kit's nearest ${show(loadGridFor(ex.id, false, unit).nearest(added.weight), unit)}; before role numbers ${show(addedLiftWeight(ex.id, { loadContext }), unit)}` });
+            if (eq === "Barbell" && added.weight > 0 && added.weight < barWeight(unit) - 1e-6)
+              v.push({ key: `no history: barbell under the bar (${unit})`, detail: `${ex.id} ${show(added.weight, unit)}` });
+            // with a last session on the kit: every kit weight from its first step, at 5, 8 and 10 reps
+            const grid = loadGridFor(ex.id, false, unit);
+            let w = eq === "Barbell" ? barWeight(unit) : grid.above(0);
+            for (let i = 0; i < 25; i++, w = grid.above(w))
+              for (const reps of [5, 8, 10]) {
+                const lastSets = new Map([[ex.id, [{ weightKg: w, reps }, { weightKg: w, reps }, { weightKg: w, reps }]]]);
+                const withHistory = exerciseAddedToday(ex.id, { instanceId: "x", goal, experience, loadContext, lastSets });
+                if (withHistory.weight > 0 && !onKit(ex.id, withHistory.weight, unit))
+                  v.push({ key: `with history: off the kit (${unit}, ${eq})`, detail: `${ex.id} last ${show(w, unit)}x${reps} -> ${withHistory.sets}x${withHistory.reps} at ${show(withHistory.weight, unit)}` });
+                if (eq === "Barbell" && withHistory.weight > 0 && withHistory.weight < barWeight(unit) - 1e-6)
+                  v.push({ key: `with history: barbell under the bar (${unit})`, detail: `${ex.id} last ${show(w, unit)}x${reps} -> ${withHistory.reps} reps at ${show(withHistory.weight, unit)}` });
+              }
+            tally.add(`${unit} ${experience} ${goal} ${sex}`, v);
+          }
+        }
+  console.log(JSON.stringify(tally.report(), null, 1));
+});
+
+it("Train's Add on a plan (withRoleNumbers, as the client and the server run it)", () => {
+  const tally = new Tally();
+  for (const weightDisplayUnit of ["kg", "lbs"] as const)
+    for (const experience of ["beginner", "intermediate"] as const) {
+      const p = build({ weightDisplayUnit, experience, primaryGoal: "hypertrophy", daysPerWeek: 3 } as never);
+      const unit = (p.programState.settings?.loadUnit ?? "kg") as "kg" | "lbs";
+      const loadContext = loadContextFrom({ weightKg: 80, gender: "male", experience, liftingWeightUnit: unit } as never);
+      for (const ex of loaded) {
+        const weight = addedLiftWeight(ex.id, { loadContext });
+        const row: ProgramExercise = { name: ex.name, exerciseId: ex.id, instanceId: "cmd-1-0", sets: 3, reps: 10, weight } as ProgramExercise;
+        const workouts: WorkoutDay[] = p.programState.workouts.map((d, i) => (i === 0 ? { ...d, exercises: [...d.exercises, row] } : d));
+        const after = withRoleNumbers(workouts, 0, "cmd-1-0", "hypertrophy", experience)[0].exercises.find((e) => e.instanceId === "cmd-1-0")!;
+        const v: Violation[] = [];
+        if (after.weight > 0 && !onKit(ex.id, after.weight, unit)) v.push({ key: `Train Add off the kit (${unit}, ${ex.equipment})`, detail: `${ex.id}: sent ${show(weight, unit)} at 10 reps -> ${after.reps} reps at ${show(after.weight, unit)}` });
+        tally.add(`${unit} ${experience} ${ex.id}`, v);
+      }
+    }
+  console.log(JSON.stringify(tally.report(), null, 1));
+});
+
+it("a training block's focus change (represcribeWorkouts) and Add lifting's carried loads, against the kit", () => {
+  const tally = new Tally();
+  for (const weightDisplayUnit of ["kg", "lbs"] as const)
+    for (const equipment of ["full_gym", "home_gym", "minimal"])
+      for (const experience of ["beginner", "intermediate", "advanced"] as const)
+        for (const primaryGoal of ["strength", "hypertrophy", "general"] as const)
+          for (const daysPerWeek of [3, 4])
+            for (const gender of ["male", "female"]) {
+              const p = build({ weightDisplayUnit, equipment, experience, primaryGoal, daysPerWeek, gender, pullUpBar: true, weightKg: gender === "male" ? 85 : 60 } as never);
+              const st = p.programState;
+              const unit = (st.settings?.loadUnit ?? "kg") as "kg" | "lbs";
+              const small = st.settings?.smallPlates ?? false;
+              for (const to of ["strength", "hypertrophy", "general"] as const) {
+                if (to === primaryGoal) continue;
+                const re = represcribeWorkouts(st.workouts, to, experience, unit);
+                const v: Violation[] = [];
+                re.forEach((d, di) => d.exercises.forEach((ex, ei) => {
+                  if (ex.weight > 0 && !onKit(ex.exerciseId, ex.weight, unit, small))
+                    v.push({ key: `block focus: off the kit (${unit}, ${getExerciseById(ex.exerciseId)?.equipment})`, detail: `${equipment} ${experience} ${primaryGoal}->${to}: ${ex.exerciseId} ${show(st.workouts[di].exercises[ei].weight, unit)}x${st.workouts[di].exercises[ei].reps} -> ${show(ex.weight, unit)}x${ex.reps}` });
+                  if (getExerciseById(ex.exerciseId)?.equipment === "Barbell" && ex.weight > 0 && ex.weight < barWeight(unit) - 1e-6)
+                    v.push({ key: `block focus: barbell under the bar (${unit})`, detail: `${ex.exerciseId} ${show(st.workouts[di].exercises[ei].weight, unit)} -> ${show(ex.weight, unit)}` });
+                }));
+                tally.add(`${weightDisplayUnit} ${equipment} ${experience} ${primaryGoal}->${to} ${daysPerWeek}d ${gender}`, v);
+              }
+              // Add lifting: the plan's lifts done before, at their own weight for 5 to 12 reps
+              for (const lastReps of [5, 8, 12]) {
+                const lastSets = new Map<string, { weightKg: number; reps: number }[]>();
+                for (const d of st.workouts) for (const ex of d.exercises) if (ex.weight > 0) lastSets.set(ex.exerciseId, [{ weightKg: ex.weight, reps: lastReps }, { weightKg: ex.weight, reps: lastReps }]);
+                const carried = withLastLoads(st.workouts, lastSets, unit);
+                const v: Violation[] = [];
+                carried.forEach((d) => d.exercises.forEach((ex) => {
+                  if (ex.weight > 0 && !onKit(ex.exerciseId, ex.weight, unit, small))
+                    v.push({ key: `Add lifting carried: off the kit (${unit}, ${getExerciseById(ex.exerciseId)?.equipment})`, detail: `${equipment} ${experience}: ${ex.exerciseId} last x${lastReps} -> ${show(ex.weight, unit)}x${ex.baseReps ?? ex.reps}` });
+                  if (getExerciseById(ex.exerciseId)?.equipment === "Barbell" && ex.weight > 0 && ex.weight < barWeight(unit) - 1e-6)
+                    v.push({ key: `Add lifting carried: barbell under the bar (${unit})`, detail: `${ex.exerciseId} last x${lastReps} -> ${show(ex.weight, unit)}x${ex.baseReps ?? ex.reps}` });
+                }));
+                tally.add(`carried ${weightDisplayUnit} ${equipment} ${experience} ${primaryGoal} x${lastReps}`, v);
+              }
+            }
+  console.log(JSON.stringify(tally.report(), null, 1));
+});
+
+it("lastLoadFor on light dumbbells and kettlebells (kg)", () => {
+  const out: string[] = [];
+  for (const [id, w, from, to] of [["db-curl", 8, 10, 12], ["db-curl", 6, 8, 15], ["lateral-raise", 9, 10, 15], ["goblet-squat", 16, 8, 12], ["kettlebell-swing", 16, 10, 15], ["db-curl", 10, 8, 12]] as const) {
+    const got = lastLoadFor({ exerciseId: id }, to, new Map([[id, [{ weightKg: w, reps: from }]]]), "kg");
+    out.push(`${id} last ${w} kg x${from} -> for ${to} reps ${got} kg; rack's nearest ${loadGridFor(id, false, "kg").nearest(got ?? 0)}`);
+  }
+  console.log(out.join("\n"));
+});

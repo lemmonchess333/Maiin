@@ -19,6 +19,7 @@
 
 const { isDocumentId } = require("./documentId");
 const { postPhotoUrls } = require("./postPhotos");
+const { spacePostPhotoUrls } = require("./spacePostPhoto");
 
 /* Ids on the wire:
  *   activity            → "<activityId>"
@@ -409,6 +410,9 @@ async function resolveReportTarget({
       title: previewString(data.title),
       body: previewString(data.body),
       spaceId: target.spaceId,
+      // The photo is what auto-moderation cannot read, so the queue shows
+      // it, as it shows an activity's: only the author's own upload.
+      photos: spacePostPhotoUrls(data.photoUrl, uid),
     },
   };
 }

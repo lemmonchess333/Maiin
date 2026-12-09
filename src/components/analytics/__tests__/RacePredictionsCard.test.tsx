@@ -68,9 +68,7 @@ describe("RacePredictionsCard", () => {
     expect(
       screen.getByText(/from a race or time trial you ran/)
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/independent of the selected range/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^As of today\.$/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Update" })).toHaveAttribute(
       "href",
       "/settings/run-plan"
@@ -104,5 +102,18 @@ describe("RacePredictionsCard", () => {
     expect(
       screen.getByRole("link", { name: /set a race time/i })
     ).toHaveAttribute("href", "/settings/run-plan");
+    expect(screen.queryByRole("button", { name: /Splits & fueling/i })).toBeNull();
+  });
+
+  it("offers Splits & fueling directly from race predictions", () => {
+    renderCard({
+      benchmark,
+      vdot: null,
+      source: "derived",
+      updatedAt: "2026-07-04T00:00:00Z",
+    });
+    expect(
+      screen.getByRole("button", { name: /Splits & fueling/i })
+    ).toBeInTheDocument();
   });
 });

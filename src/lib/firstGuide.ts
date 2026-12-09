@@ -39,7 +39,7 @@ export const GUIDE_HINTS = {
   // Lift4: starting weights are an estimate, said once, here.
   "first-set": {
     title: "Your first set",
-    body: "Each row is a set. Check weight and reps, then tap the box when it’s done. Your rest timer starts automatically.\n\nWeights are estimates. Start light: use a weight you can control for every rep, with a few more left.",
+    body: "Check the weight and reps, then tap Log set when it’s done. Your rest timer starts automatically.\n\nWeights are estimates. Start light: use a weight you can control for every rep, with a few more left.",
   },
   "food-composer": {
     title: "Logging food",
@@ -52,18 +52,18 @@ export const GUIDE_HINTS = {
 } as const;
 
 /** The first-set hint for someone who has turned the automatic rest timer
- *  off in Settings: the box is still how a set is done. */
+ *  off in Settings: Log set is still how a set is done. */
 export const FIRST_SET_BODY_NO_AUTO_REST =
-  "Each row is a set. Check weight and reps, then tap the box when it’s done.\n\nWeights are estimates. Start light: use a weight you can control for every rep, with a few more left.";
+  "Check the weight and reps, then tap Log set when it’s done.\n\nWeights are estimates. Start light: use a weight you can control for every rep, with a few more left.";
 
 /** The first-set hint for a session with no weight to pick (a no-equipment
  *  day): the same steps, and no word about weights. */
 export const FIRST_SET_BODY_BODYWEIGHT =
-  "Each row is a set. Check the reps or seconds, then tap the box when it’s done. Your rest timer starts automatically.\n\nStart easy: stop each set with a few reps left in you.";
+  "Check the reps or seconds, then tap Log set when it’s done. Your rest timer starts automatically.\n\nStart easy: stop each set with a few reps left in you.";
 
 /** The same, with the automatic rest timer off. */
 export const FIRST_SET_BODY_BODYWEIGHT_NO_AUTO_REST =
-  "Each row is a set. Check the reps or seconds, then tap the box when it’s done.\n\nStart easy: stop each set with a few reps left in you.";
+  "Check the reps or seconds, then tap Log set when it’s done.\n\nStart easy: stop each set with a few reps left in you.";
 
 /** The first-set hint's body for a session, or undefined for the hint's
  *  own (weights, with the rest timer on). */

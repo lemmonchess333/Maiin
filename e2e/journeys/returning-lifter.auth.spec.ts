@@ -57,7 +57,7 @@ test("a light trainer, three weeks away, eases back in", async ({ page }) => {
     account = await signUp(page, "returning");
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Lifting",
+      activity: "Strength first",
       liftDays: "2",
       liftMinutes: "45 min",
       equipment: "Full gym",

@@ -13,6 +13,7 @@
  * so its one entry is the race card on Train's Run tab, where that week
  * is on screen.
  */
+import { useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
 import { useProgram } from "@/features/program/useProgram";
@@ -24,17 +25,32 @@ import HeartRateSensorSection from "@/components/settings/HeartRateSensorSection
 import VoiceCuesPref from "@/components/settings/VoiceCuesPref";
 
 export default function SettingsRunPlan() {
+  const location = useLocation();
+  const navState = location.state as {
+    backTo?: string;
+    backLabel?: string;
+  } | null;
+  const backTo = navState?.backTo === "/program" ? navState.backTo : undefined;
+  const backLabel = backTo ? (navState?.backLabel ?? "Train") : undefined;
+
   const { profile, updateProfile, refreshProfile } = useAuth();
   const { isPro } = useSubscription();
   const { programState, readiness, recentLayoff } = useProgram();
 
   if (!profile) {
     // Brief auth-resolution window; route guards keep signed-out users out.
-    return <SettingsSection title="Run plan" />;
+    return (
+      <SettingsSection title="Run plan" backTo={backTo} backLabel={backLabel} />
+    );
   }
 
   return (
-    <SettingsSection title="Run plan" subtitle="Your goal, run days and zones">
+    <SettingsSection
+      title="Run plan"
+      subtitle="Your goal, run days and zones"
+      backTo={backTo}
+      backLabel={backLabel}
+    >
       <RunPlanSettings
         key={profile.uid}
         profile={profile}

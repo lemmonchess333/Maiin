@@ -307,11 +307,17 @@ suite("storage.rules", () => {
     const sixHundredKB = new Uint8Array(600 * 1024);
     const fourHundredKB = new Uint8Array(400 * 1024);
 
-    async function seedPost(id = POST, authorId = OWNER) {
+    async function seedPost(
+      id = POST,
+      authorId = OWNER,
+      extra: Record<string, unknown> = {}
+    ) {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), "activities", id), {
           authorId,
           type: "run",
+          visibility: "public",
+          ...extra,
         });
       });
     }
@@ -326,6 +332,7 @@ suite("storage.rules", () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), "activities", "probe-post"), {
           authorId: probe,
+          visibility: "public",
         });
       });
       try {
@@ -350,11 +357,11 @@ suite("storage.rules", () => {
       await env.clearStorage();
     }, 30_000);
 
-    it("ANY signed-in user can get a map; anon cannot; nobody can list a folder", async () => {
+    it("enforces parent activity visibility, blocks, and flags on get; nobody can list", async () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await uploadBytes(ref(ctx.storage(), light), smallBytes, JPEG);
       });
-      await assertSucceeds(getBytes(ref(authed(OTHER), light)));
+      // Owner always reads their own map; anon and list are always denied.
       await assertSucceeds(getBytes(ref(authed(OWNER), light)));
       await assertFails(getBytes(ref(anon(), light)));
       for (const folder of [
@@ -364,6 +371,27 @@ suite("storage.rules", () => {
         await assertFails(listAll(ref(authed(OTHER), folder)));
         await assertFails(listAll(ref(authed(OWNER), folder)));
       }
+      if (!crossServiceWorks) return;
+
+      // Without an activity doc, OTHER cannot read.
+      await assertFails(getBytes(ref(authed(OTHER), light)));
+      // Public unflagged post allows OTHER.
+      await seedPost(POST, OWNER, { visibility: "public" });
+      await assertSucceeds(getBytes(ref(authed(OTHER), light)));
+      // Private post denies OTHER.
+      await seedPost(POST, OWNER, { visibility: "private" });
+      await assertFails(getBytes(ref(authed(OTHER), light)));
+      // Flagged public post denies OTHER.
+      await seedPost(POST, OWNER, { visibility: "public", flagged: true });
+      await assertFails(getBytes(ref(authed(OTHER), light)));
+      // Blocked viewer cannot read even a public post.
+      await seedPost(POST, OWNER, { visibility: "public", flagged: false });
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), "blocks", OWNER, "users", OTHER), {
+          blockedAt: new Date(),
+        });
+      });
+      await assertFails(getBytes(ref(authed(OTHER), light)));
     });
 
     it("another user cannot write or delete the owner's map, even on their own post id", async () => {
@@ -460,11 +488,17 @@ suite("storage.rules", () => {
     const oneAndAHalfMB = new Uint8Array(1.5 * 1024 * 1024);
     const twoMB = new Uint8Array(2 * 1024 * 1024);
 
-    async function seedPost(id = POST, authorId = OWNER) {
+    async function seedPost(
+      id = POST,
+      authorId = OWNER,
+      extra: Record<string, unknown> = {}
+    ) {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), "activities", id), {
           authorId,
           type: "workout",
+          visibility: "public",
+          ...extra,
         });
       });
     }
@@ -478,6 +512,7 @@ suite("storage.rules", () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await setDoc(doc(ctx.firestore(), "activities", "probe-post"), {
           authorId: probe,
+          visibility: "public",
         });
       });
       try {
@@ -502,11 +537,10 @@ suite("storage.rules", () => {
       await env.clearStorage();
     }, 30_000);
 
-    it("ANY signed-in user can get a photo; anon cannot; nobody can list a folder", async () => {
+    it("enforces parent activity visibility, blocks, and flags on get; nobody can list", async () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await uploadBytes(ref(ctx.storage(), photo), smallBytes, JPEG);
       });
-      await assertSucceeds(getBytes(ref(authed(OTHER), photo)));
       await assertSucceeds(getBytes(ref(authed(OWNER), photo)));
       await assertFails(getBytes(ref(anon(), photo)));
       for (const folder of [
@@ -516,6 +550,36 @@ suite("storage.rules", () => {
         await assertFails(listAll(ref(authed(OTHER), folder)));
         await assertFails(listAll(ref(authed(OWNER), folder)));
       }
+      if (!crossServiceWorks) return;
+
+      // Without an activity doc, OTHER cannot read.
+      await assertFails(getBytes(ref(authed(OTHER), photo)));
+      // Public unflagged post allows OTHER.
+      await seedPost(POST, OWNER, { visibility: "public" });
+      await assertSucceeds(getBytes(ref(authed(OTHER), photo)));
+      // Private post denies OTHER.
+      await seedPost(POST, OWNER, { visibility: "private" });
+      await assertFails(getBytes(ref(authed(OTHER), photo)));
+      // Followers-only post denies non-follower, allows active follower.
+      await seedPost(POST, OWNER, { visibility: "followers" });
+      await assertFails(getBytes(ref(authed(OTHER), photo)));
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), "followers", OWNER, "users", OTHER), {
+          followedAt: new Date(),
+        });
+      });
+      await assertSucceeds(getBytes(ref(authed(OTHER), photo)));
+      // Flagged post denies OTHER even if following.
+      await seedPost(POST, OWNER, { visibility: "followers", flagged: true });
+      await assertFails(getBytes(ref(authed(OTHER), photo)));
+      // Blocked viewer cannot read even a public post.
+      await seedPost(POST, OWNER, { visibility: "public", flagged: false });
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), "blocks", OWNER, "users", OTHER), {
+          blockedAt: new Date(),
+        });
+      });
+      await assertFails(getBytes(ref(authed(OTHER), photo)));
     });
 
     it("another user cannot write or delete the owner's photo, even on their own post id", async () => {

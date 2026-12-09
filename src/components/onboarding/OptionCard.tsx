@@ -38,9 +38,9 @@ export default function OptionCard({
           "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal",
           selected
             ? tone === "running"
-              ? "bg-running/10 border-running/50"
-              : "bg-primary/10 border-primary/50"
-            : "bg-card dark:card-shadow dark:border-transparent"
+              ? "bg-card border-running ring-1 ring-running"
+              : "bg-card border-primary ring-1 ring-primary"
+            : "bg-card surface-flat dark:border-transparent"
         )}
       >
         {icon && (
@@ -68,7 +68,7 @@ export default function OptionCard({
           {selected && (
             <Check
               className={cn(
-                "size-4",
+                "size-[16px]",
                 tone === "running"
                   ? "text-running-strong"
                   : "text-lifting-strong"

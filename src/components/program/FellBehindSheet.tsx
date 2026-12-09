@@ -194,7 +194,7 @@ export default function FellBehindSheet({
   const reportChoice = (choice: ReturnChoice) => {
     if (choiceReported.current) return;
     choiceReported.current = true;
-    trackLifecycleEvent("return_choice", { surface, choice });
+    trackLifecycleEvent("return_choice", { returnSurface: surface, choice });
   };
 
   const raceChoices: Choice[] = raceModeActive
@@ -268,17 +268,18 @@ export default function FellBehindSheet({
       choices={choices}
       logTag="fellBehind"
     >
-      <div className="flex items-center gap-3">
-        <div className="size-10 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-          <Footprints className="size-5 text-running" />
-        </div>
+      <div className="flex items-start gap-2.5">
+        <Footprints
+          className="mt-0.5 size-5 shrink-0 text-running"
+          aria-hidden="true"
+        />
         <div>
           <SectionLabel>
             {checked ? "Long runs" : detrained ? "Welcome back" : "Last week"}
           </SectionLabel>
           <p className="text-base font-semibold text-foreground mt-0.5">
             {checked
-              ? `Your longest run in four weeks: ${checked.longest}`
+              ? `Your longest run in 30 days: ${checked.longest}`
               : ledger
                 ? `${ledger.realRunCount} of ${ledger.weeklyTarget} runs (${Math.round(ledger.completedRatio * 100)}%)`
                 : "It’s been a while between runs"}
@@ -293,8 +294,8 @@ export default function FellBehindSheet({
             ? `By race day your long run gets to ${outOfReach.longest}. ${outOfReach.raceName} is ${outOfReach.race}. Moving the race gives your running time to build up to it, or rebuild the plan and keep the date.`
             : detrained
               ? raceModeActive
-                ? "Your plan will ease you back in — easy running first, with the long run rebuilt gradually. Your race goal stays."
-                : "Ease back in — a couple of short, easy runs is the win this week."
+                ? "Your plan eases you back in with easy running first. Your race goal stays."
+                : "Ease back in with a couple of short, easy runs this week."
               : raceModeActive
                 ? "Want to adjust the plan to match where you are now?"
                 : "Your weekly target stays the same."}

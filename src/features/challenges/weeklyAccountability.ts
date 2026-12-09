@@ -60,11 +60,14 @@ export function getWeeklyAccountability(input: {
     };
   }
 
-  // State C — goal met: say so, and point at progress, not "do more".
+  // State C — goal met: say so without repeating the same count when it equals the target.
   if (myWeeklyCount >= target) {
     return {
       title: `You’ve hit your ${target}-session week`,
-      sub: `${myWeeklyCount} ${myWeeklyCount === 1 ? "session" : "sessions"} this week.`,
+      sub:
+        myWeeklyCount === target
+          ? "Target reached for the week."
+          : `${myWeeklyCount} ${myWeeklyCount === 1 ? "session" : "sessions"} this week.`,
       ctaLabel: "View progress",
       ctaTo: "/history",
       goalMet: true,

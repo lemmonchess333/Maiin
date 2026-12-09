@@ -56,6 +56,11 @@ const SERVER_MANAGED_PROFILE_FIELDS = Object.freeze([
   // App1 Q17: the first session and week-4 return, stamped empty by
   // completeOnboarding and kept by the session triggers.
   "launchMilestones",
+  // App1 Q55: the email consent record. Setup's yes reaches
+  // completeOnboarding as its own `emailOptIn`, never inside profileData,
+  // and the server writes the record with its own time
+  // (lib/emailConsent.js); one sent in profileData is dropped.
+  "emailConsent",
 ]);
 
 /**
@@ -273,7 +278,7 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
   heightCm: (v) => cleanNumber(v, { min: 120, max: 230 }),
   weightKg: (v) => cleanNumber(v, { min: 30, max: 300 }),
   preferredHeightUnit: (v) => cleanEnum(v, ["cm", "ft"]),
-  preferredWeightUnit: (v) => cleanEnum(v, ["kg", "lbs"]),
+  preferredWeightUnit: (v) => cleanEnum(v, ["kg", "lbs", "st"]),
   // Display-only (Lift18): lifting loads stay stored in kg.
   liftingWeightUnit: (v) => cleanEnum(v, ["kg", "lbs"]),
   // Display-only: run distances/paces stay stored in metres and sec/km.

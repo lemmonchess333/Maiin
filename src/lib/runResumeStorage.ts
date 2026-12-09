@@ -42,6 +42,12 @@
 import type { GPSPoint, Split } from "./gps";
 import type { RouteQuality } from "./routeQuality";
 import {
+  parseLapAnchors,
+  parseRunLapSplits,
+  type LapAnchor,
+  type RunLapSplit,
+} from "./runLaps";
+import {
   parseRunSessionIdentity,
   type RunSessionIdentity,
 } from "./runSessionIdentity";
@@ -117,6 +123,7 @@ export interface StoredRunFinish {
   intervalData?: RunConfig["intervals"];
   routeQuality: RouteQuality | null;
   workPortion: { seconds: number; meters: number } | null;
+  lapSplits?: RunLapSplit[];
 }
 
 export interface StoredRun {
@@ -156,6 +163,8 @@ export interface StoredRun {
   playerCheckpoint?: SessionPlayerCheckpoint | null;
   /** Optional raw manual/treadmill input, in the unit the runner typed. */
   manualDistanceDraft?: ManualDistanceDraft;
+  /** Manual lap button presses recorded before crash/leave so laps survive resume. */
+  manualLapAnchors?: LapAnchor[];
 }
 
 /** The small record stored at the META key — everything in StoredRun
@@ -176,6 +185,7 @@ interface StoredMeta {
   chunkCount: number;
   playerCheckpoint?: unknown;
   manualDistanceDraft?: unknown;
+  manualLapAnchors?: unknown;
 }
 
 function chunkCountFor(pointCount: number): number {
@@ -234,11 +244,13 @@ export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
     }
   }
 
-  // Only the previous partial chunk and any brand-new chunks are
-  // dirty; earlier chunks are sealed and identical.
-  const firstDirty = sameRun
-    ? Math.floor(prior!.pointCount / RUN_RESUME_CHUNK_SIZE)
-    : 0;
+  // Only the previous partial chunk and any brand-new chunks are dirty
+  // during an active/paused append; on finish, moving-time reconciliation can
+  // stamp pausedMs onto points in earlier sealed chunks, so rewrite from 0.
+  const firstDirty =
+    sameRun && snapshot.phase !== "finished"
+      ? Math.floor(prior!.pointCount / RUN_RESUME_CHUNK_SIZE)
+      : 0;
   for (let i = firstDirty; i < newChunks; i++) {
     const slice = snapshot.points.slice(
       i * RUN_RESUME_CHUNK_SIZE,
@@ -274,6 +286,9 @@ export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
       : {}),
     ...(snapshot.manualDistanceDraft !== undefined
       ? { manualDistanceDraft: snapshot.manualDistanceDraft }
+      : {}),
+    ...(snapshot.manualLapAnchors && snapshot.manualLapAnchors.length > 0
+      ? { manualLapAnchors: snapshot.manualLapAnchors }
       : {}),
   };
   return writeJson(runResumeKey(uid), meta);
@@ -389,6 +404,7 @@ export function readStoredRun(
   const manualDistanceDraft = parseManualDistanceDraft(
     parsed.manualDistanceDraft
   );
+  const manualLapAnchors = parseLapAnchors(parsed.manualLapAnchors);
 
   return {
     v: parsed.v,
@@ -415,6 +431,7 @@ export function readStoredRun(
         }
       : {}),
     ...(manualDistanceDraft ? { manualDistanceDraft } : {}),
+    ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
   };
 }
 
@@ -576,5 +593,12 @@ function parseStoredRunFinish(value: unknown): StoredRunFinish | null {
     !Number.isFinite(finish.elevationGain)
   )
     return null;
-  return value as StoredRunFinish;
+  const parsedLaps =
+    finish.lapSplits !== undefined
+      ? parseRunLapSplits(finish.lapSplits)
+      : undefined;
+  return {
+    ...(value as StoredRunFinish),
+    ...(parsedLaps && parsedLaps.length > 0 ? { lapSplits: parsedLaps } : {}),
+  };
 }

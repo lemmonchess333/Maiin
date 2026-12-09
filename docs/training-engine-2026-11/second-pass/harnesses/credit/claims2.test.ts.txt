@@ -1,0 +1,174 @@
+/**
+ *  (d) a planned run started from its own card on another day (Train's
+ *      Run tab, "View run", then Start): the run names the slot
+ *      (`scheduledRunId`), but which slot does it fill?
+ *  (e) a quality session recorded on a watch and imported (GPX: no session
+ *      type), or started as a free run: is it credited?
+ *  (f) a short jog saved before the day's long run, the same day.
+ *  (g) last week, counted on Monday (the weekly review) against Sunday
+ *      evening (Home).
+ */
+import { describe, it } from "vitest";
+import { RUN_PERSONAS, ULTRA_PERSONAS } from "@/test/sim/runPersonas";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { claimableRuns, claimMapFor } from "@/lib/runClaims";
+import { computePlanMetadata } from "@/lib/runPlanMetadata";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { capture, day, mondayOf, savedRun, type Snap } from "./capture";
+
+const byId = new Map(RUN_TEMPLATES.map((t) => [t.id, t]));
+
+let SNAPS: Snap[] | null = null;
+function snaps(): Snap[] {
+  if (SNAPS) return SNAPS;
+  SNAPS = [];
+  for (const { persona, weeks } of [...RUN_PERSONAS, ...ULTRA_PERSONAS])
+    SNAPS.push(...capture(persona, weeks));
+  return SNAPS;
+}
+
+describe("claims 2", () => {
+  it("(d) a run started from another day's card", () => {
+    let tried = 0;
+    let pinned = 0;
+    let filledOwn = 0;
+    let filledToday = 0;
+    let extra = 0;
+    const ex: string[] = [];
+    for (const s of snaps()) {
+      if (s.moment !== "morning") continue;
+      const rds = s.state.runDays ?? [];
+      for (const offset of [1, -1]) {
+        const other = rds.find(
+          (r) => r.date === day(s.date, offset) && r.type !== "race" && r.status !== "skipped"
+        );
+        if (!other?.id) continue;
+        if (s.claimMap.get(other.id)?.claimedSavedRunId) continue;
+        const tpl = other.userOverride || other.templateId;
+        const meta = computePlanMetadata({
+          displayUnit: "km",
+          profileRunMode: s.profile.runMode ?? "freeform",
+          todayDayIndex: new Date(s.date + "T12:00").getDay(),
+          todayDate: s.date,
+          runPlan: s.state.runPlan,
+          runDays: rds,
+          urlTemplateId: tpl,
+          urlType: null,
+          urlScheduledRunId: other.id,
+          paceTable: null,
+        } as Parameters<typeof computePlanMetadata>[0]);
+        tried++;
+        if (meta.metadata.scheduledRunId === other.id && !meta.metadata.offPlan) pinned++;
+        const t = byId.get(tpl);
+        const km = t?.config?.targetDistanceKm ?? ((t?.estimatedDuration ?? 40) / 6.5);
+        const run = savedRun("pinned", s.date, km, (t?.estimatedDuration ?? 40), {
+          activityType: t?.type ?? "easy",
+        });
+        const map = claimMapFor(rds, claimableRuns([...s.runs, run]), s.state.manualCompletions ?? {}, s.date);
+        const todaySlot = rds.find((r) => r.date === s.date);
+        if (map.get(other.id)?.claimedSavedRunId === "pinned") filledOwn++;
+        else if (todaySlot?.id && map.get(todaySlot.id)?.claimedSavedRunId === "pinned") {
+          filledToday++;
+          if (ex.length < 3)
+            ex.push(`${s.persona} ${s.date}: started ${tpl} of ${other.date} from its card; it fills today's ${todaySlot.userOverride || todaySlot.templateId}; ${other.date} stays unfilled`);
+        } else extra++;
+      }
+    }
+    console.log("(d)", { tried, pinned, filledOwn, filledToday, extra });
+    console.log(ex.join("\n"));
+  }, 900_000);
+
+  it("(e) a quality session imported or run as a free run", () => {
+    let claimed = 0;
+    let lost = 0;
+    const seen = new Set<string>();
+    for (const s of snaps()) {
+      if (s.moment !== "evening") continue;
+      const rds = s.state.runDays ?? [];
+      for (const rd of rds) {
+        const t = byId.get(rd.userOverride || rd.templateId);
+        if (!rd.id || !t || (t.type !== "tempo" && t.type !== "intervals")) continue;
+        const id = s.claimMap.get(rd.id)?.claimedSavedRunId;
+        if (!id) continue;
+        if (seen.has(`${s.persona}|${rd.id}`)) continue;
+        seen.add(`${s.persona}|${rd.id}`);
+        claimed++;
+        const runs = s.runs.map((r) => (r.id === id ? { ...r, activityType: "freerun", templateId: undefined } : r));
+        const map = claimMapFor(rds, claimableRuns(runs), s.state.manualCompletions ?? {}, s.date);
+        if (!map.get(rd.id)?.claimedSavedRunId) lost++;
+      }
+    }
+    console.log("(e)", { claimed, lostWhenImported: lost });
+  }, 900_000);
+
+  it("(f) a short jog saved before the long run, the same day", () => {
+    let tried = 0;
+    let jogTakesLong = 0;
+    const ex: string[] = [];
+    for (const s of snaps()) {
+      if (s.moment !== "evening") continue;
+      const rds = s.state.runDays ?? [];
+      const rd = rds.find((r) => r.date === s.date && r.type === "long");
+      if (!rd?.id) continue;
+      const longId = s.claimMap.get(rd.id)?.claimedSavedRunId;
+      if (!longId) continue;
+      const long = s.runs.find((r) => r.id === longId)!;
+      tried++;
+      const jog = savedRun("jog", s.date, 1.5, 10, {
+        savedAtSeconds: long.savedAtSeconds - 3 * 3600,
+      });
+      const map = claimMapFor(rds, claimableRuns([...s.runs, jog]), s.state.manualCompletions ?? {}, s.date);
+      if (map.get(rd.id)?.claimedSavedRunId === "jog") {
+        jogTakesLong++;
+        if (ex.length < 2)
+          ex.push(`${s.persona} ${s.date}: ${rd.userOverride || rd.templateId} is filled by a 1.5 km jog; the ${(long.distance / 1000).toFixed(1)} km long run is an extra`);
+      }
+    }
+    console.log("(f)", { tried, jogTakesLong });
+    console.log(ex.join("\n"));
+  }, 900_000);
+
+  it("(g) last week counted on Monday against Sunday evening", () => {
+    let weeks = 0;
+    let plannedLost = 0;
+    let doneDiffers = 0;
+    const ex: string[] = [];
+    const all = snaps();
+    for (let i = 0; i < all.length; i++) {
+      const sun = all[i];
+      if (sun.moment !== "evening") continue;
+      if (new Date(sun.date + "T12:00").getDay() !== 0) continue;
+      const mon = all.find(
+        (s) => s.persona === sun.persona && s.moment === "morning" && s.date === day(sun.date, 1)
+      );
+      if (!mon) continue;
+      const wk = mondayOf(sun.date);
+      const atSunday = trainingWeek({
+        weekKey: wk,
+        profile: sun.profile,
+        programState: sun.state,
+        workouts: sun.workouts,
+        runs: sun.runs,
+        now: new Date(sun.date + "T21:00"),
+      });
+      if (atSunday.runs.planned === null) continue;
+      weeks++;
+      const atMonday = trainingWeek({
+        weekKey: wk,
+        profile: mon.profile,
+        programState: mon.state,
+        workouts: mon.workouts,
+        runs: mon.runs,
+        now: new Date(mon.date + "T09:00"),
+      });
+      if (atMonday.runs.planned !== atSunday.runs.planned) {
+        plannedLost++;
+        if (ex.length < 3)
+          ex.push(`${sun.persona} week ${wk}: Sunday ${atSunday.runs.done} of ${atSunday.runs.planned} runs, Monday (review) ${atMonday.runs.done} of ${atMonday.runs.planned}; lifts ${atSunday.lifts.done}/${atSunday.lifts.planned} vs ${atMonday.lifts.done}/${atMonday.lifts.planned}`);
+      }
+      if (atMonday.runs.done !== atSunday.runs.done) doneDiffers++;
+    }
+    console.log("(g)", { weeks, plannedLost, doneDiffers });
+    console.log(ex.join("\n"));
+  }, 900_000);
+});

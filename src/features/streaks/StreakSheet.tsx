@@ -204,6 +204,7 @@ export default function StreakSheet({
 
         <Link
           to={badgesTo}
+          state={{ from: "home" }}
           onClick={() => onOpenChange(false)}
           className={buttonClasses({ variant: "secondary", fullWidth: true })}
         >

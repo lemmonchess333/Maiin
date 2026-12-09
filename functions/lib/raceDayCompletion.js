@@ -41,6 +41,7 @@
  */
 
 const { isRaceTemplateId } = require("./raceTemplateIds");
+const { isTreadmillRun } = require("./runEligibility");
 
 /** Q1 P4: a race counts as run at ≥95% of the planned distance. */
 const RACE_STRICT_DISTANCE_RATIO = 0.95;
@@ -99,6 +100,10 @@ function recoveryWeeksFor(distanceKey) {
  *
  *   1. not `isInvalid` / `savedAnyway` — a "Save anyway" on a borked
  *      GPS trace the user explicitly flagged must never clear a no-show;
+ *   1b. not on a treadmill (`isTreadmillRun`): a treadmill's distance is
+ *      typed in and its run stays indoors, so a treadmill run on race day
+ *      is a run, not the race. A manual entry, from someone who raced
+ *      without their phone, still counts;
  *   2. `distance` is a number;
  *   3. `plannedDistanceMeters <= 0` → nothing to measure against, so the
  *      race-type `actualTemplateId` is the only evidence left and IS
@@ -126,8 +131,12 @@ function recoveryWeeksFor(distanceKey) {
  *
  * This is the server counterpart of the client fix in
  * `src/lib/scheduledRunCompletion.ts`; the two remain a deliberate
- * non-mirror (95% here vs 70% there — the server writes a recovery block
- * off this answer, the client only draws a tick).
+ * non-mirror in shape (a date-scoped ANY here, a claim map there), but
+ * they share the share of the race: the client ticked race day at 70%,
+ * so a race measured at 70 to 95% showed done while this rule recorded
+ * it not run (engine audit, 30 November 2026, C4). The client's
+ * `RACE_DISTANCE_RATIO` is pinned to this one by
+ * `src/lib/__tests__/raceDayRatio.cross.test.ts`.
  *
  * UNIFICATION NOTE: the two inline copies this replaces disagreed on
  * exactly one input — race-templated run with a NON-numeric `distance`
@@ -144,6 +153,7 @@ function isStrictRaceRun(savedRun, plannedDistanceMeters) {
   if (savedRun.isInvalid === true || savedRun.savedAnyway === true) {
     return false;
   }
+  if (isTreadmillRun(savedRun)) return false;
   if (typeof savedRun.distance !== "number") return false;
   if (!plannedDistanceMeters || plannedDistanceMeters <= 0) {
     // No planned distance to measure against, so the template tag is the
@@ -177,6 +187,7 @@ module.exports = {
   RECOVERY_WEEKS_BY_DISTANCE,
   plannedDistanceFor,
   recoveryWeeksFor,
+  isTreadmillRun,
   isStrictRaceRun,
   hasStrictRaceMatch,
 };

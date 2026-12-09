@@ -139,11 +139,12 @@ describe("Segment page", () => {
       expect(screen.getByText("4:11", { selector: "p" })).toBeVisible()
     );
     expect(screen.getByText(/fastest of 2 runs/)).toBeVisible();
+    expect(screen.getAllByText("5:14 /km").length).toBeGreaterThan(0);
     const yours = screen.getByRole("region", { name: "Your efforts" });
     const rows = within(yours).getAllByRole("link");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "19 Nov 20264:11",
-      "22 Nov 20264:22",
+      "19 Nov 20265:14 /km4:11Best",
+      "22 Nov 20265:28 /km4:22+0:11",
     ]);
     expect(rows[0]).toHaveAttribute("href", "/run/r2");
   });

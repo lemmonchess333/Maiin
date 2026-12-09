@@ -68,14 +68,11 @@ export default function Lifting() {
         ]}
         picture={
           <ul
-            className="grid grid-cols-3 gap-3"
+            className="grid grid-cols-3 gap-x-4 gap-y-6"
             aria-label="Six of the drawn form guides"
           >
             {GUIDES.map((guide) => (
-              <li
-                key={guide.file}
-                className="rounded-2xl bg-card card-shadow p-2 text-center"
-              >
+              <li key={guide.file} className="text-center">
                 <img
                   src={`/form-art/${guide.file}.webp`}
                   alt=""
@@ -85,7 +82,7 @@ export default function Lifting() {
                   decoding="async"
                   className="mx-auto aspect-square w-full object-contain"
                 />
-                <p className="mt-1 text-xs font-semibold text-muted-foreground">
+                <p className="mt-2 border-t border-border/50 pt-2 text-xs font-semibold text-muted-foreground">
                   {guide.name}
                 </p>
               </li>

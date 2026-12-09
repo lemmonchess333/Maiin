@@ -267,6 +267,14 @@ describe("resolveSnapshotCalorieTarget — client and server agree", () => {
       },
     ],
     [
+      "manual override wins over drifted targetCalories",
+      {
+        targetCalories: 3400,
+        customCalorieTarget: 3083,
+        adaptiveCapState: APPLIED,
+      },
+    ],
+    [
       "malformed cap state",
       { targetCalories: 2400, adaptiveCapState: { lastApplied: "soon" } },
     ],

@@ -1,0 +1,164 @@
+import { writeFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sportChange, runLevelStart, runningAdded } from "@/lib/sportChange";
+import { buildPlan } from "@/features/program/planBuilder";
+import { savedLiftPlan } from "@/features/program/liftPlanInput";
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
+import {
+  check, day, loads, openOn, rebuild, runsLine, savePlan, setup, weekLine, type Person,
+} from "./lib";
+
+const START = "2026-03-09"; // Monday
+const out: string[] = [];
+const log = (s: string) => out.push(s);
+
+beforeAll(() => vi.useFakeTimers({ toFake: ["Date"] }));
+afterAll(() => {
+  vi.useRealTimers();
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/sport.out", out.join("\n"));
+});
+
+const LIFT_ANSWERS = {
+  liftDays: 3, sessionMinutes: 60, equipment: "full_gym" as const,
+  barbellAtHome: false, pullUpBar: true, smallPlates: false,
+  experience: "beginner" as const, injuries: ["none"],
+};
+
+function ctx(p: Person) {
+  return { profile: p.profile, programState: p.state, today: p.today, recentLayoff: "none" as const, recentRuns: null };
+}
+function doSport(p: Person, intent: Parameters<typeof sportChange>[1], what: string): boolean {
+  const ch = sportChange(ctx(p), intent);
+  if (!ch.ok) { log(`[${p.name}] ${what}: REFUSED ${ch.refusal}`); return false; }
+  rebuild(p, ch.input, what, ch.patch as Record<string, unknown>);
+  return true;
+}
+/** Run plan's add-running save, as RunPlanSettings builds it. */
+function addRunning(p: Person, level: "new" | "occasional" | "regular", mode: "starter" | "rolling" | "race_prep" | "freeform", race?: { distance: string; targetDate: string }) {
+  const added = runningAdded(p.profile, p.state, level);
+  if (!added.ok) { log(`[${p.name}] add running: REFUSED ${added.refusal}`); return false; }
+  const start = runLevelStart(level);
+  const days = mode === "freeform" ? 0 : start.weeklyRunDays;
+  // layoutWithSport is what the editor uses for the layout when adding
+  const { layoutWithSport } = require("@/lib/sportChange");
+  return true;
+}
+
+const lifters: [string, Partial<OnboardingDraft>][] = [
+  ["lift2", { daysPerWeek: 2 }],
+  ["lift3", { daysPerWeek: 3 }],
+  ["lift4", { daysPerWeek: 4, experience: "intermediate" }],
+  ["lift6", { daysPerWeek: 6, experience: "advanced" }],
+];
+const runners: [string, Partial<OnboardingDraft>][] = [
+  ["starter", { daysPerWeek: 0, runFrequency: "new", runMode: "starter", weeklyRunDays: 2 }],
+  ["rolling", { daysPerWeek: 0, runFrequency: "regular", runMode: "freeform", weeklyRunDays: 3, rollingGoal: "keep_fit" as never }],
+  ["free", { daysPerWeek: 0, runFrequency: "occasional", runMode: "freeform", weeklyRunDays: 2 }],
+  ["race", { daysPerWeek: 0, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: day(START, 7 * 14 + 6) }],
+];
+const hybrids: [string, Partial<OnboardingDraft>][] = [
+  ["hy-starter", { daysPerWeek: 3, runFrequency: "new", runMode: "starter", weeklyRunDays: 2 }],
+  ["hy-rolling", { daysPerWeek: 3, runFrequency: "regular", runMode: "freeform", weeklyRunDays: 3, rollingGoal: "keep_fit" as never }],
+  ["hy-free", { daysPerWeek: 4, runFrequency: "occasional", runMode: "freeform", weeklyRunDays: 2 }],
+  ["hy-race", { daysPerWeek: 4, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: day(START, 7 * 14 + 6) }],
+  ["hy-race-trail", { daysPerWeek: 3, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 4, raceDistance: "half", raceTargetDate: day(START, 7 * 16 + 6), raceClimbM: 1200 }],
+];
+
+describe("sport changes", () => {
+  it("setup plans are coherent", () => {
+    for (const [n, a] of [...lifters, ...runners, ...hybrids]) {
+      const p = setup(n, a, START);
+      const iss = check(p, "setup");
+      log(`[${n}] setup week=${weekLine(p.profile)} mode=${p.profile.runMode} plan=${p.state.runPlan?.mode} lifts=${p.state.workouts.length} runs=${runsLine(p.state)}`);
+      iss.forEach(log); p.issues.forEach(log);
+    }
+  });
+
+  it("runner adds lifting at several points, then removes it", () => {
+    for (const [n, a] of runners) {
+      for (const offset of [0, 2, 6, 7 * 3 + 3]) {
+        for (const liftDays of [2, 3, 6]) {
+          const p = setup(`${n}+lift${liftDays}@${offset}`, a, START);
+          openOn(p, day(START, offset));
+          const before = { week: weekLine(p.profile), runs: runsLine(p.state), plan: JSON.stringify(p.state.runPlan) };
+          if (!doSport(p, { kind: "add_lifting", answers: { ...LIFT_ANSWERS, liftDays } }, "add lifting")) continue;
+          check(p, "after add lifting").forEach(log);
+          if (runsLine(p.state) !== before.runs)
+            log(`[${p.name}] RUNS MOVED on add lifting:\n   before ${before.runs}\n   after  ${runsLine(p.state)}`);
+          if (JSON.stringify(p.state.runPlan) !== before.plan)
+            log(`[${p.name}] runPlan changed on add lifting: ${before.plan} -> ${JSON.stringify(p.state.runPlan)}`);
+          // run days of the layout must not move
+          const b = before.week, af = weekLine(p.profile);
+          for (let i = 0; i < 7; i++) {
+            const hadRun = b[i] === "R" || b[i] === "B"; const hasRun = af[i] === "R" || af[i] === "B";
+            if (hadRun !== hasRun) { log(`[${p.name}] run day moved in layout ${b} -> ${af}`); break; }
+          }
+          if (p.state.workouts.length !== liftDays) log(`[${p.name}] asked ${liftDays} lift days got ${p.state.workouts.length}`);
+          // then a week later remove lifting
+          openOn(p, day(p.today, 8));
+          const mid = { runs: runsLine(p.state) };
+          doSport(p, { kind: "remove_lifting" }, "remove lifting");
+          check(p, "after remove lifting").forEach(log);
+          if (p.state.workouts.length) log(`[${p.name}] lifts left after remove: ${p.state.workouts.length}`);
+          if (runsLine(p.state) !== mid.runs) log(`[${p.name}] RUNS MOVED on remove lifting:\n   before ${mid.runs}\n   after  ${runsLine(p.state)}`);
+          p.issues.forEach(log);
+        }
+      }
+    }
+  });
+
+  it("hybrid drops each sport, adds lifting back", () => {
+    for (const [n, a] of hybrids) {
+      for (const offset of [0, 3, 7 * 5 + 2]) {
+        // drop lifting
+        let p = setup(`${n}-lift@${offset}`, a, START);
+        openOn(p, day(START, offset));
+        const l0 = loads(p.state);
+        const runs0 = runsLine(p.state);
+        if (doSport(p, { kind: "remove_lifting" }, "remove lifting")) {
+          check(p, "after remove lifting").forEach(log);
+          if (runsLine(p.state) !== runs0) log(`[${p.name}] RUNS MOVED on remove lifting:\n   before ${runs0}\n   after  ${runsLine(p.state)}`);
+          if (p.state.raceWeek) log(`[${p.name}] raceWeek ${p.state.raceWeek} kept with no lifts`);
+          log(`[${p.name}] after remove lifting: raceLegTrim=${String(p.profile.raceLegTrim)} weeklyWorkoutsTarget=${p.profile.weeklyWorkoutsTarget} week=${weekLine(p.profile)} phase=${p.state.currentPhase} wk=${p.state.weekNumber} block=${!!p.state.trainingBlock}`);
+          openOn(p, day(p.today, 15));
+          check(p, "2 weeks after remove lifting").forEach(log);
+          // add back
+          doSport(p, { kind: "add_lifting", answers: { ...LIFT_ANSWERS, liftDays: (a.daysPerWeek ?? 3) } }, "add lifting back");
+          check(p, "after add back").forEach(log);
+          const l1 = loads(p.state);
+          const lost = Object.keys(l0).filter((k) => l1[k] !== undefined && l1[k] < l0[k] - 1e-6);
+          if (lost.length) log(`[${p.name}] loads lower after add-back without lastSets: ${lost.map((k) => `${k} ${l0[k]}->${l1[k]}`).join(", ")}`);
+          log(`[${p.name}] after add back: wk=${p.state.weekNumber} phase=${p.state.currentPhase} raceWeek=${p.state.raceWeek}`);
+        }
+        p.issues.forEach(log);
+        // drop running
+        p = setup(`${n}-run@${offset}`, a, START);
+        openOn(p, day(START, offset));
+        const lw0 = JSON.stringify(p.state.workouts);
+        const ok = doSport(p, { kind: "remove_running" }, "remove running");
+        if (ok) {
+          check(p, "after remove running").forEach(log);
+          if (JSON.stringify(p.state.workouts) !== lw0) { const b0 = JSON.parse(lw0) as typeof p.state.workouts; const diffs: string[] = []; p.state.workouts.forEach((d, i) => d.exercises.forEach((ex, j) => { const o = b0[i]?.exercises[j]; if (!o || o.exerciseId !== ex.exerciseId || o.sets !== ex.sets || o.weight !== ex.weight || o.reps !== ex.reps) diffs.push(`${d.dayName}/${ex.exerciseId} ${o?.exerciseId} ${o?.sets}x${o?.reps}@${o?.weight} -> ${ex.sets}x${ex.reps}@${ex.weight}`); })); log(`[${p.name}] lift week changed on remove running: days ${b0.length}->${p.state.workouts.length}; ${diffs.slice(0, 6).join(" | ")}${diffs.length > 6 ? ` (+${diffs.length - 6})` : ""}${diffs.length === 0 ? "(non-exercise fields only)" : ""}`); }
+          log(`[${p.name}] after remove running: mode=${p.profile.runMode} runFrequency=${p.profile.runFrequency} raceGoal=${JSON.stringify(p.profile.raceGoal)} starter=${JSON.stringify(p.profile.starterGoal)} raceLegTrim=${String(p.profile.raceLegTrim)} raceWeek=${p.state.raceWeek} runDays=${(p.state.runDays ?? []).length} week=${weekLine(p.profile)}`);
+          openOn(p, day(p.today, 8));
+          check(p, "week after remove running").forEach(log);
+        }
+        p.issues.forEach(log);
+      }
+    }
+  });
+
+  it("refusals", () => {
+    const l = setup("only-lift", { daysPerWeek: 3 }, START);
+    const r1 = sportChange(ctx(l), { kind: "remove_lifting" });
+    log(`[only-lift] remove lifting -> ${r1.ok ? "OK?!" : r1.refusal}`);
+    const r2 = sportChange(ctx(l), { kind: "remove_running" });
+    log(`[only-lift] remove running -> ${r2.ok ? "OK?!" : r2.refusal}`);
+    const r = setup("only-run", { daysPerWeek: 0, runFrequency: "occasional", runMode: "freeform", weeklyRunDays: 2 }, START);
+    const r3 = sportChange(ctx(r), { kind: "remove_running" });
+    log(`[only-run free] remove running -> ${r3.ok ? "OK?!" : r3.refusal}`);
+    const r4 = sportChange(ctx(r), { kind: "remove_lifting" });
+    log(`[only-run free] remove lifting -> ${r4.ok ? "OK?!" : r4.refusal}`);
+    expect(true).toBe(true);
+  });
+});

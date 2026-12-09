@@ -112,8 +112,7 @@ describe("followOrRequest", () => {
   });
 
   it("asks someone who approves followers, writing no follow", async () => {
-    failNextFirestore("setDoc", {
-      path: "following/user1/users/user2",
+    failNextFirestore("commit", {
       code: "permission-denied",
     });
     expect(await followOrRequest("user1", "user2")).toBe("requested");
@@ -124,8 +123,7 @@ describe("followOrRequest", () => {
   });
 
   it("does not turn a failure that may clear into a request", async () => {
-    failNextFirestore("setDoc", {
-      path: "following/user1/users/user2",
+    failNextFirestore("commit", {
       code: "unavailable",
     });
     await expect(followOrRequest("user1", "user2")).rejects.toMatchObject({

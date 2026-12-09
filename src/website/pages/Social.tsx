@@ -115,7 +115,7 @@ export default function Social() {
         ]}
         picture={
           <ul
-            className="flex flex-wrap items-end justify-center gap-4 rounded-[24px] bg-card card-shadow p-8"
+            className="flex flex-wrap items-end justify-center gap-6 border-y border-border/60 py-8"
             aria-label="The five league tiers"
           >
             {LEAGUE_TIERS.map((tier) => (

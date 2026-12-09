@@ -11,7 +11,8 @@ import type { ClaimState } from "./scheduledRunCompletion";
 import { getCompletionKind } from "./scheduledRunCompletion";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
 import { resolveTrainingWindow } from "./trainingResolver";
-import { beforeStart, startDayKey } from "./startDay";
+import { beforeStart, planStartDayKey } from "./startDay";
+import { LIFT_DAY_STATUS_LABEL } from "@/features/program/liftDayStatus";
 import { canRescheduleRun } from "./runReschedule";
 import { isVolumeEligible } from "./runStatsEligibility";
 import {
@@ -24,6 +25,7 @@ import { resolveDistanceUnit } from "./distanceUnits";
 import { plannedRunDose } from "./runDose";
 import { formatDuration, formatShortWeekday } from "@/utils/formatters";
 import { workoutTitle } from "./workoutLabels";
+import { liftWeekDayNames } from "./liftDayLabel";
 import { trainingWeek, type WeekCount } from "./trainingWeek";
 
 export interface WorkspaceActivity {
@@ -38,6 +40,13 @@ export interface WorkspaceActivity {
   /** Source eligibility only. The destination picker and active-session guard
    * perform their own validation before exposing/committing a move. */
   canMove: boolean;
+  /** A planned session whose day has passed with nothing done or skipped.
+   *  Drawn quietly and with no word (owner, 28 November 2026): a week of
+   *  them read as a wall of "Missed". */
+  notDone?: boolean;
+  /** The most recent run among those this week, the one row that says
+   *  "Not done" and keeps its offer to move. At most one a week. */
+  latestNotDone?: boolean;
 }
 
 export interface WorkspaceDay {
@@ -55,8 +64,11 @@ export interface TrainingPlanWorkspace {
   days: WorkspaceDay[];
   nextLiftIndex: number | null;
   nextLift: WorkoutDay | null;
+  /** The next lift's on-screen name, as Train names it in its week
+   *  (`liftWeekDayNames`: "Full Body A", "Pull B"), never its stored name. */
+  nextLiftName: string | null;
   /** The two lifts after the next one, in rotation order ("Then Pull ·
-   *  Legs"): an order, not dates (ADR-0002). */
+   *  Legs"), by their on-screen names: an order, not dates (ADR-0002). */
   thenLifts: string[];
   /** The week's lifts and runs, done against planned, as Home's week and
    *  the weekly review count them (`trainingWeek`); and its rest days. */
@@ -77,10 +89,13 @@ export interface TrainingPlanWorkspaceInput {
  * Scheduled run matching/completion stays in the shared training resolver.
  *
  * A day that has passed reads as Home's week strip reads it: what was done,
- * what was missed, or nothing to say. A lift slot done on another day is
- * settled, not missed, and no date is given a lift it did not hold. A run
- * done on another day than planned shows once, on its planned date, saying
- * when it was done. */
+ * or nothing to say. A session left undone is drawn quietly with no word,
+ * and only the most recent run says "Not done" (owner, 28 November 2026: a
+ * person who set up midweek saw a wall of "Missed"). A day before the plan
+ * began holds no plan. A lift slot done on another day is settled, not
+ * undone, and no date is given a lift it did not hold. A run done on
+ * another day than planned shows once, on its planned date, saying when it
+ * was done. */
 export function buildTrainingPlanWorkspace({
   todayKey,
   profile,
@@ -91,7 +106,12 @@ export function buildTrainingPlanWorkspace({
 }: TrainingPlanWorkspaceInput): TrainingPlanWorkspace {
   const weekKey = localWeekKey(parseLocalDate(todayKey));
   const unit = resolveDistanceUnit(profile?.preferredDistanceUnit);
-  const startKey = startDayKey(profile?.createdAt);
+  // The plan's first day: the account's, or setup's when the plan was made
+  // later. A day before it held no plan, so it says nothing.
+  const startKey = planStartDayKey(
+    profile?.createdAt,
+    profile?.onboardingCompletedAt
+  );
   const resolved = resolveTrainingWindow({
     startDate: parseLocalDate(weekKey),
     days: 7,
@@ -141,6 +161,11 @@ export function buildTrainingPlanWorkspace({
     if (plannedLift && savedLifts.length === 0) {
       // The resolver projects the rotation slot's state onto today and the
       // past only; a slot done or skipped on another day settles this one.
+      // A lift left undone is not lost: it is still the next lift up.
+      const notDone =
+        isPast &&
+        day.lift.status !== "completed" &&
+        day.lift.status !== "skipped";
       activities.push({
         id: `lift-day:${day.dateKey}`,
         kind: "lift",
@@ -150,12 +175,13 @@ export function buildTrainingPlanWorkspace({
             ? "Done on another day"
             : day.lift.status === "skipped"
               ? "Skipped"
-              : isPast
-                ? "Missed"
-                : "Planned · follows your rotation",
+              : notDone
+                ? ""
+                : "Planned",
         href: "/program?tab=lift",
         completed: false,
         canMove: false,
+        notDone,
       });
     }
 
@@ -183,8 +209,9 @@ export function buildTrainingPlanWorkspace({
           : day.run.status === "race_no_show"
             ? "Race not recorded"
             : isPast
-              ? "Missed"
+              ? null
               : "Planned";
+      const notDone = !done && label === null;
       const dose = claimedRun
         ? distanceLabel(claimedRun.distance, unit)
         : day.run.template
@@ -208,6 +235,7 @@ export function buildTrainingPlanWorkspace({
           !!planned.weekKey &&
           !!planned.date &&
           canRescheduleRun(planned),
+        notDone,
       });
     }
 
@@ -240,7 +268,25 @@ export function buildTrainingPlanWorkspace({
       isEmpty: activities.length === 0,
     };
   });
+  // The most recent run left undone says so, once, and keeps its offer to
+  // move; the ones before it stay quiet (owner, 28 November 2026). Only a
+  // run: runs are pinned to dates and lifts to an order (ADR-0002), so a
+  // lift left undone is still the next lift, which the page's card offers,
+  // and Home's week never calls a passed lift day missed either.
+  const latest = days
+    .flatMap((day) => day.activities)
+    .filter((activity) => activity.notDone && activity.kind === "run")
+    .at(-1);
+  if (latest) {
+    latest.latestNotDone = true;
+    latest.meta = [LIFT_DAY_STATUS_LABEL.missed, latest.meta]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const nextIndex = nextUpIndex(programState);
+  const weekNames = liftWeekDayNames(
+    (programState?.workouts ?? []).map((workout) => workout.dayName)
+  );
   const week = trainingWeek({
     weekKey,
     profile,
@@ -254,13 +300,15 @@ export function buildTrainingPlanWorkspace({
     days,
     nextLiftIndex: nextIndex >= 0 ? nextIndex : null,
     nextLift: nextIndex >= 0 ? programState!.workouts[nextIndex] : null,
+    nextLiftName: nextIndex >= 0 ? weekNames[nextIndex] : null,
     thenLifts:
       nextIndex >= 0
         ? programState!.workouts
+            .map((workout, index) => ({ workout, name: weekNames[index] }))
             .slice(nextIndex + 1)
-            .filter((workout) => !workout.completed && !workout.skipped)
+            .filter(({ workout }) => !workout.completed && !workout.skipped)
             .slice(0, 2)
-            .map((workout) => workout.dayName)
+            .map(({ name }) => name)
         : [],
     summary: {
       lifts: week.lifts,

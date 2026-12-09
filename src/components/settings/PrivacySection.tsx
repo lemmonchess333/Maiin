@@ -63,6 +63,7 @@ export default function PrivacySection({
 }: PrivacySectionProps) {
   const [pendingZoneRemoval, setPendingZoneRemoval] =
     useState<PrivacyZone | null>(null);
+  const [addingZone, setAddingZone] = useState(false);
   const { removeBlocked } = useBlockedUsers();
   const [blockedUsersList, setBlockedUsersList] = useState<
     { uid: string; displayName: string | null }[]
@@ -194,7 +195,7 @@ export default function PrivacySection({
           {privacyZones.map((z) => (
             <div
               key={z.id}
-              className="flex items-center justify-between p-2.5 rounded-lg bg-card chip-edge"
+              className="flex items-center justify-between p-3 rounded-xl bg-card chip-edge"
             >
               <div>
                 <p className="text-xs font-medium text-foreground">{z.name}</p>
@@ -241,30 +242,50 @@ export default function PrivacySection({
           <Button
             variant="primary"
             fullWidth
+            loading={addingZone}
             leftIcon={<Plus className="size-3.5" />}
             onClick={async () => {
+              if (addingZone) return;
               if (!newZoneName.trim()) {
                 toast.error("Enter a zone name");
                 return;
               }
+              setAddingZone(true);
               try {
-                const pos = await new Promise<GeolocationPosition>(
-                  (resolve, reject) =>
-                    navigator.geolocation.getCurrentPosition(resolve, reject, {
-                      enableHighAccuracy: true,
-                      timeout: 10000,
-                    })
-                );
-                await addZone({
-                  name: newZoneName.trim(),
-                  lat: pos.coords.latitude,
-                  lon: pos.coords.longitude,
-                  radiusMeters: newZoneRadius,
-                });
-                setNewZoneName("");
-                toast.success("Privacy zone added");
-              } catch {
-                toast.error("Couldn’t get your location");
+                let pos: GeolocationPosition;
+                try {
+                  if (!navigator.geolocation) {
+                    throw new Error("Geolocation unavailable");
+                  }
+                  pos = await new Promise<GeolocationPosition>(
+                    (resolve, reject) =>
+                      navigator.geolocation.getCurrentPosition(
+                        resolve,
+                        reject,
+                        {
+                          enableHighAccuracy: true,
+                          timeout: 10000,
+                        }
+                      )
+                  );
+                } catch {
+                  toast.error("Couldn’t get your location");
+                  return;
+                }
+                try {
+                  await addZone({
+                    name: newZoneName.trim(),
+                    lat: pos.coords.latitude,
+                    lon: pos.coords.longitude,
+                    radiusMeters: newZoneRadius,
+                  });
+                  setNewZoneName("");
+                  toast.success("Privacy zone added");
+                } catch {
+                  toast.error("Couldn’t save privacy zone. Try again.");
+                }
+              } finally {
+                setAddingZone(false);
               }
             }}
           >
@@ -291,7 +312,7 @@ export default function PrivacySection({
             {!blockedUsersLoaded && (
               <Button
                 variant="outline"
-                size="sm"
+                size="md"
                 className="ml-auto"
                 loading={blockedUsersLoading}
                 onClick={async () => {
@@ -347,38 +368,44 @@ export default function PrivacySection({
                 {blockedUsersList.map((bu) => (
                   <div
                     key={bu.uid}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-card chip-edge"
+                    className="flex items-center justify-between p-3 rounded-xl bg-card chip-edge"
                   >
                     <span className="text-xs font-medium text-foreground">
                       {bu.displayName ?? "Name unavailable"}
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={async () => {
                         if (!user) return;
-                        await unblockUser(user.uid, bu.uid);
-                        /* The shared blocked Set too, not just this list.
-                           `useBlockedUsers` exists so every consumer sees
-                           one set — Social's feed filter reads it — and a
-                           Firestore write alone leaves that set stale, so
-                           the unblocked account's posts stayed hidden
-                           until a reload. The block direction already
-                           pairs its write with `addBlocked`; this is the
-                           same pairing on the way back. */
-                        removeBlocked(bu.uid);
-                        setBlockedUsersList((prev) =>
-                          prev.filter((u) => u.uid !== bu.uid)
-                        );
-                        toast.success(
-                          bu.displayName
-                            ? `Unblocked ${bu.displayName}`
-                            : "Unblocked"
-                        );
+                        try {
+                          await unblockUser(user.uid, bu.uid);
+                          /* The shared blocked Set too, not just this list.
+                             `useBlockedUsers` exists so every consumer sees
+                             one set — Social's feed filter reads it — and a
+                             Firestore write alone leaves that set stale, so
+                             the unblocked account's posts stayed hidden
+                             until a reload. The block direction already
+                             pairs its write with `addBlocked`; this is the
+                             same pairing on the way back. */
+                          removeBlocked(bu.uid);
+                          setBlockedUsersList((prev) =>
+                            prev.filter((u) => u.uid !== bu.uid)
+                          );
+                          toast.success(
+                            bu.displayName
+                              ? `Unblocked ${bu.displayName}`
+                              : "Unblocked"
+                          );
+                        } catch {
+                          toast.error("Couldn’t unblock. Try again.");
+                        }
                       }}
-                      className="px-2.5 py-1 rounded-lg text-xs font-medium bg-muted chip-edge text-foreground hover:bg-destructive/10 hover:text-destructive-strong transition-colors"
+                      className="min-h-[44px] hover:bg-destructive/10 hover:text-destructive-strong"
                     >
                       Unblock
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>

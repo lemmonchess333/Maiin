@@ -1,5 +1,6 @@
 import { Sparkles, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { Held } from "@/components/LoadingSkeleton";
 import { useScanUsage } from "@/hooks/useScanUsage";
 import { formatTimeOfDay } from "@/utils/formatters";
 
@@ -29,37 +30,39 @@ export default function AiUsageSection() {
   const textAi = useScanUsage("text_ai");
   const imageAi = useScanUsage("image_ai");
 
-  if (textAi.loading || imageAi.loading) {
-    // Skeleton stays in shape with the rendered row so layout
-    // doesn't jump when the snapshot arrives.
-    return (
-      <div
-        className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card dark:card-shadow"
-        aria-busy="true"
-      >
-        <Sparkles className="size-5 text-muted-foreground" aria-hidden="true" />
-        <div className="flex-1 h-5 rounded bg-muted/40" />
-      </div>
-    );
-  }
-
   // isUnlimited === Pro or trial. Hook handles the resolution; we
   // don't re-derive here so the trial bypass stays single-source.
   const isPro = textAi.isUnlimited;
 
+  /* The plan, the limits and the reset time come from the profile, which
+     is in hand before the page draws. Only the two counts wait on a read.
+     So the row is drawn at once, at its own height, and a Pro row holds
+     its counts' places until they arrive; a free row shows no count and
+     waits on nothing. */
+  const counting = textAi.loading || imageAi.loading;
+
   if (isPro) {
     return (
       <div
-        className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card dark:card-shadow"
+        className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card surface-flat"
         role="group"
         aria-label="AI usage"
+        aria-busy={counting || undefined}
       >
         <Sparkles className="size-5 text-primary" aria-hidden="true" />
         <div className="text-left">
           <p className="text-sm font-medium text-foreground">AI usage</p>
-          <p className="text-xs text-muted-foreground font-mono tabular-nums">
-            Text: {textAi.used} / {textAi.limit} · Image: {imageAi.used} /{" "}
-            {imageAi.limit}
+          {/* The figures take the numeral face; the words beside them
+              keep the text face (numeralFaceWords.test.ts). */}
+          <p className="text-xs text-muted-foreground">
+            Text:{" "}
+            <span className="font-mono tabular-nums">
+              <Held on={counting}>{textAi.used}</Held> / {textAi.limit}
+            </span>{" "}
+            · Image:{" "}
+            <span className="font-mono tabular-nums">
+              <Held on={counting}>{imageAi.used}</Held> / {imageAi.limit}
+            </span>
           </p>
           <p className="text-xs text-muted-foreground">
             Resets at{" "}
@@ -79,8 +82,8 @@ export default function AiUsageSection() {
     <button
       type="button"
       onClick={() => navigate("/upgrade?from=settings")}
-      className="w-full flex items-center justify-between p-4 rounded-2xl bg-card dark:card-shadow"
-      aria-label="AI food logging is part of Pro — see Pro"
+      className="w-full flex items-center justify-between p-4 rounded-2xl bg-card surface-flat"
+      aria-label="AI food logging is part of Pro. See Pro"
     >
       <div className="flex items-center gap-3">
         <Sparkles className="size-5 text-primary" aria-hidden="true" />

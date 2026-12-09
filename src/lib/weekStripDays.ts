@@ -1,4 +1,6 @@
 import type { LayoutDay, LayoutLift, WeekLayout } from "@/lib/layOutWeek";
+import { parseLocalDate } from "@/lib/dateHelpers";
+import { formatWeekday } from "@/utils/formatters";
 
 /**
  * What one day of Home's week strip shows (DS4: seven segments under the
@@ -9,9 +11,11 @@ import type { LayoutDay, LayoutLift, WeekLayout } from "@/lib/layOutWeek";
  *   lift-done / run-done  filled with the sport's colour
  *   both-done             split between the two
  *   planned               outlined in its sport's colour: still to do
- *   missed                a dashed outline: a planned run whose day has
- *                         passed. A lift is never missed: one whose day
- *                         passes moves to the next lift day (TrainWk1)
+ *   missed                a dashed outline: a planned run of a week that
+ *                         has ended, neither done nor paired. Until the
+ *                         week ends it is still planned (Eng2 call 2). A
+ *                         lift is never missed: one whose day passes
+ *                         moves to the next lift day (TrainWk1)
  *   rest                  the bare track
  *   before                the bare track, for a day before the account
  *                         began: a plan made on Friday did not miss Monday
@@ -48,7 +52,8 @@ export interface WeekStripDay {
  * (`layOutWeek`, the one answer Home's card and day card read too). It
  * fills for what was done that day: a lift session saved on it, planned or
  * not, and a run done for it or on it. A lift or run still to do is
- * planned; a run whose day passed is missed; a day whose lift moved on, a
+ * planned; a run of a week that has ended, not done, is missed (Eng2 call
+ * 2); a day whose lift moved on, a
  * day of rest before a race, and a skipped run are bare, like rest.
  */
 export function weekDayState(day: LayoutDay): WeekDayState {
@@ -105,4 +110,58 @@ export function weekStripDays(
           )?.date ?? null)
         : null,
   }));
+}
+
+/**
+ * What the day's segment says, in words: the training it shows, a planned
+ * session whose day has passed included. A lift is named by where the week
+ * put it: a day whose lift moved says where it went, so a passed lift day
+ * is never read out as missed. One session is announced once. Home's week
+ * strip and the lift's finish screen read a day out with it.
+ *
+ * The accessible name once said "(activity logged)", which came from
+ * `dayMap` and is food: the one signal in the strip with NO visual
+ * counterpart, announced in place of every signal that has one.
+ */
+export function weekDayTraining(strip: WeekStripDay): string {
+  const { day } = strip;
+  const lifts = day.sessions.filter((s) => s.sport === "lift");
+  const runs = day.sessions.filter((s) => s.sport === "run");
+  if (lifts.length === 0 && runs.length === 0 && day.beforeStart)
+    return "before you started";
+  const lift = lifts.some((s) => s.state === "done")
+    ? "completed lift"
+    : lifts.length > 0
+      ? "lift day"
+      : liftLeft(strip);
+  const run =
+    runs.length === 0
+      ? null
+      : day.lanes.run === "done"
+        ? "completed run"
+        : runs.some((s) => s.state === "skipped")
+          ? "skipped run"
+          : runs.some((s) => s.state === "not-recorded")
+            ? "race day passed"
+            : day.lanes.run === "missed"
+              ? "missed run"
+              : "run day";
+  if (lift && run) return `${lift} and ${run}`;
+  return lift ?? run ?? "rest day";
+}
+
+/** What a day with no lift on it says of the lift it was given: where it
+ *  went, that it was done on another day, or that it rests before a race.
+ *  Null for a day it gave none. */
+function liftLeft({ day, liftDoneOn }: WeekStripDay): string | null {
+  if (liftDoneOn) return "lift done on another day";
+  if (day.skippedHere.length > 0) return "skipped lift";
+  const gone = day.slidOut[0];
+  if (gone)
+    return gone.to === "skipped"
+      ? "skipped lift"
+      : gone.to === "still-to-do"
+        ? "lift still to do"
+        : `lift moved to ${formatWeekday(parseLocalDate(gone.to))}`;
+  return day.rest === "race" ? "rest before your race" : null;
 }

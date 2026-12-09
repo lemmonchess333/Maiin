@@ -1,5 +1,6 @@
-// The streak, review and badge pushes under the day's one push (App1 Q60)
-// and the quiet rule (App1 Q62), driven through the senders in index.js.
+// The streak, review and badge pushes under the day's one push (App1 Q60),
+// driven through the senders in index.js. A reminder stays on until the
+// person turns it off (App1 Q62 reversed, owner, 9 December 2026).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
@@ -73,14 +74,18 @@ afterEach(() => {
 const stored = (path) => firestore.data.get(path) || {};
 
 describe("the evening reminder", () => {
-  it("takes the day's one push and waits to be answered", async () => {
+  it("takes the day's one push", async () => {
     expect(await fns._maybeSendStreakNudge(UID, EVENING, PROFILE)).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
     expect(stored(BUDGET).sent).toEqual([
       expect.objectContaining({ day: "2026-11-12", kind: "streak" }),
     ]);
-    expect(stored(REMINDERS).streakSentAt.toMillis()).toBe(EVENING.getTime());
-    expect(stored(REMINDERS).streakIgnored).toBe(0);
+    // Nothing counts whether it was opened.
+    expect(stored(REMINDERS)).toEqual({
+      streakEnabled: true,
+      streakTime: "20:00",
+      reviewEnabled: true,
+    });
   });
 
   it("does not go when today's push has gone", async () => {
@@ -91,47 +96,19 @@ describe("the evening reminder", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("goes quiet instead of a fourth after three ignored running", async () => {
-    seed({
-      [REMINDERS]: {
-        streakEnabled: true,
-        streakTime: "20:00",
-        streakIgnored: 2,
-        streakSentAt: Date.parse("2026-11-11T20:00:00Z"),
-      },
-    });
-    expect(await fns._maybeSendStreakNudge(UID, EVENING, PROFILE)).toBe(false);
-    expect(send).not.toHaveBeenCalled();
-    expect(stored(REMINDERS)).toMatchObject({
-      streakEnabled: false,
-      streakIgnored: 0,
-      streakSentAt: null,
-      streakQuietShown: false,
-    });
-    expect(stored(REMINDERS).streakQuietAt.toMillis()).toBe(EVENING.getTime());
-    // Off now: nothing more is sent.
-    expect(
-      await fns._maybeSendStreakNudge(
-        UID,
-        new Date("2026-11-13T20:00:00Z"),
-        PROFILE
-      )
-    ).toBe(false);
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("counts an answered one as answered, and sends", async () => {
-    seed({
-      [REMINDERS]: {
-        streakEnabled: true,
-        streakTime: "20:00",
-        streakIgnored: 2,
-        streakSentAt: Date.parse("2026-11-11T20:00:00Z"),
-        streakAnsweredAt: Date.parse("2026-11-11T20:30:00Z"),
-      },
-    });
+  it("stays on however many went unopened before", async () => {
+    // What the old quiet rule (App1 Q62, reversed 9 December 2026) stored:
+    // two ignored running and last night's still unanswered. Not read now.
+    const before = {
+      streakEnabled: true,
+      streakTime: "20:00",
+      streakIgnored: 2,
+      streakSentAt: Date.parse("2026-11-11T20:00:00Z"),
+    };
+    seed({ [REMINDERS]: before });
     expect(await fns._maybeSendStreakNudge(UID, EVENING, PROFILE)).toBe(true);
-    expect(stored(REMINDERS).streakIgnored).toBe(0);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(stored(REMINDERS)).toEqual(before);
   });
 
   it("gives the day back when no device took it", async () => {
@@ -141,7 +118,6 @@ describe("the evening reminder", () => {
     });
     expect(await fns._maybeSendStreakNudge(UID, EVENING, PROFILE)).toBe(false);
     expect(stored(BUDGET).sent).toEqual([]);
-    expect(stored(REMINDERS).streakSentAt ?? null).toBeNull();
   });
 });
 
@@ -173,11 +149,41 @@ describe("Monday's review", () => {
     expect(stored(BUDGET).sent).toEqual([
       expect.objectContaining({ day: "2026-11-16", kind: "recap" }),
     ]);
-    expect(stored(REMINDERS).reviewSentAt.toMillis()).toBe(MONDAY_9.getTime());
     // It no longer silences the evening by the streak's own marker.
     expect(
       stored(`users/${UID}/settings/pushState`).lastStreakNudgeDateKey
     ).toBeUndefined();
+  });
+
+  it("grades the week that ended where the person lives (K4)", async () => {
+    // 09:00 on Monday 16 November in Sydney is 22:00 on Sunday in UTC, when
+    // the UTC week before is the week before last.
+    const sydney = {
+      timezone: "Australia/Sydney",
+      runMode: "race_prep",
+      weeklyRunDaysTarget: 3,
+    };
+    const program = `users/${UID}/programState/current`;
+    monday({
+      [`users/${UID}`]: sydney,
+      [program]: { runPlan: { mode: "race_prep" } },
+      [REMINDERS]: { streakEnabled: false, reviewEnabled: true },
+      // A run the week before last and none last week: behind last week.
+      [`users/${UID}/runs/r1`]: {
+        date: "2026-11-03",
+        distance: 5000,
+        duration: 1800,
+      },
+    });
+    const sydneyMonday9 = new Date("2026-11-15T22:00:00Z");
+    expect(await fns._maybeSendWeeklyRecap(UID, sydneyMonday9, sydney)).toBe(
+      true
+    );
+    expect(stored(program).pendingFellBehindPrompt).toMatchObject({
+      weekKey: "2026-11-09",
+      realRunCount: 0,
+      weeklyTarget: 3,
+    });
   });
 });
 

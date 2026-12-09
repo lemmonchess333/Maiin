@@ -249,4 +249,102 @@ describe("six-frame form guide", () => {
     expect(screen.getByRole("status")).toHaveTextContent("isn’t ready");
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
+
+  it("lets lifters drag horizontally across the figure to scrub beats without hijacking vertical scroll", () => {
+    const view = render(<ExerciseFormFrames name="Squat" beats={beats} />);
+    const stage = screen.getByTestId("form-frames-stage");
+    stage.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 300,
+        right: 300,
+        bottom: 300,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    // Vertical scroll gesture leaves pose untouched
+    fireEvent.pointerDown(stage, {
+      clientX: 100,
+      clientY: 100,
+      pointerId: 1,
+      pointerType: "touch",
+      isPrimary: true,
+    });
+    fireEvent.pointerMove(stage, {
+      clientX: 102,
+      clientY: 160,
+      pointerId: 1,
+      pointerType: "touch",
+      isPrimary: true,
+    });
+    fireEvent.pointerUp(stage, { pointerId: 1 });
+    expect(screen.getByRole("img")).toHaveAttribute("alt", "Squat, Position 1");
+
+    // Horizontal drag pauses playback and scrubs forward across poses
+    fireEvent.pointerDown(stage, {
+      clientX: 40,
+      clientY: 150,
+      pointerId: 2,
+      pointerType: "touch",
+      isPrimary: true,
+    });
+    fireEvent.pointerMove(stage, {
+      clientX: 180,
+      clientY: 152,
+      pointerId: 2,
+      pointerType: "touch",
+      isPrimary: true,
+    });
+    fireEvent.pointerUp(stage, { pointerId: 2 });
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    expect(screen.getByRole("img")).toHaveAttribute("alt", "Squat, Position 4");
+    expect(view.container.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("supports direct tap/drag and arrow keys on the 6-beat rep scrubber", () => {
+    render(<ExerciseFormFrames name="Squat" beats={beats} />);
+    const slider = screen.getByRole("slider", { name: "Squat rep position" });
+    slider.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 44,
+        right: 300,
+        bottom: 44,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    // Tap near the 5th segment (~80% across)
+    fireEvent.pointerDown(slider, {
+      clientX: 240,
+      clientY: 22,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    expect(slider).toHaveAttribute("aria-valuenow", "5");
+    expect(screen.getByRole("img")).toHaveAttribute("alt", "Squat, Position 5");
+
+    // Drag to last pose
+    fireEvent.pointerMove(slider, {
+      clientX: 295,
+      clientY: 22,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    fireEvent.pointerUp(slider, { pointerId: 1 });
+    expect(slider).toHaveAttribute("aria-valuenow", "6");
+
+    // Keyboard Home & ArrowRight work cleanly
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(slider).toHaveAttribute("aria-valuenow", "1");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(slider).toHaveAttribute("aria-valuenow", "2");
+  });
 });

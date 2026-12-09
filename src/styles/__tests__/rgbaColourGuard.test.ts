@@ -54,11 +54,6 @@ import { dirname, join, resolve } from "node:path";
 const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const EXEMPT: Record<string, string> = {
-  // The token source itself. `iconBg: "rgba(123, 114, 233, 0.10)"` IS
-  // the canonical brand tint that the swept sites now point at; a
-  // guard that flagged the definition would have nowhere to send it.
-  "lib/theme.ts": "the token definitions themselves",
-
   // The hydration fill ramp — #1E789B → #3A99BA → #52A3BD → #4EC3DC,
   // a designed four-stop gradient that deepens as the glass fills.
   // Only one stop (#52A3BD) is THEME.teal; the other three have no
@@ -67,7 +62,6 @@ const EXEMPT: Record<string, string> = {
   // there: both files recomposite the wave animation the water
   // transition capture spec films, so the change needs before/after
   // frames from the capture channel rather than a green unit suite.
-  "components/home/WaterCard.tsx": "hydration fill ramp (deferred, #2220)",
   "components/home/WaterWave.tsx": "hydration fill ramp (deferred, #2220)",
   // The same ramp's fill stops, moved out of WaterCard so the fill can
   // be sized to the water's depth (the compositor fix of #3121).

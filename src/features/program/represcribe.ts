@@ -54,6 +54,7 @@ import {
   roleRepsFor,
 } from "./roleTable";
 import { heldForInjury } from "./injurySubstitutions";
+import { lighterOnTheKit } from "./loadSteps";
 import { getRaceFloorWeeks } from "./runPlanTiming";
 import type {
   ActiveTrainingBlock,
@@ -91,12 +92,24 @@ export function scaleLoadForReps(
   fromReps: number,
   toReps: number,
   /** The lifter's kit (Lift18): 2.5 kg steps, or 5 lb. */
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  /** The lift whose own kit the weight lands on (`lighterOnTheKit`): the
+   *  rack, the bells, the plates or the stack, and never under the bar.
+   *  Without one, a single 2.5 kg or 5 lb step. */
+  kit?: { exerciseId: string | undefined; smallPlates?: boolean }
 ): number {
   if (!Number.isFinite(weight) || weight <= 0) return 0;
   if (!Number.isFinite(fromReps) || !Number.isFinite(toReps)) return weight;
   if (toReps <= fromReps) return weight;
   const ratio = (1 + fromReps / 30) / (1 + toReps / 30);
+  if (kit)
+    return lighterOnTheKit(
+      kit.exerciseId,
+      weight,
+      weight * ratio,
+      unit,
+      kit.smallPlates ?? false
+    );
   if (unit === "lbs")
     return lbToKg(Math.round(kgToLb(weight * ratio) / 5 + 1e-9) * 5);
   return Math.round((weight * ratio) / 2.5) * 2.5;
@@ -116,7 +129,9 @@ export function represcribeWorkouts(
   goal: PrimaryGoal,
   experience: Experience | undefined,
   /** The plan's kit (`settings.loadUnit`, Lift18). */
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  /** The plan's small plates (`settings.smallPlates`, Lift4 (6)). */
+  smallPlates = false
 ): WorkoutDay[] {
   // Undulation follows each session's own role, kept with it as the week's
   // order carries over (`dayRoleOf`). An older plan keeps none, so its roles
@@ -164,7 +179,16 @@ export function represcribeWorkouts(
         baseReps: reps,
         // A range climbs; a fixed target steps whenever every set reaches it.
         progressionType: row.top === undefined ? "linear" : "double",
-        weight: scaleLoadForReps(ex.weight, ex.baseReps ?? ex.reps, reps, unit),
+        weight: scaleLoadForReps(
+          ex.weight,
+          ex.baseReps ?? ex.reps,
+          reps,
+          unit,
+          {
+            exerciseId: ex.exerciseId,
+            smallPlates,
+          }
+        ),
         // Failure counters accumulated against a rep target that no longer
         // exists are not evidence of anything.
         consecutiveFailures: 0,
@@ -201,9 +225,16 @@ export function represcribeMainLifts(
   workouts: readonly WorkoutDay[],
   goal: PrimaryGoal,
   experience: Experience | undefined,
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  smallPlates = false
 ): WorkoutDay[] {
-  const fresh = represcribeWorkouts(workouts, goal, experience, unit);
+  const fresh = represcribeWorkouts(
+    workouts,
+    goal,
+    experience,
+    unit,
+    smallPlates
+  );
   return fresh.map((day, d) => ({
     ...day,
     exercises: day.exercises.map((ex, e) => {
@@ -225,6 +256,8 @@ export function represcribeMainLifts(
  * progression its role gives on that session, with the session's heavier
  * or lighter shift, its load moved to those reps, and its role's sets, no
  * more than `maxSets` (the slot's, for a Replace). Everything else stays.
+ * The load lands on the lifter's own kit (`unit`, `smallPlates`): with no
+ * unit an lb lifter's added lift came back on kg steps (engine audit S6).
  * Mirrored by `functions/lib/represcribe.js`, which the commands run.
  */
 export function withRoleNumbers(
@@ -233,11 +266,19 @@ export function withRoleNumbers(
   instanceId: string,
   goal: PrimaryGoal,
   experience: Experience | undefined,
-  maxSets?: number
+  maxSets?: number,
+  /** The plan's kit (`settings.loadUnit`, Lift18). */
+  unit: LiftUnit = "kg",
+  /** The plan's small plates (`settings.smallPlates`). */
+  smallPlates = false
 ): WorkoutDay[] {
-  const fresh = represcribeWorkouts(workouts, goal, experience)[
-    dayIndex
-  ]?.exercises.find((ex) => ex.instanceId === instanceId);
+  const fresh = represcribeWorkouts(
+    workouts,
+    goal,
+    experience,
+    unit,
+    smallPlates
+  )[dayIndex]?.exercises.find((ex) => ex.instanceId === instanceId);
   if (!fresh) return [...workouts];
   return workouts.map((day, d) =>
     d !== dayIndex
@@ -268,7 +309,9 @@ export function withRoleNumbers(
  * deadlift's. The sets are the slot's (Lift21: they belong to the lift's
  * place in its day), so a lift that comes back when the injury or the kit
  * does finds the sets it left; a deadlift from the floor takes its row's at
- * most. Slots the swap left alone keep everything.
+ * most. Slots the swap left alone keep everything. The loads land on the
+ * plan's kit, small plates included. No server copy: only a settings save
+ * and a plan build run this, on the device.
  */
 export function represcribeSwapped(
   before: readonly WorkoutDay[],
@@ -278,9 +321,11 @@ export function represcribeSwapped(
   unit: LiftUnit = "kg",
   /** The person's injuries: a lift swapped in for one takes 8 to 12
    *  (`injurySwapReps`, training deep dive D2). */
-  injuries: readonly string[] = []
+  injuries: readonly string[] = [],
+  /** The plan's small plates (`settings.smallPlates`, Lift4 (6)). */
+  smallPlates = false
 ): WorkoutDay[] {
-  const fresh = represcribeWorkouts(after, goal, experience, unit);
+  const fresh = represcribeWorkouts(after, goal, experience, unit, smallPlates);
   return after.map((day, d) => ({
     ...day,
     exercises: day.exercises.map((ex, e) => {
@@ -304,6 +349,16 @@ export function represcribeSwapped(
               ...numberedRest,
               reps: held.bottom,
               baseReps: held.bottom,
+              // Its load for the reps it is held at, from the reps it came
+              // in at. The role's was for the role's reps: on a low-rep
+              // focus a weight for 5, asked for 8 (audit M28).
+              weight: scaleLoadForReps(
+                ex.weight,
+                ex.baseReps ?? ex.reps,
+                held.bottom,
+                unit,
+                { exerciseId: ex.exerciseId, smallPlates }
+              ),
               progressionType:
                 held.top === undefined
                   ? ("linear" as const)
@@ -451,7 +506,9 @@ export function blockConsequence(input: {
     input;
   const weeks = `${durationWeeks} weeks`;
   const trimmed = "starting from the short session";
-  const hold = "Your weights hold steady for the first two weeks.";
+  /* "Easing back in" says what Lighter says: its two-week weight hold went
+     on 28 November 2026 (Eng1 call 8), and easing back is Welcome back's
+     Ease back in, the one way back (Lift4 (11)). */
 
   if (focus !== currentFocus) {
     // Get stronger and Support my running share every target, so a block
@@ -468,23 +525,21 @@ export function blockConsequence(input: {
     // Build muscle → Get stronger, the first two entries in the picker and
     // the likeliest change anyone makes, which lowers every target.
     const loadDrops = targetsRise(currentFocus, focus, experience);
-    const aiming = changes ? " — only what you’re aiming for changes." : ".";
+    const aiming = changes ? ". Only what you’re aiming for changes." : ".";
+    // "Same exercises, same days" is only true at pace `full`. Once the
+    // short session is promoted, the trim drops accessories and cuts sets —
+    // so the lead would promote a trim and the tail deny one, in the same
+    // sentence pair.
     const tail =
-      pace === "easing"
-        ? ` ${hold}`
-        : // "Same exercises, same days" is only true at pace `full`. Once
-          // the short session is promoted, the trim drops accessories and
-          // cuts sets — so the lead would promote a trim and the tail deny
-          // one, in the same sentence pair.
-          pace !== "full"
-          ? loadDrops
-            ? " The weights come down a little to match the new target," +
-              " then climb again."
-            : ` Your weights stay where they are${aiming}`
-          : loadDrops
-            ? " Same exercises, same days — the weights come down a little to" +
-              " match the new target, then climb again."
-            : ` Same exercises, same days, same weights${aiming}`;
+      pace !== "full"
+        ? loadDrops
+          ? " The weights come down a little to match the new target," +
+            " then climb again."
+          : ` Your weights stay where they are${aiming}`
+        : loadDrops
+          ? " Same exercises, same days. The weights come down a little to" +
+            " match the new target, then climb again."
+          : ` Same exercises, same days, same weights${aiming}`;
     return lead + tail;
   }
 
@@ -494,12 +549,9 @@ export function blockConsequence(input: {
     // The focus's name is the person's own goal ("Support my running"),
     // so it goes in whole, as the thing kept, not lowercased into the
     // sentence.
-    return `Nothing about your sessions changes — the block just gives the next ${weeks} a shape and a finish line. Your focus stays ${focusLabel(currentFocus)}.`;
+    return `Nothing about your sessions changes for the next ${weeks}. Your focus stays ${focusLabel(currentFocus)}.`;
   }
-  if (pace === "lighter") {
-    return `Same prescription for ${weeks}, ${trimmed} each time — the full one is always a tap away.`;
-  }
-  return `Same prescription, ${trimmed} each time. ${hold}`;
+  return `Same prescription for ${weeks}, ${trimmed} each time. The full session is a tap away.`;
 }
 
 /**

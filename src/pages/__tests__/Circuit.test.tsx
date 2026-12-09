@@ -712,4 +712,33 @@ describe("the finish (Circ1 (11), (A))", () => {
     });
     expect(h.completeCircuit).not.toHaveBeenCalled();
   });
+
+  it("lets the athlete preview a circuit's moves on the picker before starting", async () => {
+    renderPage();
+    const toggle = await screen.findByRole("button", {
+      name: "See 5 moves in 10-minute circuit",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Bodyweight Squat")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(
+      screen.getByRole("button", { name: "Hide moves in 10-minute circuit" })
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Bodyweight Squat")).toBeInTheDocument();
+    expect(screen.getByText("Push-Ups")).toBeInTheDocument();
+  });
+
+  it("draws one progress segment per move in the round and fills completed moves", async () => {
+    await startTenMinute();
+    const strip = screen.getByTestId("circuit-move-segments");
+    expect(strip.children).toHaveLength(5);
+
+    // Advance past Get ready (10s) + Move 1 work (40s) into Rest before Move 2
+    await seconds(10);
+    await seconds(40);
+    const fills = Array.from(strip.querySelectorAll("span > span"));
+    expect(fills[0]).toHaveStyle({ width: "100%" });
+    expect(fills[1]).toHaveStyle({ width: "0%" });
+  });
 });

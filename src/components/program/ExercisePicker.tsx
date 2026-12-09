@@ -1,3 +1,4 @@
+import { EASE_DRAWER, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import {
   useState,
   useMemo,
@@ -16,20 +17,39 @@ import { EXERCISE_CATEGORIES, getExercisesByCategory } from "@/lib/exercises";
 import type { Exercise } from "@/lib/exercises";
 import { cn } from "@/lib/utils";
 import { THEME } from "@/lib/theme";
-import { Search, X, Plus, Check, ArrowLeftRight } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Search, X, Plus, Check, ArrowLeftRight, Pencil } from "lucide-react";
+import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { haptic } from "@/lib/haptic";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
+import { useUidForStorageKey } from "@/lib/auth";
+import {
+  isCustomExerciseId,
+  useCustomExercises,
+  type CustomExercise,
+} from "@/lib/customExercises";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
+import IconButton from "@/components/ui/IconButton";
 import { toast } from "@/lib/toast";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 
 const ALL_CATEGORIES = ["All", ...EXERCISE_CATEGORIES] as const;
+const EQUIPMENT_FILTERS = [
+  { label: "Any kit", match: null },
+  { label: "Barbell", match: "Barbell" },
+  { label: "Dumbbells", match: "Dumbbells" },
+  { label: "Machine", match: "Machine" },
+  { label: "Cable", match: "Cable Machine" },
+  { label: "Bodyweight", match: "Bodyweight" },
+] as const;
+type EquipmentFilterLabel = (typeof EQUIPMENT_FILTERS)[number]["label"];
 const ExerciseFormContent = lazyRetry(
   () => import("@/components/ExerciseFormContent")
+);
+const CreateExerciseSheet = lazyRetry(
+  () => import("@/components/program/CreateExerciseSheet")
 );
 
 function initialCategoryFor(exerciseId?: string): string {
@@ -64,6 +84,9 @@ interface Props {
    *  opens on its muscle group, not all of them, and marks it "Current"
    *  rather than offering it as its own replacement. */
   currentExerciseId?: string;
+  /** Whether user-defined custom exercises can be browsed or created here.
+   *  Set false on programme day surfaces backed by catalog-only server commands. */
+  allowCustom?: boolean;
 }
 
 export default function ExercisePicker({
@@ -76,12 +99,15 @@ export default function ExercisePicker({
   onRemoveExercise,
   pickAction,
   currentExerciseId,
+  allowCustom = true,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const motionSafe = useMotionSafe();
   const [selectedCategory, setSelectedCategory] = useState<string>(() =>
     initialCategoryFor(currentExerciseId)
   );
+  const [selectedEquipment, setSelectedEquipment] =
+    useState<EquipmentFilterLabel>("Any kit");
   // The plan owns exercises already in the workout. Keep only additions in
   // local state so reopening this mounted picker for another day cannot show
   // the previous day's checkmarks.
@@ -98,6 +124,22 @@ export default function ExercisePicker({
    * exercise. A new exercise's detail action commits it and any selections
    * already made in the list. */
   const [detail, setDetail] = useState<Exercise | null>(null);
+  const storageUid = useUidForStorageKey();
+  const {
+    exercises: rawCustomExercises,
+    create: createCustom,
+    update: updateCustom,
+    remove: removeCustom,
+  } = useCustomExercises(storageUid);
+  const customExercises = useMemo(
+    () => (allowCustom ? rawCustomExercises : []),
+    [allowCustom, rawCustomExercises]
+  );
+  const [creatorState, setCreatorState] = useState<{
+    open: boolean;
+    initialName?: string;
+    editing?: CustomExercise | null;
+  }>({ open: false });
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const progressPromptRef = useRef<HTMLParagraphElement>(null);
@@ -117,8 +159,10 @@ export default function ExercisePicker({
       setShowDiscardConfirm(false);
       setPendingProgressName(null);
       setDetail(null);
+      setCreatorState({ open: false });
       setSearchQuery("");
       setSelectedCategory(initialCategoryFor(currentExerciseId));
+      setSelectedEquipment("Any kit");
     }
     wasOpen.current = open;
   }, [open, currentExerciseId]);
@@ -139,21 +183,38 @@ export default function ExercisePicker({
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
 
   const filteredExercises = useMemo(() => {
-    const getAll = () =>
-      EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat));
-    const inCategory =
+    const catalogueInCategory =
       selectedCategory === "All"
-        ? getAll()
+        ? EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat))
         : getExercisesByCategory(selectedCategory);
-    if (!normalizedSearchQuery) return inCategory;
-    return inCategory.filter((e) =>
+    const customInCategory =
+      selectedCategory === "All"
+        ? customExercises
+        : customExercises.filter((e) => e.category === selectedCategory);
+    const inCategory: Exercise[] = [...customInCategory, ...catalogueInCategory];
+    const equipmentMatch =
+      EQUIPMENT_FILTERS.find((item) => item.label === selectedEquipment)
+        ?.match ?? null;
+    const inEquipment = equipmentMatch
+      ? inCategory.filter((e) => e.equipment === equipmentMatch)
+      : inCategory;
+    if (!normalizedSearchQuery) return inEquipment;
+    return inEquipment.filter((e) =>
       e.name.toLowerCase().includes(normalizedSearchQuery)
     );
-  }, [normalizedSearchQuery, selectedCategory]);
+  }, [
+    customExercises,
+    normalizedSearchQuery,
+    selectedCategory,
+    selectedEquipment,
+  ]);
 
   const allExercises = useMemo(() => {
-    return EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat));
-  }, []);
+    return [
+      ...customExercises,
+      ...EXERCISE_CATEGORIES.flatMap((cat) => getExercisesByCategory(cat)),
+    ];
+  }, [customExercises]);
 
   /* Recently used — the modern-picker feature (Hevy/Strong): the six
      most recent distinct exercises from logged workouts lead the list
@@ -338,18 +399,18 @@ export default function ExercisePicker({
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             key="picker-backdrop"
             initial={motionSafe({ opacity: 0 })}
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0"
-            style={{ zIndex: 9998, backgroundColor: "rgba(0,0,0,0.4)" }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
+            className="fixed inset-0 z-[69]"
+            style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
           />
 
-          <motion.div
+          <m.div
             key="picker-modal"
             ref={pickerRef}
             role="dialog"
@@ -358,9 +419,8 @@ export default function ExercisePicker({
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
-            transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed inset-0 flex flex-col bg-background"
-            style={{ zIndex: 9999 }}
+            transition={{ duration: 0.3, ease: EASE_DRAWER }}
+            className="fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
@@ -368,24 +428,39 @@ export default function ExercisePicker({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close exercise picker"
-                className="size-11 flex items-center justify-center rounded-full bg-muted"
+                className="size-11 flex items-center justify-center rounded-full bg-muted active:scale-[0.95] motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <X className="size-5 text-muted-foreground" />
               </button>
               <p className="text-body font-semibold text-foreground">
                 {headerTitle}
               </p>
-              <div style={{ width: 32 }} />
+              {allowCustom ? (
+                <IconButton
+                  variant="secondary"
+                  aria-label="Create custom exercise"
+                  icon={<Plus className="size-5" />}
+                  onClick={() => {
+                    haptic("light");
+                    setCreatorState({
+                      open: true,
+                      initialName: searchQuery.trim(),
+                    });
+                  }}
+                />
+              ) : (
+                <span className="size-11" aria-hidden="true" />
+              )}
             </div>
 
             {/* Discard confirmation */}
             <AnimatePresence>
               {showDiscardConfirm && (
-                <motion.div
+                <m.div
                   initial={motionSafe({ height: 0, opacity: 0 })}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={motionSafe({ height: 0, opacity: 0 })}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   className="overflow-hidden px-4 pb-3"
                 >
                   {/* The question keeps 8em beside its two answers, or
@@ -413,7 +488,7 @@ export default function ExercisePicker({
                       </Button>
                     </div>
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
 
@@ -439,18 +514,18 @@ export default function ExercisePicker({
               </div>
               <AnimatePresence>
                 {searchQuery && (
-                  <motion.div
+                  <m.div
                     data-motion-driven
                     initial={motionSafe({ opacity: 0, width: 0 })}
                     animate={{ opacity: 1, width: "auto" }}
                     exit={motionSafe({ opacity: 0, width: 0 })}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
                     className="shrink-0 overflow-hidden"
                   >
                     <Button variant="ghost" onClick={cancelSearch}>
                       Cancel
                     </Button>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </div>
@@ -470,12 +545,39 @@ export default function ExercisePicker({
                   className={cn(
                     "h-11 px-4 rounded-full text-small whitespace-nowrap transition-colors shrink-0",
                     selectedCategory === cat
-                      ? "font-semibold text-white bg-primary-strong"
+                      ? "font-semibold text-segment-selected-foreground bg-segment-selected"
                       : "font-medium bg-muted text-muted-foreground"
                   )}
                 >
                   {cat}
                 </button>
+              ))}
+            </div>
+
+            {/* Equipment filter chips */}
+            <div
+              role="group"
+              aria-label="Filter by equipment"
+              data-no-page-swipe
+              className="flex overflow-x-auto gap-2 px-4 pb-2"
+              style={{ scrollbarWidth: "none" }}
+            >
+              {EQUIPMENT_FILTERS.map(({ label }) => (
+                <Button
+                  variant="outline"
+                  size="md"
+                  key={label}
+                  onClick={() => setSelectedEquipment(label)}
+                  aria-pressed={selectedEquipment === label}
+                  className={cn(
+                    "min-h-11 rounded-full px-3.5 text-xs whitespace-nowrap shrink-0",
+                    selectedEquipment === label
+                      ? "font-semibold border-transparent bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {label}
+                </Button>
               ))}
             </div>
 
@@ -485,10 +587,11 @@ export default function ExercisePicker({
             <div className="flex-1 overflow-y-auto min-h-0 px-4 pb-28">
               {!normalizedSearchQuery &&
                 selectedCategory === "All" &&
+                selectedEquipment === "Any kit" &&
                 recentExercises.length > 0 && (
                   <>
                     <SectionLabel className="pt-1 pb-2">Recent</SectionLabel>
-                    <div className="space-y-1.5 mb-4">
+                    <div className="space-y-2 mb-4">
                       {recentExercises.map((exercise) => (
                         <ExerciseRow
                           key={`recent-${exercise.id}`}
@@ -516,7 +619,7 @@ export default function ExercisePicker({
                   ? `Results · ${filteredExercises.length}`
                   : `${selectedCategory === "All" ? "All" : selectedCategory} · ${filteredExercises.length} exercises`}
               </SectionLabel>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {filteredExercises.map((exercise) => (
                   <ExerciseRow
                     key={exercise.id}
@@ -536,12 +639,37 @@ export default function ExercisePicker({
                 ))}
               </div>
               {filteredExercises.length === 0 && (
-                <EmptyState
-                  compact
-                  icon={Search}
-                  headline="No exercises found"
-                  sub="Try a different search term or browse by muscle group"
-                />
+                <div className="space-y-3">
+                  <EmptyState
+                    compact
+                    drawIn={false}
+                    icon={Search}
+                    headline="No exercises found"
+                    sub={
+                      allowCustom
+                        ? "Try a different search term or create it as a custom exercise"
+                        : "Try a different search term or equipment filter"
+                    }
+                  />
+                  {allowCustom && (
+                    <Button
+                      variant="secondary"
+                      fullWidth
+                      onClick={() => {
+                        haptic("light");
+                        setCreatorState({
+                          open: true,
+                          initialName: searchQuery.trim(),
+                        });
+                      }}
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      {searchQuery.trim()
+                        ? `Create “${searchQuery.trim()}”`
+                        : "Create custom exercise"}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -549,11 +677,11 @@ export default function ExercisePicker({
                 done by its row's circle. */}
             <AnimatePresence>
               {!pickAction && batchCount > 0 && (
-                <motion.div
+                <m.div
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
-                  transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                  transition={SPRING_SNAP}
                   className="p-4 safe-area-pb border-t border-border"
                 >
                   <Button
@@ -562,13 +690,13 @@ export default function ExercisePicker({
                     loading={saving}
                     onClick={() => void handleAddSelected()}
                   >
-                    {batchCount} exercise
-                    {batchCount !== 1 ? "s" : ""} selected — Add to workout
+                    Add {batchCount} exercise
+                    {batchCount !== 1 ? "s" : ""}
                   </Button>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
-          </motion.div>
+          </m.div>
 
           {/* Exercise detail shares the Form content with the history page.
               Adding here commits this exercise and any list selections;
@@ -585,10 +713,10 @@ export default function ExercisePicker({
             }}
             title={detail?.name ?? null}
             maxHeight="max-h-[95dvh]"
-            // Above the picker (9998/9999): at the sheet's own z-50 it
+            // Above the picker (z-[69]/z-[70]): at the sheet's own z-50 it
             // opened behind it, invisible, with the page made inert.
-            overlayClassName="z-[10000]"
-            className="z-[10001]"
+            overlayClassName="z-[80]"
+            className="z-[81]"
           >
             {detail && (
               <>
@@ -671,13 +799,32 @@ export default function ExercisePicker({
                           : pickAction
                             ? pickAction
                             : preExistingIds.has(detail.id)
-                              ? "In this workout — tap to remove"
+                              ? "Remove from workout"
                               : newlySelectedCount +
                                     (selectedIds.has(detail.id) ? 0 : 1) >
                                   1
                                 ? `Add ${newlySelectedCount + (selectedIds.has(detail.id) ? 0 : 1)} exercises to workout`
                                 : "Add to workout"}
                       </Button>
+                      {isCustomExerciseId(detail.id) && (
+                        <Button
+                          variant="ghost"
+                          fullWidth
+                          className="mt-2"
+                          disabled={saving}
+                          onClick={() => {
+                            const match = customExercises.find(
+                              (c) => c.id === detail.id
+                            );
+                            if (!match) return;
+                            setDetail(null);
+                            setCreatorState({ open: true, editing: match });
+                          }}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                          Edit custom exercise
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         fullWidth
@@ -694,6 +841,53 @@ export default function ExercisePicker({
               </>
             )}
           </BottomSheet>
+
+          {creatorState.open && (
+            <Suspense fallback={null}>
+              <CreateExerciseSheet
+                key={creatorState.editing?.id ?? creatorState.initialName ?? "new"}
+                open
+                onClose={() => setCreatorState({ open: false })}
+                initial={creatorState.editing ?? null}
+                initialName={creatorState.initialName}
+                defaultCategory={
+                  selectedCategory === "All" ? undefined : selectedCategory
+                }
+                onSave={(input) => {
+                  if (creatorState.editing) {
+                    return updateCustom(creatorState.editing.id, input);
+                  }
+                  const created = createCustom(input);
+                  if (created) {
+                    setSearchQuery("");
+                    if (pickAction) {
+                      commitPick(created);
+                    } else {
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        next.add(created.id);
+                        return next;
+                      });
+                    }
+                  }
+                  return created;
+                }}
+                onDelete={
+                  creatorState.editing
+                    ? (id) => {
+                        removeCustom(id);
+                        setSelectedIds((prev) => {
+                          if (!prev.has(id)) return prev;
+                          const next = new Set(prev);
+                          next.delete(id);
+                          return next;
+                        });
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          )}
         </>
       )}
     </AnimatePresence>,
@@ -732,7 +926,7 @@ function ExerciseRow({
         "w-full flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border transition-colors min-h-[64px]",
         isSelected
           ? "bg-lifting/8 border-lifting/40"
-          : "bg-card border-border/40 dark:card-shadow dark:border-transparent"
+          : "bg-card border-border/40 surface-flat dark:border-transparent"
       )}
     >
       {/* Body → detail sheet (owner request 2026-09-02: tap to SEE it). */}
@@ -747,7 +941,7 @@ function ExerciseRow({
           <p className="text-sm font-semibold text-foreground truncate">
             {exercise.name}
           </p>
-          <p className="text-caption text-muted-foreground truncate mt-0.5">
+          <p className="text-micro text-muted-foreground truncate mt-0.5">
             {exercise.muscleGroup} · {exercise.equipment}
           </p>
         </div>
@@ -756,7 +950,7 @@ function ExerciseRow({
           batch-add flow is built on; the 44px target is the button, the
           32px circle is its visual. */}
       {isCurrent ? (
-        <span className="w-16 shrink-0 text-center text-caption font-semibold text-muted-foreground">
+        <span className="w-16 shrink-0 text-center text-micro font-semibold text-muted-foreground">
           Current
         </span>
       ) : pickAction ? (

@@ -128,7 +128,7 @@ export const BLOCK_PRESETS: Array<{
   {
     value: "consistency_reset",
     label: "Consistency Reset",
-    description: "Rebuild the habit — showing up is the whole goal.",
+    description: "Rebuild the habit. Showing up is the goal.",
   },
   {
     value: "return_to_training",
@@ -193,8 +193,7 @@ export const PACE_OPTIONS: ReadonlyArray<{
   {
     value: "easing",
     label: "Easing back in",
-    description:
-      "Short session first where there is one, and your weights hold for two weeks.",
+    description: "Short session first where there is one.",
   },
 ];
 
@@ -315,24 +314,12 @@ export function blockWeekOf(
   return week > block.durationWeeks ? null : week;
 }
 
-/** Weeks an "easing back in" block holds load before resuming progression. */
-export const EASING_HOLD_WEEKS = 2;
-
-/**
- * Whether an easing block is holding progression this week.
- *
- * Deliberately NOT implemented by flipping `programState.settings
- * .autoProgression`: that is a switch the user owns in Lift plan settings,
- * and a block must not silently move someone's setting. Block-scoped and
- * self-expiring — week 3 resumes normal progression with nothing to clear.
- */
-export function isProgressionHeld(
-  block: ActiveTrainingBlock | undefined,
-  blockWeek: number | null
-): boolean {
-  if (!block || block.pace !== "easing") return false;
-  return blockWeek !== null && blockWeek <= EASING_HOLD_WEEKS;
-}
+/* An "Easing back in" block held every weight for its first two weeks
+   (`EASING_HOLD_WEEKS`, `isProgressionHeld`) until 28 November 2026. The
+   owner made coming back one way in (Eng1 call 8, Lift4 (11)): Welcome
+   back's Ease back in, which takes 10% off (20% after eight weeks) and
+   climbs back a step a session. The pace keeps only what Lighter has, the
+   short session offered first (`blockPrefersShorterSessions`). */
 
 /** True once `today` reaches the exclusive end — time for the review. */
 export function isBlockFinished(

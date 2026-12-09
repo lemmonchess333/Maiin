@@ -17,11 +17,35 @@
    takes in its padding there, so an exercise's four set rows fit its
    first screen under the header's figures (DS4 pass, 8 November 2026). */
 @custom-variant short (@media (max-height: 640px));
+/* Reduce Transparency (DS6, DESIGN_GUIDE §14o): a frosted chip or bar
+   draws solid. Keyed on the attribute `reducedTransparency.ts` sets on
+   <html>, from the iPhone's setting (WebKit has no
+   `prefers-reduced-transparency`) or the browser's media query, so one
+   variant serves both. Every `backdrop-blur` class carries
+   `transparency-reduce:backdrop-blur-none` and a solid
+   `transparency-reduce:bg-*` beside it (`reducedTransparencyChips.test.ts`).
+   Declared after `dark` so it wins at equal specificity. */
+@custom-variant transparency-reduce (&:where([data-reduced-transparency], [data-reduced-transparency] *));
 @import "./styles/tokens.css";
 @import "./styles/components.css";
 @import "./styles/animations.css";
 
 @theme {
+  /* The app's three curves (DESIGN_GUIDE §8, owner 6 December 2026).
+     `--ease-out` takes the name Tailwind's own easing has and is the
+     default, so `ease-out` and every `transition-*` class draw it; the
+     other two add `ease-move` and `ease-drawer`. `src/lib/motion.ts`
+     holds the same curves for framer and the Web Animations API, and says
+     which to use (`motionCurves.test.ts` keeps the two files equal).
+       out      something arriving, or a control answering a touch
+       move     something already on screen moving to another place
+       drawer   a sheet coming up from an edge, as iOS draws one
+     `--ease-overshoot` is a reward landing, past its size and back. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-timing-function: var(--ease-out);
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -92,6 +116,7 @@
      a white label, iOS's dark-mode segmented control. Definitions in
      :root + .dark below. */
   --color-segment-selected: hsl(var(--segment-selected));
+  --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   /* The fill of a track that holds progress on a card (`track-cut`). */
   --color-track: hsl(var(--track));
   /* Semantic status colours — exposed to Tailwind so classes like
@@ -152,47 +177,63 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 6px);
   --radius-2xl: calc(var(--radius) + 12px);
-  /* "… Variable" is the @font-face family name fontsource declares for
-     the self-hosted variable build; the bare name is kept as a fallback
-     for any environment where the variable face fails to load. */
-  --font-display:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
-  /* Numbers come in two tiers (DESIGN_GUIDE §4).
-     `font-mono` is a number inside a line of text: "3 sets × 8 reps ·
-     52.5 kg", "about 59 min", "Last: 105 kg × 5". It is the text face,
-     Plus Jakarta Sans, so the digits share the words' x-height, cap
-     height and weight; the rule further down gives them tabular figures.
-     The `mono` name means "this is a number", not a monospace face.
-     `font-figure` is a figure that stands on its own at display size:
-     the calorie ring's 2,336, a tile's 81.7, a hero stat, a timer, a set
-     log's inputs. It is Archivo, the numeral face from the brand bake-off
-     (docs/visual-audit/bakeoff/DECISION.md), with tabular figures too.
-     Sans fallbacks (NOT monospace) for the variable-font-fails case. */
-  --font-mono:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
-  --font-figure: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-  /* `font-sans` takes a unit or a word inside a figure back to the text
-     face ("81.7 kg", "5.02 km"). Left at Tailwind's default it would be
-     the system font, a third face. */
-  --font-sans:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
+  /* "Barlow" is the @font-face family styles/barlow.css declares for the
+     self-hosted UI face (4 weights: 400–700, calmer ladder, DESIGN_GUIDE §4).
+     Everyday screens — words, inline numbers (`font-mono`), and standalone
+     stat/tile figures (`font-figure`) — all share Barlow with tabular figures
+     for zero grotesque-on-grotesque drift and -39% first-paint font payload.
+     `--font-arena` reserves Archivo Variable (wide heavy italic, lazy-loaded)
+     for finish screens, live countdowns, rest rings, load steppers, medals,
+     and share cards. */
+  --font-display: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-figure: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-arena: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Calmer weight ceiling for UI chrome & everyday KPIs (Option B): maps
+     `font-extrabold` cleanly to real Barlow 700 (preventing synthetic faux-bold
+     after dropping barlow-800) while Arena display classes set explicit 900 in
+     Archivo Variable. */
+  --font-weight-extrabold: 700;
 
-  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.) */
+  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.).
+     Each step carries a paired line-height so non-heading elements (<p>, <span>)
+     using a scale token never inherit body's paragraph leading. Explicit
+     `leading-*` utilities still override per-element (e.g. `leading-none` on tiles). */
   --text-display: var(--ds-text-display);
+  --text-display--line-height: 1.05;
   --text-hero: var(--ds-text-hero);
+  --text-hero--line-height: 1.08;
   --text-h1: var(--ds-text-h1);
+  --text-h1--line-height: 1.15;
   --text-h2: var(--ds-text-h2);
+  --text-h2--line-height: 1.2;
   --text-h3: var(--ds-text-h3);
+  --text-h3--line-height: 1.25;
   --text-body: var(--ds-text-body);
+  --text-body--line-height: 1.5;
   --text-small: var(--ds-text-small);
+  --text-small--line-height: 1.45;
   --text-micro: var(--ds-text-micro);
+  --text-micro--line-height: 1.35;
   /* 11px dense-UI caption — official scale step + the app's hard minimum
      text size (see tokens.css). Use text-caption instead of text-[11px];
      never use arbitrary values below it. */
   --text-caption: var(--ds-text-caption);
+  --text-caption--line-height: 1.35;
+  /* Additive Dynamic Type for Tailwind's large sizes (xl–5xl) used on KPI
+     figures: identical pixel sizes at 1x (20 / 24 / 30 / 36 / 48px), while at
+     2x iOS text size they grow by +16px instead of doubling past text-h3/h1. */
+  --text-xl: calc(1rem + 4px);
+  --text-xl--line-height: 1.25;
+  --text-2xl: calc(1rem + 8px);
+  --text-2xl--line-height: 1.2;
+  --text-3xl: calc(1rem + 14px);
+  --text-3xl--line-height: 1.15;
+  --text-4xl: var(--ds-text-hero);
+  --text-4xl--line-height: 1.08;
+  --text-5xl: var(--ds-text-display);
+  --text-5xl--line-height: 1.05;
 }
 
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
@@ -201,6 +242,16 @@
    single source of truth so a future elevation change is one line here. */
 @utility card-shadow {
   box-shadow: var(--ds-shadow-card);
+}
+
+/* A secondary card's surface (DESIGN_GUIDE §14s). The name is from the
+   flat sweep of 24 to 28 November 2026; since the owner's call of 29
+   November it draws the raised card, the lift on light and the lit edge
+   on dark, the same as `card-shadow`. One token, `--ds-shadow-flat`,
+   drawn through Tailwind's shadow variable so a focus ring on the same
+   element is drawn with it. */
+@utility surface-flat {
+  @apply shadow-[var(--ds-shadow-flat)];
 }
 
 /* A chip's or a pill button's lit edge, and a progress track cut into its
@@ -214,6 +265,36 @@
 }
 @utility track-cut {
   @apply bg-track shadow-[var(--ds-shadow-track)];
+}
+
+/* Links are the text colour (DS10). One that stands on its own, ending its
+   line ("Weekly review", "See all", "Find people"), ends in a chevron, as
+   Apple Health's and Strava's do; one inside a sentence is underlined.
+   A text button that acts rather than goes somewhere (Follow, Restore,
+   Load more) takes neither. The chevron is the text's own colour, drawn
+   by a mask so it follows the theme and the text size. */
+@utility link-standalone {
+  color: hsl(var(--foreground));
+  &::after {
+    content: "";
+    display: inline-block;
+    flex-shrink: 0;
+    width: 0.8em;
+    height: 0.8em;
+    margin-inline-start: 0.2em;
+    vertical-align: -0.08em;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+}
+@utility link-inline {
+  color: hsl(var(--foreground));
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 :root {
@@ -239,18 +320,26 @@
   --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
   --card-foreground: 240 10% 3.9%;
-  --primary: 246 88% 70%;
-  --primary-foreground: 0 0% 98%;
-  /* Darker step of the brand purple, used on filled primary CTAs and
-     high-emphasis pressable surfaces (Join, Follow, Invite, etc.).
-     Approximately #6560C8 — clears WCAG AA for white text where the
-     lighter --primary (#7B72E9) is borderline. Kept separate from
-     --primary so tinted accents (`${THEME.brand}14`) stay light. */
-  --primary-strong: 243 49% 58%;
+  /* What frosts: a toast's and the workout's docks' fill (DESIGN_GUIDE
+     §14o). The card's colour in light; on dark it keeps the card's
+     colour from before cards were raised again (owner, 29 November
+     2026), so the glass and the floors measured on it do not move. */
+  --frost: 0 0% 100%;
+  /* The chrome's colour is the text's (DS10 call 1): selection, links
+     and text buttons, switches, focus rings,
+     icon and callout tints and filled buttons are neutral, so purple
+     means lifting and the brand lives in the mark and the art. Every
+     `*-primary` class reads these, so the chrome is neutral from one
+     place and a new `bg-primary` cannot bring purple back.
+     `--primary` and `--primary-strong` are the foreground, and
+     `--primary-foreground` the colour that reads on it: white here, the
+     page in dark. `primaryNeutral.test.ts` holds all three. */
+  --primary: 240 10% 3.9%;
+  --primary-foreground: 0 0% 100%;
+  --primary-strong: 240 10% 3.9%;
   /* Sport-identity colours — coral=running, purple=lifting. SAME value
      in :root and .dark (fixed sport identity, not AA-tuned per-theme).
-     --lifting is the literal brand purple (#7B72E9) and is deliberately
-     NOT --primary (246 88% 70%, hand-tuned for white-text AA). */
+     --lifting is the literal brand purple (#7B72E9). */
   --running: 348 57% 61%; /* #D4637A coral */
   --running-strong: 348 57% 43%; /* #AC2F48 — worst case 4.53:1 (18% tint over background) */
   --running-fill: 348 57% 53.5%; /* #CC4560 — 4.58:1 under white */
@@ -310,10 +399,13 @@
   --muted-foreground: 240 3.8% 43%;
   /* The selected segment's fill, under a white label. One grey for both
      themes, like the sport -fill steps: white on it is 4.83:1 whatever
-     the theme, and it clears 3:1 against the track in both (4.55:1 on
-     this --muted, 3.31:1 on the dark one, the tighter of the two).
-     Pinned by controlBoundaries.test.ts. */
+     the theme, and it clears 3:1 against the track in both (the dark
+     --muted is the tighter of the two). Pinned by
+     controlBoundaries.test.ts. Grey and not the theme's ink (owner,
+     6 December 2026, DESIGN_GUIDE §14w): the ink made the selected tab a
+     second filled pill beside a screen's one filled button. */
   --segment-selected: 240 4% 46%; /* #71717A */
+  --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 88%; /* DS2: a hair stronger so hairlines register on the lighter canvas */
   --radius: 0.625rem; /* DS2: 8→10px base (premium radius curve) */
   --input-fill: 240 6% 95.5%; /* DS2: lighter than the deepened page so fields stay distinct */
@@ -324,7 +416,8 @@
      the frosted bar read as GLASS rather than a flat translucent strip. */
   --nav-frost-highlight: rgba(255, 255, 255, 0.85);
   --nav-surface-opacity: 82%;
-  --nav-active-foreground: var(--ds-purple-700);
+  /* The open tab's label and icon: the text colour (DS10 call 1). */
+  --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — light mode.
      Destructive is a darker red than the legacy #e04040 because that
      value was borderline for white text on the filled surface; this
@@ -357,15 +450,6 @@
      4.04:1 even on a plain card. Icons and the large PR numeral stay on
      the identity; the badge label and the "new PR" line move here. */
   --achievement-strong: 40 90% 26.5%; /* #805807 */
-  /* The light a new best stands in on the finish screen (DS4 §14m rule
-     31): the gold itself, not the deep text step above, which over a
-     light page turned the light into a beige wash. A fill, never text. */
-  --achievement-glow: 45 92% 55%;
-  /* The same light for a first or a finished plan, in its sport's hue: a
-     step deeper than the identity on a light page, where the identity's
-     light washed out to a tint that read as no colour at all. */
-  --lifting-glow: 245 75% 62%;
-  --running-glow: 348 70% 55%;
   /* Skeleton shimmer sweep. Must DARKEN in light mode: `LoadingSkeleton`
      sits on `bg-muted`, which here is hsl(240 6% 97.5%) = rgb(248,248,249),
      and the white-alpha sweep it used to hardcode inline moved that by
@@ -386,13 +470,19 @@
      without reading as a grey slab. */
   --background: 240 10% 6%; /* #0E0E11 */
   --foreground: 240 10% 96%; /* #F4F4F6 */
-  --card: 240 8% 9.8%; /* #17171B */
+  /* Balanced 3-step dark ladder: page #0E0E11 (6%) < card #1F1F24 (13%) <
+     nested tile/muted #28282E (17%). Keeps cards visibly raised above the
+     page with their lit top rim while restoring real separation (1.14:1,
+     ~10 RGB steps) so nested tiles inside cards no longer fade into them.
+     All text contrast & APCA floors on --card and --muted hold unchanged. */
+  --card: 240 7% 13%; /* #1F1F24 */
   --card-foreground: 240 10% 96%;
-  --primary: 244 72% 66%;
-  --primary-foreground: 0 0% 98%;
-  /* Dark-mode pairing for --primary-strong. Same hue, slightly more
-     saturated to keep filled buttons readable against #1A-#16 cards. */
-  --primary-strong: 243 55% 60%;
+  /* The DS3 card, for what frosts (see :root). */
+  --frost: 240 8% 9.8%; /* #17171B */
+  /* The foreground, as in :root (DS10 call 1), with the page under it. */
+  --primary: 240 10% 96%;
+  --primary-foreground: 240 10% 6%;
+  --primary-strong: 240 10% 96%;
   /* Sport-identity colours — IDENTICAL to :root (fixed sport colour). */
   --running: 348 57% 61%; /* #D4637A coral */
   --running-strong: 348 57% 71%; /* #DF8B9C — worst case 4.52:1 (18% tint over muted) */
@@ -419,15 +509,28 @@
   --nutrition-strong: 25 65% 58.5%; /* #DA8A50 — worst case 4.50:1 (chip over muted) */
   /* Dark pairing for --destructive-strong — lighter, not darker. */
   --destructive-strong: 0 84% 73%; /* #F48080 — worst case 4.58:1 (20% tint over muted) */
-  /* Raised: a chip, a track, a tile inside a card. */
-  --muted: 240 8% 14.1%; /* #212127 */
+  /* Raised: a chip, a track, a tile inside a card (#28282E, 17%), sitting
+     clearly above the #1F1F24 (13%) card beneath it. */
+  --muted: 240 7% 17%; /* #28282E */
   /* A progress track's fill, darker than the card it is cut into
      (#17171B), where `--muted` is lighter than it. */
   --track: 240 13% 4.5%; /* #0A0A0D */
-  --muted-foreground: 240 5% 65%; /* #A1A1AA */
-  /* IDENTICAL to :root — a fill under white text is theme-independent. */
+  /* 65% → 73% (owner, 28 November 2026: the small grey captions read dim
+     on dark). At 65% (#A1A1AA) the grey cleared WCAG 2's 4.5:1 with room
+     (6.25:1 on --muted to 7.52:1 on the page), but WCAG 2's ratio
+     overstates a pair with a near-black side; measured in APCA it was
+     Lc 49 to 51, where the light theme's grey is Lc 66 to 77, so the same
+     caption read weaker on dark. 73% is the smallest step that clears
+     Lc 60 on every dark surface it sits on (61.4 on --muted, 62.7 on the
+     card, 63.4 on the page; 8.03:1 to 9.66:1) and keeps it a step below
+     the text colour (1.82:1 under --foreground). tokenContrast.test.ts
+     holds both bars. */
+  --muted-foreground: 240 5% 73%; /* #B7B7BE */
+  /* The same as :root: a fill under white text does not turn with the
+     theme. */
   --segment-selected: 240 4% 46%; /* #71717A */
-  --border: 240 6% 17%; /* #29292E */
+  --segment-selected-foreground: 0 0% 100%;
+  --border: 240 6% 22%; /* #35353B */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);
   /* The tab bar's rim on dark: the card's lit edge at the bar's size
@@ -442,7 +545,7 @@
   --skeleton-shimmer: rgba(255, 255, 255, 0.04);
   --nav-frost-highlight: rgba(255, 255, 255, 0.14);
   --nav-surface-opacity: 88%;
-  --nav-active-foreground: var(--ds-purple-400);
+  --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — dark mode.
      Destructive/success/warning are brighter than in :root because
      dark cards need higher-luminance text for AA contrast. Since
@@ -475,9 +578,6 @@
   --achievement: 45 92% 58%;
   --achievement-bg: 42 50% 14%;
   --achievement-strong: 45 92% 58%;
-  --achievement-glow: 45 92% 58%;
-  --lifting-glow: 245 73% 68%;
-  --running-glow: 348 57% 61%;
 }
 
 /* Default border colour. Must live in @layer base so explicit
@@ -514,21 +614,48 @@
   }
 }
 
+/* Hanging punctuation on pull quotes and quoted copy (supported natively in
+   iOS Safari / WKWebView; harmlessly ignored where unsupported). */
+@layer base {
+  blockquote,
+  q {
+    hanging-punctuation: first allow-end last;
+  }
+}
+
 /* App-shell layout variables — single place to tune spacing math so
    pages don't hand-roll `pb-20` / `pt-6` values. Values assume the
    iPhone safe-area envs are set; desktop falls back to 0. */
 :root {
   --tab-bar-gap: 8px;
-  --tab-bar-height: calc(
-    64px + var(--tab-bar-gap)
-  ); /* capsule + floating gap */
+  --tab-bar-size: calc(64px + var(--tab-bar-gap)); /* capsule + floating gap */
+  /* What the tab bar takes from the foot of the screen: the bar, or
+     nothing while the keyboard is up and Layout hides it
+     (`useOnScreenKeyboard`). A bar docked above it (a page's save bar, a
+     comment composer) sits on the keyboard then. */
+  --tab-bar-height: var(--tab-bar-size);
   --page-x: 1rem; /* horizontal gutter (matches px-4) */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Enough room below scroll content that the bottom tab bar never
      hides the final row. Bottom nav height + home-indicator inset +
      breathing room. */
-  --page-bottom-pad: calc(var(--tab-bar-height) + var(--safe-bottom) + 1rem);
+  /* The bar's size, not its footprint: the page keeps its length while the
+     keyboard is up, so nothing jumps when a field takes focus. */
+  --page-bottom-pad: calc(
+    var(--tab-bar-size) + var(--mini-bar-height, 0px) + var(--safe-bottom) +
+      1rem
+  );
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --tab-bar-height: 0px;
+  }
+}
+
+:root[data-keyboard-up] {
+  --tab-bar-height: 0px;
 }
 
 /* Mobile Safari exposes a transparent status-bar area when the app is opened
@@ -617,12 +744,11 @@ body {
      The auth shell (.ds-auth-shell) keeps its own ambience. */
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family:
-    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui,
-    sans-serif;
+  font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ds-text-body);
-  line-height: 1.6;
+  line-height: 1.5;
   font-kerning: normal;
+  font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* optimizeLegibility enables kerning pairs + common ligatures in body
@@ -672,8 +798,8 @@ body {
     font-kerning: normal;
   }
   /* Display-size headings (page titles, hero numbers) get a touch more
-     negative tracking so they read refined rather than airy. Pairs well
-     with Plus Jakarta Sans's geometric character at 24px+. */
+     negative tracking so they read tight rather than airy. Barlow is
+     narrow already, so this is a touch, not a squeeze. */
   h1 {
     letter-spacing: -0.02em;
   }
@@ -763,11 +889,11 @@ html {
 button,
 [role="button"] {
   transition:
-    transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
-    scale 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transform 120ms var(--ease-out),
+    scale 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
 }
 
 /* Framer drives transform and opacity on these itself, a new value every
@@ -781,9 +907,9 @@ button,
 button[data-motion-driven],
 [role="button"][data-motion-driven] {
   transition:
-    scale 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    scale 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 
 /* ─── INPUT & FORM FIELD POLISH ──────────────────────────────
@@ -849,7 +975,7 @@ html {
    2. The unfilled groove was theme-blind. `accent-color` paints the
       FILLED portion and the thumb, so the remainder followed a UA default
       measured byte-identical #EFEFEF in BOTH themes — 16.5:1 on the dark
-      page, about four times the luminance of the purple fill beside it,
+      page, about four times the luminance of the fill beside it,
       so the brightest mass on the step was the part the user had NOT
       selected and 3-of-7 read as nearly full. On light, 1.03:1: invisible.
 
@@ -901,20 +1027,10 @@ input[type="range"] {
 /* 6px of visual thickness on the TRACK, inside a 44px hit box — the
    distinction the original bug collapsed by putting the height on the
    input. Chromium centres the runnable track in the input's box. */
-/* `--primary`, NOT `--primary-strong`. The -strong step exists for AA
-   TEXT on a filled CTA, and a track fill carries no text — so here it
-   buys nothing and costs contrast where it matters. Measured against
-   `--muted` (the groove) in each theme:
-
-                        DS2 (2026-08)          DS3 (2026-09-27)
-     --primary-strong   light 4.92  dark 2.87  light 4.91  dark 3.20
-     --primary          light 3.61  dark 3.36  light 3.62  dark 3.75
-
-   The fill/groove edge is what tells you where the value sits, so
-   WCAG 1.4.11's 3:1 non-text floor applies to it. On the DS2 groove
-   `-strong` missed that in dark. DS3's deeper groove lifts it over the
-   floor, but `--primary` still has the larger margin in dark, the
-   default theme, so the choice stands. Pinned by tokenContrast.test.ts,
+/* The fill is `--primary`, the text colour (DS10: a slider is chrome).
+   The fill/groove edge is what tells you where the value sits, so WCAG
+   1.4.11's 3:1 non-text floor applies to it; against `--muted` the text
+   colour is far over it in both themes. Pinned by tokenContrast.test.ts,
    which measures rather than naming the token. */
 input[type="range"]::-webkit-slider-runnable-track {
   height: 6px;

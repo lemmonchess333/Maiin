@@ -5,14 +5,24 @@ import { localWeekKey } from "@/lib/dateHelpers";
 import { logger } from "@/lib/logger";
 import { parseSpaceWeek, type SpaceWeek } from "./spaceWeek";
 
+export interface SpaceWeekRead {
+  /** The read for this Space and week has not settled. */
+  loading: boolean;
+  /** The week's figures; null while it loads, when it could not be read,
+   *  and while too few members trained for the server to store any. */
+  week: SpaceWeek | null;
+}
+
 /**
  * A Space's figures for the viewer's current week,
  * `spaces/{spaceId}/weeks/{weekKey}` (Run27 call 11), read once per Space
- * and week. Null while it loads, when it could not be read, and while too
- * few members trained for the server to store any figure: the page then
- * says nothing about the week.
+ * and week. The week is null while it loads, when it could not be read,
+ * and while too few members trained for the server to store any figure:
+ * the page then says nothing about the week. `loading` tells the first of
+ * those from the others, so the page holds the line's place only while
+ * the read is still out.
  */
-export function useSpaceWeek(spaceId: string | undefined): SpaceWeek | null {
+export function useSpaceWeek(spaceId: string | undefined): SpaceWeekRead {
   const weekKey = localWeekKey();
   const key = spaceId ? `${spaceId}:${weekKey}` : null;
   const [read, setRead] = useState<{
@@ -40,5 +50,7 @@ export function useSpaceWeek(spaceId: string | undefined): SpaceWeek | null {
     };
   }, [spaceId, weekKey, key]);
 
-  return read?.key === key ? read.week : null;
+  if (!key) return { loading: false, week: null };
+  if (read?.key !== key) return { loading: true, week: null };
+  return { loading: false, week: read.week };
 }

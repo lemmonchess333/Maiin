@@ -1,0 +1,64 @@
+/** Research only (lifting-evidence fork): what the lifting engine prescribes, as numbers. */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { getExerciseById } from "@/lib/exercises";
+import { weeklyVolumeByJudgementMuscle, JUDGEMENT_MUSCLE_ORDER, primaryJudgementForExercise, judgementLandmark } from "@/features/program/volumeModel";
+import { exerciseRole } from "@/features/program/exerciseRole";
+import { estimateSessionSeconds } from "@/features/program/expressSession";
+import { suggestedRestSeconds } from "@/features/program/restTime";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/liftev-measure.json";
+const BASE = { step: 7, primaryGoal: "general", daysPerWeek: 3, equipment: "full_gym", runFrequency: "none", runMode: "freeform", weeklyRunDays: 0, raceDistance: "10k", raceTargetDate: "", injuries: ["none"], gender: "male", heightCm: 178, weightKg: 80, heightUnit: "cm", weightUnit: "kg", trainingWhy: "", experience: "beginner" };
+const TODAY = "2026-11-30";
+
+it("measures", () => {
+  const rows: unknown[] = [];
+  for (const goal of ["hypertrophy", "strength", "fat_loss", "general", "running"])
+    for (const days of [2, 3, 4, 5, 6])
+      for (const exp of ["beginner", "intermediate", "advanced"])
+        for (const minutes of [30, 45, 60, 75])
+          for (const equipment of ["full_gym", "home_gym", "minimal", "no_equipment"]) {
+            let plan;
+            try {
+              plan = buildOnboardingPlan({ ...BASE, primaryGoal: goal, daysPerWeek: days, experience: exp, sessionMinutes: minutes, equipment } as never, (goal === "fat_loss" ? "cut" : "recomp") as never, TODAY);
+            } catch (e) { rows.push({ goal, days, exp, minutes, equipment, threw: String(e).slice(0, 200) }); continue; }
+            const w = plan.programState.workouts;
+            const vol = Object.fromEntries(weeklyVolumeByJudgementMuscle(w).map((v) => [v.muscle, v.sets]));
+            // direct (primary-only) sets and frequency per judgement muscle
+            const direct: Record<string, number> = {}; const freq: Record<string, number> = {}; const dfreq: Record<string, number> = {};
+            for (const d of w) {
+              const seenDirect = new Set<string>();
+              const dayVol = weeklyVolumeByJudgementMuscle([d]);
+              for (const v of dayVol) freq[v.muscle] = (freq[v.muscle] ?? 0) + 1;
+              for (const ex of d.exercises) {
+                const p = primaryJudgementForExercise(ex);
+                if (!p) continue;
+                direct[p] = (direct[p] ?? 0) + ex.sets;
+                seenDirect.add(p);
+              }
+              for (const m of seenDirect) dfreq[m] = (dfreq[m] ?? 0) + 1;
+            }
+            const exs = w.flatMap((d) => d.exercises);
+            const repBuckets: Record<string, number> = {};
+            let compoundSets = 0, isoSets = 0, mainSets = 0, totalSets = 0;
+            const rest: Record<string, number[]> = { main: [], compound: [], isolation: [] };
+            for (const ex of exs) {
+              const role = exerciseRole(ex);
+              const lo = ex.reps, hi = ex.repRangeMax ?? ex.reps;
+              const key = `${role}:${lo}${hi !== lo ? "-" + hi : ""}`;
+              repBuckets[key] = (repBuckets[key] ?? 0) + ex.sets;
+              totalSets += ex.sets;
+              if (role === "isolation") isoSets += ex.sets; else compoundSets += ex.sets;
+              if (role === "main") mainSets += ex.sets;
+              rest[role].push(suggestedRestSeconds(ex, minutes));
+            }
+            const sessMin = w.map((d) => Math.round(estimateSessionSeconds(d.exercises, { sessionMinutes: minutes }) / 6) / 10);
+            const lm = Object.fromEntries(JUDGEMENT_MUSCLE_ORDER.map((m) => [m, judgementLandmark(goal, m as never, exp)]));
+            rows.push({ goal, days, exp, minutes, equipment, split: plan.programState.splitType, dayNames: w.map((d) => d.dayName), vol, direct, freq, dfreq, repBuckets, totalSets, compoundSets, isoSets, mainSets, rest: Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, [...new Set(v)].sort((a, b) => a - b)])), sessMin, setsPerDay: w.map((d) => d.exercises.reduce((n, e) => n + e.sets, 0)), exPerDay: w.map((d) => d.exercises.length), lm,
+              order: w.map((d) => d.exercises.map((e) => `${exerciseRole(e)[0]}:${e.exerciseId}:${e.sets}x${e.reps}${e.repRangeMax && e.repRangeMax !== e.reps ? "-" + e.repRangeMax : ""}@${e.weight ?? 0}`)) });
+          }
+  writeFileSync(OUT, JSON.stringify(rows));
+  console.log("rows", rows.length);
+  void getExerciseById;
+}, 1_800_000);

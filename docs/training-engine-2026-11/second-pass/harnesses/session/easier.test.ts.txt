@@ -1,0 +1,32 @@
+/** Scratch (research only): Easier today's weights on the kit and the bar. */
+import { it } from "vitest";
+import { build } from "./checks";
+import { buildEasierSession } from "@/features/program/easierToday";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { barWeight } from "@/features/program/warmupRamp";
+import { getExerciseById, EXERCISES, isBodyweightExerciseId } from "@/lib/exercises";
+it("easier today on the kit", () => {
+  let n = 0, off = 0, under = 0; const ex: string[] = [];
+  for (const weightDisplayUnit of ["kg", "lbs"] as const)
+    for (const equipment of ["full_gym", "home_gym", "minimal"])
+      for (const experience of ["beginner", "intermediate", "advanced"])
+        for (const primaryGoal of ["strength", "hypertrophy", "general"])
+          for (const daysPerWeek of [2, 3, 4, 5])
+            for (const gender of ["male", "female"]) {
+              const p = build({ weightDisplayUnit, equipment, experience, primaryGoal, daysPerWeek, gender, pullUpBar: true, weightKg: gender === "male" ? 85 : 60 } as never);
+              const unit = (p.programState.settings?.loadUnit ?? "kg") as "kg" | "lbs";
+              const small = p.programState.settings?.smallPlates ?? false;
+              for (const day of p.programState.workouts) {
+                const e = buildEasierSession(day, {}, { smallPlates: small, loadUnit: unit });
+                e.exercises.forEach((x, i) => {
+                  if (!(x.weight > 0)) return; n++;
+                  const g = loadGridFor(x.exerciseId, small, unit);
+                  if (Math.abs(g.nearest(x.weight) - x.weight) > 1e-6) { off++; if (ex.length < 5) ex.push(`${x.exerciseId} ${day.exercises[i].weight} -> ${x.weight}`); }
+                  if (getExerciseById(x.exerciseId)?.equipment === "Barbell" && x.weight < Math.min(day.exercises[i].weight, barWeight(unit)) - 1e-6) under++;
+                });
+              }
+            }
+  console.log(`easier: ${n} loaded lifts, ${off} off the kit, ${under} under the bar`, ex);
+  const loaded = EXERCISES.filter((e) => ["Barbell", "Dumbbells", "Machine", "Cable Machine", "Kettlebell"].includes(e.equipment as string) && !isBodyweightExerciseId(e.id));
+  console.log("loaded catalogue lifts", loaded.length);
+});

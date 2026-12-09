@@ -8,16 +8,15 @@
  *
  * A page whose HTML was written for this address is taken over as it is
  * (`hydrateRoot`): each page, Home for an address of the app's own, and
- * the 404 (Hosting's 404.html). A shared post, which arrives as Home's
- * HTML with the post's data, is drawn afresh, once its page's script is
+ * the 404 (Hosting's 404.html). A shared post or card, which arrives as
+ * Home's HTML with its data, is drawn afresh, once its page's script is
  * in, so the routes' blank fallback never shows.
  */
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-// The app's two faces and its styles, as src/main.tsx loads them.
-import "@fontsource-variable/plus-jakarta-sans/index.css";
-import "@fontsource-variable/archivo/wght.css";
+// The app's UI face and its styles, as src/main.tsx loads them.
+import "@/styles/barlow.css";
 import "@/index.css";
 import "@/website/website.css";
 import WebsiteRoutes from "@/website/WebsiteRoutes";
@@ -49,7 +48,11 @@ async function start() {
   }
   const route = websiteRoute(pathname);
   const key =
-    route.kind === "post" ? "post" : route.kind === "page" ? route.key : null;
+    route.kind === "post" || route.kind === "card"
+      ? route.kind
+      : route.kind === "page"
+        ? route.key
+        : null;
   if (key && key !== "home") {
     await WEBSITE_PAGE_MODULES[key]().catch(() => undefined);
   }

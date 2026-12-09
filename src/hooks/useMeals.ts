@@ -20,8 +20,6 @@ import {
   runTransaction,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
-import { deleteFoodPhoto } from "@/lib/foodPhotoStore";
-import { invalidateFoodPhotoCache } from "@/hooks/useFoodPhotoUrls";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -37,8 +35,11 @@ import {
   clampFoodName,
   undoMealEntries,
   restoreMealEntries,
-  hardDeleteMealEntry,
+  hardDeleteMealWithPhoto,
 } from "@/lib/mealEntry";
+import { ATHLETE_MICRO_KEYS, type AthleteMicroKey } from "@/lib/microTargets";
+
+export type MealMicros = Partial<Record<AthleteMicroKey, number>>;
 
 export interface MealItem {
   name: string;
@@ -50,6 +51,9 @@ export interface MealItem {
   fiber?: number;
   sugar?: number;
   sodium?: number;
+  /** Optional athlete micronutrients & electrolytes (mg/mcg/g) from barcode
+   *  labels, custom foods, or enriched entries. */
+  micros?: MealMicros;
   /** F1d per-item locks: the fields of this item a person has set by
    *  hand, which a later automatic refinement must leave alone. */
   userEditedFields?: string[];
@@ -67,6 +71,7 @@ export interface Meal {
   totalFiber?: number;
   totalSugar?: number;
   totalSodium?: number;
+  totalMicros?: MealMicros;
   /** User-selected meal slot. When set, getMealCategory in Food.tsx uses this
    *  instead of the time-of-day heuristic. Persisted from the "+ Snacks" /
    *  "+ Breakfast" / ... targeting flow so a snack logged at 9am goes to
@@ -84,9 +89,10 @@ export interface Meal {
   createdAt: unknown;
   /** F5c — soft-delete sentinel. Set to a Firestore Timestamp when
    *  the user deletes the meal; null (or missing) for active meals.
-   *  Nothing clears it automatically — see the note on `deleteMeal`;
-   *  the only hard delete is the user's own "Delete permanently" in
-   *  Settings → Recently Deleted. Active-meals views filter by
+   *  A soft-deleted meal is hard-deleted by the user's own "Delete
+   *  permanently" in Settings → Recently Deleted, or by the server's
+   *  `purgeSoftDeletedMeals` 30 days after this stamp; see the note on
+   *  `deleteMeal`. Active-meals views filter by
    *  `!deletedAt` client-side (server-side `WHERE deletedAt == null`
    *  would miss docs that predate the field; lazy migration via
    *  `parseMealDoc` reads missing → null). */
@@ -147,11 +153,27 @@ function safeNum(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function parseMicroBag(raw: unknown): MealMicros | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const record = raw as Record<string, unknown>;
+  const out: MealMicros = {};
+  let any = false;
+  for (const key of ATHLETE_MICRO_KEYS) {
+    const n = Number(record[key]);
+    if (Number.isFinite(n) && n > 0) {
+      out[key] = n;
+      any = true;
+    }
+  }
+  return any ? out : undefined;
+}
+
 /* Exported so the range-scoped and archive queries parse meal docs with
    THIS function rather than a second copy of it — the shape of a meal doc
    is one decision, and a parser that drifts is the mirror-parity failure
    this repo pays for most often. */
 export function parseMealDoc(id: string, raw: Record<string, unknown>): Meal {
+  const totalMicros = parseMicroBag(raw.totalMicros);
   return {
     id,
     date: typeof raw.date === "string" ? raw.date : "",
@@ -164,6 +186,7 @@ export function parseMealDoc(id: string, raw: Record<string, unknown>): Meal {
     totalFiber: raw.totalFiber != null ? safeNum(raw.totalFiber) : undefined,
     totalSugar: raw.totalSugar != null ? safeNum(raw.totalSugar) : undefined,
     totalSodium: raw.totalSodium != null ? safeNum(raw.totalSodium) : undefined,
+    ...(totalMicros ? { totalMicros } : {}),
     // Preserve the user-selected meal slot — without this the field was
     // being written to Firestore but stripped on read, so `+ Snacks`
     // flow always fell through to the breakfast/lunch/dinner time
@@ -377,23 +400,19 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   // F5c — soft-delete: queues `deletedAt: Timestamp.now()` instead
   // of removing the doc. Restoration clears `deletedAt`.
   //
-  // NOTE this comment used to claim "the 24h auto-purge cron CF
-  // hard-deletes after the window expires". There is NO such function
-  // — the scheduled functions in `functions/index.js` were checked
-  // (weeklyPerformanceRollup, dailyPerformanceRefresh,
-  // rolloverChallenges, hourlyStreakNudge, dailyRaceReconciliationSweep,
-  // weeklyFellBehindCheck; resumeAccountDeletions only continues an
-  // account deletion) and none purges `meals`. A soft-deleted meal doc
-  // lives forever unless the user taps "Delete permanently" in Settings
-  // → Recently Deleted (`hardDeleteMeal`), or the account is deleted.
-  // The archive keeps all soft-deleted meals accessible so people can
-  // restore them or explicitly remove them permanently.
+  // A soft-deleted meal is hard-deleted 30 days after its `deletedAt` by
+  // the server's hourly `purgeSoftDeletedMeals` (functions/lib/mealPurge.js,
+  // F5c's STATUS; before then nothing purged, and this comment
+  // once claimed a 24-hour job that never existed), sooner if the user taps
+  // "Delete permanently" in Settings → Recently Deleted (`hardDeleteMeal`),
+  // or with the account. Until then the archive lists it, with the days it
+  // has left, and it can be restored.
   //
   // Existing call sites (Food.tsx) keep their 3-second in-session
   // undo timer in front of this call, so the soft-delete only fires
   // after the user has had a chance to undo. That's the in-session
   // toast surface; the Recently-Deleted Settings archive covers
-  // longer-term recovery until an explicit permanent delete.
+  // recovery for the 30 days after it.
   const deleteMeal = useCallback(
     async (mealId: string) => {
       if (!uid) return;
@@ -481,9 +500,12 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     [uid]
   );
 
-  /** Hard-delete — bypasses the soft-delete window. Reserved for the
-   *  Settings recently-deleted page's "Delete permanently" action;
-   *  callers OUTSIDE that surface should call `deleteMeal` instead.
+  /** Hard-delete — ends the 30-day soft-delete window now. Reserved for
+   *  the Settings recently-deleted page's "Delete permanently" action;
+   *  callers OUTSIDE that surface should call `deleteMeal` instead. The
+   *  server's purge (functions/lib/mealPurge.js) deletes the same document
+   *  when the 30 days are up; it cannot reach the phone, so the photo
+   *  below is left to the photo store's 90-day sweep in that case.
    *
    *  Food9: also drops the meal's device-local photo. This is the
    *  delete-on-delete the Storage implementation never had — a photo
@@ -495,9 +517,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   const hardDeleteMeal = useCallback(
     async (mealId: string) => {
       if (!uid) throw new Error("Sign in again before deleting this meal.");
-      await hardDeleteMealEntry(uid, mealId);
-      await deleteFoodPhoto(uid, mealId);
-      invalidateFoodPhotoCache(uid, mealId);
+      await hardDeleteMealWithPhoto(uid, mealId);
     },
     [uid]
   );

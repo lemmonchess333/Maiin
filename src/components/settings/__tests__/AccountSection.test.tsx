@@ -44,9 +44,12 @@ vi.mock("@/lib/reauth", () => ({
 
 vi.mock("@/lib/export", () => ({
   exportWorkoutsCSV: vi.fn(),
+  exportRunsCSV: vi.fn(),
   exportMealsCSV: vi.fn(),
   exportBodyweightCSV: vi.fn(),
+  exportAllDataJSON: vi.fn(),
   csvFile: vi.fn(),
+  jsonFile: vi.fn(),
 }));
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
@@ -302,7 +305,8 @@ describe("AccountSection — P0b Apple subscription warning", () => {
     // Apple's canonical universal deep-link (works iOS + web).
     expect(openSpy).toHaveBeenCalledWith(
       "https://apps.apple.com/account/subscriptions",
-      "_blank"
+      "_blank",
+      "noopener,noreferrer"
     );
 
     openSpy.mockRestore();

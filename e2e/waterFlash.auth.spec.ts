@@ -1,5 +1,4 @@
-import { verifySignupEmail } from "./helpers/verifySignupEmail";
-import { openSignUpForm } from "./helpers/auth";
+import { newAccountAtSetup } from "./helpers/auth";
 /**
  * The water total must never travel backwards while you are adding.
  *
@@ -25,6 +24,7 @@ import { openSignUpForm } from "./helpers/auth";
  */
 import { test, expect, type Page } from "@playwright/test";
 import { emulatorActive } from "../e2e/helpers/emulator";
+import { restHealthConsent } from "./helpers/healthConsent";
 
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
 const FS_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
@@ -70,6 +70,10 @@ async function uidByEmail(email: string): Promise<string> {
  * guard a monotonic check over zero samples passes, and this spec would
  * have gone quietly blind instead of red.
  *
+ * The figure is followed by the day's target ("1.5 L of 2 L", "2.5 L ·
+ * 2 L reached"), so the pattern reads the leading figure and lets the
+ * target's words follow it.
+ *
  * And the figure now carries its own unit, so a burst that crosses a
  * litre renders 750 ml then 1 L. Comparing bare figures would read
  * 750 -> 1 as travelling backwards and fail on correct behaviour, so the
@@ -84,7 +88,7 @@ async function startSampling(page: Page) {
       // "750ml" / "1L" / "4.5L" — value plus its unit span, no space
       // between them in textContent. The weight tile ("100.0kg") and the
       // macro figures ("0g") cannot match this shape.
-      const RE = /^(\d+(?:\.\d+)?)\s*(ml|L)$/;
+      const RE = /^(\d+(?:\.\d+)?)\s*(ml|L)(?:\s+(?:of|·)\s.*)?$/;
       const el = Array.from(document.querySelectorAll("p")).find((p) =>
         RE.test((p.textContent ?? "").trim())
       );
@@ -117,19 +121,13 @@ test.describe("water total never travels backwards mid-tap", () => {
     const email = `waterflash-${Date.now()}-${Math.floor(Math.random() * 1e6)}@tropos.test`;
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await openSignUpForm(page);
-    await page.fill("#login-email", email);
-    await page.fill("#login-password", "test-password-123");
+    await newAccountAtSetup(page, email, "test-password-123");
     await page
-      .getByRole("button", { name: /create account/i })
-      .click({ timeout: 8000 });
-    await verifySignupEmail(page, email);
-    await page
-      .getByRole("button", { name: /build muscle/i })
+      .getByRole("radio", { name: /strength first/i })
       .waitFor({ state: "visible", timeout: 30_000 });
 
     const res = await fetch(
-      `${DOCS}/users/${await uidByEmail(email)}?updateMask.fieldPaths=onboardingComplete`,
+      `${DOCS}/users/${await uidByEmail(email)}?updateMask.fieldPaths=onboardingComplete&updateMask.fieldPaths=healthDataConsent`,
       {
         method: "PATCH",
         headers: {
@@ -137,7 +135,11 @@ test.describe("water total never travels backwards mid-tap", () => {
           Authorization: "Bearer owner",
         },
         body: JSON.stringify({
-          fields: { onboardingComplete: { booleanValue: true } },
+          fields: {
+            onboardingComplete: { booleanValue: true },
+            // Agreed to the storing of health details (Priv1 call 1).
+            healthDataConsent: restHealthConsent(),
+          },
         }),
       }
     );

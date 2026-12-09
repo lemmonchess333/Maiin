@@ -53,19 +53,19 @@ export default function Food() {
         title="Log it the way you’d say it"
         checkClass="text-nutrition-strong"
         points={[
-          "Search the food database",
+          "Search the food library",
           "Scan a barcode",
           "Your usual breakfast in one tap",
         ]}
         picture={
           <ul
-            className="grid grid-cols-3 gap-3 max-w-[20rem] mx-auto"
+            className="grid grid-cols-3 gap-4 max-w-[20rem] mx-auto"
             aria-hidden="true"
           >
             {FOODS.map((food) => (
               <li
                 key={food}
-                className="grid place-items-center aspect-square rounded-2xl bg-card card-shadow"
+                className="grid place-items-center aspect-square"
               >
                 <img
                   src={`/food-art/${food}.webp`}
@@ -92,9 +92,9 @@ export default function Food() {
           "Typed meals read by AI, which handles more than the built-in food list",
         ]}
         picture={
-          <div className="rounded-[24px] bg-card card-shadow p-6 space-y-4">
+          <div className="border-l-2 border-nutrition/60 pl-5 py-1 space-y-3 max-w-[26rem]">
             <Camera
-              className="size-7 text-nutrition-strong"
+              className="size-6 text-nutrition-strong"
               aria-hidden="true"
             />
             <p className="text-base font-semibold">Where the photo goes</p>
