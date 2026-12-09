@@ -1,0 +1,95 @@
+/**
+ * Calendar audit: a plan save while the rollover has not run yet (the
+ * coordinator's lead on `raceFinalWeekNow`).
+ *
+ * Real path tried: a lift session left open on Sunday night with a working
+ * set done (`planWeeksLiftOnPhone`) holds the rollover for six hours, so on
+ * Monday 01:00 the plan in Settings is still last week's. The person saves
+ * the Run plan or the Lift plan with nothing changed, then the rollover runs.
+ */
+import { writeFileSync } from "node:fs";
+import { it, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
+import { liftPlanInput, savedLiftPlan } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { HYBRID_3_4_TRIM, HYBRID_2_3_TRIM, SUB_330, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
+import { day, openOn, rebuild, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+import { runSave } from "./runSave";
+import { checkMorning, describe, line } from "./inv";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit-2/";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+
+function follow(p: Person, from: string, to: string, race: string, setupDate: string, tag: string) {
+  let prev = null as ReturnType<typeof describe> | null;
+  const bad: string[] = [];
+  for (let d = from; d <= to; d = day(d, 7)) {
+    openOn(p, d);
+    const m = describe(p.state, p.profile, d);
+    const errs = checkMorning(p.state, p.profile, d, prev, { setupDate, raceDate: race });
+    P(`    ${tag} ${line(m)}${errs.length ? "  <<< " + errs.join("; ") : ""}`);
+    bad.push(...errs);
+    prev = m;
+  }
+  return bad;
+}
+
+it("a save before the rollover", () => {
+  let totals = { runSave: 0, liftSave: 0, control: 0, cases: 0 };
+  for (const persona of [HYBRID_3_4_TRIM, HYBRID_2_3_TRIM, SUB_330, HALF_ON_3_DAYS]) {
+    const weeks = 22;
+    const snaps = capture(persona, weeks, persona.start ?? "2026-03-09");
+    const race = snaps[0].profile.raceGoal!.targetDate;
+    const setupDate = snaps[0].date;
+    const sundays = snaps.filter((s) => new Date(s.date + "T12:00").getDay() === 0 && s.date < day(race, -1));
+    for (const sun of sundays) {
+      for (const staleWeeks of [1, 3]) {
+        const monday = day(sun.date, 1 + 7 * (staleWeeks - 1));
+        if (monday > race) continue;
+        totals.cases++;
+        const recent = datedRuns((sun.runs as never[]).slice(0, 20) as never);
+        P(`\n${persona.name}: plan as of ${sun.date}, saved ${monday} (${staleWeeks} week(s) stale), race ${race}`);
+        P(`    before ${line(describe(sun.state, sun.profile, sun.date))}`);
+        // Control: no save, the rollover runs.
+        const c = personFrom(sun, "control");
+        totals.control += follow(c, monday, day(race, 1), race, setupDate, "control ").length ? 1 : 0;
+        // Run plan saved, nothing changed.
+        const r = personFrom(sun, "runSave");
+        r.today = monday;
+        vi.setSystemTime(new Date(`${monday}T01:00:00`));
+        runSave(r, { runMode: "race_prep", recentRuns: recent }, "run save");
+        P(`    after run save ${line(describe(r.state, r.profile, monday))} ${r.issues.join("; ")}`);
+        totals.runSave += follow(r, monday, day(race, 1), race, setupDate, "runSave ").length ? 1 : 0;
+        // Lift plan saved, nothing changed.
+        const l = personFrom(sun, "liftSave");
+        l.today = monday;
+        vi.setSystemTime(new Date(`${monday}T01:00:00`));
+        const saved = savedLiftPlan(l.profile);
+        rebuild(
+          l,
+          liftPlanInput({
+            profile: l.profile,
+            programState: l.state,
+            saved,
+            draft: { ...saved },
+            recentLayoff: "none",
+            recentRuns: recent,
+            lastSets: lastSetsByExercise(sun.workouts as never),
+          }),
+          "lift save"
+        );
+        P(`    after lift save ${line(describe(l.state, l.profile, monday))} ${l.issues.join("; ")}`);
+        totals.liftSave += follow(l, monday, day(race, 1), race, setupDate, "liftSave").length ? 1 : 0;
+      }
+    }
+  }
+  P(`\nTOTALS ${JSON.stringify(totals)}`);
+  writeFileSync(`${OUT}staleSave.out`, out.join("\n"));
+  console.log(`TOTALS ${JSON.stringify(totals)}`);
+}, 1_800_000);

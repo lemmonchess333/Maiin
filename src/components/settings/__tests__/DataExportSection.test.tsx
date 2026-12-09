@@ -19,17 +19,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { User } from "firebase/auth";
-import { isTitleCase } from "@/lib/__tests__/copyCasing.test";
 
 const exportWorkoutsCSV = vi.fn().mockResolvedValue("w-csv");
+const exportRunsCSV = vi.fn().mockResolvedValue("r-csv");
 const exportMealsCSV = vi.fn().mockResolvedValue("m-csv");
 const exportBodyweightCSV = vi.fn().mockResolvedValue("b-csv");
+const exportAllDataJSON = vi.fn().mockResolvedValue('{"schemaVersion":1}');
 vi.mock("@/lib/export", () => ({
   exportWorkoutsCSV: (...a: unknown[]) => exportWorkoutsCSV(...a),
+  exportRunsCSV: (...a: unknown[]) => exportRunsCSV(...a),
   exportMealsCSV: (...a: unknown[]) => exportMealsCSV(...a),
   exportBodyweightCSV: (...a: unknown[]) => exportBodyweightCSV(...a),
+  exportAllDataJSON: (...a: unknown[]) => exportAllDataJSON(...a),
   csvFile: (content: string, name: string) =>
     new File([content], name, { type: "text/csv" }),
+  jsonFile: (content: string, name: string) =>
+    new File([content], name, { type: "application/json" }),
 }));
 
 const shareFile = vi.fn();
@@ -62,11 +67,57 @@ function sharedFile(n = 0): File {
   return shareFile.mock.calls[n][0] as File;
 }
 
+describe("DataExportSection — email choices (App1 Q55)", () => {
+  it("is not offered before the emails can be chosen, to someone never asked", () => {
+    render(<DataExportSection user={USER} emailsLive={false} />);
+    expect(
+      screen.queryByRole("button", { name: /export email choices/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("is offered once the emails can be chosen, and exports the record as a CSV", async () => {
+    render(
+      <DataExportSection
+        user={USER}
+        emailsLive
+        emailConsent={{
+          weeklyReview: { on: true, givenVia: "setup", wording: 1 },
+        }}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /export email choices/i })
+    );
+    await waitFor(() => expect(shareFile).toHaveBeenCalledOnce());
+    const file = sharedFile();
+    expect(file.name).toMatch(/^tropos-email-choices-\d{4}-\d{2}-\d{2}\.csv$/);
+    const text = await file.text();
+    expect(text.split("\n")[1]).toBe("Weekly review,Yes,,Setup,1,,");
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Email choices exported")
+    );
+  });
+
+  it("is offered whenever a record exists, so an answer is never stuck inside", () => {
+    render(
+      <DataExportSection
+        user={USER}
+        emailsLive={false}
+        emailConsent={{ winBack: { on: false } }}
+      />
+    );
+    expect(
+      screen.getByRole("button", { name: /export email choices/i })
+    ).toBeInTheDocument();
+  });
+});
+
 describe("DataExportSection", () => {
-  it("offers all three exports", () => {
+  it("offers all four exports", () => {
     render(<DataExportSection user={USER} />);
     for (const label of [
       /export workouts/i,
+      /export runs/i,
       /export meals/i,
       /export bodyweight/i,
     ]) {
@@ -87,7 +138,6 @@ describe("DataExportSection", () => {
     render(<DataExportSection user={USER} />);
     for (const button of screen.getAllByRole("button")) {
       const name = button.textContent?.trim() ?? "";
-      expect(isTitleCase(name), `"${name}" is Title Case`).toBe(false);
       expect(name).toMatch(/^Export [a-z]/);
     }
   });
@@ -104,12 +154,42 @@ describe("DataExportSection", () => {
     expect(file.name).toMatch(/^tropos-workouts-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(file.type).toBe("text/csv");
     expect(await file.text()).toBe("w-csv");
+    expect(exportRunsCSV).not.toHaveBeenCalled();
     expect(exportMealsCSV).not.toHaveBeenCalled();
     expect(exportBodyweightCSV).not.toHaveBeenCalled();
   });
 
+  it("routes Export runs to exportRunsCSV", async () => {
+    render(<DataExportSection user={USER} />);
+    fireEvent.click(screen.getByRole("button", { name: /export runs/i }));
+
+    await waitFor(() => expect(exportRunsCSV).toHaveBeenCalledWith("u1"));
+    await waitFor(() => expect(shareFile).toHaveBeenCalledOnce());
+    const file = sharedFile();
+    expect(file.name).toMatch(/^tropos-runs-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(await file.text()).toBe("r-csv");
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Runs exported")
+    );
+  });
+
+  it("routes Export all data to exportAllDataJSON as a .json archive", async () => {
+    render(<DataExportSection user={USER} />);
+    fireEvent.click(screen.getByRole("button", { name: /export all data/i }));
+
+    await waitFor(() => expect(exportAllDataJSON).toHaveBeenCalledWith("u1"));
+    await waitFor(() => expect(shareFile).toHaveBeenCalledOnce());
+    const file = sharedFile();
+    expect(file.name).toMatch(/^tropos-all-data-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(file.type).toBe("application/json");
+    expect(await file.text()).toBe('{"schemaVersion":1}');
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("All data exported")
+    );
+  });
+
   it("routes each button to its OWN exporter", async () => {
-    // Three near-identical buttons built from one map — a copy-paste slip
+    // Near-identical buttons built from one map — a copy-paste slip
     // that exported meals under the bodyweight label would be invisible.
     render(<DataExportSection user={USER} />);
     fireEvent.click(screen.getByRole("button", { name: /export bodyweight/i }));

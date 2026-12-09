@@ -1,5 +1,6 @@
 import { exerciseRole } from "./exerciseRole";
 import type { ProgramExercise } from "./programTypes";
+import type { LiftUnit } from "@/lib/liftLoad";
 
 /** A plan built for sessions this short rests less (Lift4 (5)). */
 const SHORT_SESSION_MINUTES = 30;
@@ -38,6 +39,9 @@ export interface RestContext {
   fixedRest?: number;
   /** The session length the plan is built for. */
   sessionMinutes?: number;
+  /** The plan's kit (`settings.loadUnit`, Lift18), which a session's
+   *  warm-ups, and so its minutes, are counted on (`warmupSetCounts`). */
+  loadUnit?: LiftUnit;
 }
 
 /**

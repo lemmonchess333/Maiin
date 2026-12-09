@@ -35,6 +35,7 @@ const healthWorkoutLedger = require("./lib/healthWorkoutLedger");
 const weeklyRecap = require("./lib/weeklyRecap");
 const reminderChoices = require("./lib/reminderChoices");
 const activationBilling = require("./lib/activationBilling");
+const emailConsent = require("./lib/emailConsent");
 const { activationSport } = require("./lib/firstWeekActivation");
 // App1 Q17: the first session and week-4 return, kept once per account.
 const launchMilestones = require("./lib/launchMilestones");
@@ -42,6 +43,7 @@ const launchMilestones = require("./lib/launchMilestones");
 const programCommands = require("./lib/programCommands");
 const { reconcileWorkoutMetrics } = require("./lib/workoutCorrections");
 const runRename = require("./lib/runRename");
+const runCorrections = require("./lib/runCorrections");
 const followRemoval = require("./lib/followRemoval");
 const followBackfill = require("./lib/followBackfill");
 const discoveryHidden = require("./lib/discoveryHidden");
@@ -84,6 +86,7 @@ const checkoutTrial = require("./lib/checkoutTrial");
 const subscriptionReconciliation = require("./lib/subscriptionReconciliation");
 const {
   shouldIgnoreSubscriptionDeleted,
+  shouldIgnoreSubscriptionUpdated,
 } = require("./lib/stripeSubscriptionDeleted");
 const aiScanQuota = require("./lib/aiScanQuota");
 const socialCounters = require("./lib/socialCounters");
@@ -119,10 +122,8 @@ const {
 const pushTokenOwnership = require("./lib/pushTokenOwnership");
 const challengeAnnouncements = require("./lib/challengeAnnouncements");
 const { pushableBadgeIds } = require("./lib/badgeNudge");
-// App1 Q60 and Q62: one budget for every push not from a person, and a
-// reminder nobody answers goes quiet.
+// App1 Q60: one budget for every push not from a person.
 const pushBudget = require("./lib/pushBudget");
-const reminderAttention = require("./lib/reminderAttention");
 // App1 Q18: pushes from people, and props once a day.
 const socialPush = require("./lib/socialPush");
 const { wantsNotification } = require("./lib/notificationPreferences");
@@ -191,11 +192,16 @@ const communityGoal = require("./lib/communityGoal");
 const pulse = require("./lib/pulse");
 // Run26 call 3: segments, their efforts and the boards of who you follow.
 const segments = require("./lib/segments");
+// Run30 call 3: each barbell lift's board of the people you follow.
+const liftBoards = require("./lib/liftBoards");
 const spacePostPhoto = require("./lib/spacePostPhoto");
 // A run post's map images, deleted with the post (Soc15 call 5).
 const routeMapFiles = require("./lib/routeMapFiles");
 // A shared session's photos, deleted with the post (Soc15 call 2).
 const postPhotos = require("./lib/postPhotos");
+// A shared card's stored copy, deleted with the post or session it shows
+// (Soc17 call 1).
+const sharedCards = require("./lib/sharedCards");
 // Account deletion logic. Extracted so the call-ordering invariant
 // (Firestore + Storage before Auth-user delete; pre-W1f had the
 // inverse, leaving orphans) is unit-testable with stub handles —
@@ -247,6 +253,7 @@ const {
   foodModelUrl,
   foodGenerationConfig,
   foodResponseText,
+  sanitizeFoodAnalysisResponse,
 } = require("./lib/foodModel");
 
 // Module-load self-check: in deployed (non-emulator) functions,
@@ -749,6 +756,7 @@ const {
   sanitizeProgramState,
   programStateTooLarge,
 } = require("./lib/programStateSanitizer");
+const healthConsent = require("./lib/healthConsent");
 
 /* A display name that trips the word filter is refused, as
    failed-precondition so the client can show the sentence
@@ -767,6 +775,8 @@ function assertDisplayNameAllowed(displayName) {
    older ones included, now takes this journey in the app. */
 const ONE_ACTIVATION_JOURNEY_VERSION = 2;
 
+// Share usage analytics carried from setup (lib/setupAnalyticsChoice.js).
+const setupAnalyticsChoice = require("./lib/setupAnalyticsChoice");
 exports.completeOnboarding = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
@@ -804,7 +814,29 @@ exports.completeOnboarding = functions
         weekSchedule: rawWeekSchedule,
         activationJourneyVersion,
         onboardingPlatform,
+        healthDataConsent: setupHealthConsent,
       } = data;
+      // App1 Q55: setup's email opt-in, outside profileData so the profile
+      // sanitiser never carries consent. Ticked, it is a yes to both emails
+      // the toggle names, recorded below with the server's time; unticked,
+      // nothing is recorded (absent already means no).
+      const emailOptIn = emailConsent.readSetupEmailOptIn(data);
+      if (emailOptIn.error) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          emailOptIn.error
+        );
+      }
+      // Share usage analytics turned off in setup, before the account
+      // (the agreement's Turn off), outside profileData as the email
+      // opt-in is (lib/setupAnalyticsChoice.js).
+      const setupAnalytics = setupAnalyticsChoice.readSetupUsageAnalytics(data);
+      if (setupAnalytics.error) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          setupAnalytics.error
+        );
+      }
       // Every account takes the one first-week journey (App1, whole-app
       // grill Q27), so the journey is stamped below whatever a client
       // sends. A client from before App1 sends 2 or nothing; anything else
@@ -843,6 +875,15 @@ exports.completeOnboarding = functions
           "programState is required."
         );
       }
+      // Priv1 call 1: setup asks for the agreement to store health details
+      // before its first body question, and the plan is not saved without
+      // it. The app cannot send a plan without it; a build from before the
+      // question is told to update (lib/healthConsent.js). Checked once the
+      // request's shape is, and before anything is read or written.
+      healthConsent.assertSetupHealthConsent(
+        setupHealthConsent,
+        functions.https.HttpsError
+      );
 
       // Allow-list + per-field sanitise. Unknown fields, off-allowlist
       // photoURL schemes, out-of-range numbers etc. are dropped to
@@ -880,13 +921,18 @@ exports.completeOnboarding = functions
       // The age comes as a year of birth (App1, grill Q57), from which it is
       // worked out when it is read, or as `age` from a client still running
       // an older bundle. A year sent is the one asked for, so a year the
-      // sanitiser refused (under 16) fails here as itself. Nothing derived
+      // sanitiser refused (under 18) fails here as itself. Nothing derived
       // from it is stored: the year is the one copy of the fact (Q21).
+      //
+      // `sex` is not required: setup sends it only for an answer of female
+      // or male, and "Prefer not to say" sends none (owner, 22 November
+      // 2026). The app's maths take the midpoint of the two figures for
+      // an account without one (`src/lib/sex.ts`). An older build still
+      // sends `sex: "male"` for that answer, which is kept as sent.
       const requiredFields = [
         "weightKg",
         "heightCm",
         rawProfileData.birthYear != null ? "birthYear" : "age",
-        "sex",
         "activityLevel",
       ];
       for (const field of requiredFields) {
@@ -939,8 +985,8 @@ exports.completeOnboarding = functions
       // any sanitiser-passing values from the input — they're
       // server-managed regardless of what the client sent. The tier is
       // "free" for an account that has none yet; one billing has already
-      // set is left alone below, as configurePlan leaves it, so setup run
-      // again cannot downgrade a Pro account until the next store sync.
+      // set is left alone below, as configurePlan leaves it, so setup
+      // cannot downgrade a Pro account until the next store sync.
       profileData.uid = uid;
       profileData.subscriptionTier = "free";
       profileData.onboardingComplete = true;
@@ -1002,29 +1048,64 @@ exports.completeOnboarding = functions
         const existing = await transaction.get(userRef);
         const publicSnap = await transaction.get(publicRef);
         const existingData = existing.exists ? existing.data() : {};
-        const nextProfileData = { ...profileData };
-
-        // The timestamp and journey describe the first successful setup
-        // commit. A retry, even from a newer client, must not move the
-        // activation window or restamp an account set up earlier. The
-        // journey stays stamped, always 2, for the activation report and
-        // for app builds from before App1, which read it.
-        const alreadyCompleted = existingData.onboardingComplete === true;
-        if (!alreadyCompleted) {
-          nextProfileData.onboardingCompletedAt =
-            admin.firestore.FieldValue.serverTimestamp();
-          nextProfileData.onboardingSport = activationSport(
-            nextProfileData.athleteType
+        // Setup builds a plan only for an account whose setup is not
+        // finished (A6). The app reads the account before it sends, and
+        // keeps a plan it finds; this holds the rule for a profile copy from
+        // before the plan (made on another phone, or kept in a cache) and
+        // for two phones finishing at once. Read in the transaction, so only
+        // one of two can build. A programme stored beside a profile that
+        // does not say setup finished is rebuilt here, with the flag, so
+        // that account reaches Home instead of being sent back to setup.
+        if (existingData.onboardingComplete === true) {
+          throw new functions.https.HttpsError(
+            "already-exists",
+            "This account already has a plan."
           );
-          // App1 Q17: an account set up from here on has its launch
-          // numbers kept (lib/launchMilestones). Empty until its first
-          // counted session; an older account never gets one, so its next
-          // session is not taken for its first.
-          nextProfileData.launchMilestones = {};
-          nextProfileData.activationJourneyVersion =
-            ONE_ACTIVATION_JOURNEY_VERSION;
-          if (onboardingPlatform) {
-            nextProfileData.onboardingPlatform = onboardingPlatform;
+        }
+        const nextProfileData = { ...profileData };
+        // The agreement given in this setup, dated by the server.
+        nextProfileData.healthDataConsent = healthConsent.healthConsentRecord(
+          admin.firestore.FieldValue.serverTimestamp()
+        );
+
+        // The account's first and only setup: when it finished, the sport
+        // it began with and the journey, which stays stamped, always 2, for
+        // the activation report and for app builds from before App1.
+        nextProfileData.onboardingCompletedAt =
+          admin.firestore.FieldValue.serverTimestamp();
+        nextProfileData.onboardingSport = activationSport(
+          nextProfileData.athleteType
+        );
+        // App1 Q17: an account set up from here on has its launch numbers
+        // kept (lib/launchMilestones). Empty until its first counted
+        // session; an older account never gets one, so its next session is
+        // not taken for its first.
+        nextProfileData.launchMilestones = {};
+        nextProfileData.activationJourneyVersion =
+          ONE_ACTIVATION_JOURNEY_VERSION;
+        if (onboardingPlatform) {
+          nextProfileData.onboardingPlatform = onboardingPlatform;
+        }
+        // The account's own answer, if it has one, stands.
+        const usageAnalytics = setupAnalyticsChoice.usageAnalyticsToWrite(
+          setupAnalytics.answer,
+          existingData
+        );
+        if (usageAnalytics !== undefined) {
+          nextProfileData.usageAnalytics = usageAnalytics;
+        }
+        if (emailOptIn.optIn) {
+          const consent = emailConsent.applyEmailConsent(
+            existingData.emailConsent,
+            { weeklyReview: true, winBack: true },
+            {
+              via: "setup",
+              wording: emailOptIn.wording,
+              at: admin.firestore.FieldValue.serverTimestamp(),
+            }
+          );
+          if (consent.changed.length > 0) {
+            nextProfileData.emailConsent = consent.next;
           }
         }
         if (existing.exists) {
@@ -1515,7 +1596,7 @@ const aiConsent = require("./lib/aiConsent");
 const foodPhotoDetail = require("./lib/foodPhotoDetail");
 
 exports.analyzeFood = functions
-  .runWith(DEFAULT_HTTP_CAP)
+  .runWith({ ...DEFAULT_HTTP_CAP, memory: "512MB", timeoutSeconds: 60 })
   .https.onRequest((req, res) => {
     corsForAiEndpoints(req, res, async (corsError) => {
       if (corsError) {
@@ -1526,9 +1607,15 @@ exports.analyzeFood = functions
       // on the service's side after that gives it back (aiScanQuota).
       let charge = null;
       const failScan = async (modelStatus) => {
-        if (charge && aiScanQuota.isServiceFailure(modelStatus))
-          await aiScanQuota.refundDailyAiQuota(admin.firestore(), charge);
-        const failed = aiScanQuota.failedScanResponse(modelStatus);
+        // Nothing charged yet is nothing used; a charge is used unless it
+        // is given back.
+        const refunded =
+          !charge ||
+          (aiScanQuota.isServiceFailure(modelStatus) &&
+            (await aiScanQuota.refundDailyAiQuota(admin.firestore(), charge)));
+        const failed = aiScanQuota.failedScanResponse(modelStatus, {
+          refunded,
+        });
         res.status(failed.status).json(failed.body);
       };
       try {
@@ -1694,6 +1781,7 @@ exports.analyzeFood = functions
 
         const response = await fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(45_000),
           headers: {
             Authorization: "Bearer " + accessToken.access_token,
             "Content-Type": "application/json",
@@ -1773,7 +1861,14 @@ exports.analyzeFood = functions
           nutrition = JSON.parse(braced[0]);
         }
 
-        res.status(200).json(nutrition);
+        const sanitized = sanitizeFoodAnalysisResponse(nutrition);
+        if (!sanitized) {
+          console.error("Invalid food image analysis payload shape");
+          await failScan();
+          return;
+        }
+
+        res.status(200).json(sanitized);
       } catch (error) {
         console.error("Error analyzing food:", error);
         // An answer that would not parse is the service's failure too.
@@ -1799,9 +1894,15 @@ exports.analyzeFoodText = functions
       // gives it back.
       let charge = null;
       const failScan = async (modelStatus) => {
-        if (charge && aiScanQuota.isServiceFailure(modelStatus))
-          await aiScanQuota.refundDailyAiQuota(admin.firestore(), charge);
-        const failed = aiScanQuota.failedScanResponse(modelStatus);
+        // Nothing charged yet is nothing used; a charge is used unless it
+        // is given back.
+        const refunded =
+          !charge ||
+          (aiScanQuota.isServiceFailure(modelStatus) &&
+            (await aiScanQuota.refundDailyAiQuota(admin.firestore(), charge)));
+        const failed = aiScanQuota.failedScanResponse(modelStatus, {
+          refunded,
+        });
         res.status(failed.status).json(failed.body);
       };
       try {
@@ -1932,6 +2033,7 @@ exports.analyzeFoodText = functions
         // instruction segment. See lib/foodTextRequest.js.
         const response = await fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(45_000),
           headers: {
             Authorization: "Bearer " + accessToken.access_token,
             "Content-Type": "application/json",
@@ -1980,7 +2082,14 @@ exports.analyzeFoodText = functions
           nutrition = JSON.parse(braced[0]);
         }
 
-        res.status(200).json(nutrition);
+        const sanitized = sanitizeFoodAnalysisResponse(nutrition);
+        if (!sanitized) {
+          console.error("Invalid food text analysis payload shape");
+          await failScan();
+          return;
+        }
+
+        res.status(200).json(sanitized);
       } catch (error) {
         console.error("Error analyzing food text:", error);
         if (charge) await failScan();
@@ -2015,7 +2124,11 @@ exports.createCheckoutSession = functions
   // STRIPE_SECRET_KEY: creates the Stripe Checkout session.
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [STRIPE_SECRET_KEY] })
   .https.onRequest((req, res) => {
-    corsForPayments(req, res, async () => {
+    corsForPayments(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).json({ error: "Origin not allowed." });
+        return;
+      }
       try {
         if (req.method !== "POST") {
           res.status(405).json({ error: "Method not allowed" });
@@ -2126,7 +2239,11 @@ exports.createCheckoutSession = functions
         // PR D: price allowlist. Mode is derived from the allowlist entry,
         // not from substring-matching the client-supplied price ID.
         const allowlist = _getStripePriceAllowlist();
-        const priceConfig = allowlist[priceId];
+        const priceConfig =
+          typeof priceId === "string" &&
+          Object.prototype.hasOwnProperty.call(allowlist, priceId)
+            ? allowlist[priceId]
+            : null;
         if (!priceConfig) {
           functions.logger.warn("createCheckoutSession.rejected_price", {
             uid: authUser.uid,
@@ -2559,29 +2676,6 @@ exports.stripeWebhook = functions
             break;
           }
 
-          const userData = userDoc.data();
-
-          // PR D: out-of-order guard. If a newer event has already
-          // updated this user, ignore the stale one. Compare against
-          // subscriptionUpdatedAt (Unix seconds, written by previous
-          // webhooks).
-          const lastUpdate = Number(userData.subscriptionUpdatedAt) || 0;
-          if (event.created && event.created <= lastUpdate) {
-            console.log(
-              `stripeWebhook: ignoring stale subscription.updated for ${userDoc.id} (event=${event.created}, last=${lastUpdate})`
-            );
-            break;
-          }
-
-          // PR D: lifetime entitlement protection. A subscription
-          // event must NEVER downgrade a lifetime purchase.
-          if (userData.planKind === "lifetime") {
-            console.log(
-              `stripeWebhook: skipping subscription.updated for ${userDoc.id} — lifetime entitlement`
-            );
-            break;
-          }
-
           const status = subscription.status;
 
           // Sub1a P1: status→tier mapping lives in lib/checkoutTrial.js
@@ -2591,16 +2685,54 @@ exports.stripeWebhook = functions
           // invisible to the user.
           const tier = checkoutTrial.mapSubscriptionStatusToTier(status);
 
-          // Sub1 P2 — write both tier + source atomically. Helper
-          // detects cross-platform overlap (Pro/stripe overwriting
-          // Pro/ios_iap) and surfaces a forensic alert.
-          const updateDecision =
-            subscriptionReconciliation.resolveSubscriptionUpdate({
-              currentTier: userData.subscriptionTier,
-              currentSource: userData.subscriptionSource,
+          // Transactionally re-read the user doc, apply staleness / lifetime /
+          // F3 source-ownership + sub-id-mismatch downgrade guards, and merge
+          // the update so a concurrent Apple IAP grant cannot be clobbered.
+          const updatedResult = await dbRef.runTransaction(async (tx) => {
+            const freshSnap = await tx.get(userDoc.ref);
+            const freshData = freshSnap.exists ? freshSnap.data() : null;
+            const guard = shouldIgnoreSubscriptionUpdated({
+              userData: freshData,
+              subscriptionId: subscription.id,
+              eventCreated: event.created,
               incomingTier: tier,
-              incomingSource: subscriptionReconciliation.SOURCE_STRIPE,
             });
+            if (guard.ignore) {
+              return { ignored: true, reason: guard.reason };
+            }
+
+            // Sub1 P2 — write both tier + source atomically. Helper
+            // detects cross-platform overlap (Pro/stripe overwriting
+            // Pro/ios_iap) and surfaces a forensic alert.
+            const updateDecision =
+              subscriptionReconciliation.resolveSubscriptionUpdate({
+                currentTier: freshData.subscriptionTier,
+                currentSource: freshData.subscriptionSource,
+                incomingTier: tier,
+                incomingSource: subscriptionReconciliation.SOURCE_STRIPE,
+              });
+            tx.set(
+              userDoc.ref,
+              {
+                subscriptionTier: updateDecision.writeTier,
+                subscriptionSource: updateDecision.writeSource,
+                stripeSubscriptionId: subscription.id,
+                subscriptionUpdatedAt:
+                  event.created || Math.floor(Date.now() / 1000),
+              },
+              { merge: true }
+            );
+            return { ignored: false, updateDecision };
+          });
+
+          if (updatedResult.ignored) {
+            console.log(
+              `stripeWebhook: ignoring subscription.updated for ${userDoc.id} — ${updatedResult.reason}`
+            );
+            break;
+          }
+
+          const { updateDecision } = updatedResult;
           if (updateDecision.conflict) {
             functions.logger.warn(
               "stripeWebhook.customer.subscription.updated.cross_platform_conflict",
@@ -2612,16 +2744,6 @@ exports.stripeWebhook = functions
             );
           }
 
-          await userDoc.ref.set(
-            {
-              subscriptionTier: updateDecision.writeTier,
-              subscriptionSource: updateDecision.writeSource,
-              stripeSubscriptionId: subscription.id,
-              subscriptionUpdatedAt:
-                event.created || Math.floor(Date.now() / 1000),
-            },
-            { merge: true }
-          );
           if (
             event.livemode === true &&
             !updateDecision.conflict &&
@@ -2717,8 +2839,6 @@ exports.stripeWebhook = functions
             break;
           }
 
-          const userData = userDoc.data();
-
           // Reasons to IGNORE a `deleted` event (no downgrade):
           //   (a) lifetime entitlement — never downgraded by sub events.
           //   (b) source-ownership (audit F3) — the live entitlement is owned
@@ -2730,10 +2850,30 @@ exports.stripeWebhook = functions
           //   (d) staleness — a newer update already happened.
           // Extracted to lib/stripeSubscriptionDeleted.js so the guard set is
           // unit-testable and the F3 fix is pinned.
-          const del = shouldIgnoreSubscriptionDeleted({
-            userData,
-            subscriptionId: subscription.id,
-            eventCreated: event.created,
+          const del = await dbRef.runTransaction(async (tx) => {
+            const freshSnap = await tx.get(userDoc.ref);
+            const freshData = freshSnap.exists ? freshSnap.data() : null;
+            const check = shouldIgnoreSubscriptionDeleted({
+              userData: freshData,
+              subscriptionId: subscription.id,
+              eventCreated: event.created,
+            });
+            if (check.ignore) return check;
+            // Sub1 P2 — downgrade nulls the source field per the
+            // reconciliation contract. Helper returns conflict=false
+            // unconditionally for free writes.
+            tx.set(
+              userDoc.ref,
+              {
+                subscriptionTier: "free",
+                subscriptionSource: null,
+                stripeSubscriptionId: admin.firestore.FieldValue.delete(),
+                subscriptionUpdatedAt:
+                  event.created || Math.floor(Date.now() / 1000),
+              },
+              { merge: true }
+            );
+            return check;
           });
           if (del.ignore) {
             console.log(
@@ -2741,20 +2881,6 @@ exports.stripeWebhook = functions
             );
             break;
           }
-
-          // Sub1 P2 — downgrade nulls the source field per the
-          // reconciliation contract. Helper returns conflict=false
-          // unconditionally for free writes.
-          await userDoc.ref.set(
-            {
-              subscriptionTier: "free",
-              subscriptionSource: null,
-              stripeSubscriptionId: admin.firestore.FieldValue.delete(),
-              subscriptionUpdatedAt:
-                event.created || Math.floor(Date.now() / 1000),
-            },
-            { merge: true }
-          );
 
           console.log(`stripeWebhook: deactivated pro for ${userDoc.id}`);
           break;
@@ -3513,54 +3639,7 @@ async function releaseTodaysPush(uid, claimId) {
   await pushBudget.releasePushBudget(db, uid, claimId).catch(() => {});
 }
 
-// --- App1 Q62: a reminder ignored three times running goes quiet ----------
-
-function remindersRef(uid) {
-  return db.doc(
-    `users/${uid}/settings/${reminderChoices.REMINDERS_SETTINGS_DOC}`
-  );
-}
-
-/**
- * Settles the last push of a reminder (lib/reminderAttention.js) before
- * the next goes. When it was the third ignored running, the reminder is
- * turned off with the mark Home reads, and null is returned: send nothing.
- */
-async function settleReminderBeforeSend(
-  uid,
-  kind,
-  now,
-  timezone,
-  actedDayKeys
-) {
-  const reminders = (await remindersRef(uid).get()).data() || {};
-  const settle = reminderAttention.settleReminderPush(kind, reminders, {
-    actedDayKeys,
-    sentDayKey: (ms) => localDateKeyInTz(new Date(ms), timezone),
-  });
-  if (settle.quiet) {
-    await remindersRef(uid).set(
-      reminderAttention.quietPatch(
-        kind,
-        admin.firestore.Timestamp.fromDate(now)
-      ),
-      { merge: true }
-    );
-    return null;
-  }
-  return settle;
-}
-
-/** Records how the settle came out, and the push now waiting, if one went. */
-async function recordReminderPush(uid, kind, settle, sentAt) {
-  if (!settle || (!settle.settled && !sentAt)) return;
-  await remindersRef(uid).set(
-    reminderAttention.settledPatch(kind, settle.ignored, sentAt),
-    { merge: true }
-  );
-}
-
-async function maybeSendStreakNudge(uid, now, profile) {
+async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   // The sweep passes the user's document it already read; the hour is
   // checked from it before anything else is.
   const timezone =
@@ -3571,11 +3650,15 @@ async function maybeSendStreakNudge(uid, now, profile) {
   // The person's evening reminder: on, carried by push (the account takes
   // push), and this is its local hour. Off, or on the phone, the server
   // sends nothing (App1 Q26: one switch, one time, one channel).
-  const consentSnap = await db.doc(`users/${uid}/settings/push`).get();
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
   const hour = await reminderChoices.streakReminderPushHour(
     db,
     uid,
-    consentSnap.data() || null
+    pushConsent
   );
   if (hour === null || !isLocalSendHour(now, timezone, hour)) return false;
 
@@ -3655,35 +3738,15 @@ async function maybeSendStreakNudge(uid, now, profile) {
   const firstWeek = !eligible && shouldSendFirstWeekNudge(decisionInput, now);
   if (!eligible && !firstWeek) return false;
 
-  // Q62: the last evening reminder is settled first (answered if the app
-  // was opened after it that day, or anything was logged that day). After
-  // three ignored running it goes quiet instead. The once-ever first-week
-  // return is not a repeating reminder and is not counted.
-  let settle = null;
-  if (eligible) {
-    settle = await settleReminderBeforeSend(
-      uid,
-      "streak",
-      now,
-      timezone,
-      activeDateKeys
-    );
-    if (!settle) return false;
-  }
-
   // Q60: the day's one push. The evening reminder is first in the order,
   // so it waits for nothing; the day or the seven days may be used up.
   const claim = await claimTodaysPush(uid, "streak", now, timezone);
-  if (!claim) {
-    await recordReminderPush(uid, "streak", settle, null);
-    return false;
-  }
+  if (!claim) return false;
 
   const registrations = await leaseClaimedPushRegistrations(uid);
   const tokens = registrations.map((r) => r.token);
   if (tokens.length === 0) {
     await releaseTodaysPush(uid, claim);
-    await recordReminderPush(uid, "streak", settle, null);
     return false;
   }
 
@@ -3707,17 +3770,8 @@ async function maybeSendStreakNudge(uid, now, profile) {
   // Prune dead tokens (Q4 prune-on-send-error) via server-owned release.
   await pruneDeadPushTokens(uid, registrations, batch);
 
-  // A push that reached no device gives the day back. The one that went
-  // is the evening reminder now waiting to be answered (from `now`, the
-  // sweep's start, so an open straight after it counts).
-  const delivered = batch.successCount > 0;
-  if (!delivered) await releaseTodaysPush(uid, claim);
-  await recordReminderPush(
-    uid,
-    "streak",
-    settle,
-    delivered && settle ? admin.firestore.Timestamp.fromDate(now) : null
-  );
+  // A push that reached no device gives the day back.
+  if (batch.successCount === 0) await releaseTodaysPush(uid, claim);
 
   // ≤1/day idempotency marker (local day); the first-week nudge additionally
   // records its once-EVER marker.
@@ -3742,7 +3796,7 @@ async function maybeSendStreakNudge(uid, now, profile) {
 // Last in the day's order (App1 Q60, lib/pushBudget.js): it starts at 10:00,
 // after the 09:00 pushes, gives way to an evening reminder still to come,
 // and waits for a later hour or day when today's push has gone.
-async function maybeSendBadgeNudge(uid, now, profile) {
+async function maybeSendBadgeNudge(uid, now, profile, sharedPushConsent) {
   const timezone =
     (profile || (await db.doc(`users/${uid}`).get()).data() || {}).timezone ||
     null;
@@ -3757,14 +3811,18 @@ async function maybeSendBadgeNudge(uid, now, profile) {
   )
     return false;
 
-  const [streakSnap, consentSnap, stateSnap] = await Promise.all([
+  // Check consent BEFORE fetching streaks/data and settings/pushState so
+  // opted-out or badge-muted users incur zero extra subcollection reads.
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!mayTargetUserConsent(pushConsent, "badge")) return false;
+
+  const [streakSnap, stateSnap] = await Promise.all([
     db.doc(`users/${uid}/streaks/data`).get(),
-    db.doc(`users/${uid}/settings/push`).get(),
     db.doc(`users/${uid}/settings/pushState`).get(),
   ]);
-
-  // Consent: badge push must be opted in.
-  if (!mayTargetUserConsent(consentSnap.data() || null, "badge")) return false;
 
   const state = stateSnap.data() || {};
   // ≤1/day idempotency (local day).
@@ -3821,10 +3879,10 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 // reminder's one time, App1 Q26; it was 08:00 against the phone's 09:00). Celebratory
 // when the user kept up; fell-behind-aware (deep-links the Programme page where
 // the FellBehindSheet surfaces) when they ran <50% of their weekly target last
-// week. Fell-behind status is computed FRESH here from the prior week, NOT read
-// from the persisted `pendingFellBehindPrompt`: this fires at the user's local
-// Monday 8am, which for east-of-UTC users is BEFORE `weeklyFellBehindCheck`'s
-// 05:00 UTC pass — so the persisted flag would be stale for them. It shares the
+// week. Fell-behind status is computed FRESH here from the user's own prior
+// week, NOT read from the persisted `pendingFellBehindPrompt`, so a run saved
+// after `weeklyFellBehindCheck` graded the week at 05:00 on the same Monday
+// still counts. It shares the
 // `_fellBehindRatio` computation with that check (single source of truth), and
 // when behind it ensures the flag is written (idempotent merge, same shape) so
 // the deep-link target reliably exists when the user taps. Counts under the
@@ -3832,8 +3890,8 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 // way to an evening reminder still to come that day, which protects a streak
 // and cannot wait, where the review waits on Home all week. That reverses
 // #967's recap > streak, which wrote `lastStreakNudgeDateKey` to silence the
-// evening's reminder; the budget now keeps the day to one push. Ignored three
-// Mondays running, it goes quiet (App1 Q62, lib/reminderAttention.js).
+// evening's reminder; the budget now keeps the day to one push. It stays on
+// until the person turns it off (App1 Q62 reversed, 9 December 2026).
 // ≤1 recap/day via `lastRecapDateKey`. Runs inside the existing hourly sweep
 // (no second active-user pass).
 //
@@ -3844,7 +3902,7 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 const RECAP_LOCAL_HOUR = reminderChoices.REVIEW_REMINDER_HOUR;
 const RECAP_LOCAL_WEEKDAY = 1; // Monday (0=Sun..6=Sat)
 
-async function maybeSendWeeklyRecap(uid, now, profile) {
+async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   // Cheap gate first: the tz (from the sweep's read, or one profile read),
   // then the local Monday-09:00 check (skips the heavier reads on the other
   // 167 hours of the week).
@@ -3857,30 +3915,29 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
 
   const todayKey = localDateKeyInTz(now, timezone);
 
-  const [consentSnap, stateSnap] = await Promise.all([
-    db.doc(`users/${uid}/settings/push`).get(),
-    db.doc(`users/${uid}/settings/pushState`).get(),
-  ]);
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
+
+  const stateSnap = await db.doc(`users/${uid}/settings/pushState`).get();
 
   // The person's Monday review reminder: on, and carried by push. Off, or
   // on the phone, the server sends nothing (App1 Q26).
-  if (
-    !(await reminderChoices.reviewReminderByPush(
-      db,
-      uid,
-      consentSnap.data() || null
-    ))
-  )
+  if (!(await reminderChoices.reviewReminderByPush(db, uid, pushConsent)))
     return false;
 
   const state = stateSnap.data() || {};
   if (state.lastRecapDateKey === todayKey) return false; // ≤1 recap/day
 
-  // Fell-behind status computed fresh from the prior week (shared helper, so it
-  // can't drift from weeklyFellBehindCheck). null → no prescriptive target
-  // (freeform / recovery / target<1) → celebratory recap.
+  // Fell-behind status computed fresh from the person's own last week (shared
+  // helper, so it can't drift from weeklyFellBehindCheck). The UTC week was
+  // the one before it east of UTC+9, where 09:00 on Monday is still Sunday in
+  // UTC (K4). null → no prescriptive target (freeform / recovery / target<1)
+  // → celebratory recap.
   const ctx = await readUserProgramContext(uid);
-  const range = _priorWeekUtcRange(now.getTime());
+  const range = fellBehindWeek.priorLocalWeekRange(now.getTime(), timezone);
   let priorWeekRuns = [];
   if (ctx) {
     try {
@@ -3909,24 +3966,14 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
   if (!behind && !(await weeklyRecap.reviewWaits(db, uid, range.weekEnd)))
     return false;
 
-  // Q62: last Monday's review push, settled: answered if the app was
-  // opened after it that day, or the review was read. After three ignored
-  // running it goes quiet instead.
-  const settle = await settleReminderBeforeSend(uid, "review", now, timezone);
-  if (!settle) return false;
-
   // Q60: the day's one push, unless the evening reminder may still go.
   const claim = await claimTodaysPush(uid, "recap", now, timezone);
-  if (!claim) {
-    await recordReminderPush(uid, "review", settle, null);
-    return false;
-  }
+  if (!claim) return false;
 
   const registrations = await leaseClaimedPushRegistrations(uid);
   const tokens = registrations.map((r) => r.token);
   if (tokens.length === 0) {
     await releaseTodaysPush(uid, claim);
-    await recordReminderPush(uid, "review", settle, null);
     return false;
   }
 
@@ -3949,17 +3996,12 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
   await pruneDeadPushTokens(uid, registrations, batch);
   const delivered = batch.successCount > 0;
   if (!delivered) await releaseTodaysPush(uid, claim);
-  await recordReminderPush(
-    uid,
-    "review",
-    settle,
-    delivered ? admin.firestore.Timestamp.fromDate(now) : null
-  );
 
   // Behind → ensure the deep-link target exists. Write the fell-behind flag
   // (same shape weeklyFellBehindCheck writes) if it isn't already present for
-  // this week, so a user who taps before the 05:00 UTC sweep still lands on the
-  // FellBehindSheet. Idempotent + deletion-lock guarded.
+  // this week, so a user who taps still lands on the FellBehindSheet when a
+  // run saved since the 05:00 check put them behind. Idempotent +
+  // deletion-lock guarded.
   const existingFlag =
     (ctx && ctx.programState && ctx.programState.pendingFellBehindPrompt) ||
     null;
@@ -4020,6 +4062,15 @@ exports.hourlyStreakNudge = functions
             if (!timezone || withinQuietHours(localHourInTz(now, timezone))) {
               return;
             }
+            // All three senders (recap, streak, badge) require global push
+            // opt-in. Reading `settings/push` once here short-circuits every
+            // non-push user before deletion-lock, reminders, streaks, and
+            // pushState reads (~6-8 Firestore reads saved per user per hour).
+            const pushConsent =
+              (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+            if (!pushConsent || !pushConsent.enabled) {
+              return;
+            }
             if (
               !(await accountDeletionLocks.shouldSystemWriteProceed(
                 db,
@@ -4034,7 +4085,8 @@ exports.hourlyStreakNudge = functions
             // skip the others. All three share the day's one push (App1 Q60,
             // lib/pushBudget.js), whose order decides between them.
             try {
-              if (await maybeSendWeeklyRecap(uid, now, profile)) recapSent++;
+              if (await maybeSendWeeklyRecap(uid, now, profile, pushConsent))
+                recapSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: recap send failed", {
                 uid,
@@ -4042,7 +4094,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendStreakNudge(uid, now, profile)) sent++;
+              if (await maybeSendStreakNudge(uid, now, profile, pushConsent))
+                sent++;
             } catch (e) {
               console.error("hourlyStreakNudge: streak send failed", {
                 uid,
@@ -4050,7 +4103,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendBadgeNudge(uid, now, profile)) badgeSent++;
+              if (await maybeSendBadgeNudge(uid, now, profile, pushConsent))
+                badgeSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: badge send failed", {
                 uid,
@@ -4147,6 +4201,10 @@ exports.hourlyChallengeAnnouncements = functions
             )
           )
             return;
+          const wantAnnouncement = challengeAnnouncements.isSweepWindow(now);
+          const wantReminder =
+            challengeAnnouncements.isReminderSweepWindow(now);
+          if (!wantAnnouncement && !wantReminder) return;
           if (
             await accountDeletionLocks.shouldSystemWriteProceed(
               db,
@@ -4154,9 +4212,9 @@ exports.hourlyChallengeAnnouncements = functions
               "hourlyChallengeAnnouncements"
             )
           ) {
-            if (challengeAnnouncements.isSweepWindow(now))
+            if (wantAnnouncement)
               await maybeSendChallengeAnnouncement(uid, now, profile);
-            if (challengeAnnouncements.isReminderSweepWindow(now))
+            if (wantReminder)
               await maybeSendChallengeReminder(uid, now, profile);
           }
         },
@@ -4344,8 +4402,17 @@ async function sendPropsBundle(ref, now) {
     parts.length !== 4 ||
     parts[0] !== "users" ||
     parts[3] !== socialPush.PROPS_BUNDLE_DOC
-  )
+  ) {
+    // A due time on a document that is not a bundle was written by a
+    // client before the rules refused it. Left there it is read first by
+    // every hourly sweep, and a thousand of them kept every real bundle
+    // out of the sweep's read for good. Take the field off; the rest of
+    // the document is its owner's.
+    await ref.update({
+      propsBundleDueAt: admin.firestore.FieldValue.delete(),
+    });
     return false;
+  }
   const uid = parts[1];
   const bundle = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -4569,8 +4636,6 @@ exports.sendTestPush = functions
 // a deliberate NON-mirror of the client's claim-map rule (different question,
 // different data shape); see that module's header.
 const raceDayCompletion = require("./lib/raceDayCompletion");
-const RACE_STRICT_DISTANCE_RATIO_FNS =
-  raceDayCompletion.RACE_STRICT_DISTANCE_RATIO;
 
 // Date helpers — `utcDateString` (YYYY-MM-DD in UTC) and
 // `parseUtcDate` (YYYY-MM-DD → UTC 00:00 Date) live in
@@ -4904,7 +4969,9 @@ exports.onSpaceMemberWritten = functions
     if (change.before.exists === change.after.exists) return null;
     const { spaceId, uid } = context.params;
     const steps = triggerSteps(`onSpaceMemberWritten ${spaceId}/${uid}`);
-    await steps.run("sessions", () => spaceFeed.syncMemberRows(db, spaceId, uid));
+    await steps.run("sessions", () =>
+      spaceFeed.syncMemberRows(db, spaceId, uid)
+    );
     await steps.run("week", () => spaceWeeks.syncMemberWeeks(db, spaceId, uid));
     steps.settle();
     return null;
@@ -5578,6 +5645,7 @@ async function backfillChallengeProgressForParticipant(
       `backfillChallengeProgress: error for ${uid}/${challengeId}:`,
       err.message
     );
+    throw err;
   }
 }
 
@@ -5932,6 +6000,17 @@ exports.onWorkoutCreated = functions
       })
     );
 
+    // Run30 call 3: the workout's heaviest set of each barbell lift, and
+    // the lifter's board entries on those lifts (lib/liftBoards), read
+    // from the workout as it is now, so a retry writes the same.
+    await steps.run("lift boards", () =>
+      liftBoards.syncWorkoutEfforts(db, {
+        uid,
+        workoutId,
+        nowMs: eventTimeMs(context),
+      })
+    );
+
     steps.settle();
 
     // PI1a: skip recompute when the workout falls outside the rolling
@@ -6248,6 +6327,30 @@ exports.onMealWritten = functions
     return null;
   });
 
+// ── F5c: a soft-deleted meal is removed for good 30
+// days after it was deleted. Each hour, at quarter to, clear of the jobs on
+// the hour and the meet-up sweep at half past. lib/mealPurge.js has the
+// rule, the caps and the account-deletion check; its collection-group index
+// is in firestore.indexes.json. Each meal it deletes fires onMealWritten
+// above, which does nothing for a delete, as for Delete permanently.
+const mealPurge = require("./lib/mealPurge");
+
+exports.purgeSoftDeletedMeals = functions
+  .runWith(SCHEDULED_CAP)
+  .pubsub.schedule("45 * * * *")
+  .timeZone("Etc/UTC")
+  .onRun(() =>
+    jobRuns.recordJobRun(db, "purgeSoftDeletedMeals", async () => {
+      const summary = await mealPurge.purgeSoftDeletedMeals({
+        firestore: db,
+        toTimestamp: (ms) => admin.firestore.Timestamp.fromMillis(ms),
+        nowMs: Date.now(),
+      });
+      functions.logger.info("purgeSoftDeletedMeals.done", summary);
+      return summary;
+    })
+  );
+
 /** A day's water written (`waterLog/{date}`): hydration_hero. */
 exports.onWaterLogWritten = functions
   .runWith({ ...TRIGGER_CAP, failurePolicy: true })
@@ -6358,6 +6461,15 @@ exports.onWorkoutUpdated = functions
     // session's week, and those Spaces' weeks counted again. Recounted from
     // the sessions, so a retry is safe.
     await spaceWeeks.refreshMemberWeeks(db, uid, sessionDays);
+    // Run30 call 3: a workout shared, unshared, corrected or moved to
+    // another day changes its efforts or which of them may be shown, so
+    // they and its board entries are written again from the workout now.
+    if (liftBoards.workoutBoardMayHaveChanged(before, after))
+      await liftBoards.syncWorkoutEfforts(db, {
+        uid,
+        workoutId,
+        nowMs: eventTimeMs(context),
+      });
     if (
       !(after.revision > 0) ||
       (before.revision === after.revision &&
@@ -6425,6 +6537,60 @@ exports.onRunUpdated = functions
         runId,
         nowMs: eventTimeMs(context),
       });
+    // A run whose track changed (a crop on its page) has every credit read
+    // from its distance made to match it (lib/runCorrections), and its
+    // segment efforts matched again from the trace it has now. Each step
+    // reads the current documents and is marker-guarded, so a retry or a
+    // late delivery corrects once; each runs whatever happens to the
+    // others, and a failure fails the event so it is delivered again.
+    const before = change.before.data() || {};
+    if (runCorrections.runTrackMayHaveChanged(before, change.after.data())) {
+      const steps = triggerSteps(`onRunUpdated ${uid}/${runId}`);
+      const fieldValue = admin.firestore.FieldValue;
+      await steps.run("lifetime distance", () =>
+        runCorrections.reconcileRunLifetimeDistance(db, uid, runId, {
+          fallbackApplied: runCorrections.lifetimeMetres(before),
+          fieldValue,
+        })
+      );
+      await steps.run("challenges", () =>
+        runCorrections.reconcileRunChallenges(db, uid, runId, {
+          applyFastestEffort: applyFastestEffortToChallenge,
+          fieldValue,
+        })
+      );
+      await steps.run("community goal", () =>
+        communityGoal.reconcileRunInCommunityGoals(db, {
+          uid,
+          runId,
+          fieldValue,
+        })
+      );
+      await steps.run("segments", async () => {
+        const nowMs = eventTimeMs(context);
+        await segments.removeRunEfforts(db, { uid, runId, nowMs });
+        const current = await change.after.ref.get();
+        if (current.exists)
+          await segments.matchRunToSegments(db, {
+            uid,
+            runId,
+            data: current.data(),
+            nowMs,
+          });
+      });
+      const trackChanged = runCorrections.runRoutePointsChanged(
+        before,
+        change.after.data()
+      );
+      await steps.run("post", () =>
+        runCorrections.syncSharedRunFigures(db, uid, runId, {
+          fieldValue,
+          trackChanged,
+          getBucket: () => admin.storage().bucket(),
+        })
+      );
+      steps.settle();
+    }
     return null;
   });
 
@@ -6529,6 +6695,23 @@ exports.onWorkoutDeleted = functions
         nowMs: eventTimeMs(context),
       })
     );
+    // Run30 call 3: its lift efforts, and the boards they were on.
+    await steps.run("lift boards", () =>
+      liftBoards.removeWorkoutEfforts(db, {
+        uid,
+        workoutId,
+        nowMs: eventTimeMs(context),
+      })
+    );
+    // Soc17 call 1: the pages of the cards shared from it.
+    await steps.run("shared cards", () =>
+      sharedCards.removeCardsShowing({
+        firestore: db,
+        field: "workoutId",
+        id: workoutId,
+        uid,
+      })
+    );
     steps.settle();
     console.log(`onWorkoutDeleted: reversed ${workoutId} for ${uid}`);
     return null;
@@ -6623,6 +6806,15 @@ exports.onRunDeleted = functions
         nowMs: eventTimeMs(context),
       })
     );
+    // Soc17 call 1: the pages of the cards shared from it.
+    await steps.run("shared cards", () =>
+      sharedCards.removeCardsShowing({
+        firestore: db,
+        field: "runId",
+        id: runId,
+        uid,
+      })
+    );
     steps.settle();
     console.log(`onRunDeleted: reversed ${runId} for ${uid}`);
     return null;
@@ -6708,6 +6900,12 @@ exports.createSegment = functions
 /**
  * deleteSegment — its maker deletes a segment, and with it every effort
  * anyone has on it and its board: `{ segmentId }`.
+ *
+ * Answers `{ deleted: true }` and nothing more. The efforts it deletes are
+ * everyone's, from runs never shared, runs whose ends are in a privacy zone
+ * and runs by people who blocked the maker, which the board never shows.
+ * A count of them told the maker who ran their street and when: make a
+ * segment, wait, delete it, read the number, make it again.
  */
 exports.deleteSegment = functions
   .runWith({ ...DEFAULT_HTTP_CAP, timeoutSeconds: 120 })
@@ -6734,11 +6932,8 @@ exports.deleteSegment = functions
       );
     }
     try {
-      const { efforts } = await segments.deleteOwnSegment(db, {
-        uid,
-        segmentId,
-      });
-      return { deleted: true, efforts };
+      await segments.deleteOwnSegment(db, { uid, segmentId });
+      return { deleted: true };
     } catch (err) {
       throw segmentHttpsError(err);
     }
@@ -6806,7 +7001,75 @@ exports.onPrivacyZoneWritten = functions
       ))
     )
       return null;
-    await segments.refreshAllBoardEntries(db, uid, {
+    const steps = triggerSteps(`onPrivacyZoneWritten ${uid}`);
+    await steps.run("segments", () =>
+      segments.refreshAllBoardEntries(db, uid, {
+        nowMs: eventTimeMs(context),
+      })
+    );
+    await steps.run("post routes", () =>
+      runCorrections.refreshSharedRunRoutesForPrivacy(db, uid, {
+        fieldValue: admin.firestore.FieldValue,
+        getBucket: () => admin.storage().bucket(),
+        logger: functions.logger,
+      })
+    );
+    steps.settle();
+    return null;
+  });
+
+// ══════════════════════════════════════════════
+// LIFT BOARDS (Run30 call 3) — lib/liftBoards.js
+// ══════════════════════════════════════════════
+
+/**
+ * getLiftBoard — a barbell lift's board as the caller may see it: the
+ * heaviest shown set of each person they follow who has done it
+ * (lib/liftBoards.js readLiftBoard says what is shown and why). The
+ * caller's own row is the app's, from their own workouts.
+ */
+exports.getLiftBoard = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
+    }
+    const uid = context.auth.uid;
+    const exerciseId = data && data.exerciseId;
+    if (!liftBoards.isBoardLift(exerciseId)) {
+      throw new functions.https.HttpsError("invalid-argument", "Which lift?");
+    }
+    if (await isRateLimited(uid, "liftBoard", 60, 60_000)) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many attempts. Try again in a minute."
+      );
+    }
+    return liftBoards.readLiftBoard(db, { viewerUid: uid, exerciseId });
+  });
+
+/**
+ * A lift post made, deleted or moved between who may see it: the board
+ * entries of the workouts that link to it are recomputed from the current
+ * documents (lib/liftBoards.js). Board reads check the post again, so a
+ * post made private is hidden before this lands. Every other write to a
+ * post (props, a comment count, a photo) returns before reading anything.
+ */
+exports.onLiftPostWritten = functions
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true })
+  .firestore.document("activities/{activityId}")
+  .onWrite(async (change, context) => {
+    if (pastRetryWindow(context)) return null;
+    const before = change.before.exists ? change.before.data() : null;
+    const after = change.after.exists ? change.after.data() : null;
+    if (!liftBoards.postMayMoveBoards(before, after)) return null;
+    // Recomputed from the current documents, and each write reads the
+    // deletion freeze in its transaction, so a retry or an account being
+    // erased writes nothing it should not.
+    await liftBoards.refreshPostEntries(db, {
+      activityId: context.params.activityId,
+      before,
+      after,
       nowMs: eventTimeMs(context),
     });
     return null;
@@ -7393,7 +7656,8 @@ exports.onActivityCreated = functions
  * call 5): its `route-maps/{authorId}/{activityId}/` folder. So do the
  * post's photos (lib/postPhotos.js, Soc15 call 2): its
  * `post-photos/{authorId}/{activityId}/` folder, whatever the post named,
- * since an upload can land and never be named.
+ * since an upload can land and never be named. And so do the pages of the
+ * cards shared from it (lib/sharedCards.js, Soc17 call 1).
  *
  * No account-deletion guard, unlike onWorkoutDeleted / onRunDeleted: those
  * write, and could re-create what the executor erased. This only deletes
@@ -7436,6 +7700,17 @@ exports.onActivityDeleted = functions
       if (photoFolder)
         functions.logger.info("onActivityDeleted.post_photos_removed", {
           activityId,
+        });
+      // Soc17 call 1: the pages of the cards shared from it.
+      const cards = await sharedCards.removeCardsShowing({
+        firestore: admin.firestore(),
+        field: "postId",
+        id: activityId,
+      });
+      if (cards)
+        functions.logger.info("onActivityDeleted.shared_cards_removed", {
+          activityId,
+          cards,
         });
     } catch (err) {
       functions.logger.error("onActivityDeleted.error", {
@@ -7555,6 +7830,14 @@ exports.onSpacePostWritten = functions
         getBucket: () => admin.storage().bucket(),
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (
+        !after &&
+        change.before.ref &&
+        typeof change.before.ref.listCollections === "function"
+      ) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
     } catch (err) {
       functions.logger.error("onSpacePostWritten.error", {
         spaceId,
@@ -7601,6 +7884,11 @@ function queueReason(value) {
     ? value
     : "other";
 }
+/** A stored report's category, when it is one the report form offers;
+ *  the queue names it as the alert email does. */
+function queueCategory(value) {
+  return reportTargets.REPORT_CATEGORIES.includes(value) ? value : null;
+}
 
 /**
  * Screens a photo the caller just uploaded for other people to see, a
@@ -7608,7 +7896,10 @@ function queueReason(value) {
  * uses it
  * (lib/photoScreen.js, Ship1). Answers { ok: false } when the photo is
  * refused as nudity, its file already deleted, and "unavailable" when it
- * could not be checked, so the app posts nothing it couldn't check.
+ * could not be checked, so the app posts nothing it couldn't check. A
+ * photo it passes is recorded against its generation, so the upload
+ * trigger neither screens that file again nor deletes it on the owner's
+ * day of screens.
  */
 exports.screenPhoto = functions
   .runWith(DEFAULT_HTTP_CAP)
@@ -7619,6 +7910,10 @@ exports.screenPhoto = functions
         "Sign-in required."
       );
     }
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      admin.firestore(),
+      context.auth.uid
+    );
     const path = data && typeof data === "object" ? data.path : undefined;
     if (photoScreen.screenedOwner(path) !== context.auth.uid) {
       throw new functions.https.HttpsError(
@@ -7635,22 +7930,41 @@ exports.screenPhoto = functions
         "Too many photos checked at once. Wait a few minutes and try again."
       );
     }
+    const dayOfChecksSpent = () =>
+      new functions.https.HttpsError(
+        "resource-exhausted",
+        "That's as many photos as can be checked in a day. Try again later."
+      );
+    // And a day's worth (photoScreen.js says why the number).
+    if (
+      await isRateLimited(
+        context.auth.uid,
+        "screenPhotoDay",
+        photoScreen.CALLABLE_SCREENS_PER_DAY,
+        photoScreen.SCREEN_BUDGET_WINDOW_MS
+      )
+    ) {
+      throw dayOfChecksSpent();
+    }
+    let screened;
     try {
       const accessToken = await admin.credential
         .applicationDefault()
         .getAccessToken();
-      const { refused, adult } = await photoScreen.screenStoredPhoto({
+      screened = await photoScreen.screenStoredPhoto({
         bucket: admin.storage().bucket(),
         path,
         accessToken: accessToken.access_token,
       });
-      if (refused)
-        functions.logger.warn("screenPhoto.refused", {
-          uid: context.auth.uid,
-          path,
-          adult,
-        });
-      return { ok: !refused };
+      if (!screened.refused)
+        screened.recorded = await photoScreen.recordCallablePass(
+          admin.firestore(),
+          {
+            owner: context.auth.uid,
+            path,
+            generation: screened.generation,
+          }
+        );
     } catch (error) {
       functions.logger.error("screenPhoto.failed", {
         path,
@@ -7661,40 +7975,104 @@ exports.screenPhoto = functions
         "Couldn't check this photo. Try again."
       );
     }
+    if (screened.refused) {
+      functions.logger.warn("screenPhoto.refused", {
+        uid: context.auth.uid,
+        path,
+        adult: screened.adult,
+      });
+      return { ok: false };
+    }
+    // The upload trigger got there first and dropped this file on the
+    // owner's day of upload screens: it is gone, so the app must not post it.
+    if (!screened.recorded) throw dayOfChecksSpent();
+    return { ok: true };
   });
 
 /**
  * The same check on every upload to a screened path, for a client that
  * skips `screenPhoto`: a refused photo's file is deleted, so a post or
  * profile that names it shows nothing.
+ *
+ * The photo itself is the only ground for deleting it, never the service:
+ *   - the callable passed this very file: nothing to do;
+ *   - past its owner's day of screens (photoScreen.UPLOAD_SCREENS_PER_DAY)
+ *     it is deleted without one, since every screen is a paid Vision
+ *     request and Storage limits no account's number of uploads;
+ *   - an image Vision cannot read, or too large to send it, is deleted at
+ *     once and never retried: it can never be screened;
+ *   - refused as nudity, it is deleted.
+ * A screen that fails for any other reason (Vision down, switched off,
+ * rate limited or refusing our credentials; Storage or the count
+ * unreadable) throws, so the event is delivered again. An upload still
+ * unscreened after a day of that is kept, marked unscreened in its
+ * metadata and logged as `screenUploadedPhoto.keptUnscreened`. It cannot
+ * be hidden from other people meanwhile: a post names a photo by its
+ * download URL, which Storage serves to anyone holding it whatever the
+ * rules say. The app posts no photo its own check couldn't screen, so
+ * such a file is only ever shown by a client that skipped the callable.
  */
 exports.screenUploadedPhoto = functions
-  .runWith(TRIGGER_CAP)
+  .runWith({ ...TRIGGER_CAP, failurePolicy: true })
   .storage.object()
-  .onFinalize(async (object) => {
+  .onFinalize(async (object, context) => {
     const path = object.name;
-    if (photoScreen.screenedOwner(path) === null) return;
+    const owner = photoScreen.screenedOwner(path);
+    if (owner === null) return;
+    const bucket = admin.storage().bucket(object.bucket);
+    const { generation } = object;
+    const deleteUnscreened = async (reason) => {
+      await photoScreen.deleteUnscreenedPhoto({ bucket, path, generation });
+      functions.logger.warn("screenUploadedPhoto.deletedUnscreened", {
+        path,
+        reason,
+      });
+    };
     try {
+      const claim = await photoScreen.claimUploadScreen(admin.firestore(), {
+        owner,
+        path,
+        generation,
+        eventId: context && context.eventId,
+      });
+      if (claim === "passed") return;
+      if (claim === "over") {
+        await deleteUnscreened("daily-budget");
+        return;
+      }
       const accessToken = await admin.credential
         .applicationDefault()
         .getAccessToken();
       const { refused, adult } = await photoScreen.screenStoredPhoto({
-        bucket: admin.storage().bucket(object.bucket),
+        bucket,
         path,
-        generation: object.generation,
+        generation,
         accessToken: accessToken.access_token,
       });
       if (refused)
         functions.logger.warn("screenUploadedPhoto.refused", { path, adult });
     } catch (error) {
-      // Gone already: the callable refused it first.
+      // Gone already: the callable refused it first, or it was replaced.
       if (error && error.code === 404) return;
-      // Vision unavailable: the callable is the gate the app waits on,
-      // and this is the backstop.
+      if (photoScreen.isUnscreenable(error)) {
+        await deleteUnscreened("unscreenable");
+        return;
+      }
       functions.logger.error("screenUploadedPhoto.failed", {
         path,
         message: String(error && error.message),
       });
+      if (!pastRetryWindow(context)) throw error;
+      try {
+        await photoScreen.markUnscreenedPhoto({ bucket, path, generation });
+      } catch (markError) {
+        // Gone, replaced, or Storage failing too: the log line is the record.
+        functions.logger.error("screenUploadedPhoto.markFailed", {
+          path,
+          message: String(markError && markError.message),
+        });
+      }
+      functions.logger.warn("screenUploadedPhoto.keptUnscreened", { path });
     }
   });
 
@@ -7786,22 +8164,37 @@ exports.createReport = functions
     // Tell the owner a report is waiting. After the commit, so an alert
     // never announces a report that failed to store. sendReportAlert never
     // throws and gives up on a slow provider: a reporter told their report
-    // failed would file it again.
-    await reportAlert.sendReportAlert({
-      sendEmail: sendViaResend,
-      to: reportAlert.alertRecipient(),
-      queueUrl: reportAlert.moderationQueueUrl(
-        helpers.getStripeReturnBaseUrl()
-      ),
-      report: {
-        reportId: reportRef.id,
-        targetType: target.targetType,
-        category: input.category,
-        subReason: input.subReason,
-        freeformNote: input.freeformNote,
-      },
-      logger: functions.logger,
+    // failed would file it again. At most a few a day from one reporter and
+    // fifty from everyone (reportAlert.alertAllowance); past that the
+    // report waits in the queue without an email.
+    const allowance = await reportAlert.alertAllowance({
+      firestore,
+      reporterUid: context.auth.uid,
+      isLimited: isRateLimited,
     });
+    if (allowance.send) {
+      await reportAlert.sendReportAlert({
+        sendEmail: sendViaResend,
+        to: reportAlert.alertRecipient(),
+        queueUrl: reportAlert.moderationQueueUrl(
+          helpers.getStripeReturnBaseUrl()
+        ),
+        report: {
+          reportId: reportRef.id,
+          targetType: target.targetType,
+          category: input.category,
+          subReason: input.subReason,
+          freeformNote: input.freeformNote,
+          lastForNow: allowance.last,
+        },
+        logger: functions.logger,
+      });
+    } else {
+      functions.logger.warn("createReport.alert_held", {
+        reportId: reportRef.id,
+        held: allowance.held,
+      });
+    }
 
     return { reportId: reportRef.id };
   });
@@ -7877,6 +8270,11 @@ exports.listPendingReports = functions
           reportedTargetType: nullableString(report.targetType),
           reportedTargetId: nullableString(report.targetId),
           reason: queueReason(report.reason),
+          // What the reporter picked, as the alert email names it: a
+          // sub-reason such as "Child safety" is the triage signal, and
+          // `reason` alone folds it into one of four legacy words.
+          category: queueCategory(report.category),
+          subReason: nullableString(report.subReason),
           details:
             nullableString(report.freeformNote) ||
             nullableString(report.details),
@@ -7896,7 +8294,8 @@ exports.listPendingReports = functions
  * flag takes the reported content out of the app in the same call so
  * a moderator can dismiss + hide in one click: an activity becomes
  * `flagged: true, visibility: 'private'`; a comment (activity or space
- * post) or a space post is deleted. See reportTargets.queueContentHide.
+ * post), a space post or a segment is deleted. See
+ * reportTargets.queueContentHide.
  */
 // S4e (PR #722): resolveReport gains an optional `restrictUser` field
 // that atomically writes to globalRestrictedUids/{targetUid} alongside
@@ -7939,9 +8338,12 @@ exports.resolveReport = functions
     const authorityRef = firestore.collection("reportAuthority").doc(reportId);
     // A hidden space post's likes and comments, swept after the commit.
     let removedSpacePostRef = null;
+    // A removed segment's efforts, board and owner record, swept after it.
+    let removedSegmentId = null;
 
     await firestore.runTransaction(async (transaction) => {
       removedSpacePostRef = null; // a retried attempt starts clean
+      removedSegmentId = null;
       const reportSnap = await transaction.get(reportRef);
       if (!reportSnap.exists) {
         throw new functions.https.HttpsError("not-found", "Report not found.");
@@ -8024,6 +8426,9 @@ exports.resolveReport = functions
       if (hideActivity && target.targetType === "space_post") {
         removedSpacePostRef = target.targetRef;
       }
+      if (hideActivity && target.targetType === "segment") {
+        removedSegmentId = target.targetId;
+      }
 
       transaction.update(reportRef, {
         status: "resolved",
@@ -8062,6 +8467,24 @@ exports.resolveReport = functions
         await firestore.recursiveDelete(removedSpacePostRef);
       } catch (err) {
         functions.logger.warn("resolveReport.space_post_cleanup_failed", {
+          reportId,
+          error: err && err.message,
+        });
+      }
+    }
+
+    if (removedSegmentId) {
+      // The segment is gone, so no page opens it, no run is timed on it
+      // and no board is read. The rest of its maker's Delete follows:
+      // everyone's efforts on it, its board and its owner record
+      // (lib/segments.js removeSegment, whose queries cannot run in a
+      // transaction). Best effort, as for a space post: the app leaves out
+      // an effort whose segment is gone, and the maker's account deletion
+      // sweeps an owner record left behind.
+      try {
+        await segments.removeSegment(firestore, removedSegmentId);
+      } catch (err) {
+        functions.logger.warn("resolveReport.segment_cleanup_failed", {
           reportId,
           error: err && err.message,
         });
@@ -8293,6 +8716,9 @@ exports.onPublicProfileIdentityChanged = functions
     return null;
   });
 
+// Setup counts: plain daily totals, no identifier (lib/setupCounts.js).
+const setupCounts = require("./lib/setupCounts");
+
 /**
  * A new Auth account (any sign-in: email, Google, Apple). When its email
  * or sign-in id belonged to a restricted account that was deleted within
@@ -8316,6 +8742,21 @@ exports.onAuthUserCreated = functions
       now: Date.now(),
       logger: functions.logger,
     });
+    // The day's count of accounts made (lib/setupCounts.js): no uid, a
+    // number. Last, and never thrown, so a retry of the restriction above
+    // is the only retry, and an account is counted once.
+    try {
+      await setupCounts.addSetupCount({
+        db,
+        FieldValue: admin.firestore.FieldValue,
+        step: "account_created",
+        nowMs: Date.now(),
+      });
+    } catch (err) {
+      functions.logger.warn("onAuthUserCreated.setupCountFailed", {
+        message: String((err && err.message) || err),
+      });
+    }
     return null;
   });
 
@@ -8619,13 +9060,13 @@ exports.toggleSpacePostLikeCallable = functions
    Runs immediately after the auth check and before any Firestore read,
    so an unverified caller writes nothing, notifies nobody, and cannot
    probe the rate limiter or the block guard. */
-function assertCallerEmailVerified(context) {
+function assertCallerEmailVerified(
+  context,
+  message = "Verify your email to comment."
+) {
   const token = context.auth && context.auth.token;
   if (!token || token.email_verified !== true) {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "Verify your email to comment."
-    );
+    throw new functions.https.HttpsError("failed-precondition", message);
   }
 }
 
@@ -9070,6 +9511,49 @@ exports.sendPasswordResetLinkCallable =
 exports.sendVerificationEmailCallable =
   accountEmails.sendVerificationEmailCallable;
 
+/* The Settings switches for the two emails a person can choose (App1 Q55):
+   the consent record is written only on the server (lib/emailConsent.js). */
+exports.setEmailConsent = require("./email/emailConsent").setEmailConsent;
+/* The emails a person chose, and the unsubscribe link each one carries
+   (App1 Q55): updateEmails.js. */
+const updateEmails = require("./updateEmails");
+exports.hourlyEmailSweep = updateEmails.hourlyEmailSweep;
+exports.emailUnsubscribe = updateEmails.emailUnsubscribe;
+
+// ══════════════════════════════════════════════
+// Setup counts (owner, 23 November 2026)
+// ══════════════════════════════════════════════
+//
+// How many times a day the welcome was shown and setup was started, as
+// plain totals with no identifier (lib/setupCounts.js). Anyone may send a
+// step, signed in or not, from the web or the iPhone; the body names the
+// step and nothing else is read. The ten-instance tier and each
+// instance's own allowance bound a flood without asking who sent it.
+const allowSetupCount = setupCounts.stepAllowance();
+exports.countSetupStep = functions
+  .runWith(ADMIN_HTTP_CAP)
+  .https.onRequest((req, res) => {
+    corsForAiEndpoints(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).end();
+        return;
+      }
+      try {
+        await setupCounts.serveSetupCount(req, res, {
+          db: admin.firestore(),
+          FieldValue: admin.firestore.FieldValue,
+          allow: allowSetupCount,
+          now: Date.now,
+        });
+      } catch (err) {
+        functions.logger.warn("countSetupStep.failed", {
+          message: String((err && err.message) || err),
+        });
+        if (!res.headersSent) res.status(204).end();
+      }
+    });
+  });
+
 // ══════════════════════════════════════════════
 // A shared post's public page (App1, Q50 and Q51)
 // ══════════════════════════════════════════════
@@ -9094,6 +9578,144 @@ exports.publicPostPage = functions
   );
 
 // ══════════════════════════════════════════════
+// A shared card's own page (Soc17 calls 1 to 3)
+// ══════════════════════════════════════════════
+//
+// A card that is not of a public post links to /card/<token>: a token the
+// sharer's app made when the share sheet opened. `sharedCard` keeps the
+// card's copy under it just before the share sheet is asked for, and takes
+// it back when the share is cancelled; `sharedCardPage` answers the address
+// with the website's page and the card, read with the Admin SDK. The rules
+// refuse every client read and write of `sharedCards`. lib/sharedCards.js
+// holds what a copy may carry and when it goes.
+const sharedCardPage = require("./lib/sharedCardPage");
+const sharedCardInvites = require("./lib/inviteCodes");
+
+exports.sharedCardPage = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onRequest((req, res) =>
+    sharedCardPage.serveSharedCard(req, res, {
+      db: admin.firestore(),
+      loadShell: loadPublicPostShell,
+      containsProfanity: profanityFilter.containsProfanity,
+      logger: functions.logger,
+    })
+  );
+
+/**
+ * sharedCard: the share sheet's side of a card's page. One callable, so
+ * the sheet's first call starts the instance its store will need, with
+ * three actions:
+ *
+ * - `prepare` (the sheet opened): the caller's invite code, made the first
+ *   time as getInviteCode makes it, for the words when a card cannot be
+ *   kept. `{ code }`.
+ * - `store` (Share tapped): keep `{ token, card, sources }`, the card as
+ *   drawn and the post or sessions it shows, which must be the caller's.
+ *   `{ stored: true }`.
+ * - `remove` (the share was cancelled, or went with another link): take the
+ *   copy back. Open to a restricted account, as deleting its own things is.
+ *
+ * Signed in, not being deleted; `prepare` and `store` refuse a restricted
+ * account (S4e: a card page reaches whoever has the link). `store` also
+ * needs a verified email, as every other public write does: a card page is
+ * words under a name on troposfit.com, and only a verified address is kept
+ * against a restricted account coming back (restrictedIdentities). Each
+ * action has its own limit. A refusal never stops a share: the sheet falls
+ * back to the invite link.
+ */
+exports.sharedCard = functions
+  .runWith(DEFAULT_HTTP_CAP)
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
+    }
+    const uid = context.auth.uid;
+    const action = data && data.action;
+    if (!["prepare", "store", "remove"].includes(action)) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Unknown action."
+      );
+    }
+    // Before any read, as the comment callables check it.
+    if (action === "store") {
+      assertCallerEmailVerified(
+        context,
+        "Verify your email to share a card’s own page."
+      );
+    }
+    const firestore = admin.firestore();
+    await accountDeletionLocks.assertCallableActorNotDeleting(firestore, uid);
+    const tooMany = () =>
+      new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many requests. Try again in a few minutes."
+      );
+    if (action === "remove") {
+      if (await isRateLimited(uid, "sharedCardRemove", 60, 600_000)) {
+        throw tooMany();
+      }
+      return sharedCards.removeSharedCard({
+        firestore,
+        uid,
+        token: data.token,
+      });
+    }
+    await restriction.assertNotRestricted(firestore, uid, functions);
+    const inviteCodeFor = async (owner) =>
+      (
+        await sharedCardInvites.getOrCreateInviteCode({
+          firestore,
+          uid: owner,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        })
+      ).code;
+    if (action === "prepare") {
+      if (await isRateLimited(uid, "sharedCardPrepare", 30, 600_000)) {
+        throw tooMany();
+      }
+      try {
+        return { code: await inviteCodeFor(uid) };
+      } catch (err) {
+        functions.logger.warn("sharedCard.prepare_failed", {
+          message: err && err.message,
+        });
+        return { code: null };
+      }
+    }
+    if (
+      (await isRateLimited(uid, "sharedCardStore", 20, 600_000)) ||
+      (await isRateLimited(uid, "sharedCardStoreDay", 100, 86_400_000))
+    ) {
+      throw tooMany();
+    }
+    try {
+      return await sharedCards.storeSharedCard({
+        firestore,
+        uid,
+        token: data.token,
+        card: data.card,
+        sources: data.sources,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        containsProfanity: profanityFilter.containsProfanity,
+        inviteCodeFor,
+        logger: functions.logger,
+      });
+    } catch (err) {
+      if (err instanceof sharedCards.SharedCardError) {
+        throw new functions.https.HttpsError(err.code, err.reason, {
+          reason: err.reason,
+        });
+      }
+      functions.logger.error("sharedCard.store_failed", {
+        message: err && err.message,
+      });
+      throw new functions.https.HttpsError("internal", "Something went wrong.");
+    }
+  });
+
+// ══════════════════════════════════════════════
 // PR-L L4 — weekly fell-behind detection
 // ══════════════════════════════════════════════
 //
@@ -9104,20 +9726,23 @@ exports.publicPostPage = functions
 // the adaptive-plan prompt on next app open (per the Q24 lock —
 // shift / compress / skip-and-continue).
 //
-// Schedule: Mondays 05:00 UTC. Runs AFTER `weeklyPerformanceRollup`
-// (Sundays 23:15 UTC) so any week-end reconciliation has settled
-// before the fell-behind check evaluates the prior week.
+// Schedule: 05:00 on each person's own Monday (K4, engine audit
+// 2026-11). It ran once at Monday 05:00 UTC, which is 21:00 on Sunday in
+// Los Angeles: a run later that evening never counted, and a week could be
+// flagged as fallen behind before it was over. Now the job runs at the top
+// of every UTC hour of Sunday and Monday, and grades a person only in the
+// hour that is 05:00 on their Monday (UTC for one with no timezone), from
+// the user document the sweep's page already holds, so the other hours
+// read nothing more.
 //
 // Bounded reads — same `lastActiveAt >= now - 30d` discipline as
 // other sweep functions; we don't iterate the full users collection
 // even on query failure.
 //
 // Implementation notes:
-//   - "Prior week" is Mon..Sun in UTC (Monday-anchored per RunWk2;
-//     it was Sun..Sat before that). The server runs in UTC and
-//     `date` fields on saved runs are local-date strings — close
-//     enough at the 50% threshold that timezone edges don't matter
-//     for the prompt trigger.
+//   - "Prior week" is the person's own Mon..Sun (Monday-anchored per
+//     RunWk2; it was Sun..Sat before that), matched against the
+//     local-date strings saved runs carry in `date`.
 //   - "Real saved run" mirrors the volume-eligibility predicate
 //     from `onRunCreated`: not invalid, not save-anyway, distance
 //     ≥50m, duration ≥30s. Q5 P25 ("real activity only" for
@@ -9204,36 +9829,41 @@ async function _runWeeklyFellBehindCheckForUser(uid, range) {
   return decision;
 }
 
-// ── Scheduled: weekly fell-behind check (Mondays 05:00 UTC) ──
+// ── Scheduled: weekly fell-behind check (05:00 on each person's Monday) ──
 
 exports.weeklyFellBehindCheck = functions
   .runWith(SCHEDULED_CAP)
-  .pubsub.schedule("0 5 * * 1")
+  .pubsub.schedule("0 * * * 0,1")
   .timeZone("Etc/UTC")
   .onRun(() =>
     jobRuns.recordJobRun(db, "weeklyFellBehindCheck", async () => {
       let summary = null;
       try {
         console.log("weeklyFellBehindCheck: starting");
-        const range = _priorWeekUtcRange(Date.now());
-        console.log(
-          `weeklyFellBehindCheck: evaluating week ${range.weekKey} ` +
-            `(${range.weekStart}..${range.weekEnd})`
-        );
+        const now = Date.now();
+        let graded = 0;
         let setCount = 0;
         let clearCount = 0;
         summary = await sweepActiveUsers({
           name: "weeklyFellBehindCheck",
           cutoffDays: 30,
-          perUser: async (uid) => {
+          perUser: async (uid, profile) => {
+            const range = fellBehindWeek.weekDueForGrading(
+              now,
+              profile.timezone
+            );
+            if (!range) return;
+            graded += 1;
             const decision = await _runWeeklyFellBehindCheckForUser(uid, range);
             if (decision.action === "set") setCount += 1;
             if (decision.action === "clear") clearCount += 1;
           },
         });
         console.log(
-          `weeklyFellBehindCheck: done — set=${setCount}, clear=${clearCount}`
+          `weeklyFellBehindCheck: done — graded=${graded}, ` +
+            `set=${setCount}, clear=${clearCount}`
         );
+        summary = { ...summary, graded };
       } catch (err) {
         console.error("weeklyFellBehindCheck: fatal error:", {
           message: err.message,
@@ -9262,6 +9892,7 @@ exports._runWeeklyFellBehindCheckForUser = _runWeeklyFellBehindCheckForUser;
 // free at launch (no entitlement gate).
 // ═══════════════════════════════════════════════════════════════
 const goalSpaceMembership = require("./lib/goalSpaceMembership");
+const circleHandOn = require("./lib/circleHandOn");
 const { randomUUID: goalSpaceRandomId, randomInt } = require("crypto");
 
 // Short, human-shareable invite code: 8 chars from an unambiguous
@@ -9417,16 +10048,22 @@ exports.renameGoalSpace = functions
     }
   });
 
+/* Leaving a Circle. An owner leaving a live one hands it to the member
+   who joined earliest and can take it on, who is told (lib/circleHandOn);
+   with nobody to take it, it ends. Not refused to a restricted account:
+   leaving stays open (S4e). */
 exports.leaveGoalSpace = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
     const uid = await goalSpaceCallableGate(context, "goalSpaceLeave", 10);
     const spaceId = String(data?.spaceId || "");
     try {
-      await goalSpaceMembership.leaveGoalSpace({
+      await circleHandOn.leaveCircle({
         firestore: admin.firestore(),
         uid,
         spaceId,
+        serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
+        logger: functions.logger,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);
@@ -9446,6 +10083,8 @@ exports.removeGoalSpaceMember = functions
         uid,
         spaceId,
         memberUid: data?.memberUid,
+        now: Date.now(),
+        makeCode: goalSpaceInviteCode,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);
@@ -9885,6 +10524,15 @@ exports.onGoalSpaceEventCreated = functions
  * createNotification holds the block check and each recipient's switch,
  * and skips an account that is being deleted.
  */
+/** A follow request, or a direct follow, made again within a day of the
+ *  last one the person was told about tells them nothing new
+ *  (createNotification's `quietForMs`): no second push, and the row is not
+ *  made unread again. A request can be cancelled and made again, and a
+ *  follow undone and made again, as often as a client can write; each
+ *  request was pushed until the person blocked. Tropos heuristic: a day,
+ *  the same window as the props bundle's once a day. */
+const FOLLOW_NOTICE_QUIET_MS = 24 * 60 * 60 * 1000;
+
 async function sendFollowNotice({
   toUid,
   fromUid,
@@ -9911,6 +10559,13 @@ async function sendFollowNotice({
       serverTimestamp: admin.firestore.FieldValue.serverTimestamp,
       notificationId: `${type}_${fromUid}`,
       sourceEvent,
+      // A request made by joining from an invite is told whatever came
+      // before it: it is the one notice of the join, and its words differ.
+      // A direct follow too: unfollowing and following again made the
+      // row unread each time (it is not pushed, and is off by default).
+      ...((type === "follow_request" || type === "follow") && !fromInvite
+        ? { quietForMs: FOLLOW_NOTICE_QUIET_MS }
+        : {}),
     });
   } catch (err) {
     functions.logger.warn(`${logKey}.notification_failed`, {

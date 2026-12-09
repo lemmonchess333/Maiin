@@ -11,7 +11,7 @@ import {
 } from "@/lib/restTimerNotification";
 import { formatClock } from "@/utils/formatters";
 import { showRestOutside } from "@/lib/restOutside";
-import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
+import RestRing, { type RestNextSet } from "./RestRing";
 
 function playChime() {
   try {
@@ -66,6 +66,7 @@ export default function WorkoutRestTimer({
   const seconds = useElapsedSeconds(startedAt);
   const [target, setTarget] = useState(initialTarget);
   const chimeFired = useRef(false);
+  const lastCountdownSec = useRef<number | null>(null);
 
   const announce = useEffectEvent((words: string) => onAnnounce?.(words));
   useEffect(() => {
@@ -105,32 +106,43 @@ export default function WorkoutRestTimer({
   }, [startedAt, target, exerciseName]);
 
   // The rest outside the app: the tab's title, and the lock screen.
-  useEffect(
-    () => showRestOutside({ startedAt, target, exerciseName }),
-    [startedAt, target, exerciseName]
-  );
+  useEffect(() => showRestOutside({ startedAt, target }), [startedAt, target]);
 
   useEffect(() => {
+    const remaining = target - seconds;
+    if (
+      remaining >= 1 &&
+      remaining <= 3 &&
+      !document.hidden &&
+      !chimeFired.current &&
+      lastCountdownSec.current !== remaining
+    ) {
+      lastCountdownSec.current = remaining;
+      haptic("tick");
+    }
     if (seconds >= target && !chimeFired.current) {
       chimeFired.current = true;
-      haptic([200, 100, 200]);
+      haptic("restOver");
       playChime();
       announce("Rest over");
     }
   }, [seconds, target]);
 
+  const extend = (extra: number) => {
+    const elapsed = elapsedSecondsSince(startedAt);
+    // Re-arm an expired rest, without carrying its extension to the next.
+    if (extra > 0 && elapsed >= target) chimeFired.current = false;
+    const nextTarget = Math.max(elapsed, target + extra);
+    if (nextTarget - elapsed > 3) lastCountdownSec.current = null;
+    setTarget(nextTarget);
+  };
   return (
-    <CompactRestTimer
+    <RestRing
       seconds={seconds}
       target={target}
       next={next}
       onStop={onStop}
-      onExtend={(extra) => {
-        // Re-arm an expired rest, without carrying its extension to the next.
-        if (elapsedSecondsSince(startedAt) >= target)
-          chimeFired.current = false;
-        setTarget((value) => value + extra);
-      }}
+      onExtend={extend}
     />
   );
 }

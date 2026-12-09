@@ -33,6 +33,7 @@ import {
 import { isPaceEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { GPSPoint, Split } from "@/lib/gps";
+import type { RunLapSplit } from "@/lib/runLaps";
 import type { RouteQuality } from "@/lib/routeQuality";
 import type { RunConfig } from "@/components/run/RunSetupModal";
 import type { DistanceUnit } from "@/lib/distanceUnits";
@@ -81,6 +82,8 @@ export interface FinishedRun {
   /** The time and distance in the session's work segments, which a tempo
    *  is judged by (`plannedRunVerdict`); null for a run with none. */
   workPortion?: { seconds: number; meters: number } | null;
+  /** Per-interval or manual lap splits captured during the run. */
+  lapSplits?: RunLapSplit[];
   /** The shoe the run's distance goes on: the one picked at the start,
    *  else the default. */
   shoeId: string | null;
@@ -107,8 +110,9 @@ function startOf(run: FinishedRun, now: Date): Date {
   return first ? new Date(first) : now;
 }
 
-/** When the run started: its identity's start, else its first point. */
-function runStart(run: FinishedRun, now: Date): Date {
+/** When the run started: its identity's start, else its first point. The
+ *  saved run's `startedAt`, which runs are ranked by (`compareRunOrder`). */
+export function runStart(run: FinishedRun, now: Date = new Date()): Date {
   return run.identity ? new Date(run.identity.startedAt) : startOf(run, now);
 }
 
@@ -211,6 +215,9 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
     // Null, not absent, for a run with no work segments, as the verdict's
     // tone is.
     workPortion: run.workPortion ?? null,
+    ...(run.lapSplits && run.lapSplits.length > 0
+      ? { lapSplits: run.lapSplits }
+      : {}),
     // Phase B1: plan adherence at the top level, the field adherence
     // queries filter on. P0-6: `scheduledRunId` names the planned run it
     // was.

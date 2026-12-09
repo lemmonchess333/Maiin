@@ -410,4 +410,27 @@ describe("the block's pace, read from the runner's own running (Run24 (2), (4))"
         .blockInputs?.runsPaceSPerKm
     ).toBeCloseTo(390, 0);
   });
+
+  it("caps an unbenchmarked 8:00/km half-marathoner's long run at 18 km (144 min <= 150 min) and preserves heldLongKm mid-block", () => {
+    const slowHalf = plan("half", 16, {
+      recentRuns: usualRuns(START, 480),
+    });
+    // 20 km at 8:00/km is 160 min (> 150 min ceiling); 18 km is 144 min.
+    expect(peakKm(slowHalf.weeks)).toBe(18);
+
+    // If a block already held 20 km before a slow benchmark was confirmed,
+    // floorKm keeps 20 km so the plan does not drop below a distance held.
+    const held20 = plan("half", 16, {
+      currentDate: week(8),
+      weekStart: week(8),
+      planTotalWeeks: 16,
+      easyPaceSPerKm: 480,
+      blockInputs: {
+        startingPoint: raceBlockStartingPoint(REGULAR),
+        runsPaceSPerKm: 390,
+        heldLongKm: 20,
+      },
+    });
+    expect(peakKm(held20.weeks)).toBe(20);
+  });
 });

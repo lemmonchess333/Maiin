@@ -20,11 +20,15 @@ import { restoreRealTimers } from "@/test/fakeTimers";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { totalDistance, type GPSPoint } from "@/lib/gps";
 import { runTitle } from "@/lib/runLabels";
+import type { PlacedRun } from "@/lib/runPlacings";
+import { isPaceEligible } from "@/lib/runStatsEligibility";
 
 const h = vi.hoisted(() => ({
   run: null as Record<string, unknown> | null,
   mapProps: [] as Record<string, unknown>[],
   segmentRows: [] as unknown[],
+  placings: [] as unknown[],
+  placingCalls: [] as unknown[][],
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -32,6 +36,7 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "runner" },
     profile: { displayName: "Runner", darkMode: false },
   }),
+  useUid: () => "runner",
 }));
 vi.mock("@/hooks/useSessionDoc", () => ({
   useSessionDoc: () => ({
@@ -45,6 +50,14 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 }));
 vi.mock("@/hooks/usePrivacyZones", () => ({
   usePrivacyZones: () => ({ zones: [], loading: false, error: null }),
+}));
+vi.mock("@/hooks/useShoes", () => ({
+  useShoes: () => ({
+    shoes: [],
+    activeShoes: [],
+    defaultShoe: null,
+    loading: false,
+  }),
 }));
 vi.mock("@/hooks/useShareRoute", () => ({ useShareRoute: () => vi.fn() }));
 vi.mock("@/hooks/useSavedRoutes", () => ({
@@ -74,6 +87,14 @@ vi.mock("@/hooks/useRunSegmentEfforts", () => ({
     failed: false,
     rows: h.segmentRows,
   }),
+}));
+// Run29: the run's top three, from a read of every saved run in its own
+// hook (useRunPlacings.test.ts); the page hands it the run and draws them.
+vi.mock("@/hooks/useRunPlacings", () => ({
+  useRunPlacings: (...args: unknown[]) => {
+    h.placingCalls.push(args);
+    return h.placings;
+  },
 }));
 const renameRun = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/runRename", async (importOriginal) => ({
@@ -141,6 +162,8 @@ beforeEach(() => {
   h.run = null;
   h.mapProps.length = 0;
   h.segmentRows = [];
+  h.placings = [];
+  h.placingCalls.length = 0;
 });
 afterEach(() => cleanup());
 
@@ -177,6 +200,66 @@ describe("RunDetail — best efforts", () => {
     expect(within(card).getByText("1K").nextElementSibling?.textContent).toBe(
       "4:22"
     );
+  });
+
+  it("marks an effort that placed among the runs before it (Run29)", () => {
+    h.run = savedRun({
+      bestEfforts: [{ distance: 1000, time: 262, label: "1K" }],
+    });
+    h.placings = [{ meters: 1000, seconds: 262, place: 3, bestSeconds: 248 }];
+    renderDetail();
+    const card = screen.getByRole("region", { name: "Best efforts" });
+    expect(within(card).getByText("Your 3rd best")).toBeVisible();
+    // The hook ranks the time the card shows, for this account and run.
+    const [uid, run] = h.placingCalls.at(-1) as [
+      string,
+      { id: string; bestEfforts: { distance: number; time: number }[] },
+    ];
+    expect(uid).toBe("runner");
+    expect(run.id).toBe("run-1");
+    expect(run.bestEfforts).toEqual([
+      { distance: 1000, time: 262, label: "1K" },
+    ]);
+  });
+
+  it("hands the hook a legacy run as ranking and Bests read it (Run29)", () => {
+    /* No activityType: the saved-run reader reads it as a free run, so
+       it ranks other runs and sits on Bests; its own page places it by
+       the same rule, ordered by when it started. */
+    const started = new Date(2026, 9, 3, 8, 0);
+    h.run = savedRun({
+      activityType: undefined,
+      avgPace: 277,
+      startedAt: { toDate: () => started },
+      bestEfforts: [{ distance: 1000, time: 262, label: "1K" }],
+    });
+    renderDetail();
+    // POSITIVE anchor: the saved run rendered.
+    expect(screen.getByRole("region", { name: "Best efforts" })).toBeVisible();
+    const [, run] = h.placingCalls.at(-1) as [string, PlacedRun];
+    expect(run.activityType).toBe("freerun");
+    expect(run.startedAt).toEqual(started);
+    expect(isPaceEligible(run)).toBe(true);
+  });
+
+  it("does not list a 1K timed across a step faster than any runner (1 Nov)", () => {
+    /* Saved before #3036, the finish timed "1K 4:29" across the catch-up
+       a gap in the fixes made. The kept trace still has the step (445 m
+       more in 30 s), so the saved figure is not believed, and with the
+       step refused no 1K is left in the trace. */
+    const points = track(13, 30).map((p, i) =>
+      i >= 7 ? { ...p, lat: p.lat + 0.004, rawLat: p.rawLat + 0.004 } : p
+    );
+    h.run = savedRun({
+      points,
+      distance: totalDistance(points),
+      bestEfforts: [{ distance: 1000, time: 269, label: "1K" }],
+    });
+    renderDetail();
+    // POSITIVE anchor: the saved run rendered, splits and all.
+    expect(screen.getByRole("region", { name: "Splits" })).toBeVisible();
+    expect(screen.queryByText("4:29")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Best efforts" })).toBeNull();
   });
 
   it("does not search a thinned track for a run saved before efforts were kept", () => {
@@ -618,5 +701,66 @@ describe("RunDetail — segments (Run26 call 3)", () => {
     renderDetail();
     expect(screen.getByText("Saved despite invalid metrics")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Make a segment" })).toBeNull();
+  });
+});
+
+describe("RunDetail — TCX export", () => {
+  it("offers Export TCX for both outdoor GPS runs and indoor treadmill runs without GPS", () => {
+    h.run = savedRun({});
+    const { unmount } = renderDetail();
+    expect(screen.getByRole("button", { name: "Export GPX" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export TCX" })).toBeVisible();
+    unmount();
+
+    h.run = savedRun({ place: "treadmill", points: [] });
+    renderDetail();
+    expect(screen.queryByRole("button", { name: "Export GPX" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Export TCX" })).toBeVisible();
+  });
+});
+
+/* A tempo saved with "high_drift" before 28 November 2026 (the audit's
+   Appendix I): its second half was meant to be harder, so its page shows
+   the heart rate and no drift. An easy run keeps its drift line. */
+describe("RunDetail — heart-rate drift", () => {
+  const heartRate = {
+    averageBpm: 158,
+    maxBpm: 172,
+    coveredSeconds: 2700,
+    movingSeconds: 2700,
+    coverage: 1,
+    zoneSeconds: [0, 600, 900, 1200, 0],
+    belowZoneSeconds: 0,
+    maxHr: 190,
+    source: "apple-watch",
+    decoupling: {
+      pct: 16.4,
+      firstHalfAvgBpm: 153,
+      secondHalfAvgBpm: 168,
+      status: "high_drift",
+    },
+  };
+
+  it("shows no drift on a tempo run", () => {
+    h.run = savedRun({
+      activityType: "tempo",
+      runConfig: { activityType: "tempo" },
+      heartRate,
+    });
+    renderDetail();
+    expect(screen.getByText("158")).toBeInTheDocument();
+    expect(screen.queryByText(/second-half drift/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the drift on an easy run", () => {
+    h.run = savedRun({
+      activityType: "easy",
+      runConfig: { activityType: "easy" },
+      heartRate,
+    });
+    renderDetail();
+    expect(
+      screen.getByText(/Noticeable second-half drift/)
+    ).toBeInTheDocument();
   });
 });

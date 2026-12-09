@@ -18,7 +18,7 @@ import { describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { Beef } from "lucide-react";
 
-import MacroColumn from "../MacroColumn";
+import MacroColumn, { MacroColumnPlaceholder } from "../MacroColumn";
 
 describe("MacroColumn — tap contract", () => {
   it("calls onTap when the tile is clicked", () => {
@@ -109,6 +109,31 @@ describe("MacroColumn — tap contract", () => {
    * that reintroduces the disc would most likely do it on one branch,
    * which is exactly how the original asymmetry arose.
    */
+  it("draws both the icon and the bar in the macro's own colour", () => {
+    const { container } = render(
+      <MacroColumn
+        macroKey="protein"
+        Icon={Beef}
+        consumed={80}
+        target={160}
+        label="Protein"
+        color="#EC8AF5"
+        mode="eaten"
+      />
+    );
+    const icon = container.querySelector("svg")!;
+    expect(icon).not.toHaveClass("text-muted-foreground");
+    expect(icon.getAttribute("style") ?? "").toMatch(
+      /color:\s*(#EC8AF5|rgb\(236, 138, 245\))/i
+    );
+    const fill = container.querySelector<HTMLElement>(
+      "[data-macro-bar] > div"
+    )!;
+    expect(fill.getAttribute("style")).toMatch(
+      /background: (#EC8AF5|rgb\(236, 138, 245\))/i
+    );
+  });
+
   it("renders NO disc behind the icon, goal met or not", () => {
     function discOf(container: HTMLElement) {
       return container.querySelector<HTMLElement>(
@@ -173,11 +198,13 @@ describe("MacroColumn — accessible toggle label", () => {
     );
   }
 
+  /* Each name starts with the tile's words as drawn (WCAG 2.5.3, Label
+     in Name), then the grams against the target and what a tap does. */
   it("in EATEN mode, offers to show what is remaining", () => {
     renderIn("eaten");
     expect(
       screen.getByRole("button", {
-        name: "Show protein remaining. 42g logged of 120g",
+        name: "42g logged Protein. 42g logged of 120g. Show protein remaining",
       })
     ).toBeInTheDocument();
   });
@@ -186,7 +213,7 @@ describe("MacroColumn — accessible toggle label", () => {
     renderIn("left");
     expect(
       screen.getByRole("button", {
-        name: "Show protein logged. 42g logged of 120g",
+        name: "78g left Protein. 42g logged of 120g. Show protein logged",
       })
     ).toBeInTheDocument();
   });
@@ -207,7 +234,7 @@ describe("MacroColumn — accessible toggle label", () => {
     );
     expect(
       screen.getByRole("button", {
-        name: "Show carbs remaining. 10g logged of 200g",
+        name: "10g logged Carbs. 10g logged of 200g. Show carbs remaining",
       })
     ).toBeInTheDocument();
   });
@@ -323,12 +350,11 @@ describe("MacroColumn — the goal-reached state stays in the accessible name", 
 });
 
 /**
- * The bar fades when it is EMPTY, which since Food11 call 5 is a macro
- * with nothing logged, in both modes: the bar is what is logged.
- *
- * Before Food11, LEFT mode (the default) drew what was left, so a day
- * with nothing logged was a FULL bar and a target used up was an empty
- * one. The two LEFT cases below pinned that; they now pin the reverse.
+ * The bar fades when nothing is drawn on it. It follows the left and
+ * logged switch (`ringFill`), so that is nothing logged in the logged
+ * view and the target used up in the left one; a full left bar (nothing
+ * logged) is at full strength, and an empty first lap still carrying a
+ * second lap past the target does not fade it.
  *
  * Each case anchors on the accessible name first, so the opacity is read
  * from the state the test claims to be in.
@@ -351,32 +377,46 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
     return bar!;
   }
 
-  it("LEFT mode with nothing logged fades the empty track", () => {
-    // Food11 call 5: the bar is what is logged in both modes, so nothing
-    // logged is an empty bar here too. It was a full bar in this mode.
+  it("LEFT mode with nothing logged is a full bar at full strength", () => {
     const bar = renderAt("left", 0);
     expect(
       screen.getByRole("button", {
-        name: "Show protein logged. 0g logged of 150g",
+        name: "150g left Protein. 0g logged of 150g. Show protein logged",
       })
     ).toBeInTheDocument();
-    expect(bar.style.opacity).toBe("0.4");
+    expect(bar.style.opacity).toBe("1");
   });
 
   it("EATEN mode with nothing eaten fades the empty track", () => {
     const bar = renderAt("eaten", 0);
     expect(
       screen.getByRole("button", {
-        name: "Show protein remaining. 0g logged of 150g",
+        name: "0g logged Protein. 0g logged of 150g. Show protein remaining",
       })
     ).toBeInTheDocument();
     expect(bar.style.opacity).toBe("0.4");
   });
 
-  it("LEFT mode with the target reached draws the full bar at full strength", () => {
+  it("LEFT mode with the target reached fades the emptied track", () => {
     const bar = renderAt("left", 150);
     expect(
-      screen.getByRole("button", { name: /150g logged of 150g$/ })
+      screen.getByRole("button", { name: /150g logged of 150g\./ })
+    ).toBeInTheDocument();
+    expect(bar.style.opacity).toBe("0.4");
+  });
+
+  it("LEFT mode past the target keeps the track at full strength under its second lap", () => {
+    const bar = renderAt("left", 180);
+    expect(
+      screen.getByRole("button", { name: /180g logged of 150g\./ })
+    ).toBeInTheDocument();
+    expect(bar.style.opacity).toBe("1");
+  });
+
+  it("EATEN mode with the target reached draws the full bar at full strength", () => {
+    const bar = renderAt("eaten", 150);
+    expect(
+      screen.getByRole("button", { name: /150g logged of 150g\./ })
     ).toBeInTheDocument();
     expect(bar.style.opacity).toBe("1");
   });
@@ -411,7 +451,7 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
     for (const mode of ["left", "eaten"] as const) {
       const bar = renderAt(mode, 60);
       expect(
-        screen.getByRole("button", { name: /60g logged of 150g$/ })
+        screen.getByRole("button", { name: /60g logged of 150g\./ })
       ).toBeInTheDocument();
       expect(bar.style.opacity).toBe("1");
       cleanup();
@@ -420,12 +460,13 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
 });
 
 /**
- * Which way the bar runs (Food11 call 5): it is what is logged, in both
- * modes. The figure beside it follows the left and logged switch; the bar
- * does not. In "left" it used to start full and empty as food was logged.
+ * Which way the bar runs: with the left and logged switch, as the wheel's
+ * arc does (`ringFill`; owner, 23 November 2026, reversing Food11 call 5).
+ * Logged fills with what is logged; left starts full and empties. Past
+ * the target the second lap shows what is over, in both.
  */
-describe("MacroColumn — the bar is what is logged, in both modes", () => {
-  function fillWidth(mode: "left" | "eaten", consumed: number) {
+describe("MacroColumn — the bar follows the left and logged switch", () => {
+  function widths(mode: "left" | "eaten", consumed: number) {
     const { container } = render(
       <MacroColumn
         macroKey="protein"
@@ -438,34 +479,35 @@ describe("MacroColumn — the bar is what is logged, in both modes", () => {
         drawIn={false}
       />
     );
-    const fill = container.querySelector<HTMLElement>(
-      "[data-macro-bar] > div"
-    )!;
-    const width = fill.style.width;
+    /* Each layer is the track's width slid left: translateX(-60%)
+       shows 40% of it, and no transform shows all of it. */
+    const layers = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-macro-bar] > div")
+    ).map((el) => {
+      const slid = /translateX\((-?[\d.]+)%\)/.exec(el.style.transform);
+      return `${100 + Number(slid?.[1] ?? 0)}%`;
+    });
     cleanup();
-    return width;
+    return { fill: layers[0], over: layers[1] ?? null };
   }
 
-  it.each(["left", "eaten"] as const)(
-    "%s: empty with nothing logged",
-    (mode) => {
-      expect(fillWidth(mode, 0)).toBe("0%");
-    }
-  );
-
-  it.each(["left", "eaten"] as const)("%s: 60 of 150g is a 40% bar", (mode) => {
-    expect(fillWidth(mode, 60)).toBe("40%");
+  it.each([
+    // [logged, logged view, left view]
+    [0, "0%", "100%"],
+    [60, "40%", "60%"],
+    [150, "100%", "0%"],
+  ])("%i of 150g: logged %s, left %s", (consumed, logged, left) => {
+    expect(widths("eaten", consumed)).toEqual({ fill: logged, over: null });
+    expect(widths("left", consumed)).toEqual({ fill: left, over: null });
   });
 
-  it.each(["left", "eaten"] as const)(
-    "%s: full at the target and past it",
-    (mode) => {
-      expect(fillWidth(mode, 150)).toBe("100%");
-      expect(fillWidth(mode, 190)).toBe("100%");
-    }
-  );
+  it("past the target: logged full, left empty, and both carry what is over", () => {
+    // 180 of 150g: 30g over, a fifth of the target.
+    expect(widths("eaten", 180)).toEqual({ fill: "100%", over: "20%" });
+    expect(widths("left", 180)).toEqual({ fill: "0%", over: "20%" });
+  });
 
-  it("LEFT mode still counts the figure down while the bar fills", () => {
+  it("LEFT mode counts the figure down while the bar empties", () => {
     render(
       <MacroColumn
         macroKey="protein"
@@ -600,8 +642,76 @@ describe("MacroColumn — the row form", () => {
     drawRow("eaten");
     expect(
       screen.getByRole("button", {
-        name: "Show carbs remaining. 172g logged of 273g",
+        name: "Carbs 172g logged. 172g logged of 273g. Show carbs remaining",
       })
     ).toBeInTheDocument();
+  });
+});
+
+/* The placeholder is the tile's own lines, so the card it stands in is
+   the same height before and after the meals land. Bars sized by hand
+   were 10px short of the tile, and Home's food card grew by that when the
+   day's meals arrived, moving the tiles under it. jsdom lays nothing out,
+   so this holds the classes that give each line its height. */
+describe("MacroColumnPlaceholder", () => {
+  const sizing = (element: Element | null | undefined) =>
+    // The attribute, not `className`: an svg's is not a string.
+    (element?.getAttribute("class") ?? "")
+      .split(/\s+/)
+      .filter((c) => /^(text-|leading-|mt-|h-|size-|font-)/.test(c))
+      .sort()
+      .join(" ");
+
+  it.each(["tile", "compact"] as const)(
+    "has the %s tile's lines, each in its own type",
+    (size) => {
+      const real = render(
+        <MacroColumn
+          macroKey="protein"
+          Icon={Beef}
+          consumed={42}
+          target={120}
+          label="Protein"
+          color="#000"
+          mode="left"
+          size={size}
+        />
+      );
+      const tile = real.container.querySelector("[data-macro='protein']")!;
+      const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
+      const lines = {
+        icon: sizing(tile.querySelector("svg")),
+        figure: sizing(figure),
+        unit: sizing(tile.querySelector("[data-macro-unit]")),
+        word: sizing(figure.nextElementSibling),
+        bar: sizing(tile.querySelector("[data-macro-bar]")),
+        name: sizing(tile.lastElementChild),
+      };
+      real.unmount();
+
+      const held = render(
+        <MacroColumnPlaceholder label="Protein" size={size} />
+      );
+      const group = screen.getByRole("group", { name: "Protein loading" });
+      const [icon, text, bar, name] = Array.from(
+        group.firstElementChild!.children
+      );
+      const [heldFigure, heldWord] = Array.from(text.children);
+      expect(sizing(icon)).toBe(lines.icon);
+      expect(sizing(heldFigure)).toBe(lines.figure);
+      expect(sizing(heldFigure.lastElementChild)).toBe(lines.unit);
+      expect(sizing(heldWord)).toBe(lines.word);
+      expect(sizing(bar)).toBe(lines.bar);
+      expect(sizing(name)).toBe(lines.name);
+      held.unmount();
+    }
+  );
+
+  it("says nothing but that it is loading", () => {
+    render(<MacroColumnPlaceholder label="Protein" size="compact" />);
+    const group = screen.getByRole("group", { name: "Protein loading" });
+    expect(group.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(group.querySelector("[data-macro]")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

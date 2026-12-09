@@ -1,8 +1,8 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Check, Ban } from "lucide-react";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { runStripLines } from "@/lib/runProgrammeViewModel";
 
@@ -92,26 +92,17 @@ export default function ProgrammeWeekSelector({
   const runTwoLines =
     sport === "run" &&
     cells.some((cell) => runStripLines(cell.bottomLabel).length > 1);
-  // Sport colour drives the today/selected circle — purple for lifting,
-  // coral for running — so the selector reads as belonging to its tab.
-  const SPORT = sport === "run" ? THEME.running : THEME.brand;
-  /* The identity fills the dot and draws its ring; words take the AA
-     text step, which the bare identity misses on the page canvas. */
-  const SPORT_TEXT =
-    sport === "run"
-      ? "hsl(var(--running-strong))"
-      : "hsl(var(--lifting-strong))";
-  /* A done day is filled with its sport at 30%, the way Home's week strip
-     fills a logged day (DS3), not the success green: the strips read as
-     one control, and green is kept for status that is not a sport. The
+  /* Today and the selected day are chrome, so they are neutral, as every
+     selected state is (DS10 call 1): a ring and a halo in the text colour
+     for today, the segmented control's fill under its own ink for the
+     selected day (near-black under white on the light theme, near-white
+     under near-black on the dark one). The sport stays in the done days' fill, which is the
+     person's data, as Home's week strip fills a logged day (DS3); the
      check takes the foreground, which reads on the tint in both themes. */
+  const MARK = "hsl(var(--foreground))";
+  const HALO = "0 0 0 4px hsl(var(--foreground) / 0.1)";
   const DONE_FILL = `hsl(var(--${sport === "run" ? "running" : "lifting"}) / 0.3)`;
-  /* The selected day's fill sits under a white number, so it takes the
-     sport's `-fill` step, as the filled buttons do: white on the bare
-     identity is 3.87:1 for purple and 3.58:1 for coral, under the 4.5:1
-     a 14px number needs. The ring and the halo keep the identity. */
-  const SELECTED_FILL =
-    sport === "run" ? "hsl(var(--running-fill))" : "hsl(var(--lifting-fill))";
+  const SELECTED_FILL = "hsl(var(--segment-selected))";
 
   /* Under 21em of row (a 320px phone) the row gives up its side inset and
      half of each gap, and a run's name sets tighter, so "Easy 30"
@@ -164,7 +155,7 @@ export default function ProgrammeWeekSelector({
             fill = DONE_FILL;
             bWidth = 0;
             bColor = "transparent";
-            glow = `0 0 0 4px ${SPORT}1A`;
+            glow = HALO;
             content = (
               <Check className="size-4 text-foreground" strokeWidth={3} />
             );
@@ -181,37 +172,37 @@ export default function ProgrammeWeekSelector({
             fill = SELECTED_FILL;
             bWidth = 0;
             bColor = "transparent";
-            glow = `0 0 0 4px ${SPORT}1A`;
+            glow = HALO;
             content = (
-              <span className="text-sm font-semibold font-mono tabular-nums text-white">
+              <span className="text-sm font-semibold font-mono tabular-nums text-segment-selected-foreground">
                 {cell.center}
               </span>
             );
-            labelColor = SPORT_TEXT;
+            labelColor = MARK;
           } else if (isToday) {
             fill = "transparent";
             bWidth = 2;
-            bColor = SPORT;
-            glow = `0 0 0 4px ${SPORT}1A`;
+            bColor = MARK;
+            glow = HALO;
             content = (
               <span
                 className="text-sm font-semibold font-mono tabular-nums"
-                style={{ color: SPORT_TEXT }}
+                style={{ color: MARK }}
               >
                 {cell.center}
               </span>
             );
-            labelColor = SPORT_TEXT;
+            labelColor = MARK;
           } else if (isSelected) {
             fill = SELECTED_FILL;
             bWidth = 0;
             bColor = "transparent";
             content = (
-              <span className="text-sm font-semibold font-mono tabular-nums text-white">
+              <span className="text-sm font-semibold font-mono tabular-nums text-segment-selected-foreground">
                 {cell.center}
               </span>
             );
-            labelColor = SPORT_TEXT;
+            labelColor = MARK;
           } else {
             // An upcoming day has the calm outline; a run-scope rest day has
             // none, so it reads as "nothing here" rather than "to do", as a
@@ -235,7 +226,7 @@ export default function ProgrammeWeekSelector({
               className="flex flex-col items-center flex-1 min-w-11"
             >
               {cell.topLabel !== undefined && (
-                <span className="text-caption text-muted-foreground mb-0.5">
+                <span className="text-micro text-muted-foreground mb-0.5">
                   {cell.topLabel}
                 </span>
               )}
@@ -244,8 +235,14 @@ export default function ProgrammeWeekSelector({
                 role="tab"
                 aria-selected={isSelected}
                 tabIndex={isSelected ? 0 : -1}
+                /* The name starts with what the circle shows, its number,
+                   then the day's name drawn under it (WCAG 2.5.3, Label
+                   in Name: Voice Control is spoken to with the words on
+                   the screen). A done or skipped day draws an icon and
+                   no number, so the number is still the day's position
+                   or date, not a word it hides. */
                 aria-label={
-                  `${cell.bottomLabel || cell.center}` +
+                  [cell.center, cell.bottomLabel].filter(Boolean).join(", ") +
                   (isCompleted
                     ? ", completed"
                     : isSkipped
@@ -288,12 +285,12 @@ export default function ProgrammeWeekSelector({
                   that remains, and CSS variables stay theme-correct in
                   both light and dark. Size is not tweened because it no
                   longer changes: every cell is `CELL_PX`. */}
-                <motion.div
+                <m.div
                   className="flex items-center justify-center rounded-full"
                   animate={{
                     boxShadow: glow ?? "0 0 0 0 transparent",
                   }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   style={{
                     width: CELL_PX,
                     height: CELL_PX,
@@ -304,7 +301,7 @@ export default function ProgrammeWeekSelector({
                   }}
                 >
                   {content}
-                </motion.div>
+                </m.div>
               </button>
               {/* The row is reserved whether or not this cell has a label.
                 Rest days render an empty span, so without a floor the
@@ -325,7 +322,7 @@ export default function ProgrammeWeekSelector({
               <span
                 data-cell-label
                 className={cn(
-                  "text-caption font-semibold text-center leading-tight block",
+                  "text-micro font-semibold text-center leading-tight block",
                   sport === "run"
                     ? cn(
                         "max-w-[calc(100%_+_0.25rem)] @max-[21em]:max-w-[calc(100%_+_0.125rem)] @max-[21em]:tracking-tighter",

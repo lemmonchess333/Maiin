@@ -17,6 +17,11 @@
  * edit; it does not claim to show the resulting workouts.
  */
 
+import {
+  takesBarbellAtHome,
+  takesPullUpBar,
+} from "@/features/program/programLabels";
+
 export interface ProgrammeSnapshot {
   primaryGoal: string;
   nutritionPhase: string;
@@ -37,6 +42,8 @@ export interface ProgrammeSnapshot {
   /** A barbell and a rack beside a home gym's or a minimal setup's kit
    *  (Lift4 (11)). */
   barbellAtHome?: boolean;
+  /** A pull-up bar beside it (Lift4 (11)). */
+  pullUpBar?: boolean;
 }
 
 export interface ProgrammeChange {
@@ -81,7 +88,8 @@ const SPLIT_LABELS: Record<string, string> = {
 const EQUIPMENT_LABELS: Record<string, string> = {
   full_gym: "Full gym",
   home_gym: "Home gym",
-  minimal: "Minimal / bodyweight",
+  minimal: "Minimal",
+  no_equipment: "No equipment",
 };
 
 const INJURY_LABELS: Record<string, string> = {
@@ -94,7 +102,6 @@ const INJURY_LABELS: Record<string, string> = {
 
 const RUN_MODE_LABELS: Record<string, string> = {
   freeform: "Freeform",
-  structured: "Structured",
   race_prep: "Race prep",
 };
 
@@ -234,7 +241,7 @@ export function computeProgrammeChanges(
   }
 
   if (
-    draft.equipment !== "full_gym" &&
+    takesBarbellAtHome(draft.equipment) &&
     draft.barbellAtHome !== undefined &&
     saved.barbellAtHome !== undefined &&
     draft.barbellAtHome !== saved.barbellAtHome
@@ -243,6 +250,22 @@ export function computeProgrammeChanges(
       label: "A barbell and a rack",
       from: saved.barbellAtHome ? "Yes" : "No",
       to: draft.barbellAtHome ? "Yes" : "No",
+    });
+  }
+
+  // The bar answer is a change only within one setup: choosing another
+  // setup is the change, and the answer starts again from its own.
+  if (
+    takesPullUpBar(draft.equipment) &&
+    draft.equipment === saved.equipment &&
+    draft.pullUpBar !== undefined &&
+    saved.pullUpBar !== undefined &&
+    draft.pullUpBar !== saved.pullUpBar
+  ) {
+    changes.push({
+      label: "A pull-up bar",
+      from: saved.pullUpBar ? "Yes" : "No",
+      to: draft.pullUpBar ? "Yes" : "No",
     });
   }
 
@@ -348,5 +371,34 @@ export function programmePreservationNote(args: {
   const level = args.levelChanged
     ? " Your main lifts take the targets for your new level."
     : "";
-  return `We’ll update your plan with these settings and keep your current workouts — including any exercises you’ve customised.${refit}${level} ${week}, your history, and logged sessions stay.`;
+  return `We’ll update your plan with these settings and keep your current workouts, including any exercises you’ve customised.${refit}${level} ${week}, your history, and logged sessions stay.`;
+}
+
+/**
+ * The lift plan editor's sentence when a save moves the level up and the
+ * supporting lifts could take the new level's sets (Eng1 call 6,
+ * `levelSetsUpdate`): what updating does, then what stays. The two saves
+ * under it are the person's answer, asked once.
+ */
+export function levelSetsOfferNote(args: {
+  raised: number;
+  sets: number;
+  minutes: number;
+  weekNumber?: number;
+}): string {
+  const week =
+    typeof args.weekNumber === "number" && args.weekNumber > 0
+      ? `Week ${args.weekNumber}`
+      : "Your current week";
+  const lifts = `${args.raised} supporting ${args.raised === 1 ? "lift" : "lifts"}`;
+  return `Your main lifts take the targets for your new level. Update ${lifts} to ${args.sets} sets, fitted to your ${args.minutes} min sessions, or keep their sets. ${week}, your exercises, weights and history stay.`;
+}
+
+/** The sentence the focus change's update adds when the level moves up
+ *  too: "Save and update sessions" gives the supporting lifts their sets. */
+export function levelSetsWithFocusNote(args: {
+  raised: number;
+  sets: number;
+}): string {
+  return ` Updating also takes ${args.raised} supporting ${args.raised === 1 ? "lift" : "lifts"} to ${args.sets} sets for your new level.`;
 }

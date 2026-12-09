@@ -48,11 +48,23 @@ export function useBodySignals(enabled: boolean): UseBodySignals {
     key ? readString(key) === "1" : false
   );
   const [signals, setSignals] = useState<BodySignals | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- another account's flag
     setAsked(key ? readString(key) === "1" : false);
   }, [key]);
+
+  useEffect(() => {
+    if (!native || !enabled || !asked) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        setRefreshTick((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [native, enabled, asked]);
 
   useEffect(() => {
     if (!native || !enabled || !asked) {
@@ -86,11 +98,12 @@ export function useBodySignals(enabled: boolean): UseBodySignals {
     return () => {
       cancelled = true;
     };
-  }, [native, enabled, asked, today]);
+  }, [native, enabled, asked, today, refreshTick]);
 
   const connect = useCallback(async () => {
     if (!native || !enabled) return;
-    await requestBodySignalsReadPermission();
+    const status = await requestBodySignalsReadPermission();
+    if (status !== "granted") return;
     if (key) writeString(key, "1");
     setAsked(true);
   }, [native, enabled, key]);

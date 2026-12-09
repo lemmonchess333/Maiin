@@ -6,13 +6,15 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { THEME } from "@/lib/theme";
 
 /**
- * "Your week so far" for a week already read. The run finish screen reads
- * the week itself, once, because its plan row counts the same runs; the
- * workout's finish screen reads it through `WeekPulseCard`.
+ * "Your week so far" for a week already read: the run finish screen's,
+ * which reads the week itself, once, because its plan row counts the same
+ * runs. The lift's finish screen draws its week as Home's segments on its
+ * first screen instead (`FinishWeek`, owner, 29 November 2026).
  *
- * Its own file because the run finish screen loads it lazily: from
- * `WeekPulseCard`'s file it brought the hook's chunk with it, and with that
- * the workout finish screen's files, all preloaded on a run's screen.
+ * Its own file because the run finish screen loads it lazily: from the
+ * card that read the week for the lift's finish it brought the hook's
+ * chunk with it, and with that the workout finish screen's files, all
+ * preloaded on a run's screen.
  */
 export default function WeekPulseView({ pulse }: { pulse: WeekPulse | null }) {
   // Before the early return — a hook cannot sit behind one.
@@ -20,7 +22,7 @@ export default function WeekPulseView({ pulse }: { pulse: WeekPulse | null }) {
   if (!pulse) return null;
 
   return (
-    <div className="p-4 rounded-2xl bg-card border border-border/50 space-y-2">
+    <div className="p-4 rounded-2xl bg-card space-y-2 surface-flat">
       <SectionLabel>Your week so far</SectionLabel>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {pulse.lifts && (

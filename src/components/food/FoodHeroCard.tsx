@@ -4,8 +4,9 @@ import {
   useCalorieRingMode,
   setCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
-import { motion, AnimatePresence } from "framer-motion";
-import { ChevronRight, Share2 } from "lucide-react";
+import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
+import { Check, ChevronRight, Share2 } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
@@ -20,7 +21,6 @@ import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import AdaptiveWarmupBar from "./AdaptiveWarmupBar";
-import { PersonalTargetOffer } from "./PersonalTargetCard";
 import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 
@@ -112,8 +112,6 @@ export default function FoodHeroCard({
     setWheelCalories(dailyTotals.calories);
   }
 
-  // Celebration state — driven by a log that completes all three macros today
-  const [celebrating, setCelebrating] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   // S2 item 3: the share affordance appears ONLY on a goal-hit day (all
@@ -131,7 +129,8 @@ export default function FoodHeroCard({
   const [showCelebrationCaption, setShowCelebrationCaption] = useState(false);
 
   // Previous macro totals for transition detection
-  const prevTotalsRef = useRef(dailyTotals);
+  const { calories, protein, carbs, fat } = dailyTotals;
+  const prevTotalsRef = useRef({ calories, protein, carbs, fat });
   const firstMountRef = useRef(true);
 
   const toggleMode = () => {
@@ -145,19 +144,20 @@ export default function FoodHeroCard({
   // LOG_MOMENT_MS from the log. A setTimeout, because the animations are
   // driven by Framer Motion inside the child components.
   useEffect(() => {
+    const currentTotals = { calories, protein, carbs, fat };
     if (firstMountRef.current) {
       // Skip haptic on first mount / day switch
       firstMountRef.current = false;
-      prevTotalsRef.current = dailyTotals;
+      prevTotalsRef.current = currentTotals;
       return;
     }
 
     const prev = prevTotalsRef.current;
     const changed =
-      prev.calories !== dailyTotals.calories ||
-      prev.protein !== dailyTotals.protein ||
-      prev.carbs !== dailyTotals.carbs ||
-      prev.fat !== dailyTotals.fat;
+      prev.calories !== calories ||
+      prev.protein !== protein ||
+      prev.carbs !== carbs ||
+      prev.fat !== fat;
 
     if (!changed) return;
 
@@ -174,14 +174,14 @@ export default function FoodHeroCard({
       const todayKey = todayIsoDate();
       if (
         celebrated !== todayKey &&
-        didJustCompleteAll(prev, dailyTotals, targets)
+        didJustCompleteAll(prev, currentTotals, targets)
       ) {
         shouldCelebrate = true;
         writeString(celebratedKey, todayKey);
       }
     }
 
-    prevTotalsRef.current = dailyTotals;
+    prevTotalsRef.current = currentTotals;
 
     // Log-moment haptic at the 600ms mark (ring animation completion)
     const logHapticTimer = setTimeout(() => {
@@ -192,18 +192,15 @@ export default function FoodHeroCard({
     // they don't cascade synchronously inside the effect body.
     let celebrationStartTimer: ReturnType<typeof setTimeout> | undefined;
     let celebrationHapticTimer: ReturnType<typeof setTimeout> | undefined;
-    let celebrationGlowTimer: ReturnType<typeof setTimeout> | undefined;
     let celebrationCaptionTimer: ReturnType<typeof setTimeout> | undefined;
     if (shouldCelebrate) {
       celebrationStartTimer = setTimeout(() => {
-        setCelebrating(true);
         setShowCelebrationCaption(true);
       }, 0);
       celebrationHapticTimer = setTimeout(
         () => haptic("light"),
         LOG_MOMENT_MS + 100
       );
-      celebrationGlowTimer = setTimeout(() => setCelebrating(false), 800);
       celebrationCaptionTimer = setTimeout(
         () => setShowCelebrationCaption(false),
         2200
@@ -214,11 +211,13 @@ export default function FoodHeroCard({
       clearTimeout(logHapticTimer);
       if (celebrationStartTimer) clearTimeout(celebrationStartTimer);
       if (celebrationHapticTimer) clearTimeout(celebrationHapticTimer);
-      if (celebrationGlowTimer) clearTimeout(celebrationGlowTimer);
       if (celebrationCaptionTimer) clearTimeout(celebrationCaptionTimer);
     };
   }, [
-    dailyTotals,
+    calories,
+    protein,
+    carbs,
+    fat,
     dailyTargets.protein,
     dailyTargets.carbs,
     dailyTargets.fat,
@@ -232,7 +231,7 @@ export default function FoodHeroCard({
   // number, not a briefing. The day type and its rationale still exist
   // on the targets and still render in the Details sheet, which is
   // where a person who wants the why goes.
-  const celebrationCaptionText = `Goal hit ✓`;
+  const celebrationCaptionText = "Goal hit";
 
   // Trajectory line — suppressed; can be reinstated by importing
   // computeTrajectory from "@/lib/foodTrajectory" and passing its result.
@@ -260,38 +259,28 @@ export default function FoodHeroCard({
           264px on the page now, with Details under it. No box: the wheel
           is the shape. */}
       {/* `data-hero` is the screen scorer's mark (`npm run score:screens`),
-          as on Home's session hero: without it the largest block on the
-          screen is the light behind the wheel. */}
+          as on Home's session hero. The wheel stands on the flat page with
+          no light behind it (DESIGN_GUIDE §14o): its arc is the colour. */}
       <div data-hero="" className="relative flex flex-col items-center">
-        {/* One soft light of the food orange behind the wheel, fading into
-            the page (DESIGN_GUIDE §14o; DS4 §14m rule 13: one hue). Faint
-            enough to count as colour in neither theme (`.food-hero-glow`,
-            components.css, which draws it as a 170px circle at this box's
-            centre). The box runs out to the screen's edges and no
-            further: a 340px circle of its own would reach 10px past a
-            320px screen. */}
-        <div
-          aria-hidden="true"
-          className="food-hero-glow pointer-events-none absolute inset-x-[-16px] top-[-38px] h-[340px]"
-        />
         {/* Top left: the goal-hit caption, for the two seconds after the
             day's last goal is met. */}
         <div className="absolute left-0 top-0 max-w-[40%]">
           <AnimatePresence mode="wait">
             {showCelebrationCaption ? (
-              <motion.p
+              <m.p
                 key="celebration"
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.3 }}
-                className="text-micro font-semibold"
+                transition={{ duration: 0.3, ease: EASE_OUT }}
+                className="inline-flex items-center gap-1 text-micro font-semibold"
                 style={{
                   color: "hsl(var(--success-strong))",
                 }}
               >
-                {celebrationCaptionText}
-              </motion.p>
+                <span>{celebrationCaptionText}</span>
+                <Check className="size-3.5 shrink-0" aria-hidden="true" />
+              </m.p>
             ) : null}
           </AnimatePresence>
         </div>
@@ -306,7 +295,7 @@ export default function FoodHeroCard({
                 haptic("light");
                 setShareOpen(true);
               }}
-              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition-all"
+              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition"
             >
               <Share2 className="size-4" aria-hidden="true" />
             </button>
@@ -323,20 +312,25 @@ export default function FoodHeroCard({
             </p>
           </div>
         ) : (
-          <CalorieRing
-            consumed={holdWheel ? wheelCalories : dailyTotals.calories}
-            target={dailyTargets.finalTarget}
-            mode={mode}
-            onToggleMode={toggleMode}
-            trajectoryLabel={trajectoryLabel}
-            glowing={celebrating}
-            /* 350 ms and no wait of its own: on a log the page holds the
-               wheel for the flight's 250 ms first, so the wheel and the
-               macros (600 ms from the log) finish together. */
-            ringDurationMs={WHEEL_GROW_MS}
-            ringDelayMs={0}
-            drawIn={drawIn}
-          />
+          <div className="relative flex items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="food-hero-glow pointer-events-none absolute inset-0 rounded-full"
+            />
+            <CalorieRing
+              consumed={holdWheel ? wheelCalories : dailyTotals.calories}
+              target={dailyTargets.finalTarget}
+              mode={mode}
+              onToggleMode={toggleMode}
+              trajectoryLabel={trajectoryLabel}
+              /* 350 ms and no wait of its own: on a log the page holds the
+                 wheel for the flight's 250 ms first, so the wheel and the
+                 macros (600 ms from the log) finish together. */
+              ringDurationMs={WHEEL_GROW_MS}
+              ringDelayMs={0}
+              drawIn={drawIn}
+            />
+          </div>
         )}
 
         {/* The day's fuel label (App1 Q29), one line under the wheel:
@@ -363,10 +357,12 @@ export default function FoodHeroCard({
               haptic("light");
               onTapDrillDown();
             }}
-            aria-label="View nutrition breakdown"
-            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition-all"
+            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition"
           >
+            {/* Named "Details", the word on it, then what it opens, unseen
+                (WCAG 2.5.3, Label in Name). */}
             <span>Details</span>
+            <span className="sr-only">, view nutrition breakdown</span>
             <ChevronRight aria-hidden="true" className="size-4" />
           </button>
         )}
@@ -383,13 +379,9 @@ export default function FoodHeroCard({
         />
       )}
       {/* Where the bar leads for a free account (whole-app grill Q49, Q71,
-          Q87): its personal target, and the 7-day trial offered then. */}
-      {isToday && dailyTargets.personalTarget != null && (
-        <PersonalTargetOffer
-          personalTarget={dailyTargets.personalTarget}
-          currentTarget={dailyTargets.finalTarget}
-        />
-      )}
+          Q87), its personal target and the 7-day trial, is the page's one
+          Pro offer, at its foot (`FoodProOffer`), not here between the
+          wheel and the week. */}
       {/* Last week's steps against the activity level the target assumes
           (whole-app grill Q31): an offer of the level they fall in, beside
           the target it changes. Phone and Pro only; never on the web. */}

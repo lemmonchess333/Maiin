@@ -151,9 +151,17 @@ function standingFigures({
   const done = tallyWeek(workouts, runs).sessions;
   const keepPlanned =
     !weekIsCurrent && stored && Number.isInteger(stored.planned) && stored.planned > 0;
+  // Read on the member's own day, so race week leaves out the lifts the
+  // app rested (leaguePlanned.js, as the app counts them).
   const planned = keepPlanned
     ? stored.planned
-    : leaguePlanned(profile, programState, weekKey).planned;
+    : leaguePlanned(
+        profile,
+        programState,
+        weekKey,
+        weekKey,
+        currentWeek(profile && profile.timezone, now).today
+      ).planned;
   const points = rules.leaguePoints(done, planned);
   const reachedAt =
     stored && stored.points === points && stored.reachedAt
@@ -443,7 +451,11 @@ async function settleWeek(db, weekKey, { now, notify }) {
  *  those who may be placed (not restricted, not discovery-hidden). */
 async function eligiblePeople(db, { now, isHidden }) {
   const cutoff = now - rules.ACTIVE_DAYS * DAY_MS;
-  const snap = await db.collection("users").where("leagueOptIn", "==", true).get();
+  const snap = await db
+    .collection("users")
+    .where("leagueOptIn", "==", true)
+    .where("lastActiveAt", ">=", new Date(cutoff))
+    .get();
   const active = snap.docs
     .filter((d) => rules.millis((d.data() || {}).lastActiveAt) >= cutoff)
     .map((d) => d.id);

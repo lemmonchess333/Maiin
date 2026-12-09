@@ -77,13 +77,13 @@ async function rejection(promise) {
 
 describe("a block is refused as an activity the caller cannot see", () => {
   it("props", async () => {
+    const toggleSpy = vi.spyOn(socialCounters, "toggleKudos");
     vi.spyOn(blockGuard, "isBlockedBetween").mockResolvedValueOnce(true);
     const blocked = await rejection(
       toggleKudosCallable.run({ activityId: ACTIVITY }, CONTEXT)
     );
-    vi.spyOn(socialCounters, "toggleKudos").mockRejectedValueOnce(
-      notAccessible()
-    );
+    expect(toggleSpy).not.toHaveBeenCalled();
+    toggleSpy.mockRejectedValueOnce(notAccessible());
     const unseen = await rejection(
       toggleKudosCallable.run({ activityId: ACTIVITY }, CONTEXT)
     );
@@ -96,11 +96,11 @@ describe("a block is refused as an activity the caller cannot see", () => {
 
   it("a comment", async () => {
     const data = { activityId: ACTIVITY, text: "Nice run" };
+    const commentSpy = vi.spyOn(socialCounters, "addComment");
     vi.spyOn(blockGuard, "isBlockedBetween").mockResolvedValueOnce(true);
     const blocked = await rejection(addCommentCallable.run(data, CONTEXT));
-    vi.spyOn(socialCounters, "addComment").mockRejectedValueOnce(
-      notAccessible()
-    );
+    expect(commentSpy).not.toHaveBeenCalled();
+    commentSpy.mockRejectedValueOnce(notAccessible());
     const unseen = await rejection(addCommentCallable.run(data, CONTEXT));
     expect(blocked).toEqual(unseen);
     expect(blocked.message).toBe("This activity is unavailable.");

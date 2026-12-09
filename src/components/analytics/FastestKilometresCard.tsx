@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import Card from "@/components/ui/Card";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 import { NewRecordChip } from "./PRCard";
 import type { BestEffortRow, Effort } from "@/lib/runInsights";
 import { finishTimeLabel, paceMinSec } from "@/lib/runLabels";
@@ -12,6 +13,12 @@ const day = (key: string) => formatDayMonth(parseLocalDate(key));
 
 const sameEffort = (a: Effort, b: Effort) =>
   a.runId === b.runId && a.seconds === b.seconds;
+
+/** What holds the fastest ever's first line before it is known. Never
+ *  shown; it only sets the placeholder's width, and the width decides
+ *  whether the column fits beside the row or drops under it. So it is as
+ *  wide as that line most often is: two digits and a three-letter month. */
+const FASTEST_EVER_STAND_IN = "Fastest ever · 00 Aug";
 
 /**
  * Fastest kilometres on the Running page (DS3): the quickest 1, 5 and
@@ -28,12 +35,20 @@ const sameEffort = (a: Effort, b: Effort) =>
  *
  * Gold only on a best set this week, as everywhere else. A range best that
  * is also the fastest ever, set earlier, says so in words.
+ *
+ * The fastest ever needs every run, read after the range's own. While
+ * that read is out (`allTimePending`) the card is drawn from the range's
+ * runs: each distance with its fastest in the range, which is already
+ * true, and a placeholder where the fastest ever goes. So the card is in
+ * its place between its neighbours from the start, and the read moves
+ * neither. Nothing is called a best until it is known.
  */
 export default function FastestKilometresCard({
   rows,
   unit,
   subtitle,
   newSinceKey,
+  allTimePending = false,
 }: {
   rows: readonly BestEffortRow[];
   unit: DistanceUnit;
@@ -41,21 +56,28 @@ export default function FastestKilometresCard({
   subtitle: string;
   /** The first day a best counts as new. */
   newSinceKey: string;
+  /** Every run is still being read: `rows` are the range's own, and each
+   *  row's `allTime` is not the fastest ever yet. */
+  allTimePending?: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
-    <Card as="section" aria-label="Fastest kilometres" className="space-y-3">
+    <Card
+      as="section"
+      tone="flat"
+      aria-label="Fastest kilometres"
+      className="space-y-3"
+    >
       <div>
         <h2 className="text-base font-bold text-foreground">
           Fastest kilometres
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Your quickest 1, 5 and 10 km within a run. {subtitle}.
-        </p>
+        <p className="text-sm text-muted-foreground">{subtitle}.</p>
       </div>
       <ul className="-mx-2">
         {rows.map(({ km, inRange, allTime }) => {
-          const isBestEver = inRange !== null && sameEffort(inRange, allTime);
+          const isBestEver =
+            !allTimePending && inRange !== null && sameEffort(inRange, allTime);
           const isNew = isBestEver && allTime.date >= newSinceKey;
           const shown = inRange ?? allTime;
           return (
@@ -98,7 +120,24 @@ export default function FastestKilometresCard({
                     )}
                   </div>
                   <div className="ml-auto shrink-0 text-right">
-                    {isBestEver && !isNew ? (
+                    {allTimePending ? (
+                      /* The two lines an older fastest ever takes, the
+                         taller of what can stand here, in their own
+                         type. */
+                      <>
+                        <p
+                          className="text-xs"
+                          data-testid="fastest-ever-pending"
+                        >
+                          <SkeletonText>{FASTEST_EVER_STAND_IN}</SkeletonText>
+                        </p>
+                        <p className="text-sm font-semibold font-mono tabular-nums">
+                          <SkeletonText>
+                            {finishTimeLabel(shown.seconds)}
+                          </SkeletonText>
+                        </p>
+                      </>
+                    ) : isBestEver && !isNew ? (
                       <p className="text-xs text-muted-foreground">
                         Your fastest ever
                       </p>

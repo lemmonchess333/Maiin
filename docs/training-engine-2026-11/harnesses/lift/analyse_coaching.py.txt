@@ -1,0 +1,33 @@
+import collections, json, sys
+f = sys.argv[1]
+rows=[l.rstrip("\n").split("\t") for l in open(f)]
+n=len(rows); names=['goal','days','kit','exp','min','sex']
+any_=collections.Counter(); dim=collections.defaultdict(collections.Counter); dimn=collections.defaultdict(collections.Counter); subj=collections.Counter()
+oc=collections.Counter(); ocm=collections.Counter(); ocby=collections.defaultdict(collections.Counter); ocmby=collections.defaultdict(collections.Counter)
+gains=collections.defaultdict(list)
+for r in rows:
+    parts=r[0].split("/"); found=[x for x in (r[1].split(",") if r[1] else [])]
+    kinds=set(x.split(":")[0] for x in found)
+    for i,nm in enumerate(names): dimn[nm][parts[i]]+=1
+    for k in kinds:
+        any_[k]+=1
+        for i,nm in enumerate(names): dim[(k,nm)][parts[i]]+=1
+    for x in found: subj[x]+=1
+    o=json.loads(r[2]); om=json.loads(r[3])
+    for k,v in o.items(): oc[k]+=v; ocby[parts[3]][k]+=v; ocby[parts[0]][k]+=v
+    for k,v in om.items(): ocm[k]+=v; ocmby[parts[3]][k]+=v; ocmby[parts[0]][k]+=v
+    for g in (r[4].split(",") if r[4] else []):
+        idd,pl,gn=g.split(":"); gains[(parts[3],idd)].append(float(gn))
+print(n,"seasons of 26 weeks")
+print("share of seasons with each finding:", {k: f"{v/n:.0%}" for k,v in any_.items()})
+for k in sorted(any_):
+    for nm in names:
+        print(f"  {k:14s} by {nm:5s}: "+"  ".join(f"{v}:{dim[(k,nm)][v]/dimn[nm][v]:.0%}" for v in dimn[nm]))
+print("subjects:", subj.most_common(30))
+tot=sum(oc.values()); totm=sum(ocm.values())
+print("all loaded lift-sessions:", {k: f"{v/tot:.1%}" for k,v in oc.most_common()}, tot)
+print("first lift of each session:", {k: f"{v/totm:.1%}" for k,v in ocm.most_common()}, totm)
+for key in ['beginner','intermediate','advanced','hypertrophy','strength','general','fat_loss','running']:
+    t=sum(ocmby[key].values()); print(f"  first lift, {key}: miss+lowered {(ocmby[key]['miss']+ocmby[key]['lowered'])/t:.1%}, step {ocmby[key]['step']/t:.1%}, reps {ocmby[key]['reps']/t:.1%}, hold {ocmby[key]['hold']/t:.1%}")
+for k,v in sorted(gains.items()):
+    v=sorted(v); print(f"  true-max gain over 26 wk, {k[0]} {k[1]}: median {v[len(v)//2]:+.1%} (n={len(v)}, p10 {v[len(v)//10]:+.1%}, p90 {v[len(v)*9//10]:+.1%})")

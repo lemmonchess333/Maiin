@@ -13,7 +13,6 @@ const about = (id: string) =>
   runSessionAbout(RUN_TEMPLATES.find((t) => t.id === id)!);
 
 /** A long run's race-pace finish, as `racePaceWorkFor` gives one. */
-const FINISH = { kind: "finish" as const, blockKm: 5, goalPaceS: 300 };
 /** A tempo at the goal pace, as `racePaceWorkFor` gives one. */
 const TEMPO = { kind: "tempo" as const, goalPaceS: 300 };
 
@@ -120,28 +119,9 @@ describe("runSessionAbout", () => {
         }
       }
     }
-    // A long run that finishes at race pace has lines and a reason of its
-    // own (Run21 (2)), in the build. One with race-pace blocks never
-    // finishes at it (Run24 (5)), and has its own below.
-    for (const t of RUN_TEMPLATES.filter(
-      (x) => x.type === "long" && !x.config.racePaceBlocks
-    )) {
-      const lines = runSessionAbout(t, { racePace: FINISH });
-      const why = runSessionExplainer({
-        type: t.type,
-        templateId: t.id,
-        currentWeek: 9,
-        totalWeeks: 16,
-        distance: "marathon",
-        racePace: "finish",
-      });
-      expect(why, t.id).toMatch(/rehearses race day/);
-      for (const line of [lines.what, lines.feel, lines.ifWrong]) {
-        const shared = [...phrases(why!)].filter((p) => phrases(line).has(p));
-        expect(shared, `${t.id} with race pace`).toEqual([]);
-      }
-    }
-    // So has a long run with blocks at race pace (Run24 (5)).
+    // A long run with blocks at race pace has lines and a reason of its own
+    // (Run24 (5)); since Eng1 call 12 it is the one long run that runs race
+    // pace.
     for (const t of RUN_TEMPLATES.filter((x) => x.config.racePaceBlocks)) {
       const lines = runSessionAbout(t, {
         racePace: { kind: "blocks", goalPaceS: 300 },
@@ -199,44 +179,24 @@ describe("runSessionAbout", () => {
   });
 });
 
-describe("a long run that finishes at race pace (Run21 (2))", () => {
-  // Appendix B: "A long run with a section at goal race pace near the end."
-  // Its plain lines said "Easy, like your easy days" and "Finishing
-  // comfortably matters more than the pace", which the finish contradicts.
+/* Eng1 call 12 (owner, 28 November 2026): race pace in a long run is the
+   plan's alone, its race-pace blocks; a plain long run stays easy, with
+   the plain long run's lines and name. It used to finish at race pace in
+   the build (Run21 (2)'s "Long run with race pace"). */
+describe("a plain long run, which never finishes at race pace (Eng1 call 12)", () => {
   const long15 = RUN_TEMPLATES.find((t) => t.id === "long_15k")!;
 
-  it("says what it is, how it should feel and what to do if race pace won't come", () => {
-    const lines = runSessionAbout(long15, { racePace: FINISH });
-    expect(lines.what).toBe(
-      "Your longest run of the week, finishing at your goal race pace."
-    );
-    expect(lines.feel).toMatch(/^Easy until the final stretch/);
-    expect(lines.ifWrong).toMatch(/Run the rest easy/);
-    for (const line of [lines.what, lines.feel, lines.ifWrong]) {
-      expect(line).not.toMatch(/like your easy days|comfortably matters/);
-    }
-  });
-
-  it("keeps the plain long run's lines without one", () => {
+  it("keeps the plain long run's lines", () => {
     const lines = runSessionAbout(long15, { racePace: null });
     expect(lines.what).toBe("Your longest run of the week.");
     expect(lines.feel).toMatch(/^Easy, like your easy days/);
   });
 
-  it("is named for it: Appendix B's 'Long run with race pace'", () => {
-    expect(runSessionName(long15, FINISH, "km")).toBe(
-      "Long 15K with race pace"
-    );
+  it("is named as itself, in the reader's unit", () => {
     expect(runSessionName(long15, null, "km")).toBe("Long 15K");
+    expect(runSessionName(long15, null, "mi")).toBe("Long 9.3 mi");
     expect(runSessionName(undefined, null, "km")).toBe("Run");
     expect(runSessionName(undefined, null, "km", "Free run")).toBe("Free run");
-  });
-
-  it("is named in miles for a reader in miles", () => {
-    expect(runSessionName(long15, FINISH, "mi")).toBe(
-      "Long 9.3 mi with race pace"
-    );
-    expect(runSessionName(long15, null, "mi")).toBe("Long 9.3 mi");
   });
 });
 
@@ -309,14 +269,11 @@ describe("each session's shape, and the name coaches give it (Run21 (2))", () =>
     expect(
       runSessionAbout(find("tempo_20"), { racePace: TEMPO }).alsoCalled
     ).toBeUndefined();
-    expect(
-      runSessionAbout(find("long_15k"), { racePace: FINISH }).alsoCalled
-    ).toBeUndefined();
   });
 
   it("keeps physiology words out of the other lines", () => {
     for (const t of RUN_TEMPLATES) {
-      for (const racePace of [null, FINISH, TEMPO]) {
+      for (const racePace of [null, TEMPO]) {
         const { what, feel, ifWrong } = runSessionAbout(t, { racePace });
         for (const line of [what, feel, ifWrong]) {
           expect(line, t.id).not.toMatch(

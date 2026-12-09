@@ -1,0 +1,111 @@
+/** Scratch (research only): where a session's rows start when the plan has
+ *  deliberately lightened the lift, and what a mid-session swap starts at. */
+import { it } from "vitest";
+import { build } from "./checks";
+import { startingSetRows } from "@/features/program/setStartValues";
+import { buildInitialSetLogs } from "@/features/program/warmupRamp";
+import {
+  applySessionSets,
+  easeBackIn,
+  raceWeekSession,
+  applyDeload,
+} from "@/features/program/programEngine";
+import { buildEasierSession } from "@/features/program/easierToday";
+import { readSessionSets } from "@/features/program/sessionSets";
+import { swappedForToday } from "@/features/program/sessionSwap";
+import { followedWeight } from "@/features/program/sessionSets";
+import { loadContextFrom } from "@/features/program/startingLoads";
+import type { ProgramExercise, ProgramState } from "@/features/program/programTypes";
+
+const plan = build({ primaryGoal: "strength", daysPerWeek: 3, experience: "intermediate" });
+const st = plan.programState as ProgramState;
+const find = (id: string) => {
+  for (const [d, day] of st.workouts.entries())
+    for (const [e, ex] of day.exercises.entries()) if (ex.exerciseId === id) return { d, e, ex };
+  throw new Error("no " + id);
+};
+
+const rowsFor = (ex: ProgramExercise, last: { weight: number; reps: number }[]) =>
+  startingSetRows(buildInitialSetLogs([ex], "kg")[0], ex, last)
+    .map((r) => `${r.type === "warmup" ? "w" : ""}${r.weight}x${r.reps}`)
+    .join("  ");
+
+it("a heavier set last time survives every deliberately lighter session", () => {
+  const { d, e, ex } = find("squat");
+  const W = ex.weight;
+  const out: string[] = [`squat plan ${ex.sets}x${ex.reps} at ${W} kg`];
+  // Last time: the plan's weight on most sets, and one set heavier (a top
+  // set first, or the next weight tried on the last set).
+  const topFirst = [{ weight: W + 10, reps: ex.reps }, ...Array(ex.sets - 1).fill({ weight: W, reps: ex.reps })];
+  const heavierLast = [...Array(ex.sets - 1).fill({ weight: W, reps: ex.reps }), { weight: W + 2.5, reps: ex.reps }];
+  for (const [label, last] of [["top set first", topFirst], ["next weight tried on the last set", heavierLast]] as const) {
+    out.push(`\n# last time: ${label}: ${last.map((s) => `${s.weight}x${s.reps}`).join(", ")}`);
+    // the session's read of it (as the plan follows it)
+    const read = readSessionSets(last.map((s) => ({ ...s, completed: true, type: "working" })), ex.sets)!;
+    const after = applySessionSets(ex, read, false, 1, "2026-12-01", "kg");
+    out.push(`  plan after it: ${after.weight} kg x${after.reps}`);
+    out.push(`  normal next session rows: ${rowsFor(after, last)}`);
+    // Ease back in (10% and 20%)
+    for (const share of [0.1, 0.2]) {
+      const s2 = { ...st, workouts: st.workouts.map((day, i) => (i !== d ? day : { ...day, exercises: day.exercises.map((x, j) => (j === e ? after : x)) })) } as ProgramState;
+      const eased = easeBackIn(s2, share).workouts[d].exercises[e];
+      out.push(`  ease back in ${share * 100}%: plan ${eased.weight} kg, ${eased.sets} sets -> rows ${rowsFor(eased, last)}`);
+    }
+    // Race week (legs half weight, sets halved)
+    const rw = raceWeekSession(applyDeload(st.workouts.map((day, i) => (i !== d ? day : { ...day, exercises: day.exercises.map((x, j) => (j === e ? after : x)) }))), false, "kg");
+    const racedDay = rw.find((day) => !day.skipped);
+    const raced = racedDay?.exercises.find((x) => x.exerciseId === "squat");
+    if (raced) out.push(`  race week: plan ${raced.weight} kg, ${raced.sets} sets -> rows ${rowsFor(raced, last)}`);
+    else out.push(`  race week: squat not on the race-week session (day ${d})`);
+    // Easier today
+    const easier = buildEasierSession({ ...st.workouts[d], exercises: st.workouts[d].exercises.map((x, j) => (j === e ? after : x)) }, {}, { smallPlates: false, loadUnit: "kg" }).exercises[e];
+    out.push(`  easier today: plan ${easier.weight} kg, ${easier.sets} sets -> rows ${rowsFor(easier, last)}`);
+    // Lighter week
+    const deload = applyDeload([{ ...st.workouts[d], exercises: [after] }])[0].exercises[0];
+    out.push(`  lighter week: plan ${deload.weight} kg, ${deload.sets} sets -> rows ${rowsFor(deload, last)}`);
+  }
+  // Two misses with a heavier first set: 2.5 more tried on set 1, then misses.
+  const miss = [{ weight: W + 2.5, reps: ex.reps - 2 }, ...Array(ex.sets - 1).fill({ weight: W, reps: ex.reps - 2 })];
+  let cur = ex;
+  for (let i = 0; i < 2; i++) {
+    const read = readSessionSets(miss.map((s) => ({ ...s, completed: true, type: "working" })), cur.sets)!;
+    cur = applySessionSets(cur, read, false, 1, "2026-12-01", "kg");
+  }
+  out.push(`\n# two misses (sets ${miss.map((s) => `${s.weight}x${s.reps}`).join(", ")}): plan ${cur.weight} kg (lowered ${JSON.stringify(cur.lowered ?? null)}) -> rows ${rowsFor(cur, miss)}`);
+  console.log(out.join("\n"));
+});
+
+it("a swap for today takes the replacement's last weight at any reps", () => {
+  const out: string[] = [];
+  // The squat slot at 5 reps; front squat last done as a light 12-rep lift, and the reverse.
+  const { ex: squat } = find("squat");
+  const ctx = loadContextFrom({ weightKg: 80, gender: "male", experience: "intermediate" } as never);
+  for (const [planned, replacement, last] of [
+    [{ ...squat, reps: 12, baseReps: 12, repRangeMax: 15 }, "front-squat", [{ weight: 90, reps: 3 }, { weight: 90, reps: 3 }, { weight: 90, reps: 3 }]],
+    [{ ...squat, reps: 15, baseReps: 15 }, "leg-press", [{ weight: 200, reps: 5 }, { weight: 200, reps: 5 }, { weight: 200, reps: 5 }]],
+    [{ ...squat, reps: 4, baseReps: 4 }, "front-squat", [{ weight: 40, reps: 15 }, { weight: 40, reps: 15 }]],
+  ] as const) {
+    const lastWeight = followedWeight(last) ?? undefined;
+    const swapped = swappedForToday(planned as ProgramExercise, replacement, { lastWeight, loadContext: ctx });
+    const fresh = swappedForToday(planned as ProgramExercise, replacement, { loadContext: ctx });
+    out.push(`${planned.exerciseId} ${planned.sets}x${planned.reps} at ${planned.weight} -> ${replacement} (last ${last.map((s) => `${s.weight}x${s.reps}`).join(", ")}): today ${swapped.sets}x${swapped.reps} at ${swapped.weight} kg; rows ${rowsFor(swapped, [...last])}; with no history it would start at ${fresh.weight} kg`);
+  }
+  console.log(out.join("\n"));
+});
+
+it("a swap for today, from a real plan: an accessory slot swapped for the plan's own main lift", () => {
+  const p = build({ primaryGoal: "hypertrophy", daysPerWeek: 4, experience: "intermediate" });
+  const out: string[] = [];
+  const ctx = loadContextFrom({ weightKg: 80, gender: "male", experience: "intermediate" } as never);
+  const mains = p.programState.workouts.flatMap((d) => d.exercises).filter((e) => e.isAccessory !== true && e.weight > 0);
+  for (const day of p.programState.workouts)
+    for (const slot of day.exercises) {
+      if (slot.isAccessory !== true || (slot.repRangeMax ?? slot.reps) < 12 || out.length >= 6) continue;
+      const main = mains.find((m) => m.movementCategory === slot.movementCategory && m.exerciseId !== slot.exerciseId);
+      if (!main) continue;
+      const last = Array(main.sets).fill({ weight: main.weight, reps: main.reps });
+      const swapped = swappedForToday(slot, main.exerciseId, { lastWeight: followedWeight(last) ?? undefined, loadContext: ctx });
+      out.push(`${day.dayName}: ${slot.name} ${slot.sets}x${slot.reps}${slot.repRangeMax ? "-" + slot.repRangeMax : ""} at ${slot.weight} -> swap for ${main.name} (last ${main.sets}x${main.reps} at ${main.weight}): today ${swapped.sets}x${swapped.reps}${swapped.repRangeMax ? "-" + swapped.repRangeMax : ""} at ${swapped.weight} kg; rows ${rowsFor(swapped, last)}`);
+    }
+  console.log(out.join("\n"));
+});

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { CompletedSessionData } from "@/features/program/useProgram";
 import { completeLift } from "@/lib/liftCompletion";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
+import type { SavedRoutineExercise } from "@/lib/savedRoutines";
+import { exerciseFromRoutine } from "@/features/program/routineExercise";
 import {
   EMPTY_WORKOUT_DAY_INDEX,
   EMPTY_WORKOUT_DRAFT_EPOCH,
@@ -20,15 +22,27 @@ import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
 
 import WorkoutSession from "@/components/WorkoutSession";
 
+export interface RepeatWorkoutState {
+  repeatWorkout?: {
+    name?: string;
+    exercises?: SavedRoutineExercise[];
+  };
+}
+
 /**
  * An empty workout (Mob1 call 1): the lifting peer of Free run, started
  * from Train. The session opens with no exercises, ready for Add exercise,
  * and saves through the same `completeLift` as a programme day and a
  * routine, with `source: "free"` and no plan to move: no day is marked
  * done and no lift steps. It counts in the week as any saved lift does.
+ *
+ * When launched from a past workout's "Repeat workout" action, route state
+ * seeds the initial exercises and workout title while preserving the free
+ * empty-workout draft identity so resuming mid-session stays intact.
  */
 export default function EmptyWorkout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, profile } = useAuth();
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
      without asking "Resume workout?" again. Read as the page opens; the
@@ -54,6 +68,20 @@ export default function EmptyWorkout() {
       { replace: true }
     );
   }, [resumeInAddress, addressed, sessionId, setSearchParams]);
+
+  const repeatSeed = (location.state as RepeatWorkoutState | null)
+    ?.repeatWorkout;
+  const initialExercises = useMemo(() => {
+    const list = repeatSeed?.exercises;
+    return Array.isArray(list) && list.length > 0
+      ? list.map(exerciseFromRoutine)
+      : undefined;
+  }, [repeatSeed]);
+  const initialDayName = useMemo(
+    () =>
+      repeatSeed?.name ? emptyWorkoutName(repeatSeed.name) : undefined,
+    [repeatSeed]
+  );
 
   const day = useMemo(() => emptyWorkoutDay(), []);
 
@@ -97,6 +125,8 @@ export default function EmptyWorkout() {
       key={sessionId}
       draftScope={emptyWorkoutDraftScope(sessionId)}
       draftEpoch={EMPTY_WORKOUT_DRAFT_EPOCH}
+      initialExercises={initialExercises}
+      initialDayName={initialDayName}
       onCompleteDay={handleComplete}
       onClose={() => navigate("/program")}
       onViewWorkout={(id) =>

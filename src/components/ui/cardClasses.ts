@@ -25,12 +25,16 @@ import { cn } from "@/lib/utils";
 
 export type CardSize = "hero" | "compact";
 
-/** `card` floats on the page; `muted` sits flush, one step darker than the
+/** `card` floats on the page, and is a screen's hero; `flat` is every
+ *  other card, raised the same since the owner's call of 29 November 2026
+ *  (DESIGN_GUIDE §14s) through its own token, `--ds-shadow-flat`, so how
+ *  those cards look is one line (the name is the flat sweep's, 24 to 29
+ *  November); `muted` sits flush, one step darker than the
  *  page, for tiles that group beneath a floating card (the Weight/Steps
  *  pair under Water); `tinted` supplies no surface at all, for the
  *  sport-coloured CTA cards whose 8% wash the caller paints (the colour is
  *  the card's meaning, so it stays at the call site). */
-export type CardTone = "card" | "muted" | "tinted";
+export type CardTone = "card" | "flat" | "muted" | "tinted";
 
 const SIZE_CLASSES: Record<CardSize, { radius: string; padding: string }> = {
   hero: { radius: "rounded-2xl", padding: "p-4" },
@@ -39,7 +43,10 @@ const SIZE_CLASSES: Record<CardSize, { radius: string; padding: string }> = {
 
 const TONE_CLASSES: Record<CardTone, string> = {
   card: "bg-card card-shadow",
-  muted: "bg-muted",
+  flat: "bg-card surface-flat",
+  // A tile's lit edge on dark (DS6, §14o), at a chip's size: transparent
+  // in light, where the tile still sits flush.
+  muted: "bg-muted chip-edge",
   tinted: "",
 };
 

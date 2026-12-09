@@ -270,7 +270,7 @@ describe("SegmentedControl", () => {
     expect(onChange).toHaveBeenCalledWith(5);
   });
 
-  it("fills the selected option grey under a white label, with no edge (iOS track look)", () => {
+  it("fills the selected option with crisp neutral ink and thumb, with no edge (iOS track look)", () => {
     render(
       <SegmentedControl
         options={DAYS}
@@ -279,14 +279,19 @@ describe("SegmentedControl", () => {
         ariaLabel="Lift days"
       />
     );
-    const selected = screen.getByRole("radio", { name: "4" }).className;
-    expect(selected.split(" ")).toEqual(
-      expect.arrayContaining(["bg-segment-selected", "text-white"])
-    );
+    const selectedEl = screen.getByRole("radio", { name: "4" });
+    const selected = selectedEl.className;
+    expect(selected.split(" ")).toContain("text-segment-selected-foreground");
+    expect(
+      selected.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
     expect(selected).not.toMatch(/\bborder\b|shadow-sm|bg-card/);
     // Unselected segments are transparent on the shared track.
-    const unselected = screen.getByRole("radio", { name: "3" }).className;
+    const unselectedEl = screen.getByRole("radio", { name: "3" });
+    const unselected = unselectedEl.className;
     expect(unselected).not.toMatch(/bg-segment-selected|bg-card/);
+    expect(unselectedEl.querySelector(".bg-segment-selected")).toBeNull();
     expect(unselected).toContain("text-muted-foreground");
   });
 
@@ -332,9 +337,11 @@ describe("SegmentedControl", () => {
     expect(part).not.toContain("min-w-0");
     // Unselected parts stay transparent on the shared track.
     expect(part).not.toContain("bg-muted");
-    expect(screen.getByRole("radio", { name: "4" }).className).toContain(
-      "bg-segment-selected"
-    );
+    const selectedEl = screen.getByRole("radio", { name: "4" });
+    expect(
+      selectedEl.className.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
   });
 
   it("the plain fill layout still truncates and never wraps", () => {
@@ -357,7 +364,7 @@ describe("SegmentedControl", () => {
   /* A second level under a track control is text on a hairline: the
      selected tab is underlined, and none of the tabs is a filled pill. */
   it("the tabs emphasis underlines the selected tab and fills none", () => {
-    render(
+    const { rerender } = render(
       <SegmentedControl
         options={DAYS}
         value={4}
@@ -370,12 +377,34 @@ describe("SegmentedControl", () => {
     const group = screen.getByRole("radiogroup", { name: "Feed source" });
     expect(group.className).toContain("border-b");
     expect(group.className).not.toContain("bg-muted");
-    const selected = screen.getByRole("radio", { name: "4" }).className;
-    expect(selected).toContain("hsl(var(--primary))");
-    expect(selected).not.toContain("bg-segment-selected");
-    const other = screen.getByRole("radio", { name: "3" }).className;
-    expect(other).toContain("text-muted-foreground");
-    expect(other).not.toContain("hsl(var(--primary))");
+    const selectedEl = screen.getByRole("radio", { name: "4" });
+    expect(
+      selectedEl.className.includes("hsl(var(--primary))") ||
+        selectedEl.querySelector("[data-tab-underline]") !== null
+    ).toBe(true);
+    expect(selectedEl.className).not.toContain("bg-segment-selected");
+    const otherEl = screen.getByRole("radio", { name: "3" });
+    expect(otherEl.className).toContain("text-muted-foreground");
+    expect(otherEl.className).not.toContain("hsl(var(--primary))");
+    expect(otherEl.querySelector("[data-tab-underline]")).toBeNull();
+
+    // Switching value moves the underline to the newly selected tab.
+    rerender(
+      <SegmentedControl
+        options={DAYS}
+        value={5}
+        onChange={() => {}}
+        ariaLabel="Feed source"
+        emphasis="tabs"
+        layout="fill-wrap"
+      />
+    );
+    const nextEl = screen.getByRole("radio", { name: "5" });
+    expect(
+      nextEl.className.includes("hsl(var(--primary))") ||
+        nextEl.querySelector("[data-tab-underline]") !== null
+    ).toBe(true);
+    expect(selectedEl.querySelector("[data-tab-underline]")).toBeNull();
   });
 
   it("eases the press rather than snapping it", () => {
@@ -401,36 +430,29 @@ describe("SegmentedControl", () => {
     );
   });
 
-  it.each([
-    ["running", "bg-running-fill"],
-    ["lifting", "bg-lifting-fill"],
-  ] as const)(
-    "%s tone fills the selected segment in its sport's fill step",
-    (tone, fill) => {
-      render(
-        <SegmentedControl
-          options={[
-            { value: "a", label: "A" },
-            { value: "b", label: "B" },
-          ]}
-          value="b"
-          onChange={() => {}}
-          ariaLabel="Sport"
-          tone={tone}
-        />
-      );
-      // The sport colour rides in the fill, under a white label: a coral
-      // or purple label on the grey fill would miss AA.
-      const selected = screen.getByRole("radio", { name: "B" }).className;
-      expect(selected.split(" ")).toEqual(
-        expect.arrayContaining([fill, "text-white"])
-      );
-      expect(selected).not.toContain("bg-segment-selected");
-      expect(screen.getByRole("radio", { name: "A" }).className).not.toContain(
-        fill
-      );
-    }
-  );
+  it("fills the selected segment with the one neutral selected state (DS10)", () => {
+    render(
+      <SegmentedControl
+        options={[
+          { value: "lift", label: "Lift" },
+          { value: "run", label: "Run" },
+        ]}
+        value="run"
+        onChange={() => {}}
+        ariaLabel="Sport"
+      />
+    );
+    // Selected stays neutral on every control, the Lift/Run
+    // switch included: purple and coral mean sports, not "selected".
+    const selectedEl = screen.getByRole("radio", { name: "Run" });
+    const selected = selectedEl.className;
+    expect(selected.split(" ")).toContain("text-segment-selected-foreground");
+    expect(
+      selected.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
+    expect(selected).not.toMatch(/\bbg-(running|lifting|primary)/);
+  });
 });
 
 describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
@@ -440,7 +462,6 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
         ariaLabel="Train mode"
         value="lift"
         onChange={() => {}}
-        tone="lifting"
         size="sm"
         options={[
           { value: "lift", label: "Lift" },
@@ -463,12 +484,15 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     expect(group.className).not.toMatch(/(^|\s)bg-muted(\s|$)/);
   });
 
-  it("puts the selected fill on a 32pt pill inside the option, in its tone", () => {
+  it("puts the selected fill on a 32pt pill inside the option, in the neutral fill", () => {
     const { lift, run } = renderSlim();
     const pill = lift.firstElementChild as HTMLElement;
     expect(pill.className).toMatch(/\bh-8\b/);
-    expect(pill.className).toContain("bg-lifting-fill");
-    expect(lift.className).not.toContain("bg-lifting-fill");
+    expect(
+      pill.className.includes("bg-segment-selected") ||
+        pill.querySelector(".bg-segment-selected") !== null
+    ).toBe(true);
+    expect(lift.className).not.toContain("bg-segment-selected");
     expect((run.firstElementChild as HTMLElement).className).not.toMatch(
       /bg-(lifting|running)-fill/
     );

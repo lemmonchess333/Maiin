@@ -1,32 +1,31 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
-import { useEnoughPeople } from "@/hooks/useEnoughPeople";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
-import { roomShown } from "@/lib/enoughPeople";
-import { LEAGUE_LIGHT } from "@/features/league/leaguePalettes";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import LeagueJoin from "@/features/league/LeagueJoin";
+import LeagueJoinedBar from "@/features/league/LeagueJoinedBar";
 import TierBadge from "@/features/league/TierBadge";
 import {
   countdownLine,
   leagueCardState,
   lockedLine,
   sessionsLine,
+  showsJoinedCount,
   type RankedStanding,
 } from "@/features/league/league";
 import {
   demotionCount,
-  GROUP_MIN,
   promotionCount,
   tierName,
 } from "@/features/league/leagueRules";
@@ -42,9 +41,9 @@ import { useLeagueJoin } from "@/features/league/useLeagueJoin";
  * every social surface (`useBlockedUsers`); the places still count
  * everyone, so the numbers can skip one.
  *
- * Until Tropos has enough people to fill a league (App1 Q6), someone who
- * has not joined is not offered one here either: an old link brings them
- * back to Together.
+ * Before groups are made (App1 Q6, `src/lib/fillingUp.ts`) the page says
+ * what the league starts at and how many are in so far, and someone who
+ * has not joined can join here.
  */
 export default function League() {
   const uid = useUid();
@@ -54,7 +53,6 @@ export default function League() {
   const { blocked } = useBlockedUsers();
   const { isRestricted } = useRestrictedStatus(uid ?? undefined);
   const sharing = useLeagueJoin(league.reload);
-  const enough = useEnoughPeople();
   const optedIn = profile?.leagueOptIn === true;
   const [confirmLeave, setConfirmLeave] = useState(false);
   // The countdown moves on the minute.
@@ -64,28 +62,27 @@ export default function League() {
     return () => clearInterval(timer);
   }, []);
 
-  if (!optedIn && enough === false)
-    return <Navigate to="/social?tab=together" replace />;
-
   const leave = (
-    <Button
-      variant="destructive-tinted"
-      fullWidth
-      loading={sharing.busy === "leave"}
-      onClick={() => setConfirmLeave(true)}
-    >
-      Leave the league
-    </Button>
+    <div className="flex justify-center pt-1">
+      <Button
+        variant="ghost"
+        loading={sharing.busy === "leave"}
+        className="text-destructive-strong hover:bg-destructive/10"
+        onClick={() => setConfirmLeave(true)}
+      >
+        Leave the league
+      </Button>
+    </div>
   );
 
   let body: ReactNode;
-  if (!uid || league.loading || !roomShown(optedIn, enough)) {
+  if (!uid || league.loading) {
     body = (
       <ul aria-label="Loading the league" className="space-y-2">
         {[0, 1, 2, 3].map((i) => (
           <li
             key={i}
-            className="flex items-center gap-3 rounded-xl bg-card p-3"
+            className="flex items-center gap-3 rounded-xl bg-card p-3 surface-flat"
           >
             <Skeleton className="size-6 rounded-full" />
             <Skeleton className="size-9 rounded-full" />
@@ -128,14 +125,14 @@ export default function League() {
       const locked = state.kind === "locked";
       body = (
         <>
-          <div className={cardClasses({ className: "space-y-2" })}>
+          <div className={cardClasses({ className: "space-y-3" })}>
             <div className="flex items-center gap-[12px]">
               <TierBadge
                 tier={locked ? "bronze" : state.tier}
                 size={48}
                 className="shrink-0"
               />
-              <h2 className="min-w-0 flex-1 text-h3 font-bold leading-tight">
+              <h2 className="min-w-0 flex-1 text-h3 font-semibold leading-tight">
                 {locked ? "You’re in" : `${tierName(state.tier)} league`}
               </h2>
             </div>
@@ -144,11 +141,23 @@ export default function League() {
                 ? lockedLine(state.joined, state.needed)
                 : "Your group starts on Monday."}
             </p>
+            {locked && showsJoinedCount(state.joined) && (
+              <LeagueJoinedBar joined={state.joined} needed={state.needed} />
+            )}
             <p className="text-xs text-muted-foreground text-pretty">
               Groups of about 20 are made each Monday from people who trained in
               the last 14 days. You score on the sessions you do against your
               own plan.
             </p>
+            {locked && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => navigate("/social?tab=find")}
+              >
+                Invite a friend
+              </Button>
+            )}
           </div>
           {leave}
         </>
@@ -187,13 +196,7 @@ export default function League() {
       <ConfirmDialog
         open={confirmLeave}
         title="Leave the league?"
-        description={
-          /* At small numbers Social offers no league to join (App1 Q6),
-             so the way back is not promised. */
-          enough
-            ? "Your row comes out of this week’s group now, and you won’t be placed in the next one. You can join again from Social, starting in Bronze."
-            : `Your row comes out of this week’s group now, and you won’t be placed in the next one. Social offers the league again once ${GROUP_MIN} people are training on Tropos.`
-        }
+        description="Your row comes out of this week’s group now, and you won’t be placed in the next one. You can join again from Social, starting in Bronze."
         confirmLabel="Leave"
         destructive
         onConfirm={() => {
@@ -231,7 +234,6 @@ function Standings({
   const shown = ranked.filter((s) => s.uid === uid || !blocked.has(s.uid));
   const firstBelowUp = shown.findIndex((s) => s.rank > up);
   const firstDown = shown.findIndex((s) => s.rank > n - down);
-  const metal = LEAGUE_LIGHT[tier];
 
   return (
     <>
@@ -241,13 +243,6 @@ function Standings({
           "relative overflow-hidden"
         )}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: `radial-gradient(circle at 50% 0%, ${metal}4D, transparent 62%)`,
-          }}
-        />
         <div className="relative flex flex-col items-center gap-2 p-4 text-center">
           <TierBadge tier={tier} size={72} />
           <h2 className="text-h2 font-extrabold leading-tight">
@@ -309,7 +304,7 @@ function ZoneLine({ kind, count }: { kind: "up" | "down"; count: number }) {
       aria-label={label}
       className={cn(
         "flex items-center gap-2 py-1 text-xs font-semibold",
-        kind === "up" ? "text-success-strong" : "text-muted-foreground"
+        kind === "up" ? "text-foreground" : "text-muted-foreground"
       )}
     >
       {/* The rules give way before the words do: at large text on a
@@ -346,8 +341,10 @@ function StandingRow({
     <li
       aria-current={self ? "true" : undefined}
       className={cn(
-        "flex flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-2.5",
-        self ? "border border-primary/25 bg-primary/10" : "bg-card"
+        "flex flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-3",
+        self
+          ? "border border-primary/25 bg-primary/10"
+          : "bg-card surface-flat"
       )}
     >
       <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center text-sm font-bold font-mono tabular-nums text-foreground">
@@ -361,20 +358,35 @@ function StandingRow({
           size="md"
         />
       ) : (
-        <BlockAwareAvatar
+        <ProfileLink
           uid={standing.uid}
-          photoURL={standing.photo}
-          displayName={name}
-          size="md"
-        />
+          ariaLabel={`View ${name}’s profile`}
+          className="shrink-0"
+        >
+          <BlockAwareAvatar
+            uid={standing.uid}
+            photoURL={standing.photo}
+            displayName={name}
+            size="md"
+          />
+        </ProfileLink>
       )}
       <div className="min-w-[min(6em,100%)] flex-1">
-        <p
-          dir="auto"
-          className="truncate text-sm font-semibold text-foreground"
-        >
-          {name}
-        </p>
+        {self ? (
+          <p
+            dir="auto"
+            className="truncate text-sm font-semibold text-foreground"
+          >
+            {name}
+          </p>
+        ) : (
+          <ProfileLink
+            uid={standing.uid}
+            className="block truncate text-sm font-semibold text-foreground hover:underline"
+          >
+            <span dir="auto">{name}</span>
+          </ProfileLink>
+        )}
         <p className="text-xs font-mono tabular-nums text-muted-foreground">
           {sessionsLine(standing.done, standing.planned)}
         </p>

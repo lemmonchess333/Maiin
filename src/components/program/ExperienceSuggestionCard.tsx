@@ -62,19 +62,20 @@ export default function ExperienceSuggestionCard({
   const copy = levelSuggestionCopy(suggestion, profile?.primaryGoal);
 
   return (
-    <Card className="mt-3 rounded-xl">
-      <div className="flex items-start gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-          <GraduationCap className="size-4 text-primary" aria-hidden="true" />
-        </div>
+    <Card tone="flat" className="mt-3 rounded-xl">
+      <div className="flex items-start gap-2.5">
+        <GraduationCap
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-foreground">{copy.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{copy.summary}</p>
         </div>
       </div>
 
-      <details className="group mt-1 pl-12">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-lifting-strong [&::-webkit-details-marker]:hidden">
+      <details className="group mt-1 pl-[26px]">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
           Read more
           <ChevronDown
             className="size-4 transition-transform group-open:rotate-180"
@@ -84,11 +85,11 @@ export default function ExperienceSuggestionCard({
         <p className="text-sm text-muted-foreground">{copy.body}</p>
 
         {/* The evidence itself — the answer to "what's this based on?". */}
-        <div className="mt-3 space-y-1.5">
+        <div className="mt-3 space-y-2">
           {suggestion.evidence.slice(0, 3).map((e) => (
             <div
               key={e.exerciseId}
-              className="flex items-baseline justify-between gap-3 rounded-lg bg-muted px-3 py-2"
+              className="flex items-baseline justify-between gap-3 rounded-lg bg-muted px-3 py-2 chip-edge"
             >
               <span className="text-sm text-foreground truncate">{e.name}</span>
               <span className="text-xs font-mono tabular-nums text-muted-foreground shrink-0">
@@ -99,7 +100,7 @@ export default function ExperienceSuggestionCard({
           ))}
         </div>
 
-        <p className="mt-2 text-caption text-muted-foreground">{copy.basis}</p>
+        <p className="mt-2 text-micro text-muted-foreground">{copy.basis}</p>
       </details>
 
       <div className="mt-3 flex gap-2">

@@ -28,6 +28,7 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   HOME,
   LIFT_WEEK_BANNER,
+  PLAN,
   RUN_ABOUT,
   RUN_RECOVERY,
   TABS,
@@ -35,6 +36,8 @@ import {
   WORKOUT,
   runWeekLabel,
   runWeekTabName,
+  sessionCardName,
+  shownLiftDayName,
   trainRowText,
 } from "../journeyScreens";
 
@@ -169,16 +172,17 @@ describe("the tab bar the journeys move by", () => {
 
 describe("Train's start, as the journeys press it", () => {
   it("the startable day's card is started by its name", () => {
-    // Train hands the card its label (`Program.tsx`), and the card makes it
-    // the button's name.
-    const program = readFileSync(
+    // The day's session hands the card its label (`LiftSessionView`, on
+    // Train's Lift tab and a lift's own page), and the card makes it the
+    // button's name.
+    const session = readFileSync(
       resolve(
         dirname(fileURLToPath(import.meta.url)),
-        "../../pages/Program.tsx"
+        "../../components/program/LiftSessionView.tsx"
       ),
       "utf8"
     );
-    expect(program).toContain(`? "${WORKOUT.start}"`);
+    expect(session).toContain(`? "${WORKOUT.start}"`);
     const start = vi.fn();
     render(
       <SessionCommandCard
@@ -193,6 +197,42 @@ describe("Train's start, as the journeys press it", () => {
     );
     screen.getByRole("button", { name: WORKOUT.start }).click();
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Your plan's next lift, as the journeys find and start it", () => {
+  it("is a card named by its title, started by its button, headed by the shown name", () => {
+    const page = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../pages/TrainingPlan.tsx"
+      ),
+      "utf8"
+    );
+    // The button is drawn from the first paint, dimmed until the plan is
+    // checked, so its name is no longer one side of a condition.
+    expect(page).toContain(`primaryActionLabel="${PLAN.startNextLift}"`);
+    render(
+      <SessionCommandCard
+        sport="run"
+        eyebrow="Up next · Sat 12 Sep"
+        title="Long 12K (x)"
+        meta={["12 km"]}
+      />
+    );
+    expect(
+      screen.getByRole("region", { name: sessionCardName("Long 12K (x)") })
+    ).toBeTruthy();
+    expect(
+      shownLiftDayName(
+        [
+          "Full Body \u2014 Squat Focus",
+          "Full Body \u2014 Deadlift Focus",
+          "Full Body \u2014 Posterior Focus",
+        ],
+        1
+      )
+    ).toBe("Full Body B");
   });
 });
 
@@ -267,15 +307,15 @@ describe("Train's two halves and the run week", () => {
     const week = screen.getByRole("tablist", { name: TRAIN.runWeek });
     // A day still to run shows its day of the month; a done one, a check.
     for (const [name, day] of [
-      [runWeekTabName("Tempo", "today"), "1"],
-      [runWeekTabName("20K"), "3"],
+      [runWeekTabName(1, "Tempo", "today"), "1"],
+      [runWeekTabName(3, "20K"), "3"],
     ])
       expect(within(week).getByRole("tab", { name })).toHaveTextContent(
         new RegExp(`^${day}$`)
       );
     expect(
       within(week).getByRole("tab", {
-        name: runWeekTabName("15K", "completed"),
+        name: runWeekTabName(2, "15K", "completed"),
       })
     ).toBeInTheDocument();
   });

@@ -272,3 +272,51 @@ describe("a genuinely short block still reads as compressed", () => {
     }
   });
 });
+
+/* The engine tree's Q7 (Eng1 call 19's fix): a heavily compressed block's
+   "no quality at all" was read from the weeks LEFT while `compressed` is
+   read from the block, so setup's whole-plan preview and Train's outline
+   showed sessions the week, built on its own Monday, never held: a 50 mile
+   race 16 weeks out lost five weeks' sessions. Both are read from the
+   block now, so each week built on its Monday is the week setup showed. */
+describe("the week built on its Monday is the week setup showed", () => {
+  const ids = (week: readonly { templateId: string }[]) =>
+    week.map((r) => r.templateId).join(" ");
+  it.each([
+    ["50mi", 16, 5],
+    ["marathon", 10, 4],
+    ["marathon", 8, 4],
+    ["half", 7, 4],
+  ] as const)("%s, %i weeks out", (distance, weeksOut, runDays) => {
+    const start = "2026-03-09";
+    const targetDate = localDateString(new Date(2026, 2, 9 + weeksOut * 7 - 1));
+    const common = {
+      recentLayoff: "none" as const,
+      weekSchedule: generateSchedule(0, runDays),
+      raceGoal: { distance, targetDate },
+      weeklyRunDays: runDays,
+      easyPaceSPerKm: 330,
+    };
+    const setup = generateRacePlanV2({
+      ...common,
+      currentDate: start,
+      weekStart: start,
+    });
+    let blockInputs = setup.blockInputs;
+    setup.weeks.forEach((setupWeek, i) => {
+      const monday = localDateString(new Date(2026, 2, 9 + i * 7));
+      const built = generateRacePlanV2({
+        ...common,
+        currentDate: monday,
+        weekStart: monday,
+        planTotalWeeks: setup.totalWeeks,
+        blockInputs,
+        shortBase: setup.shortBase,
+      });
+      blockInputs = built.blockInputs;
+      expect(`week ${i + 1}: ${ids(built.weeks[0] ?? [])}`).toBe(
+        `week ${i + 1}: ${ids(setupWeek)}`
+      );
+    });
+  });
+});

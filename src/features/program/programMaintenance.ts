@@ -8,8 +8,10 @@ import {
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import type { ProgramState } from "./programTypes";
+import { runWeekKeyOf } from "./reductionWeek";
 import { areRaceRunDaysStale, raceIsInFuture } from "./raceRunDaysReconcile";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
+import { isRetiredRunMode } from "./runModeResolution";
 
 /**
  * The upkeep the programme engine does by itself, asked as questions of a
@@ -44,15 +46,15 @@ export function raceAwaitsItsEnding(
   );
 }
 
-/** The run plans this build makes (`race_prep`, `starter`, `rolling`) or
- *  retires (`structured`). A plan of any other kind was written by a newer
- *  build, and this build leaves it exactly as it is: rolling, refreshing or
- *  rebuilding it here would clear it, since every one of those paths reads
- *  a plan it does not know as free running. */
-const RUN_PLAN_MODES_THIS_BUILD_KNOWS: readonly string[] = [
+/** The run plans this build makes (`race_prep`, `starter`, `rolling`). It
+ *  also knows the retired `structured` one (`isRetiredRunMode`, App1 Q25),
+ *  which it reads as free running. A plan of any other kind was written by a
+ *  newer build, and this build leaves it exactly as it is: rolling,
+ *  refreshing or rebuilding it here would clear it, since every one of those
+ *  paths reads a plan it does not know as free running. */
+const RUN_PLAN_MODES_THIS_BUILD_MAKES: readonly string[] = [
   "race_prep",
   "starter",
-  "structured",
   "rolling",
 ];
 
@@ -62,7 +64,9 @@ export function isRunPlanFromNewerBuild(runPlan: unknown): boolean {
       ? (runPlan as { mode?: unknown }).mode
       : undefined;
   return (
-    typeof mode === "string" && !RUN_PLAN_MODES_THIS_BUILD_KNOWS.includes(mode)
+    typeof mode === "string" &&
+    !RUN_PLAN_MODES_THIS_BUILD_MAKES.includes(mode) &&
+    !isRetiredRunMode(mode)
   );
 }
 
@@ -104,19 +108,9 @@ export function isStarterPlanRunning(
   return profile.runMode === "starter" && state.runPlan?.mode === "starter";
 }
 
-/**
- * The week a plan's runs are in: its run days' week, or a starter plan's
- * own week, which it keeps when the schedule gives it no run day.
- */
-export function runWeekKeyOf(
-  state: Pick<ProgramState, "runDays" | "runPlan">
-): string | undefined {
-  if (state.runPlan?.mode === "starter" && state.runPlan.stageWeekKey)
-    return state.runPlan.stageWeekKey;
-  if (state.runPlan?.mode === "rolling" && state.runPlan.rollingWeekKey)
-    return state.runPlan.rollingWeekKey;
-  return state.runDays?.[0]?.weekKey ?? state.runPlan?.emptyRunWeekKey;
-}
+/** The week a plan's runs are in. It lives with the snapshots' weeks,
+ *  which the week engine reads too (`reductionWeek.ts`). */
+export { runWeekKeyOf };
 
 /**
  * The week the calendar rollover moves the plan on from. A race plan with

@@ -1,0 +1,47 @@
+/**
+ * Coming back after a break of 1 to 5 weeks, mid-plan: the first weeks back
+ * against the weeks before the break, and the runs done in them.
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("returning after a break", () => {
+  const RUNNERS = [
+    { key: "new", freq: "new", vdot: 26, weeklyMinutes: 0, runningWeeks: 0 },
+    { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+    { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+  ] as const;
+  for (const r of RUNNERS)
+    for (const goal of ["race-10k", "race-half", "race-marathon", "build_10k"] as const)
+      for (const len of [1, 2, 3, 4, 6])
+        for (const away of [false, true]) {
+          const answers = goal.startsWith("race-")
+            ? { runMode: "race_prep", raceDistance: goal.slice(5), raceTargetDate: at(24, 6) }
+            : { runMode: "freeform", rollingGoal: goal };
+          const breakStart = 10;
+          const breaks = Array.from({ length: len }, (_, i) => breakStart + i);
+          const persona = {
+            name: `brk-${r.key}-${goal}-${len}-${away}`, start: at(0, 0),
+            answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, weeklyRunDays: 4, experience: "beginner", ...answers } as never,
+            nutrition: "maintain", ...NO_LIFTING, breaks, awayFromApp: away,
+            running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1 },
+          } as unknown as LiftPersona;
+          const season = simulateLiftSeason(persona, { weeks: breakStart + len + 5, seed: 7 });
+          const w = season.runWeeks;
+          const fmt = (x: (typeof w)[number] | undefined) => (x ? `${Math.round(x.plannedMinutes)}m/${x.longKm}km${x.quality.length ? "/" + x.quality.join(",") : ""}` : "-");
+          const pre = w.slice(breakStart - 4, breakStart - 1).map(fmt).join(" ");
+          const back = w.slice(breakStart - 1 + len, breakStart - 1 + len + 4).map(fmt).join(" ");
+          // runs in the first 2 weeks back: longest vs longest before the break
+          const backFrom = at(breakStart - 1 + len);
+          const backTo = at(breakStart - 1 + len + 2);
+          const runsBack = season.runs.filter((x) => x.date >= backFrom && x.date < backTo);
+          const spikes = runsBack.filter((x) => x.longestBefore > 0 && x.done.km / x.longestBefore > 1.3).map((x) => `${x.date.slice(5)} ${x.templateId} ${x.done.km.toFixed(1)}km vs ${x.longestBefore.toFixed(1)}`);
+          const firstQ = runsBack.filter((x) => x.type === "tempo" || x.type === "intervals").map((x) => `${x.date.slice(5)}:${x.templateId}`);
+          console.log(`${r.key} ${goal} break ${len}w away=${away}: before ${pre} || back ${back} || quality in 2 wks back ${firstQ.join(",") || "none"}${spikes.length ? ` || SPIKES ${spikes.join("; ")}` : ""}`);
+        }
+}, 1_800_000);

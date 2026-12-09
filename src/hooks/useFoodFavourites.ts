@@ -14,6 +14,14 @@ import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { track as trackFoodEvent } from "@/lib/foodAnalytics";
+import {
+  isKeptFood,
+  parseRecipeData,
+  type FoodKind,
+  type RecipeData,
+} from "@/lib/recipeMath";
+
+export { isKeptFood, type FoodKind };
 
 export interface FoodFavourite {
   id: string;
@@ -25,6 +33,7 @@ export interface FoodFavourite {
   fiber?: number;
   sugar?: number;
   sodium?: number;
+  micros?: Record<string, number>;
   servingSize: string;
   lastUsed: Timestamp;
   useCount: number;
@@ -34,6 +43,31 @@ export interface FoodFavourite {
    *  nothing (F2d). The scanner looks here before Open Food Facts, so the
    *  next scan of the same pack finds it. */
   barcode?: string;
+  /** How the food got here. Absent (or "pantry") is the learned cache
+   *  that logging fills on its own; "custom" is a food the person typed
+   *  in on purpose in My foods, "recipe" a dish they built there. */
+  kind?: FoodKind;
+  /** Kept on purpose: never evicted by the pantry's soft cap. */
+  pinned?: boolean;
+  /** A recipe's ingredients and pot; its top-level figures are one serving. */
+  recipe?: RecipeData;
+}
+
+export interface CustomFoodInput {
+  name: string;
+  servingSize: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number;
+}
+
+export interface RecipeInput {
+  name: string;
+  recipe: RecipeData;
+  /** One serving's figures, worked out by the caller (`scaleRecipePortion`). */
+  perServing: Omit<CustomFoodInput, "name" | "servingSize">;
 }
 
 /** Pantry collection ceiling. Once the user has accumulated >50
@@ -83,6 +117,34 @@ function safeNum(v: unknown): number {
   return Number.isFinite(n) ? Math.max(0, n) : 0;
 }
 
+function parseMicrosRecord(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Record<string, number> = {};
+  let any = false;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) {
+      out[k] = n;
+      any = true;
+    }
+  }
+  return any ? out : undefined;
+}
+
+function recipeField(raw: unknown): { recipe?: RecipeData } {
+  const recipe = parseRecipeData(raw);
+  return recipe ? { recipe } : {};
+}
+
+/** The fields that make a food a kept one, carried by every rewrite. */
+function keptFields(f: FoodFavourite) {
+  return {
+    ...(f.kind ? { kind: f.kind } : {}),
+    ...(f.pinned ? { pinned: true } : {}),
+    ...(f.recipe ? { recipe: f.recipe } : {}),
+  };
+}
+
 function parseFavouriteDoc(
   id: string,
   raw: Record<string, unknown>
@@ -97,6 +159,7 @@ function parseFavouriteDoc(
     src === "photo" || src === "barcode" || src === "search" || src === "nl"
       ? src
       : "manual";
+  const micros = parseMicrosRecord(raw.micros);
   return {
     id,
     name: typeof raw.name === "string" ? raw.name : "",
@@ -107,6 +170,7 @@ function parseFavouriteDoc(
     fiber: raw.fiber == null ? undefined : safeNum(raw.fiber),
     sugar: raw.sugar == null ? undefined : safeNum(raw.sugar),
     sodium: raw.sodium == null ? undefined : safeNum(raw.sodium),
+    ...(micros ? { micros } : {}),
     servingSize:
       typeof raw.servingSize === "string" ? raw.servingSize : "1 serving",
     lastUsed:
@@ -119,6 +183,11 @@ function parseFavouriteDoc(
     ...(typeof raw.barcode === "string" && raw.barcode
       ? { barcode: raw.barcode }
       : {}),
+    ...(raw.kind === "pantry" || raw.kind === "custom" || raw.kind === "recipe"
+      ? { kind: raw.kind }
+      : {}),
+    ...(raw.pinned === true ? { pinned: true } : {}),
+    ...recipeField(raw.recipe),
   };
 }
 
@@ -130,11 +199,18 @@ export function useFoodFavourites() {
   const [snapshot, setSnapshot] = useState<{
     uid: string;
     favourites: FoodFavourite[];
+    error: string | null;
   } | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
   // A previous account's pantry must never drive quick-add or eviction.
   const ownsSnapshot = !!uid && snapshot?.uid === uid;
   const favourites = ownsSnapshot ? snapshot.favourites : NO_FAVOURITES;
+  const error = ownsSnapshot ? snapshot.error : null;
   const loading = !!uid && !ownsSnapshot;
+  const retry = useCallback(() => {
+    setSnapshot(null);
+    setRetryToken((n) => n + 1);
+  }, []);
   /** Re-entrancy guard for eviction. The snapshot can re-fire while
    *  a deleteDoc is in flight — without the guard, the effect would
    *  pick the same target (still present in the cached snapshot) and
@@ -199,8 +275,9 @@ export function useFoodFavourites() {
             const wasBelow = (prev?.useCount ?? 0) < 2;
             const isAtOrAbove = fav.useCount >= 2;
             if (wasBelow && isAtOrAbove) {
+              // Never the favourite's id: it is the food's name
+              // (`makeKey`), so sending it sent what was typed.
               trackFoodEvent("food_pantry_graduated", {
-                favouriteId: fav.id,
                 useCount: fav.useCount,
                 source: fav.source,
               });
@@ -211,19 +288,19 @@ export function useFoodFavourites() {
         }
         previousByIdRef.current = new Map(parsed.map((f) => [f.id, f]));
 
-        setSnapshot({ uid, favourites: parsed });
+        setSnapshot({ uid, favourites: parsed, error: null });
       },
       // Favourites are a "nice to have" quick-log surface — if the
-      // subscription fails, drop loading so the UI doesn't hang and leave
-      // the current list in place. Writes still go through: addFavourite
-      // / removeFavourite will either succeed against the server or
-      // surface their own errors to the caller.
+      // subscription fails, drop loading so the UI doesn't hang, preserve any
+      // cached list, and expose the error so sheets can show Retry instead of
+      // a false empty state.
       (err) => {
         if (!active) return;
         logger.error("[useFoodFavourites] snapshot subscription failed", err);
         setSnapshot((previous) => ({
           uid,
           favourites: previous?.uid === uid ? previous.favourites : [],
+          error: "Couldn’t load your saved foods.",
         }));
       }
     );
@@ -232,7 +309,7 @@ export function useFoodFavourites() {
       active = false;
       unsub();
     };
-  }, [uid]);
+  }, [uid, retryToken]);
 
   /** Snapshot-driven eviction. Runs when the favourites snapshot
    *  delivers >SOFT_CAP entries, debounced to merge bursts. Lives
@@ -254,12 +331,16 @@ export function useFoodFavourites() {
     if (!uid) return;
     if (!isOnline) return;
     if (evictingRef.current) return;
-    if (favourites.length <= SOFT_CAP) return;
+    // Foods saved by hand (My foods, recipes, pinned) are never
+    // candidates and never count toward the cap: someone with sixty
+    // recipes still has fifty learned foods' room.
+    const evictable = favourites.filter((f) => !isKeptFood(f));
+    if (evictable.length <= SOFT_CAP) return;
 
     // Lowest useCount first; tie-break by oldest lastUsed. Selects
     // useCount=1 "fossils" before higher-tier items naturally, so
     // no separate fossil-prune pass is needed.
-    const sorted = [...favourites].sort((a, b) => {
+    const sorted = [...evictable].sort((a, b) => {
       if (a.useCount !== b.useCount) return a.useCount - b.useCount;
       return a.lastUsed.toMillis() - b.lastUsed.toMillis();
     });
@@ -272,7 +353,6 @@ export function useFoodFavourites() {
           doc(db, "users", uid, "foodFavourites", target.id)
         );
         trackFoodEvent("food_pantry_eviction", {
-          favouriteId: target.id,
           useCount: target.useCount,
           totalBefore: favourites.length,
         });
@@ -327,6 +407,7 @@ export function useFoodFavourites() {
       fiber?: number;
       sugar?: number;
       sodium?: number;
+      micros?: Record<string, number>;
       servingSize?: string;
       source?: FoodFavourite["source"];
       /** Written only when given, so a later log of the same food from
@@ -369,6 +450,7 @@ export function useFoodFavourites() {
         fiber: number | null;
         sugar: number | null;
         sodium: number | null;
+        micros?: Record<string, number>;
         servingSize: string;
         lastUsed: Timestamp;
         useCount: ReturnType<typeof increment>;
@@ -376,6 +458,7 @@ export function useFoodFavourites() {
         source?: FoodFavourite["source"];
         barcode?: string;
       };
+      const cleanMicros = parseMicrosRecord(meal.micros);
       const payload: FavouritePayload = {
         name: meal.name.trim(),
         calories: meal.calories,
@@ -385,6 +468,7 @@ export function useFoodFavourites() {
         fiber: meal.fiber ?? null,
         sugar: meal.sugar ?? null,
         sodium: meal.sodium ?? null,
+        ...(cleanMicros ? { micros: cleanMicros } : {}),
         servingSize: meal.servingSize || "1 serving",
         lastUsed: Timestamp.now(),
         useCount: increment(1),
@@ -401,12 +485,20 @@ export function useFoodFavourites() {
         payload.source = meal.source || "manual";
       }
 
+      // A food saved by hand keeps its own figures: logging half a
+      // recipe, or a custom food at a different serving, counts the use
+      // but must never rewrite what the person typed in.
+      const write: Partial<FavouritePayload> =
+        existing && isKeptFood(existing)
+          ? { lastUsed: payload.lastUsed, useCount: payload.useCount }
+          : payload;
+
       // Favourites are a quick-log cache, not critical data. If the write
       // fails we log and return a benign result so callers (notably the
       // meal save flow in FoodAnalyzer) don't bubble a favourites error
       // into what the user sees as a meal-save failure.
       try {
-        await setDocGuarded(docRef, payload, { merge: true });
+        await setDocGuarded(docRef, write, { merge: true });
       } catch (err) {
         logger.error("[useFoodFavourites] addFavourite write failed", err);
         return { isNew: false, count: previousCount };
@@ -425,6 +517,25 @@ export function useFoodFavourites() {
       };
     },
     [uid, favourites]
+  );
+
+  /** Count a repeat/portion-scaled log against an existing favourite without
+   *  overwriting its baseline macros or servingSize (e.g. logging 2× oats
+   *  once must never corrupt the saved 1× oats entry). */
+  const touchFavourite = useCallback(
+    async (id: string): Promise<void> => {
+      if (!uid || !id) return;
+      try {
+        await setDocGuarded(
+          doc(db, "users", uid, "foodFavourites", id),
+          { lastUsed: Timestamp.now(), useCount: increment(1) },
+          { merge: true }
+        );
+      } catch (err) {
+        logger.error("[useFoodFavourites] touchFavourite failed", err);
+      }
+    },
+    [uid]
   );
 
   const removeFavourite = useCallback(
@@ -462,12 +573,14 @@ export function useFoodFavourites() {
             fiber: favourite.fiber ?? null,
             sugar: favourite.sugar ?? null,
             sodium: favourite.sodium ?? null,
+            ...(favourite.micros ? { micros: favourite.micros } : {}),
             servingSize: favourite.servingSize,
             lastUsed: favourite.lastUsed,
             useCount: favourite.useCount,
             timeOfDay: favourite.timeOfDay,
             source: favourite.source,
             ...(favourite.barcode ? { barcode: favourite.barcode } : {}),
+            ...keptFields(favourite),
           },
           { merge: false }
         );
@@ -491,7 +604,10 @@ export function useFoodFavourites() {
       changes: Pick<
         FoodFavourite,
         "name" | "servingSize" | "calories" | "protein" | "carbs" | "fat"
-      >
+      > & {
+        fiber?: number | null;
+        recipe?: RecipeData;
+      }
     ): Promise<"saved" | "taken" | "failed"> => {
       if (!uid) return "failed";
       const name = changes.name.trim();
@@ -508,6 +624,7 @@ export function useFoodFavourites() {
         )
       )
         return "taken";
+      const hasFiber = "fiber" in changes;
       const next = {
         name,
         servingSize: changes.servingSize.trim() || "1 serving",
@@ -515,13 +632,33 @@ export function useFoodFavourites() {
         protein: safeNum(changes.protein),
         carbs: safeNum(changes.carbs),
         fat: safeNum(changes.fat),
+        ...(hasFiber
+          ? { fiber: changes.fiber == null ? null : safeNum(changes.fiber) }
+          : {}),
+        ...(changes.recipe ? { recipe: changes.recipe } : {}),
+      };
+      const fullDoc = {
+        fiber: favourite.fiber ?? null,
+        sugar: favourite.sugar ?? null,
+        sodium: favourite.sodium ?? null,
+        ...(favourite.micros ? { micros: favourite.micros } : {}),
+        lastUsed: favourite.lastUsed,
+        useCount: favourite.useCount,
+        timeOfDay: favourite.timeOfDay,
+        source: favourite.source,
+        ...(favourite.barcode ? { barcode: favourite.barcode } : {}),
+        ...keptFields(favourite),
+        ...next,
       };
       try {
         if (!renamed) {
+          /* Replacing a recipe uses a full overwrite (`merge: false`) so
+             Firestore's deep map merge never keeps a cleared optional
+             field like `recipe.cookedWeightGrams`. */
           await setDocGuarded(
             doc(db, "users", uid, "foodFavourites", favourite.id),
-            next,
-            { merge: true }
+            changes.recipe ? fullDoc : next,
+            { merge: !changes.recipe }
           );
           return "saved";
         }
@@ -529,17 +666,7 @@ export function useFoodFavourites() {
            two leaves the food under both names, never under neither. */
         await setDocGuarded(
           doc(db, "users", uid, "foodFavourites", key),
-          {
-            ...next,
-            fiber: favourite.fiber ?? null,
-            sugar: favourite.sugar ?? null,
-            sodium: favourite.sodium ?? null,
-            lastUsed: favourite.lastUsed,
-            useCount: favourite.useCount,
-            timeOfDay: favourite.timeOfDay,
-            source: favourite.source,
-            ...(favourite.barcode ? { barcode: favourite.barcode } : {}),
-          },
+          fullDoc,
           { merge: false }
         );
         await deleteDocGuarded(
@@ -554,13 +681,107 @@ export function useFoodFavourites() {
     [uid, favourites]
   );
 
+  /** Writes a food saved by hand in My foods. Filed under its name like
+   *  every saved food; a learned food of the same name becomes the kept
+   *  one (its count carries over), but another kept food is refused. It
+   *  starts at the graduation count so it surfaces in quick add and the
+   *  typeahead straight away. */
+  const saveKept = useCallback(
+    async (
+      name: string,
+      body: {
+        servingSize: string;
+        calories: number;
+        protein: number;
+        carbs: number;
+        fat: number;
+        fiber?: number;
+        kind: "custom" | "recipe";
+        recipe?: RecipeData;
+      }
+    ): Promise<"saved" | "taken" | "failed"> => {
+      if (!uid) return "failed";
+      const trimmed = name.trim();
+      const key = makeKey(trimmed);
+      if (!key) return "failed";
+      const existing = favourites.find(
+        (f) => f.id === key || makeKey(f.name) === key
+      );
+      if (existing && isKeptFood(existing)) return "taken";
+      try {
+        await setDocGuarded(
+          doc(db, "users", uid, "foodFavourites", key),
+          {
+            name: trimmed,
+            calories: safeNum(body.calories),
+            protein: safeNum(body.protein),
+            carbs: safeNum(body.carbs),
+            fat: safeNum(body.fat),
+            fiber: body.fiber == null ? null : safeNum(body.fiber),
+            sugar: existing?.sugar ?? null,
+            sodium: existing?.sodium ?? null,
+            ...(existing?.micros ? { micros: existing.micros } : {}),
+            servingSize: body.servingSize.trim() || "1 serving",
+            lastUsed: Timestamp.now(),
+            useCount: Math.max(GRADUATION_THRESHOLD, existing?.useCount ?? 0),
+            timeOfDay: "any",
+            source: "manual",
+            kind: body.kind,
+            pinned: true,
+            ...(body.recipe ? { recipe: body.recipe } : {}),
+          },
+          { merge: false }
+        );
+        trackFoodEvent(
+          body.kind === "recipe" ? "food_recipe_saved" : "food_custom_saved",
+          body.recipe ? { ingredients: body.recipe.ingredients.length } : {}
+        );
+        return "saved";
+      } catch (err) {
+        logger.error("[useFoodFavourites] saveKept failed", err);
+        return "failed";
+      }
+    },
+    [uid, favourites]
+  );
+
+  const saveCustomFood = useCallback(
+    (input: CustomFoodInput) =>
+      saveKept(input.name, {
+        servingSize: input.servingSize,
+        calories: input.calories,
+        protein: input.protein,
+        carbs: input.carbs,
+        fat: input.fat,
+        fiber: input.fiber,
+        kind: "custom",
+      }),
+    [saveKept]
+  );
+
+  const saveRecipe = useCallback(
+    (input: RecipeInput) =>
+      saveKept(input.name, {
+        servingSize: "1 serving",
+        ...input.perServing,
+        kind: "recipe",
+        recipe: input.recipe,
+      }),
+    [saveKept]
+  );
+
   return {
     favourites,
     loading,
+    error,
+    retry,
     getTimeRelevant,
     addFavourite,
+    touchFavourite,
     removeFavourite,
     restoreFavourite,
     updateFavourite,
+    saveCustomFood,
+    saveRecipe,
   };
 }

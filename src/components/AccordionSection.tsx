@@ -1,6 +1,7 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useRef, useState, useId } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { haptic } from "@/lib/haptic";
 
 interface AccordionSectionProps {
@@ -76,7 +77,7 @@ export default function AccordionSection({
   }
 
   return (
-    <div className="bg-card rounded-2xl overflow-hidden">
+    <div className="bg-card rounded-2xl overflow-hidden surface-flat">
       <button
         type="button"
         id={triggerId}
@@ -102,20 +103,20 @@ export default function AccordionSection({
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div
+          <m.div
             id={panelId}
             role="region"
             aria-labelledby={triggerId}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            transition={SPRING_SNAP}
             className="overflow-hidden"
           >
             <div className="px-4 pb-4 space-y-4 border-t border-border/50 pt-4">
               {children}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

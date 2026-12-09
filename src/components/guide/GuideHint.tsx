@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import {
   arrow,
   autoUpdate,
@@ -243,10 +244,10 @@ export default function GuideHint({
       {/* The bubble and its arrow fade in together. Read out by taking
           focus, with its words as the dialog's description, rather than
           as a live region as well, which would say it twice. */}
-      <motion.div
+      <m.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: 0.2, ease: EASE_OUT }}
       >
         <div className="rounded-2xl border border-border bg-card p-4 pb-2 shadow-lg">
           <div className="flex items-center gap-2">
@@ -289,7 +290,7 @@ export default function GuideHint({
           strokeWidth={1}
           className="fill-card [&>path:first-of-type]:stroke-border [&>path:last-of-type]:stroke-card"
         />
-      </motion.div>
+      </m.div>
     </div>,
     document.body
   );

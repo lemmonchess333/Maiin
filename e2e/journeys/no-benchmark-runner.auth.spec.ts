@@ -54,6 +54,7 @@ import {
   TRAIN,
   runWeekLabel,
   runWeekTabName,
+  sessionCardName,
 } from "../../src/test/journeyScreens";
 
 function templateOf(run: ScheduledRunDay) {
@@ -105,12 +106,16 @@ async function expectTrainExplains(
   await openTrainRun(page);
   await expect(
     page.getByRole("tablist", { name: TRAIN.runWeek }).getByRole("tab", {
-      name: runWeekTabName(runWeekLabel(template, "km"), "today"),
+      name: runWeekTabName(
+        Number(run.date!.slice(8)),
+        runWeekLabel(template, "km"),
+        "today"
+      ),
       exact: true,
     })
   ).toBeVisible();
   const card = page.getByRole("region", {
-    name: new RegExp(`— ${runSessionName(template, null, "km")}$`),
+    name: sessionCardName(runSessionName(template, null, "km")),
   });
   await expect(card.getByRole("heading", { level: 3 })).toHaveText(
     runSessionName(template, null, "km")
@@ -139,7 +144,7 @@ test("a runner with no benchmark, through every surface that explains a planned 
     account = await signUp(page, "nobench");
     await setUpPlan(page, {
       aim: "Support my running",
-      activity: "Running",
+      activity: "Running first",
       runner: "Regular runner",
       race: {
         distance: "10K",

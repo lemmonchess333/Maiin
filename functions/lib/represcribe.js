@@ -58,10 +58,13 @@
  * `src/features/program/__tests__/represcribe.cross.test.ts`.
  */
 
+const { lighterOnTheKit } = require("./loadKit");
 const { isBodyweightExerciseId } = require("./bodyweightExerciseIds");
 const {
+  MIN_BODYWEIGHT_REPS,
   SIX_REP_FLOOR,
   hasSixRepFloor,
+  takesBodyweightFloor,
   roleRepsFor,
   toExperience,
 } = require("./roleTable");
@@ -190,8 +193,11 @@ function undulationDeltaFor(ex, role) {
   return delta;
 }
 
-/** Mirror of programEngine.ts repFloorFor. */
+/** Mirror of programEngine.ts repFloorFor: 8 for an easy bodyweight lift
+ *  with no load added (roleTable's MIN_BODYWEIGHT_REPS), 6 for a lift on
+ *  the six-rep floor. */
 function repFloorFor(ex) {
+  if (takesBodyweightFloor(ex)) return MIN_BODYWEIGHT_REPS;
   if (ex && ex.exerciseId !== undefined && hasSixRepFloor(ex.exerciseId))
     return SIX_REP_FLOOR;
   return ex && ex.isAccessory === true ? 6 : 3;
@@ -223,12 +229,22 @@ function usesUndulation(experience) {
 const LB_PER_KG = 2.20462;
 
 /** Mirror of represcribe.ts scaleLoadForReps (Epley-shaped load rescale):
- *  2.5 kg steps, or 5 lb for a plan whose kit is lb (Lift18). */
-function scaleLoadForReps(weight, fromReps, toReps, unit = "kg") {
+ *  onto the lift's own kit when `kit` names it (`loadKit.js`
+ *  `lighterOnTheKit`), else 2.5 kg steps, or 5 lb for a plan whose kit is
+ *  lb (Lift18). */
+function scaleLoadForReps(weight, fromReps, toReps, unit = "kg", kit) {
   if (!Number.isFinite(weight) || weight <= 0) return 0;
   if (!Number.isFinite(fromReps) || !Number.isFinite(toReps)) return weight;
   if (toReps <= fromReps) return weight;
   const ratio = (1 + fromReps / 30) / (1 + toReps / 30);
+  if (kit)
+    return lighterOnTheKit(
+      kit.exerciseId,
+      weight,
+      weight * ratio,
+      unit,
+      kit.smallPlates === true
+    );
   if (unit === "lbs")
     return (Math.round((weight * ratio * LB_PER_KG) / 5 + 1e-9) * 5) / LB_PER_KG;
   return Math.round((weight * ratio) / 2.5) * 2.5;
@@ -243,7 +259,13 @@ function makeBlockId(startDate, createdAt) {
  * Mirror of represcribe.ts represcribeWorkouts — re-derive a week's
  * prescription for `goal`, preserving everything else.
  */
-function represcribeWorkouts(workouts, goal, experience, unit = "kg") {
+function represcribeWorkouts(
+  workouts,
+  goal,
+  experience,
+  unit = "kg",
+  smallPlates = false
+) {
   const list = Array.isArray(workouts) ? workouts : [];
   // Undulation follows each session's own role, kept with it as the week's
   // order carries over; an older plan's come from the days' positions and
@@ -286,7 +308,10 @@ function represcribeWorkouts(workouts, goal, experience, unit = "kg") {
         baseReps: reps,
         // A range climbs; a fixed target steps whenever every set reaches it.
         progressionType: row.top === undefined ? "linear" : "double",
-        weight: scaleLoadForReps(ex.weight, ex.baseReps ?? ex.reps, reps, unit),
+        weight: scaleLoadForReps(ex.weight, ex.baseReps ?? ex.reps, reps, unit, {
+          exerciseId: ex.exerciseId,
+          smallPlates,
+        }),
         // Failure counters accumulated against a rep target that no longer
         // exists are not evidence of anything.
         consecutiveFailures: 0,
@@ -312,9 +337,24 @@ function represcribeWorkouts(workouts, goal, experience, unit = "kg") {
  * plan takes its role's numbers (Lift5), with its session's shift and its
  * role's sets, no more than `maxSets` when it replaces a slot.
  */
-function withRoleNumbers(workouts, dayIndex, instanceId, goal, experience, maxSets) {
+function withRoleNumbers(
+  workouts,
+  dayIndex,
+  instanceId,
+  goal,
+  experience,
+  maxSets,
+  unit = "kg",
+  smallPlates = false
+) {
   const list = Array.isArray(workouts) ? workouts : [];
-  const freshDay = represcribeWorkouts(list, goal, experience)[dayIndex];
+  const freshDay = represcribeWorkouts(
+    list,
+    goal,
+    experience,
+    unit,
+    smallPlates
+  )[dayIndex];
   const fresh =
     freshDay && freshDay.exercises.find((ex) => ex && ex.instanceId === instanceId);
   if (!fresh) return list.slice();

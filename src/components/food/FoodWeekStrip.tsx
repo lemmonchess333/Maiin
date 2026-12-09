@@ -1,5 +1,5 @@
-import { format } from "date-fns";
 import { parseLocalDate } from "@/lib/dateHelpers";
+import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import type { FoodWeekDay } from "@/lib/foodWeek";
 import { cn } from "@/lib/utils";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
@@ -43,8 +43,11 @@ function eatingLabel(day: FoodWeekDay): string {
  * The strip runs edge to edge (the page's 16px gutters given back), so a
  * day is 45px wide on a 320px phone where inside the gutters it was 41.
  *
- * Today is the bold letter, as on the iOS week row. The day in view has
- * an outline round its bar.
+ * Today is its letter in a filled disc, as on Home's week
+ * (`WeekDayLetter`; owner, 28 November 2026: the days readable at a
+ * glance), where it was the bold letter alone. The day in view has an
+ * outline round its bar. The letters are 14 px and the bars 12 px tall,
+ * where they were 12 and 8.
  *
  * A day that has not come yet, or that the diary cannot open, is a faded
  * groove: at full strength an empty bar says nothing was logged, which is
@@ -95,24 +98,15 @@ export default function FoodWeekStrip({
               eatingLabel(day) +
               (day.isToday ? " (today)" : "")
             }
-            className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-[7px] transition-transform enabled:active:scale-[0.95]"
+            className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1.5 transition-transform enabled:active:scale-[0.95]"
           >
-            <span
-              className={cn(
-                "text-xs",
-                day.isToday
-                  ? "font-bold text-foreground"
-                  : "font-semibold text-muted-foreground"
-              )}
-            >
-              {format(date, "EEEEE")}
-            </span>
+            <WeekDayLetter date={date} isToday={day.isToday} />
             <span
               data-week-bar=""
               data-selected={day.isSelected || undefined}
               data-drawn={drawn || undefined}
               className={cn(
-                "relative block h-[8px] w-[30px] overflow-hidden rounded-full",
+                "relative block h-[12px] w-[32px] overflow-hidden rounded-full",
                 !drawn && "opacity-45",
                 day.isSelected &&
                   "ring-[1.5px] ring-foreground ring-offset-2 ring-offset-background"

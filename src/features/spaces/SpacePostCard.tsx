@@ -8,7 +8,7 @@
  * photoUrl renders when present (written by the PR4 photo slice).
  */
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
 import {
   Ban,
@@ -26,7 +26,9 @@ import { getTimeAgo } from "@/lib/timeAgo";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import RouteScene from "@/components/social/RouteScene";
 import MiniMuscleFigure, {
   hasMuscleFigure,
@@ -35,6 +37,7 @@ import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import ReportModal from "@/components/social/ReportModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
+import RollingNumber from "@/components/ui/RollingNumber";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
@@ -80,20 +83,48 @@ export default function SpacePostCard({
   const [showReport, setShowReport] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [propsCelebrating, setPropsCelebrating] = useState(false);
+  const propsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (propsTimer.current) clearTimeout(propsTimer.current);
+    },
+    []
+  );
+  const handlePropsToggle = () => {
+    if (!liked) {
+      setPropsCelebrating(true);
+      if (propsTimer.current) clearTimeout(propsTimer.current);
+      propsTimer.current = setTimeout(() => setPropsCelebrating(false), 400);
+    }
+    onToggleLike?.();
+  };
 
   const isAuthor = uid === post.authorId;
   const activity = post.activity;
-  const isRunAttach =
+  const hasRunRoute =
     activity?.type === "run" &&
     !!activity.routePreview &&
     activity.routePreview.length > 1;
+  const isRunAttach =
+    activity?.type === "run" &&
+    (hasRunRoute ||
+      (activity.distance ?? 0) > 0 ||
+      (activity.avgPace ?? 0) > 0 ||
+      (activity.duration ?? 0) > 0);
   const leadArt =
     activity?.type === "workout" && activity.leadExerciseId
       ? getFormArtCutout(activity.leadExerciseId)
       : null;
+  const hasMuscleArt =
+    activity?.type === "workout" &&
+    hasMuscleFigure(activity.muscleGroups ?? []);
   const isLiftAttach =
     activity?.type === "workout" &&
-    (!!leadArt || hasMuscleFigure(activity.muscleGroups ?? []));
+    (!!leadArt ||
+      hasMuscleArt ||
+      (activity.totalVolume ?? 0) > 0 ||
+      (activity.exerciseCount ?? 0) > 0);
 
   const removePost = async () => {
     try {
@@ -106,102 +137,145 @@ export default function SpacePostCard({
   };
 
   return (
-    <article className="rounded-2xl bg-card card-shadow overflow-hidden">
-      {/* Attached-session art — full-bleed top panel, ActivityCard
-          hero grammar (static layers only). */}
-      {isRunAttach && activity && (
-        <div
-          className="relative h-24 border-b border-border/50"
-          style={{
-            background: `linear-gradient(150deg, ${THEME.running}24 0%, ${THEME.running}0A 55%, ${THEME.running}12 100%)`,
-          }}
-        >
-          {/* The numbers in a row under the route, not over it, as on
-              the feed's card: laid over it, a route starting at a corner
-              drew its start ring on one. */}
-          <RouteScene
-            preview={activity.routePreview!}
-            footer={
-              ((activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0) && (
-                <div className="flex shrink-0 items-end gap-3 px-3.5 pb-2.5">
-                  {(activity.distance ?? 0) > 0 && (
-                    <div className="min-w-0">
-                      <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
-                        {distanceValue(activity.distance ?? 0, unit, 2)}
-                      </p>
-                      <SectionLabel className="mt-0.5">
-                        {distanceUnitLabel(unit)}
-                      </SectionLabel>
-                    </div>
-                  )}
-                  {(activity.avgPace ?? 0) > 0 && (
-                    <div className="ml-auto min-w-0 text-right">
-                      <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                        {paceMinSec(activity.avgPace!, unit)}
-                      </p>
-                      <SectionLabel className="mt-0.5">
-                        {paceUnitLabel(unit)}
-                      </SectionLabel>
-                    </div>
-                  )}
+    <article className="relative rounded-2xl bg-card surface-flat overflow-hidden touch-manipulation">
+      {/* Attached-session art: a full-bleed top panel on the card's own
+          flat surface, ActivityCard's hero grammar. */}
+      {isRunAttach &&
+        activity &&
+        (() => {
+          const runStats =
+            (activity.distance ?? 0) > 0 || (activity.avgPace ?? 0) > 0 ? (
+              <div
+                className={cn(
+                  "flex items-end gap-3 px-3.5",
+                  hasRunRoute && "shrink-0 pb-2.5"
+                )}
+              >
+                {(activity.distance ?? 0) > 0 && (
+                  <div className="min-w-0">
+                    <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
+                      {distanceValue(activity.distance ?? 0, unit, 2)}
+                    </p>
+                    <SectionLabel className="mt-0.5">
+                      {distanceUnitLabel(unit)}
+                    </SectionLabel>
+                  </div>
+                )}
+                {(activity.avgPace ?? 0) > 0 && (
+                  <div className="ml-auto min-w-0 text-right">
+                    <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                      {paceMinSec(activity.avgPace!, unit)}
+                    </p>
+                    <SectionLabel className="mt-0.5">
+                      {paceUnitLabel(unit)}
+                    </SectionLabel>
+                  </div>
+                )}
+              </div>
+            ) : null;
+          return (
+            <div
+              className={cn(
+                "relative border-b border-border/50",
+                hasRunRoute ? "h-24" : "py-3"
+              )}
+            >
+              {hasRunRoute ? (
+                /* The numbers in a row under the route, not over it, as on
+                    the feed's card: laid over it, a route starting at a corner
+                    drew its start ring on one. */
+                <RouteScene
+                  preview={activity.routePreview!}
+                  footer={runStats}
+                />
+              ) : (
+                runStats
+              )}
+            </div>
+          );
+        })()}
+      {isLiftAttach &&
+        activity &&
+        (() => {
+          const hasArt = Boolean(leadArt || hasMuscleArt);
+          const liftStats = (
+            <>
+              {(activity.totalVolume ?? 0) > 0 && (
+                <div
+                  className={
+                    hasArt ? "absolute bottom-2.5 left-3.5" : "min-w-0"
+                  }
+                >
+                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
+                    {Math.round(
+                      liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
+                    ).toLocaleString()}
+                  </p>
+                  <SectionLabel className="mt-0.5">
+                    {liftUnitLabel(liftUnit)} volume
+                  </SectionLabel>
                 </div>
-              )
-            }
-          />
-        </div>
-      )}
-      {isLiftAttach && activity && (
-        <div
-          className="relative h-24 border-b border-border/50 overflow-hidden"
-          style={{
-            background: `linear-gradient(150deg, ${THEME.lifting}22 0%, ${THEME.lifting}08 55%, ${THEME.lifting}10 100%)`,
-          }}
-        >
-          {/* Centred: the volume holds the left corner and the exercise
-              count the right, which a drawing at the right covered. */}
-          {leadArt ? (
-            <img
-              src={formArtCutoutUrl(leadArt)}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              decoding="async"
-              loading="lazy"
-              data-lead-drawing=""
-              className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center py-1.5">
-              <MiniMuscleFigure
-                categories={activity.muscleGroups ?? []}
-                className="h-full w-auto"
-              />
+              )}
+              {(activity.exerciseCount ?? 0) > 0 && (
+                <div
+                  className={
+                    hasArt
+                      ? "absolute bottom-2.5 right-3.5 text-right"
+                      : "ml-auto min-w-0 text-right"
+                  }
+                >
+                  <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                    {activity.exerciseCount}
+                  </p>
+                  <SectionLabel className="mt-0.5">
+                    {activity.circuit
+                      ? activity.exerciseCount === 1
+                        ? "move"
+                        : "moves"
+                      : activity.exerciseCount === 1
+                        ? "exercise"
+                        : "exercises"}
+                  </SectionLabel>
+                </div>
+              )}
+            </>
+          );
+          return (
+            <div
+              className={cn(
+                "relative border-b border-border/50 overflow-hidden",
+                hasArt ? "h-24" : "py-3"
+              )}
+            >
+              {/* Centred: the volume holds the left corner and the exercise
+                  count the right, which a drawing at the right covered. */}
+              {leadArt ? (
+                <img
+                  src={formArtCutoutUrl(leadArt)}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  decoding="async"
+                  loading="lazy"
+                  data-lead-drawing=""
+                  className="exercise-drawing pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
+                />
+              ) : hasMuscleArt ? (
+                <div className="absolute inset-0 flex items-center justify-center py-1.5">
+                  <MiniMuscleFigure
+                    categories={activity.muscleGroups ?? []}
+                    className="h-full w-auto"
+                  />
+                </div>
+              ) : null}
+              {hasArt ? (
+                liftStats
+              ) : (
+                <div className="flex items-end gap-3 px-3.5">{liftStats}</div>
+              )}
             </div>
-          )}
-          {(activity.totalVolume ?? 0) > 0 && (
-            <div className="absolute bottom-2.5 left-3.5">
-              <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
-                {Math.round(
-                  liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
-                ).toLocaleString()}
-              </p>
-              <SectionLabel className="mt-0.5">
-                {liftUnitLabel(liftUnit)} volume
-              </SectionLabel>
-            </div>
-          )}
-          {(activity.exerciseCount ?? 0) > 0 && (
-            <div className="absolute bottom-2.5 right-3.5 text-right">
-              <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
-                {activity.exerciseCount}
-              </p>
-              <SectionLabel className="mt-0.5">
-                {activity.exerciseCount === 1 ? "exercise" : "exercises"}
-              </SectionLabel>
-            </div>
-          )}
-        </div>
-      )}
+          );
+        })()}
 
       {/* Padding and gaps in px, so larger text does not take the room
           its own words need. */}
@@ -211,29 +285,42 @@ export default function SpacePostCard({
             "Pinned" had a column too narrow for the word. The badge wraps
             under the name rather than off the card. */}
         <div className="@container flex items-center gap-[10px]">
-          <div className="shrink-0 @max-[10em]:hidden">
+          <ProfileLink
+            uid={!post.official ? post.authorId : null}
+            ariaLabel={`View ${post.authorName}’s profile`}
+            className="shrink-0 @max-[10em]:hidden"
+          >
             <Avatar
               photoURL={post.authorPhotoURL}
               displayName={post.authorName}
               size="md"
             />
-          </div>
+          </ProfileLink>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              <p className="max-w-full text-sm font-semibold text-foreground truncate">
-                {post.authorName}
-              </p>
+              {post.official ? (
+                <p className="max-w-full text-sm font-semibold text-foreground truncate">
+                  {post.authorName}
+                </p>
+              ) : (
+                <ProfileLink
+                  uid={post.authorId}
+                  className="block max-w-full text-sm font-semibold text-foreground truncate hover:underline"
+                >
+                  {post.authorName}
+                </ProfileLink>
+              )}
               {post.official && (
                 /* The success tint with its AA text step: the fixed green
                    as ink measured 2.24:1 on the light card. */
-                <span className="inline-flex max-w-full items-center text-caption font-semibold px-1.5 py-0.5 rounded bg-success/10 text-success-strong">
+                <span className="inline-flex max-w-full items-center text-micro font-semibold px-1.5 py-0.5 rounded bg-muted text-foreground">
                   Tropos Team
                 </span>
               )}
             </div>
             {/* Pinned rides the time line, not the name row: beside the
                 name and the Team badge it squeezed the name to "Tropos T…". */}
-            <p className="text-caption text-muted-foreground">
+            <p className="text-micro text-muted-foreground">
               {[
                 (post.createdAt as Timestamp)?.toDate
                   ? getTimeAgo((post.createdAt as Timestamp).toDate())
@@ -261,7 +348,7 @@ export default function SpacePostCard({
                     onClick={() => setShowMenu(false)}
                   />
                   <div
-                    className="absolute right-0 top-8 z-20 bg-card border border-border rounded-xl shadow-lg py-1 w-44"
+                    className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                     role="menu"
                     tabIndex={-1}
                     ref={(el) => el?.focus()}
@@ -351,18 +438,45 @@ export default function SpacePostCard({
               {onToggleLike ? (
                 <button
                   type="button"
-                  onClick={onToggleLike}
-                  aria-label={liked ? "Remove props" : "Give props"}
+                  onClick={handlePropsToggle}
+                  /* With a count drawn beside the flame, the name starts
+                     with it ("5 props, give props"), as Voice Control is
+                     spoken to with the words on the screen (WCAG 2.5.3),
+                     then what a tap does, as the feed card's count says. */
+                  aria-label={
+                    displayLikeCount > 0
+                      ? `${displayLikeCount} props, ${liked ? "remove yours" : "give props"}`
+                      : liked
+                        ? "Remove props"
+                        : "Give props"
+                  }
                   aria-pressed={liked}
                   className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
-                  style={liked ? { color: THEME.running } : undefined}
+                  style={liked ? { color: THEME.amberLight } : undefined}
                 >
-                  <Flame
-                    className="size-4"
-                    aria-hidden
-                    fill={liked ? "currentColor" : "none"}
-                  />
-                  {displayLikeCount > 0 ? displayLikeCount : ""}
+                  <span className="relative inline-flex items-center justify-center">
+                    {propsCelebrating && (
+                      <span
+                        aria-hidden="true"
+                        data-props-halo=""
+                        className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
+                        style={{ borderColor: THEME.amberLight }}
+                      />
+                    )}
+                    <Flame
+                      className={cn("size-4", propsCelebrating && "ds-props-pop")}
+                      aria-hidden
+                      fill={liked ? "currentColor" : "none"}
+                    />
+                  </span>
+                  {displayLikeCount > 0 ? (
+                    <RollingNumber
+                      value={displayLikeCount}
+                      formatted={String(displayLikeCount)}
+                    />
+                  ) : (
+                    ""
+                  )}
                 </button>
               ) : (
                 displayLikeCount > 0 && (
@@ -381,7 +495,11 @@ export default function SpacePostCard({
                   <button
                     type="button"
                     onClick={onOpenComments}
-                    aria-label="Comments"
+                    aria-label={
+                      displayCommentCount > 0
+                        ? `${displayCommentCount} ${displayCommentCount === 1 ? "comment" : "comments"}`
+                        : "Comments"
+                    }
                     className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
                   >
                     <MessageCircle className="size-4" aria-hidden />

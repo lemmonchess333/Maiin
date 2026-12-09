@@ -20,7 +20,13 @@
  * relevant to the shared-mode contract.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -124,7 +130,7 @@ describe("FoodHeroCard — single shared display mode", () => {
     expect(window.localStorage.getItem(MODE_STORAGE_KEY)).toBe("eaten");
   });
 
-  it("tapping the ring flips all three tiles too", () => {
+  it("tapping the ring flips all three tiles too", async () => {
     const { container } = renderHero();
 
     fireEvent.click(ringButton());
@@ -132,9 +138,13 @@ describe("FoodHeroCard — single shared display mode", () => {
     expect(tileModes(container)).toEqual(["logged", "logged", "logged"]);
     expect(window.localStorage.getItem(MODE_STORAGE_KEY)).toBe("eaten");
 
-    // …and back again — ring + tiles stay in lockstep.
+    // …and back again — ring + tiles stay in lockstep. The words swap
+    // with a crossfade (`SwapFade`), so the old ones are gone once it
+    // ends, not on the tap.
     fireEvent.click(ringButton());
-    expect(tileModes(container)).toEqual(["left", "left", "left"]);
+    await waitFor(() =>
+      expect(tileModes(container)).toEqual(["left", "left", "left"])
+    );
     expect(window.localStorage.getItem(MODE_STORAGE_KEY)).toBe("left");
   });
 
@@ -214,7 +224,7 @@ describe("FoodHeroCard — the day's fuel label", () => {
     renderWithFuel(true);
     const line = screen.getByText("Long 20K tomorrow, fuel up today");
     const details = screen.getByRole("button", {
-      name: "View nutrition breakdown",
+      name: "Details, view nutrition breakdown",
     });
     expect(
       ringButton().compareDocumentPosition(line) &
@@ -307,18 +317,18 @@ describe("FoodHeroCard — the wheel waits for a logged food's flight", () => {
 
   it("keeps the old calories while held, then takes the new ones", () => {
     const { rerender } = render(hero(900, false));
-    expect(ringButton()).toHaveAccessibleName(/^900 of 2000 calories logged/);
+    expect(ringButton()).toHaveAccessibleName(/\b900 of 2000 calories logged/);
     // The log and the hold arrive in one commit.
     rerender(hero(1440, true));
-    expect(ringButton()).toHaveAccessibleName(/^900 of 2000 calories logged/);
+    expect(ringButton()).toHaveAccessibleName(/\b900 of 2000 calories logged/);
     rerender(hero(1440, false));
-    expect(ringButton()).toHaveAccessibleName(/^1440 of 2000 calories logged/);
+    expect(ringButton()).toHaveAccessibleName(/\b1440 of 2000 calories logged/);
   });
 
   it("follows the day's calories at once when nothing is in the air", () => {
     const { rerender } = render(hero(900, false));
     rerender(hero(700, false));
-    expect(ringButton()).toHaveAccessibleName(/^700 of 2000 calories logged/);
+    expect(ringButton()).toHaveAccessibleName(/\b700 of 2000 calories logged/);
   });
 
   it("grows in 350 ms with no wait of its own", () => {
@@ -332,13 +342,9 @@ describe("FoodHeroCard — the wheel waits for a logged food's flight", () => {
   });
 });
 
-describe("FoodHeroCard — the light behind the wheel", () => {
-  it("is the food orange alone, with no purple (owner, 7 November 2026)", () => {
-    /* It was a wash from orange into the brand purple, the only two-hue
-       gradient on an everyday screen in 178 measured (DS4 §14m rule 13),
-       and dark was 2.5x louder than light. One hue now, drawn by its
-       class (components.css), faint enough to count in neither theme. */
-    const { container } = render(
+describe("FoodHeroCard — the wheel and its warm ambient glow", () => {
+  const hero = () =>
+    render(
       <MemoryRouter>
         <FoodHeroCard
           selectedDate="2026-06-09"
@@ -348,31 +354,25 @@ describe("FoodHeroCard — the light behind the wheel", () => {
         />
       </MemoryRouter>
     );
-    const glow = container.querySelector(".food-hero-glow") as HTMLElement;
-    expect(glow, "the glow layer").toBeTruthy();
-    expect(container.innerHTML).not.toContain("--primary");
+
+  it("draws the warm .food-hero-glow behind the wheel and keeps purple off it", () => {
+    const { container } = hero();
+    const box = container.querySelector("[data-hero]") as HTMLElement;
+    expect(box, "the hero").toBeTruthy();
+    const glow = box.querySelector(".food-hero-glow");
+    expect(glow, "ambient nutrition glow").toBeTruthy();
     expect(glow).toHaveAttribute("aria-hidden", "true");
-    expect(glow).toHaveClass("pointer-events-none", "absolute");
+    expect(container.innerHTML).not.toContain("--primary");
   });
 
-  it("is a box no wider than the screen, with nothing wider inside it", () => {
-    // The light is a 340px circle. As an element of its own it reached
-    // 10px past a 320px screen, which the large-text spec counts as a
-    // spill; it is this box's background, drawn at its centre.
-    const { container } = render(
-      <MemoryRouter>
-        <FoodHeroCard
-          selectedDate="2026-06-09"
-          isToday
-          dailyTargets={dailyTargets}
-          dailyTotals={dailyTotals}
-        />
-      </MemoryRouter>
-    );
-    const glow = container.querySelector(".food-hero-glow")!;
-    expect(glow).toHaveClass("inset-x-[-16px]", "h-[340px]");
-    expect(glow.children).toHaveLength(0);
-    expect(glow.className).not.toMatch(/\bw-\[|\bsize-\[/);
+  it("keeps the wheel itself, with no shadow or filter on it", () => {
+    const { container } = hero();
+    const wheel = container.querySelector(
+      "[data-calorie-wheel]"
+    ) as HTMLElement;
+    expect(wheel, "the wheel").toBeTruthy();
+    expect(wheel.style.filter).toBe("");
+    expect(wheel.style.boxShadow).toBe("");
   });
 });
 

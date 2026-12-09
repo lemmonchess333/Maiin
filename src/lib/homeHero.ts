@@ -23,6 +23,8 @@ import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { blockWeekOf } from "@/features/program/trainingBlock";
 import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
 import { sessionLeadIndex } from "@/lib/formArtCutouts";
+import { lastTimeOf, type LastSet } from "@/features/program/lastSets";
+import { isBodyweightExerciseId } from "@/lib/exercises";
 import { distanceValue, paceLabel } from "@/lib/runLabels";
 import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import {
@@ -31,7 +33,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { formatWeekday } from "@/utils/formatters";
+import { formatShortWeekdayDayMonth, formatWeekday } from "@/utils/formatters";
 
 /** The hero's one line under its picture: a figure, and what it is
  *  compared with. */
@@ -126,9 +128,16 @@ export function heroKicker(
 export type HeroExercise = Partial<
   Pick<
     ProgramExercise,
-    "exerciseId" | "sets" | "reps" | "repUnit" | "weight" | "lastPerformance"
+    "exerciseId" | "instanceId" | "sets" | "reps" | "repUnit" | "weight"
   >
 > & { name: string };
+
+/** Last time's counted sets for a lift of the plan, as Train's "Last:"
+ *  line lists them: `lastSetsBySlot` over the saved workouts. */
+export type LastSetsOf = (lift: {
+  exerciseId: string;
+  instanceId?: string;
+}) => readonly LastSet[] | undefined;
 
 /**
  * The exercise the hero pictures and talks about: the day's main lift, as
@@ -145,6 +154,11 @@ export function heroLeadExercise<T extends HeroExercise>(
  *  min". One string, so the two places that name the same session use
  *  the same words. */
 export function aboutMinutes(minutes: number): string {
+  if (minutes >= 120) {
+    const hours = Math.floor(minutes / 60);
+    const rem = minutes % 60;
+    return rem > 0 ? `about ${hours} h ${rem} min` : `about ${hours} h`;
+  }
   return `about ${minutes} min`;
 }
 
@@ -152,6 +166,22 @@ export function aboutMinutes(minutes: number): string {
  *  pick, with reps in reserve (the plan starts at RIR 3). */
 export const FIRST_LIFT_STEP =
   "Pick a weight you could lift 3 more times than the reps ask.";
+
+/** The same step where no lift in the session takes a weight (a
+ *  no-equipment day): the reps in reserve, with nothing to pick. */
+export const FIRST_BODYWEIGHT_STEP =
+  "Stop each set when you could do 3 more reps.";
+
+/** Whether a session has no weight to pick: every lift is the body's own,
+ *  with no load added. */
+export function nothingToLoad(exercises: readonly HeroExercise[]): boolean {
+  return (
+    exercises.length > 0 &&
+    exercises.every(
+      (ex) => isBodyweightExerciseId(ex.exerciseId) && !(ex.weight ?? 0)
+    )
+  );
+}
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -188,14 +218,28 @@ function repsAgainst(
  * and the step a first session takes ("4 exercises · 12 sets", "Pick a
  * weight you could lift 3 more times than the reps ask."). Null with no
  * exercises.
+ *
+ * Last time is the saved session Train's row lists under the lift
+ * (`lastSetsOf`, read in one figure by `lastTimeOf`), so Home's hero,
+ * Train's session card and the row beneath it never name two different
+ * last times. Not the plan's own record of the slot (`lastPerformance`),
+ * which only a session the plan read moves.
  */
 export function liftHeroLine(
   exercises: readonly HeroExercise[],
-  unit: LiftUnit
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf
 ): HeroLine | null {
   const lead = heroLeadExercise(exercises);
   if (!lead) return null;
-  const last = lead.lastPerformance;
+  const last = lead.exerciseId
+    ? lastTimeOf(
+        lastSetsOf({
+          exerciseId: lead.exerciseId,
+          ...(lead.instanceId ? { instanceId: lead.instanceId } : {}),
+        })
+      )
+    : null;
   const timed = lead.repUnit === "seconds";
   const reps = finite(lead.reps) && lead.reps > 0 ? lead.reps : null;
   if (!last || !finite(last.reps) || !(last.reps > 0) || reps === null) {
@@ -208,7 +252,9 @@ export function liftHeroLine(
         plural(exercises.length, "exercise", "exercises"),
         ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
       ].join(" · "),
-      detail: FIRST_LIFT_STEP,
+      detail: nothingToLoad(exercises)
+        ? FIRST_BODYWEIGHT_STEP
+        : FIRST_LIFT_STEP,
       mark: "lift",
     };
   }
@@ -218,7 +264,8 @@ export function liftHeroLine(
     weight > 0
       ? `${lead.name} ${formatLoad(weight, unit)} ${dose}`
       : `${lead.name} ${dose}`;
-  const lastWeight = finite(last.weight) && last.weight > 0 ? last.weight : 0;
+  const lastWeight =
+    finite(last.weightKg) && last.weightKg > 0 ? last.weightKg : 0;
   const diff = Math.round((weight - lastWeight) * 100) / 100;
   if (weight > 0 && lastWeight > 0 && diff !== 0) {
     return {
@@ -408,10 +455,21 @@ export function weekSessions(
   return { done, of };
 }
 
+/** "Long run tomorrow", "Lower A on Monday". */
+function nextSessionWords(next: NextSession): string {
+  return next.daysAhead === 1
+    ? `${next.label} tomorrow`
+    : `${next.label} on ${formatWeekday(parseLocalDate(next.dateKey))}`;
+}
+
 /**
  * The next session, beside the week's count: "Long run tomorrow", "Lower A
- * on Monday". Null on a rest day whose hero already names it, and with no
- * session in the days ahead.
+ * on Monday". Null on a rest day whose hero already names it, with no
+ * session in the days ahead, and while the hero offers a new lifter's
+ * first workout and the plan's next day is that same workout: "Full Body
+ * A tomorrow" under a card that says Start Full Body A reads as two
+ * sessions, and lifts follow the rotation, so doing it today moves
+ * tomorrow on.
  */
 export function nextSessionLine(
   next: NextSession | null | undefined,
@@ -419,7 +477,73 @@ export function nextSessionLine(
 ): string | null {
   if (!next) return null;
   if (session.rest?.kind === "rest" && session.rest.tomorrow) return null;
-  return next.daysAhead === 1
-    ? `${next.label} tomorrow`
-    : `${next.label} on ${formatWeekday(parseLocalDate(next.dateKey))}`;
+  if (
+    session.rest?.kind === "first-workout" &&
+    next.label === (session.rest.name ?? session.rest.workout.dayName)
+  )
+    return null;
+  return nextSessionWords(next);
+}
+
+/**
+ * Whether the hero leads with the week (owner, 28 November 2026). On a day
+ * with no session planned, a rest day or a free run, Home opened on a
+ * figure taking most of the first screen over "0 km this week", which
+ * said nothing about the day. Such a day leads with the week: the
+ * sessions done of those planned, and the next session and its day, with
+ * the day's picture smaller beside them. A day with a session keeps its
+ * hero: a lift, a planned run, and a new person's first workout, which is
+ * ready any day; so does a new person's first meal, which leads with its
+ * first step (DS4 first use).
+ *
+ * The free runs are the free runner's rest day and a run day whose run
+ * the plan has not written (`heroIsFreeRun`); a lift that day is a
+ * session, so a free run drawn beside one changes nothing.
+ */
+export function heroLeadsWithWeek(session: TodaySession): boolean {
+  if (session.lift) return false;
+  if (session.rest)
+    return session.rest.kind === "rest" || session.rest.kind === "free-run";
+  return heroIsFreeRun(session);
+}
+
+/** The week a hero leads with: the sessions done of those planned, and
+ *  the next session with its day. */
+export interface HeroWeek {
+  /** False while the week's sessions are read: a zero then is a guess,
+   *  so the hero holds the count's place rather than say it. */
+  counted: boolean;
+  done: number;
+  /** Null when the week plans none (a free runner's), which then counts
+   *  what was done. */
+  of: number | null;
+  /** "Pull A tomorrow", "Lower A on Monday"; null with none ahead. */
+  next: string | null;
+}
+
+/**
+ * The week the hero leads with on a day with no session
+ * (`heroLeadsWithWeek`), or null on a day that keeps its hero. The count
+ * is the week card's (`weekSessions`), and the next session is the one
+ * the week card names, or, on a race plan's rest day that looks a week
+ * ahead (`todaySession`), its day and date ("Easy 30 on Sat 5 Dec"), as
+ * the same weekday next week would read as today's.
+ */
+export function heroWeek(
+  session: TodaySession,
+  counts: Pick<WeekSummaryCounts, "lifts" | "runs">,
+  /** The week's sessions have been read. */
+  counted = true
+): HeroWeek | null {
+  if (!heroLeadsWithWeek(session)) return null;
+  const { done, of } = weekSessions(counts);
+  const tomorrow = session.rest?.kind === "rest" ? session.rest.tomorrow : null;
+  const next = session.next
+    ? nextSessionWords(session.next)
+    : tomorrow?.dateKey
+      ? `${tomorrow.label} on ${formatShortWeekdayDayMonth(parseLocalDate(tomorrow.dateKey))}`
+      : tomorrow
+        ? `${tomorrow.label} tomorrow`
+        : null;
+  return { counted, done, of, next };
 }

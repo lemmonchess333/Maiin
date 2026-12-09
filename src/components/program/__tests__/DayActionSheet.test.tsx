@@ -42,6 +42,7 @@ import type {
   WorkoutDay,
 } from "@/features/program/programTypes";
 import type { ClaimState } from "@/lib/scheduledRunCompletion";
+import type { ResolvedLift } from "@/lib/trainingResolver";
 import type { SavedRunDoc } from "@/lib/runClaims";
 import { APPLIED } from "@/features/program/programOutcome";
 
@@ -287,6 +288,49 @@ describe("DayActionSheet — planned run", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  // Run24 (4): no pace on a time trial; the run is how it is found.
+  it.each(["time_trial_3k", "time_trial_5k"])(
+    "Run24 (4): %s shows its time and no pace",
+    (templateId) => {
+      const { profile, callbacks } = setup();
+      const runDay = makeRunDay({
+        id: `runday_${templateId}`,
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey: todayWeekKey(),
+        templateId,
+        status: "planned",
+      });
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{
+            ...profile,
+            runFitness: {
+              benchmark: { distanceM: 5000, timeS: 25 * 60 },
+              vdot: 38.3,
+              source: "manual",
+              updatedAt: "2026-09-01T00:00:00.000Z",
+              pendingConfirmation: false,
+            },
+          }}
+          programState={makeProgramState([runDay])}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      const metaLine = Array.from(document.querySelectorAll("p"))
+        .map((el) => el.textContent ?? "")
+        .find((text) => /^about \d+ min\b/.test(text));
+      // On main: "about 40 min · 4:45–4:53 /km", the interval band.
+      expect(metaLine).toBeDefined();
+      expect(metaLine).not.toMatch(/\/km/);
+    }
+  );
+
   it("Run21 (2): names a long run that finishes at race pace, and says why", () => {
     // Half, 10 weeks: week 6 is the build, where a goal time gives a long
     // run of 12 km or more a race-pace finish (the launch's gate).
@@ -331,13 +375,15 @@ describe("DayActionSheet — planned run", () => {
         />
       );
     };
+    // Eng1 call 12 (owner, 28 November 2026): race pace in a long run is
+    // the plan's alone, so a plain long run stays easy, with a goal time
+    // too. It was "Long 15K with race pace", finishing at the goal pace.
     const withTime = renderLong(6330);
-    expect(screen.getByText("Long 15K with race pace")).toBeInTheDocument();
+    expect(screen.getByText("Long 15K")).toBeInTheDocument();
+    expect(screen.queryByText(/with race pace/)).toBeNull();
     const why = screen.getByText("Why this run").closest("details")!;
-    expect(why).toHaveTextContent(
-      /What it is.*finishing at your goal race pace/
-    );
-    expect(why).toHaveTextContent(/Why it’s in your week.*rehearses race day/);
+    expect(why).not.toHaveTextContent(/finishing at your goal race pace/);
+    expect(why).not.toHaveTextContent(/rehearses race day/);
     withTime.unmount();
     renderLong();
     expect(screen.getByText("Long 15K")).toBeInTheDocument();
@@ -712,6 +758,67 @@ describe("DayActionSheet — planned run", () => {
     );
     fireEvent.click(screen.getByText(/Mark as done/i));
     expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id);
+  });
+
+  it("offers an unplanned run from earlier in the week in place of Mark as done (Eng2 call 2)", () => {
+    // Thursday 10 September 2026, with a run on Monday that filled no plan.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 10, 12, 0, 0));
+    try {
+      const { profile, programState, callbacks, runDay } = setup();
+      const monday: SavedRunDoc = {
+        id: "run-monday",
+        date: "2026-09-07",
+        distance: 5000,
+        createdAt: { seconds: 1 },
+      };
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={new Map([["2026-09-07", [monday]]])}
+          {...callbacks}
+        />
+      );
+      expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText("Count Monday’s run for this"));
+      expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id, {
+        savedRunId: "run-monday",
+      });
+      cleanup();
+      // Paired, the day says which day the run was done.
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={
+            new Map([
+              [
+                runDay.id!,
+                {
+                  claimedSavedRunId: "run-monday",
+                  claimedRunDate: "2026-09-07",
+                  manualCompleted: true,
+                  legacyCompleted: false,
+                },
+              ],
+            ])
+          }
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      expect(screen.getByText("Done Mon")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("RUN-RESCHEDULE-01: a planned run offers Move to another day → 7-day picker; picking a day calls moveRunDay(id, dayIndex)", () => {
@@ -1316,9 +1423,9 @@ describe("DayActionSheet — Q2 P21 race-day Mark complete suppression (chunk B3
     // the two race-aware variants do.
     expect(screen.queryByText(/Skip this run/i)).not.toBeInTheDocument();
     expect(
-      screen.getByText(/DNF — Started but didn’t finish/i)
+      screen.getByText(/DNF: started but didn’t finish/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/DNS — Didn’t start/i)).toBeInTheDocument();
+    expect(screen.getByText(/DNS: didn’t start/i)).toBeInTheDocument();
   });
 
   it("race-day DNF + DNS buttons both call skipRunDay with the runDay id", () => {
@@ -1338,7 +1445,7 @@ describe("DayActionSheet — Q2 P21 race-day Mark complete suppression (chunk B3
         {...callbacks}
       />
     );
-    fireEvent.click(screen.getByText(/DNF — Started but didn’t finish/i));
+    fireEvent.click(screen.getByText(/DNF: started but didn’t finish/i));
     expect(callbacks.skipRunDay).toHaveBeenCalledWith(runDay.id);
 
     cleanup();
@@ -1354,7 +1461,7 @@ describe("DayActionSheet — Q2 P21 race-day Mark complete suppression (chunk B3
         {...callbacks}
       />
     );
-    fireEvent.click(screen.getByText(/DNS — Didn’t start/i));
+    fireEvent.click(screen.getByText(/DNS: didn’t start/i));
     expect(callbacks.skipRunDay).toHaveBeenCalledTimes(2);
     expect(callbacks.skipRunDay).toHaveBeenLastCalledWith(runDay.id);
   });
@@ -1420,7 +1527,27 @@ describe("DayActionSheet — Q2 P21 race-day Mark complete suppression (chunk B3
   });
 });
 
+/** The day's lift as Home hands it to the sheet: the plan's first, by
+ *  its marks (done, skipped, or to do). */
+function sheetLift(programState: ProgramState): ResolvedLift {
+  const workout = programState.workouts[0];
+  const status = workout.completed
+    ? "completed"
+    : workout.skipped
+      ? "skipped"
+      : "planned";
+  return {
+    index: 0,
+    workout,
+    status,
+    isTerminal: status !== "planned",
+    isStartable: status === "planned",
+  };
+}
+
 describe("DayActionSheet — lift section", () => {
+  /* The sheet acts on the lift Home's week lays on the day
+     (`manageLiftOn`), which Home hands it; these give it that lift. */
   function setup(workoutOverrides: Partial<WorkoutDay> = {}) {
     const profile = makeProfile(
       Array.from({ length: 7 }, (_, i) => ({
@@ -1428,15 +1555,17 @@ describe("DayActionSheet — lift section", () => {
         type: i === todayDow() ? ("lift" as const) : ("rest" as const),
       }))
     );
+    const programState = makeProgramState([], [makeWorkout(workoutOverrides)]);
     return {
       profile,
-      programState: makeProgramState([], [makeWorkout(workoutOverrides)]),
+      programState,
       callbacks: commonCallbacks(),
+      lift: sheetLift(programState),
     };
   }
 
   it("planned lift: renders 'Skip this lift' button", () => {
-    const { profile, programState, callbacks } = setup();
+    const { profile, programState, callbacks, lift } = setup();
     render(
       <DayActionSheet
         open={true}
@@ -1444,6 +1573,7 @@ describe("DayActionSheet — lift section", () => {
         dateKey={todayKey()}
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1453,7 +1583,7 @@ describe("DayActionSheet — lift section", () => {
   });
 
   it("Skip this lift calls skipWorkoutDay with the lift index", () => {
-    const { profile, programState, callbacks } = setup();
+    const { profile, programState, callbacks, lift } = setup();
     render(
       <DayActionSheet
         open={true}
@@ -1461,6 +1591,7 @@ describe("DayActionSheet — lift section", () => {
         dateKey={todayKey()}
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1471,7 +1602,9 @@ describe("DayActionSheet — lift section", () => {
   });
 
   it("completed lift: 'Completed' badge, no Skip button", () => {
-    const { profile, programState, callbacks } = setup({ completed: true });
+    const { profile, programState, callbacks, lift } = setup({
+      completed: true,
+    });
     render(
       <DayActionSheet
         open={true}
@@ -1479,6 +1612,7 @@ describe("DayActionSheet — lift section", () => {
         dateKey={todayKey()}
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1489,7 +1623,7 @@ describe("DayActionSheet — lift section", () => {
   });
 
   it("gives the lift its reason behind 'Why this session', with the plan's rules", async () => {
-    const { profile, programState, callbacks } = setup();
+    const { profile, programState, callbacks, lift } = setup();
     programState.weekNumber = 3;
     programState.currentPhase = "progression";
     programState.primaryGoal = "strength";
@@ -1507,16 +1641,17 @@ describe("DayActionSheet — lift section", () => {
         dateKey={todayKey()}
         profile={{ ...profile!, experience: "intermediate" }}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
       />
     );
-    const lift = screen.getByRole("region", { name: "Lift actions" });
+    const actions = screen.getByRole("region", { name: "Lift actions" });
     // Closed until asked for.
     expect(screen.queryByText(/built for strength/)).toBeNull();
     fireEvent.click(
-      within(lift).getByRole("button", { name: "Why this session" })
+      within(actions).getByRole("button", { name: "Why this session" })
     );
     const why = await screen.findByRole(
       "dialog",
@@ -1533,7 +1668,7 @@ describe("DayActionSheet — lift section", () => {
   });
 
   it("offers no reason it cannot place in the programme", () => {
-    const { profile, programState, callbacks } = setup();
+    const { profile, programState, callbacks, lift } = setup();
     programState.weekNumber = 0;
     render(
       <DayActionSheet
@@ -1542,6 +1677,7 @@ describe("DayActionSheet — lift section", () => {
         dateKey={todayKey()}
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1552,7 +1688,7 @@ describe("DayActionSheet — lift section", () => {
   });
 
   it("skipped lift: 'Skipped' badge, no Skip button", () => {
-    const { profile, programState, callbacks } = setup({ skipped: true });
+    const { profile, programState, callbacks, lift } = setup({ skipped: true });
     render(
       <DayActionSheet
         open={true}
@@ -1560,6 +1696,7 @@ describe("DayActionSheet — lift section", () => {
         dateKey={todayKey()}
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1587,11 +1724,16 @@ describe("DayActionSheet — scope (Run tab shows run only)", () => {
       status: "planned",
     });
     const programState = makeProgramState([runDay], [makeWorkout()]);
-    return { profile, programState, callbacks: commonCallbacks() };
+    return {
+      profile,
+      programState,
+      callbacks: commonCallbacks(),
+      lift: sheetLift(programState),
+    };
   }
 
   it("default (day) scope on a hybrid day shows BOTH run and lift", () => {
-    const { profile, programState, callbacks } = setupHybrid();
+    const { profile, programState, callbacks, lift } = setupHybrid();
     render(
       <DayActionSheet
         open={true}
@@ -1599,6 +1741,7 @@ describe("DayActionSheet — scope (Run tab shows run only)", () => {
         dateKey={todayKey()}
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1610,7 +1753,7 @@ describe("DayActionSheet — scope (Run tab shows run only)", () => {
   });
 
   it('scope="run" on the same hybrid day shows ONLY the run block', () => {
-    const { profile, programState, callbacks } = setupHybrid();
+    const { profile, programState, callbacks, lift } = setupHybrid();
     render(
       <DayActionSheet
         open={true}
@@ -1619,6 +1762,7 @@ describe("DayActionSheet — scope (Run tab shows run only)", () => {
         scope="run"
         profile={profile}
         programState={programState}
+        lift={lift}
         claimMap={emptyClaimMap}
         unclaimedByDate={emptyUnclaimed}
         {...callbacks}
@@ -1673,7 +1817,7 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
     const select = screen.getByRole("combobox") as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(select.getAttribute("aria-label")).toMatch(/template locked/i);
-    expect(screen.getByText(/template is locked/i)).toBeInTheDocument();
+    expect(screen.getByText(/keeps its template/i)).toBeInTheDocument();
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
   });
 
@@ -1695,5 +1839,29 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
     const select = screen.getByRole("combobox") as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
+  });
+
+  it("an ordinary planned run omits race templates from its swap picker and uses flat DS cards", () => {
+    renderSheet(
+      makeRunDay({
+        id: "runday_easy_swap",
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey: todayWeekKey(),
+        status: "planned",
+        templateId: "easy_30",
+        type: "easy",
+      })
+    );
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((o) => o.value);
+    expect(optionValues).toContain("easy_30");
+    expect(optionValues).not.toContain("5k_race");
+    expect(optionValues).not.toContain("marathon_race");
+
+    const runCard = screen.getByRole("region", { name: "Run actions" });
+    expect(runCard.getAttribute("style") ?? "").not.toContain(
+      "linear-gradient"
+    );
   });
 });

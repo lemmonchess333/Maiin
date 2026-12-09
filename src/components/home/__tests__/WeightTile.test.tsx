@@ -83,7 +83,8 @@ describe("WeightTile", function () {
 
     // aria-label does NOT announce the raw figure.
     const tile = screen.getByRole("button", {
-      name: /Weight trending down, last logged Logged today/i,
+      // The tile's words as drawn lead the name (WCAG 2.5.3).
+      name: /^Weight, Trending down, Logged today\. Tap to log weight\.$/,
     });
     expect(tile).toBeInTheDocument();
     expect(tile.getAttribute("aria-label") || "").not.toContain("75.4");
@@ -130,7 +131,9 @@ describe("WeightTile", function () {
     // Empty state em-dash and empty-state aria-label preserved.
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Weight not yet logged/i })
+      screen.getByRole("button", {
+        name: /^Weight, Tap to log\. Not yet logged\./,
+      })
     ).toBeInTheDocument();
   });
 
@@ -180,5 +183,74 @@ describe("WeightTile", function () {
     expect(
       screen.getByRole("button", { name: /not yet logged/i })
     ).toBeInTheDocument();
+  });
+
+  it("renders stone and pounds cleanly without duplicating the unit suffix", function () {
+    render(
+      <WeightTile
+        lastWeight="12 st 7 lb"
+        weightUnit="st"
+        onLogWeight={vi.fn()}
+        lastWeightDate="Logged today"
+      />
+    );
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText("st")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.getByText("lb")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: /^Weight 12 st 7 lb, Logged today\. Tap to log weight\.$/,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("shows a 7-day trend sparkline and signed delta when 2+ weigh-ins exist, hidden under hideNumber", function () {
+    const { rerender } = render(
+      <WeightTile
+        lastWeight="79.5"
+        weightUnit="kg"
+        onLogWeight={vi.fn()}
+        lastWeightDate="Logged today"
+        sparklinePoints={[80.2, 80.0, 79.8, 79.5]}
+        deltaKg={-0.7}
+      />
+    );
+    expect(screen.getByTestId("weight-sparkline")).toBeInTheDocument();
+    expect(screen.getByTestId("weight-tile-delta")).toHaveTextContent(
+      "\u22120.7 kg"
+    );
+
+    rerender(
+      <WeightTile
+        lastWeight="79.5"
+        weightUnit="kg"
+        onLogWeight={vi.fn()}
+        lastWeightDate="Logged today"
+        sparklinePoints={[80.2, 80.0, 79.8, 79.5]}
+        deltaKg={-0.7}
+        hideNumber
+        weightTrend="down"
+      />
+    );
+    expect(screen.queryByTestId("weight-sparkline")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("weight-tile-delta")).not.toBeInTheDocument();
+  });
+
+  it("shows the delta period label beside the signed change when provided", function () {
+    render(
+      <WeightTile
+        lastWeight="79.5"
+        weightUnit="kg"
+        onLogWeight={vi.fn()}
+        lastWeightDate="Logged today"
+        sparklinePoints={[80.2, 80.0, 79.8, 79.5]}
+        deltaKg={-0.7}
+        deltaPeriod="10d"
+      />
+    );
+    expect(screen.getByTestId("weight-tile-delta")).toHaveTextContent(
+      "\u22120.7 kg · 10d"
+    );
   });
 });

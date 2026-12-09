@@ -1,0 +1,48 @@
+import { it } from "vitest";
+import { build } from "./checks";
+import { applySessionSets } from "@/features/program/programEngine";
+import { sessionOutcome } from "@/features/program/sessionSets";
+import type { ProgramExercise } from "@/features/program/programTypes";
+const find = (d: Record<string, unknown>, id: string, main?: boolean): ProgramExercise => {
+  const p = build(d as never);
+  for (const day of p.programState.workouts) for (const e of day.exercises) if (e.exerciseId === id && (main === undefined || (e.isAccessory !== true) === main)) return e;
+  throw new Error("no " + id);
+};
+const fmt = (e: ProgramExercise) => `${e.weight}kg x${e.reps}${e.repRangeMax ? "-" + e.repRangeMax : ""} sets ${e.sets} fails ${e.consecutiveFailures}${e.lowered ? " LOWERED from " + e.lowered.from + e.lowered.unit : ""}${e.stretched ? " STRETCHED" : ""}${e.notes ? " NOTE:" + e.notes : ""}`;
+function walk(title: string, ex: ProgramExercise, sessions: Array<{ w?: number; reps: number[]; rpe?: number }>, unit: "kg" | "lbs" = "kg", small = false) {
+  const out = [`## ${title}: start ${fmt(ex)} (${ex.progressionType})`];
+  let cur = ex;
+  for (const s of sessions) {
+    const read = { weight: s.w ?? cur.weight, counted: s.reps.map((reps) => ({ reps, ...(s.rpe ? { rpe: s.rpe } : {}) })), nonFinalEffort: null } as never;
+    const outcome = sessionOutcome(read, cur);
+    cur = applySessionSets(cur, read, small, 1, "2026-12-01", unit);
+    out.push(`   did ${s.w ?? "plan"} x [${s.reps.join(",")}]${s.rpe ? " rpe " + s.rpe : ""} -> ${outcome.toUpperCase()} -> ${fmt(cur)}`);
+  }
+  console.log(out.join("\n"));
+}
+it("finish paths", () => {
+  const bench = find({ primaryGoal: "strength", daysPerWeek: 4, experience: "intermediate" }, "bench-press", true);
+  walk("fixed-target main, all sets made", bench, [{ reps: Array(bench.sets).fill(bench.reps) }]);
+  walk("fixed-target main, only 2 of its sets done, both made", bench, [{ reps: [bench.reps, bench.reps] }]);
+  walk("fixed-target main, 1 set done and made", bench, [{ reps: [bench.reps] }]);
+  walk("fixed-target main, last set attempted and failed", bench, [{ reps: [...Array(bench.sets - 1).fill(bench.reps), 2] }]);
+  walk("fixed-target main, two misses then made x3", bench, [{ reps: Array(bench.sets).fill(bench.reps - 2) }, { reps: Array(bench.sets).fill(bench.reps - 2) }, { reps: Array(bench.sets).fill(bench.reps) }, { reps: Array(bench.sets).fill(bench.reps) }, { reps: Array(bench.sets).fill(bench.reps) }, { reps: Array(bench.sets).fill(bench.reps) }]);
+  walk("fixed-target main, miss / made-at-lighter-own-weight / miss", bench, [{ reps: Array(bench.sets).fill(bench.reps - 2) }, { w: bench.weight - 5, reps: Array(bench.sets).fill(bench.reps) }, { reps: Array(bench.sets).fill(bench.reps - 3) }]);
+  walk("fixed-target main, made at RPE 10", bench, [{ reps: Array(bench.sets).fill(bench.reps), rpe: 10 }, { reps: Array(bench.sets).fill(bench.reps), rpe: 10 }]);
+  walk("fixed-target main, typo: 600 instead of 60", bench, [{ w: 600, reps: Array(bench.sets).fill(bench.reps) }]);
+  const row = find({ primaryGoal: "hypertrophy", daysPerWeek: 4, experience: "intermediate" }, "barbell-row");
+  walk("range lift, climbs the range then steps", row, [{ reps: [8, 8, 8, 8] }, { reps: [9, 9, 9, 9] }, { reps: [12, 12, 12, 12] }, { reps: [12, 12, 12, 12] }]);
+  walk("range lift, big overshoot first day", row, [{ reps: [15, 15, 15, 15] }]);
+  const pull = find({ primaryGoal: "hypertrophy", daysPerWeek: 4, experience: "intermediate" }, "pull-ups");
+  walk("pull-ups, a person who can do 5", pull, [{ reps: [5, 4, 3, 3] }, { reps: [5, 4, 3, 3] }, { reps: [5, 4, 4, 3] }, { reps: [5, 4, 4, 3] }, { reps: [5, 5, 4, 3] }, { reps: [5, 5, 4, 3] }, { reps: [5, 5, 4, 4] }, { reps: [5, 5, 4, 4] }]);
+  const kick = find({ primaryGoal: "fat_loss", daysPerWeek: 6, experience: "beginner", equipment: "home_gym", gender: "unspecified", weightKg: 50, pullUpBar: true }, "tricep-kickback");
+  walk("lightest dumbbell, two misses", kick, [{ reps: [10, 8, 7] }, { reps: [10, 8, 7] }]);
+  const ohp = find({ primaryGoal: "hypertrophy", daysPerWeek: 4, experience: "beginner", gender: "unspecified", weightKg: 105 }, "overhead-press");
+  walk("barbell at the bar, two misses", ohp, [{ reps: [8, 6, 5] }, { reps: [7, 5, 4] }, { reps: [8, 8, 8] }]);
+  const ohpLb = find({ primaryGoal: "hypertrophy", daysPerWeek: 4, experience: "beginner", gender: "unspecified", weightKg: 105, weightDisplayUnit: "lbs" }, "overhead-press");
+  walk("barbell at the bar in lb, two misses", ohpLb, [{ reps: [8, 6, 5] }, { reps: [7, 5, 4] }], "lbs");
+  const curl = find({ primaryGoal: "hypertrophy", daysPerWeek: 4, experience: "beginner" }, "db-curl");
+  walk("light dumbbell at the top of its range (stretch)", curl, [{ reps: Array(curl.sets).fill(15) }, { reps: Array(curl.sets).fill(16) }, { reps: Array(curl.sets).fill(17) }, { reps: Array(curl.sets).fill(18) }, { reps: Array(curl.sets).fill(19) }, { reps: Array(curl.sets).fill(20) }, { reps: Array(curl.sets).fill(21) }]);
+  const plank = find({ primaryGoal: "general", daysPerWeek: 3, experience: "beginner", equipment: "no_equipment", injuries: ["wrist"] }, "plank");
+  walk("plank hold", plank, [{ reps: Array(plank.sets).fill(30) }, { reps: Array(plank.sets).fill(60) }, { reps: Array(plank.sets).fill(60) }, { reps: Array(plank.sets).fill(60) }]);
+});

@@ -40,10 +40,10 @@ function countryFlag(code: string): string {
 
 const chip = (selected: boolean) =>
   cn(
-    "inline-flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-4 text-sm font-semibold text-foreground transition active:scale-[0.97]",
+    "inline-flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-4 text-sm font-semibold transition active:scale-[0.97]",
     selected
-      ? "bg-primary/10 border border-primary/40"
-      : "bg-muted border border-transparent"
+      ? "bg-segment-selected text-segment-selected-foreground border border-transparent"
+      : "bg-muted text-foreground chip-edge border border-transparent"
   );
 
 /**
@@ -72,21 +72,28 @@ export default function RaceFilterChips({
   );
   const countryName =
     value.country === "all" ? "All countries" : RACE_COUNTRIES[value.country];
-  const countryChip =
+  const countryWords =
     value.country === "all"
       ? "All countries"
-      : `${countryFlag(value.country)} ${SHORT_COUNTRY[value.country] ?? countryName}`;
+      : (SHORT_COUNTRY[value.country] ?? countryName);
+  const countryChip =
+    value.country === "all"
+      ? countryWords
+      : `${countryFlag(value.country)} ${countryWords}`;
 
   return (
     <>
       <div
         data-no-page-swipe
-        className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] scroll-pr-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <button
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Country: ${countryName}`}
+          /* The chip's own words after the field they set ("Country:
+             UK"): Voice Control is spoken to with the words on the
+             screen, so they are in the name as drawn (WCAG 2.5.3). */
+          aria-label={`Country: ${countryWords}`}
           onClick={() => {
             haptic("light");
             setCountryOpen(true);
@@ -126,7 +133,7 @@ export default function RaceFilterChips({
         title="Country"
       >
         <div
-          className="px-5 pb-6 pt-2 space-y-2"
+          className="overflow-y-auto min-h-0 px-5 pb-6 pt-2 space-y-2"
           role="radiogroup"
           aria-label="Country"
         >
@@ -147,8 +154,8 @@ export default function RaceFilterChips({
                 className={cn(
                   "w-full min-h-[44px] p-3 rounded-xl text-left text-sm font-semibold text-foreground transition active:scale-[0.97]",
                   value.country === code
-                    ? "bg-primary/10 border border-primary/40"
-                    : "bg-muted border border-transparent"
+                    ? "bg-card border border-primary ring-1 ring-primary"
+                    : "bg-muted chip-edge border border-transparent"
                 )}
               >
                 {code !== "all" && (

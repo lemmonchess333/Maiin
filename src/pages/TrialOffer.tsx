@@ -1,0 +1,293 @@
+/**
+ * The trial offer that ends setup (Biz1 call 3, Q72; A6 call 2).
+ *
+ * One screen, after `completeOnboarding` has built the plan and before
+ * Home: what Pro does from the first day, beside a meal photo being read
+ * (`ScanTile`), the trial with what it then costs, and a plain Not now.
+ * Every way off it goes Home: Not now, a purchase, a sheet closed, a
+ * purchase that failed (its toast says why) and one the store is still
+ * approving (its toast says what is awaited). One trial per account
+ * (`meetsTrialOffer`): an account that has had one, or is Pro, is sent
+ * Home before anything is drawn.
+ *
+ * On the iPhone the plans are the App Store's, read through RevenueCat
+ * (`useProPlanPrices`), and no price shows until they arrive. On the web
+ * build, the preview surface, it renders the same and, like /upgrade
+ * there, says Pro is not on sale in place of the price and the button
+ * (`canSellInThisBuild`).
+ *
+ * App Store Guideline 3.1.2 and DESIGN_GUIDE §14n (54): the price and its
+ * period sit directly under the button (`RenewalDisclosure`), the trial
+ * names the day it charges and the last day to cancel (`TrialTimeline`),
+ * Restore is on the iPhone, and the Terms and the Privacy Policy are
+ * linked. The trial itself is the store's introductory offer; the launch
+ * event `trial_started` is sent once the server has it (`launchEvents.ts`).
+ */
+import { useEffect, useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { DEFAULT_PLAN, findPlan, getCheckoutCtaLabel } from "@/lib/proPlans";
+import type { PlanId } from "@/lib/proPlans";
+import { canSellInThisBuild, isNativeIOS } from "@/lib/purchaseProvider";
+import { PENDING_MESSAGE } from "@/lib/checkoutFlow";
+import { useProCheckout } from "@/hooks/useProCheckout";
+import { useProPlanPrices } from "@/hooks/useProPlanPrices";
+import {
+  offersTrial,
+  useStoreTrialEligibility,
+} from "@/hooks/useStoreTrialEligibility";
+import { isCheckoutTrialEligible } from "@/lib/subscription";
+import { track } from "@/lib/paywallAnalytics";
+import { trackTrialOfferViewed } from "@/lib/firstRunEvents";
+import {
+  forgetTrialOfferWebCheckout,
+  meetsTrialOffer,
+  TRIAL_OFFER_COPY,
+} from "@/lib/trialOffer";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
+import { toast } from "@/lib/toast";
+import { Button } from "@/components/ui/Button";
+import PlanPicker from "@/components/paywall/PlanPicker";
+import ScanTile from "@/components/paywall/ScanTile";
+import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
+import PlanPricesPending from "@/components/paywall/PlanPricesPending";
+import ProNotOnSale from "@/components/paywall/ProNotOnSale";
+import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
+import TrialTimeline from "@/components/TrialTimeline";
+import StepDetails from "@/components/StepDetails";
+import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
+
+/** The analytics source of every paywall event this screen sends: the
+ *  offer that follows setup. */
+const SOURCE = "onboarding" as const;
+
+export default function TrialOffer() {
+  const { user, profile } = useAuth();
+  const navigate = useNavigate();
+  /* Read once: a trial started here turns the account Pro, and the screen
+     must not send itself Home under the person mid-purchase. */
+  const [meets] = useState(() => meetsTrialOffer(profile));
+  const uid = user?.uid ?? "";
+  const platform: "web" | "ios" = isNativeIOS() ? "ios" : "web";
+  const onSale = canSellInThisBuild();
+  const { plans, failed, retry } = useProPlanPrices(user?.uid);
+  const storeTrialEligibility = useStoreTrialEligibility();
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>(DEFAULT_PLAN);
+  const selected = plans ? findPlan(plans, selectedPlan) : null;
+  const withTrial = offersTrial(
+    isCheckoutTrialEligible(profile),
+    storeTrialEligibility,
+    selectedPlan
+  );
+  const { loading, error, startCheckout } = useProCheckout();
+
+  useEffect(() => {
+    if (!meets || !uid) return;
+    trackTrialOfferViewed(uid);
+    track("paywall_viewed", { source: SOURCE, platform });
+  }, [meets, uid, platform]);
+
+  /* With the offer on screen no checkout from it is away. One left with
+     the browser's Back comes back here, the page loaded again or restored
+     from the back-forward cache, and its note goes; so does leaving the
+     offer in the app. */
+  useEffect(() => {
+    if (!uid) return;
+    forgetTrialOfferWebCheckout(uid);
+    const shownAgain = (event: PageTransitionEvent) => {
+      if (event.persisted) forgetTrialOfferWebCheckout(uid);
+    };
+    window.addEventListener("pageshow", shownAgain);
+    return () => {
+      window.removeEventListener("pageshow", shownAgain);
+      forgetTrialOfferWebCheckout(uid);
+    };
+  }, [uid]);
+
+  if (!meets) return <Navigate to="/" replace />;
+
+  /* Home opens at its top: the app keeps a page's scroll across a route
+     change, and this screen can be scrolled on a small phone. */
+  const goHome = () => {
+    window.scrollTo(0, 0);
+    navigate("/", { replace: true });
+  };
+
+  const startTrial = async () => {
+    track("paywall_cta_clicked", { source: SOURCE, selectedPlan, platform });
+    // The website's checkout returns to /upgrade, which sends it on Home.
+    const outcome = await startCheckout(selectedPlan, {
+      source: SOURCE,
+      entryPoint: "upgrade",
+      withTrial,
+      fromTrialOffer: true,
+    });
+    // Nothing began (one already running): stay.
+    if (!outcome) return;
+    // The web checkout has the window; its return goes Home (Upgrade).
+    if (outcome.kind === "redirected") return;
+    // Sheet dismissed or checkout failed: stay on the offer so the person can
+    // switch plan, read the inline error, or retry. "Not now" always goes Home.
+    if (outcome.kind === "cancelled" || outcome.kind === "failed") return;
+    if (outcome.kind === "pending")
+      toast.success(PENDING_MESSAGE[outcome.pending]);
+    goHome();
+  };
+
+  const restore = async () => {
+    track("restore_purchases_clicked", { source: SOURCE, platform });
+    const { restorePurchases } = await import("@/lib/purchaseProvider");
+    const result = await restorePurchases(user?.uid);
+    if (result.success) {
+      toast.success("Purchases restored");
+      goHome();
+    } else if (result.error) {
+      toast.error(result.error);
+    }
+  };
+
+  const canBuy = onSale && !!plans && !!selected;
+  const raceGoalBullet = isProRaceDistance(profile?.raceGoal?.distance)
+    ? `Your full ${proRaceName(profile.raceGoal.distance)} plan beyond week 1`
+    : undefined;
+  const dayOneBullets = raceGoalBullet
+    ? [...TRIAL_OFFER_COPY.dayOne, raceGoalBullet]
+    : TRIAL_OFFER_COPY.dayOne;
+
+  return (
+    <div
+      className="h-dvh md:h-auto md:min-h-dvh md:justify-center flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
+      style={{
+        paddingTop: "max(1rem, env(safe-area-inset-top))",
+        paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
+      }}
+    >
+      <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5">
+        <section className="space-y-3" aria-labelledby="trial-offer-heading">
+          <p className="text-sm font-semibold text-primary">
+            {TRIAL_OFFER_COPY.kicker}
+          </p>
+          <h1
+            id="trial-offer-heading"
+            className="text-h1 leading-tight tracking-tight font-extrabold text-balance"
+          >
+            {/* Where nothing is on sale, no trial is promised. */}
+            {TRIAL_OFFER_COPY.title(onSale && withTrial)}
+          </h1>
+          <p className="text-base text-muted-foreground">
+            {TRIAL_OFFER_COPY.lead}
+          </p>
+          {/* The product beside its words (owner, 6 December 2026,
+              DESIGN_GUIDE §14w): a meal photo being read, as tall as the
+              list. Where the text is large enough that the list needs
+              the whole width, the photo gives way. */}
+          <div className="@container pt-1">
+            <div className="flex items-stretch gap-3">
+              <ScanTile className="min-h-[7rem] w-[32%] max-w-[124px] shrink-0 @max-[16em]:hidden" />
+              <ul
+                aria-label="What Pro adds from your first day"
+                className="min-w-0 flex-1 space-y-2 self-center"
+              >
+                {dayOneBullets.map((line) => (
+                  <li key={line} className="flex items-start gap-2 text-sm">
+                    <Check
+                      className="size-4 text-primary mt-0.5 shrink-0"
+                      strokeWidth={3}
+                      aria-hidden="true"
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
+        </section>
+
+        {!onSale ? (
+          <ProNotOnSale />
+        ) : !plans || !selected ? (
+          <PlanPricesPending failed={failed} onRetry={retry} />
+        ) : (
+          <div className="space-y-4">
+            <PlanPicker
+              plans={plans}
+              selectedPlan={selectedPlan}
+              onSelect={(plan) => {
+                setSelectedPlan(plan);
+                track("paywall_plan_selected", {
+                  source: SOURCE,
+                  selectedPlan: plan,
+                  platform,
+                });
+              }}
+              disabled={loading}
+            />
+            {withTrial && <TrialTimeline plan={selected} />}
+          </div>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
+          >
+            {error}
+          </p>
+        )}
+
+        <div className="space-y-2">
+          {platform === "ios" && onSale && (
+            <p className="text-micro text-muted-foreground text-center">
+              Already purchased?{" "}
+              <button
+                type="button"
+                onClick={() => void restore()}
+                disabled={loading}
+                className="inline-flex items-center min-h-11 px-1 underline underline-offset-2 disabled:opacity-50"
+              >
+                Restore
+              </button>
+            </p>
+          )}
+          <PaywallLegalLinks />
+        </div>
+      </div>
+
+      <footer className="shrink-0 border-t border-border pt-4 space-y-2">
+        {canBuy && (
+          <>
+            <Button
+              variant="neutral"
+              size="lg"
+              fullWidth
+              loading={loading}
+              onClick={() => void startTrial()}
+            >
+              {withTrial
+                ? TRIAL_OFFER_COPY.start
+                : getCheckoutCtaLabel(selected, false)}
+            </Button>
+            <RenewalDisclosure
+              plan={selected}
+              platform={platform}
+              withTrial={withTrial}
+            />
+            <StepDetails failed={!!error} waiting={loading} />
+          </>
+        )}
+        <Button
+          variant={canBuy ? "ghost" : "secondary"}
+          size={canBuy ? "md" : "lg"}
+          fullWidth
+          className={canBuy ? "text-muted-foreground" : undefined}
+          disabled={loading}
+          onClick={goHome}
+        >
+          {TRIAL_OFFER_COPY.notNow}
+        </Button>
+      </footer>
+    </div>
+  );
+}

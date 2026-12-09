@@ -121,7 +121,10 @@ function computeAdherenceScore(agg, targetWorkouts, targetCalories, targetProtei
   let factors = 0;
 
   if (targetWorkouts > 0) {
-    const totalSessions = agg.liftSessions + agg.runSessions;
+    // A circuit counts as a session done (Circ1 (6)), and for nothing else
+    // in the index. Absent on aggregates written before circuits.
+    const totalSessions =
+      agg.liftSessions + agg.runSessions + (agg.circuitSessions || 0);
     const ratio = Math.min(totalSessions / targetWorkouts, 1.2);
     score += ratio * 100;
     factors++;
@@ -190,10 +193,14 @@ function deloadLoadScore(agg, liftLoadScore, runLoadScore, compositeLoadScore) {
 }
 
 
+/* Two reasons, mirror of the client copy (src/lib/performanceEngine.ts):
+   a high reading with poor recovery, and a second very high week in a row.
+   The third, "high load with poor adherence", was removed on 28 November
+   2026 (Eng1 call 7, LIFT-EV-09): food logging is no reason to deload
+   (deloadTriggerReachability.test.ts has the measurements). */
 function shouldRecommendDeload(
   currentPI,
   recoveryScore,
-  adherenceScore,
   previousWeekPI,
   weekBeforePreviousPI
 ) {
@@ -212,7 +219,6 @@ function shouldRecommendDeload(
     !(weekBeforePreviousPI != null && weekBeforePreviousPI >= 85)
   )
     return true;
-  if (currentPI >= 70 && adherenceScore < 50) return true;
   return false;
 }
 
@@ -376,7 +382,6 @@ function scorePerformance(agg, bl, profile, previousWeekPI, weekBeforePreviousPI
       ? shouldRecommendDeload(
           deloadIndex,
           recoveryScore,
-          adherenceScore,
           previousWeekPI,
           weekBeforePreviousPI
         )

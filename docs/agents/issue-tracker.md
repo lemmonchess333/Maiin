@@ -46,9 +46,20 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 
 ## Agent-harness fallback
 
-In Claude Code agent-harness sessions where `gh` isn't available
-(e.g. the web agent at claude.ai/code), use the GitHub MCP tools
-(`mcp__github__*`) instead. They cover the same operations:
+In a cloud session (the agent at claude.ai/code), `gh` is installed but
+only `gh api` (REST) is served: `gh issue`, `gh pr` and GraphQL are
+refused. Use the REST endpoints for the operations above:
+
+- Create: `gh api repos/lemmonchess333/Maiin/issues -f title=... -f body=...`
+- Read: `gh api repos/lemmonchess333/Maiin/issues/<n>` and `.../issues/<n>/comments`
+- List: `gh api "repos/lemmonchess333/Maiin/issues?state=open&labels=<label>&per_page=100"` (it lists PRs too; drop entries with a `pull_request` key)
+- Comment: `gh api repos/lemmonchess333/Maiin/issues/<n>/comments -f body=...`
+- Labels: `gh api repos/lemmonchess333/Maiin/issues/<n>/labels -f "labels[]=<label>"`; remove with `-X DELETE .../labels/<label>`
+- Close: `gh api -X PATCH repos/lemmonchess333/Maiin/issues/<n> -f state=closed`
+- Claim: `gh api repos/lemmonchess333/Maiin/issues/<n>/assignees -f "assignees[]=<login>"`
+
+Where a session has the GitHub MCP tools (`mcp__github__*`) instead,
+they cover the same operations:
 
 - `mcp__github__issue_write` → create / comment / close
 - `mcp__github__issue_read` / `mcp__github__list_issues` → read

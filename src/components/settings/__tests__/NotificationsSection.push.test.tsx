@@ -200,39 +200,14 @@ describe("NotificationsSection — one switch per reminder", () => {
     );
   });
 
-  it("says a reminder push carries arrives with the app closed, and tests it by push", async () => {
+  it("omits inline developer Send test and delivery diagnostics strips", () => {
     renderSection({
       mealReminders: MEALS_OFF,
       workoutReminders: { enabled: false, time: "17:00" },
-    });
-    // The streak and the review (once the permission read lands): both
-    // carried by push.
-    await waitFor(() =>
-      expect(
-        screen.getAllByText("Arrives even with the app closed.")
-      ).toHaveLength(2)
-    );
-    expect(screen.queryByText("No reminder is scheduled.")).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Send test" })[0]);
-    });
-    expect(state.testPush).toHaveBeenCalledOnce();
-    expect(state.sendTest).not.toHaveBeenCalled();
-  });
-
-  it("tests a reminder the phone sends on the phone", async () => {
-    state.consent.enabled = false;
-    renderSection({
-      mealReminders: MEALS_OFF,
-      workoutReminders: { enabled: false, time: "17:00" },
-      reviewReminder: { enabled: false },
     });
     expect(screen.queryByText("Arrives even with the app closed.")).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send test" }));
-    });
-    expect(state.sendTest).toHaveBeenCalledWith("streak");
-    expect(state.testPush).not.toHaveBeenCalled();
+    expect(screen.queryByText("No reminder is scheduled.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send test" })).toBeNull();
   });
 });
 
@@ -371,7 +346,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
       screen.getByRole("switch", { name: "Toggle Monthly challenges push" })
     ).toHaveAttribute("aria-checked", "false");
     expect(
-      screen.getByText(/One alert near the start of each month/)
+      screen.getByText(/Near the start of each month/)
     ).toBeInTheDocument();
     expect(state.request).not.toHaveBeenCalled();
     expect(state.localRequest).not.toHaveBeenCalled();
@@ -405,7 +380,7 @@ describe("NotificationsSection — badges and monthly challenges", () => {
     });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(
-      screen.getByText(/for joined monthly goals still in progress/)
+      screen.getByText(/In the last three days of one you joined/)
     ).toBeInTheDocument();
     fireEvent.click(toggle);
     await waitFor(() =>

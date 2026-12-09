@@ -106,3 +106,89 @@ describe("shouldIgnoreSubscriptionDeleted", () => {
     expect(res).toEqual({ ignore: true, reason: "no-user" });
   });
 });
+
+describe("shouldIgnoreSubscriptionUpdated", () => {
+  const {
+    shouldIgnoreSubscriptionUpdated,
+  } = require("../lib/stripeSubscriptionDeleted");
+
+  it("IGNORES a downgrade to free when the live entitlement is owned by Apple IAP (Audit F3)", () => {
+    const res = shouldIgnoreSubscriptionUpdated({
+      userData: {
+        subscriptionSource: "ios_iap",
+        stripeSubscriptionId: "sub_X",
+        subscriptionUpdatedAt: 1000,
+      },
+      subscriptionId: "sub_X",
+      eventCreated: 2000,
+      incomingTier: "free",
+    });
+    expect(res).toEqual({ ignore: true, reason: "owned-by-ios_iap" });
+  });
+
+  it("IGNORES a downgrade to free for a different Stripe subscription id", () => {
+    const res = shouldIgnoreSubscriptionUpdated({
+      userData: {
+        subscriptionSource: "stripe",
+        stripeSubscriptionId: "sub_CURRENT",
+        subscriptionUpdatedAt: 1000,
+      },
+      subscriptionId: "sub_OLD",
+      eventCreated: 2000,
+      incomingTier: "free",
+    });
+    expect(res).toEqual({ ignore: true, reason: "sub-id-mismatch" });
+  });
+
+  it("ALLOWS a genuine Stripe downgrade when source is stripe and id matches", () => {
+    const res = shouldIgnoreSubscriptionUpdated({
+      userData: {
+        subscriptionSource: "stripe",
+        stripeSubscriptionId: "sub_X",
+        subscriptionUpdatedAt: 1000,
+      },
+      subscriptionId: "sub_X",
+      eventCreated: 2000,
+      incomingTier: "free",
+    });
+    expect(res).toEqual({ ignore: false, reason: null });
+  });
+
+  it("ALLOWS an active Stripe upgrade even if another source currently owns Pro (reconciliation logs conflict)", () => {
+    const res = shouldIgnoreSubscriptionUpdated({
+      userData: {
+        subscriptionSource: "ios_iap",
+        stripeSubscriptionId: "sub_OLD",
+        subscriptionUpdatedAt: 1000,
+      },
+      subscriptionId: "sub_NEW",
+      eventCreated: 2000,
+      incomingTier: "pro",
+    });
+    expect(res).toEqual({ ignore: false, reason: null });
+  });
+
+  it("IGNORES lifetime and stale updates regardless of incoming tier", () => {
+    expect(
+      shouldIgnoreSubscriptionUpdated({
+        userData: { planKind: "lifetime", subscriptionSource: "stripe" },
+        subscriptionId: "sub_X",
+        eventCreated: 2000,
+        incomingTier: "free",
+      })
+    ).toEqual({ ignore: true, reason: "lifetime" });
+
+    expect(
+      shouldIgnoreSubscriptionUpdated({
+        userData: {
+          subscriptionSource: "stripe",
+          stripeSubscriptionId: "sub_X",
+          subscriptionUpdatedAt: 5000,
+        },
+        subscriptionId: "sub_X",
+        eventCreated: 2000,
+        incomingTier: "pro",
+      })
+    ).toEqual({ ignore: true, reason: "stale" });
+  });
+});

@@ -13,6 +13,7 @@ npm run test:e2e:ui  # Playwright E2E tests (interactive UI)
 npm run test:e2e:auth # Signed-in E2E against the emulator, one test at a time (as CI)
 npm run test:e2e:journeys # Journeys: one person through weeks of the app, against the emulator
 npm run verify       # Everything CI's unit job blocks a merge on: run before pushing
+npm run verify:app   # The verify skill: drive the features a change touches on the emulator rig
 ```
 
 ## Tech Stack
@@ -24,9 +25,9 @@ npm run verify       # Everything CI's unit job blocks a merge on: run before pu
 - **Charts:** Recharts 3
 - **Maps:** MapLibre GL 6, with OpenFreeMap's tiles (`src/lib/basemap.ts`; the credit must stay on every map)
 - **Animation:** Framer Motion 12
-- **PWA:** a hand-written service worker, `public/sw.js`, registered by `src/lib/register-sw.ts`
+- **PWA:** a hand-written service worker, `public/sw.js`, registered by `src/lib/register-sw.ts` (Pages and the iPhone app; troposfit.com serves `scripts/website/retired-sw.js` at its address, which clears the caches and unregisters)
 - **Native:** Capacitor (iOS; Android is planned, with no `android/` yet)
-- **Payments:** RevenueCat for both: native IAP (`@revenuecat/purchases-capacitor`, ADR-0006) and the website's checkout, RevenueCat Billing on Tropos's own Stripe account through a hosted Web Purchase Link (App1, 13 Nov 2026; `docs/iap/revenuecat-setup.md` Part W). The older Stripe Checkout functions are dormant until that has worked, then retired — the client loads no Stripe SDK
+- **Payments:** RevenueCat for both: native IAP (`@revenuecat/purchases-capacitor`, ADR-0006) and the website's checkout, RevenueCat Billing on Tropos's own Stripe account through a hosted Web Purchase Link (App1, 13 Nov 2026; `docs/iap/revenuecat-setup.md` Part W). Since App1 Q52 troposfit.com serves no app to start that checkout from, so the website sells nothing until the owner chooses how (the backlog's Part W rows). The older Stripe Checkout functions are dormant until that has worked, then retired — the client loads no Stripe SDK
 - **Drag & Drop:** @dnd-kit (sortable exercise lists)
 - **Barcode:** @zxing/browser (food barcode scanning)
 - **Utilities:** clsx + tailwind-merge, date-fns 4, html-to-image, canvas-confetti
@@ -47,6 +48,7 @@ src/
 │   └── social/         # Social feed, activity cards
 ├── features/           # Feature modules (see "Feature Modules" below)
 │   ├── challenges/     # Challenge system
+│   ├── circuit/        # Circuit mode: moves, built-in circuits, the ladder (Circ1)
 │   ├── goalSpace/      # Goal Spaces / Circles
 │   ├── league/         # Weekly leagues: the card, the page, the reveal (Soc15 call 3)
 │   ├── program/        # Workout program engine (engine, templates, scheduler)
@@ -61,6 +63,7 @@ src/
 ├── styles/             # CSS tokens, component styles, animations
 ├── utils/              # Helpers (calorie balance, formatters, weight trend)
 │   └── __tests__/      # Unit tests for utils/
+├── website/            # troposfit.com: the marketing site, a post's and a card's page, legal (App1 Q52, docs/website/)
 └── App.tsx             # Router + error boundary + lazy loading
 functions/              # Firebase Cloud Functions (plain JS, CommonJS)
 e2e/                    # Playwright specs; screenshot capture specs in e2e/screenshots/
@@ -75,14 +78,15 @@ e2e/                    # Playwright specs; screenshot capture specs in e2e/scre
 - **Offline support:** `src/lib/offlineQueue.ts` queues writes when offline
 - **Error boundaries:** `RouteErrorBoundary` (page-level) and `SectionErrorBoundary` (card-level)
 - **Tab preloading:** `BottomNavigation` calls `preloadTab()` (`src/lib/preloadTab.ts`) to load a tab's page as the person reaches for it
-- **Auth routing:** Three route sets — unauthenticated (Login), onboarding incomplete (Onboarding), authenticated (full app). Route on `profileLoad` (`auth.tsx`), not on `profile === null`: an account with no profile yet is `missing` and goes to Onboarding, while one whose profile could not be read is `failed` and gets `ProfileUnavailable` (Try again, Sign out), because finishing setup replaces the programme
+- **Train's one engine:** `/program` is a layout route (`ProgramEngineRoute`) holding one `useProgram()` for Train and a session's own page (`/program/lift/:day`, `/program/run/:date`, TrainWk1 call 2), read through `useProgramEngine`. `Layout` keys the three alike (`layoutKey`, `src/lib/sessionPages.ts`), so the engine stays mounted between them and a change made on a session's page is the one Train shows
+- **Auth routing:** Four route sets — unauthenticated (Login, and setup at `/setup`: A6 puts sign-up at the end of setup, so a signed-out person answers its questions with the answers kept on the phone, and Save your plan makes the account), onboarding incomplete (Onboarding; a sign-in from Save your plan takes the phone's answers and builds the plan at once, `src/lib/setupSave.ts`; any other account and a sign-out delete them, and answers picked up cold ask for the health agreement again, as does setup left open two days after I agree or two hours in the background), set up without the health-details agreement (`HealthConsentRoutes`: the agreement, Account for Delete account, and the legal and support pages; Priv1 call 1), authenticated (full app). Route on `profileLoad` (`auth.tsx`), not on `profile === null`: an account with no profile yet is `missing` and goes to Onboarding, while one whose profile could not be read is `failed` and gets `ProfileUnavailable` (Try again, Sign out), because finishing setup replaces the programme. An account that already has a plan is never set up again: a sign-in from Save your plan that reaches one keeps its plan, drops the answers and says so on Home, setup reads the account from the server before it writes, and `completeOnboarding` refuses an account with a plan (`already-exists`), which the app takes as keeping it. The agreement's routes read the account once more before asking, so a copy on the device from before the person agreed elsewhere never flashes the question
 - **App version:** Defined via `__APP_VERSION__`, read from `package.json` at build time
 
 ## Pages (src/pages/)
 
-Every `path=` in `src/App.tsx` is named here, and every file named here
-exists — pinned by `claudeMdFreshness.test.ts` in both directions
-(`/dev/*` is the one allowlisted family). Add the row with the route.
+Every `path=` in `src/App.tsx` is named here (`/dev/*` as one family),
+and every file named here exists. Nothing checks this since #3815 removed
+its test: add the row with the route, and remove it with the page.
 
 | Page                                   | Route                              | Description                                                                     |
 | -------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
@@ -90,13 +94,16 @@ exists — pinned by `claudeMdFreshness.test.ts` in both directions
 | `Food.tsx`                             | `/food`                            | Food/meal logging with camera, NL parsing, barcode                              |
 | `History.tsx`                          | `/history`                         | Progress: an overview, with Lifting / Running / Body / Food pages (`?view=`)    |
 | `TrainingHistory.tsx`                  | `/history/sessions`                | Saved lifts and runs, with period, sport and name filters                       |
-| `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Per-exercise progression chart + rep-bucket PR strip                            |
-| `Program.tsx`                          | `/program`                         | Workout program builder & scheduling                                            |
+| `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Progress, Form, and on a barbell lift a Leaderboard of who you follow           |
+| `Program.tsx`                          | `/program`                         | Train; it and the session pages share one engine (`ProgramEngineRoute`)         |
 | `TrainingPlan.tsx`                     | `/program/plan`                    | Combined training week, rotation-based next lift and reviewed one-off run moves |
+| `LiftSession.tsx`                      | `/program/lift/:day`               | A lift's own page: the Lift tab's session alone (TrainWk1 call 2)               |
+| `RunSession.tsx`                       | `/program/run/:date`               | A run's own page: what the day sheet held for it, from the run card's ⋯         |
 | `Routine.tsx`                          | `/routine/:routineId`              | Saved-routine workout runner (reuses `WorkoutSession`)                          |
 | `EmptyWorkout.tsx`                     | `/empty-workout`                   | A lift with no plan day, built with Add exercise (Mob1); saves, moves no plan   |
 | `WorkoutDetail.tsx`                    | `/workout/:workoutId`              | Saved lift session detail; the delete action lives here (ADR-0012)              |
 | `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav)                                   |
+| `Circuit.tsx`                          | `/circuit`                         | Circuit mode (Circ1): pick a built-in circuit, run it on the clock, save it     |
 | `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats & map review                                                     |
 | `RunDetail.tsx`                        | `/run/:runId`                      | Historical run detail view                                                      |
 | `WeeklyReview.tsx`                     | `/review`                          | Last week’s recap, ending where the week ahead is agreed (App1 Q36)             |
@@ -109,14 +116,15 @@ exists — pinned by `claudeMdFreshness.test.ts` in both directions
 | `Segment.tsx`                          | `/segment/:segmentId`              | A segment: its line, your best and your efforts, the board of who you follow    |
 | `ActivityPost.tsx`                     | `/activity/:activityId`            | One shared session with its props and comments (the tray's props/comment rows)  |
 | `Upgrade.tsx`                          | `/upgrade`                         | Pro pricing + purchase page                                                     |
+| `TrialOffer.tsx`                       | `/trial-offer`                     | The trial offer that ends setup, then Home; skipped once a trial was had (A6)   |
 | `SettingsIndex.tsx`                    | `/settings`                        | Settings section list — iOS nested-page IA                                      |
 | `settings/SettingsProfile.tsx`         | `/settings/profile`                | Profile — photo, name, body metrics in the chosen units                         |
 | `settings/SettingsAccount.tsx`         | `/settings/account`                | Account — plan, sign-in, exports, deleted meals, sign-out, account deletion     |
-| `settings/SettingsLiftPlan.tsx`        | `/settings/lift-plan`              | Lift-plan editor, with the rest timer and Reset programme at its foot           |
-| `settings/SettingsRunPlan.tsx`         | `/settings/run-plan`               | Run-plan editor, with voice cues (Train's Run tab deep-links here)              |
+| `settings/SettingsLiftPlan.tsx`        | `/settings/lift-plan`              | Lift-plan editor, or Add lifting; Stop lifting and the reset at its foot        |
+| `settings/SettingsRunPlan.tsx`         | `/settings/run-plan`               | Run-plan editor or Add running, voice cues (Train's Run tab deep-links here)    |
 | `settings/SettingsNutrition.tsx`       | `/settings/nutrition`              | Nutrition section — targets, adaptive TDEE, the way into Your pantry            |
 | `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)            |
-| `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Soft-deleted meals archive (24 h window, F5c)                                   |
+| `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)  |
 | `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                         |
 | `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                   |
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)        |
@@ -127,12 +135,17 @@ exists — pinned by `claudeMdFreshness.test.ts` in both directions
 | `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue — client gate `VITE_ADMIN_UIDS`, the callable re-checks      |
 | `Diagnostics.tsx`                      | `/diagnostics`                     | Operator diagnostics (push, SW update, App Check state) — hidden, unlinked      |
 | `dev/*.tsx`                            | `/dev/*`                           | Developer labs (brand bake-off, form-motion lab) — not product surfaces         |
-| `Onboarding.tsx`                       | `*` (fallback)                     | Multi-step setup flow (shown when onboarding incomplete)                        |
-| `Login.tsx`                            | `*` (fallback)                     | Welcome whenever signed out, then sign-up or sign-in (Email, Google, Apple)     |
+| `Onboarding.tsx`                       | `/setup`, `*` (fallback)           | Setup: signed out at `/setup`, ending on Save your plan (A6); signed in, `*`    |
+| `Login.tsx`                            | `*` (fallback)                     | Welcome whenever signed out (Get started opens setup), then Sign in             |
 | `PrivacyPolicy.tsx`                    | `/privacy`                         | Legal — reachable signed-out                                                    |
 | `TermsOfService.tsx`                   | `/terms`                           | Legal — reachable signed-out                                                    |
 | `Support.tsx`                          | `/support`                         | Public support page (App Store Support URL) — reachable signed-out              |
 | `PublicPost.tsx`                       | `/activity/:activityId`            | Signed out, a public post's card, a run's map with its ends cut off (App1 Q51)  |
+
+`ExerciseHistory.tsx` has a second address, `/program/exercise/:name`,
+for an exercise opened from Train: under Train's engine route, so Train's
+tab stays lit and Back finds the plan on screen (owner's recording, 29
+November 2026).
 
 Four Settings routes are redirects, kept for links already saved (Trim1,
 2026-11-11): `/settings/training` and `/settings/workout-prefs` open Lift
@@ -163,20 +176,28 @@ Support & legal.
 | `workoutTemplates.ts`   | Workout template library                                       |
 | `nlFoodParser.ts`       | Natural language food parsing                                  |
 | `socialApi.ts`          | Firestore social operations (feed, kudos, follow)              |
-| `enoughPeople.ts`       | Social at small numbers: when leagues, challenges, Spaces show |
+| `fillingUp.ts`          | Social at small numbers: a small room says it is filling up    |
 | `shareCardGenerator.ts` | Share card image generation (html-to-image)                    |
 | `analytics.ts`          | Analytics computation                                          |
 | `historyFigures.ts`     | Analytics range figures: window, range before, join-day clamp  |
 | `trainingWeek.ts`       | The week done and planned, which every week count reads        |
-| `layOutWeek.ts`         | The week laid out: each session on a day, lifts that slide     |
+| `layOutWeek.ts`         | The week laid out, lifts that slide: Home's card, strip, peek  |
+| `firstWeekPicture.ts`   | Progress on day one: this week's sessions, or next week's      |
 | `foodDay.ts`            | A food day: 800 kcal or more, the one rule every count reads   |
 | `trainingKind.ts`       | Lifts, runs or both, read from the plan, not setup's answer    |
+| `sportChange.ts`        | A sport added or removed: the plan's input and profile fields  |
 | `todaySession.ts`       | Home's session card: which card a day gets, tomorrow's name    |
 | `liftCompletion.ts`     | Finishing a lift: the saved workout, the save and its receipt  |
+| `circuitCompletion.ts`  | Finishing a circuit: its workout, saved as a lift is (Circ1)   |
 | `liftPost.ts`           | A lift's feed post, built from what was done, and its reader   |
+| `circuitPost.ts`        | A circuit's feed post: rounds, interval, moves; and its reader |
 | `postMoments.ts`        | A post's moments (Soc15): the pure rules and the stored shape  |
 | `runCompletion.ts`      | Finishing a run: the saved run, the save resumed by id, a post |
 | `subscription.ts`       | Pro subscription handling                                      |
+| `setupSave.ts`          | Save your plan's mark: answers taken, or an existing plan kept |
+| `trialOffer.ts`         | The trial offer that ends setup: who meets it, its words       |
+| `flowVariant.ts`        | Which version of a first-run flow shows: the A/B test seam     |
+| `healthConsent.ts`      | The health-details agreement: its words, version and reading   |
 | `proReport.ts`          | What Pro did: the review's month card, the yearly recap        |
 | `firebase.ts`           | Firebase app initialization & Firestore/Auth/Storage exports   |
 | `auth.tsx`              | AuthProvider, useAuth hook, UserProfile interface              |
@@ -223,14 +244,19 @@ bond stored before then is deleted with either member's account and by
 Weekly leagues (Soc15 call 3): `LeagueCard.tsx` (Social's Together tab),
 `LeagueResultGate.tsx` / `LeagueResultReveal.tsx` (the Monday result,
 once per device), `TierBadge.tsx` (the five drawn tiers), `useLeague.ts`
-(the figure, the membership, the group's standings) and `leagueRules.ts`,
+(the figure, the membership, the group's standings), `LeagueRiseLine.tsx` /
+`useLeagueRise.ts` (a finish's "Up to 4th of 18", only when the session
+raised your place, Run30 call 2) and `leagueRules.ts`,
 the client's copy of `functions/lib/leagueRules.js` (pinned by
 `__tests__/leagueRules.cross.test.ts`). The page is `src/pages/League.tsx`.
+The card and its loading shape (`LeagueCardSkeleton.tsx`) are drawn in the
+same boxes (`leagueCardBoxes.ts`), so the card lands in the place held for it.
 
 ### challenges/
 
 - `useChallenges.ts` — Challenge data hook
 - `ChallengeList.tsx` / `ChallengeCard.tsx` — Challenge UI components
+- `WeeklyChallengeCard.tsx` / `WeeklyChallengeCardSkeleton.tsx` — the week's challenge and its loading shape, drawn in the same boxes (`challengeBoxes.ts`); `WeekTop.tsx` holds the place of everything above the league while memberships are read
 - `__tests__/useChallenges.test.ts`
 
 ### streaks/
@@ -248,8 +274,24 @@ the client's copy of `functions/lib/leagueRules.js` (pinned by
 - `programTypes.ts` — TypeScript interfaces for program state
 - `useProgram.ts` — Program state management hook
 - `variationBank.ts` — Exercise variation database
-- `runScheduler.ts` — Goal-driven run scheduling engine (freeform, structured, race prep)
+- `runScheduler.ts` — Goal-driven run scheduling engine (race prep, its recovery, the starter goal)
 - `matchTemplate.ts` — Equipment and injury swaps on a plan (`injurySubstitutions.ts` lists what each injury option promises)
+
+### circuit/
+
+Circuit mode (Circ1): a way of lifting measured in work per minute, saved
+as a workout with `format: "circuit"`, never a third sport (ADR-0002's two
+kinds stand). Pure logic, no Firestore: `circuitTypes.ts` (the vocabulary),
+`circuitMoves.ts` (the move pool: released art ∩ kit tier ∩ injuries, each
+high or low impact), `builtInCircuits.ts` (six per kit tier: 10, 20 and 30
+minutes, standard 40/20 and low impact 30/30, named from their own
+seconds), `circuitSteps.ts` (the timer's steps as `useSessionPlayer`
+segments, and what of them was really run), `circuitDose.ts` (the
+Easy / Right / Hard ladder: more work, then harder moves, never a longer
+circuit), `circuitRules.ts` (the 7-minute rule, the Compendium burn) and
+`savedCircuit.ts` (the stored shape and its checked reader,
+`workoutCircuit`). A circuit's moves live in `workout.circuit.moves` and
+its `exercises` stay empty (Circ1 (B)). v1 runs timed intervals only.
 
 ## Custom Hooks (src/hooks/)
 
@@ -260,16 +302,16 @@ the client's copy of `functions/lib/leagueRules.js` (pinned by
 `useGPS`, `useRunTimer`, `useRunningStats`, `useSavedRuns` (runs on `useSavedSessions`, the one live engine for saved runs and workouts; `savedSessionsReaderGuard.test.ts` keeps their readers the only ones), `useSessionPlayer`, `usePrivacyZones`, `useAudioCues`, `useWakeLock`
 
 **Social:**
-`useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the tray, and the Social tab's dot: its unread, cleared when the tray is opened), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live), `useEnoughPeople` (whether leagues, challenges and Spaces are offered yet)
+`useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the tray, and the Social tab's dot: its unread, cleared when the tray is opened), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live)
 
 **Performance & Analytics:**
-`usePerformance`
+`usePerformance`, `useFirstWeek` (Progress before the first session: Home's week, read once)
 
 **Nutrition:**
 `useFoodAnalysis`, `useMealReminders`
 
 **UI & UX:**
-`useGuideHint`, `useCountUp`, `useReducedMotion`, `useFocusTrap`, `useOnlineStatus`
+`useGuideHint`, `useCountUp`, `useReducedMotion`, `useFocusTrap`, `useOnlineStatus`, `useRememberedHeight` (the height a block last had, for the placeholder that holds its place: DESIGN_GUIDE §10a)
 
 **Payments:**
 `useProCheckout`
@@ -280,11 +322,9 @@ Runtime: **Node 22** | Language: **Plain JS (CommonJS)**
 
 The table below is a SELECTION, not the inventory — it names 10 of the
 functions `functions/index.js` exports. The Pages table above claims
-completeness and is pinned both ways; this one does not and is not, so do
-not read a function's absence here as evidence it does not exist. The
-authoritative list is `grep -oE "^exports\.[A-Za-z0-9_]+" functions/index.js`.
-What IS pinned: the runtime above matches `firebase.json`, and every
-function named below still exists (`claudeMdFreshness.test.ts`).
+completeness; this one does not, so do not read a function's absence here
+as evidence it does not exist. The authoritative list is
+`grep -oE "^exports\.[A-Za-z0-9_]+" functions/index.js`.
 
 | Function                        | Trigger                     | Purpose                                                                                            |
 | ------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -304,30 +344,29 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
 ## Data Model
 
 - **Firestore collections:** `users/{uid}`, `users/{uid}/meals`, `users/{uid}/workouts`, `users/{uid}/runs`, `users/{uid}/programState`, `users/{uid}/hiddenPosts` (the posts a person hid from their feed, owner-only, App1 Q38), `users/{uid}/public/profile` (cross-user projection; incl. the opt-in `trainingForSpaceId` race identity), `activities` (public), `goalSpaces`, `challenges`, `challenges/{id}/participants`, `spaces/{id}/members`, `spaces/{id}/posts` (+ `posts/{id}/likes` and `posts/{id}/comments` — both SERVER-written via callables; clients read only), `friendsBoard/{uid}` (retired with the friends board, Trim1 call 3(a), 12 November 2026: nothing writes or reads it, the rules refuse it, and a week stored before then is deleted with its account and by `functions/scripts/purgeFriendsBoardDocs.js`)
-- **The community goal counts everyone** (Soc14). A `group-goal-*` challenge carries server-written `collectiveMeters` (whole metres) and `collectiveRunners`: every eligible run saved in its month adds to them, joined or not, and deleting the run takes exactly its credit back off (`functions/lib/communityGoal.js`; the per-run credits live in `users/{uid}/communityGoal`, server-only, swept with the account). The app reads that total, never a sum of the loaded board.
-- **A medal is kept per challenge edition** (Soc15). `users/{uid}/medals/{challengeId}` (owner-read) and the public profile's `medalSummary` (the trophy case, newest 40) are written ONLY by `onChallengeParticipantWritten` (`functions/lib/medals.js`), derived from the participant document, never by the several writers of `tierAchieved`; the rules refuse a client write of either. A medal follows the participant until 48 hours after the challenge ends, then is frozen. A community goal awards none. Reveals are on Social only, once per medal and tier per device.
-- **Every badge is awarded by the server** (App1 Q33). The rules are `functions/lib/badgeRules.js` and the award is `functions/lib/badgeAwards.js`, one transaction per award that names the session that earned it (`earnedBy`), run by the triggers that see the facts: `onWorkoutCreated` and `onRunCreated` (the session badges, the hybrid windows, early_bird's day), `onMealWritten`, `onWaterLogWritten`, `onDailyNutritionWritten` (the food and water badges), `onStreakWritten` (the streak badges, from `streaks/data`'s certificate) and `onProgramStateWritten` (programme_complete). Earned badges stay where they always were, `users/{uid}/streaks/data.badges` and the public profile's `badgeSummary`, and the rules refuse a client change to either, or to `streaks/data.earlyLogDays`. The app's rings are pinned to the server's rules by `badgeRules.cross.test.ts`. A badge with `earnedBy` and earned within 14 days is revealed once per device (`pendingBadgeReveals.ts`), from Home's new-badge row, never over Home by itself; one earned before the server awarded them has no `earnedBy` and stays as it was.
-- **A league is opt-in and scored against your own plan** (Soc15 call 3). `users/{uid}.leagueOptIn` is set only by the `setLeagueSharing` callable, which a restricted account cannot use to join; leaving deletes the person's standing at once. `leagueMembers`, `leagueGroups` (+ `standings`), `users/{uid}/leagueResults`, `leagueWeeks` and `leagueStatus` are SERVER-written only: `weeklyLeagueTurn` (Monday 12:15 UTC) settles, forms groups of about 20 and writes the open/locked figure, and the session triggers recompute a standing from the sessions. Points are `round(100 × min(done, planned) / planned)`; the planned count is `functions/lib/leaguePlanned.js`, a server copy of `trainingWeek.ts` pinned by `leaguePlanned.cross.test.ts`, and the rules are `functions/lib/leagueRules.js`.
-- **Leagues, challenges and Spaces stay quiet at small numbers** (App1 Q6, owner 2026-11-13). To someone not in one, each is offered only once the server's counts say at least `GROUP_MIN` (10, the league's own number) people are training on Tropos: the largest of this month's and last month's community-goal `collectiveRunners` and `leagueStatus/current.joined` (`src/lib/enoughPeople.ts`, read by `useEnoughPeople`). Never a room's own count, which grows only from people who can see it. Below that a quiet surface draws nothing (Together's This week and Discover, the league card and page, the Spaces directory, the Feed's Spaces source, People's Browse spaces), and someone in one keeps their way to it: an opted-in league, a joined challenge, a joined Space. Circles, the Feed and follows are never held back.
-- **A plan group is a count, recounted** (Soc15). `raceCohorts/{spaceId}` = `{ count, updatedAt }`: how many race goals (`users/{uid}.raceGoal.eventSpaceId`) are bound to that race with their race day still ahead. SERVER-written only, from a count aggregation and never an increment (`functions/lib/raceCohorts.js`), by `onRaceGoalWritten` (any write to `users/{uid}` that sets, moves or clears a bound goal recounts the old race and the new one; it is a trigger because the goal has many writers, account deletion among them) and `dailyRaceCohortRecount` (04:30 UTC, every race ahead); any signed-in person reads it. It names no one, so it leaves no one out. Only someone whose own goal is bound to a race ahead sees it (`RaceHero`, Together's hero, and a line in the race space's hero), and under 3 neither shows a number.
-- **Social's live pulse counts everyone's sessions** (Soc15). `pulse/{YYYY-MM-DD}` = `{ sessions, updatedAt, expiresAt }`, read by anyone signed in and written only by the session create and delete triggers (`functions/lib/pulse.js`), each session once through `users/{uid}/pulseCredits` (server-only, swept with the account); both expire by TTL eight days after the day starts. The Feed reads the viewer's local today and draws nothing below 10.
-- **A Space shows its members' public sessions and its week, both written by the server** (Run27 call 11). `spaces/{spaceId}/sessions/{activityId}` = `{ activityId, authorId, createdAt }` routes a member's public post to each Space they are in, and names nothing of it. Only `functions/lib/spaceFeed.js` writes it, reading the facts again each time: `onActivitySpaceRows` (a post created public, made public, narrowed, flagged or deleted), `onSpaceMemberWritten` (a join brings in their public posts of the last 28 days, at most 20; a leave takes theirs out) and `onRestrictionWritten` (a restricted account reaches no one, and the app cannot see who is restricted). Anyone signed in reads the rows; the app (`useSpaceSessions`) reads each post on its own, where the rules check who may see it and a block either way, shows it only while it is public, and leaves out people blocked either way and posts the viewer hid. `spaces/{spaceId}/weeks/{weekKey}` = `{ members, sessions, meters }`, or `{ quiet: true }` while fewer than 5 members trained (the member count's own floor), is a count and two sums over the members' credits, never incremented; each credit, `users/{uid}/spaceWeeks/{spaceId}_{weekKey}`, is server-only and counted again from that member's saved sessions as the league counts them, by the session triggers, a join or a leave and a restriction (`functions/lib/spaceWeeks.js`). Anyone signed in reads the week, which the Space's hero says as "38 members trained this week: 127 sessions, 412 km". A restricted account adds nothing; the rows and credits go with the account (`spaceSessionRows`, `userSpaceWeeks`).
-- **Segments are timed for you and the people you follow** (Run26 call 3). A runner makes one from a stretch of their own saved run through `createSegment` (at least 400 m, no gap, outside their privacy zones, a name the word filter passes; a verified email and an unrestricted account). `segments/{id}` (name, line, length, start cell; read one at a time by anyone signed in, naming nobody) and `segmentOwners/{id}` (its maker reads it alone) are written only by the segment callables. `onRunCreated` times every saved GPS run that counts against the segments starting in a cell it passes, from its trace as saved (`functions/lib/segmentMatch.js`: start and end within 25 m in order, the route within 35 to 75 m, each lap its own effort, elapsed time), into `users/{uid}/segmentEfforts` (owner-read, server-written). `segments/{id}/board/{uid}` is each runner's fastest effort from a run shared with followers or everyone, neither end in their privacy zones; it is server-only and reaches the app only through `getSegmentBoard`, which shows it to the runner's accepted followers alone, across no block either way, never a restricted account's, checking the post and the zones again. No board of everyone and no crowns. A run deleted takes its efforts (`onRunDeleted`), a run shared or unshared and a zone drawn recompute the runner's entries (`onRunUpdated`, `onPrivacyZoneWritten`), and deleting a segment or an account takes its efforts out of everyone's tree (`functions/lib/segments.js`).
-- **A block hides each person from the other** (S4, Polish3 call 1). `blocks/{blocker}/users/{blocked}` is the blocker's own list; `blockedBy/{blocked}/users/{blocker}` is its copy for the person blocked, SERVER-written by `onBlockWritten` (`functions/lib/blockMirror.js`) and read only by them. `useBlockedUsers().blocked` merges the two, and every social surface filters on it; `youBlocked` and `blockedYou` are for the profile's Unblock and its not-available state alone (`blockedBothWays.test.tsx`). The rules refuse a single read of a blocker's public profile, and of a post across a block either way; queries (Explore, search, a profile's posts) are filtered in the app.
 - **Auth:** Firebase Auth (Email, Google, Apple Sign-In)
-- **Email sign-ups verify after the plan, not before it** (owner, 2026-10-01, reversing the 2026-09-15 wall). Sign-up sends the link (`signUp` in `auth.tsx`) and goes straight to onboarding, and `completeOnboarding` no longer asks for the claim. Home asks (`VerifyEmailBanner`, with Resend and a way to change a wrong address) until the app sees the address verified. The App-level gate rechecks on every return to the app, reloading Auth and refreshing the token, so tapping the link in Mail is enough. The social gate below is unchanged.
-- **Public writes need a verified email.** The `email_verified` token claim gates `activities` and `spaces/{id}/posts` creates in `firestore.rules` (`isEmailVerified()`) and comments in the two comment callables (`assertCallerEmailVerified`). Private logging under `users/{uid}/*` and every non-content interaction stay open to unverified accounts; OAuth accounts carry the claim already. The e2e rig marks its signup-form accounts verified through the Auth emulator REST API (seed scripts create users verified).
-- **A restricted account reaches no one** (S4e, 2026-10-06). `globalRestrictedUids/{uid}`, written by the moderation page's Restrict user (`resolveReport`) and removed by its Lift (`liftRestriction`), makes `isRestricted()` in `firestore.rules` refuse posts (a private one excepted), follows, Space and challenge joins and Circle events, and `functions/lib/restriction.js` refuse props, comments, likes, reactions and the Circle callables; the toggles refuse only adding. Logging, the person's own profile, blocking, reporting, unfollowing, leaving and deleting their own things stay open. The app says so before the server refuses: `RestrictedNotice` where an action would be, `showRestrictedToast()` for a refused tap (`src/lib/accountRestriction.ts`). Deleting a restricted account keeps a keyed hash of its email (only once verified, so a borrowed address restricts no one) and its Google and Apple sign-in ids in `restrictedIdentities/{hash}` for 13 months (`functions/lib/restrictedIdentities.js`, STATUS 2026-10-20): `onAuthUserCreated` restricts a new account carrying one, and `liftRestriction` forgets them.
-- **A follower is someone you accepted** (Polish2, 2026-10-20). `users/{uid}.approveFollowers` (Settings → Social & privacy; absent means on) makes `firestore.rules` refuse a direct follow, and the app writes `followRequests/{target}/users/{asker}` instead, seen only by the two. Only the person asked writes the two follow edges, on accepting (`acceptFollowRequest`). Requests have their own collection so every reader of `followers/`/`following/` still sees only accepted follows. One exception (Soc15 call 4, 2026-11-04; narrowed by its STATUS of 2026-11-05): a new account that joins from someone's invite link or code is followed by them at once, written only by the `redeemInvite` callable (`functions/lib/inviteCodes.js`; edges carry `fromInvite`), since using their link counts as the new person accepting them. The new person follows the inviter at once only when the inviter has Approve followers off; otherwise `redeemInvite` writes their follow request, marked `fromInvite`, which the inviter accepts in one tap, so a code posted publicly reaches no followers-only post. A code is renewed (Soc15 STATUS 2026-11-10) by its owner at any time (`renewInviteCode`, People's New code) and by a block of someone who joined from it (`onBlockWritten` reads the `invitedBy` that `redeemInvite` stamps), and the old code stops working at once, so a person blocked cannot make a new account and join from it again.
-- **A follow count is the server's, recounted.** `followCounts/{uid}` = `{ followers, followersAt, following, followingAt }`: how many accounts follow one and how many it follows. SERVER-written only, by `onFollowerEdgeWritten` and `onFollowingEdgeWritten` (`functions/lib/followCounts.js`), each from a count aggregation over the list whose edge was made or removed and never an increment, and never for an account being deleted. A profile reads someone else's numbers from it (`getFollowCounts` in `socialApi.ts`), so no screen reads another person's lists; your own profile counts your own lists, which are right the moment you follow someone. Anyone signed in reads one, except someone its owner blocked, and nobody lists them. A side the server has not counted is absent: the app counts the list for it while the rules allow that, and reads it as 0 once they keep a list to its owner (Polish4 call 1; `functions/scripts/backfill-follow-counts.js` counts every account first, and stays as the repair).
-- **Activity notifications follow the recipient's switches.** `notificationPreferences` on `users/{uid}` (S3: props, comments, circles and spaces on; new followers off; Polish2: follow requests on) is read by `createNotification`, the one writer of `notifications/{uid}/items`, which writes nothing for a kind that is off. The client's copy (`src/lib/notificationPreferences.ts`) and the rules' value gate are pinned to the server's (`functions/lib/notificationPreferences.js`) by `notificationPreferences.cross.test.ts`. A new notification type has to be given a switch, or none on purpose, in that file. **Some rows also push** (App1 Q18): `onNotificationItemWritten` sends a push for a new comment, Space comment, follow request (both ways), invite joined, league result or meet-up reminder (Run27 call 10), under the same switch, once the account takes push, never across a block, from a restricted sender or for one's own act, and quietly (no sound) in the recipient's 22:00 to 08:00; props are gathered on `users/{uid}/settings/propsBundle` and `hourlyPropsBundle` sends one push a day at 19:00 local (`functions/lib/socialPush.js`). These are outside the budget below.
-- **A push not from a person has a budget** (App1 Q60): at most 1 a day and 5 in any 7 local days per account, claimed in a transaction on `users/{uid}/settings/pushBudget` (`functions/lib/pushBudget.js`). Every server push except the test push passes it; when two compete for a day the order is the evening streak reminder, Monday's review, a closing challenge, new challenges, a badge, and a push due earlier gives way while a higher one is still armed for later that day. **A reminder ignored three times running goes quiet** (App1 Q62): answered means the app was opened after it the same day, it was tapped, or what it asked was done; the server counts the streak and review pushes (`functions/lib/reminderAttention.js`), the phone counts the reminders it schedules (`src/lib/reminderFires.ts`), and both turn the reminder's one switch off and set `{kind}QuietAt` on `settings/reminders`, which `RemindersQuietCard` says once on Home. The rule and its fields are pinned by `reminderAttention.cross.test.ts`.
-- **A reminder has one switch and one time; the app picks how it goes** (App1 Q26). Training days and meals (`settings/workoutReminders`, `settings/mealReminders`) always go from the phone. The evening streak and the Monday review (`settings/reminders`: `streakEnabled`, `streakTime` as a whole hour 08:00 to 21:00, `reviewEnabled`) go by push when the account takes push (`settings/push.enabled`) and from the phone otherwise, never both: `reminderDelivery` in `src/lib/reminderChoices.ts` and its server copy (pinned by `reminderChoices.cross.test.ts`) give one answer, and `hourlyStreakNudge` sends at the chosen hour (the recap at 09:00). The old switches (`settings/streakReminder`, `settings/reviewReminder`, `push.streak`, `push.recap`) are read until the new fields are written, never written. Settings has no push switch: turning one of those two on where the device can take push sets push up (`pushTurnedOn`), with the push-only kinds (badges, monthly challenges) left off unless asked for.
-- **A Circle's meet-ups are its members' plans, written by the server** (Run26 call 4). `goalSpaces/{spaceId}/meetups/{meetupId}` = `{ organiserUid, sport, title, place, note, startsAt, timeZone, going, createdAt }`: a run or a lift with the instant it starts, the organiser's zone and a typed place, never coordinates, training numbers or a copied name (GsPb1). Members read them; the `circleMeetup` callable (`functions/lib/circleMeetups.js`) is the one writer, holding the word filter, restriction (planning and saying you're in are refused; can't make it and calling off stay open) and the block check that backing a check-in uses. The app shows each in the viewer's own time and hides one three hours after its start. A meet-up goes when it is called off (those who were in are told), when its organiser leaves or is removed, when the Circle ends, and with the organiser's account, whose uid also comes off every `going` (`goalSpaceCleanup.js`, `accountDeletionSocial.js`); past ones are pruned when the next is planned. **A meet-up reminds, repeats and carries pace groups** (Run27 call 10): a run's `paceGroups` are typed words on one line (80 characters, the word filter), never a number anyone ran; `repeat: "weekly"` has `hourlyMeetupSweep` (half past each hour) plan the next one once this one is over, at the same time of day in the organiser's zone a week on, with only the organiser in, and the series ends when it is called off, the organiser leaves, is restricted or is deleting, the Circle ends, it is full, or its words meet a filter that now refuses them; and about 24 hours before a start planned more than 30 hours ahead the same sweep sends `circle_meetup_reminder` once to each member still in, under the Circles switch, from the meet-up (`tropos-meetups`), naming nobody and carrying none of the organiser's words, never across a block with the organiser, never after the start, and never for one called off. `remindAt` and `repeatAt` are the sweep's due markers, present only while the work waits, each read through a collection-group index, and cleared when it is done. **A Circle's owner renames it** (Run27 call 11) through `renameGoalSpace`, under the rule a new Circle's name meets (the word filter, with the display name's sentence), refused to anyone else and to a restricted account; the name lives on `goalSpaces/{id}`, which every row and sheet reads through `circleTitle`, and its one copy, each member's `users/{uid}/journeys/{spaceId}.title`, changes in the same transaction. No notification carries a Circle's name.
-- **A copied name and photo follow the profile.** Posts, comments, Space and Circle memberships and challenge places copy the author's name and photo when written, and a notification its sender's name (`fromName`, and the sentence that starts with it); `onPublicProfileIdentityChanged` carries a new public name or photo to the last 90 days of them (`functions/lib/identityResync.js` has the bounds), never a name the word filter refuses, a restricted account's new name or photo, or into an account being deleted. A new copy of a name goes on its list.
-- **The five launch numbers are one event each, once per account** (App1 Q17). `onboarding_completed` is sent as setup saves. The other four are decided by the server and sent by the app: the session triggers keep `users/{uid}.launchMilestones` (the first counted session and the first on days 21 to 27, `functions/lib/launchMilestones.js`, stamped empty at the first setup so an older account gets none), the billing record keeps `activationBillingFirsts` (the first verified trial and paid period, App Store and website alike), and `src/lib/launchEvents.ts` claims each in `users/{uid}/settings/launchEvents` before sending `first_session_saved`, `week_4_returned`, `trial_started` or `subscription_started`, so a sale the app never saw finish still counts, once.
 - **User profile:** Defined in `src/lib/auth.tsx` as `UserProfile` interface
 - **Feed items:** Defined in `src/hooks/useSocialFeed.ts` as `FeedItem` / `ActivityData`
+
+**Read `docs/data-model.md` before you change a collection, a field,
+`firestore.rules`, a callable or a trigger, or build a screen that shows
+other people's data.** It holds each data
+contract: who may write the data (often the server alone), who may read
+it, and what it must never show. Its contracts, in its order:
+
+- **Sessions and rooms:** a circuit saved as a workout; the community
+  goal; medals; badges; leagues; rooms shown small with "Filling up";
+  plan groups; the live pulse; a Space's sessions and week; segments;
+  lift boards.
+- **People:** blocks; health details on agreement; email verified after
+  the plan; verified email for public writes; restricted accounts;
+  followers you accept; shared cards; follow counts.
+- **Messages:** notification switches and the pushes that follow them;
+  the push budget and reminders that stay on; one switch and time per
+  reminder; email updates and their consent.
+- **Circles:** meet-ups, reminders and repeats, renaming, handing on.
+- **Identity and analytics:** copied names and photos; analytics only
+  after its line; the first run's events; the five launch numbers.
 
 ## Conventions
 
@@ -347,21 +386,27 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
 - **Dates:** en-GB day-before-month ("22 Aug", "Saturday 23 August") via the
   `src/utils/formatters.ts` helpers. Locale-less `toLocaleDateString` follows
   the DEVICE (renders "Aug 22" on a US phone) and month-first date-fns
-  patterns ("MMM d") are the same bug in disguise — both are banned by
-  `src/utils/__tests__/dateTreatment.test.ts`. Chart-axis "22/8" numerals are
-  their own compact register and exempt.
+  patterns ("MMM d") are the same bug in disguise. The `tropos/date-treatment`
+  lint rule refuses both, a day-first pattern written outside
+  `formatters.ts`, and a stored day key ("2026-10-17") printed as stored.
+  Chart-axis "22/8" numerals are their own compact register and exempt.
 - **Times:** 24-hour "HH:mm" ("07:10", "13:13") via `formatTimeOfDay` in
   `src/utils/formatters.ts`. A clock pattern written at the site (date-fns
   "h:mm a", even "HH:mm"), an Intl time (`toLocaleTimeString`, an `hour`
-  option) and AM/PM in copy are banned by
-  `src/utils/__tests__/timeTreatment.test.ts`. Durations and paces ("23:41",
-  "5:18 /km") are not times of day.
-- **Units:** spaced — "60 kg", "5.2 km", "400 m", "2,633 kcal", and a pace "5:34 /km"
-  (`src/utils/__tests__/unitTreatment.test.ts` bans unspaced kg/km and a pace glued to its unit, including
-  the `${x}kg` template form). Two named exceptions: grams on the food
-  surface stay unspaced ("128g" — MacroColumn's documented house style), and
+  option) and AM/PM in copy are refused by `tropos/time-treatment`.
+  Durations and paces ("23:41", "5:18 /km") are not times of day.
+- **Units:** spaced — "60 kg", "5.2 km", "400 m", "2,633 kcal", a pace
+  "5:34 /km", a duration "3 min" or "1 h 5 min", and a signed figure
+  "−0.27" with the true minus (`withSign`). `tropos/unit-treatment`
+  refuses unspaced kg/km (the `${x}kg` template form included), a pace
+  glued to its unit, "3min", "1h 05m" and a sign written for the positive
+  case only. Two named exceptions: grams on the food surface stay unspaced
+  ("128g" — MacroColumn's documented house style), and
   `ShareCardRenderer`'s compact forms ("12.3km") are a deliberate
   space-constrained variant on the rasterised card.
+- **The three `tropos/` rules** live in `scripts/eslint/tropos-rules.js`.
+  An exception is an `eslint-disable-next-line` at its site with the
+  reason; `npm run lint` fails on one that no longer disables anything.
 
 ## Testing
 
@@ -382,56 +427,29 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   shape, or add a test that pins the number.
 - Run: `npm run test` (single run) or `npm run test:watch` (watch mode)
 
-**CI runs the same suite five ways, and knowing that changes what you
-write.** Each is a full run in `ci.yml`, and each exists because the
-single-condition run had been hiding a real defect:
+**CI runs the same suite five ways.** `unit` runs the whole suite on
+every pull request. Four variants run on main every night (04:41 UTC)
+and on a manual run of CI, never on a pull request (#3815): time zones
+(Kiritimati, Midway, Auckland), locales (de-DE, fr-FR), the clock 90
+days on, and shuffled order (seeds 23 and 5). A variant your change
+breaks goes red the next morning, and a red nightly run opens or updates
+one `ready-for-agent` issue naming the commits since the last green one.
+What each variant caught, and how to read a shuffled run that will not
+fail twice: `docs/agents/ci-variants.md`.
 
-| job             | condition                                         | what it caught                                                                                                                                                             |
-| --------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unit`          | the ordinary run                                  | —                                                                                                                                                                          |
-| `unit-timezone` | Kiritimati, Midway, **Auckland**, both suites     | a DST transition inside a 21-day span cost a race chip a whole week. Auckland is there for the transition, not the offset — neither extreme observes DST, and nor does UTC |
-| `unit-locale`   | de-DE, fr-FR                                      | 26 assertions spelling a comma, and a real defect: a `toLocaleDateString(undefined, …)` rendering every saved workout's date in the DEVICE's order                         |
-| `unit-future`   | clock +90 days, client AND server suites          | two fixtures dated against a 3-month range pill that would have gone red on a calendar morning                                                                             |
-| `unit-shuffle`  | `--sequence.shuffle`, seeds 23 and 5, both suites | three files that passed only from where they sat. Two seeds because neither found all three: 23 catches the first two, 5 catches the third                                 |
-
-Practical consequences: do not spell a thousands separator in an
-assertion (`src/test/localeGrouping.ts` builds it), do not pin a fixture
-to a date literal that some window has to contain (derive it from the
-clock), and expect `unit-future` to go red a quarter BEFORE something
-expires rather than on the day.
-
-Locally: `TROPOS_CLOCK_OFFSET_DAYS=90 npm run test` for the future run,
-`TROPOS_CLOCK_AT=2026-10-18 npm run test` to pin the day something
-breaks, `TZ=Pacific/Auckland` and `LC_ALL=de_DE.UTF-8` for the others.
-
-**Test ORDER is gated, and the shape of what it caught is the useful
-part.** All three survivors were global mutable state, and none was
-visible in written order: `WorkoutSessionCompletion.test.tsx` and
-`Coachmark.test.tsx` (deleted with the component in FV2, 2026-10-04)
-each left a fake-timer group holding jsdom's
-animation-frame counter AND motion-dom's batcher shut, so later
-`toBeVisible()` assertions in the same file read `opacity: 0`; and
-`useHomeProgram.test.tsx` asserted a `vi.mock` factory counter that a
-module registry runs once per FILE, so its 0-then-1 was true only when
-it ran first. A suite that fakes timers must settle framer's frame loop
-while the fake clock is still installed — `src/test/setup.ts` cannot do
-it for you, and its header says why. Restore the clock with
-`restoreRealTimers()` from `src/test/fakeTimers.ts`, which does both.
-
-The seeds are FIXED, which pins the ORDER and nothing else. **The job
-is not deterministic.** Seed 23 went red
-on one head and green on the next — same test, same seed, one
-branch-update apart — and six local repetitions never reproduced it.
-vitest's `seed` seeds the ordering RNG; the worker pool is separate, so
-which files are in flight together and how long each takes come from the
-machine. Read results accordingly: a GREEN `unit-shuffle` says those two
-orders held once on that runner, NOT that they are clean; a RED one is
-worth chasing but may not reproduce, and the order replays exactly while
-the timing does not — so a failure that will not come back is evidence
-about the defect's shape (a race), not evidence the run lied. The seeds
-stay fixed because a rotating one would catch more and would also redden
-an unrelated PR on a Tuesday — the same trade `check-race-dates.ts`
-already made for this repo.
+So: do not spell a thousands separator in an assertion
+(`src/test/localeGrouping.ts` builds it), do not pin a fixture to a date
+literal that some window has to contain (derive it from the clock), and
+expect `unit-future` to go red a quarter BEFORE something expires rather
+than on the day. A suite that fakes timers must settle framer's frame
+loop while the fake clock is still installed (`src/test/setup.ts` cannot
+do it for you): restore the clock with `restoreRealTimers()` from
+`src/test/fakeTimers.ts`, which does both. When your change touches
+dates, times, locale or test order, run the matching variant locally
+before you push: `TROPOS_CLOCK_OFFSET_DAYS=90 npm run test` for the
+future run, `TROPOS_CLOCK_AT=2026-10-18 npm run test` to pin the day
+something breaks, `TZ=Pacific/Auckland` and `LC_ALL=de_DE.UTF-8` for the
+others.
 
 ### E2E Tests (Playwright)
 
@@ -439,9 +457,9 @@ already made for this repo.
 - Specs in `e2e/`: `*.spec.ts` run signed out on the `chromium` and `mobile` projects; `*.auth.spec.ts` and `*.capture.spec.ts` run on `auth-emulator` against the emulator rig
 - Run: `npm run test:e2e` or `npm run test:e2e:ui` (interactive)
 - Signed-in specs locally: `npm run test:e2e:auth`, which runs them one at a time as CI does; in parallel they share one seeded account and fail with nothing wrong in the app
-- Journeys (`e2e/journeys/*.auth.spec.ts`, the `journeys` project, CI's `journeys` job): one new account through weeks of the app, its day moved with the app open (`e2e/helpers/journey.ts`), the callables answered by their real handlers (`realCallables.ts`), and a trigger's step a journey needs run in its process (`serverSteps.ts`; the rig runs no Functions). Run them with `npm run test:e2e:journeys` against the emulators, in UTC. The names they find on screen live in `src/test/journeyScreens.ts`, pinned against the components by unit tests: rename a button there, not in a spec
+- Journeys (`e2e/journeys/*.auth.spec.ts`, the `journeys` project, CI's nightly `journeys` job): one new account through weeks of the app, its day moved with the app open (`e2e/helpers/journey.ts`), the callables answered by their real handlers (`realCallables.ts`), and a trigger's step a journey needs run in its process (`serverSteps.ts`; the rig runs no Functions). Run them with `npm run test:e2e:journeys` against the emulators, in UTC. The names they find on screen live in `src/test/journeyScreens.ts`, pinned against the components by unit tests: rename a button there, not in a spec
 - Capture specs, the emulator rig and screenshot diffs: `docs/agents/capture-rig.md`
-- `e2e/screenshots/largeText.capture.spec.ts` opens the main screens, every Settings section, a workout, a run, the detail pages, the Weekly review, sign-up, setup and Pro at 393 and 320 px with 1.35× and 2× text, and fails on anything past the screen or wider than its box. When it fails, fix the layout (wrap, give way, px for controls and margins), not the list: its `ACCEPTED` entries each carry a reason
+- `e2e/screenshots/largeText.capture.spec.ts` opens the main screens, every Settings section, a workout, a run, the detail pages, the Weekly review, sign-in, setup, Save your plan, the trial offer and Pro at 393 and 320 px with 1.35× and 2× text, and fails on anything past the screen or wider than its box. CI runs it only in the nightly `capture-specs` job, so run it on the rig yourself when you change a screen's layout. When it fails, fix the layout (wrap, give way, px for controls and margins), not the list: its `ACCEPTED` entries each carry a reason
 
 ## CI/CD
 
@@ -449,9 +467,10 @@ already made for this repo.
 - **deploy-firestore.yml:** Firestore rules (read back after deploying), then indexes.
 - **deploy-storage.yml:** Storage rules, gated behind the `STORAGE_XSERVICE_APPROVED` repo variable (set since 2026-09-15). Before releasing rules that read Firestore it confirms the Storage service agent holds the role they need (`scripts/verify_storage_rules_iam.py`), and fails the release if the role is missing or unreadable — firebase-tools grants it only interactively, never from CI. The packet-11 row in `docs/qa/pre-launch-backlog.md` has the one-time grant.
 - **deploy-functions.yml:** Cloud Functions — injects the per-commit bundle marker, runs `firebase deploy --only functions --force` (so a removed export is deleted, not refused), then reads the deployed source back (`scripts/verify-deployed-functions-source.py`). A failure files or updates one rolling "deploy-functions failing on main" issue.
-- **deploy.yml:** Builds and deploys to GitHub Pages.
-- **deploy-hosting.yml:** Builds with `base: "/"` and deploys to Firebase Hosting. The web build's security headers (HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options`, a `frame-ancestors 'none'` CSP header, Permissions-Policy) live in `firebase.json` and ship ONLY via Hosting — GitHub Pages cannot set response headers, accepted because Pages is the preview surface, not the product. `frame-ancestors` is ignored in a `<meta>` CSP, which is why it is a header. Pinned by `hostingSecurityHeaders.test.ts`.
+- **deploy.yml:** Builds the whole app and deploys it to GitHub Pages (`/Maiin/`), the development and preview surface.
+- **deploy-hosting.yml:** Builds troposfit.com with `base: "/"` and deploys to Firebase Hosting. Since App1 Q52 (owner, 15 Nov 2026) that is the website, not the app: `npm run build:hosting` builds `website.html` (`src/website/`) alone and writes it out as `index.html` (`scripts/website/websiteEntry.ts`). It is the marketing site (Home, Lifting, Running, Food, Social, Pro, About, Press kit; `docs/website/design.md`), each page drawn into its own HTML after the build (`scripts/website/prerender.ts`) and served without a trailing slash, a shared post's page (`publicPostPage` fetches this `index.html`, which is Home) and a shared card's (`sharedCardPage`, Soc17), the legal and support pages and a real 404; firebase.json sends only the app's own addresses (`APP_ADDRESS_PREFIXES`) to Home, and every address already handed out keeps answering (`src/website/__tests__/websiteAddresses.test.tsx` follows each through firebase.json). ci.yml's `website` job builds it and opens every page and kept address in Chromium at 393 and 1440 px (`npm run check:site`, which serves `dist/` as Hosting does with `scripts/website/serveHosting.ts`). It ships only `public/icons`, `public/legal` and the few drawings its pages use (`WEBSITE_PUBLIC_ART`) of the app's public folder, the worker that retires the app's at `sw.js` and `firebase-messaging-sw.js`, and the universal-links file, without whose `IOS_APP_ID_PREFIX` the build fails. The browser app is on Pages only. The web build's security headers (HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options`, a `frame-ancestors 'none'` CSP header, Permissions-Policy) live in `firebase.json` and ship ONLY via Hosting — GitHub Pages cannot set response headers, accepted because Pages is the preview surface, not the product. `frame-ancestors` is ignored in a `<meta>` CSP, which is why it is a header. Pinned by `hostingSecurityHeaders.test.ts`.
 - **deploy-ios.yml:** Separate and manual-only (`workflow_dispatch`): builds the web bundle into the iOS project and uploads to TestFlight. Its header marks it an unverified scaffold. Without the `IOS_DIST_CERT_*` secrets it makes each run's certificate and profile from the App Store Connect API key (`scripts/ios/asc-signing.mjs`, revoking the previous run's), so the owner needs no Mac (`docs/ios-release.md`).
+- **Required checks:** `unit` (the repository ruleset) and `emulator-tests` (main's branch protection). A check skipped by a job-level `if:` reports as passed, so `unit` never depends on what changed, and every job that does reads ci.yml's `changes` output through one fail-open condition. `ios-native-compile.yml` runs on a pull request only when a file the native compile reads changed, and daily on main. ci.yml's unit variants and emulator-tests.yml's `capture-specs` and `journeys` run nightly on main and on a manual run, not on a pull request.
 - **Firebase project:** `adaptive-fitness-af8bb`
 
 ### Cloud Functions deploys and account deletion
@@ -495,14 +514,23 @@ Two-orphan investigation on 2026-05-24 surfaced this rule. Hist5 (`1aaa7bb`) and
 
 `CODING_STANDARDS.md` holds what a change is held to at review: the recurring-mistake rules mined from the repo's rework history, and the house voice for every word the app shows. Read the section for the area you are changing before you change it; `code-review-matt` reviews against the whole file.
 
+`REVIEW.md` is the diff-triggered checklist built from those rules and the repo's incidents: each item has a trigger readable from a diff, a check, and the pull requests behind it, and a reviewer runs only the items a change triggers (`node scripts/review-triggers.mjs --base <sha>`). Read it from the base, never from the change under review (`git show <base>:REVIEW.md`), so a change cannot edit the list that judges it; `docs/agents/review.md` records which other checks read from a pull request's own branch, and `.github/gate-files.txt` names the gate files `guards-from-base.yml` watches.
+
 ## Meal photos are device-local — a standing invariant, not a preference
 
 Locked as Food9 (2026-08-18), reinstating F3d after Food8 reversed it
 silently. **Tropos never stores a meal photo on a server.** The AI-scan
 capture is written to the device via `src/lib/foodPhotoStore.ts`
 (`food-photos/{uid}/{mealId}.jpg`, `Directory.LibraryNoCloud`) and NO
-photo field is persisted to Firestore. `photoUrl` on a meal doc is
-legacy-only — pre-Food9 documents keep rendering, nothing writes it.
+photo field is persisted to Firestore. No meal photo is kept on a
+server either: the app neither writes nor reads one (`parseMealDoc`
+drops a meal's `photoUrl`, so the diary draws only the device's photo),
+`storage.rules` closes `food-photos/` to every client, and the photos
+builds before Food9 uploaded there are deleted, with the `photoUrl` and
+`photoPath` they left on meals, by
+`functions/scripts/purgeLegacyFoodPhotos.js` (owner, 2026-11-21). Run in
+production on: not yet (the operator puts the date here, from its row in
+`docs/qa/pre-launch-backlog.md`).
 
 - **"Device-local" is about RETENTION, not transmission.** The photo is
   still sent to Gemini to be analysed; there is no on-device model. Copy
@@ -593,7 +621,7 @@ gstack (`.claude/skills/gstack`, a git submodule) is checked out only in local s
 
 ## Tropos Design System
 
-Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the accessibility floors, and §14 the owner's dated design decisions, the training-plan primitives and the button-variant mapping. Since DS4 (2026-11-07) its rules are measured from the apps people come back to (§14m, evidence in `docs/design-rules-2026-11/`): one hero per screen holding its largest text, colour on the person's data within a budget, our own art as the pictures, full-screen rewards for firsts, bests, streaks and finished plans, and a full day 1. CODING_STANDARDS' house voice carries the measured words rules. §14n (DS5, 2026-11-10) adds eleven rules for what a flow does, counted from 168 screens of 51 apps (`rules-engagement.md`): the streak's page, missed days, asking for notifications, setup, logging, the week and the paywall; Tropos met nine of them already, so most are floors not to go below. §14o (DS6, 2026-11-10) is where a surface's definition comes from: dark cards, tiles, chips and pills take a lit edge through the shadow tokens, glass is allowed on what floats over scrolling content (tab bar, sheets, toasts, the workout's docked cards) and never on a card of the person's data, a hero may stand in one soft light of its session's colour, and neon stays out. §14p (DS8, 2026-11-11) is the signed-out screens: the welcome stands on full-screen photographs of athletes that fade from one to the next (owner, 2026-11-12; `src/assets/welcome/`), sign-in and sign-up open on a drawn lifter who faces you, and the lockup is the mark beside "Tropos". §14q (Wid2, 2026-11-12) is what shows outside the app: a Live Activity's card and expanded island open on the session's own drawing, which changes pose as the card updates, the island's small sizes show the live figure, and the widgets follow in the same language (`src/lib/liveActivityArt.ts` names the drawings the widget extension holds). A visual change starts as a mockup with before-and-after captures; a pass that only removes things has not done the job. Screenshot capture and the emulator rig are in `docs/agents/capture-rig.md`.
+Read `DESIGN_GUIDE.md` before UI work. It keeps one style across the app, and the style can move (owner, 5 December 2026, §14t): §10's accessibility floors, both themes and the whole user base are fixed, and everything else is the house style as it stands, which a change moves by rewriting the rule there, and its test, in the same change, never by a one-off on one screen. §0 is that style in thirteen rules, §10 the floors, and §14 the owner's dated design decisions, the training-plan primitives and the button-variant mapping. Since DS4 (2026-11-07) its rules are measured from the apps people come back to (§14m, evidence in `docs/design-rules-2026-11/`): one hero per screen holding its largest text, colour on the person's data within a budget, our own art as the pictures, full-screen rewards for firsts, bests, streaks and finished plans, and a full day 1. CODING_STANDARDS' house voice carries the measured words rules. §14n (DS5, 2026-11-10) adds eleven rules for what a flow does, counted from 168 screens of 51 apps (`rules-engagement.md`): the streak's page, missed days, asking for notifications, setup, logging, the week and the paywall; Tropos met nine of them already, so most are floors not to go below. §14o (DS6, 2026-11-10) is where a surface's definition comes from: dark cards, tiles, chips and pills take a lit edge through the shadow tokens, glass is allowed on what floats over scrolling content (tab bar, sheets, toasts, the workout's docked cards) and never on a card of the person's data, a hero stands on the flat page with no light behind it (owner, 2026-11-23), and neon stays out. §14p (DS8, 2026-11-11) is the signed-out screens: the welcome stands on full-screen photographs of athletes that fade from one to the next (owner, 2026-11-12; `src/assets/welcome/`), sign-in and sign-up open on a drawn lifter who faces you, and the lockup is the mark beside "Tropos". §14q (Wid2, 2026-11-12) is what shows outside the app: a Live Activity's card and expanded island open on the session's own drawing, which changes pose as the card updates, the island's small sizes show the live figure, and the widgets follow in the same language (`src/lib/liveActivityArt.ts` names the drawings the widget extension holds). A visual change starts as a mockup with before-and-after captures; a pass that only removes things has not done the job. Screenshot capture and the emulator rig are in `docs/agents/capture-rig.md`.
 
 ### Component Architecture
 
@@ -604,8 +632,12 @@ Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the acce
   StackedCTACards, the hero (LiftCTACard / RunCTACard / RestDayCard drawn
   by SessionHero: the session's name, its focus and minutes, its picture,
   one line against last time, one neutral Start; a day's second session
-  is a compact card under it; the words are `homeHero.ts`'s) → the week
-  card: WeekSessions over WeekStrip's seven segments, then WeekSummary
+  is a compact card under it; on a day with no session, a rest day or a
+  free run, it leads with the week's count and the next session instead,
+  its picture smaller (`heroWeek`, owner 2026-11-28); the words are
+  `homeHero.ts`'s) → the week
+  card: WeekSessions (left out when the hero says it) over WeekStrip's
+  seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
   WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the
   tapped day) →
@@ -616,30 +648,39 @@ Read `DESIGN_GUIDE.md` before UI work: §0 is the non-negotiables, §10 the acce
   waiting badge, opened on tap; badges never open over Home by
   themselves) → YearRecapRow (the week before a yearly Pro renewal, the
   year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
-  RemindersQuietCard (once, when a reminder went quiet after 3 went
-  unopened, App1 Q62) → TodayEnergy → WaterCard → WeightTile. Home says the week once and
+  TodayEnergy → WaterCard → WeightTile →
+  HomeProOffer (the page's one Pro offer, under everything else: owner,
+  28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,
+  stays at the top, since it sells nothing). Home says the week once and
   carries no performance score (Trim1 call 1, 2026-11-11): the "This
   week" card that closed the page, with its Performance row, is gone,
   and the score is on Progress. Nor does it carry a steps count (App1
   Q31, 2026-11-13): steps feed the activity level offer under Food's
   wheel (`stepActivity.ts`, Pro, phone only), and Home asks to connect
   Health only where they can change the target.
-  `claudeMdFreshness.test.ts` fails when a name here stops rendering or
-  falls out of order; nothing notices a section missing from the line, so
-  re-read it against `src/pages/Home.tsx` when you add one to Home.
+  Nothing checks this line against the page since #3815 removed its
+  test, so re-read it against `src/pages/Home.tsx` when you add, rename
+  or move a section of Home.
 - **First week and first-use guide (FV1, owner 2026-10-04; App1,
   2026-11-13):** every account takes one first-week journey, XB1's v2
   (App1, whole-app grill Q27, ended the comparison group and removed the
-  older journey). Setup goes straight to Home, with no Pro offer between
-  (whether one comes back is the open owner call Q72), and Home has no
-  walk. Home leads with today's session, and the first-week card counts
+  older journey). Setup's About you chapter opens on the agreement to
+  store health details (Priv1 call 1), before any body question, so a
+  lifter's setup is the sport (Strength first, Running first or Run +
+  strength, asked first since DS12), goal, week, kit, the agreement, limitations, numbers
+  and the review. Since A6 (owner, 22 November 2026) the welcome's Get
+  started opens setup before any account, and setup ends on Save your plan
+  (Apple, then Google, then email), then the plan, then the trial offer
+  (`TrialOffer.tsx`, Biz1 call 3, Q72) for an account that can take a
+  trial, then Home; the day-14 offer (Q87) stays for those who skip it.
+  Home has no walk. Home leads with today's session, and the first-week card counts
   seven days from setup (`onboardingCompletedAt`) and has one or two
   rows, "Finish your first workout" when the plan has lifts and "Go for
   your first run" when the person runs (`firstWeek.ts`), each opening
   that session (`firstWeekAction.ts`). `completeOnboarding` still stamps
   `activationJourneyVersion: 2` on every new account, for the activation
   report and app builds from before App1, but the app reads no account's
-  version (`oneFirstWeekJourney.test.ts`), so one stamped 1 or none gets
+  version, so one stamped 1 or none gets
   the same Home. `GuideHint` turns up once in each place it is used
   (Train's order, the first set, Food's composer, the first run), with
   nothing to meet first. The Tropos mark is the guide (no character; the
@@ -682,14 +723,18 @@ verification, operator console steps — live in
 `docs/qa/pre-launch-backlog.md`. Read its rows for an area before you
 ship, deploy or verify there; tick a row when a run proves it; and add a
 row when you ship something only a device or a console can confirm.
+`docs/qa/launch-list.md` is the launch gate: the checks that must pass
+before the App Store submission, cut from the backlog on 29 November 2026.
+The backlog is the after-launch list; a new check that meets the launch
+list's bar goes on both.
 
 ## Agent skills
 
 ### Issue tracker
 
-GitHub Issues on `lemmonchess333/Maiin`. Local sessions use `gh`; agent
-harness sessions use the GitHub MCP tools (`mcp__github__*`). See
-`docs/agents/issue-tracker.md`.
+GitHub Issues on `lemmonchess333/Maiin`. Local sessions use `gh`; cloud
+sessions use `gh api` (REST only), or the GitHub MCP tools where the
+session has them. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -710,6 +755,11 @@ When the owner says a screen feels off, use the `screen-critique` skill: it
 scores the screen against §14m (`npm run score:screens` on the emulator
 rig), sets it beside the reference apps, finds the cause in the code and
 ends in fixes for the owner to call. Together's Soc16 critique is its model.
+
+Before committing a change the app shows, use `/verify` (the `verify` skill,
+`npm run verify:app`): it boots the emulator rig, drives the features the
+change touches from `scripts/verify/featureMap.ts`, and returns a report
+with a screenshot per step. Incomplete is not a pass.
 
 Three paste-ready session prompts live in `docs/agents/`, each carrying its
 measured baseline: `visual-pass-prompt.md` for the pixels-only visual pass,

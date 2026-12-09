@@ -72,51 +72,63 @@ function FoodDateBar({
         aria-label="Previous day"
         /* 44×44 hit area; the icon stays 16px so the cluster reads as
            one pill rather than three buttons. */
-        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition-all disabled:opacity-40 disabled:active:scale-100"
+        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition disabled:opacity-40 disabled:active:scale-100"
       >
         <ChevronLeft
           aria-hidden="true"
           className="size-5 text-muted-foreground"
         />
       </button>
-      <button
-        type="button"
-        onClick={() => dateInputRef.current?.showPicker?.()}
-        /* The name carries what the button shows, then what it does. */
-        aria-label={`${isToday ? "Today, " : ""}${shortDate}. Select date`}
-        className="flex min-h-[44px] items-center px-0.5 active:scale-[0.97] transition-transform"
-      >
-        {/* The row's own line of text: "Today" at the body size and bold,
-            the date beside it and quieter. On another day the date is the
-            line. They wrap as two lines before either is cut, at large
-            text. */}
-        <span className="flex flex-wrap items-baseline gap-x-1.5 text-left">
-          {isToday && (
-            <span className="text-base font-bold text-foreground whitespace-nowrap">
-              Today
-            </span>
-          )}
-          <span
-            className={
-              isToday
-                ? "text-sm font-medium text-muted-foreground whitespace-nowrap"
-                : "text-base font-bold text-foreground whitespace-nowrap"
+      <div className="relative inline-flex items-center">
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              dateInputRef.current?.showPicker?.();
+            } catch {
+              dateInputRef.current?.focus();
             }
-          >
-            {shortDate}
+          }}
+          /* The name carries what the button shows, then what it does. */
+          aria-label={`${isToday ? "Today, " : ""}${shortDate}. Select date`}
+          className="flex min-h-[44px] items-center px-0.5 active:scale-[0.97] transition-transform"
+        >
+          {/* The row's own line of text: "Today" at the body size and bold,
+              the date beside it and quieter. On another day the date is the
+              line. They wrap as two lines before either is cut, at large
+              text. */}
+          <span className="flex flex-wrap items-baseline gap-x-1.5 text-left">
+            {isToday && (
+              <span className="text-base font-bold text-foreground whitespace-nowrap">
+                Today
+              </span>
+            )}
+            {/* A space in the text, so "Today 18 Nov" reads as the words
+                the name starts with (WCAG 2.5.3); the flex box draws
+                nothing for it. */}{" "}
+            <span
+              className={
+                isToday
+                  ? "text-sm font-medium text-muted-foreground whitespace-nowrap"
+                  : "text-base font-bold text-foreground whitespace-nowrap"
+              }
+            >
+              {shortDate}
+            </span>
           </span>
-        </span>
-      </button>
-      <input
-        ref={dateInputRef}
-        type="date"
-        value={selectedDate}
-        min={minDate}
-        max={maxDate}
-        aria-label="Select date"
-        onChange={(e) => e.target.value && onPick(e.target.value)}
-        className="sr-only"
-      />
+        </button>
+        <input
+          ref={dateInputRef}
+          type="date"
+          tabIndex={-1}
+          value={selectedDate}
+          min={minDate}
+          max={maxDate}
+          aria-label="Select date"
+          onChange={(e) => e.target.value && onPick(e.target.value)}
+          className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
+        />
+      </div>
       <button
         type="button"
         onClick={() => {
@@ -125,7 +137,7 @@ function FoodDateBar({
         }}
         disabled={!canGoForward}
         aria-label="Next day"
-        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition-all disabled:opacity-40 disabled:active:scale-100"
+        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition disabled:opacity-40 disabled:active:scale-100"
       >
         <ChevronRight
           aria-hidden="true"

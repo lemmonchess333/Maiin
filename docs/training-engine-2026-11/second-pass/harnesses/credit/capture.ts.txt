@@ -1,0 +1,107 @@
+/** Mornings and evenings of simulated seasons, as Home sees them. */
+import type { UserProfile } from "@/lib/auth";
+import type { ProgramState } from "@/features/program/programTypes";
+import type { SavedRun } from "@/lib/savedRuns";
+import type { ClaimState } from "@/lib/scheduledRunCompletion";
+import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import { sexFromAnswer } from "@/lib/sex";
+
+export interface Snap {
+  persona: string;
+  moment: "morning" | "evening";
+  date: string;
+  profile: UserProfile;
+  state: ProgramState;
+  workouts: { id: string; date: string }[];
+  runs: SavedRun[];
+  claimMap: Map<string, ClaimState>;
+}
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+function reviveRun(r: SavedRun): SavedRun {
+  return {
+    ...r,
+    completedAt: new Date(r.completedAt as unknown as string),
+    ...(r.startedAt ? { startedAt: new Date(r.startedAt as unknown as string) } : {}),
+  };
+}
+
+export function capture(
+  persona: LiftPersona,
+  weeks: number,
+  opts: { seed?: number; start?: string } = {}
+): Snap[] {
+  const snaps: Snap[] = [];
+  simulateLiftSeason(persona, {
+    weeks,
+    seed: opts.seed ?? 1,
+    ...(opts.start ? { start: opts.start } : {}),
+    observeDay: (d) => {
+      const stamp = (d.profile as unknown as { createdAt: { toMillis: () => number } }).createdAt;
+      const ms = stamp.toMillis();
+      const profile = {
+        ...clone(d.profile),
+        createdAt: { toMillis: () => ms },
+        onboardingCompletedAt: { toMillis: () => ms },
+        ...(sexFromAnswer((d.profile as { gender?: string }).gender)
+          ? { sex: sexFromAnswer((d.profile as { gender?: string }).gender) }
+          : {}),
+      } as unknown as UserProfile;
+      snaps.push({
+        persona: persona.name,
+        moment: d.moment,
+        date: d.date,
+        profile,
+        state: clone(d.state),
+        workouts: clone(d.workouts as { id: string; date: string }[]),
+        runs: (clone(d.runs) as SavedRun[]).map(reviveRun),
+        claimMap: new Map(d.claimMap),
+      });
+    },
+  });
+  return snaps;
+}
+
+export function day(key: string, n: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + n);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+export function mondayOf(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const back = (dt.getDay() + 6) % 7;
+  return day(key, -back);
+}
+
+/** A saved run as the app parses it, on `date`, `km` long over `min`. */
+export function savedRun(
+  id: string,
+  date: string,
+  km: number,
+  min: number,
+  extra: Partial<SavedRun> = {}
+): SavedRun {
+  const [y, m, d] = date.split("-").map(Number);
+  const completedAt = new Date(y, m - 1, d, 18, 0);
+  return {
+    id,
+    distance: km * 1000,
+    duration: min * 60,
+    avgPace: (min * 60) / km,
+    elevationGain: 0,
+    calories: 0,
+    activityType: "freerun",
+    completedAt,
+    startedAt: new Date(completedAt.getTime() - min * 60000),
+    date,
+    day: date,
+    executionTarget: null,
+    routeQuality: null,
+    relativeEffort: null,
+    savedAtSeconds: Math.floor(completedAt.getTime() / 1000),
+    ...extra,
+  } as SavedRun;
+}

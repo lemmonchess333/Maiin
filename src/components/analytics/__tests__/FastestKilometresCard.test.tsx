@@ -128,3 +128,77 @@ describe("FastestKilometresCard", () => {
     expect(figures.contains(chevron)).toBe(false);
   });
 });
+
+/* The fastest ever needs every run, which is read after the range's own.
+   The card waited for that read and landed whole between two cards,
+   pushing the lower one its full height down. It is drawn from the
+   range's runs while the read is out. */
+describe("FastestKilometresCard while every run is being read", () => {
+  // As the page hands them over then: each row's `allTime` is only the
+  // range's own best.
+  const RANGE_ONLY: BestEffortRow[] = [
+    {
+      km: 5,
+      inRange: effort(1440, "r-recent", "2026-09-24"),
+      allTime: effort(1440, "r-recent", "2026-09-24"),
+    },
+  ];
+  const pending = (rows: BestEffortRow[]) =>
+    render(
+      <MemoryRouter>
+        <FastestKilometresCard
+          rows={rows}
+          unit="km"
+          subtitle="Last 30 days"
+          newSinceKey={NEW_SINCE}
+          allTimePending
+        />
+      </MemoryRouter>
+    );
+
+  it("shows the range's fastest, which is already true, and opens its run", () => {
+    pending(RANGE_ONLY);
+    const row = screen.getByRole("link");
+    expect(within(row).getByText("5 km")).toBeInTheDocument();
+    // The placeholder beside it is sized with the same figure, unseen.
+    expect(
+      within(row).getByText("24:00", { ignore: "[aria-hidden]" })
+    ).toBeInTheDocument();
+    expect(within(row).getByText("4:48")).toBeInTheDocument();
+    expect(row).toHaveAttribute("href", "/run/r-recent");
+  });
+
+  it("calls nothing a best before the fastest ever is known", () => {
+    // This effort is the range's best, set this week. With every run
+    // read it may still be slower than an older one.
+    pending(RANGE_ONLY);
+    expect(screen.queryByText("New best")).toBeNull();
+    expect(screen.queryByText("Your fastest ever")).toBeNull();
+    const held = screen.getByTestId("fastest-ever-pending");
+    for (const line of [held, held.nextElementSibling!]) {
+      expect(line.firstElementChild).toHaveAttribute("aria-hidden", "true");
+      expect(line.firstElementChild!.className).toMatch(/\btext-transparent\b/);
+    }
+  });
+
+  it("holds the fastest ever's two lines in their own type", () => {
+    const { unmount } = pending(RANGE_ONLY);
+    const held = screen.getByTestId("fastest-ever-pending");
+    const type = (el: Element) =>
+      el.className
+        .split(" ")
+        .filter((token) => /^(text-(xs|sm|base)|font-)/.test(token))
+        .sort();
+    const heldLines = [type(held), type(held.nextElementSibling!)];
+    unmount();
+    renderCard([
+      {
+        km: 5,
+        inRange: effort(1440, "r-recent", "2026-09-17"),
+        allTime: effort(1351, "r-race", "2026-08-29"),
+      },
+    ]);
+    const real = screen.getByText("Fastest ever · 29 Aug");
+    expect(heldLines).toEqual([type(real), type(real.nextElementSibling!)]);
+  });
+});

@@ -114,7 +114,7 @@ export const LAUNCH_TEMPLATES: Array<{
   },
   {
     type: "race",
-    label: "Race Journey",
+    label: "Race Prep",
     description: "Training for the same event, keeping each other to the plan.",
     namePlaceholder: "e.g. Spring half marathon",
   },

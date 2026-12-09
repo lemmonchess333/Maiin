@@ -259,7 +259,7 @@ describe("training plan workspace", () => {
     expect(result.summary.runs).toEqual({ done: 1, planned: 2 });
   });
 
-  it("reads past days as done, missed or settled, never as planned", () => {
+  it("reads past days as done, settled or quietly undone, never as planned", () => {
     const result = build({
       todayKey: "2026-10-30",
       programState: programme({
@@ -270,16 +270,93 @@ describe("training plan workspace", () => {
     });
     const meta = (i: number) => result.days[i].activities.map((a) => a.meta);
     expect(meta(0)).toEqual(["Done on another day"]);
-    expect(meta(2)).toEqual(["Missed"]);
-    // Tuesday's easy run and Thursday's tempo were never run.
-    expect(meta(1).some((m) => m.startsWith("Missed"))).toBe(true);
-    expect(meta(3).some((m) => m.startsWith("Missed"))).toBe(true);
+    // Wednesday's lift and Tuesday's easy run were never done: drawn
+    // quietly, with no word (owner, 28 November 2026).
+    expect(result.days[2].activities).toMatchObject([
+      { kind: "lift", meta: "", notDone: true },
+    ]);
+    const easy = result.days[1].activities.find((a) => a.kind === "run")!;
+    expect(easy).toMatchObject({ notDone: true });
+    expect(easy.latestNotDone).toBeFalsy();
+    expect(easy.meta).not.toMatch(/Missed|Not done|Planned/);
+    // Thursday's tempo is the most recent run, and the one that says so.
+    const tempo = result.days[3].activities.find((a) => a.kind === "run")!;
+    expect(tempo).toMatchObject({ notDone: true, latestNotDone: true });
+    expect(tempo.meta).toMatch(/^Not done\b/);
     // Today and ahead are still planned.
-    expect(meta(4)).toEqual(["Planned · follows your rotation"]);
+    expect(meta(4)).toEqual(["Planned"]);
+    const all = result.days.flatMap((d) => d.activities);
+    expect(all.filter((a) => a.latestNotDone)).toHaveLength(1);
+    expect(all.some((a) => /Missed/.test(a.meta))).toBe(false);
     for (const day of result.days)
       for (const activity of day.activities)
         if (day.dateKey < "2026-10-30")
           expect(activity.meta).not.toMatch(/Planned/);
+  });
+
+  it("never says Not done of a lift: it is still the next lift", () => {
+    const result = build({
+      todayKey: "2026-10-31",
+      programState: programme({ runDays: [] }),
+    });
+    const undone = result.days
+      .flatMap((d) => d.activities)
+      .filter((a) => a.notDone);
+    // Monday, Wednesday and Friday's lifts, all quiet.
+    expect(undone.map((a) => a.id)).toEqual([
+      "lift-day:2026-10-26",
+      "lift-day:2026-10-28",
+      "lift-day:2026-10-30",
+    ]);
+    expect(undone.map((a) => a.meta)).toEqual(["", "", ""]);
+    expect(undone.some((a) => a.latestNotDone)).toBe(false);
+  });
+
+  it("gives the word to the most recent run even when a lift came after it", () => {
+    const result = build({ todayKey: "2026-10-31" });
+    const undone = result.days
+      .flatMap((d) => d.activities)
+      .filter((a) => a.notDone);
+    expect(undone.at(-1)).toMatchObject({ kind: "lift", meta: "" });
+    const latest = undone.filter((a) => a.latestNotDone);
+    expect(latest).toHaveLength(1);
+    expect(latest[0]).toMatchObject({
+      kind: "run",
+      id: "planned-run:tempo-thu",
+    });
+    expect(latest[0].meta).toMatch(/^Not done\b/);
+  });
+
+  it("holds no plan on the days before setup finished, when setup came after the account", () => {
+    const result = build({
+      todayKey: "2026-10-31",
+      profile: profile({
+        createdAt: Timestamp.fromDate(new Date(2026, 9, 20)),
+        onboardingCompletedAt: Timestamp.fromDate(new Date(2026, 9, 31, 9)),
+      }),
+    });
+    for (const day of result.days.slice(0, 5)) {
+      expect(day.beforeStart).toBe(true);
+      expect(day.activities).toEqual([]);
+    }
+    expect(
+      result.days.flatMap((d) => d.activities).some((a) => a.notDone)
+    ).toBe(false);
+  });
+
+  it("gives only the most recent undone session its offer, and draws a day before the plan as its date alone", () => {
+    const page = readFileSync(
+      join(__dirname, "../../pages/TrainingPlan.tsx"),
+      "utf8"
+    );
+    expect(page).toMatch(/activity\.latestNotDone &&\s+canEdit/);
+    expect(page).toContain("setMove({ id: activity.runDay?.id })");
+    expect(page).not.toContain("Before your programme");
+    expect(page).not.toContain("Your programme had not started");
+    // The day's words are drawn on this alone. They used to be drawn
+    // for every day while the sessions were read, so a day before the
+    // plan said "Loading activities" and then nothing.
+    expect(page).toMatch(/\{day\.isEmpty && !day\.beforeStart && \(/);
   });
 
   it("offers today's rest day an empty workout or a free run, and names what follows the next lift", () => {

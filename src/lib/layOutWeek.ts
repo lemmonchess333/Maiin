@@ -6,11 +6,9 @@
  * branch, never merged) drew every screen from a `layOutWeek` of its own;
  * this is that function on the plan and the sessions as the app stores
  * them, and keeps its answers, including its own choices where the grill
- * left a rule open. Home's week strip, day card and "tomorrow" line read it
- * in step 2, which ends the two rules (the cursor and the slot) that could
- * name two different next lifts.
- *
- * @unwired: TrainWk1 step 1 adds it alone; Home reads it in step 2 (the grill's Q52).
+ * left a rule open. Home's session card, week strip, day card and
+ * "tomorrow" line read it (step 2), which ends the two rules (the cursor
+ * and the slot) that could name two different next lifts.
  *
  * Nothing is stored for it (Q4, Q42). It is worked out each time from what
  * is saved: the lift order and its done and skipped marks, the dated runs,
@@ -80,8 +78,12 @@
  *   - No lift is laid on a race's rest days in any week: a race early in a
  *     week rests the last days of the week before it too (`raceRestSkips`).
  *   - A run filled a day late keeps its date and says when it was run
- *     (`doneOn`), as the claim map allows; a race the app found no run for
- *     is "not-recorded".
+ *     (`doneOn`), as the claim map allows, and so does one paired with a
+ *     run done earlier in its week or started from its own card (Eng2
+ *     call 2); a race the app found no run for is "not-recorded".
+ *   - A planned run whose day has passed is "missed" only once its week
+ *     has ended (Eng2 call 2). Until then it is still to do: it can still
+ *     be run a day late, or paired with a run done earlier in the week.
  *
  * The owner's two calls on what the prototype left open (TrainWk1's
  * STATUS line of the 15th):
@@ -91,17 +93,16 @@
  *     cannot hold wait in order in Still to do and move on as any lift
  *     does. No lighter first week, and no start held back to Monday.
  *   - Race week counts only what it asks for: a lift the app rests before
- *     a race (the `raceRest` group) is not counted as planned
- *     (`countAsked`).
+ *     a race (the `raceRest` group) is not counted as planned. The count
+ *     says so (`trainingWeek`'s `liftsAsked`, and its server copy
+ *     `leaguePlanned.js`), by the same reading of the plan's skips.
  *
  * The counts are `trainingWeek`'s (`count`), not this module's: every
  * weekly count comes from one module (App1 Q14), and the grill keeps them
- * as they are (Q43). The prototype counted the same way. One change is
- * the owner's: race week's planned lifts leave out the lifts the app
- * rests. `trainingWeek` and its server copy `leaguePlanned.js` count them
- * still, until step 2 moves them onto it. The sessions drawn agree with
- * the counts except where the plan knows more than the saved list, each
- * pinned in `layOutWeek.test.ts`:
+ * as they are (Q43), with the owner's change for race week. The prototype
+ * counted the same way. The sessions drawn agree with the counts except
+ * where the plan knows more than the saved list, each pinned in
+ * `layOutWeek.test.ts`:
  *
  *   - a lift in `doneOffWeek` is drawn done and counted in the week its
  *     session was saved in, not this one;
@@ -110,12 +111,9 @@
  *     planned runs and counted once (the count counts a mark by hand only
  *     on a day with no run that counts).
  *
- * Where it differs from Home's card today (`todaySession.ts`), which step 2
- * moves onto this: Home's "tomorrow" line names a lift on a race's rest day
- * and, with every lift done, the weekday's own lift, and calls a run day of
- * the usual layout with no run written a run day; the layout lays no lift
- * on a rest day or once the week's lifts are done, and plans only the runs
- * the plan dates, as the count does.
+ * Next week is not laid out: its lifts are ordered at the rollover and its
+ * runs written then. `liftsOpeningNextWeek` says which lifts the rollover
+ * will open it with, for a line that looks past Sunday (Home's "tomorrow").
  */
 import type { UserProfile } from "@/lib/auth";
 import {
@@ -127,11 +125,22 @@ import {
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { isRaceRestDay } from "@/features/program/raceRest";
+import { legSets } from "@/features/program/legSets";
+import { isLongScheduledRun } from "./runSpacing";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
-import { localWeekKey, parseLocalDate } from "./dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "./dateHelpers";
 import type { ClaimState } from "./scheduledRunCompletion";
 import { beforeStart, startDayKey } from "./startDay";
-import { resolveTrainingDayForDate, weekScheduleFor } from "./trainingResolver";
+import {
+  resolveTrainingDayForDate,
+  weekScheduleFor,
+  type ResolvedLift,
+} from "./trainingResolver";
 import { trainingKind, type TrainingKind } from "./trainingKind";
 import {
   trainingWeek,
@@ -268,6 +277,11 @@ export interface LayoutDay {
   /** A past lift day's lifts that went elsewhere (the prototype's 5): to
    *  a day ("yyyy-MM-dd"), or to "still-to-do" or "skipped". */
   slidOut: SlidOut[];
+  /** Today or a later day: the lifts skipped from it, each on the day it
+   *  would be laid on were it not skipped. The plan keeps no day for a
+   *  skip, so this is where a skip just made was made, and Restore is
+   *  offered there (`manageLiftOn`). */
+  skippedHere: LayoutLift[];
   /** What a day with nothing on it says, from the account's start:
    *  "race" (rest before the race), "moved" (its lift went elsewhere) or
    *  "rest". Null for a day with a session, or before the start. */
@@ -314,9 +328,126 @@ export interface WeekLayout {
   freeRunning: boolean;
   /** What the plan trains (`trainingKind`). */
   kind: TrainingKind;
-  /** The week's counts, `trainingWeek`'s, with the lifts the app rests
-   *  before a race left out of the planned lifts (`countAsked`). */
+  /** The week's counts, `trainingWeek`'s: race week's planned lifts leave
+   *  out the lifts the app rests before a race. */
   count: TrainingWeek;
+}
+
+/**
+ * The lifts still to do, in the plan's order, laid on the free lift days
+ * from today (TrainWk1: a lift whose day passed takes the next free one,
+ * never "missed"), and the ones the week has no day left for.
+ *
+ * Eng1 call 3 (28 November 2026; deep dive decision 15): a leg day that has
+ * slid from its own day onto the day before the week's long run gives that
+ * day to the next waiting lift with fewer leg sets (`legSets`, Lift13's
+ * weight), and takes the next free day after it. Nothing is dropped, no lift
+ * is pinned to a weekday, and a leg day on its own planned day stays, as
+ * Lift13 placed it when the plan was made. Without a lighter lift waiting,
+ * nothing moves.
+ */
+export function layLiftsOnDays(
+  order: readonly number[],
+  freeDays: readonly string[],
+  week: {
+    plannedOn: (index: number) => string | null;
+    legSets: (index: number) => number;
+    longRunEve: (date: string) => boolean;
+  }
+): { days: Map<number, string>; left: number[] } {
+  const waiting = [...order];
+  const days = new Map<number, string>();
+  for (const date of freeDays) {
+    if (waiting.length === 0) break;
+    let pick = 0;
+    const first = waiting[0];
+    const planned = week.plannedOn(first);
+    const slid = planned !== null && planned < date;
+    if (slid && week.longRunEve(date)) {
+      const legs = week.legSets(first);
+      const lighter = waiting.findIndex(
+        (index, k) => k > 0 && week.legSets(index) < legs
+      );
+      if (legs > 0 && lighter > 0) pick = lighter;
+    }
+    const [index] = waiting.splice(pick, 1);
+    days.set(index, date);
+  }
+  return { days, left: waiting };
+}
+
+/** What `layLiftsOnDays` asks of the week: each lift's own day in the
+ *  plan's week, its leg sets, and the days before the week's long runs
+ *  (the plan's own run days, as the run plan dates them). */
+function slideRules(
+  programState: ProgramState,
+  dates: readonly string[],
+  firstDays: readonly string[]
+) {
+  const inWeek = new Set(dates);
+  const longRunEves = new Set(
+    (programState.runDays ?? [])
+      .filter(
+        (rd): rd is ScheduledRunDay & { date: string } =>
+          !!rd.date && inWeek.has(rd.date) && isLongScheduledRun(rd)
+      )
+      .map((rd) => localDateString(addLocalDays(parseLocalDate(rd.date), -1)))
+  );
+  return {
+    plannedOn: (index: number) => firstDays[index] ?? null,
+    legSets: (index: number) =>
+      programState.workouts[index] ? legSets(programState.workouts[index]) : 0,
+    longRunEve: (date: string) => longRunEves.has(date),
+  };
+}
+
+/**
+ * The plan's lift the week lays on its next free lift day from `today`,
+ * by `layOutWeek`'s own rule (Eng1 call 3): the next-up cursor's lift,
+ * unless it is a leg day that slid onto the long run's eve and a lighter
+ * lift waits. Train's "today" reads this, as Home reads the week's next,
+ * so the two name the same session. With no free lift day left this week,
+ * the cursor's lift (it waits in Still to do); -1 with none left to do.
+ */
+export function nextPlanLiftIndex(
+  programState: ProgramState | null,
+  profile: UserProfile | null,
+  today: string,
+  /** The saved lift sessions (`useWorkouts`): a day a plan lift was done
+   *  on is taken, as `layOutWeek` takes it. */
+  saved: ReadonlyArray<{ id: string; date: string }> = []
+): number {
+  const order = cursorOrder(programState);
+  if (!programState || order.length === 0) return -1;
+  const weekKey = localWeekKey(parseLocalDate(today));
+  const dates = weekDays(weekKey);
+  const isLiftDay = liftDayTest(profile);
+  const startKey = startDayKey(profile?.createdAt);
+  const firstDays =
+    (programState.liftWeekKey ?? weekKey) === weekKey
+      ? dates.filter((d) => isLiftDay(d) && !beforeStart(d, startKey))
+      : [];
+  const savedDay = new Map(saved.map((w) => [w.id, w.date]));
+  const taken = new Set(
+    programState.workouts
+      .filter((day) => day.completed && day.completedWorkoutId)
+      .map((day) => savedDay.get(day.completedWorkoutId!))
+      .filter((date): date is string => !!date && dates.includes(date))
+  );
+  const free = dates.filter(
+    (d) =>
+      d >= today &&
+      isLiftDay(d) &&
+      !beforeStart(d, startKey) &&
+      !isRaceRestDay(programState.runPlan, d) &&
+      !taken.has(d)
+  );
+  const { days } = layLiftsOnDays(
+    order,
+    free.slice(0, 1),
+    slideRules(programState, dates, firstDays)
+  );
+  return [...days.keys()][0] ?? order[0];
 }
 
 export function layOutWeek(input: LayOutWeekInput): WeekLayout {
@@ -328,13 +459,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
   const startKey = startDayKey(profile?.createdAt);
   const runPlan = programState?.runPlan;
   const raceWeek = thisWeek && programState?.raceWeek === "race";
-  const liftWeekday = new Set(
-    weekScheduleFor(profile)
-      .filter((d) => d.type === "lift" || d.type === "both")
-      .map((d) => d.day)
-  );
-  const isLiftDay = (date: string) =>
-    liftWeekday.has(parseLocalDate(date).getDay());
+  const isLiftDay = liftDayTest(profile);
   const inWeek = (date: string) => date >= dates[0] && date <= dates[6];
   const underWay = thisWeek ? (input.inProgress ?? []) : [];
   const liftUnderWay = underWay.find((s) => s.sport === "lift");
@@ -355,6 +480,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
   const holdsPlan = thisWeek && plan.length > 0;
   const linked = new Set<string>();
   let freeLiftDays: string[] = [];
+  const skippedAt = new Map<number, string>();
 
   if (holdsPlan) {
     const savedDay = new Map(workouts.map((w) => [w.id, w.date]));
@@ -368,7 +494,11 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       planWeek === weekKey
         ? dates.filter((d) => isLiftDay(d) && !beforeStart(d, startKey))
         : [];
-    const restBeforeRace = raceWeek || isRaceRestDay(runPlan, today);
+    // The plan's skips are race week's rested lifts only in the plan's own
+    // week, as the count reads them (`trainingWeek`'s `liftsAsked`).
+    const restBeforeRace =
+      programState?.liftWeekKey === weekKey &&
+      (raceWeek || isRaceRestDay(runPlan, today));
     const lift = (
       index: number,
       group: LayoutGroup,
@@ -433,24 +563,54 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
         !isRaceRestDay(runPlan, d) &&
         !taken.has(d)
     );
-    cursorOrder(programState)
-      .filter((index) => index !== underWayIndex)
-      .forEach((index, k) => {
-        const date = freeLiftDays[k];
-        if (!date) {
-          stillToDo.push(add(lift(index, "still-to-do", null, "still-to-do")));
-          return;
-        }
-        const laid = lift(
-          index,
-          "day",
-          date,
-          date === today ? "today" : "planned"
-        );
-        if (laid.plannedOn && laid.plannedOn !== date)
-          laid.movedFrom = laid.plannedOn;
-        add(laid);
-      });
+    // Eng1 call 3: the days before this week's long runs. A leg day sliding
+    // onto one gives the day to the next waiting lift that loads the legs
+    // less; nothing is dropped and no lift is pinned to a weekday.
+    const laidOn = (order: number[]) =>
+      layLiftsOnDays(
+        order,
+        freeLiftDays,
+        slideRules(programState!, dates, firstDays)
+      );
+    const order = cursorOrder(programState).filter(
+      (index) => index !== underWayIndex
+    );
+    const { days: liftDates, left } = laidOn(order);
+    // In the order of their days, so the week's next is its first.
+    const byDate = [...liftDates.entries()].sort((x, y) =>
+      x[1].localeCompare(y[1])
+    );
+    for (const [index, date] of byDate) {
+      const laid = lift(
+        index,
+        "day",
+        date,
+        date === today ? "today" : "planned"
+      );
+      if (laid.plannedOn && laid.plannedOn !== date)
+        laid.movedFrom = laid.plannedOn;
+      add(laid);
+    }
+    for (const index of left)
+      stillToDo.push(add(lift(index, "still-to-do", null, "still-to-do")));
+    // A skipped lift's day: where it would be laid were it not skipped.
+    if (skipped.length > 0) {
+      const skippedIndex = new Set(skipped.map((l) => l.index));
+      const unskipped = {
+        ...programState!,
+        workouts: plan.map((day, index) =>
+          skippedIndex.has(index) ? { ...day, skipped: false } : day
+        ),
+      };
+      const { days } = laidOn(
+        cursorOrder(unskipped).filter((index) => index !== underWayIndex)
+      );
+      for (const index of skippedIndex) {
+        if (index === null) continue;
+        const date = days.get(index);
+        if (date) skippedAt.set(index, date);
+      }
+    }
   }
 
   // Lift sessions the plan's marks don't hold: outside the plan, or of a
@@ -501,7 +661,7 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
               ? "skipped"
               : resolved.status === "race_no_show"
                 ? "not-recorded"
-                : date < today
+                : date < today && weekKey < currentWeekKey
                   ? "missed"
                   : date === today
                     ? "today"
@@ -571,6 +731,9 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       raceRest: raceRestDay,
       sessions,
       slidOut,
+      skippedHere: skipped.filter(
+        (l) => l.index !== null && skippedAt.get(l.index) === date
+      ),
       rest:
         sessions.length > 0 || priorToAccount
           ? null
@@ -644,40 +807,123 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
       runModeWithPlan(profile, programState) === "freeform" &&
       kind.runs,
     kind,
-    count: countAsked(
-      trainingWeek({
-        weekKey,
-        profile,
-        programState,
-        workouts,
-        runs,
-        now: parseLocalDate(today),
-      }),
-      plan.length,
-      raceRest.length
-    ),
+    count: trainingWeek({
+      weekKey,
+      profile,
+      programState,
+      workouts,
+      runs,
+      now: parseLocalDate(today),
+    }),
+  };
+}
+
+/** Whether the usual layout lifts on a date ("lift" or "both"). */
+function liftDayTest(profile: UserProfile | null): (date: string) => boolean {
+  const liftWeekday = new Set(
+    weekScheduleFor(profile)
+      .filter((d) => d.type === "lift" || d.type === "both")
+      .map((d) => d.day)
+  );
+  return (date) => liftWeekday.has(parseLocalDate(date).getDay());
+}
+
+/**
+ * The plan's lift a day holds: the one to do on it (under way, today or
+ * planned), else the first done on it; null with none. Home's session
+ * card, its day card and the day's Manage sheet name this one.
+ */
+export function planLiftOn(day: LayoutDay): LayoutLift | null {
+  const lifts = day.sessions.filter(
+    (s): s is LayoutLift => s.sport === "lift" && s.plan
+  );
+  return lifts.find((l) => l.state !== "done") ?? lifts[0] ?? null;
+}
+
+/**
+ * A day's lift as the Manage sheet acts on it: a lift skipped from the day
+ * first, so a skip made there can be restored there at once (today and
+ * later, `skippedHere`), else the plan's lift on the day (`planLiftOn`),
+ * else, on a passed day, a lift skipped from it. The sheet holds one lift;
+ * the day's next lift is still started from Home's card or Train. None
+ * reads as no lift.
+ */
+export function manageLiftOn(day: LayoutDay | null): ResolvedLift {
+  const lift =
+    day?.skippedHere[0] ??
+    (day && planLiftOn(day)) ??
+    day?.slidOut.find((s) => s.to === "skipped")?.lift ??
+    null;
+  if (!lift || lift.index === null || !lift.workout)
+    return {
+      index: null,
+      workout: null,
+      status: "none",
+      isTerminal: false,
+      isStartable: false,
+    };
+  const status =
+    lift.state === "done"
+      ? "completed"
+      : lift.state === "skipped"
+        ? "skipped"
+        : "planned";
+  return {
+    index: lift.index,
+    workout: lift.workout,
+    status,
+    isTerminal: status !== "planned",
+    isStartable: status === "planned",
   };
 }
 
 /**
- * The week's count with race week counting only what it asks for (the
- * owner's call): the lifts the app rests before a race are not planned.
- * Race week keeps one session of the plan's (`raceWeekSession`), so its
- * planned lifts are the plan's lifts the app did not rest, never more than
- * the week's lift days; none reads as nothing planned, as the count's own
- * none does.
+ * Next week's lifts as the rollover will open it, if the lifts laid on
+ * this week's days are done: the week opens with the first lift still to
+ * do and the plan's order follows (Lift4, `rollLiftWeeks`), each on next
+ * week's lift days in turn, from the start and not on a race's rest days,
+ * as this week's are laid. A forecast for a line that looks past Sunday
+ * (Home's "tomorrow"); the week itself is laid out when it comes. Tropos
+ * heuristic: a race week's single session (`raceWeekSession`) is decided
+ * at the rollover, so it is not foreseen here.
  */
-function countAsked(
-  count: TrainingWeek,
-  lifts: number,
-  rested: number
-): TrainingWeek {
-  if (rested === 0 || count.lifts.planned === null) return count;
-  const asked = Math.min(count.lifts.planned, lifts - rested);
-  return {
-    ...count,
-    lifts: { ...count.lifts, planned: asked > 0 ? asked : null },
-  };
+export function liftsOpeningNextWeek(
+  week: WeekLayout,
+  profile: UserProfile | null,
+  programState: ProgramState | null
+): { date: string; lift: LayoutLift }[] {
+  const plan = programState?.workouts ?? [];
+  if (plan.length === 0) return [];
+  const lead = week.stillToDo[0]?.index ?? 0;
+  const isLiftDay = liftDayTest(profile);
+  const startKey = startDayKey(profile?.createdAt);
+  const nextWeek = weekDays(
+    localDateString(addLocalDays(parseLocalDate(week.weekKey), 7))
+  ).filter(
+    (d) =>
+      isLiftDay(d) &&
+      !beforeStart(d, startKey) &&
+      !isRaceRestDay(programState?.runPlan, d)
+  );
+  return nextWeek.slice(0, plan.length).map((date, k) => {
+    const index = (lead + k) % plan.length;
+    return {
+      date,
+      lift: {
+        sport: "lift",
+        plan: true,
+        index,
+        workout: plan[index],
+        group: "day",
+        date,
+        state: "planned",
+        savedId: null,
+        plannedOn: null,
+        movedFrom: null,
+        isNext: false,
+      },
+    };
+  });
 }
 
 /** A lift outside the plan, on its day. */

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todaySession, type TodaySessionInput } from "../todaySession";
+import {
+  runStartTarget,
+  todaySession,
+  type TodaySessionInput,
+} from "../todaySession";
+import { layOutWeek } from "../layOutWeek";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { DayType } from "@/lib/scheduleUtils";
@@ -104,10 +109,12 @@ const PUSH = workoutDay("Push — Chest Focus");
 const PULL = workoutDay("Pull — Lat Focus");
 const LEGS = workoutDay("Legs — Quad Focus");
 
-/** An account well past its first fortnight, with sessions and meals. */
+/** An account well past its first fortnight, with sessions and meals. The
+ *  week is laid out from the same plan and sessions, as Home lays it out,
+ *  unless a test gives one. */
 function input(extra: Partial<TodaySessionInput> = {}): TodaySessionInput {
   const nowMs = parseLocalDate(WEDNESDAY).getTime() + 12 * 3_600_000;
-  return {
+  const base = {
     today: WEDNESDAY,
     profile: profileWith({}),
     programState: programStateWith(),
@@ -118,6 +125,20 @@ function input(extra: Partial<TodaySessionInput> = {}): TodaySessionInput {
     lifetimeRuns: 12,
     lifetimeMeals: 40,
     ...extra,
+  };
+  return {
+    ...base,
+    week:
+      extra.week ??
+      layOutWeek({
+        weekKey: localWeekKey(parseLocalDate(base.today)),
+        today: base.today,
+        profile: base.profile,
+        programState: base.programState,
+        workouts: base.workouts,
+        runs: [],
+        claimMap: base.claimMap,
+      }),
   };
 }
 
@@ -226,6 +247,147 @@ describe("todaySession — a lifting day", () => {
   });
 });
 
+/* TrainWk1 step 2: the lift a day holds is the one the week lays on it
+   (`layOutWeek`), the one Home's strip and day card draw there. Monday,
+   Wednesday and Friday lift; 28 September 2026 is a Monday. */
+describe("todaySession — the lift the week lays on the day", () => {
+  const TUESDAY = "2026-09-29";
+  const NEXT_SUNDAY = "2026-10-04";
+  const MWF = profileWith({ 1: "lift", 3: "lift", 5: "lift" });
+  const done = (day: ReturnType<typeof workoutDay>, id: string) => ({
+    ...day,
+    completed: true,
+    completedWorkoutId: id,
+  });
+
+  it("offers a lift whose day passed on the next lift day, as Train's next", () => {
+    // Monday's Push was not done: it is Wednesday's, moved from Monday.
+    const given = input({
+      profile: MWF,
+      programState: programStateWith({ workouts: [PUSH, PULL, LEGS] }),
+    });
+    const session = todaySession(given);
+    expect(session.type).toBe("lift");
+    expect(session.lift).toMatchObject({ index: 0, status: "planned" });
+    expect(given.week.days[2].sessions[0]).toMatchObject({
+      index: 0,
+      movedFrom: MONDAY,
+    });
+  });
+
+  it("names the next lift on the day the week lays it, not the weekday's slot", () => {
+    // Tuesday, Monday's Push not done: Wednesday holds Push, and the slot
+    // rule named Pull, Wednesday's own.
+    const session = todaySession(
+      input({
+        today: TUESDAY,
+        profile: MWF,
+        programState: programStateWith({ workouts: [PUSH, PULL, LEGS] }),
+      })
+    );
+    expect(session.type).toBe("rest");
+    expect(session.rest).toEqual({
+      kind: "rest",
+      tomorrow: { label: "Push", target: "/program?day=0" },
+    });
+  });
+
+  it("has no lift on a lift day once the week's lifts are done", () => {
+    // Done Monday, Tuesday and Wednesday: Friday holds nothing, where the
+    // weekday's slot showed Legs again, done.
+    const programState = programStateWith({
+      workouts: [done(PUSH, "w1"), done(PULL, "w2"), done(LEGS, "w3")],
+    });
+    const workouts = [
+      { id: "w1", date: MONDAY },
+      { id: "w2", date: TUESDAY },
+      { id: "w3", date: WEDNESDAY },
+    ];
+    const friday = todaySession(
+      input({ today: FRIDAY, profile: MWF, programState, workouts })
+    );
+    expect(friday.type).toBe("rest");
+    expect(friday.lift).toBeNull();
+    // Nor does Thursday's line name Friday's slot, done already.
+    const thursday = todaySession(
+      input({ today: THURSDAY, profile: MWF, programState, workouts })
+    );
+    expect(thursday.rest).toEqual({ kind: "rest", tomorrow: null });
+  });
+
+  it("shows a lift done today on a day the week gave it none", () => {
+    // Pull done from Train on Tuesday, a rest day: the day holds it.
+    const session = todaySession(
+      input({
+        today: TUESDAY,
+        profile: MWF,
+        programState: programStateWith({
+          workouts: [done(PUSH, "w1"), done(PULL, "w2"), LEGS],
+        }),
+        workouts: [
+          { id: "w1", date: MONDAY },
+          { id: "w2", date: TUESDAY },
+        ],
+      })
+    );
+    expect(session.type).toBe("lift");
+    expect(session.lift).toMatchObject({ index: 1, status: "completed" });
+    // Wednesday holds Legs, moved up from Friday.
+    expect(session.next).toMatchObject({
+      label: expect.stringMatching(/^Legs/),
+      target: "/program?day=2",
+      dateKey: WEDNESDAY,
+    });
+  });
+
+  it("rests a race's rest days: no lift on the card or in the line", () => {
+    // Race on Sunday: Friday, Saturday and Sunday take no lift, and the
+    // app skipped Legs (`raceRestSkips`). The weekday's slot showed Legs
+    // on Friday, skipped, and Thursday's line named it.
+    const raceProfile = profileWith(
+      { 1: "lift", 3: "lift", 5: "lift", 0: "run" },
+      { runMode: "race_prep" }
+    );
+    const programState = programStateWith({
+      raceWeek: "race",
+      workouts: [done(PUSH, "w1"), { ...PULL, skipped: true }, LEGS],
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: { distance: "half", targetDate: NEXT_SUNDAY },
+      },
+      runDays: [runDay(NEXT_SUNDAY, { templateId: "race", type: "race" })],
+    });
+    const workouts = [{ id: "w1", date: MONDAY }];
+    const friday = todaySession(
+      input({
+        today: FRIDAY,
+        profile: raceProfile,
+        programState: programStateWith({
+          ...programState,
+          workouts: [
+            done(PUSH, "w1"),
+            { ...PULL, skipped: true },
+            {
+              ...LEGS,
+              skipped: true,
+            },
+          ],
+        }),
+        workouts,
+      })
+    );
+    expect(friday.lift).toBeNull();
+    expect(friday.type).toBe("rest");
+    const thursday = todaySession(
+      input({ today: THURSDAY, profile: raceProfile, programState, workouts })
+    );
+    expect(thursday.rest?.kind).toBe("rest");
+    expect(
+      thursday.rest?.kind === "rest" ? thursday.rest.tomorrow?.target : null
+    ).toBe(`/program?tab=run&rday=${NEXT_SUNDAY}`);
+  });
+});
+
 describe("todaySession — a run day", () => {
   it("offers the run planned on the date", () => {
     const session = todaySession(
@@ -284,6 +446,76 @@ describe("todaySession — a run day", () => {
     expect(session.lift?.workout).toBeTruthy();
     expect(session.run?.runDay).toBeTruthy();
     expect(session.runFirst).toBe(true);
+  });
+});
+
+/* A half, marathon or ultra plan past its free first week (Q85): its
+   planned sessions wait on Pro, the race itself does not. Home's stack
+   offers only what can be started (owner's recording, 23 Nov 2026:
+   "Also today · Easy 10 · See Pro" with a lock), and Train keeps the Pro
+   offer. */
+describe("todaySession — a planned run on a locked race plan", () => {
+  it("leaves it out under a lift, and the lift leads alone", () => {
+    const both = {
+      profile: profileWith({ 3: "both" }),
+      programState: programStateWith({
+        workouts: [PUSH],
+        runDays: [runDay(WEDNESDAY)],
+      }),
+    };
+    // Anchored: unlocked, the same day offers both.
+    expect(todaySession(input(both)).run?.runDay?.id).toBe(`rd-${WEDNESDAY}`);
+    const session = todaySession(input({ ...both, runPlanLocked: true }));
+    expect(session.type).toBe("lift");
+    expect(session.lift?.workout?.dayName).toBe("Push — Chest Focus");
+    expect(session.run).toBeNull();
+    expect(session.rest).toBeNull();
+  });
+
+  it("offers a free run in its place on a day with no lift", () => {
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
+        programState: programStateWith({ runDays: [runDay(WEDNESDAY)] }),
+        runPlanLocked: true,
+      })
+    );
+    expect(session.run).toBeNull();
+    expect(session.rest).toEqual({
+      kind: "free-run",
+      startTarget: runStartTarget(null),
+    });
+  });
+
+  it("keeps the race itself, which starts on any plan", () => {
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
+        programState: programStateWith({
+          runDays: [
+            runDay(WEDNESDAY, { templateId: "marathon_race", type: "race" }),
+          ],
+        }),
+        runPlanLocked: true,
+      })
+    );
+    expect(session.run?.runDay?.id).toBe(`rd-${WEDNESDAY}`);
+    expect(session.rest).toBeNull();
+  });
+
+  it("keeps a planned run already done, which offers nothing to start", () => {
+    const claimMap = new Map<string, ClaimState>([
+      [`rd-${WEDNESDAY}`, { manualCompleted: true, legacyCompleted: false }],
+    ]);
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
+        programState: programStateWith({ runDays: [runDay(WEDNESDAY)] }),
+        claimMap,
+        runPlanLocked: true,
+      })
+    );
+    expect(session.run?.completed).toBe(true);
   });
 });
 
@@ -810,9 +1042,10 @@ describe("todaySession — one day", () => {
 
   it("judges which days have come by that day too", () => {
     /* Home's day can trail the clock; here the clock still says Sunday
-       and the day is Monday, whose workout, the week's only one, is done.
-       Against the clock Monday would not have come yet, and a day that
-       has not come shows its lift planned (ADR-0002). */
+       and the day is Monday, whose workout, the week's only one, was done
+       that morning. Against the clock Monday would not have come yet, and
+       a day that has not come holds no session done. The week lays a lift
+       done on the day its session was saved (TrainWk1). */
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(parseLocalDate(SUNDAY).getTime() + 23 * 3_600_000);
     const session = todaySession(
@@ -820,8 +1053,11 @@ describe("todaySession — one day", () => {
         today: MONDAY,
         profile: profileWith({ 1: "lift" }),
         programState: programStateWith({
-          workouts: [{ ...PULL, completed: true }],
+          workouts: [
+            { ...PULL, completed: true, completedWorkoutId: "w-monday" },
+          ],
         }),
+        workouts: [{ id: "w-monday", date: MONDAY }],
       })
     );
     expect(session.lift).toMatchObject({
@@ -831,9 +1067,10 @@ describe("todaySession — one day", () => {
   });
 });
 
-describe("todaySession — a long run that finishes at race pace (Run21 (2))", () => {
-  // Half, 10 weeks: week 6 is the build, where a goal time gives a long run
-  // of 12 km or more a race-pace finish (the launch's gate).
+describe("todaySession — race pace in a long run is the plan's alone (Eng1 call 12)", () => {
+  // Half, 10 weeks: week 6 is the build. A goal time gave a long run of
+  // 12 km or more a race-pace finish here; since Eng1 call 12 (owner, 28
+  // November 2026) only the plan's race-pace long run carries race pace.
   const racePlan = (runDays: unknown[]) =>
     programStateWith({
       runDays,
@@ -858,16 +1095,28 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
     });
   const long15 = { templateId: "long_15k", type: "long" };
 
-  it("gives today's run card the finish its name says", () => {
+  it("gives a plain long run no race pace, and its plain name", () => {
     const session = todaySession(
       input({
         profile: racer({ 3: "run" }, 6330),
         programState: racePlan([runDay(WEDNESDAY, long15)]),
       })
     );
-    expect(session.run?.racePace).toMatchObject({ kind: "finish", blockKm: 5 });
+    expect(session.run?.racePace).toBeNull();
     // Named as its card names it, which the first-visit walk reads (FV3).
-    expect(session.run?.name).toBe("Long 15K with race pace");
+    expect(session.run?.name).toBe("Long 15K");
+  });
+
+  it("gives the plan's race-pace long run its blocks at the goal pace", () => {
+    const session = todaySession(
+      input({
+        profile: racer({ 3: "run" }, 6330),
+        programState: racePlan([
+          runDay(WEDNESDAY, { templateId: "long_16k_hmp", type: "long" }),
+        ]),
+      })
+    );
+    expect(session.run?.racePace).toMatchObject({ kind: "blocks" });
   });
 
   it("gives none without a goal time", () => {
@@ -900,7 +1149,7 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
     });
   });
 
-  it("names it so on the rest day before it", () => {
+  it("names a plain long run as itself on the rest day before it", () => {
     const session = todaySession(
       input({
         profile: racer({ 4: "run" }, 6330),
@@ -908,7 +1157,7 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
       })
     );
     expect(session.rest).toMatchObject({
-      tomorrow: { label: "Long 15K with race pace" },
+      tomorrow: { label: "Long 15K" },
     });
   });
 });
@@ -1435,6 +1684,7 @@ describe("the next session after today", () => {
       target: `/program?tab=run&rday=${THURSDAY}`,
       dateKey: THURSDAY,
       daysAhead: 1,
+      sport: "run",
     });
   });
 
@@ -1448,6 +1698,7 @@ describe("the next session after today", () => {
     );
     expect(session.next?.daysAhead).toBe(2);
     expect(session.next?.dateKey).toBe(FRIDAY);
+    expect(session.next?.sport).toBe("lift");
     expect(session.next?.label).toBeTruthy();
     expect(session.next?.label).not.toBe(session.lift?.name);
   });

@@ -1,4 +1,5 @@
-import { memo, useState } from "react";
+import { memo, useCallback, useState } from "react";
+import { useHoldRepeat } from "@/hooks/useHoldRepeat";
 import { useInFlightGuard } from "@/hooks/useInFlightGuard";
 import { CopyPlus, RotateCcw, Trash2, X } from "lucide-react";
 import { THEME } from "@/lib/theme";
@@ -6,6 +7,7 @@ import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
+import RollingNumber from "@/components/ui/RollingNumber";
 import { FIELD_FOCUS_RING } from "@/components/ui/buttonClasses";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SegmentedControl from "@/components/ui/SegmentedControl";
@@ -276,6 +278,22 @@ function EditServingsSheet({
   const [pickedFat, setPickedFat] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const saveGuard = useInFlightGuard();
+  const stepServingsDown = useCallback(() => {
+    haptic("light");
+    setTarget((n) => Math.max(1, n - 1));
+  }, []);
+  const stepServingsUp = useCallback(() => {
+    haptic("light");
+    setTarget((n) => n + 1);
+  }, []);
+  const servingsLessHold = useHoldRepeat(
+    stepServingsDown,
+    Boolean(source) && target > 1 && !saving
+  );
+  const servingsMoreHold = useHoldRepeat(
+    stepServingsUp,
+    Boolean(source) && !saving
+  );
 
   if (!source) return null;
 
@@ -525,7 +543,7 @@ function EditServingsSheet({
       hideHeader
     >
       <div className="flex justify-center pt-3 pb-1">
-        <div className="w-10 h-1 rounded-full bg-border" />
+        <div className="w-10 h-1 rounded-full sheet-handle" />
       </div>
       {/* The form scrolls inside the sheet's height cap, and Cancel and
           Save stay pinned under it. The cap is 85% of the screen, and the
@@ -795,10 +813,7 @@ function EditServingsSheet({
           <div className="flex items-center justify-center gap-[16px]">
             <button
               type="button"
-              onClick={() => {
-                haptic("light");
-                setTarget((n) => Math.max(1, n - 1));
-              }}
+              {...servingsLessHold}
               disabled={target <= 1 || saving}
               aria-label="Decrease servings"
               className="size-[48px] shrink-0 rounded-full bg-muted text-foreground text-xl font-semibold flex items-center justify-center disabled:opacity-30 transition-transform active:scale-90"
@@ -813,7 +828,7 @@ function EditServingsSheet({
                 className="text-4xl font-figure tabular-nums font-extrabold text-foreground"
                 aria-label={`${target} ${target === 1 ? "serving" : "servings"}`}
               >
-                {target}
+                <RollingNumber value={target} formatted={String(target)} />
               </p>
               <SectionLabel className="mt-0.5">
                 {target === 1 ? "serving" : "servings"}
@@ -821,10 +836,7 @@ function EditServingsSheet({
             </div>
             <button
               type="button"
-              onClick={() => {
-                haptic("light");
-                setTarget((n) => n + 1);
-              }}
+              {...servingsMoreHold}
               disabled={saving}
               aria-label="Increase servings"
               className="size-[48px] shrink-0 rounded-full bg-muted text-foreground text-xl font-semibold flex items-center justify-center disabled:opacity-30 transition-transform active:scale-90"
@@ -862,18 +874,18 @@ function EditServingsSheet({
                 </span>
               )}
               {mealChanged && pickedMeal && (
-                <span className="ml-2 text-lifting-strong">
+                <span className="ml-2 text-foreground">
                   → {MEAL_LABELS[pickedMeal]}
                 </span>
               )}
               {nameChanged && (
-                <span className="ml-2 text-lifting-strong">renamed</span>
+                <span className="ml-2 text-foreground">renamed</span>
               )}
               {macrosChanged && (
-                <span className="ml-2 text-lifting-strong">macros updated</span>
+                <span className="ml-2 text-foreground">macros updated</span>
               )}
               {itemsChanged && (
-                <span className="ml-2 text-lifting-strong">items updated</span>
+                <span className="ml-2 text-foreground">items updated</span>
               )}
             </span>
           )}

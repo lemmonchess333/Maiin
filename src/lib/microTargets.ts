@@ -3,8 +3,9 @@
  * breakdown — fiber, sugar, sodium. These are NOT the same KIND:
  *
  *   - fiber  → a GOAL: aim to reach it (more is good). IOM adequate intake
- *              is ~38 g/day (men) / ~25 g/day (women); 30 g is a sensible
- *              default when sex is unknown.
+ *              is ~38 g/day (men) / ~25 g/day (women); with no sex stored
+ *              it is the midpoint, 31.5 rounded to 32 g (`figureForSex`,
+ *              the one rule for a figure that differs by sex).
  *   - sodium → a LIMIT: stay under it. FDA/AHA upper limit is 2300 mg/day.
  *   - sugar  → a soft LIMIT scaled to calories (see resolveMicroTargets):
  *              total-sugar data has no health cap, so it's a proportional
@@ -14,6 +15,8 @@
  * The `kind` drives the UI: a goal fills toward 100% (good), a limit flags
  * a warning register once exceeded (over is the caution state, not the win).
  */
+import { figureForSex, type Sex } from "./sex";
+
 export type MicroKind = "goal" | "limit";
 
 export interface MicroTarget {
@@ -23,6 +26,9 @@ export interface MicroTarget {
   unit: "g" | "mg";
   kind: MicroKind;
 }
+
+/** IOM adequate intake, grams a day. */
+const FIBRE_GOAL_G: Readonly<Record<Sex, number>> = { male: 38, female: 25 };
 
 // Sugar is 15% of the calorie target (4 kcal/g). Health guidance caps
 // ADDED/free sugar (WHO <10% cal, AHA 25–36 g), but Gemini/barcode give us
@@ -41,7 +47,7 @@ export function resolveMicroTargets(
   sex?: "male" | "female",
   calorieTarget?: number
 ): MicroTarget[] {
-  const fiberGoal = sex === "male" ? 38 : sex === "female" ? 25 : 30;
+  const fiberGoal = Math.round(figureForSex(FIBRE_GOAL_G, sex));
   const cals =
     typeof calorieTarget === "number" && calorieTarget > 0
       ? calorieTarget
@@ -63,5 +69,135 @@ export function resolveMicroTargets(
       kind: "limit",
     },
     { key: "sodium", label: "Sodium", target: 2300, unit: "mg", kind: "limit" },
+  ];
+}
+
+export type AthleteMicroKey =
+  | "potassium"
+  | "calcium"
+  | "iron"
+  | "magnesium"
+  | "vitaminC"
+  | "vitaminD"
+  | "saturatedFat"
+  | "caffeine";
+
+export const ATHLETE_MICRO_KEYS: readonly AthleteMicroKey[] = [
+  "potassium",
+  "calcium",
+  "iron",
+  "magnesium",
+  "vitaminC",
+  "vitaminD",
+  "saturatedFat",
+  "caffeine",
+];
+
+export interface AthleteMicroTarget {
+  key: AthleteMicroKey;
+  label: string;
+  target: number;
+  unit: "g" | "mg" | "mcg";
+  kind: MicroKind;
+  group: "electrolytes" | "vitamins" | "limits";
+}
+
+/** IOM / NIH adult daily reference intakes relevant to endurance and strength athletes. */
+const POTASSIUM_GOAL_MG: Readonly<Record<Sex, number>> = {
+  male: 3400,
+  female: 2600,
+};
+const IRON_GOAL_MG: Readonly<Record<Sex, number>> = { male: 8, female: 18 };
+const MAGNESIUM_GOAL_MG: Readonly<Record<Sex, number>> = {
+  male: 400,
+  female: 310,
+};
+const VITAMIN_C_GOAL_MG: Readonly<Record<Sex, number>> = {
+  male: 90,
+  female: 75,
+};
+/** WHO / AHA saturated-fat ceiling: 10% of daily calories (9 kcal/g). */
+const SAT_FAT_CALORIE_FRACTION = 0.1;
+
+/**
+ * Reference targets for athlete micronutrients & electrolytes shown inside
+ * the Nutrition breakdown sheet's expandable "Vitamins & electrolytes" panel.
+ * Kept separate from `resolveMicroTargets` so the core three-row breakdown
+ * (fibre, sugar, sodium) stays untouched.
+ */
+export function resolveAthleteMicroTargets(
+  sex?: "male" | "female",
+  calorieTarget?: number
+): AthleteMicroTarget[] {
+  const cals =
+    typeof calorieTarget === "number" && calorieTarget > 0
+      ? calorieTarget
+      : SUGAR_FALLBACK_CALORIES;
+  const satFatLimit = Math.round((SAT_FAT_CALORIE_FRACTION * cals) / 9);
+  return [
+    {
+      key: "potassium",
+      label: "Potassium",
+      target: Math.round(figureForSex(POTASSIUM_GOAL_MG, sex)),
+      unit: "mg",
+      kind: "goal",
+      group: "electrolytes",
+    },
+    {
+      key: "calcium",
+      label: "Calcium",
+      target: 1000,
+      unit: "mg",
+      kind: "goal",
+      group: "electrolytes",
+    },
+    {
+      key: "magnesium",
+      label: "Magnesium",
+      target: Math.round(figureForSex(MAGNESIUM_GOAL_MG, sex)),
+      unit: "mg",
+      kind: "goal",
+      group: "electrolytes",
+    },
+    {
+      key: "iron",
+      label: "Iron",
+      target: Math.round(figureForSex(IRON_GOAL_MG, sex)),
+      unit: "mg",
+      kind: "goal",
+      group: "vitamins",
+    },
+    {
+      key: "vitaminC",
+      label: "Vitamin C",
+      target: Math.round(figureForSex(VITAMIN_C_GOAL_MG, sex)),
+      unit: "mg",
+      kind: "goal",
+      group: "vitamins",
+    },
+    {
+      key: "vitaminD",
+      label: "Vitamin D",
+      target: 15,
+      unit: "mcg",
+      kind: "goal",
+      group: "vitamins",
+    },
+    {
+      key: "saturatedFat",
+      label: "Saturated fat",
+      target: satFatLimit,
+      unit: "g",
+      kind: "limit",
+      group: "limits",
+    },
+    {
+      key: "caffeine",
+      label: "Caffeine",
+      target: 400,
+      unit: "mg",
+      kind: "limit",
+      group: "limits",
+    },
   ];
 }

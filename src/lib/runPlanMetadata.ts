@@ -35,7 +35,6 @@ import {
   segmentsFromEasyWithPickUps,
   segmentsFromEasyWithStrides,
   segmentsFromIntervals,
-  segmentsFromLongWithRacePace,
   segmentsFromLongWithRacePaceBlocks,
   segmentsFromProgression,
   segmentsFromRunWalk,
@@ -53,10 +52,11 @@ import {
 // ─── Field types ─────────────────────────────────────────────────────
 
 /** A saved run's snapshot of `profile.runMode`. `starter`: Run9's starter
- *  goal, whose planned days are matched as any plan's are. */
+ *  goal, whose planned days are matched as any plan's are. A run saved
+ *  under the retired "structured" mode (App1 Q25) keeps it as history;
+ *  its readers ask only whether a run was race prep. */
 export type PlanMode =
   | "freeform"
-  | "structured"
   | "race_prep"
   | "starter"
   /** Run24 (3): a plan with no race date (`runModeWithPlan`). */
@@ -159,7 +159,7 @@ export function runTemplateIdOf(
 
 /**
  * What the Lock Screen calls a run in progress (Wid2): the session it was
- * started as ("Easy 30", "Long 18 km with race pace"), else its type's
+ * started as ("Easy 30", "20 Min Tempo at race pace"), else its type's
  * name ("Tempo run", "Free run").
  *
  * The session is `actualTemplateId` alone, not `runTemplateIdOf`: a run
@@ -771,12 +771,11 @@ function templateToPrefill(
 ): RunPlanPrefill {
   const prefill: RunPlanPrefill = { activityType: tmpl.type };
   const minutes = timedMinutes(tmpl);
-  // A2: a tempo at the goal pace through build and taper, a long run's
-  // race-pace finish in the build. `racePaceWork` (racePace.ts) is the gate
+  // A2: a tempo at the goal pace through build and taper, and the pace of
+  // a long run's race-pace blocks. `racePaceWork` (racePace.ts) is the gate
   // the plan's surfaces read too, so a run named for its race pace has it.
   const work = racePaceWork(tmpl, race);
   const tempoAtGoal = work?.kind === "tempo" ? work : null;
-  const raceFinish = work?.kind === "finish" ? work : null;
   const raceBlocks = work?.kind === "blocks" ? work : null;
   if (tmpl.config.targetDistanceKm) {
     // RUN_TEMPLATES authoring uses kilometres (friendlier for
@@ -908,14 +907,6 @@ function templateToPrefill(
             marathonBand: raceBlocks.source === "band",
           }
         : null
-    );
-  } else if (raceFinish && tmpl.config.targetDistanceKm) {
-    prefill.segments = segmentsFromLongWithRacePace(
-      tmpl.config.targetDistanceKm,
-      raceFinish.blockKm,
-      raceFinish.goalPaceS,
-      unit,
-      raceFinish.source === "band"
     );
   }
   return prefill;

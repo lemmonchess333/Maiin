@@ -1,0 +1,38 @@
+import { it } from "vitest";
+import { BASE, build } from "./checks";
+import { levelSetsUpdate } from "@/features/program/levelSets";
+import { sessionFits } from "@/features/program/sessionFit";
+
+it("level-up offer vs a fresh plan at the new level", () => {
+  const rows: string[] = [];
+  let cells = 0, offered = 0, sameAsFresh = 0, liftsDiffer = 0, setsBelowFresh = 0, over = 0;
+  for (const goal of ["hypertrophy", "strength", "general"] as const)
+    for (const days of [2, 3, 4, 5, 6])
+      for (const equipment of ["full_gym", "home_gym"] as const)
+        for (const minutes of [30, 45, 60, 75])
+          for (const [from, to] of [["beginner", "intermediate"], ["intermediate", "advanced"], ["beginner", "advanced"]] as const) {
+            cells++;
+            const d = { ...BASE, primaryGoal: goal, daysPerWeek: days, equipment, sessionMinutes: minutes, pullUpBar: equipment === "full_gym" ? undefined : true } as typeof BASE;
+            const a = build({ ...d, experience: from } as typeof BASE);
+            const fresh = build({ ...d, experience: to } as typeof BASE);
+            const st = a.programState!;
+            const up = levelSetsUpdate(st as never, from, to);
+            if (up) offered++;
+            const after = up ? up.workouts : st.workouts;
+            const sig = (w: typeof st.workouts) => w.map((x) => x.exercises.map((e) => e.exerciseId).join(",")).join("|");
+            const sets = (w: typeof st.workouts) => w.reduce((s, x) => s + x.exercises.reduce((t, e) => t + e.sets, 0), 0);
+            const fw = fresh.programState!.workouts;
+            const lifts = sig(after) === sig(fw);
+            if (!lifts) liftsDiffer++;
+            if (lifts && sets(after) === sets(fw)) sameAsFresh++;
+            if (sets(after) < sets(fw)) setsBelowFresh++;
+            if (up && after.some((x) => !sessionFits(x.exercises, minutes))) over++;
+            rows.push([goal, days, equipment, minutes, from + ">" + to, up ? `offer +${up.raised} to ${up.sets}` : "no offer", `sets ${sets(st.workouts)}→${sets(after)} fresh ${sets(fw)}`, lifts ? "same lifts" : "lifts differ"].join("\t"));
+          }
+  const by: Record<string, number[]> = {}; for (const r of rows) { const c = r.split("\t"); const k = c[4]; by[k] ??= [0, 0]; by[k][0]++; if (c[5] !== "no offer") by[k][1]++; } console.log(JSON.stringify(by));
+  console.log(JSON.stringify({ cells, offered, sameAsFresh, liftsDiffer, setsBelowFresh, over }));
+  console.log(rows.filter((r) => r.includes("no offer") && !/sets (\d+)→\1 fresh \1/.test(r)).slice(0, 25).join("\n"));
+  const m: Record<string, number[]> = {}; for (const r of rows) { const c = r.split("\t"); if (c[4] !== "beginner>intermediate") continue; m[c[3]] ??= [0, 0]; m[c[3]][0]++; if (c[5] !== "no offer") m[c[3]][1]++; } console.log("BYMIN " + JSON.stringify(m));
+  console.log("---");
+  console.log(rows.filter((r) => r.includes("offer +")).slice(0, 12).join("\n"));
+});

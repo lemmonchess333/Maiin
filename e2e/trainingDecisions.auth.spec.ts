@@ -12,6 +12,8 @@ import {
   localWeekKey,
   addLocalDays,
 } from "../src/lib/dateHelpers";
+import { seededHealthConsent } from "./helpers/healthConsent";
+import { chooseSet, logSetButton, setsToDo } from "./helpers/workoutScreen";
 
 test.use({ viewport: { width: 393, height: 852 }, timezoneId: "UTC" });
 test("training advice, saved correction and the next session agree", async ({
@@ -117,6 +119,8 @@ test("training advice, saved correction and the next session agree", async ({
       preferredWeightUnit: "kg",
       preferredHeightUnit: "cm",
       onboardingComplete: true,
+      // Agreed to the storing of health details (Priv1 call 1).
+      healthDataConsent: seededHealthConsent(),
       subscriptionTier: "free",
       targetCalories: 2100,
       targetProtein: 130,
@@ -218,12 +222,12 @@ test("training advice, saved correction and the next session agree", async ({
 
     await start.click();
     await expect(page.getByLabel("Close workout")).toBeVisible();
-    const uncompleted = page.getByLabel("Mark set complete", { exact: true });
+    const uncompleted = setsToDo(page);
     const setCount = await uncompleted.count();
     expect(setCount).toBeGreaterThanOrEqual(3);
     // Keep the real warm-up ramp; only working sets enter the saved receipt.
     for (let i = 0; i < setCount; i++) {
-      await uncompleted.first().click();
+      await logSetButton(page).click();
       await expect(uncompleted).toHaveCount(setCount - i - 1);
     }
     // Completing the last set opens the review automatically.
@@ -285,16 +289,18 @@ test("training advice, saved correction and the next session agree", async ({
     await expect(
       page.getByText("Target: 3×8 @ 100 kg", { exact: true })
     ).toBeVisible();
-    // Previous is the same set last time, so the corrected third set reads
-    // as corrected and the two before it as they were lifted.
+    // Last time is the same set last time, so the corrected third set reads
+    // as corrected and the two before it as they were lifted. Each set
+    // shows its own once it is chosen.
     for (const [set, last] of [
-      ["set 1", "100 × 8"],
-      ["set 2", "100 × 8"],
-      ["set 3", "100 × 6"],
+      ["Set 1", "100 × 8"],
+      ["Set 2", "100 × 8"],
+      ["Set 3", "100 × 6"],
     ]) {
+      await chooseSet(page, set);
       await expect(
         page.getByRole("button", {
-          name: `Last time ${last}. Use it for ${set}`,
+          name: `Last time ${last}. Use it for ${set.toLowerCase()}`,
           exact: true,
         })
       ).toBeVisible();

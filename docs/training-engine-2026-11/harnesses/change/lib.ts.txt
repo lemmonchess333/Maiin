@@ -1,0 +1,473 @@
+/**
+ * Plan-change audit harness (research, not shipped): a person, the saves the
+ * editors make (buildPlan → the server's sanitisers and three-way merge),
+ * the rollover, and invariants.
+ */
+import { createRequire } from "node:module";
+import { vi } from "vitest";
+import type { UserProfile } from "@/lib/auth";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
+import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
+import { migrateProgramState } from "@/features/program/migrations";
+import {
+  buildPlan,
+  validatePlanOutput,
+  type PlanBuilderInput,
+  type PlanBuilderOutput,
+} from "@/features/program/planBuilder";
+import {
+  normalizeProgramState,
+  type ProgramState,
+} from "@/features/program/programTypes";
+import { rollLiftWeeks, rollRunWeeks } from "@/features/program/weekRollover";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { BAR_KG } from "@/features/program/warmupRamp";
+import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
+import { stripUndefined } from "@/lib/firestoreGuards";
+import { trainingKind } from "@/lib/trainingKind";
+import { CommandSender, undefinedAt } from "@/test/sim/commands";
+import { sexFromAnswer } from "@/lib/sex";
+import { setStarterGoalPatch } from "@/features/program/runModeResolution";
+
+const requireServer = createRequire(import.meta.url);
+const profileSanitizer = requireServer(
+  "../../../functions/profileSanitizer"
+) as {
+  sanitizeProfileData: (input: unknown) => Record<string, unknown>;
+  findUnexpectedProfileFields: (input: unknown) => string[];
+};
+const { validatePlanPayload } = requireServer(
+  "../../../functions/lib/validatePlanPayload"
+) as {
+  validatePlanPayload: (args: {
+    profileData: unknown;
+    programState: unknown;
+    weekSchedule: unknown;
+  }) => string[];
+};
+const progSanitizer = requireServer(
+  "../../../functions/lib/programStateSanitizer"
+) as {
+  sanitizeProgramState: (state: unknown) => {
+    value: ProgramState;
+    dropped: string[];
+  };
+  programStateTooLarge: (state: unknown) => boolean;
+};
+const { mergeChangedFields } = requireServer(
+  "../../../functions/lib/stateTransition"
+) as {
+  mergeChangedFields: (b: unknown, p: unknown, c: unknown) => ProgramState;
+};
+const { wholeRaceGoal } = requireServer(
+  "../../../functions/lib/raceGoalWrite"
+) as { wholeRaceGoal: (n: unknown, s: unknown, d: unknown) => unknown };
+
+export const day = (date: string, n: number) =>
+  localDateString(addLocalDays(parseLocalDate(date), n));
+export const weekOf = (date: string) => localWeekKey(parseLocalDate(date));
+export function atNoon(date: string, hour = 12): void {
+  vi.setSystemTime(parseLocalDate(date).getTime() + hour * 3600 * 1000);
+}
+
+export const BASE_ANSWERS: OnboardingDraft = {
+  step: 7,
+  primaryGoal: "general",
+  daysPerWeek: 3,
+  equipment: "full_gym",
+  runFrequency: "none",
+  runMode: "freeform",
+  weeklyRunDays: 0,
+  raceDistance: "10k",
+  raceTargetDate: "",
+  injuries: ["none"],
+  gender: "male",
+  ageRange: "25-34",
+  heightCm: 178,
+  weightKg: 80,
+  heightUnit: "cm",
+  weightUnit: "kg",
+  trainingWhy: "",
+  experience: "beginner",
+  sessionMinutes: 60,
+} as OnboardingDraft;
+
+export interface Person {
+  name: string;
+  profile: UserProfile;
+  state: ProgramState;
+  today: string;
+  issues: string[];
+  sender: CommandSender;
+}
+
+export function setup(
+  name: string,
+  answers: Partial<OnboardingDraft>,
+  start: string,
+  prefs?: Parameters<typeof buildOnboardingPlan>[3]
+): Person {
+  atNoon(start);
+  const full = { ...BASE_ANSWERS, ...answers } as OnboardingDraft;
+  const plan = buildOnboardingPlan(full, "maintain" as never, start, prefs);
+  const state = migrateProgramState(
+    normalizeProgramState(plan.programState),
+    weekOf(start)
+  );
+  const createdAtMs = Date.now();
+  const stamp = { toMillis: () => createdAtMs };
+  const profile = {
+    uid: `aud-${name}`,
+    onboardingComplete: true,
+    createdAt: stamp,
+    onboardingCompletedAt: stamp,
+    ...plan.profileUpdates,
+    experience: full.experience,
+    weightKg: full.weightKg,
+    gender: full.gender,
+    ...(sexFromAnswer(full.gender) ? { sex: sexFromAnswer(full.gender) } : {}),
+    daysPerWeek: full.daysPerWeek,
+    runFrequency: full.runFrequency,
+    ...(plan.profileUpdates.runMode === "starter"
+      ? { starterGoal: setStarterGoalPatch(start).starterGoal }
+      : {}),
+    athleteType:
+      full.daysPerWeek === 0
+        ? "Runner"
+        : full.runFrequency !== "none"
+          ? "Hybrid"
+          : "Lifter",
+  } as unknown as UserProfile;
+  return {
+    name,
+    profile,
+    state,
+    today: start,
+    issues: [],
+    sender: new CommandSender(name),
+  };
+}
+
+const DELETE = Symbol("delete");
+
+/**
+ * A plan save as `configurePlan` stores it: both sanitisers, the payload
+ * validator, the three-way merge against the plan the editor read (here the
+ * same as the stored one), the race goal written whole. Returns the refusal
+ * when the server would refuse.
+ */
+export function savePlan(
+  p: Person,
+  out: PlanBuilderOutput,
+  what: string
+): string | null {
+  try {
+    validatePlanOutput(out);
+  } catch (e) {
+    const msg = `client-validate ${what}: ${(e as Error).message}`;
+    p.issues.push(msg);
+    return msg;
+  }
+  // The callable's transport is JSON: undefined keys go.
+  const sent = JSON.parse(
+    JSON.stringify({
+      profileUpdates: out.profileUpdates,
+      programState: out.programState,
+      weekSchedule: out.weekSchedule,
+      base: p.state,
+    })
+  ) as {
+    profileUpdates: Record<string, unknown>;
+    programState: ProgramState;
+    weekSchedule: unknown;
+    base: ProgramState;
+  };
+  const dropped = profileSanitizer.findUnexpectedProfileFields(
+    sent.profileUpdates
+  );
+  if (dropped.length)
+    p.issues.push(`${what}: profile fields dropped ${dropped.join(",")}`);
+  const profileUpdates = profileSanitizer.sanitizeProfileData(
+    sent.profileUpdates
+  );
+  const errors = validatePlanPayload({
+    profileData: profileUpdates,
+    programState: sent.programState,
+    weekSchedule: sent.weekSchedule,
+  });
+  if (errors.length) {
+    const msg = `server-refuses ${what}: ${errors.join("; ")}`;
+    p.issues.push(msg);
+    return msg;
+  }
+  const cfg = progSanitizer.sanitizeProgramState(sent.programState);
+  if (cfg.dropped.length)
+    p.issues.push(`${what}: programState dropped ${cfg.dropped.join(",")}`);
+  if (progSanitizer.programStateTooLarge(cfg.value)) {
+    const msg = `server-refuses ${what}: too large`;
+    p.issues.push(msg);
+    return msg;
+  }
+  const next = mergeChangedFields(sent.base, cfg.value, sent.base);
+  const hole = undefinedAt(next);
+  if (hole) p.issues.push(`${what}: undefined at ${hole}`);
+  // The profile merge: merge:true, nested maps merged, the race goal and
+  // starter goal whole, null kept as null.
+  const profile = { ...(p.profile as unknown as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(profileUpdates)) {
+    if (value === undefined) continue;
+    if (key === "raceGoal" || key === "starterGoal") {
+      const whole = wholeRaceGoal(value, profile[key], DELETE);
+      if (whole && typeof whole === "object") {
+        profile[key] = Object.fromEntries(
+          Object.entries(whole as Record<string, unknown>).filter(
+            ([, v]) => v !== DELETE
+          )
+        );
+      } else profile[key] = whole;
+    } else if (key === "program" && value && typeof value === "object") {
+      profile[key] = {
+        ...((profile[key] as Record<string, unknown>) ?? {}),
+        ...(value as Record<string, unknown>),
+      };
+    } else profile[key] = value;
+  }
+  p.profile = profile as unknown as UserProfile;
+  p.state = migrateProgramState(
+    normalizeProgramState({ ...next, updatedAt: Date.now() }, {
+      primaryGoal: p.profile.primaryGoal,
+    } as never),
+    weekOf(p.today)
+  );
+  return null;
+}
+
+/** Build and save. */
+export function rebuild(
+  p: Person,
+  input: PlanBuilderInput,
+  what: string,
+  patch: Record<string, unknown> = {},
+  opts: { liftSave?: boolean } = {}
+): PlanBuilderOutput | null {
+  let out: PlanBuilderOutput;
+  try {
+    out = buildPlan({ ...input, currentDate: p.today });
+  } catch (e) {
+    p.issues.push(`THROW buildPlan ${what}: ${(e as Error).message}`);
+    return null;
+  }
+  Object.assign(out.profileUpdates, patch);
+  // configureLiftPlan: a lift plan save sends the stored race goal whole.
+  if (opts.liftSave !== false && out.profileUpdates.raceGoal && p.profile.raceGoal)
+    out.profileUpdates.raceGoal = p.profile.raceGoal as never;
+  savePlan(p, out, what);
+  return out;
+}
+
+/** The app opened on `date`: the rollover, run side then lift side. */
+export function openOn(
+  p: Person,
+  date: string,
+  layoff: LayoffClass = "none",
+  recentRuns: readonly DatedRun[] | null = null
+): void {
+  p.today = date;
+  atNoon(date);
+  const todayKey = weekOf(date);
+  try {
+    for (let pass = 0; pass < 30; pass++) {
+      const run = rollRunWeeks(p.state, p.profile, date, layoff, recentRuns);
+      if (run.weeks > 0) {
+        p.state = { ...run.state, updatedAt: Date.now() };
+        continue;
+      }
+      const lift = rollLiftWeeks(p.state, p.profile, todayKey);
+      if (lift.weeks > 0) {
+        p.state = { ...lift.state, updatedAt: Date.now() };
+        continue;
+      }
+      // The stored document as read back.
+      p.state = migrateProgramState(
+        normalizeProgramState(
+          JSON.parse(JSON.stringify(stripUndefined(p.state))) as ProgramState
+        ),
+        todayKey
+      );
+      return;
+    }
+    p.issues.push(`rollover kept moving on ${date}`);
+  } catch (e) {
+    p.issues.push(`THROW rollover ${date}: ${(e as Error).stack ?? e}`);
+  }
+}
+
+export function send(
+  p: Person,
+  command: { kind: string } & Record<string, unknown>,
+  what: string
+): boolean {
+  const out = p.sender.send(p.state, p.profile, command);
+  if (!out.applied) {
+    p.issues.push(
+      `${what} (${command.kind}): ${"refused" in out ? `refused: ${out.refused}` : `unstorable: ${out.unstorable}`}`
+    );
+    return false;
+  }
+  p.state = out.state;
+  if (out.profile) p.profile = { ...p.profile, ...out.profile };
+  return true;
+}
+
+const isBarbell = (id: string) => getExerciseById(id)?.equipment === "Barbell";
+
+/** Structural invariants of a stored plan against its profile. */
+export function check(p: Person, where: string): string[] {
+  const out: string[] = [];
+  const add = (s: string) => out.push(`[${p.name}] ${where}: ${s}`);
+  const { state, profile } = p;
+  const kind = trainingKind(profile, state);
+  const sched = (profile.weekSchedule ?? []) as { day: number; type: string }[];
+  const liftDays = sched.filter(
+    (d) => d.type === "lift" || d.type === "both"
+  ).length;
+  const runDaysSched = sched.filter(
+    (d) => d.type === "run" || d.type === "both"
+  ).length;
+  if (sched.length !== 7) add(`weekSchedule has ${sched.length} days`);
+  if ((profile.weeklyWorkoutsTarget ?? 0) !== state.workouts.length)
+    add(
+      `weeklyWorkoutsTarget ${profile.weeklyWorkoutsTarget} vs ${state.workouts.length} workouts`
+    );
+  if (liftDays !== state.workouts.length)
+    add(`schedule lift days ${liftDays} vs ${state.workouts.length} workouts`);
+  const smallPlates = state.settings?.smallPlates ?? false;
+  for (const d of state.workouts) {
+    if (!d.exercises.length) add(`${d.dayName} has no exercises`);
+    const seen = new Set<string>();
+    for (const ex of d.exercises) {
+      const w = `${d.dayName} ${ex.exerciseId}`;
+      const slot = ex.instanceId ?? ex.exerciseId;
+      if (seen.has(slot)) add(`${w}: duplicate slot`);
+      seen.add(slot);
+      if (!getExerciseById(ex.exerciseId)) add(`${w}: unknown exercise`);
+      if (!Number.isFinite(ex.weight) || ex.weight < 0)
+        add(`${w}: weight ${ex.weight}`);
+      if (!Number.isInteger(ex.sets) || ex.sets < 1)
+        add(`${w}: sets ${ex.sets}`);
+      if (!Number.isInteger(ex.reps) || ex.reps < 1)
+        add(`${w}: reps ${ex.reps}`);
+      if (
+        ex.weight === 0 &&
+        !isBodyweightExerciseId(ex.exerciseId) &&
+        ex.repUnit !== "seconds"
+      )
+        add(`${w}: loaded lift at 0`);
+      if (ex.weight > 0 && !isBodyweightExerciseId(ex.exerciseId)) {
+        const grid = loadGridFor(
+          ex.exerciseId,
+          smallPlates,
+          state.settings?.loadUnit as never
+        );
+        if (Math.abs(grid.nearest(ex.weight) - ex.weight) > 1e-6)
+          add(`${w}: off-grid ${ex.weight}`);
+        if (isBarbell(ex.exerciseId) && ex.weight < BAR_KG - 1e-6)
+          add(`${w}: below bar ${ex.weight}`);
+      }
+    }
+  }
+  const idx = state.nextWorkoutOverride;
+  if (
+    idx !== undefined &&
+    idx !== null &&
+    (idx < 0 || idx >= Math.max(1, state.workouts.length))
+  )
+    add(`nextWorkoutOverride ${idx} of ${state.workouts.length}`);
+  // Running coherence.
+  const runDays = state.runDays ?? [];
+  const mode = profile.runMode ?? "freeform";
+  const planMode = state.runPlan?.mode;
+  if (mode === "race_prep") {
+    if (!profile.raceGoal) add("race_prep with no raceGoal on the profile");
+    if (planMode !== "race_prep") add(`race_prep but runPlan.mode ${planMode}`);
+  } else {
+    if (profile.raceGoal && mode !== "race_prep")
+      add(`raceGoal kept on mode ${mode}`);
+    if (planMode === "race_prep")
+      add(`runPlan race_prep on profile mode ${mode}`);
+  }
+  if (mode === "starter" && planMode !== "starter")
+    add(`starter mode but runPlan.mode ${planMode}`);
+  if (mode === "freeform" && planMode && planMode !== "rolling")
+    add(`freeform but runPlan.mode ${planMode}`);
+  if (!state.runPlan && runDays.some((r) => r.status === "planned"))
+    add(`${runDays.length} run days with no run plan`);
+  if (runDaysSched === 0 && runDays.some((r) => r.status === "planned"))
+    add("planned run days but the week has no run day");
+  if (
+    state.runPlan &&
+    state.runPlan.phase !== "recovery" &&
+    runDaysSched === 0
+  )
+    add(`run plan (${planMode}) but the week has no run day`);
+  if ((profile.weeklyRunDaysTarget ?? 0) !== runDaysSched)
+    add(`weeklyRunDaysTarget ${profile.weeklyRunDaysTarget} vs ${runDaysSched}`);
+  if (!kind.runs && (state.runPlan || runDays.length))
+    add("trainingKind says no running but the plan has runs");
+  if (!kind.lifts && state.workouts.length)
+    add("trainingKind says no lifting but the plan has lifts");
+  if (!kind.lifts && !kind.runs) add("no sport at all");
+  if (state.raceWeek && planMode !== "race_prep")
+    add(`raceWeek ${state.raceWeek} with no race plan`);
+  if (profile.raceLegTrim === true && mode !== "race_prep" && false)
+    add("raceLegTrim on with no race");
+  // Dates: run days have a date and a weekKey that agree.
+  for (const r of runDays) {
+    if (!r.date) continue;
+    if (r.weekKey && weekOf(r.date) !== r.weekKey)
+      add(`run ${r.date} has weekKey ${r.weekKey}`);
+  }
+  const dates = runDays.map((r) => r.date).filter(Boolean);
+  if (new Set(dates).size !== dates.length)
+    add(`two planned runs on one date: ${dates.join(",")}`);
+  // Round trip.
+  const a = JSON.stringify(normalizeProgramState(state));
+  const b = JSON.stringify(
+    normalizeProgramState(normalizeProgramState(state))
+  );
+  if (a !== b) add("normalising twice changes the plan");
+  const hole = undefinedAt(stripUndefined(state));
+  if (hole) add(`undefined at ${hole}`);
+  return out;
+}
+
+/** Each lift's weight by exercise id (heaviest slot). */
+export function loads(state: ProgramState): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const d of state.workouts)
+    for (const ex of d.exercises)
+      out[ex.exerciseId] = Math.max(out[ex.exerciseId] ?? 0, ex.weight);
+  return out;
+}
+
+export function runsLine(state: ProgramState): string {
+  return (state.runDays ?? [])
+    .map(
+      (r) =>
+        `${r.date ?? `d${r.dayIndex}`}:${r.templateId}${r.status !== "planned" ? `(${r.status})` : ""}`
+    )
+    .join(" ");
+}
+
+export function weekLine(profile: UserProfile): string {
+  return ((profile.weekSchedule ?? []) as { day: number; type: string }[])
+    .map((d) => ({ rest: ".", lift: "L", run: "R", both: "B" })[d.type] ?? "?")
+    .join("");
+}

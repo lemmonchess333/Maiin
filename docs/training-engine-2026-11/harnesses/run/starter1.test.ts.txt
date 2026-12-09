@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("a new runner on adjacent days", () => {
+  for (const [label, answers] of [
+    ["starter, Sat+Sun", { runMode: "starter", weeklyRunDays: 2, trainingDays: [6, 0] }],
+    ["starter, Wed+Sun (lay out)", { runMode: "starter", weeklyRunDays: 2 }],
+    ["5K in 14 weeks, Sat+Sun", { runMode: "race_prep", weeklyRunDays: 2, trainingDays: [6, 0], raceDistance: "5k", raceTargetDate: at(13, 6) }],
+    ["build to 5K, Sat+Sun", { runMode: "freeform", rollingGoal: "build_5k", weeklyRunDays: 2, trainingDays: [6, 0] }],
+  ] as const) {
+    const persona = { name: `s-${label}`, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "new", experience: "beginner", ...answers } as never,
+      nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot: 26, weeklyMinutes: 0, runningWeeks: 0 }, runShare: 1 } } as unknown as LiftPersona;
+    const season = simulateLiftSeason(persona, { weeks: 18, seed: 7 });
+    console.log(`== ${label}`);
+    console.log("   " + season.runWeeks.map((w) => `${w.week}:${w.planned.map((p) => p.slice(0, 2) + ":" + p.slice(4).replace("run_walk_", "rw").replace("run_nonstop_", "ns")).join("+") || "-"}`).join("  "));
+  }
+}, 600000);

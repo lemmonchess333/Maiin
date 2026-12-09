@@ -472,9 +472,9 @@ describe("Food — copy an entry to another day", () => {
         </Routes>
       </MemoryRouter>
     );
-    openRow(/^Edit Chicken & rice/);
+    openRow(/^Chicken & rice .*, edit$/);
     fireEvent.click(
-      screen.getByRole("button", { name: "Copy to another day" })
+      await screen.findByRole("button", { name: "Copy to another day" })
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Log to Today" })
@@ -501,8 +501,8 @@ describe("Food — one food of an entry of several", () => {
   it("writes the edited foods, their sum and the name they make", async () => {
     api.meals = [dish()];
     renderFood();
-    openRow(/^Edit Chicken, Rice, Oil/);
-    fireEvent.change(screen.getByLabelText("Grams of Chicken"), {
+    openRow(/^Chicken, Rice, Oil .*, edit$/);
+    fireEvent.change(await screen.findByLabelText("Grams of Chicken"), {
       target: { value: "150" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Remove Oil" }));

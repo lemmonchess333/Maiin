@@ -158,12 +158,48 @@ function setup(extra = {}) {
       runId: "b1",
       elapsedSeconds: 250,
     },
+    // Run30 call 3: Alice's and Bob's entries on the bench board, and an
+    // effort of each.
+    "liftBoards/bench-press/lifters/alice": { uid: "alice", weightKg: 60 },
+    "liftBoards/bench-press/lifters/bob": { uid: "bob", weightKg: 80 },
+    "users/alice/liftEfforts/w1_bench-press": {
+      uid: "alice",
+      exerciseId: "bench-press",
+      workoutId: "w1",
+      weightKg: 60,
+      reps: 5,
+    },
+    "users/bob/liftEfforts/b2_bench-press": {
+      uid: "bob",
+      exerciseId: "bench-press",
+      workoutId: "b2",
+      weightKg: 80,
+      reps: 3,
+    },
     "friendsBoard/bob": { sessions: 1 },
     "followCounts/bob": { followers: 4, following: 1 },
     // Soc15: Alice's invite code, an old one of hers, and Bob's.
     "inviteCodes/K7P49M2H": { uid: "alice", createdAt: now },
     "inviteCodes/A2B3C4D5": { uid: "alice", createdAt: now },
     "inviteCodes/Z9Y8X7W6": { uid: "bob", createdAt: now },
+    // Soc17 call 1: two of Alice's shared cards' copies and one of Bob's.
+    "sharedCards/aliceCardToken0000000001": {
+      ownerUid: "alice",
+      workoutId: "w1",
+      card: { template: "lift" },
+      createdAt: now,
+    },
+    "sharedCards/aliceCardToken0000000002": {
+      ownerUid: "alice",
+      card: { template: "recap" },
+      createdAt: now,
+    },
+    "sharedCards/bobCardToken000000000001": {
+      ownerUid: "bob",
+      runId: "b1",
+      card: { template: "run" },
+      createdAt: now,
+    },
     "spaces/running/posts/bobs-post": { authorId: "bob", likeCount: 2 },
     "spaces/running/posts/bobs-post/likes/alice": { createdAt: now },
     "spaces/running/posts/bobs-post/likes/carol": { createdAt: now },
@@ -197,6 +233,23 @@ function setup(extra = {}) {
     "goalSpaces/owned/members/alice": { uid: "alice" },
     "goalSpaces/owned/members/bob": { uid: "bob" },
     "goalSpaceInvites/join": { spaceId: "owned" },
+    // A Circle of hers whose one other member is restricted, so nobody can
+    // take it on and it closes.
+    "goalSpaces/closing": {
+      ownerId: "alice",
+      title: "Alice's other circle",
+      memberCount: 2,
+      inviteCode: "shut",
+      active: true,
+    },
+    "goalSpaces/closing/members/alice": { uid: "alice" },
+    "goalSpaces/closing/members/erin": { uid: "erin" },
+    "goalSpaces/closing/meetups/erins": {
+      organiserUid: "erin",
+      going: ["erin"],
+    },
+    "goalSpaceInvites/shut": { spaceId: "closing" },
+    "globalRestrictedUids/erin": { at: now },
     "reports/report": {
       reporterId: "bob",
       targetUid: "alice",
@@ -309,6 +362,7 @@ function setup(extra = {}) {
 // smoke::topLevelOwn::blockedBy
 // smoke::blockedByReverse
 // smoke::topLevelQuery::inviteCodes
+// smoke::topLevelQuery::sharedCards
 // smoke::topLevelOwn::leagueMembers
 // smoke::topLevelQuery::leagueGroups
 // smoke::leagueStandings
@@ -320,6 +374,8 @@ function setup(extra = {}) {
 // unit::segments.removeSegmentTracesForUser.owned
 // unit::segments.removeSegmentTracesForUser.owners
 // unit::segments.removeSegmentTracesForUser.entries
+// smoke::userSubcollections::liftEfforts
+// unit::liftBoards.removeLiftBoardTracesForUser.entries
 /* The billing tombstone's secret, which a restricted account's kept
    identities are hashed with. */
 let priorSecret;
@@ -357,6 +413,8 @@ describe("complete account erasure", () => {
       "followCounts/alice",
       "inviteCodes/K7P49M2H",
       "inviteCodes/A2B3C4D5",
+      "sharedCards/aliceCardToken0000000001",
+      "sharedCards/aliceCardToken0000000002",
       "leagueMembers/alice",
       "leagueGroups/wk-001/standings/alice",
       "users/alice/leagueResults/2026-09-07",
@@ -376,13 +434,16 @@ describe("complete account erasure", () => {
       "users/alice/segmentEfforts/r9_seg-alice_1",
       "users/alice/segmentEfforts/r9_seg-bob_1",
       "segments/seg-bob/board/alice",
+      // Run30 call 3: her entry on a lift's board and her effort.
+      "liftBoards/bench-press/lifters/alice",
+      "users/alice/liftEfforts/w1_bench-press",
       "notifications/bob/items/from-alice",
       "spaces/running/posts/bobs-post/likes/alice",
       "goalSpaces/old/events/event",
       "goalSpaces/old/meetups/hers",
-      // A closed Circle's meet-ups go with it.
-      "goalSpaces/owned/meetups/planned",
-      "goalSpaceInvites/join",
+      // A closed Circle's meet-ups go with it, and its invite.
+      "goalSpaces/closing/meetups/erins",
+      "goalSpaceInvites/shut",
       "reportAuthority/report",
       "rateLimits/alice_scan",
       "rateLimits/verifyemail_alice_verificationEmail",
@@ -410,6 +471,7 @@ describe("complete account erasure", () => {
       "friendsBoard/bob",
       "followCounts/bob",
       "inviteCodes/Z9Y8X7W6",
+      "sharedCards/bobCardToken000000000001",
       "leagueMembers/bob",
       "leagueGroups/wk-001/standings/bob",
       "users/bob/leagueResults/2026-09-07",
@@ -422,7 +484,15 @@ describe("complete account erasure", () => {
       "segmentOwners/seg-bob",
       "segments/seg-bob/board/bob",
       "users/bob/segmentEfforts/b1_seg-bob_1",
+      // Bob's entry on the bench board and his effort stay.
+      "liftBoards/bench-press/lifters/bob",
+      "users/bob/liftEfforts/b2_bench-press",
       "challenges/weekly/participants/bob/applied/run-4",
+      // Her Circle passed to Bob: it goes on, with his meet-up and its
+      // invite, and he is told.
+      "goalSpaces/owned/meetups/planned",
+      "goalSpaceInvites/join",
+      "notifications/bob/items/circle_handed_on_owned",
     ])
       expect(data.has(path), path).toBe(true);
     // The day's count names no one and stands, as the community goal's.
@@ -468,11 +538,20 @@ describe("complete account erasure", () => {
       "carol",
     ]);
     expect(data.get("goalSpaces/owned")).toMatchObject({
+      ownerId: "bob",
+      title: "Alice's circle",
+      memberCount: 1,
+      active: true,
+    });
+    expect(data.get("goalSpaces/owned/members/bob").role).toBe("owner");
+    expect(data.get("goalSpaces/closing")).toMatchObject({
       ownerId: null,
+      title: "Closed circle",
       memberCount: 1,
       active: false,
+      inviteCode: null,
     });
-    expect(data.has("goalSpaces/owned/members/bob")).toBe(true);
+    expect(data.has("goalSpaces/closing/members/erin")).toBe(true);
     expect(data.has("rateLimits/alice2_scan")).toBe(true);
     const evidence = [...data].filter(([path]) =>
       path.startsWith("deletedCommentEvidence/")
