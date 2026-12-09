@@ -84,6 +84,8 @@ import { workoutExercisesToRoutine } from "@/lib/savedRoutines";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, loadIn, type LiftUnit } from "@/lib/liftLoad";
 import { formatKitLoad } from "@/features/program/loadSteps";
+import { isBodyweightExerciseId } from "@/lib/exercises";
+import { useCustomExercises } from "@/lib/customExercises";
 import {
   workoutTonnageKg,
   workoutTitle,
@@ -122,8 +124,8 @@ function warmupSets(ex: Workout["exercises"][number]) {
   return (ex.sets ?? []).filter((s) => s.type === "warmup");
 }
 
-/** What a set did, as the workout screen writes it: "60 kg × 8", a hold's
- *  seconds, or a bodyweight set's reps. */
+/** What a set did, as the workout screen writes it: "60 kg × 8", "+10 kg × 8"
+ *  for weighted bodyweight, a hold's seconds, or a bodyweight set's reps. */
 function setResult(
   set: { reps: number; weightKg: number },
   timed: boolean,
@@ -136,10 +138,11 @@ function setResult(
   if (!(set.weightKg > 0)) {
     return { shown: `${reps} ${repWord}`, spoken: `${reps} ${repWord}` };
   }
+  const added = isBodyweightExerciseId(exerciseId) ? "+" : "";
   const load = formatKitLoad(set.weightKg, unit, exerciseId);
   return {
-    shown: `${load} × ${reps}`,
-    spoken: `${load}, ${reps} ${repWord}`,
+    shown: `${added}${load} × ${reps}`,
+    spoken: `${added ? "plus " : ""}${load}, ${reps} ${repWord}`,
   };
 }
 
@@ -313,10 +316,10 @@ function ExerciseRecord({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="md"
             aria-expanded={showWarmups}
             onClick={() => setShowWarmups((open) => !open)}
-            className="-ml-2 min-h-[36px] px-2 text-xs text-muted-foreground"
+            className="-ml-2 min-h-11 px-2 text-xs text-muted-foreground"
             rightIcon={
               <ChevronDown
                 aria-hidden="true"
@@ -445,6 +448,7 @@ function WorkoutDetailContent() {
   const navigate = useNavigate();
   const historyReturnTo = trainingHistoryReturnTo(useLocation().state);
   const { user, profile } = useAuth();
+  useCustomExercises(user?.uid);
   const liftUnit = useLiftUnit();
 
   const {

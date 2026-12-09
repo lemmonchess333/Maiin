@@ -30,6 +30,7 @@ import {
 import type { GPSPoint, Split } from "../../lib/gps";
 import { paceMinSec, distanceValue } from "@/lib/runLabels";
 import {
+  KM_PER_MILE,
   type DistanceUnit,
   distanceUnitLabel,
   elevationUnitLabel,
@@ -326,7 +327,10 @@ export function SplitsList({
       {recent.map((s) => {
         const prev = splits[s.km - 2];
         const delta = prev
-          ? Math.round(s.paceSeconds - prev.paceSeconds)
+          ? Math.round(
+              (s.paceSeconds - prev.paceSeconds) *
+                (unit === "mi" ? KM_PER_MILE : 1)
+            )
           : null;
         const isBest = s.paceSeconds === bestPace;
         return (
@@ -640,9 +644,12 @@ export default function RunBottomSheet({
       const latest = splits[splits.length - 1];
       const prev = splits.length >= 2 ? splits[splits.length - 2] : null;
       const bestPace = Math.min(...splits.map((s) => s.paceSeconds));
+      const paceFactor = unit === "mi" ? KM_PER_MILE : 1;
       setSplitBanner({
         split: latest,
-        deltaS: prev ? Math.round(latest.paceSeconds - prev.paceSeconds) : null,
+        deltaS: prev
+          ? Math.round((latest.paceSeconds - prev.paceSeconds) * paceFactor)
+          : null,
         isFastest: splits.length >= 2 && latest.paceSeconds === bestPace,
       });
     }
@@ -1119,14 +1126,14 @@ export default function RunBottomSheet({
               <div className="flex justify-center flex-shrink-0">
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="md"
                   aria-label={
                     manualLapCount > 0
                       ? `Mark lap ${manualLapCount + 1}`
                       : "Mark lap"
                   }
                   onClick={onLap}
-                  className="rounded-full border border-white/15 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15"
+                  className="min-h-11 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15"
                 >
                   <Flag className="size-3.5" aria-hidden="true" />
                   {manualLapCount > 0 ? (
@@ -1502,7 +1509,7 @@ export default function RunBottomSheet({
                   setShowStopConfirm(false);
                   onStop();
                 }}
-                className="w-full py-2 text-xs"
+                className="w-full min-h-11 py-2 text-xs"
                 style={{ color: "rgba(255,255,255,0.5)" }}
               >
                 Review anyway

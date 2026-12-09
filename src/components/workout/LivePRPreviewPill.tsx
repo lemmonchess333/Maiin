@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { Trophy } from "lucide-react";
 import { formatKitLoad } from "@/features/program/loadSteps";
+import { isBodyweightExerciseId } from "@/lib/exercises";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
@@ -25,6 +26,7 @@ export default function LivePRPreviewPill({
 }) {
   const reducedMotion = useReducedMotion();
   const liftUnit = useLiftUnit();
+  const bodyweight = isBodyweightExerciseId(exerciseId);
   const active = Boolean(preview);
   const prevRef = useRef<{ setKey: string; active: boolean }>({
     setKey,
@@ -58,12 +60,15 @@ export default function LivePRPreviewPill({
             <span>
               New best if completed · beats{" "}
               <span className="font-mono tabular-nums">
-                {formatKitLoad(
-                  preview.previousBest.weight,
-                  liftUnit,
-                  exerciseId
-                )}{" "}
-                × {preview.previousBest.reps}
+                {preview.previousBest.weight > 0
+                  ? `${bodyweight ? "+" : ""}${formatKitLoad(
+                      preview.previousBest.weight,
+                      liftUnit,
+                      exerciseId
+                    )} × ${preview.previousBest.reps}`
+                  : bodyweight
+                    ? `BW × ${preview.previousBest.reps}`
+                    : `${preview.previousBest.reps} reps`}
               </span>
             </span>
           </span>

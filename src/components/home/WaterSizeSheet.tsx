@@ -264,7 +264,7 @@ export default function WaterSizeSheet({
             {hasMoreDrinks && drinks && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="md"
                 fullWidth
                 className="text-muted-foreground"
                 onClick={() => setShowAllDrinks((v) => !v)}

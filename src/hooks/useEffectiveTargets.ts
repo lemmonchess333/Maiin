@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { useTrainingFuelData } from "./useTrainingFuelData";
+import {
+  useTrainingFuelData,
+  useTrainingTimelineSessions,
+} from "./useTrainingFuelData";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { useAuth } from "@/lib/auth";
 import {
@@ -145,6 +148,9 @@ export interface EffectiveTargets {
   taperActive: boolean;
   /** Exact training-aware shift versus a same-calorie REST split. */
   trainingFuel: TrainingFuelAdjustment;
+  /** Completed lifts and runs for this date (shared from useTrainingFuelData,
+   *  zero extra Firestore reads). Optional for test fixtures. */
+  daySessions?: readonly import("@/lib/foodTimelineSessions").TrainingTimelineSession[];
 }
 
 interface PlannedTargets {
@@ -266,6 +272,12 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
 
   const { program, workouts, runs, workoutsLoaded, runsLoaded } =
     useTrainingFuelData(user?.uid ?? null, today);
+  const selectedDayKey = date ? localDateString(date) : today;
+  const daySessions = useTrainingTimelineSessions(
+    user?.uid ?? null,
+    today,
+    selectedDayKey
+  );
 
   // ── Derive effective targets ──────────────────────────────────────────
   return useMemo<EffectiveTargets>(() => {
@@ -497,6 +509,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       minFeasibleKcal,
       taperActive,
       trainingFuel,
+      daySessions,
     };
   }, [
     profile,
@@ -504,6 +517,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     runsLoaded,
     workouts,
     runs,
+    daySessions,
     date,
     today,
     adaptiveSource,

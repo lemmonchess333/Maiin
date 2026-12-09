@@ -1,6 +1,7 @@
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
+  useLocation,
   useParams,
   useNavigate,
   useSearchParams,
@@ -25,9 +26,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { EmptyState } from "../components/ui/EmptyState";
 import BadgeShelf from "../features/streaks/BadgeShelf";
 import { BADGES_ALL, BADGES_PARAM } from "@/lib/badgeShelfLink";
-import TrophyCase from "@/features/challenges/TrophyCase";
 import {
-  Flame,
   MoreHorizontal,
   Ban,
   Flag,
@@ -192,9 +191,9 @@ function BackButton() {
     <Button
       onClick={() => navigate(-1)}
       variant="ghost"
-      size="sm"
+      size="md"
       leftIcon={<ChevronLeft className="size-4" />}
-      className="-ml-2 text-muted-foreground hover:text-foreground"
+      className="-ml-2 min-h-11 text-muted-foreground hover:text-foreground"
     >
       Back
     </Button>
@@ -237,6 +236,7 @@ function ProfileContent({
   uid: string;
   viewerUid: string | null;
 }) {
+  const location = useLocation();
   const unit = useDistanceUnit();
   // Lift18: their week's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
@@ -245,7 +245,6 @@ function ProfileContent({
   const {
     status,
     identity,
-    streak,
     trainingForSpaceId,
     followers,
     followingCount,
@@ -253,7 +252,6 @@ function ProfileContent({
     badges,
     badgesFailed,
     badgesReady,
-    medals,
     posts,
     postsLoading,
     postsFailed,
@@ -536,7 +534,7 @@ function ProfileContent({
                         type="button"
                         {...menuItemProps}
                         onClick={chooseFromMenu(() => setShowReport(true))}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+                        className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
                       >
                         <Flag className="size-4" />
                         Report user
@@ -548,7 +546,7 @@ function ProfileContent({
                           onClick={chooseFromMenu(() =>
                             setShowBlockConfirm(true)
                           )}
-                          className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
+                          className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
                         >
                           <Ban className="size-4" />
                           Block user
@@ -579,15 +577,6 @@ function ProfileContent({
           <Card tone="flat" className="@container">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <SectionLabel>Shared this week</SectionLabel>
-              {streak > 0 && (
-                <p className="flex items-center gap-1 text-xs font-semibold text-foreground">
-                  <Flame size={14} className="text-streak" aria-hidden="true" />
-                  <span>
-                    <span className="font-mono tabular-nums">{streak}</span>-day
-                    streak
-                  </span>
-                </p>
-              )}
             </div>
             {postsLoading ? (
               /* The placeholder's tiles over the figures' own box, so it
@@ -734,9 +723,8 @@ function ProfileContent({
             )}
           </Card>
 
-          {/* The shelf (Trim1 call 3(c)): badges, then medals. On your
-              own profile "See all" opens the whole badge collection in
-              place; it was a tab under Analytics. */}
+          {/* One calm milestone shelf: recent badges (and on your own profile,
+              "See all" opens the full collection in place). */}
           <BadgeShelf
             badges={badges}
             failed={badgesFailed}
@@ -748,11 +736,6 @@ function ProfileContent({
             settled={!postsLoading}
           />
 
-          {/* The trophy case (Soc15): a medal for every challenge
-              edition they reached a tier in. Drawn once the public
-              profile has been read; a read that failed draws nothing. */}
-          {medals && <TrophyCase medals={medals} isOwn={isOwnProfile} />}
-
           {/* Standout shared highlights (2-up sport cards). */}
           {!postsLoading &&
             !postsFailed &&
@@ -760,7 +743,7 @@ function ProfileContent({
               <section
                 aria-labelledby="profile-highlights"
                 data-testid="profile-highlights"
-                className="space-y-2"
+                className="@container space-y-2"
               >
                 <SectionHeading id="profile-highlights">
                   Shared highlights
@@ -775,7 +758,8 @@ function ProfileContent({
                 >
                   {highlights.run && (
                     <Link
-                      to={`/post/${highlights.run.postId}`}
+                      to={`/activity/${encodeURIComponent(highlights.run.postId)}`}
+                      state={{ from: location.pathname }}
                       className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -809,7 +793,8 @@ function ProfileContent({
                   )}
                   {highlights.lift && (
                     <Link
-                      to={`/post/${highlights.lift.postId}`}
+                      to={`/activity/${encodeURIComponent(highlights.lift.postId)}`}
+                      state={{ from: location.pathname }}
                       className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">

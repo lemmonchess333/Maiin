@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
-import { Play } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { unlockSpeech } from "@/lib/speechUnlock";
@@ -187,6 +187,7 @@ export default function RunCTACard({
               onEasier={
                 readiness.easierTarget
                   ? function () {
+                      unlockSpeech();
                       trackHomeEvent("home_card_tapped", {
                         card: "today_run",
                         action: "start",
@@ -221,8 +222,23 @@ export default function RunCTACard({
         </Button>
       )
     ) : (
-      <p className="pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground">
-        {statusLabel}
+      <p
+        className={
+          isCompleted
+            ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
+            : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
+        }
+      >
+        {isCompleted && (
+          <Check className="size-4 shrink-0" aria-hidden="true" />
+        )}
+        <span>{statusLabel}</span>
+        {isCompleted && (
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </p>
     );
 

@@ -111,14 +111,31 @@ export default function LoadStepper({
       {accessory && <div className="absolute right-1 top-1">{accessory}</div>}
       <input
         type="number"
+        step="any"
         inputMode={inputMode}
         value={shown}
         placeholder={placeholder}
         aria-label={inputLabel}
         disabled={disabled}
+        onKeyDown={(event) => {
+          if (disabled) return;
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            stepMore();
+          } else if (event.key === "ArrowDown" && canLess) {
+            event.preventDefault();
+            stepLess();
+          }
+        }}
         onChange={(event) => {
           setTick(null);
-          onChange(Number(event.target.value) || 0);
+          const raw = event.target.value;
+          if (raw === "") {
+            onChange(0);
+            return;
+          }
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) onChange(parsed);
         }}
         style={{ "--chars": chars } as CSSProperties}
         className={cn(

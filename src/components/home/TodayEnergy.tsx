@@ -166,8 +166,8 @@ export default function TodayEnergy({
                     }}
                     className={
                       active
-                        ? "relative rounded-full bg-card px-2.5 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        : "relative rounded-full px-2.5 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        ? "relative min-h-[28px] rounded-full bg-card px-3 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        : "relative min-h-[28px] rounded-full px-3 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     }
                   >
                     {opt.label}

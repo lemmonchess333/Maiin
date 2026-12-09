@@ -5,6 +5,7 @@ import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { emptyWorkoutDraftSession } from "@/features/program/emptyWorkout";
 import { draftRoutineId } from "@/features/program/routineSession";
 import { RESUME_PARAM } from "@/lib/resumeParam";
+import { liftDayTitle } from "@/lib/liftDayLabel";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { formatClock, formatDuration } from "@/utils/formatters";
@@ -13,6 +14,8 @@ function isHiddenPath(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/program" ||
+    pathname.startsWith("/program/lift") ||
+    pathname.startsWith("/program/run") ||
     pathname === "/run" ||
     pathname === "/upgrade" ||
     pathname.startsWith("/empty-workout") ||
@@ -56,8 +59,6 @@ export default function ActiveSessionMiniBar({
     return () => window.clearInterval(id);
   }, [runIsTicking]);
 
-  if (hidden) return null;
-
   let target: {
     sport: "run" | "lift";
     label: string;
@@ -67,7 +68,7 @@ export default function ActiveSessionMiniBar({
     progress: number | null;
   } | null = null;
 
-  if (activeRun) {
+  if (!hidden && activeRun) {
     const reviewPending = activeRun.phase === "finished";
     const liveSeconds = runIsTicking
       ? activeRun.accumulatedSeconds +
@@ -96,7 +97,7 @@ export default function ActiveSessionMiniBar({
           ? Math.min(1, Math.max(0, liveSeconds / targetTimeSeconds))
           : null,
     };
-  } else {
+  } else if (!hidden) {
     const activeDraft = [...inFlight.drafts]
       .filter((d) => !d.completionPending)
       .sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))[0];
@@ -113,20 +114,25 @@ export default function ActiveSessionMiniBar({
       }
       const elapsed = formatDuration(activeDraft.elapsedSeconds);
       const detail =
-        setsDone > 0
-          ? `${setsDone} ${setsDone === 1 ? "set" : "sets"} · ${elapsed}`
-          : elapsed;
+        setsDone > 0 && totalWorkingSets > 0
+          ? `${setsDone}/${totalWorkingSets} sets · ${elapsed}`
+          : setsDone > 0
+            ? `${setsDone} ${setsDone === 1 ? "set" : "sets"} · ${elapsed}`
+            : elapsed;
       const progress =
         totalWorkingSets > 0
           ? Math.min(1, Math.max(0, setsDone / totalWorkingSets))
           : null;
       const emptySessionId = emptyWorkoutDraftSession(activeDraft);
       const routineId = draftRoutineId(activeDraft);
+      const cleanLiftLabel =
+        liftDayTitle(activeDraft.prescription?.dayName ?? "").title ||
+        "Workout in progress";
 
       if (emptySessionId) {
         target = {
           sport: "lift",
-          label: activeDraft.prescription?.dayName || "Workout in progress",
+          label: cleanLiftLabel,
           detail,
           to: `/empty-workout?session=${encodeURIComponent(emptySessionId)}&${RESUME_PARAM}=1`,
           live: false,
@@ -150,7 +156,7 @@ export default function ActiveSessionMiniBar({
       ) {
         target = {
           sport: "lift",
-          label: activeDraft.prescription?.dayName || "Workout in progress",
+          label: cleanLiftLabel,
           detail,
           to: `/program?day=${activeDraft.dayIndex}&${RESUME_PARAM}=1`,
           live: false,
@@ -159,6 +165,19 @@ export default function ActiveSessionMiniBar({
       }
     }
   }
+
+  const visible = target !== null;
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (visible) {
+      document.documentElement.style.setProperty("--mini-bar-height", "60px");
+    } else {
+      document.documentElement.style.removeProperty("--mini-bar-height");
+    }
+    return () => {
+      document.documentElement.style.removeProperty("--mini-bar-height");
+    };
+  }, [visible]);
 
   if (!target) return null;
 
@@ -173,7 +192,7 @@ export default function ActiveSessionMiniBar({
         <Link
           to={target.to}
           onClick={() => haptic("light")}
-          className="bottom-nav-frost pointer-events-auto relative overflow-hidden flex min-h-[44px] items-center gap-2.5 rounded-2xl px-3.5 py-2 active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="bottom-nav-frost pointer-events-auto relative overflow-hidden flex min-h-[44px] items-center gap-2.5 rounded-2xl px-3.5 py-2 motion-safe:active:scale-[0.98] motion-safe:transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span
             aria-hidden="true"

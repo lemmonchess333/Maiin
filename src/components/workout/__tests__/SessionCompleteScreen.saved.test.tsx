@@ -816,35 +816,8 @@ describe("SessionCompleteScreen — what a finished run gets (App1 Q30)", () => 
   });
 });
 
-describe("the league line (Run30 call 2)", () => {
-  const stage = () =>
-    screen.getByTestId("league-line").getAttribute("data-stage");
-
-  it("is before the save on the review, so it reads the group first", () => {
-    render(<SessionCompleteScreen {...screenProps()} />);
-    expect(stage()).toBe("before");
-  });
-
-  it("is saving while saving, after a failed save and while queued", () => {
-    const { rerender } = render(
-      <SessionCompleteScreen {...screenProps({ completing: true })} />
-    );
-    expect(stage()).toBe("saving");
-    rerender(
-      <SessionCompleteScreen
-        {...screenProps({ saveStatus: "needs-attention" })}
-      />
-    );
-    expect(stage()).toBe("saving");
-    rerender(
-      <SessionCompleteScreen
-        {...screenProps({ saved: true, saveStatus: "queued" })}
-      />
-    );
-    expect(stage()).toBe("saving");
-  });
-
-  it("is on the server once the save has synced", () => {
+describe("no league rank banner on workout completion", () => {
+  it("keeps the finish screen focused on the workout without a league line", () => {
     render(
       <SessionCompleteScreen
         {...screenProps({
@@ -854,7 +827,7 @@ describe("the league line (Run30 call 2)", () => {
         })}
       />
     );
-    expect(stage()).toBe("onServer");
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 });
 
