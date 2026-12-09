@@ -57,17 +57,17 @@ function setup() {
 }
 
 describe("AdjustWeekSheet — intent list", () => {
-  it("renders exactly the three actionable intents", () => {
+  it("renders exactly the three actionable intents with distinct subtitles", () => {
     setup();
     expect(
       screen.getByRole("button", { name: /I’m not feeling 100%/ })
-    ).toBeInTheDocument();
+    ).toHaveTextContent("Take it easy while you recover");
     expect(
       screen.getByRole("button", { name: /My week is crowded/ })
-    ).toBeInTheDocument();
+    ).toHaveTextContent("Re-plan from today");
     expect(
       screen.getByRole("button", { name: /I need easier running/ })
-    ).toBeInTheDocument();
+    ).toHaveTextContent("Swap quality runs to easy pace");
   });
 
   it("no longer offers the no-op 'Keep the plan as is' row", () => {
@@ -81,7 +81,7 @@ describe("AdjustWeekSheet — intent list", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /I’m not feeling 100%/ })
     );
-    expect(screen.getByText(/Easier week — preview/)).toBeInTheDocument();
+    expect(screen.getByText(/Easier week preview/)).toBeInTheDocument();
   });
 });
 
@@ -116,9 +116,7 @@ describe("AdjustWeekSheet — crowded intent previews the generator's timing", (
       />
     );
     fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
-    expect(
-      screen.getByText(/Re-plan from today — preview/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Re-plan from today: preview/)).toBeInTheDocument();
   }
 
   it("a Tuesday marathon 20 days from a Wednesday is a compressed build, not mostly-easy", () => {
@@ -231,7 +229,7 @@ describe("AdjustWeekSheet — applying an easier week reports the truth", () => 
     const { toast } = await import("@/lib/toast");
     await vi.waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "1 run eased to an easy run this week.",
+        "1 run eased this week.",
         // The fast path back is still offered — see the undo tests for the
         // durable one.
         expect.objectContaining({
@@ -712,5 +710,71 @@ describe("AdjustWeekSheet — a new runner's week", () => {
         expect.objectContaining({ key: "rd-q", toTemplateId: "easy_20" }),
       ])
     );
+  });
+});
+
+/* Eng1 calls 16 and 17 (owner, 28 November 2026): every plan with runs can
+   take an easier week, and it keeps a long run. */
+describe("AdjustWeekSheet — a plan with no race date, and its long run", () => {
+  const today = localDateString();
+  const week = [
+    {
+      id: "q",
+      dayIndex: 2,
+      templateId: "tempo_30",
+      date: today,
+      completed: false,
+    },
+    {
+      id: "l",
+      dayIndex: 6,
+      templateId: "long_12k",
+      date: today,
+      completed: false,
+    },
+  ] as never;
+
+  it("offers the easier week alone, without a race to re-plan to", () => {
+    render(
+      <AdjustWeekSheet
+        unit="km"
+        open
+        onClose={vi.fn()}
+        runDays={week}
+        raceGoal={null}
+        applyEaseWeek={vi.fn(async () => 2)}
+        revertEaseWeek={vi.fn(async () => ({ ok: true }))}
+        uid={UID}
+        realignRacePlan={vi.fn()}
+      />
+    );
+    expect(
+      screen.queryByRole("button", { name: /My week is crowded/ })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /I need easier running/ })
+    ).toBeInTheDocument();
+    expect(screen.getByText("This only shapes the week.")).toBeInTheDocument();
+    expect(screen.queryByText(/Your race date stays put/)).toBeNull();
+  });
+
+  it("previews the long run a rung under the highest, and the tempo easy", () => {
+    render(
+      <AdjustWeekSheet
+        unit="km"
+        open
+        onClose={vi.fn()}
+        runDays={week}
+        raceGoal={null}
+        heldLong={{ km: 12 }}
+        applyEaseWeek={vi.fn(async () => 2)}
+        revertEaseWeek={vi.fn(async () => ({ ok: true }))}
+        uid={UID}
+        realignRacePlan={vi.fn()}
+        initialIntent="easier"
+      />
+    );
+    expect(screen.getByText("Long 10K")).toBeInTheDocument();
+    expect(screen.getByText("Easy 30")).toBeInTheDocument();
   });
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { hasOutgrown, OUTGROWN_SHARE, outgrownDayKey } from "../outgrownDay";
+import {
+  hasOutgrown,
+  judgedLength,
+  OUTGROWN_SHARE,
+  outgrownDayKey,
+} from "../outgrownDay";
 
 describe("hasOutgrown", () => {
   it("says so only past a quarter over the length", () => {
@@ -15,6 +20,27 @@ describe("hasOutgrown", () => {
     expect(hasOutgrown(200, null)).toBe(false);
     expect(hasOutgrown(200, 0)).toBe(false);
     expect(hasOutgrown(200, Number.NaN)).toBe(false);
+  });
+});
+
+describe("judgedLength (owner, 29 November 2026)", () => {
+  it("is the plan's own length when it has one", () => {
+    expect(judgedLength(45, 75)).toEqual({ length: 45, chosen: true });
+  });
+
+  it("is an hour for a plan with no length and no answer, so a long day is said", () => {
+    const judged = judgedLength(undefined, undefined);
+    expect(judged).toEqual({ length: 60, chosen: false });
+    // The owner's Pull A: 14 lifts at 3 sets, priced at 152 minutes.
+    expect(hasOutgrown(152, judged.length)).toBe(true);
+    // The threshold: past 75 minutes, a quarter over the hour.
+    expect(hasOutgrown(75, judged.length)).toBe(false);
+    expect(hasOutgrown(76, judged.length)).toBe(true);
+  });
+
+  it("is the person's answer for a plan with no length", () => {
+    expect(judgedLength(undefined, 45)).toEqual({ length: 45, chosen: false });
+    expect(judgedLength(0, 30)).toEqual({ length: 30, chosen: false });
   });
 });
 

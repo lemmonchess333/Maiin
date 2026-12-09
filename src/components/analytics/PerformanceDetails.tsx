@@ -81,7 +81,7 @@ function ScoreCard({
   // A change is noise until the baseline forms, and a zero is not a gain.
   const showDelta = !establishing && delta !== null && delta !== 0;
   return (
-    <Card as="section" aria-label="Your score">
+    <Card as="section" tone="flat" aria-label="Your score">
       {/* The words keep at least 9em beside the ring and go under it
           when they cannot, rather than one word to a line at larger
           text. */}
@@ -93,6 +93,7 @@ function ScoreCard({
           color={hue}
           cut
           scaleWithText
+          drawIn={false}
         >
           <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
             <span className="sr-only">Your score </span>
@@ -119,9 +120,9 @@ function ScoreCard({
             <span
               className={
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold font-mono tabular-nums " +
-                (delta! > 0
-                  ? "bg-success/10 text-success-strong"
-                  : "bg-running/10 text-running-strong")
+                // The sign says which way, so the chip is neutral: coral
+                // means running and green is a tick (DS10).
+                "bg-muted text-foreground"
               }
             >
               {delta! > 0 ? (
@@ -200,7 +201,7 @@ function ScoreBar({
       </div>
       <div className="h-1.5 rounded-full overflow-hidden track-cut">
         <div
-          className="h-full rounded-full transition-all duration-700"
+          className="h-full rounded-full transition-[width] duration-700"
           style={{ width: `${Math.min(value, 100)}%`, background: color }}
         />
       </div>
@@ -273,7 +274,7 @@ export default function PerformanceDetails({
 
   if (loading) {
     return (
-      <div className="p-4 rounded-2xl bg-card dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card surface-flat">
         <p className="text-sm text-muted-foreground">Loading performance…</p>
       </div>
     );
@@ -324,7 +325,7 @@ export default function PerformanceDetails({
       {weeks.length >= 2 && <PerformanceIndexChart weeks={weeks} />}
 
       {/* Breakdown bars */}
-      <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
         <h3 className="text-base font-bold text-foreground">Breakdown</h3>
         <ScoreBar
           label="Lift load"

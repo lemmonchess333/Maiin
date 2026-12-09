@@ -33,6 +33,8 @@
    re-derivation of the gate, it is the record that the gate already opened.
    ───────────────────────────────────────────── */
 
+const { resolveTaper } = require("./taperNutrition");
+
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
 /**
@@ -112,25 +114,66 @@ function hasAppliedLearnedTarget(capState) {
  * @returns {{ source: "formula"|"learned", value: number }|null}
  */
 function resolveScoringCalorieTarget(userData, effectiveTier) {
-  const formulaTarget =
-    userData && typeof userData.targetCalories === "number"
-      ? userData.targetCalories
+  const customTarget =
+    userData &&
+    typeof userData.customCalorieTarget === "number" &&
+    userData.customCalorieTarget > 0
+      ? userData.customCalorieTarget
       : null;
+  const formulaTarget =
+    customTarget ??
+    (userData && typeof userData.targetCalories === "number"
+      ? userData.targetCalories
+      : null);
   if (formulaTarget == null) return null;
 
   const capState = userData ? userData.adaptiveCapState : null;
+  const applied = hasAppliedLearnedTarget(capState);
   const resolved = resolveTargetSource({
     isPro: effectiveTier === "pro",
-    ready: hasAppliedLearnedTarget(capState),
+    ready: applied,
     formulaTarget,
-    learnedApplied: hasAppliedLearnedTarget(capState)
-      ? capState.lastApplied
-      : null,
-    isManualOverride: !!(userData && userData.customCalorieTarget),
+    learnedApplied: applied ? capState.lastApplied : null,
+    isManualOverride: customTarget !== null,
   });
   // Nutr3: an infeasible target is no target.
   if (isBelowEssentialFatCost(resolved.value, userData.weightKg)) return null;
   return resolved;
+}
+
+/**
+ * The calorie target a window of eating is scored against, once the race
+ * taper is counted (Nutr4's latest STATUS line).
+ *
+ * In a taper the app shows a Pro account a different number each day
+ * (`useEffectiveTargets`: the taper is applied for Pro, never over a manual
+ * override, and never for a free account, who sees only the race-week
+ * label). `computeAdherenceScore` compares the window's average intake over
+ * its food days with one target, so the target here is the average of what
+ * each of those days was told: eating as told scores 100, and a window with
+ * no taper day is scored against `resolved.value` exactly as before.
+ *
+ * @param {{ source: string, value: number }|null} resolved
+ *   `resolveScoringCalorieTarget`'s answer; null stays null (no factor).
+ * @param {object} userData       the user profile doc's data
+ * @param {"free"|"pro"} effectiveTier
+ * @param {string[]} foodDayKeys  the window's food days, "YYYY-MM-DD"
+ * @returns {number|null}
+ */
+function taperedScoringTarget(resolved, userData, effectiveTier, foodDayKeys) {
+  if (!resolved) return null;
+  if (effectiveTier !== "pro") return resolved.value;
+  if (userData && userData.customCalorieTarget) return resolved.value;
+  if (!Array.isArray(foodDayKeys) || foodDayKeys.length === 0)
+    return resolved.value;
+  let sum = 0;
+  let tapered = false;
+  for (const key of foodDayKeys) {
+    const day = resolveTaper(key, userData, resolved.value);
+    if (day) tapered = true;
+    sum += day ? day.taperedCalories : resolved.value;
+  }
+  return tapered ? sum / foodDayKeys.length : resolved.value;
 }
 
 module.exports = {
@@ -139,5 +182,6 @@ module.exports = {
   isBelowEssentialFatCost,
   ESSENTIAL_FAT_FLOOR_PER_KG,
   resolveScoringCalorieTarget,
+  taperedScoringTarget,
   EPOCH,
 };

@@ -31,7 +31,7 @@ test("a hybrid reaches Today and completes both first-week tasks", async ({
     account = await signUp(page, "first-week-hybrid");
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Both",
+      activity: "Run + strength",
       liftDays: "3",
       liftMinutes: "45 min",
       runner: "Regular runner",

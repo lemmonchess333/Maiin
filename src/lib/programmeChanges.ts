@@ -371,5 +371,34 @@ export function programmePreservationNote(args: {
   const level = args.levelChanged
     ? " Your main lifts take the targets for your new level."
     : "";
-  return `We’ll update your plan with these settings and keep your current workouts — including any exercises you’ve customised.${refit}${level} ${week}, your history, and logged sessions stay.`;
+  return `We’ll update your plan with these settings and keep your current workouts, including any exercises you’ve customised.${refit}${level} ${week}, your history, and logged sessions stay.`;
+}
+
+/**
+ * The lift plan editor's sentence when a save moves the level up and the
+ * supporting lifts could take the new level's sets (Eng1 call 6,
+ * `levelSetsUpdate`): what updating does, then what stays. The two saves
+ * under it are the person's answer, asked once.
+ */
+export function levelSetsOfferNote(args: {
+  raised: number;
+  sets: number;
+  minutes: number;
+  weekNumber?: number;
+}): string {
+  const week =
+    typeof args.weekNumber === "number" && args.weekNumber > 0
+      ? `Week ${args.weekNumber}`
+      : "Your current week";
+  const lifts = `${args.raised} supporting ${args.raised === 1 ? "lift" : "lifts"}`;
+  return `Your main lifts take the targets for your new level. Update ${lifts} to ${args.sets} sets, fitted to your ${args.minutes} min sessions, or keep their sets. ${week}, your exercises, weights and history stay.`;
+}
+
+/** The sentence the focus change's update adds when the level moves up
+ *  too: "Save and update sessions" gives the supporting lifts their sets. */
+export function levelSetsWithFocusNote(args: {
+  raised: number;
+  sets: number;
+}): string {
+  return ` Updating also takes ${args.raised} supporting ${args.raised === 1 ? "lift" : "lifts"} to ${args.sets} sets for your new level.`;
 }

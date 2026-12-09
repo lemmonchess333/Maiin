@@ -1,6 +1,6 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
-import { Component, type ReactNode, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -39,12 +39,18 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
-import { PageContentSkeleton } from "@/components/LoadingSkeleton";
-import { captureError } from "@/lib/errorReporting";
+import RoutePlaceholder from "@/components/RoutePlaceholder";
+import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
 import { lazyRetry } from "@/lib/lazyRetry";
 import MinVersionGate from "@/components/MinVersionGate";
+import {
+  KEPT_PLAN_NOTICE,
+  accountAppeared,
+  keepExistingPlan,
+} from "@/lib/setupSave";
+import { toast } from "@/lib/toast";
 
 /* Two root-mounted components that render null until something happens.
    A static import is unconditional, so theirs were the entire reason a
@@ -194,6 +200,8 @@ const SettingsHiddenPosts = lazyRetry(
   () => import("@/pages/settings/SettingsHiddenPosts")
 );
 const Upgrade = lazyRetry(() => import("@/pages/Upgrade"));
+// The trial offer that ends setup (Biz1 call 3, A6 call 2).
+const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));
 // Train and the session pages under it share one programme engine, held
 // by this route (TrainWk1 call 2).
 const ProgramEngineRoute = lazyRetry(
@@ -285,6 +293,13 @@ const FinishLab =
     ? lazyRetry(() => import("@/pages/dev/FinishLab"))
     : null;
 
+// Dev-only launch lab: the mark forming from dots, for the owner to judge
+// before it goes near the real launch. Same build-time stripping.
+const LaunchDotsLab =
+  import.meta.env.MODE !== "production"
+    ? lazyRetry(() => import("@/pages/dev/LaunchDotsLab"))
+    : null;
+
 // The ambient-emission bake-off (#1252) shipped a single brand-purple
 // glow behind every signed-in page as <AmbientGlow>. DS3 (2026-09-27)
 // retired it: the page is a plain canvas and colour belongs to content.
@@ -301,132 +316,9 @@ function PageLoader() {
   const { pathname } = useLocation();
   return (
     <div className="max-w-md mx-auto px-4 py-6 sm:py-7">
-      <PageContentSkeleton pathname={pathname} />
+      <RoutePlaceholder pathname={pathname} />
     </div>
   );
-}
-
-/* ================================
-   ERROR BOUNDARY
-================================ */
-
-interface ErrorBoundaryState {
-  hasError: boolean;
-  error: Error | null;
-  componentStack: string | null;
-}
-
-class ErrorBoundary extends Component<
-  { children: ReactNode },
-  ErrorBoundaryState
-> {
-  constructor(props: { children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false, error: null, componentStack: null };
-  }
-
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error, componentStack: null };
-  }
-
-  componentDidCatch(error: Error, info: { componentStack: string }) {
-    // PR G (audit P1 #14): route the crash through the structured
-    // error-reporting helper instead of a raw console.error. Future
-    // observability backends pick this up; production crashes stay
-    // searchable / correlatable rather than scrolling past as
-    // unstructured console noise.
-    captureError(error, "component", {
-      source: "react-error-boundary",
-      componentStack: info.componentStack,
-    });
-    this.setState({ componentStack: info.componentStack || null });
-  }
-
-  render() {
-    if (this.state.hasError) {
-      // Sprint 5: hide raw error message + component stack from
-      // users in production. Showing "Cannot read properties of
-      // undefined (reading 'foo')" to a TestFlight user reads as
-      // a crashed app, not a designed error state. The technical
-      // details remain visible in dev so debugging stays fast, and
-      // the full error continues to log via console.error in
-      // componentDidCatch above (line 102) for operator triage.
-      const isDev = import.meta.env.DEV;
-      return (
-        <div
-          className="min-h-screen bg-background flex items-center justify-center px-6"
-          role="alert"
-        >
-          <div className="text-center space-y-4 max-w-sm w-full">
-            <p className="text-4xl" aria-hidden="true">
-              Warning
-            </p>
-            <h1 className="text-lg font-bold text-foreground">
-              Something went wrong
-            </h1>
-
-            <p className="text-sm text-muted-foreground break-words">
-              {isDev
-                ? this.state.error?.message || "An unexpected error occurred."
-                : "Try refreshing the app. If it keeps happening, contact support."}
-            </p>
-
-            {isDev && this.state.componentStack && (
-              <details className="text-left bg-card border border-border/50 rounded-xl p-3">
-                <summary className="text-sm font-medium text-foreground cursor-pointer">
-                  Show component trace (dev only)
-                </summary>
-                <pre className="mt-2 text-xs leading-snug text-muted-foreground whitespace-pre-wrap break-words">
-                  {this.state.componentStack}
-                </pre>
-              </details>
-            )}
-
-            <button
-              type="button"
-              onClick={async () => {
-                // Purge the stale-chunk recovery latch so lazyRetry can
-                // reload-and-retry again on the next failure. Previously
-                // the latch was session-scoped, which meant a user who
-                // hit ONE module-import error (typically post-deploy)
-                // exhausted their one-shot retry and then saw this
-                // error boundary on every subsequent navigation until
-                // they killed the PWA.
-                try {
-                  sessionStorage.removeItem("chunk-retry");
-                } catch {
-                  // Private mode / storage disabled — fine, the flag
-                  // just wasn't set.
-                }
-                // Blow away the service-worker caches so the reload
-                // fetches fresh HTML + chunks instead of the stale
-                // bundle the SW is still serving.
-                if ("caches" in window) {
-                  try {
-                    const names = await caches.keys();
-                    await Promise.all(names.map((n) => caches.delete(n)));
-                  } catch {
-                    // Best-effort; a cache error shouldn't block reload.
-                  }
-                }
-                this.setState({
-                  hasError: false,
-                  error: null,
-                  componentStack: null,
-                });
-                window.location.reload();
-              }}
-              className="w-full px-6 py-3 rounded-xl bg-primary-strong text-primary-foreground font-medium text-sm"
-            >
-              Reload App
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
 }
 
 /* ================================
@@ -454,19 +346,27 @@ function AppRoutes() {
   useEmailVerificationGate(user, true);
   // Packet 17 — non-prompting FCM token refresh on sign-in + foreground.
   usePushTokenRefresh();
-  useNativePushNavigation(uid, !loading && !!user);
+  const signedInClear =
+    !loading &&
+    !!user &&
+    !deletion.pending &&
+    !deletion.completed &&
+    profileLoad !== "failed";
+  const appReady =
+    signedInClear &&
+    !!profile?.onboardingComplete &&
+    hasCurrentHealthConsent(profile.healthDataConsent);
+  const inSetup = signedInClear && !profile?.onboardingComplete;
+  useNativePushNavigation(uid, appReady);
   // A tapped local notification (the Monday review) opens its page.
-  useLocalNotificationNavigation(!loading && !!user);
-  useNativeInviteNavigation(
-    !loading && !!user && !!profile?.onboardingComplete,
-    !loading && !!user && !profile?.onboardingComplete
-  );
+  useLocalNotificationNavigation(appReady);
+  useNativeInviteNavigation(appReady, inSetup);
   // A shared post's link opens the post in the app (App1 Q51).
-  useNativePostNavigation(!loading && !!user && !!profile?.onboardingComplete);
+  useNativePostNavigation(appReady);
   // The Home Screen widgets (Wid1): a tap opens the page it names, and a
   // drink the food widget's "+" queued is saved once, against the
   // person's own water target, so it waits for the profile.
-  useWidgetLinkNavigation(!loading && !!user && !!profile?.onboardingComplete);
+  useWidgetLinkNavigation(appReady);
   useWidgetDrinkReplay(profile ? uid : null, profile?.targetWaterGlasses);
   // Signed in: fetch the shell's chunks side by side, while the profile
   // loads, instead of one after another as each layer renders. A device
@@ -475,6 +375,20 @@ function AppRoutes() {
   useEffect(() => {
     if (uid) prefetchSignedInShell();
   }, [uid]);
+  /* A6: an account on the phone that did not come from Save your plan
+     takes none of the answers given signed out, which are another
+     person's, their agreement to store health details among them. */
+  useEffect(() => {
+    if (uid) accountAppeared();
+  }, [uid]);
+  /* A6: a sign-in from Save your plan that reached an account with a plan.
+     The plan stays, the answers given signed out are dropped, and Home
+     says so in one line. Read once the profile is here, so an account
+     whose profile could not be read keeps both until it can. */
+  const hasPlan = !!profile?.onboardingComplete;
+  useEffect(() => {
+    if (uid && hasPlan && keepExistingPlan()) toast.success(KEPT_PLAN_NOTICE);
+  }, [uid, hasPlan]);
   /* App1 Q17: the launch numbers the server keeps (the first session, the
      week-4 return, the first trial and payment) are sent once per account
      by whichever of its devices is open (lib/launchEvents). Loaded once
@@ -614,6 +528,16 @@ function AppRoutes() {
           {/* A shared post's public page (App1 Q51); signed in, the same
               address is the post in the app. */}
           <Route path="/activity/:activityId" element={<PublicPost />} />
+          {/* Setup comes before the account (A6): its answers wait on the
+              phone, and Save your plan at its end makes the account. */}
+          <Route
+            path="/setup"
+            element={
+              <MotionRoot>
+                <Onboarding />
+              </MotionRoot>
+            }
+          />
           <Route path="*" element={<Login />} />
         </Routes>
       </Suspense>
@@ -701,7 +625,7 @@ function SignedInRoutes({
               </RouteErrorBoundary>
             }
           />
-          <Route path="*" element={<Onboarding />} />
+          <Route path="*" element={<Onboarding key={user.uid} />} />
         </Routes>
       </Suspense>
     );
@@ -764,6 +688,16 @@ function SignedInRoutes({
                       <Route path="/terms" element={<TermsOfService />} />
                       <Route path="/support" element={<Support />} />
                       <Route path="/review" element={<WeeklyReviewPage />} />
+                      {/* Where setup ends for an account that can take a
+                          trial: full screen, as setup is (A6 call 2). */}
+                      <Route
+                        path="/trial-offer"
+                        element={
+                          <RouteErrorBoundary>
+                            <TrialOffer />
+                          </RouteErrorBoundary>
+                        }
+                      />
                       <Route element={<Layout />}>
                         <Route
                           path="/"
@@ -994,6 +928,17 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <RunSession />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* An exercise opened from Train: its page, with
+                              Train's tab lit and the engine kept, so Back
+                              finds the plan on screen. */}
+                          <Route
+                            path="/program/exercise/:name"
+                            element={
+                              <RouteErrorBoundary>
+                                <ExerciseHistory />
                               </RouteErrorBoundary>
                             }
                           />
@@ -1240,6 +1185,16 @@ function SignedInRoutes({
                           }
                         />
                       )}
+                      {LaunchDotsLab && (
+                        <Route
+                          path="/dev/launch-dots"
+                          element={
+                            <RouteErrorBoundary>
+                              <LaunchDotsLab />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                      )}
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </EducationLaneProvider>
@@ -1268,7 +1223,7 @@ export function SignedInRootOverlays() {
   return (
     <>
       <Suspense fallback={null}>
-        <ShareComposerSheet />
+        <ShareComposerSheet key={uid} />
       </Suspense>
       <Suspense fallback={null}>
         <OneTimeMaintenance />

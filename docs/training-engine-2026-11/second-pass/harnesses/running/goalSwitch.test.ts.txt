@@ -1,0 +1,65 @@
+/**
+ * Switching a plan with no race date to another goal mid-way (Run plan's
+ * save, `buildPlan` with the plan kept): does the new goal start from where
+ * the runner is, or from its opening?
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { buildPlan } from "@/features/program/planBuilder";
+import { runMinutesAtPace } from "@/features/program/planShape";
+import { trainingBands } from "@/lib/runPaces";
+import type { ProgramState } from "@/features/program/programTypes";
+import type { UserProfile } from "@/lib/auth";
+import type { SavedRun } from "@/lib/savedRuns";
+import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { generateRollingPlan } from "@/features/program/runScheduler";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("switching goals mid-way", () => {
+  const RUNNERS = [
+    { key: "new", freq: "new", vdot: 26, weeklyMinutes: 0, runningWeeks: 0 },
+    { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+    { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+  ] as const;
+  for (const r of RUNNERS)
+    for (const [from, to] of [["build_5k", "build_10k"], ["faster_5k", "build_10k"], ["keep_fit", "build_10k"], ["build_10k", "keep_fit"], ["build_10k", "faster_5k"]] as const) {
+      const persona = {
+        name: `sw-${r.key}-${from}`, start: at(0, 0),
+        answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, runMode: "freeform", rollingGoal: from, weeklyRunDays: 4, experience: "beginner" } as never,
+        nutrition: "maintain", ...NO_LIFTING,
+        running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1 },
+      } as unknown as LiftPersona;
+      let snap: { date: string; state: ProgramState; profile: UserProfile; runs: readonly SavedRun[] } | null = null;
+      const switchOn = at(16, 0);
+      const season = simulateLiftSeason(persona, {
+        weeks: 17, seed: 7,
+        observeDay: ({ moment, date, state, profile, runs }) => {
+          if (moment === "morning" && date === switchOn) snap = { date, state, profile, runs: [...runs] };
+        },
+      });
+      if (!snap) continue;
+      const s = snap as { date: string; state: ProgramState; profile: UserProfile; runs: readonly SavedRun[] };
+      const easy = (trainingBands(r.vdot).easy[0] + trainingBands(r.vdot).easy[1]) / 2;
+      const recent = datedRuns(s.runs.slice(0, 20));
+      const before = season.runWeeks.slice(-5).map((w) => `${w.longKm}km/${Math.round(w.plannedMinutes)}m${w.quality.length ? "/" + w.quality.join(",") : ""}`).join("  ");
+      const plan = buildPlan({
+        primaryGoal: "running" as never, nutritionPhase: "maintain" as never, experience: "beginner" as never, bodyweightKg: 75, sex: "male" as never,
+        liftDays: 0, preferredSplit: "auto" as never, runMode: "freeform" as never, rollingGoal: to as never, weeklyRunDays: 4,
+        runningBaseline: (s.profile as { runningBaseline?: never }).runningBaseline ?? null,
+        runFitness: s.profile.runFitness ?? null, newRunnerUntil: profileNewRunnerUntil(s.profile as never),
+        equipment: "full_gym" as never, injuries: ["none"], currentDate: s.date, preserveHistory: true, existingState: s.state,
+        weekSchedule: s.profile.weekSchedule as never, recentRuns: recent, recentLayoff: "none",
+      } as never);
+      const rp = plan.programState.runPlan;
+      const ahead = generateRollingPlan({ goal: to, weekSchedule: s.profile.weekSchedule as never, weeklyRunDays: 4, currentDate: s.date, weekStart: s.date, planWeek: rp?.currentWeek ?? 0, recentLayoff: "none", easyPaceSPerKm: null, runningBaseline: (s.profile as { runningBaseline?: never }).runningBaseline ?? null, runTimeLimits: null, newRunnerUntil: profileNewRunnerUntil(s.profile as never), recentRuns: recent, recentRunsAsOf: s.date, weeks: 6 });
+      const longOf = (w: { templateId: string; type: string }[]) => w.filter((x) => x.type === "long").map((x) => `${x.templateId}(${Math.round(runMinutesAtPace(x.templateId, easy))}m)`).join(",");
+      console.log(`${r.key} ${from} -> ${to}: last 5 weeks of ${from}: ${before}`);
+      console.log(`   new plan week ${String(rp?.currentWeek)}: this week ${plan.programState.runDays?.map((x) => x.templateId).join(" ")}`);
+      console.log(`   ahead: ${ahead.map((w, i) => `wk${i}: long ${longOf(w)} | ${w.filter((x) => x.type !== "long").map((x) => x.templateId).join(" ")}`).join("\n          ")}`);
+    }
+}, 1_200_000);

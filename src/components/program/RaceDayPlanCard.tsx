@@ -30,24 +30,31 @@ export default function RaceDayPlanCard({
   distance,
   targetTimeS,
   runFitness,
+  recentWeeklyKm,
   currentWeek,
   totalWeeks,
 }: {
   distance: RaceDistance;
   targetTimeS?: number | null;
   runFitness?: RunFitnessInput | null;
+  recentWeeklyKm?: number | null;
   currentWeek: number | null;
   totalWeeks: number | null;
 }) {
   const unit = useDistanceUnit();
   if (!raceDayPlanVisible(currentWeek, totalWeeks, distance)) return null;
-  const vm = buildRaceDayPlan({ distance, targetTimeS, runFitness });
+  const vm = buildRaceDayPlan({
+    distance,
+    targetTimeS,
+    runFitness,
+    recentWeeklyKm,
+  });
   if (!vm) return null;
 
   return (
     <section
       aria-label="Race-day pacing plan"
-      className="rounded-xl bg-card border border-border dark:border-0 p-4 space-y-4 card-shadow"
+      className="rounded-2xl bg-card p-4 space-y-4 surface-flat"
     >
       <div className="space-y-1">
         <SectionLabel
@@ -90,7 +97,7 @@ export default function RaceDayPlanCard({
       </div>
 
       {/* The split table. */}
-      <div className="rounded-xl bg-muted/60 p-3 space-y-1.5">
+      <div className="rounded-xl bg-muted/60 p-3 space-y-2">
         <SectionLabel>Splits</SectionLabel>
         <div className="space-y-1">
           {vm.splits.map((row) => (

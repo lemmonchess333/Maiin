@@ -28,8 +28,10 @@
  *
  * Pure: no React, no Firestore, no clock reads.
  */
-import { RUN_TEMPLATES } from "./workoutTemplates";
+import { isLongRunTemplate, RUN_TEMPLATES } from "./workoutTemplates";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
+import { getScheduledRunStatus } from "./scheduledRunStatus";
+import type { UserProfile } from "./auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { DayIntensity } from "./dayIntensity";
 
@@ -37,6 +39,12 @@ import type { DayIntensity } from "./dayIntensity";
 export const FUELING_MIN_MINUTES = 75;
 /** Threshold where the guidance steps up to the long-race rates. */
 export const FUELING_LONG_MINUTES = 150;
+/** Planned long-run duration (minutes) where a caloric cut gets a same-day
+ *  glycogen refuel bonus so ≥2 h runs aren't attempted on ~2.5–3.5 g/kg carbs. */
+export const LONG_RUN_CUT_REFUEL_MIN_MINUTES = 120;
+const CUT_LONG_RUN_TARGET_CARBS_PER_KG = 5.0;
+const CUT_LONG_RUN_MAX_BONUS_CALS = 450;
+const CUT_LONG_RUN_MAX_BONUS_FRACTION = 0.25;
 
 /** One consensus line for a session of `durationMin` planned minutes.
  *  Null under the threshold — short sessions need no fueling talk. */
@@ -45,15 +53,22 @@ export function sessionFuelingLine(
 ): string | null {
   if (!durationMin || durationMin < FUELING_MIN_MINUTES) return null;
   if (durationMin < FUELING_LONG_MINUTES) {
-    return "Past ~75 minutes, standard sports-nutrition guidance is 30–60g of carbs per hour. Practise it on training runs — never for the first time on race day.";
+    return "Past ~75 minutes, standard sports-nutrition guidance is 30–60g of carbs per hour. Practise it on training runs, never for the first time on race day.";
   }
-  return "For efforts past ~2½ hours, standard guidance steps up to 60–90g of carbs per hour — but only at rates you’ve practised on training runs.";
+  return "For efforts past ~2½ hours, standard guidance steps up to 60–90g of carbs per hour, but only at rates you’ve practised on training runs.";
 }
 
 export interface EveOfLongRun {
   /** "Long 20K" — for the Food hero annotation / any surface copy. */
   templateName: string;
   estimatedDuration: number;
+}
+
+export interface LongRunCutRefuel {
+  refuelCalories: number;
+  bonusCals: number;
+  templateName: string;
+  durationMinutes: number;
 }
 
 /**
@@ -96,4 +111,79 @@ export function applyEveFuelFloor(
 ): DayIntensity {
   if (!eve) return tier;
   return tier === "REST" || tier === "EASY" ? "MODERATE" : tier;
+}
+
+/**
+ * Same-day glycogen refuel for ≥2-hour scheduled long runs during an active
+ * cut (N3). On a caloric deficit, protein (2.2 g/kg) + essential fat leave
+ * ~2.5–3.5 g/kg of carbs even on HARD days — well short of what a 2–3 hour
+ * long run requires. Rather than borrowing from rest days (which pushes
+ * rest-day budgets toward or below `minFeasibleKcal`), this adds a bounded
+ * same-day carb refuel toward 5 g/kg, capped at the deficit size, 25% of base
+ * calories (preserving the 7-day ±10% cut adherence score even on 3 logged
+ * days), and 450 kcal. Because a ≥2-hour run expends ~1,200–2,000 kcal, the
+ * day remains in a net deficit.
+ */
+export function resolveLongRunCutRefuel(
+  dateKey: string,
+  profile: UserProfile | null | undefined,
+  program: ProgramState | null | undefined,
+  deficitOffset: number,
+  baseCalories: number
+): LongRunCutRefuel | null {
+  if (
+    !profile ||
+    profile.customCalorieTarget ||
+    !(deficitOffset < 0) ||
+    !(baseCalories > 0) ||
+    !program?.runDays?.length
+  ) {
+    return null;
+  }
+  const runDay = program.runDays.find((rd) => rd.date === dateKey);
+  if (!runDay) return null;
+  const status = getScheduledRunStatus(runDay);
+  if (status === "skipped" || status === "race_no_show") return null;
+
+  const tmpl = RUN_TEMPLATES.find(
+    (t) => t.id === (runDay.userOverride ?? runDay.templateId)
+  );
+  if (!tmpl || !isLongRunTemplate(tmpl)) return null;
+
+  const pace = program.runPlan?.blockInputs?.runsPaceSPerKm;
+  const km = tmpl.config?.targetDistanceKm;
+  const durationMinutes =
+    tmpl.type === "long" && km && pace && pace > 0
+      ? (km * pace) / 60
+      : tmpl.estimatedDuration;
+  if (durationMinutes < LONG_RUN_CUT_REFUEL_MIN_MINUTES) return null;
+
+  const weightKg = profile.weightKg || 70;
+  const hardCarbsG = Math.max(
+    0,
+    Math.round(
+      (baseCalories -
+        Math.round(2.2 * weightKg) * 4 -
+        Math.round(0.6 * weightKg) * 9) /
+        4
+    )
+  );
+  const neededCals = Math.max(
+    0,
+    (Math.round(CUT_LONG_RUN_TARGET_CARBS_PER_KG * weightKg) - hardCarbsG) * 4
+  );
+  const bonusCals = Math.min(
+    neededCals,
+    Math.abs(Math.round(deficitOffset)),
+    Math.round(baseCalories * CUT_LONG_RUN_MAX_BONUS_FRACTION),
+    CUT_LONG_RUN_MAX_BONUS_CALS
+  );
+  if (bonusCals <= 0) return null;
+
+  return {
+    refuelCalories: baseCalories + bonusCals,
+    bonusCals,
+    templateName: tmpl.name,
+    durationMinutes: Math.round(durationMinutes),
+  };
 }

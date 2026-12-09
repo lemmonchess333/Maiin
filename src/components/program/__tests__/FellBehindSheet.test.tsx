@@ -202,7 +202,7 @@ describe("FellBehindSheet — detrained register", () => {
     ).toBeInTheDocument();
     // The body promises exactly what the detrained regen branch produces.
     expect(
-      screen.getByText(/ease you back in — easy running first/i)
+      screen.getByText(/eases you back in with easy running first/i)
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Rebuild my plan/i })
@@ -224,7 +224,7 @@ describe("FellBehindSheet — detrained register", () => {
   it("non-race detrained users get the ease-back line, not the static-target line", () => {
     setup({ recentLayoff: "detrained", raceModeActive: false });
     expect(
-      screen.getByText(/a couple of short, easy runs is the win/i)
+      screen.getByText(/a couple of short, easy runs this week/i)
     ).toBeInTheDocument();
     expect(
       screen.queryByText(/Your weekly target stays the same/i)
@@ -276,7 +276,7 @@ describe("FellBehindSheet — a race out of reach", () => {
       )
     ).toBeInTheDocument();
     expect(
-      screen.queryByText(/ease you back in — easy running first/i)
+      screen.queryByText(/eases you back in with easy running first/i)
     ).not.toBeInTheDocument();
   });
 
@@ -422,7 +422,7 @@ describe("FellBehindSheet — the race register", () => {
   it("gives the longest run, what it builds to and the race", () => {
     setupCheck();
     expect(
-      screen.getByText("Your longest run in four weeks: 4 km")
+      screen.getByText("Your longest run in 30 days: 4 km")
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -430,6 +430,18 @@ describe("FellBehindSheet — the race register", () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/ of .* runs \(/i)).not.toBeInTheDocument();
+  });
+
+  /* Owner, 28 November: no "Safe next long run cap … +10%" line (#3529).
+     It made a safety claim the owner keeps, from the 10% rule the running
+     handoff does not adopt, and Run24 (6) keeps the ramp off screen. */
+  it("names no long-run cap or ramp rule", () => {
+    setupCheck();
+    expect(
+      screen.getByText("Your longest run in 30 days: 4 km")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/cap/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/10%/)).not.toBeInTheDocument();
   });
 
   it("leads with moving the race, and keeps the realign one tap below", async () => {
@@ -446,7 +458,7 @@ describe("FellBehindSheet — the race register", () => {
   it("says the distances in miles for a reader in miles", () => {
     setupCheck("mi");
     expect(
-      screen.getByText(/Your longest run in four weeks: 2\.5 mi/)
+      screen.getByText(/Your longest run in 30 days: 2\.5 mi/)
     ).toBeInTheDocument();
   });
 });

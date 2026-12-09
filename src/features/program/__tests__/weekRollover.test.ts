@@ -344,6 +344,43 @@ describe("the rollover functions", () => {
     }
   });
 
+  /* Engine audit, 30 November 2026, C6: the weekly review counts last week
+     after the rollover, and read the new week's run days for it. */
+  it("keep the run week left behind as it ended, with its marks", () => {
+    const { state, profile } = runner();
+    const first = state.runDays?.[0];
+    expect(first?.id).toBeDefined();
+    const marked: ProgramState = {
+      ...state,
+      manualCompletions: {
+        [first!.id!]: { completedAt: 1 },
+        "an-older-week": { completedAt: 2 },
+      },
+    };
+    const monday = shift(START, 7);
+    const moved = onDay(monday, () =>
+      rollRunWeeks(marked, profile, monday, "none", null)
+    );
+    expect(moved.weeks).toBe(1);
+    expect(moved.state.runWeekHistory).toEqual([
+      {
+        weekKey: START,
+        runDays: state.runDays,
+        manualCompletions: { [first!.id!]: { completedAt: 1 } },
+      },
+    ]);
+    // Weeks on, the last two are kept: the review's week and the one
+    // before it.
+    const caughtUp = onDay(later, () =>
+      rollRunWeeks(marked, profile, weekOf(later), "none", null)
+    );
+    expect(caughtUp.weeks).toBe(3);
+    expect(caughtUp.state.runWeekHistory?.map((w) => w.weekKey)).toEqual([
+      shift(START, 7),
+      shift(START, 14),
+    ]);
+  });
+
   it("move a plan the same way every time, reading the clock only for updatedAt", () => {
     /* No ids are drawn and nothing else reads the clock, so the simulator
        needs no fake ids and only a pinned week key. */
@@ -647,6 +684,42 @@ describe("after race day, the race plan waits for the race's own ending", () => 
     ).toBe(true);
     expect(back.state.runPlan?.emptyRunWeekKey).toBeUndefined();
     expect(back.state.runPlan?.phase).toBe("recovery");
+  });
+
+  /* K3 (engine audit, 30 November 2026): a recovery week reached partway
+     through planned its runs on the days already gone, which then read as
+     missed. It plans none before today, as a race or rolling week does
+     (Run19), and stays a recovery week (RUN-H1). */
+  it("plans a recovery week reached partway through from today", () => {
+    const { state, profile } = inRaceWeek();
+    const tenK = { distance: "10k" as const, targetDate: raceDay };
+    const recovering: ProgramState = {
+      ...state,
+      runPlan: {
+        ...state.runPlan!,
+        raceGoal: tenK,
+        phase: "recovery",
+        recoveryEndDate: shift(raceDay, 14),
+      },
+    };
+    const runner = { ...profile, raceGoal: tenK };
+    const openedOn = (today: string) =>
+      onDay(today, () => rollRunWeeks(recovering, runner, today, "none", null))
+        .state;
+    const saturday = shift(mondayAfter, 5);
+    // The anchor: from the week's Monday the recovery week has runs before
+    // Saturday, so the cut below is not vacuous.
+    const fromMonday = openedOn(mondayAfter).runDays ?? [];
+    expect(fromMonday.some((d) => (d.date ?? "") < saturday)).toBe(true);
+    const fromSaturday = openedOn(saturday);
+    expect(
+      (fromSaturday.runDays ?? []).filter((d) => (d.date ?? "") < saturday)
+    ).toEqual([]);
+    expect(fromSaturday.runDays).toEqual(
+      fromMonday.filter((d) => (d.date ?? "") >= saturday)
+    );
+    expect(fromSaturday.runPlan?.phase).toBe("recovery");
+    expect(fromSaturday.runPlan?.recoveryEndDate).toBe(shift(raceDay, 14));
   });
 
   it("keeps a plan a newer build wrote, and its runs, as they are", () => {

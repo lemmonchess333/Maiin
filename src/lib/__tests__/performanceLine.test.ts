@@ -217,6 +217,27 @@ describe("getLine — sharpening state", () => {
     expect(getLine("sharpening", ZERO_SIGNALS)).toBe("A strong 7 days");
   });
 
+  /* Eng1 call 7: a high week with food far off its targets is no longer
+     flagged for a lighter week, so it lands here, and must not read as
+     a strong one. */
+  it("adherenceWeak: says the sessions and the food, never a strong week", () => {
+    expect(
+      getLine("sharpening", { ...ZERO_SIGNALS, adherenceWeak: true })
+    ).toBe("Your sessions or food were well off your plan");
+    expect(
+      getLine(
+        "sharpening",
+        { ...ZERO_SIGNALS, adherenceWeak: true, liftAheadOfBaseline: 0.3 },
+        {
+          trainedMore: true,
+          sessions: { done: 5, planned: 5, foodCounted: true },
+        }
+      )
+    ).toBe(
+      "You did 5 of 5 planned sessions in these 7 days. Food was well off your targets"
+    );
+  });
+
   it("liftAheadOfBaseline at exactly 0.15 falls through (strict >)", () => {
     expect(
       getLine(
@@ -526,6 +547,23 @@ describe("takeMoreLine — whether you can take more (App1 Q10)", () => {
       expect(line).toBe("No sign to ease off. Carry on with your plan");
       expect(line).not.toMatch(/room|more sessions|add more|harder/i);
     }
+  });
+
+  /* Owner's recording, 29 November 2026: "Recovering · Nothing logged in
+     these 7 days. Log when you're back", then "No sign to ease off. Carry
+     on with your plan". With nothing logged there is nothing to ease off
+     from, and the card says no more. */
+  it("says nothing under a window with nothing logged in it", () => {
+    const empty = { ...ZERO_SIGNALS, daysSinceLastTraining: 9 };
+    expect(getLine("recovering", empty)).toBe(
+      "Nothing logged in these 7 days. Log when you’re back"
+    );
+    expect(takeMoreLine("recovering", empty)).toBeNull();
+    // A light week with a session in it still says to carry on.
+    const light = { ...ZERO_SIGNALS, daysSinceLastTraining: 3 };
+    expect(takeMoreLine("recovering", light)).toBe(
+      "No sign to ease off. Carry on with your plan"
+    );
   });
 
   it("while the baseline forms, says when the usual week will", () => {

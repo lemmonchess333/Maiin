@@ -344,6 +344,88 @@ describe("unregisterDeviceToken (packet 19 — fenced release)", () => {
   });
 });
 
+describe("signing out of an account that never turned push on", () => {
+  /* Every sign-out releases this device's push token. With no binding
+     stored it used to mint a token to release: on the web Firebase's
+     getToken asks Notification.requestPermission() while permission is
+     "default", so signing out showed the browser's prompt and waited on
+     it; on the iPhone the plugin's getToken turns FCM auto-init on for
+     good and mints a token over the network, then a claim, a release and
+     a delete followed, and a failed claim refused the sign-out. */
+  afterEach(() => {
+    h.claimFn.mockImplementation(async () => ({ data: { claimed: true } }));
+  });
+
+  it("on the web, never asks for notification permission or a token", async () => {
+    const requestPermission = vi.fn(async () => "granted");
+    Object.defineProperty(globalThis, "Notification", {
+      value: { permission: "default", requestPermission },
+      configurable: true,
+      writable: true,
+    });
+    // Firebase's getToken asks for permission while it is "default".
+    h.getToken.mockImplementation(async () => {
+      if (Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      return "tok123";
+    });
+    const { unregisterDeviceToken } = await load();
+    await expect(unregisterDeviceToken("u1")).resolves.toBeUndefined();
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(h.getToken).not.toHaveBeenCalled();
+    expect(h.claimFn).not.toHaveBeenCalled();
+    expect(h.releaseFn).not.toHaveBeenCalled();
+    expect(h.deleteToken).not.toHaveBeenCalled();
+  });
+
+  it("on the iPhone without push allowed, mints no token and sends nothing", async () => {
+    platform.native = true;
+    h.nativeAvailable = true;
+    h.nativeGranted = false;
+    // A claim that would fail no longer refuses the sign-out: none is sent.
+    h.claimFn.mockRejectedValue(new Error("claim unavailable"));
+    const { unregisterDeviceToken } = await load();
+    await expect(unregisterDeviceToken("u1")).resolves.toBeUndefined();
+    expect(h.nativeToken).not.toHaveBeenCalled();
+    expect(h.claimFn).not.toHaveBeenCalled();
+    expect(h.releaseFn).not.toHaveBeenCalled();
+    expect(h.deleteNativeToken).not.toHaveBeenCalled();
+    expect(h.requestNative).not.toHaveBeenCalled();
+  });
+
+  it("still releases a stored binding, fail-closed, once permission has gone", async () => {
+    const { registerDeviceToken, unregisterDeviceToken } = await load();
+    await registerDeviceToken("u1"); // push was on: a binding is stored
+    (globalThis.Notification as { permission: string }).permission = "denied";
+    h.releaseFn.mockRejectedValueOnce(
+      Object.assign(new Error("boom"), { code: "functions/internal" })
+    );
+    await expect(unregisterDeviceToken("u1")).rejects.toThrow("boom");
+    expect(h.deleteToken).not.toHaveBeenCalled();
+    await unregisterDeviceToken("u1");
+    expect(h.releaseFn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownerUid: "u1", token: "tok123" })
+    );
+    expect(h.deleteToken).toHaveBeenCalledOnce();
+  });
+
+  it("on the iPhone, still releases a stored binding once permission has gone", async () => {
+    platform.native = true;
+    h.nativeAvailable = true;
+    const { registerDeviceToken, unregisterDeviceToken } = await load();
+    await registerDeviceToken("u1");
+    h.nativeGranted = false;
+    h.nativeToken.mockClear();
+    await unregisterDeviceToken("u1");
+    expect(h.releaseFn).toHaveBeenCalledWith(
+      expect.objectContaining({ platform: "ios", token: "native-fcm-token" })
+    );
+    expect(h.nativeToken).not.toHaveBeenCalled();
+    expect(h.deleteNativeToken).toHaveBeenCalledOnce();
+  });
+});
+
 describe("refreshDeviceTokenForCurrentUser (consent-gated re-register)", () => {
   /**
    * Untested until 2026-07-26, and untestable by construction: this is the

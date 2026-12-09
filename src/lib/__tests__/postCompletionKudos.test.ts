@@ -13,6 +13,7 @@ function ts(d: Date) {
 }
 const todayMorning = new Date(2026, 5, 4, 8, 0, 0);
 const yesterday = new Date(2026, 5, 3, 20, 0, 0);
+const threeDaysAgo = new Date(2026, 5, 1, 12, 0, 0);
 
 describe("pickKudosCandidate", () => {
   it("returns null on an empty feed (no fabricated social proof)", () => {
@@ -36,6 +37,7 @@ describe("pickKudosCandidate", () => {
       authorName: "Alex",
       authorPhotoURL: undefined,
       type: "run",
+      when: "today",
     });
   });
 
@@ -57,16 +59,29 @@ describe("pickKudosCandidate", () => {
     expect(pickKudosCandidate(items, ME, NOW)?.activityId).toBe("a1");
   });
 
-  it("skips activities not posted today", () => {
-    const items: KudosFeedItemLike[] = [
+  it("picks yesterday within 48 hours and skips activities older than 48 hours", () => {
+    const recent: KudosFeedItemLike[] = [
       {
-        activityId: "old",
+        activityId: "y1",
         authorId: "sam",
         authorName: "Sam",
         createdAt: ts(yesterday),
       },
     ];
-    expect(pickKudosCandidate(items, ME, NOW)).toBeNull();
+    expect(pickKudosCandidate(recent, ME, NOW)).toMatchObject({
+      activityId: "y1",
+      when: "yesterday",
+    });
+
+    const stale: KudosFeedItemLike[] = [
+      {
+        activityId: "old",
+        authorId: "sam",
+        authorName: "Sam",
+        createdAt: ts(threeDaysAgo),
+      },
+    ];
+    expect(pickKudosCandidate(stale, ME, NOW)).toBeNull();
   });
 
   it("takes the first (newest-first feed) eligible item", () => {

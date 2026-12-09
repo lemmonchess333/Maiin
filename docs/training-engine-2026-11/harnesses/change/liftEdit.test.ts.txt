@@ -1,0 +1,137 @@
+import { writeFileSync } from "node:fs";
+import { afterAll, describe, it } from "vitest";
+import { liftPlanInput, savedLiftPlan, type LiftPlanDraft } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { outgrownDay } from "@/features/program/outgrownDay";
+import type { LiftPersona } from "@/test/sim/liftSeason";
+import { NOVICE_MAN, LIGHT_TRAINER, INTERMEDIATE_MAN, SIX_DAYS_GENERAL, LAYOFF_EASES_BACK, DUMBBELL_BEGINNER } from "@/test/sim/liftPersonas";
+import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM, HYBRID_2_3_TRIM, TRAIL_50K, COUCH_TO_5K, BUILD_10K_NO_DATE } from "@/test/sim/runPersonas";
+import { check, loads, rebuild, runsLine, weekLine, openOn, day } from "./lib";
+import { capture, personFrom, pick, type Snap } from "./snapshots";
+
+const START = "2026-03-09";
+const out: string[] = [];
+const log = (s: string) => out.push(s);
+const stats: Record<string, number> = {};
+const count = (k: string) => (stats[k] = (stats[k] ?? 0) + 1);
+afterAll(() => {
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/liftEdit.out", [...out, "STATS " + JSON.stringify(stats)].join("\n"));
+});
+
+const PEOPLE: [LiftPersona, number][] = [
+  [NOVICE_MAN, 10], [LIGHT_TRAINER, 10], [INTERMEDIATE_MAN, 10], [SIX_DAYS_GENERAL, 10],
+  [LAYOFF_EASES_BACK, 14], [DUMBBELL_BEGINNER, 8],
+  [HYBRID_3_4_TRIM, 22], [HYBRID_2_3_TRIM, 17], [TRAIL_50K, 24],
+];
+
+function edit(s: Snap, tag: string, draftPatch: Partial<LiftPlanDraft>, opts: { rebuild?: boolean; lastSets?: boolean; supporting?: boolean } = {}) {
+  const p = personFrom(s, tag);
+  const saved = savedLiftPlan(p.profile);
+  const input = liftPlanInput({
+    profile: p.profile, programState: p.state, saved,
+    draft: { ...saved, ...draftPatch }, recentLayoff: "none", recentRuns: null,
+    ...(opts.rebuild ? { rebuildLiftDays: true } : {}),
+    ...(opts.lastSets ? { lastSets: lastSetsByExercise(s.workouts as never) } : {}),
+  });
+  const before = { runs: runsLine(p.state), runPlan: JSON.stringify(p.state.runPlan), loads: loads(p.state), done: p.state.workouts.filter((d) => d.completed).length, wk: p.state.weekNumber, phase: p.state.currentPhase, raceWeek: p.state.raceWeek, sets: p.state.workouts.reduce((n, d) => n + d.exercises.reduce((m, e) => m + e.sets, 0), 0), liftWeekKey: p.state.liftWeekKey };
+  const o = rebuild(p, { ...input, ...(opts.supporting ? { updateSupportingSets: true } : {}) } as never, tag);
+  count("edits");
+  if (!o) { p.issues.forEach(log); return null; }
+  check(p, tag).forEach((x) => { log(x); count("check-fail"); });
+  p.issues.forEach((x) => { log(`[${p.name}] ISSUE ${x}`); count("issue"); });
+  // D14: a lifting edit never disturbs the run plan.
+  if (runsLine(p.state) !== before.runs) { count("runs-moved"); log(`[${p.name}] RUNS CHANGED by lift edit:\n    before ${before.runs}\n    after  ${runsLine(p.state)}`); }
+  else if (JSON.stringify(p.state.runPlan) !== before.runPlan) { count("runplan-changed"); log(`[${p.name}] runPlan changed by lift edit: ${diffObj(JSON.parse(before.runPlan ?? "{}"), p.state.runPlan ?? {})}`); }
+  if (p.state.weekNumber !== before.wk) log(`[${p.name}] weekNumber ${before.wk} -> ${p.state.weekNumber}`);
+  if (p.state.currentPhase !== before.phase) log(`[${p.name}] phase ${before.phase} -> ${p.state.currentPhase}`);
+  if (p.state.raceWeek !== before.raceWeek) { count("raceweek-changed"); log(`[${p.name}] raceWeek ${before.raceWeek} -> ${p.state.raceWeek} (sets ${before.sets} -> ${totalSets(p.state)})`); }
+  if (p.state.liftWeekKey !== before.liftWeekKey) log(`[${p.name}] liftWeekKey ${before.liftWeekKey} -> ${p.state.liftWeekKey}`);
+  return { p, before };
+}
+const totalSets = (st: { workouts: { exercises: { sets: number }[] }[] }) => st.workouts.reduce((n, d) => n + d.exercises.reduce((m, e) => m + e.sets, 0), 0);
+function diffObj(a: Record<string, unknown>, b: Record<string, unknown>): string {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => `${k}: ${JSON.stringify(a[k])} -> ${JSON.stringify(b[k])}`).join("; ").slice(0, 600);
+}
+
+describe("lift plan edits from mid-season people", () => {
+  it("sweeps", () => {
+    for (const [persona, weeks] of PEOPLE) {
+      const snaps = pick(capture(persona, weeks, START), START);
+      count("personas");
+      for (const s of snaps) {
+        count("snapshots");
+        const cur = s.state.workouts.length;
+        // 1. a no-change save: nothing should move.
+        {
+          const r = edit(s, "save unchanged", {});
+          if (r) {
+            const same = JSON.stringify(r.p.state.workouts) === JSON.stringify(personFrom(s, "").state.workouts);
+            if (!same) { count("noop-changed"); log(`[${r.p.name}] a save with nothing changed altered the lift week: sets ${r.before.sets} -> ${totalSets(r.p.state)}; ${liftDiff(s.state, r.p.state)}`); }
+          }
+        }
+        // 2. every number of days.
+        for (const n of [2, 3, 4, 5, 6]) {
+          if (n === cur) continue;
+          for (const withLast of [false, true]) {
+            const r = edit(s, `days ${cur}->${n}${withLast ? " +last" : ""}`, { liftDays: n }, { lastSets: withLast });
+            if (!r) continue;
+            if (r.p.state.workouts.length !== n) log(`[${r.p.name}] asked ${n} days, got ${r.p.state.workouts.length}`);
+            const after = loads(r.p.state);
+            const lower = Object.keys(r.before.loads).filter((k) => after[k] !== undefined && after[k] < r.before.loads[k] - 1e-6 && r.before.loads[k] > 0);
+            if (lower.length) { count("loads-lower"); log(`[${r.p.name}] loads lower after the change: ${lower.map((k) => `${k} ${r.before.loads[k]}->${after[k]}`).join(", ")}`); }
+            const doneAfter = r.p.state.workouts.filter((d) => d.completed).length;
+            if (doneAfter !== Math.min(r.before.done, n) && doneAfter !== r.before.done) { count("done-changed"); log(`[${r.p.name}] done this week ${r.before.done} -> ${doneAfter} of ${n}`); }
+            if (doneAfter > r.before.done) log(`[${r.p.name}] DONE GREW ${r.before.done} -> ${doneAfter}`);
+            // next week
+            openOn(r.p, day(s.date, 7));
+            check(r.p, "week after").forEach(log);
+            r.p.issues.forEach((x) => log(`[${r.p.name}] ISSUE(next wk) ${x}`));
+          }
+        }
+        // 3. goal, kit, injuries, time, level.
+        for (const g of ["strength", "hypertrophy", "fat_loss", "general", "running"] as const) {
+          if (g === s.profile.primaryGoal) continue;
+          const r = edit(s, `goal ${s.profile.primaryGoal}->${g}`, { primaryGoal: g as never });
+          if (r && r.p.state.workouts.length !== cur) log(`[${r.p.name}] days changed ${cur}->${r.p.state.workouts.length}`);
+        }
+        for (const e of ["full_gym", "home_gym", "minimal", "none"] as const) {
+          if (e === (s.profile.equipment ?? "full_gym")) continue;
+          edit(s, `kit ${s.profile.equipment}->${e}`, { equipment: e as never, barbellAtHome: false, pullUpBar: false });
+        }
+        for (const inj of [["knee"], ["lower_back"], ["shoulder"], ["knee", "shoulder", "lower_back"]]) {
+          edit(s, `injuries ${inj.join("+")}`, { injuries: inj });
+        }
+        for (const m of [30, 45, 60, 75, 90]) {
+          const r = edit(s, `minutes ->${m}`, { sessionMinutes: m });
+          if (r) {
+            for (const [i, d] of r.p.state.workouts.entries()) {
+              try {
+                const og = (outgrownDay as unknown as (...a: unknown[]) => unknown)(d, r.p.state, r.p.profile);
+                if (og) { count("outgrown"); log(`[${r.p.name}] day ${i} ${d.dayName} outgrown after fit to ${m}: ${JSON.stringify(og).slice(0, 200)}`); }
+              } catch { /* signature differs: checked separately */ }
+            }
+          }
+          edit(s, `rebuild for ${m}`, { sessionMinutes: m }, { rebuild: true, lastSets: true });
+        }
+        for (const lvl of ["beginner", "intermediate", "advanced"] as const) {
+          if (lvl === s.profile.experience) continue;
+          edit(s, `level ${s.profile.experience}->${lvl}`, { experience: lvl });
+          edit(s, `level ${s.profile.experience}->${lvl} +supporting`, { experience: lvl }, { supporting: true });
+        }
+      }
+    }
+  }, 600_000);
+});
+
+function liftDiff(a: { workouts: { dayName: string; completed?: boolean; exercises: { exerciseId: string; sets: number; reps: number; weight: number }[] }[] }, b: typeof a): string {
+  const d: string[] = [];
+  if (a.workouts.length !== b.workouts.length) d.push(`days ${a.workouts.length}->${b.workouts.length}`);
+  a.workouts.forEach((day, i) => {
+    const o = b.workouts[i]; if (!o) return;
+    if (day.completed !== o.completed) d.push(`${day.dayName} completed ${day.completed}->${o.completed}`);
+    day.exercises.forEach((ex, j) => { const x = o.exercises[j]; if (!x || x.exerciseId !== ex.exerciseId || x.sets !== ex.sets || x.reps !== ex.reps || x.weight !== ex.weight) d.push(`${day.dayName}/${ex.exerciseId} ${ex.sets}x${ex.reps}@${ex.weight} -> ${x?.exerciseId} ${x?.sets}x${x?.reps}@${x?.weight}`); });
+    if (o.exercises.length !== day.exercises.length) d.push(`${day.dayName} exercises ${day.exercises.length}->${o.exercises.length}`);
+  });
+  return d.slice(0, 8).join(" | ") + (d.length > 8 ? ` (+${d.length - 8})` : "") + (d.length === 0 ? "(other fields)" : "");
+}

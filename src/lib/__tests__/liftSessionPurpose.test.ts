@@ -2,14 +2,14 @@
  * A lift day's "Why this session". Each sentence restates an engine rule,
  * so the tests below pin the words to the rule as well as to the
  * branches: a focus that changed its reps or sets, a lighter week that
- * moved in the cycle, or a hold that stopped holding would leave the copy
- * describing a plan the user does not have.
+ * moved in the cycle, or a sentence about a rule that went (the easing
+ * block's weight hold, Eng1 call 8) would leave the copy describing a plan
+ * the user does not have.
  */
 import { describe, expect, it } from "vitest";
 import {
   CYCLE,
   FOCUS_PURPOSE,
-  HOLD,
   LAST_FULL_WEEK,
   LIGHTER_WEEK,
   liftSessionPurpose,
@@ -19,7 +19,6 @@ import {
 import { goalProfileFor } from "@/features/program/programEngine";
 import { generateWeekPrescription } from "@/features/program/weekPrescription";
 import { volumeLandmark } from "@/features/program/volumeModel";
-import { EASING_HOLD_WEEKS } from "@/features/program/trainingBlock";
 import { buildPlan } from "@/features/program/planBuilder";
 import { applySessionProgression } from "@/features/program/sessionCompletion";
 import type {
@@ -236,26 +235,21 @@ describe("liftSessionPurpose", () => {
     ).toBe(`${FOCUS_PURPOSE.hypertrophy} ${CYCLE}`);
   });
 
-  it("says the weights hold in an easing block's first weeks, and only then", () => {
+  it("says no hold in an easing block's first weeks (Eng1 call 8)", () => {
+    /* The block's two-week weight hold went with Eng1 call 8; coming back
+       is Welcome back's Ease back in. Its first week reads as any week. */
     const programme = {
       weekNumber: 1,
       primaryGoal: "general" as const,
       trainingBlock: block({ pace: "easing", focus: "general" }),
     };
     expect(purpose(programme, "2026-10-05")).toBe(
-      `${FOCUS_PURPOSE.general} ${CYCLE} ${HOLD}`
+      `${FOCUS_PURPOSE.general} ${CYCLE}`
     );
-    expect(purpose(programme, "2026-10-18")).toContain(HOLD);
-    expect(purpose(programme, "2026-10-19")).not.toContain(HOLD);
-    expect(purpose(programme, "2026-10-04")).not.toContain(HOLD);
-    for (const pace of ["full", "lighter"] as BlockPace[]) {
-      expect(
-        purpose({ ...programme, trainingBlock: block({ pace }) })
-      ).not.toContain(HOLD);
-    }
+    expect(purpose(programme, "2026-10-18")).not.toMatch(/hold/i);
     expect(
       purpose({ ...programme, currentPhase: "deload" }, "2026-10-05")
-    ).toBe(`${LIGHTER_WEEK} ${HOLD}`);
+    ).toBe(LIGHTER_WEEK);
   });
 });
 
@@ -312,18 +306,13 @@ describe("the words match the engine", () => {
     ).toEqual([false, false, false, true, false]);
     expect(CYCLE).toContain("three weeks");
   });
-
-  it("counts the weeks an easing block holds", () => {
-    expect(EASING_HOLD_WEEKS).toBe(2);
-    expect(HOLD).toContain("first two weeks");
-  });
 });
 
-describe("the hold sentence follows what finishing a session does", () => {
-  /* The sentence says the weights hold. What holds them is
-     `applySessionProgression`, at the finish. So drive a real finish with
-     every set beaten and read the weight it writes, on the dates either
-     side of the hold's end. */
+describe("an easing block's first weeks: the finish moves the weight (Eng1 call 8)", () => {
+  /* Until 28 November 2026 the finish held every weight in an easing
+     block's first two weeks, and the purpose said so. Drive a real finish
+     with every set beaten: the weight moves whatever the pace or week, and
+     the purpose never says it holds. */
   function finish(date: string, pace: BlockPace, owned = true) {
     const state = buildPlan({
       primaryGoal: "strength",
@@ -358,27 +347,20 @@ describe("the hold sentence follows what finishing a session does", () => {
     )!;
     return {
       moved: after.weight !== ex.weight,
-      says: purpose({ ...state }, date)!.includes(HOLD),
+      says: /hold/i.test(purpose({ ...state }, date) ?? ""),
     };
   }
 
-  /* Each case names what the finish does as well as what the sentence
-     says, so a finish that moved nothing anywhere cannot pass by agreeing
-     with a sentence that never shows. */
   it.each([
-    ["2026-10-05", "easing", true, false],
-    ["2026-10-18", "easing", true, false],
-    ["2026-10-19", "easing", true, true],
-    ["2026-10-05", "full", true, true],
-    /* Session completion does not ask whether the block owns the plan,
-       so neither does the sentence. */
-    ["2026-10-05", "easing", false, false],
-  ] as const)(
-    "on %s in a %s block (owned: %s)",
-    (date, pace, owned, weightMoves) => {
-      const { moved, says } = finish(date, pace, owned);
-      expect(moved).toBe(weightMoves);
-      expect(says).toBe(!moved);
-    }
-  );
+    ["2026-10-05", "easing", true],
+    ["2026-10-18", "easing", true],
+    ["2026-10-19", "easing", true],
+    ["2026-10-05", "lighter", true],
+    ["2026-10-05", "full", true],
+    ["2026-10-05", "easing", false],
+  ] as const)("on %s in a %s block (owned: %s)", (date, pace, owned) => {
+    const { moved, says } = finish(date, pace, owned);
+    expect(moved).toBe(true);
+    expect(says).toBe(false);
+  });
 });

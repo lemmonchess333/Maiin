@@ -49,7 +49,7 @@ describe("post-photos/{uid}/{activityId}/{photoId}.jpg, named the same everywher
       storageRules.indexOf("match /post-photos/{uid}/{activityId}/{name}"),
       storageRules.indexOf("// Profile photos")
     );
-    expect(block).toContain("allow get: if request.auth != null;");
+    expect(block).toContain("allow get: if canReadActivityMedia(uid, activityId);");
     expect(block).not.toMatch(/allow (read|list)/);
     expect(block).toContain("isOwnerAndWritable(uid)");
     expect(block).toContain(`name.matches('${ID_RULE}[.]jpg$')`);

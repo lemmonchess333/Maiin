@@ -22,6 +22,8 @@ import type { RunSummaryItem } from "@/hooks/useRunningStats";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import { SETUP_OPTIONS, SPORT_CHANGE } from "@/test/journeyScreens";
+import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
+import { formatDayMonthYear } from "@/utils/formatters";
 
 /**
  * Run-Split contract, rebuilt for RUN-EV-02 (owner decision, P0): the
@@ -213,6 +215,17 @@ function openPickerFor(race: ReturnType<typeof firstUpcomingRace>) {
   fireEvent.change(screen.getByLabelText("Country"), {
     target: { value: "all" },
   });
+}
+
+/** Pick `race` on its own date. A race run on several nights has a row
+ *  for each, named alike but for the date (Supernova Kelpies 5K, 12 and
+ *  13 March 2027), so its name alone finds more than one once the
+ *  calendar makes it the first race ahead. */
+function pickRace(race: ReturnType<typeof firstUpcomingRace>) {
+  const night = `${race.name} ${formatDayMonthYear(parseLocalDate(race.event!.dateKey))} `;
+  fireEvent.click(
+    screen.getByRole("option", { name: (name) => name.startsWith(night) })
+  );
 }
 
 describe("RunPlanSettings", () => {
@@ -512,7 +525,9 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "No race" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    expect(noRace.className).toContain("outline-running");
+    // A ring: the outline it had was taken off a tapped card by the
+    // global :focus rule, so the chosen card drew no edge.
+    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
     // The fact is the card's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     for (const card of within(group).getAllByRole("radio"))
@@ -543,7 +558,7 @@ describe("RunPlanSettings", () => {
     expect(distance).toHaveAccessibleDescription(/^42\.2 km · \d+\+ weeks$/);
   });
 
-  it("draws the plan's two knobs in the running colour", () => {
+  it("draws the plan's two knobs in the one neutral selected state (DS10)", () => {
     renderPage(baseProfile);
     pickRacePrep();
     for (const name of ["Long-run volume", "Plan intensity"]) {
@@ -552,7 +567,11 @@ describe("RunPlanSettings", () => {
         group.querySelectorAll('[aria-checked="true"]')
       );
       expect(selected).toHaveLength(1);
-      expect(selected[0].className, name).toContain("bg-running-fill");
+      expect(
+        selected[0].className.includes("bg-segment-selected") ||
+          selected[0].querySelector(".bg-segment-selected") !== null,
+        name
+      ).toBe(true);
     }
   });
 
@@ -646,7 +665,7 @@ describe("RunPlanSettings", () => {
       "Lighten leg sessions while your runs build",
     ]) {
       const heading = screen.getByRole("heading", { name });
-      expect(heading.className, name).toContain("text-base font-bold");
+      expect(heading.className, name).toContain("text-base font-semibold");
       expect(heading.closest(".bg-card"), name).toBeNull();
     }
   });
@@ -961,15 +980,14 @@ describe("RunPlanSettings", () => {
     expect(payload.profileUpdates.runDifficulty).toBe("gentler");
   });
 
-  it("Lift4 (10): asks a lifter about the legs while the runs build, and saves the answer with the plan", async () => {
+  it("Eng1 call 4: a race set up here starts with the legs lightened, and the switch turns it off", async () => {
     renderPage(baseProfile);
     pickRacePrep();
     const legTrim = screen.getByRole("switch", {
       name: "Lighten leg sessions while your runs build",
     });
-    // Never asked reads as no.
-    expect(legTrim).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(legTrim);
+    // On for everyone with a race, as setup's is.
+    expect(legTrim).toHaveAttribute("aria-checked", "true");
     fireEvent.change(screen.getByLabelText(/Target date/i), {
       target: { value: RACE_TARGET_DATE },
     });
@@ -978,6 +996,24 @@ describe("RunPlanSettings", () => {
     );
     await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
     expect(sentPayload().profileUpdates.raceLegTrim).toBe(true);
+  });
+
+  it("Eng1 call 4: turning it off at race setup is saved", async () => {
+    renderPage(baseProfile);
+    pickRacePrep();
+    const legTrim = screen.getByRole("switch", {
+      name: "Lighten leg sessions while your runs build",
+    });
+    fireEvent.click(legTrim);
+    expect(legTrim).toHaveAttribute("aria-checked", "false");
+    fireEvent.change(screen.getByLabelText(/Target date/i), {
+      target: { value: RACE_TARGET_DATE },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Save .*plan/i })
+    );
+    await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    expect(sentPayload().profileUpdates.raceLegTrim).toBe(false);
   });
 
   it("Lift4 (10): the answer alone is a change to save", async () => {
@@ -998,6 +1034,21 @@ describe("RunPlanSettings", () => {
     );
     await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
     expect(sentPayload().profileUpdates.raceLegTrim).toBe(false);
+  });
+
+  it("Eng1 call 4: a race set up before the question existed keeps its no", () => {
+    // Never asked: the trim was never agreed for this race (Lift4 STATUS
+    // 2026-10-06), so its plan does not change under it.
+    renderPage({
+      ...baseProfile,
+      runMode: "race_prep",
+      raceGoal: { distance: "10k", targetDate: RACE_TARGET_DATE },
+    } as UserProfile);
+    expect(
+      screen.getByRole("switch", {
+        name: "Lighten leg sessions while your runs build",
+      })
+    ).toHaveAttribute("aria-checked", "false");
   });
 
   it("Lift4 (10): not asked of someone who doesn't lift", () => {
@@ -1276,6 +1327,65 @@ describe("RunPlanSettings", () => {
       expect(configureSpy).not.toHaveBeenCalled();
     });
 
+    /* A plan with no race date lives on the programme alone (the profile
+       says free running), so until the programme arrives the editor cannot
+       tell it from No race. It used to choose its card once, on that first
+       paint, and opened every such plan on No race, also from Train's Edit
+       run plan; the choice then read as an unsaved change and was kept as
+       a draft, so the next visit opened on No race too. */
+    const ROLLING = {
+      ...LOADED,
+      runPlan: {
+        mode: "rolling",
+        rollingGoal: "build_10k",
+        currentWeek: 2,
+        rollingWeekKey: localWeekKey(),
+      },
+    } as unknown as ProgramState;
+
+    it("a plan with no race date opens on it once the programme arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-slow" },
+        "/settings/run-plan",
+        { readiness: "pending" }
+      );
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(
+        screen.getByRole("radio", { name: "Plan, no race" })
+      ).toHaveAttribute("aria-checked", "true");
+      expect(
+        screen.getByRole("button", { name: /Build to 10K/ })
+      ).toHaveAttribute("aria-pressed", "true");
+      // Nothing was changed, so nothing waits to be saved or restored.
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("a card chosen while the programme loads is kept when it arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-chosen" },
+        "/settings/run-plan",
+        { readiness: "pending" }
+      );
+      pickRacePrep();
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(
+        screen.getByRole("radio", { name: /Training for a race/i })
+      ).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("a weekly goal asked for by link stays on No race when a plan arrives", () => {
+      const page = renderPage(
+        { ...baseProfile, uid: "rolling-weekly-link" },
+        "/settings/run-plan?goal=weekly",
+        { readiness: "pending" }
+      );
+      page.load({ readiness: "ready", programState: ROLLING });
+      expect(screen.getByRole("radio", { name: "No race" })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      );
+    });
+
     it("an invalid field still points the way while it loads", () => {
       /* The tap that reveals the field sends nothing, so it needs no
          programme. Its label and focus move are the behaviour the long
@@ -1495,9 +1605,7 @@ describe("RunPlanSettings", () => {
     pickRacePrep();
 
     openPickerFor(race);
-    fireEvent.click(
-      screen.getByRole("option", { name: new RegExp(race.name) })
-    );
+    pickRace(race);
 
     expect(
       (screen.getByLabelText(/Target date/i) as HTMLInputElement).value
@@ -1520,9 +1628,7 @@ describe("RunPlanSettings", () => {
     renderPage(baseProfile);
     pickRacePrep();
     openPickerFor(race);
-    fireEvent.click(
-      screen.getByRole("option", { name: new RegExp(race.name) })
-    );
+    pickRace(race);
 
     const date = screen.getByLabelText(/Target date/i) as HTMLInputElement;
     fireEvent.change(date, { target: { value: "2028-01-01" } });
@@ -1745,6 +1851,21 @@ describe("RunPlanSettings — adding and stopping running", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the exercise warning under the running question, as setup does", () => {
+    renderPage(lifter);
+    const warning = screen.getByText(EXERCISE_WARNING);
+    expect(
+      screen
+        .getByRole("button", { name: /^Regular runner/ })
+        .compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("shows no exercise warning to someone whose plan already runs", () => {
+    renderPage(baseProfile);
+    expect(screen.queryByText(EXERCISE_WARNING)).not.toBeInTheDocument();
+  });
+
   it("New to running opens on the 30-minute goal and adds it, with the level", async () => {
     renderPage(lifter);
     fireEvent.click(
@@ -1879,5 +2000,138 @@ describe("RunPlanSettings — adding and stopping running", () => {
     expect(
       screen.getByRole("spinbutton", { name: "Runs per week" })
     ).toHaveValue(3);
+  });
+});
+
+/* The owner's recording of Run plan (23 November 2026): a 50K plan kept a
+   half marathon's name, the line under the goals said the opposite of the
+   goal chosen, and the save named a race plan with no race chosen. */
+describe("RunPlanSettings — what the page says follows the goal chosen", () => {
+  const race = () => firstUpcomingRace();
+  const racePlan = () =>
+    ({
+      ...baseProfile,
+      runMode: "race_prep",
+      raceGoal: {
+        distance: race().event!.distance,
+        targetDate: race().event!.dateKey,
+        eventName: race().name,
+        eventSpaceId: race().id,
+        entry: "race",
+      },
+    }) as unknown as UserProfile;
+  const ultra = (name: string) =>
+    within(
+      screen.getByRole("radiogroup", { name: "Ultra distance" })
+    ).getByRole("radio", { name });
+  const roadName = {
+    "5k": "5K",
+    "10k": "10K",
+    half: "Half",
+    marathon: "Marathon",
+  } as const;
+
+  beforeEach(() => {
+    configureSpy.mockClear();
+    localStorage.clear();
+  });
+
+  it("takes the race off a plan whose distance is no longer the race's, and says so", async () => {
+    renderPage(racePlan());
+    expect(screen.getByLabelText(/Race name/i)).toHaveValue(race().name);
+    fireEvent.click(ultra("50K"));
+    expect(screen.getByLabelText(/Race name/i)).toHaveValue("");
+    const notice = screen.getByText(/no longer this plan’s race/);
+    expect(notice).toHaveAttribute("role", "status");
+    expect(notice).toHaveTextContent(
+      new RegExp(
+        `^${race().name} is a .+, so it’s no longer this plan’s race\\. Check the date below\\.$`
+      )
+    );
+    // The date stays, as the plan's target date.
+    expect(screen.getByLabelText(/Target date/i)).toHaveValue(
+      race().event!.dateKey
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Save .*plan/i })
+    );
+    await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    const goal = sentPayload().profileUpdates.raceGoal!;
+    expect(goal.distance).toBe("50k");
+    expect(goal.targetDate).toBe(race().event!.dateKey);
+    expect("eventName" in goal).toBe(false);
+    expect("eventSpaceId" in goal).toBe(false);
+  });
+
+  it("puts the race back on a return to its distance", async () => {
+    renderPage(racePlan());
+    fireEvent.click(ultra("50K"));
+    fireEvent.click(
+      within(
+        screen.getByRole("radiogroup", { name: "Race distance" })
+      ).getByRole("radio", {
+        name: roadName[race().event!.distance as keyof typeof roadName],
+      })
+    );
+    expect(screen.getByLabelText(/Race name/i)).toHaveValue(race().name);
+    expect(
+      screen.queryByText(/no longer this plan’s race/)
+    ).not.toBeInTheDocument();
+  });
+
+  it("names a new race over the notice", () => {
+    renderPage(racePlan());
+    fireEvent.click(ultra("50K"));
+    fireEvent.change(screen.getByLabelText(/Race name/i), {
+      target: { value: "Ox Ultra" },
+    });
+    expect(
+      screen.queryByText(/no longer this plan’s race/)
+    ).not.toBeInTheDocument();
+  });
+
+  it("says saving ends the race plan once No race is chosen, not to choose it", () => {
+    renderPage(racePlan());
+    const refusal =
+      "You’re training for a race. To stop running, choose No race first.";
+    expect(screen.getByText(refusal)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /^No race/ }));
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Save to end your race plan. Then you can stop running.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /^Plan, no race/ }));
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    // Stop running stays held until the race plan is saved away.
+    expect(
+      screen.queryByRole("button", { name: "Stop running" })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /Training for a race/ }));
+    expect(screen.getByText(refusal)).toBeInTheDocument();
+  });
+
+  it("names the save from the goal chosen, on a new button each time", () => {
+    renderPage(racePlan());
+    fireEvent.click(screen.getByRole("radio", { name: /^No race/ }));
+    const noRace = screen.getByRole("button", { name: "Save run plan" });
+    expect(screen.queryByText("Save race plan")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /^Plan, no race/ }));
+    const rolling = screen.getByRole("button", { name: "Save run plan" });
+    expect(screen.queryByText("Save race plan")).not.toBeInTheDocument();
+    // A new element: WebKit left the old label painted in the frosted bar.
+    expect(rolling).not.toBe(noRace);
+    fireEvent.click(screen.getByRole("radio", { name: /Training for a race/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Increase run days" }));
+    expect(
+      screen.getByRole("button", { name: /^Save .*plan$/ })
+    ).not.toHaveTextContent("Save run plan");
+  });
+
+  it("takes no more characters in the climb than the largest climb it keeps", () => {
+    renderPage(racePlan());
+    expect(screen.getByLabelText("Total climb (optional)")).toHaveAttribute(
+      "maxlength",
+      String("20,000".length)
+    );
   });
 });

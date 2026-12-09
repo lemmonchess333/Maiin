@@ -26,22 +26,26 @@
  * 50 and would 404 on an older session or on a cold deep-link before the
  * snapshot resolves.
  */
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Bookmark,
   Share2,
   Users,
   Check,
   Dumbbell,
+  RotateCcw,
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { THEME } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import {
   countFigure,
@@ -55,8 +59,10 @@ import {
   setBadge,
   setName,
 } from "@/features/program/setLabels";
+import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import Collapse from "@/components/ui/Collapse";
 import { IconButton } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -66,29 +72,41 @@ import CircuitRecord from "@/components/circuit/CircuitRecord";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import SupersetTag from "@/components/workout/SupersetTag";
+import SessionMuscleMapCard from "@/components/workout/SessionMuscleMapCard";
+import { buildSessionMuscleMap } from "@/lib/sessionMuscleMap";
+import type { WorkoutExerciseComparison } from "@/lib/workoutBests";
 
 import SessionLoadState from "@/components/session/SessionLoadState";
 import { useSessionDoc } from "@/hooks/useSessionDoc";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
-import CircleShareSheet from "@/components/social/CircleShareSheet";
-import WorkoutFeedShareSheet from "@/components/workout/WorkoutFeedShareSheet";
 import DeleteSessionAction from "@/components/session/DeleteSessionAction";
-import SaveRoutineSheet from "@/components/social/SaveRoutineSheet";
 import { workoutExercisesToRoutine } from "@/lib/savedRoutines";
 
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import type { LiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, loadIn, type LiftUnit } from "@/lib/liftLoad";
 import { formatKitLoad } from "@/features/program/loadSteps";
+import { isBodyweightExerciseId } from "@/lib/exercises";
+import { useCustomExercises } from "@/lib/customExercises";
 import {
   workoutTonnageKg,
   workoutTitle,
   type Workout,
 } from "@/hooks/useWorkouts";
 
-/* Correcting a workout, with its rules for what a correction may change,
-   loads when it is opened: most visits to this page only read it. */
+/* Secondary sheets load only when opened: most visits to this page only read it. */
 const CorrectWorkoutSheet = lazyRetry(
   () => import("@/components/workout/CorrectWorkoutSheet")
+);
+const ShareCardSheet = lazyRetry(
+  () => import("@/components/share/ShareCardSheet")
+);
+const CircleShareSheet = lazyRetry(
+  () => import("@/components/social/CircleShareSheet")
+);
+const WorkoutFeedShareSheet = lazyRetry(
+  () => import("@/components/workout/WorkoutFeedShareSheet")
+);
+const SaveRoutineSheet = lazyRetry(
+  () => import("@/components/social/SaveRoutineSheet")
 );
 
 /** Working sets only. Warm-ups are logged on the same list but are not the
@@ -102,8 +120,12 @@ function workingSets(ex: Workout["exercises"][number]) {
     .map((s) => ({ ...s, type: s.type ?? "working" }));
 }
 
-/** What a set did, as the workout screen writes it: "60 kg × 8", a hold's
- *  seconds, or a bodyweight set's reps. */
+function warmupSets(ex: Workout["exercises"][number]) {
+  return (ex.sets ?? []).filter((s) => s.type === "warmup");
+}
+
+/** What a set did, as the workout screen writes it: "60 kg × 8", "+10 kg × 8"
+ *  for weighted bodyweight, a hold's seconds, or a bodyweight set's reps. */
 function setResult(
   set: { reps: number; weightKg: number },
   timed: boolean,
@@ -116,11 +138,46 @@ function setResult(
   if (!(set.weightKg > 0)) {
     return { shown: `${reps} ${repWord}`, spoken: `${reps} ${repWord}` };
   }
+  const added = isBodyweightExerciseId(exerciseId) ? "+" : "";
   const load = formatKitLoad(set.weightKg, unit, exerciseId);
   return {
-    shown: `${load} × ${reps}`,
-    spoken: `${load}, ${reps} ${repWord}`,
+    shown: `${added}${load} × ${reps}`,
+    spoken: `${added ? "plus " : ""}${load}, ${reps} ${repWord}`,
   };
+}
+
+function formatComparisonDelta(
+  cmp: WorkoutExerciseComparison,
+  unit: LiftUnit
+): string {
+  if (cmp.timed) {
+    if (cmp.repsDelta > 0) return `+${cmp.repsDelta} s vs last`;
+    if (cmp.repsDelta < 0) return `−${Math.abs(cmp.repsDelta)} s vs last`;
+    return "Matched last session";
+  }
+  if (cmp.currentTopWeightKg > 0 && cmp.previousTopWeightKg > 0) {
+    if (cmp.weightDeltaKg !== 0) {
+      const displayDelta = Math.round(loadIn(Math.abs(cmp.weightDeltaKg), unit) * 10) / 10;
+      const sign = cmp.weightDeltaKg > 0 ? "+" : "−";
+      return `${sign}${displayDelta} ${liftUnitLabel(unit)} top set vs last`;
+    }
+    if (cmp.repsDelta > 0) {
+      return `+${cmp.repsDelta} ${cmp.repsDelta === 1 ? "rep" : "reps"} vs last`;
+    }
+    if (cmp.repsDelta < 0) {
+      const abs = Math.abs(cmp.repsDelta);
+      return `−${abs} ${abs === 1 ? "rep" : "reps"} vs last`;
+    }
+    return "Matched last session";
+  }
+  if (cmp.repsDelta > 0) {
+    return `+${cmp.repsDelta} ${cmp.repsDelta === 1 ? "rep" : "reps"} vs last`;
+  }
+  if (cmp.repsDelta < 0) {
+    const abs = Math.abs(cmp.repsDelta);
+    return `−${abs} ${abs === 1 ? "rep" : "reps"} vs last`;
+  }
+  return "Matched last session";
 }
 
 /** One exercise of the saved session: its drawing and name, then each set
@@ -129,16 +186,36 @@ function setResult(
 function ExerciseRecord({
   exercise,
   bests,
+  comparison,
+  muscleGroup,
+  highlighted = false,
+  onToggleHighlight,
 }: {
   exercise: Workout["exercises"][number];
   /** Its sets that were new bests, by their place in the list below. */
   bests?: ReadonlySet<number>;
+  /** Top-set comparison against the previous session that included this lift. */
+  comparison?: WorkoutExerciseComparison;
+  /** Resolved muscle group for cross-highlighting on the dual body figure. */
+  muscleGroup?: string;
+  highlighted?: boolean;
+  onToggleHighlight?: () => void;
 }) {
   const sets = workingSets(exercise);
+  const warmups = warmupSets(exercise);
+  const [showWarmups, setShowWarmups] = useState(false);
   const timed = exercise.repUnit === "seconds";
   const liftUnit = useLiftUnit();
+  const hasBest = Boolean(bests && bests.size > 0);
   return (
-    <Card padded={false} className="@container overflow-hidden">
+    <Card
+      padded={false}
+      tone="flat"
+      className={cn(
+        "@container overflow-hidden transition-shadow",
+        highlighted && "ring-2 ring-lifting"
+      )}
+    >
       {/* At larger text sizes the drawing gives way to the exercise name.
           A long one-word name
           breaks rather than running out of the card. Wide-first. The row
@@ -169,6 +246,122 @@ function ExerciseRecord({
           className="size-4 shrink-0 text-muted-foreground"
         />
       </Link>
+      {(comparison || (muscleGroup && onToggleHighlight)) && (
+        <div className="border-t border-border/40 px-3 py-2 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {comparison ? (
+              <p
+                data-testid="exercise-comparison-line"
+                className={cn(
+                  "text-xs font-medium font-mono tabular-nums",
+                  hasBest ? "text-achievement-strong" : "text-muted-foreground"
+                )}
+              >
+                {formatComparisonDelta(comparison, liftUnit)}
+              </p>
+            ) : (
+              <span />
+            )}
+            {muscleGroup && onToggleHighlight && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={highlighted}
+                aria-label={`Highlight ${muscleGroup} on muscle map`}
+                onClick={() => {
+                  haptic("select");
+                  onToggleHighlight();
+                }}
+                className={cn(
+                  "-my-2 min-h-[44px] gap-1.5 rounded-lg px-2 text-xs font-semibold",
+                  highlighted
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    highlighted ? "bg-lifting" : "bg-lifting/60"
+                  )}
+                />
+                {muscleGroup}
+              </Button>
+            )}
+          </div>
+          {comparison && (
+            <div
+              aria-hidden="true"
+              className="relative h-1.5 w-full rounded-full track-cut overflow-hidden"
+            >
+              <div
+                className={cn(
+                  "absolute inset-y-0 left-0 rounded-full",
+                  hasBest ? "bg-achievement" : "bg-lifting"
+                )}
+                style={{ width: `${comparison.currentPct}%` }}
+              />
+              <div
+                className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground/60"
+                style={{ left: `${comparison.previousPct}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {warmups.length > 0 && (
+        <div className="border-t border-border/40 px-3 py-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            aria-expanded={showWarmups}
+            onClick={() => setShowWarmups((open) => !open)}
+            className="-ml-2 min-h-11 px-2 text-xs text-muted-foreground"
+            rightIcon={
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-3.5 transition-transform ${showWarmups ? "rotate-180" : ""}`}
+              />
+            }
+          >
+            {showWarmups
+              ? "Hide warm-ups"
+              : `Show ${warmups.length} ${warmups.length === 1 ? "warm-up" : "warm-ups"}`}
+          </Button>
+          <Collapse open={showWarmups}>
+            <ol className="mt-1 space-y-1 pb-1.5">
+              {warmups.map((set, i) => {
+                const result = setResult(
+                  set,
+                  timed,
+                  liftUnit,
+                  exercise.exerciseId
+                );
+                return (
+                  <li
+                    key={i}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-muted-foreground"
+                  >
+                    <SetTypeChip type="warmup" label="W" />
+                    <span
+                      aria-hidden="true"
+                      className="text-sm font-medium font-mono tabular-nums"
+                    >
+                      {result.shown}
+                    </span>
+                    <span className="sr-only">
+                      {`Warm-up ${i + 1}: ${result.spoken}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </Collapse>
+        </div>
+      )}
       {sets.length > 0 && (
         <ol className="border-t border-border/40">
           {sets.map((set, i) => {
@@ -178,6 +371,14 @@ function ExerciseRecord({
               type === "dropset" || type === "failure"
                 ? `, ${SET_TYPE_COPY[type].name.toLowerCase()}`
                 : "";
+            const rpe =
+              typeof set.rpe === "number" &&
+              Number.isFinite(set.rpe) &&
+              set.rpe > 0
+                ? Number.isInteger(set.rpe)
+                  ? String(set.rpe)
+                  : set.rpe.toFixed(1)
+                : null;
             return (
               /* The result drops under the set's badge when the two no
                  longer fit (larger text), and wraps at its spaces, rather
@@ -193,15 +394,23 @@ function ExerciseRecord({
                 >
                   {result.shown}
                 </span>
+                {rpe && (
+                  <span
+                    aria-hidden="true"
+                    className="text-xs font-medium font-mono tabular-nums text-muted-foreground"
+                  >
+                    RPE {rpe}
+                  </span>
+                )}
                 <span className="sr-only">
-                  {`${setName(sets, i)}${kind}: ${result.spoken}${bests?.has(i) ? ", a new best" : ""}`}
+                  {`${setName(sets, i)}${kind}: ${result.spoken}${rpe ? `, RPE ${rpe}` : ""}${bests?.has(i) ? ", a new best" : ""}`}
                 </span>
                 {/* Gold means a new best and nothing else (DS3), marked
                     as the workout screen's tick marks it. */}
                 {bests?.has(i) && (
                   <span
                     aria-hidden="true"
-                    className="ml-auto text-caption font-semibold text-achievement-strong"
+                    className="ml-auto text-micro font-semibold text-achievement-strong"
                   >
                     Best
                   </span>
@@ -239,6 +448,7 @@ function WorkoutDetailContent() {
   const navigate = useNavigate();
   const historyReturnTo = trainingHistoryReturnTo(useLocation().state);
   const { user, profile } = useAuth();
+  useCustomExercises(user?.uid);
   const liftUnit = useLiftUnit();
 
   const {
@@ -256,21 +466,28 @@ function WorkoutDetailContent() {
    *  set against: a fresh read (a retry, a correction) supersedes it and the
    *  doc's own `sharedActivityId` shows again, so no effect has to re-seed
    *  it. */
-  /* The sets that were new bests, worked out from the history before
-     this workout (`workoutBests`), loaded on their own after the page.
-     Kept against the doc they were worked out for. */
-  const [bests, setBests] = useState<{
+  /* The sets that were new bests and top-set comparisons against the last
+     session for each lift (`loadWorkoutInsights`), from the single history
+     read. Kept against the doc they were worked out for. */
+  const [insights, setInsights] = useState<{
     doc: Workout & { id: string };
     sets: Map<number, Set<number>>;
+    comparisons: Map<number, WorkoutExerciseComparison>;
   } | null>(null);
+  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState<string | null>(
+    null
+  );
+  const [highlightedExerciseIdx, setHighlightedExerciseIdx] = useState<
+    number | null
+  >(null);
   const uid = user?.uid;
   useEffect(() => {
     if (!uid || !workout) return;
     let live = true;
     import("@/lib/workoutBests")
-      .then(({ loadWorkoutBests }) => loadWorkoutBests(uid, workout))
-      .then((sets) => {
-        if (live) setBests({ doc: workout, sets });
+      .then(({ loadWorkoutInsights }) => loadWorkoutInsights(uid, workout))
+      .then(({ bests, comparisons }) => {
+        if (live) setInsights({ doc: workout, sets: bests, comparisons });
       })
       // Unread, no set is marked: the sets themselves are all still there.
       .catch(() => {});
@@ -286,6 +503,25 @@ function WorkoutDetailContent() {
     workout && sharedOverride?.doc === workout
       ? sharedOverride.id
       : (workout?.sharedActivityId ?? null);
+
+  const circuit = workout ? workoutCircuit(workout) : null;
+  const bestsForDoc = insights?.doc === workout ? insights.sets : null;
+  const comparisonsForDoc =
+    insights?.doc === workout ? insights.comparisons : null;
+
+  const muscleModel = useMemo(() => {
+    if (!workout || circuit) return null;
+    return buildSessionMuscleMap(
+      (workout.exercises ?? []).map((ex, i) => ({
+        name: ex.exerciseName,
+        exerciseId: ex.exerciseId,
+        movementCategory: ex.category,
+        repUnit: ex.repUnit,
+        sets: ex.sets ?? [],
+        hasBest: Boolean(bestsForDoc?.get(i)?.size),
+      }))
+    );
+  }, [workout, circuit, bestsForDoc]);
 
   /* A failed read is no longer reported as a missing workout. The old
      catch dropped the error and fell through to "not found", so a dropped
@@ -320,11 +556,6 @@ function WorkoutDetailContent() {
         : n + workingSets(ex).reduce((t, set) => t + (set.reps || 0), 0),
     0
   );
-  /* A circuit (Circ1) is a lift with no sets: its moves are in
-     `circuit`. It reads as its minutes, rounds and moves, and offers
-     neither a correction of sets nor a lift's share card; Share to feed
-     posts its own post (`circuitPost`). */
-  const circuit = workoutCircuit(workout);
   /* The finish screen's three figures, written by the same rule
      (`liftFigures`), so the page you come back to says what it said. */
   const figures = circuit
@@ -341,6 +572,31 @@ function WorkoutDetailContent() {
 
   const title = workoutTitle(workout);
   const routineExercises = workoutExercisesToRoutine(exercises);
+  const totalBestSets = bestsForDoc
+    ? Array.from(bestsForDoc.values()).reduce((sum, s) => sum + s.size, 0)
+    : 0;
+
+  const activeMuscleGroup =
+    selectedMuscleGroup &&
+    muscleModel?.groups.some((g) => g.group === selectedMuscleGroup)
+      ? selectedMuscleGroup
+      : null;
+  const highlightedGroup =
+    !activeMuscleGroup && highlightedExerciseIdx !== null && muscleModel
+      ? (muscleModel.exerciseGroupByIndex[highlightedExerciseIdx] ?? null)
+      : null;
+  const highlightedExerciseName =
+    highlightedGroup && highlightedExerciseIdx !== null
+      ? (exercises[highlightedExerciseIdx]?.exerciseName ?? null)
+      : null;
+
+  const displayedExercises = exercises
+    .map((ex, i) => ({
+      ex,
+      index: i,
+      group: muscleModel?.exerciseGroupByIndex[i],
+    }))
+    .filter(({ group }) => !activeMuscleGroup || group === activeMuscleGroup);
 
   /* The day it started (Lift3), the day every count holds it on. The
      save's own time is no date for it: a session that ran past midnight,
@@ -369,18 +625,21 @@ function WorkoutDetailContent() {
           onClick={() => navigate(-1)}
         />
 
-        {/* Header (DS3), as RunDetail's: the sport, the session's name,
-            when. Share makes the picture card. */}
-        <div>
-          {/* Share drops under the title when the two no longer fit
-              (larger text) rather than squeezing it: with `min-w-0` and
-              nothing to make it grow, the title column shrank to a letter
-              a line beside the button. */}
+        {/* Header (DS3), as RunDetail's: the sport, the session's name, when. */}
+        <div className="@container">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div className="min-w-[min(100%,8rem)] flex-1">
-              <p className="text-sm font-bold text-lifting-strong">
-                {circuit ? "Circuit" : "Lift"}
-              </p>
+            <div className="min-w-[min(100%,10rem)] flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold text-lifting-strong">
+                  {circuit ? "Circuit" : "Lift"}
+                </p>
+                {totalBestSets > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-achievement/15 px-2 py-0.5 text-micro font-semibold font-mono tabular-nums text-achievement-strong">
+                    {totalBestSets}{" "}
+                    {totalBestSets === 1 ? "new best" : "new bests"}
+                  </span>
+                )}
+              </div>
               <h1 className="mt-1 text-h1 font-extrabold leading-tight text-foreground text-balance break-words hyphens-auto">
                 {title}
               </h1>
@@ -413,13 +672,47 @@ function WorkoutDetailContent() {
           </div>
         </div>
 
+        {/* Dual Front + Back Interactive Muscle-Map Session Replay */}
+        {!circuit && muscleModel && muscleModel.groups.length > 0 && (
+          <SessionMuscleMapCard
+            model={muscleModel}
+            selectedGroup={activeMuscleGroup}
+            onSelectGroup={(group) => {
+              setSelectedMuscleGroup(group);
+              setHighlightedExerciseIdx(null);
+            }}
+            highlightedGroup={highlightedGroup}
+            highlightedExerciseName={highlightedExerciseName}
+            chipFormat="count"
+          />
+        )}
+
         {/* The session's sets — the thing no other surface shows. A
             circuit's moves stand in their place. */}
         {circuit ? (
           <CircuitRecord circuit={circuit} />
         ) : (
           <section aria-labelledby="workout-exercises" className="space-y-2">
-            <SectionHeading id="workout-exercises">Exercises</SectionHeading>
+            <SectionHeading
+              id="workout-exercises"
+              action={
+                activeMuscleGroup ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedMuscleGroup(null)}
+                    className="-mr-2 text-xs font-semibold text-foreground"
+                  >
+                    Show all ({exercises.length})
+                  </Button>
+                ) : undefined
+              }
+            >
+              {activeMuscleGroup
+                ? `${activeMuscleGroup} exercises`
+                : "Exercises"}
+            </SectionHeading>
             {exercises.length === 0 ? (
               <EmptyState
                 compact
@@ -428,75 +721,114 @@ function WorkoutDetailContent() {
                 sub="This session was saved without any logged sets."
               />
             ) : (
-              exercises.map((ex, i) => (
+              displayedExercises.map(({ ex, index, group }) => (
                 <ExerciseRecord
-                  key={`${ex.exerciseId}-${i}`}
+                  key={`${ex.exerciseId}-${index}`}
                   exercise={ex}
-                  bests={bests?.doc === workout ? bests.sets.get(i) : undefined}
+                  bests={bestsForDoc?.get(index)}
+                  comparison={comparisonsForDoc?.get(index)}
+                  muscleGroup={
+                    muscleModel && muscleModel.groups.length > 0
+                      ? group
+                      : undefined
+                  }
+                  highlighted={highlightedExerciseIdx === index}
+                  onToggleHighlight={
+                    muscleModel && muscleModel.groups.length > 0
+                      ? () => {
+                          setSelectedMuscleGroup(null);
+                          setHighlightedExerciseIdx((cur) =>
+                            cur === index ? null : index
+                          );
+                        }
+                      : undefined
+                  }
                 />
               ))
             )}
           </section>
         )}
 
-        {/* Secondary share destinations. The image card is the header
-            action (it's the one that leaves the app); these two publish
-            INSIDE Tropos and read as distinct decisions, so they stay
-            named rather than hidden behind a generic picker. */}
+        {/* Primary repeat CTA + compact paired secondary actions. Keeping
+            every destination named and directly reachable while cutting the
+            vertical button stack in half. */}
         <div className="space-y-2 pt-1">
-          {user && !circuit && (
+          {user && !circuit && routineExercises.length > 0 && (
             <Button
               fullWidth
-              variant="secondary"
-              onClick={() => setEditOpen(true)}
+              size="lg"
+              variant="neutral"
+              leftIcon={<RotateCcw className="size-4 shrink-0" />}
+              onClick={() =>
+                navigate(EMPTY_WORKOUT_PATH, {
+                  state: {
+                    repeatWorkout: {
+                      name: title,
+                      exercises: routineExercises,
+                    },
+                  },
+                })
+              }
             >
-              Correct workout
+              Repeat workout
             </Button>
           )}
-          {/* Keep this session to run again. A person who never posts had
-              no way to save their own workout as a routine: the only one
-              was a post's menu. */}
-          {user && routineExercises.length > 0 && (
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => setRoutineOpen(true)}
-              leftIcon={<Bookmark className="size-4 shrink-0" />}
-            >
-              Save as routine
-            </Button>
-          )}
-          {sharedActivityId ? (
-            // Already posted — the completion flow's composer or an earlier
-            // visit here. Re-posting would create a second activity doc for
-            // one session, so this is a state, not a disabled button.
-            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-muted text-muted-foreground chip-edge">
-              <Check
-                className="size-4 shrink-0"
-                style={{ color: THEME.success }}
-              />
-              <span className="text-sm font-medium">Shared to your feed</span>
+          {user && (!circuit || routineExercises.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {!circuit && (
+                <Button
+                  variant="secondary"
+                  className="flex-1 min-w-[9rem]"
+                  onClick={() => setEditOpen(true)}
+                >
+                  Correct workout
+                </Button>
+              )}
+              {routineExercises.length > 0 && (
+                <Button
+                  variant="secondary"
+                  className="flex-1 min-w-[9rem]"
+                  onClick={() => setRoutineOpen(true)}
+                  leftIcon={<Bookmark className="size-4 shrink-0" />}
+                >
+                  Save as routine
+                </Button>
+              )}
             </div>
-          ) : (
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => setFeedOpen(true)}
-              leftIcon={<Share2 className="size-4 shrink-0" />}
-            >
-              Share to feed
-            </Button>
           )}
-          {user && (
-            <Button
-              fullWidth
-              variant="secondary"
-              onClick={() => setCircleOpen(true)}
-              leftIcon={<Users className="size-4 shrink-0" />}
-            >
-              Share to circle
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {sharedActivityId ? (
+              // Already posted — the completion flow's composer or an earlier
+              // visit here. Re-posting would create a second activity doc for
+              // one session, so this is a state, not a disabled button.
+              <div className="flex flex-1 min-w-[9rem] items-center justify-center gap-2 px-4 py-3 rounded-xl bg-muted text-muted-foreground chip-edge">
+                <Check
+                  className="size-4 shrink-0"
+                  style={{ color: THEME.success }}
+                />
+                <span className="text-sm font-medium">Shared to your feed</span>
+              </div>
+            ) : (
+              <Button
+                variant="secondary"
+                className="flex-1 min-w-[9rem]"
+                onClick={() => setFeedOpen(true)}
+                leftIcon={<Share2 className="size-4 shrink-0" />}
+              >
+                Share to feed
+              </Button>
+            )}
+            {user && (
+              <Button
+                variant="secondary"
+                className="flex-1 min-w-[9rem]"
+                onClick={() => setCircleOpen(true)}
+                leftIcon={<Users className="size-4 shrink-0" />}
+              >
+                Share to circle
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* ADR-0012. Last on the page and behind a confirm: a records
@@ -526,46 +858,60 @@ function WorkoutDetailContent() {
         </Suspense>
       )}
       {user && routineOpen && (
-        <SaveRoutineSheet
-          open
-          onClose={() => setRoutineOpen(false)}
-          defaultName={title}
-          {...(sharedActivityId ? { sourceActivityId: sharedActivityId } : {})}
-          sourceAuthorId={user.uid}
-          sourceAuthorName={profile?.displayName || "Athlete"}
-          sourceWorkoutName={title}
-          exercises={routineExercises}
-        />
+        <Suspense fallback={null}>
+          <SaveRoutineSheet
+            open
+            onClose={() => setRoutineOpen(false)}
+            defaultName={title}
+            {...(sharedActivityId
+              ? { sourceActivityId: sharedActivityId }
+              : {})}
+            sourceAuthorId={user.uid}
+            sourceAuthorName={profile?.displayName || "Athlete"}
+            sourceWorkoutName={title}
+            exercises={routineExercises}
+          />
+        </Suspense>
       )}
-      <ShareCardSheet
-        open={cardOpen}
-        onOpenChange={setCardOpen}
-        data={{
-          template: "lift",
-          handle: profile?.displayName || "Athlete",
-          date: shortDate,
-          // Shared to the feed: the card links to the post while public.
-          postId: sharedActivityId ?? undefined,
-          totalVolumeKg: tonnage,
-          totalReps,
-          exerciseCount: exercises.length,
-          durationSec: (workout.durationMinutes ?? 0) * 60,
-        }}
-      />
+      {cardOpen && (
+        <Suspense fallback={null}>
+          <ShareCardSheet
+            open={cardOpen}
+            onOpenChange={setCardOpen}
+            data={{
+              template: "lift",
+              handle: profile?.displayName || "Athlete",
+              date: shortDate,
+              // Shared to the feed: the card links to the post while public.
+              postId: sharedActivityId ?? undefined,
+              // Any other card's page goes with the workout (Soc17).
+              workoutId,
+              totalVolumeKg: tonnage,
+              totalReps,
+              exerciseCount: exercises.length,
+              durationSec: (workout.durationMinutes ?? 0) * 60,
+            }}
+          />
+        </Suspense>
+      )}
 
       {user && circleOpen && (
-        <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
+        <Suspense fallback={null}>
+          <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
+        </Suspense>
       )}
 
       {user && feedOpen && (
-        <WorkoutFeedShareSheet
-          open
-          onOpenChange={setFeedOpen}
-          uid={user.uid}
-          workout={workout}
-          title={title}
-          onShared={(id) => setSharedOverride({ doc: workout, id })}
-        />
+        <Suspense fallback={null}>
+          <WorkoutFeedShareSheet
+            open
+            onOpenChange={setFeedOpen}
+            uid={user.uid}
+            workout={workout}
+            title={title}
+            onShared={(id) => setSharedOverride({ doc: workout, id })}
+          />
+        </Suspense>
       )}
     </div>
   );

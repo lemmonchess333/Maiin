@@ -114,14 +114,14 @@ export default function CircleShareSheet({
       open={open}
       onOpenChange={onOpenChange}
       title="Share to circle"
-      description="Only 'completed a session' is shared — never your numbers."
+      description="Only that you finished a session is shared, never your numbers."
       /* Lifted above the default stack, as the workout's own sheets are:
          it opens over the lift's finish screen, a full-screen layer at
          z-50 that would cover the default z-40 dimming. */
       className="z-[70]"
       overlayClassName="z-[60]"
     >
-      <div className="px-4 pt-3 pb-6 space-y-3">
+      <div className="overflow-y-auto min-h-0 px-4 pt-3 pb-6 space-y-3">
         {loading && (
           <div className="flex justify-center py-8">
             <Spinner size="md" label="Loading circles" />
@@ -132,7 +132,7 @@ export default function CircleShareSheet({
         {!loading && loadFailed && circles.length === 0 && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl bg-card p-3 dark:card-shadow"
+            className="flex items-center justify-between gap-3 rounded-xl bg-card p-3 surface-flat"
           >
             <p className="text-small text-muted-foreground">
               Couldn&rsquo;t load your circles.
@@ -185,7 +185,7 @@ export default function CircleShareSheet({
                   className={cn(
                     "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
                     selectedId === c.space.id
-                      ? "bg-primary/10 border border-primary/40"
+                      ? "bg-card border border-primary ring-1 ring-primary"
                       : "bg-muted chip-edge border border-transparent"
                   )}
                 >
@@ -213,7 +213,7 @@ export default function CircleShareSheet({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={GOAL_SPACE_TEXT_MAX}
-              placeholder="Add a note — optional"
+              placeholder="Add a note (optional)"
               aria-label="Note"
               className="ds-input text-sm"
             />

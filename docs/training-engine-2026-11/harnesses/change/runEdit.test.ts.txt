@@ -1,0 +1,100 @@
+import { writeFileSync } from "node:fs";
+import { afterAll, describe, it } from "vitest";
+import { getRunTemplateById } from "@/features/program/runScheduler";
+import type { LiftPersona } from "@/test/sim/liftSeason";
+import { NOVICE_MAN, INTERMEDIATE_MAN } from "@/test/sim/liftPersonas";
+import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM, HYBRID_2_3_TRIM, TRAIL_50K, COUCH_TO_5K, BUILD_10K_NO_DATE, FREEFORM_RUNNER, SUB_330, NEW_RUNNER_MARATHON } from "@/test/sim/runPersonas";
+import { check, runsLine, weekLine, openOn, day, weekOf, type Person } from "./lib";
+import { capture, personFrom, pick, type Snap } from "./snapshots";
+import { runSave, type RunDraft } from "./runSave";
+
+const START = "2026-03-09";
+const out: string[] = [];
+const log = (s: string) => out.push(s);
+const stats: Record<string, number> = {};
+const count = (k: string) => (stats[k] = (stats[k] ?? 0) + 1);
+afterAll(() => writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/runEdit.out", [...out, "STATS " + JSON.stringify(stats)].join("\n")));
+
+const PEOPLE: [LiftPersona, number][] = [
+  [COUCH_TO_5K, 15], [FREEFORM_RUNNER, 8], [BUILD_10K_NO_DATE, 10], [HALF_ON_3_DAYS, 20],
+  [HYBRID_3_4_TRIM, 22], [HYBRID_2_3_TRIM, 17], [TRAIL_50K, 24], [NEW_RUNNER_MARATHON, 12],
+  [NOVICE_MAN, 6], [INTERMEDIATE_MAN, 6],
+];
+const HARD = /interval|tempo|cruise|hills|climbs|fartlek|x\d|time_trial|race|long|downhill|threshold|progression/i;
+const kindOf = (t: string) => (t.startsWith("long") ? "long" : t.startsWith("easy") || t.startsWith("run_walk") || t.startsWith("recovery") ? "easy" : t === "race_day" || t.startsWith("race") ? "race" : HARD.test(t) ? "quality" : "easy");
+
+function edit(s: Snap, tag: string, d: RunDraft) {
+  const p = personFrom(s, tag);
+  const before = { runs: [...(p.state.runDays ?? [])], lifts: JSON.stringify(p.state.workouts), mode: p.profile.runMode, plan: p.state.runPlan, sets: p.state.workouts.reduce((n, x) => n + x.exercises.reduce((m, e) => m + e.sets, 0), 0), raceWeek: p.state.raceWeek, phase: p.state.currentPhase, manual: JSON.stringify(p.state.manualCompletions ?? {}) };
+  const o = runSave(p, d, tag);
+  count("edits");
+  if (!o) { p.issues.forEach((x) => { log(`[${p.name}] ${x}`); count("refused/throw"); }); return null; }
+  check(p, tag).forEach((x) => { log(x); count("check-fail"); });
+  p.issues.forEach((x) => { log(`[${p.name}] ISSUE ${x}`); count("issue"); });
+  const after = p.state.runDays ?? [];
+  // Run19: nothing newly planned before today.
+  for (const r of after) {
+    if (r.date && r.date < p.today && r.status === "planned" && !before.runs.some((b) => b.date === r.date && b.templateId === r.templateId && b.id === r.id)) { count("planned-in-past"); log(`[${p.name}] a run newly planned in the past: ${r.date} ${r.templateId} (today ${p.today})`); }
+  }
+  // What was done stays.
+  for (const b of before.runs) {
+    if (b.status && b.status !== "planned" && b.status !== "skipped" && weekOf(b.date ?? p.today) === weekOf(p.today)) {
+      if (!after.some((r) => r.id === b.id && r.status === b.status)) { count("done-run-lost"); log(`[${p.name}] a done run left the week: ${b.date} ${b.templateId} ${b.status}; after: ${runsLine(p.state)}`); }
+    }
+  }
+  if (JSON.stringify(p.state.manualCompletions ?? {}) !== before.manual) { count("manual-changed"); log(`[${p.name}] manualCompletions changed: ${before.manual} -> ${JSON.stringify(p.state.manualCompletions ?? {})}`); }
+  // Demanding days back to back among planned runs.
+  const planned = after.filter((r) => r.date && r.status === "planned").sort((a, b) => a.date!.localeCompare(b.date!));
+  for (let i = 1; i < planned.length; i++) {
+    const a = planned[i - 1], b = planned[i];
+    if (day(a.date!, 1) === b.date && kindOf(a.templateId) !== "easy" && kindOf(b.templateId) !== "easy") { count("back-to-back"); log(`[${p.name}] demanding days back to back: ${a.date} ${a.templateId} then ${b.date} ${b.templateId} (week ${weekLine(p.profile)})`); }
+  }
+  // Lifts: a run save shouldn't change the lift days' exercises or loads.
+  if (JSON.stringify(p.state.workouts) !== before.lifts) {
+    const b = JSON.parse(before.lifts) as Person["state"]["workouts"];
+    const structural = b.length !== p.state.workouts.length || b.some((dd, i) => dd.exercises.length !== p.state.workouts[i].exercises.length || dd.exercises.some((e, j) => e.exerciseId !== p.state.workouts[i].exercises[j].exerciseId || e.weight !== p.state.workouts[i].exercises[j].weight));
+    const sets = p.state.workouts.reduce((n, x) => n + x.exercises.reduce((m, e) => m + e.sets, 0), 0);
+    if (structural) { count("lifts-structural"); log(`[${p.name}] lift exercises or weights changed by a run save (raceWeek ${before.raceWeek}->${p.state.raceWeek}, phase ${before.phase}->${p.state.currentPhase})`); }
+    else if (sets !== before.sets) { count("lift-sets"); log(`[${p.name}] lift sets ${before.sets}->${sets} by a run save (raceWeek ${before.raceWeek}->${p.state.raceWeek}, phase ${before.phase}->${p.state.currentPhase})`); }
+  }
+  return p;
+}
+
+describe("run plan edits from mid-season people", () => {
+  it("sweeps", () => {
+    for (const [persona, weeks] of PEOPLE) {
+      const snaps = pick(capture(persona, weeks, START), START);
+      count("personas");
+      for (const s of snaps) {
+        count("snapshots");
+        const mode = s.profile.runMode ?? "freeform";
+        const rolling = s.state.runPlan?.mode === "rolling";
+        const cur: RunDraft["runMode"] = mode === "freeform" ? (rolling ? "rolling" : "freeform") : (mode as never);
+        const follow = (p: Person | null, label: string) => {
+          if (!p) return;
+          for (const later of [7, 14]) {
+            openOn(p, day(s.date, later));
+            check(p, `${label} +${later}d`).forEach((x) => { log(x); count("check-fail-later"); });
+          }
+          p.issues.forEach((x) => { log(`[${p.name}] ISSUE(later) ${x}`); count("issue-later"); });
+        };
+        // run days
+        if (cur !== "freeform") for (const n of [2, 3, 4, 5, 6]) follow(edit(s, `runDays->${n}`, { runMode: cur, weeklyRunDays: n }), "days");
+        // to free running, starter, each rolling goal
+        follow(edit(s, "to freeform", { runMode: "freeform", runLevel: "occasional" }), "free");
+        follow(edit(s, "to starter", { runMode: "starter", runLevel: "new" }), "starter");
+        for (const g of ["build_5k", "build_10k", "faster_5k", "keep_fit"] as const) follow(edit(s, `to rolling ${g}`, { runMode: "rolling", rollingGoal: g, weeklyRunDays: 3, runLevel: "regular" }), "rolling");
+        // to a race: every distance, several dates
+        for (const dist of ["5k", "10k", "half", "marathon", "50k"] as const)
+          for (const off of [0, 1, 3, 6, 10, 20, 7 * 8, 7 * 16, 7 * 30, 7 * 60]) {
+            const p = edit(s, `to race ${dist} in ${off}d`, { runMode: "race_prep", raceDistance: dist, raceTargetDate: day(s.date, off), weeklyRunDays: 3, runLevel: "regular" });
+            if (off === 10 || off === 7 * 16) follow(p, "race");
+          }
+        // tuning
+        if (cur !== "freeform" && cur !== "starter") for (const v of ["low", "standard", "high"]) for (const dd of ["easier", "standard", "harder"]) edit(s, `tuning ${v}/${dd}`, { runMode: cur, runVolume: v, runDifficulty: dd });
+        // climb on/off
+        if (cur === "race_prep") { edit(s, "climb 1500", { runMode: "race_prep", raceClimbM: 1500 }); edit(s, "leg trim off", { runMode: "race_prep", raceLegTrim: false }); edit(s, "leg trim on", { runMode: "race_prep", raceLegTrim: true }); }
+      }
+    }
+  }, 900_000);
+});

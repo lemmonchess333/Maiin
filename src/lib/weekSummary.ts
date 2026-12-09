@@ -1,4 +1,4 @@
-import { isFoodDay } from "@/lib/foodDay";
+import { hasFoodLogged } from "@/lib/foodDay";
 import { beforeStart } from "@/lib/startDay";
 import {
   weekDays,
@@ -13,9 +13,10 @@ import {
  * every screen counts (`trainingWeek`), so the card agrees with the finish
  * screens' "Your week so far" and with the recap:
  *
- *   food   the week's food days (`foodDay.ts`: 800 kcal or more, today
- *          once it gets there), out of the week's days since the account
- *          began (7 after the first week)
+ *   food   the week's days with food logged (`hasFoodLogged`: any food,
+ *          today included once something is logged; owner, 29 November
+ *          2026), out of the week's days since the account began (7 after
+ *          the first week)
  *
  * Days before the account began are not counted: a week someone joined on
  * a Friday plans the Friday onward (startDay.ts).
@@ -46,7 +47,7 @@ export function summariseWeek({
   let foodDayTotal = 0;
   for (const day of weekDays(training.weekKey)) {
     if (!beforeStart(day, startKey)) foodDayTotal++;
-    if (isFoodDay(caloriesByDate?.get(day))) foodDays++;
+    if (hasFoodLogged(caloriesByDate?.get(day))) foodDays++;
   }
   return {
     lifts: training.lifts,

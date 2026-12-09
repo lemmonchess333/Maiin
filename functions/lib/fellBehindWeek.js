@@ -4,44 +4,42 @@
  * PURE module — no Firestore, no firebase-functions. Moved verbatim
  * from index.js, where the same helpers were shared by TWO transports
  * that must never drift:
- *   - weeklyFellBehindCheck (Monday 05:00 UTC scheduled sweep)
- *   - maybeSendWeeklyRecap  (local Monday-8am recap push)
+ *   - weeklyFellBehindCheck (05:00 on each person's own Monday)
+ *   - maybeSendWeeklyRecap  (09:00 on each person's own Monday)
+ * Both grade the person's own last Monday to Sunday (K4, engine audit
+ * 2026-11): the UTC week ended at 21:00 on Sunday in Los Angeles and
+ * at 10:00 on Monday in Sydney.
  * index.js keeps thin `_`-prefixed aliases + test-surface exports, so
  * every existing call site and test import is unchanged.
  */
 const { parseUtcDate, utcDateString } = require("./dateUtils");
 const { isVolumeEligibleRun } = require("./runEligibility");
 const { localDateKeyInTz } = require("./streakNudge");
+const { localHourInTz, localWeekdayInTz } = require("./pushSchedule");
 
 const _utcDateString = utcDateString;
 const _isVolumeEligibleRun = isVolumeEligibleRun;
 
 const FELL_BEHIND_THRESHOLD = 0.5;
 
-/** Compute the prior-week boundaries given a "now" timestamp. The
- *  trigger fires Monday 05:00 UTC; prior week is the Mon..Sun block
- *  immediately preceding today — so on the Monday it fires, it grades
- *  the week that ended the evening before.
- *
- *  Monday-anchored per RunWk2. It bucketed Sun..Sat until then, which
- *  put the sweep's verdict and the `weekKey` it stamps on
- *  `pendingFellBehindPrompt` a day out of step with every week the
- *  user sees. */
-function _priorWeekUtcRange(nowMs) {
-  // Anchor on UTC midnight of "today" so dates align cleanly with
-  // the saved-runs `date` field (which is a local-date string that
-  // happens to look like a UTC date for the purpose of >=/<=
-  // ordering).
-  const now = new Date(nowMs);
-  const todayUtc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  );
+/** The hour of a person's own Monday at which the weekly check grades the
+ *  week that ended the night before: late enough for a Sunday-night run to
+ *  have saved, and before most people open the app. */
+const FELL_BEHIND_LOCAL_HOUR = 5;
+
+/** The Mon..Sun week before the one holding `todayKey` ("YYYY-MM-DD"), so
+ *  on a Monday the week that ended the evening before. Monday-anchored per
+ *  RunWk2. It bucketed Sun..Sat until then, which put the verdict and the
+ *  `weekKey` it stamps on `pendingFellBehindPrompt` a day out of step with
+ *  every week the user sees. */
+function _priorWeekOf(todayKey) {
+  const today = parseUtcDate(todayKey);
   // Distance back to this week's Monday: Mon→0, Tue→1 … Sun→6. The
   // +6 %7 shift is what turns getUTCDay's Sunday-first numbering into
   // a Monday-first offset; subtracting the raw day number would send
   // Sunday back a whole week.
-  const backToMonday = (todayUtc.getUTCDay() + 6) % 7;
-  const thisMonday = new Date(todayUtc.getTime());
+  const backToMonday = (today.getUTCDay() + 6) % 7;
+  const thisMonday = new Date(today.getTime());
   thisMonday.setUTCDate(thisMonday.getUTCDate() - backToMonday);
   const priorMonday = new Date(thisMonday.getTime());
   priorMonday.setUTCDate(priorMonday.getUTCDate() - 7);
@@ -52,6 +50,44 @@ function _priorWeekUtcRange(nowMs) {
     weekEnd: _utcDateString(priorSunday),
     weekKey: _utcDateString(priorMonday),
   };
+}
+
+/** The week before the UTC day of `nowMs`. Dates compare as the saved
+ *  runs' `date` field does, a local-date string. */
+function _priorWeekUtcRange(nowMs) {
+  return _priorWeekOf(_utcDateString(new Date(nowMs)));
+}
+
+/** A person's clock at `nowMs`: their date, weekday (0 Sunday) and hour in
+ *  their timezone, or UTC's when they have none or it is not one. */
+function _localClock(nowMs, timezone) {
+  const now = new Date(nowMs);
+  const today = localDateKeyInTz(now, timezone);
+  const weekday = localWeekdayInTz(now, timezone);
+  const hour = localHourInTz(now, timezone);
+  if (today && weekday != null && hour != null) return { today, weekday, hour };
+  return {
+    today: _utcDateString(now),
+    weekday: now.getUTCDay(),
+    hour: now.getUTCHours(),
+  };
+}
+
+/** The Mon..Sun week before a person's own today: what their Monday's
+ *  recap grades, whatever the UTC day is. */
+function _priorLocalWeekRange(nowMs, timezone) {
+  return _priorWeekOf(_localClock(nowMs, timezone).today);
+}
+
+/** The week the weekly check grades for a person in the hour of `nowMs`:
+ *  their own last Mon..Sun, in the hour of their Monday that is
+ *  FELL_BEHIND_LOCAL_HOUR, and null in every other hour. The check runs at
+ *  the top of every UTC hour of Sunday and Monday, which holds that hour of
+ *  Monday for every zone from UTC+14 to UTC-12, once. */
+function _weekDueForGrading(nowMs, timezone) {
+  const clock = _localClock(nowMs, timezone);
+  if (clock.weekday !== 1 || clock.hour !== FELL_BEHIND_LOCAL_HOUR) return null;
+  return _priorWeekOf(clock.today);
 }
 
 /** The day an account began, as its owner's local date key (UTC when no
@@ -132,8 +168,8 @@ function _racePlanFirstWeek(runPlan, raceDate) {
  *  (freeform / active recovery / a race plan graded on a week after its
  *  race / target < 1). Single source of truth
  *  for "who's behind", shared by both `_decideFellBehindFlag` (the
- *  Monday 05:00 UTC sweep) and `maybeSendWeeklyRecap` (the local
- *  Monday-8am recap push) so the two can't drift. */
+ *  weekly check, at 05:00 on the person's Monday) and `maybeSendWeeklyRecap`
+ *  (the recap push at 09:00 on it) so the two can't drift. */
 function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
   // Gate 1 — a race plan is graded here. Free running has no prescriptive
   // target, the starter goal repeats a missed week rather than falling
@@ -288,7 +324,10 @@ function _decideFellBehindFlag(
 
 module.exports = {
   FELL_BEHIND_THRESHOLD,
+  FELL_BEHIND_LOCAL_HOUR,
   priorWeekUtcRange: _priorWeekUtcRange,
+  priorLocalWeekRange: _priorLocalWeekRange,
+  weekDueForGrading: _weekDueForGrading,
   plannedRunsInWeek: _plannedRunsInWeek,
   fellBehindRatio: _fellBehindRatio,
   decideFellBehindFlag: _decideFellBehindFlag,

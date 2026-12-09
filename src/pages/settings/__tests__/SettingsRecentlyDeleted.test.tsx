@@ -18,32 +18,17 @@ import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { Meal } from "@/hooks/useMeals";
 
-const restoreMock = vi.fn(async () => undefined);
-const hardDeleteMock = vi.fn(async () => undefined);
+const restoreMock = vi.fn(async (_id: string) => undefined);
+const hardDeleteMock = vi.fn(async (_id: string) => undefined);
 const feedback = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: feedback }));
 let deletedMealsMock: Meal[] = [];
 
-vi.mock("@/hooks/useMeals", async () => {
-  const actual =
-    await vi.importActual<typeof import("@/hooks/useMeals")>(
-      "@/hooks/useMeals"
-    );
-  return {
-    ...actual,
-    useMeals: () => ({
-      meals: [],
-      loading: false,
-      hasMore: false,
-      loadMore: vi.fn(),
-      deleteMeal: vi.fn(),
-      restoreMeal: restoreMock,
-      hardDeleteMeal: hardDeleteMock,
-      getMealsForDate: vi.fn(() => []),
-      getDailyTotals: vi.fn(),
-    }),
-  };
-});
+vi.mock("@/lib/mealEntry", () => ({
+  restoreMealEntries: (_uid: string, ids: readonly string[]) =>
+    restoreMock(ids[0]),
+  hardDeleteMealWithPhoto: (_uid: string, id: string) => hardDeleteMock(id),
+}));
 
 // The screen reads its rows from the deletion-time query now.
 vi.mock("@/hooks/useDeletedMeals", () => ({
@@ -176,9 +161,14 @@ describe("SettingsRecentlyDeleted — actions", () => {
     deletedMealsMock = [makeMeal({ id: "m-2", foodName: "Toast" })];
     hardDeleteMock.mockRejectedValueOnce(new Error(message));
     renderWith(<SettingsRecentlyDeleted />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Permanently delete Toast" })
+    );
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "Permanently delete Toast" })
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Delete permanently",
+        })
       );
     });
     expect(feedback.error).toHaveBeenCalledWith(message);
@@ -195,9 +185,14 @@ describe("SettingsRecentlyDeleted — actions", () => {
       Object.assign(new Error("Raw SDK detail"), { code: "unavailable" })
     );
     renderWith(<SettingsRecentlyDeleted />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Permanently delete Toast" })
+    );
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "Permanently delete Toast" })
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Delete permanently",
+        })
       );
     });
     expect(feedback.error).toHaveBeenCalledWith("Couldn’t delete. Try again.");
@@ -216,6 +211,11 @@ describe("SettingsRecentlyDeleted — actions", () => {
     renderWith(<SettingsRecentlyDeleted />);
     fireEvent.click(
       screen.getByRole("button", { name: "Permanently delete Toast" })
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Delete permanently",
+      })
     );
     expect(
       screen.getByRole("button", { name: "Permanently delete Toast" })
@@ -247,12 +247,17 @@ describe("SettingsRecentlyDeleted — actions", () => {
     expect(hardDeleteMock).not.toHaveBeenCalled();
   });
 
-  it("Delete button calls hardDeleteMeal with the meal id", async () => {
+  it("Delete button calls hardDeleteMeal with the meal id after confirmation", async () => {
     deletedMealsMock = [makeMeal({ id: "m-2", foodName: "Toast" })];
     renderWith(<SettingsRecentlyDeleted />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Permanently delete Toast/i })
+    );
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: /Permanently delete Toast/i })
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: "Delete permanently",
+        })
       );
     });
     expect(hardDeleteMock).toHaveBeenCalledWith("m-2");

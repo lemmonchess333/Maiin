@@ -23,8 +23,26 @@
  * legitimate fitness vocabulary.
  */
 
-const leoProfanity = require("leo-profanity");
+const englishWords = require("leo-profanity/dictionary/default.json");
 const { containsHateTerm } = require("./lib/hateTerms");
+
+// Loading the English JSON directly skips ~88 KB of unused French/Russian
+// dictionaries during Cloud Functions cold start while preserving exact
+// leo-profanity English check/clean semantics.
+const ENGLISH_WORD_SET = new Set(englishWords);
+
+function sanitize(str) {
+  return str.toLowerCase().replace(/\.|,/g, " ");
+}
+
+function hasEnglishProfanity(str) {
+  if (!str) return false;
+  const words = sanitize(str).match(/[^ ]+/g) || [];
+  for (const word of words) {
+    if (ENGLISH_WORD_SET.has(word)) return true;
+  }
+  return false;
+}
 
 /**
  * Predicate: does `text` contain any blocked word?
@@ -33,7 +51,7 @@ const { containsHateTerm } = require("./lib/hateTerms");
  */
 function containsProfanity(text) {
   if (typeof text !== "string" || !text.trim()) return false;
-  return leoProfanity.check(text) || containsHateTerm(text);
+  return hasEnglishProfanity(text) || containsHateTerm(text);
 }
 
 /**
@@ -58,8 +76,16 @@ function findProfaneField(record, textFields) {
  * "clean and accept" flows.
  */
 function cleanProfanity(text) {
-  if (typeof text !== "string") return "";
-  return leoProfanity.clean(text);
+  if (typeof text !== "string" || !text) return "";
+  const sanitizedArr = sanitize(text).split(/(\s)/);
+  const resultArr = text.split(/(\s|,|\.)/);
+  for (let i = 0; i < sanitizedArr.length; i++) {
+    const item = sanitizedArr[i];
+    if (ENGLISH_WORD_SET.has(item)) {
+      resultArr[i] = "*".repeat(item.length);
+    }
+  }
+  return resultArr.join("");
 }
 
 module.exports = {

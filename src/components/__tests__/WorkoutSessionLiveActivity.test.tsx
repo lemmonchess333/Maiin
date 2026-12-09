@@ -5,7 +5,6 @@
  * the card away (call 4). The card itself is `liftLiveActivity.test.ts`'s.
  */
 import { resetFirestore } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
@@ -91,6 +90,7 @@ vi.mock("@/components/program/ExercisePicker", () => ({
   ),
 }));
 import WorkoutSession from "../WorkoutSession";
+import { logButton, outstandingChips } from "@/test/workoutScreen";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -148,20 +148,23 @@ function openSession() {
   return complete;
 }
 
-/** Every set the current exercise has left. */
+/** The exercise in hand, by its heading; null once the sets are off
+ *  the screen. */
+const exerciseInHand = () =>
+  screen.queryByRole("list", { name: "Sets" })
+    ? screen.getByRole("heading", { level: 2 }).textContent
+    : null;
+
+/** Every set the current exercise has left, each logged by the screen's
+ *  one button. */
 function completeCurrent() {
-  for (;;) {
-    const open = screen.queryAllByRole("button", {
-      name: "Mark set complete",
-    });
-    const enabled = open.filter((b) => !(b as HTMLButtonElement).disabled);
-    if (enabled.length === 0) return;
-    fireEvent.click(enabled[0]);
-    // A tick the validator refuses leaves the box: fail rather than spin.
-    if (
-      enabled[0].isConnected &&
-      enabled[0].getAttribute("aria-label") === "Mark set complete"
-    )
+  const exercise = exerciseInHand();
+  while (exercise !== null && exerciseInHand() === exercise) {
+    const left = outstandingChips().length;
+    if (left === 0) return;
+    fireEvent.click(logButton());
+    // A set the validator refuses stays to do: fail rather than spin.
+    if (exerciseInHand() === exercise && outstandingChips().length === left)
       throw new Error("A set did not complete");
   }
 }
@@ -207,10 +210,9 @@ describe("the lift's Live Activity", () => {
     });
   });
 
-  it("moves to the next set as one is ticked", () => {
+  it("moves to the next set as one is logged", () => {
     openSession();
-    const tick = screen.getAllByRole("button", { name: "Mark set complete" });
-    fireEvent.click(tick[0]);
+    fireEvent.click(logButton());
     expect(lastCard()).toMatchObject({
       set: { exerciseName: "Bench Press", setLabel: "Set 2 of 2", fact: "2/2" },
       setsDone: 1,

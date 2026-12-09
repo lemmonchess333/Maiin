@@ -1,0 +1,25 @@
+/** Scratch (research only): an exercise added in a session (or on Train)
+ *  that the person has done before, at the reps they did it at. */
+import { it } from "vitest";
+import { exerciseAddedToday } from "@/features/program/sessionAdd";
+import { loadContextFrom } from "@/features/program/startingLoads";
+it("added with history at the same reps", () => {
+  const out: string[] = [];
+  let lighter = 0, n = 0;
+  for (const goal of ["strength", "hypertrophy", "general"] as const)
+    for (const experience of ["beginner", "intermediate", "advanced"] as const)
+      for (const [id, w] of [["squat", 100], ["bench-press", 70], ["deadlift", 140], ["overhead-press", 45], ["barbell-row", 60], ["leg-press", 160], ["db-bench", 26], ["lat-pulldown", 55], ["db-curl", 12.5], ["lateral-raise", 8]] as const) {
+        const loadContext = loadContextFrom({ weightKg: 80, gender: "male", experience } as never);
+        // First: what the role gives with no history, to learn its reps
+        const probe = exerciseAddedToday(id, { instanceId: "x", goal, experience, loadContext });
+        const reps = probe.reps;
+        const lastSets = new Map([[id, [{ weightKg: w, reps }, { weightKg: w, reps }, { weightKg: w, reps }]]]);
+        const added = exerciseAddedToday(id, { instanceId: "x", goal, experience, loadContext, lastSets });
+        n++;
+        if (added.weight < w - 1e-6) {
+          lighter++;
+          if (out.length < 12) out.push(`${goal} ${experience}: ${id} last ${w} kg x ${reps} (x3) -> added today ${added.sets}x${added.reps}${added.repRangeMax ? "-" + added.repRangeMax : ""} at ${added.weight} kg (${Math.round((1 - added.weight / w) * 100)}% lighter at the same reps)`);
+        }
+      }
+  console.log(`${lighter} of ${n} added lifts start lighter than last time at the same reps\n${out.join("\n")}`);
+});

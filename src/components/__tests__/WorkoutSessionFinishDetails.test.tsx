@@ -6,7 +6,6 @@
  * hands the writer is the stated start.
  */
 import { resetFirestore } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
@@ -29,6 +28,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { restoreRealTimers } from "@/test/fakeTimers";
+import { logButton } from "@/test/workoutScreen";
 
 const DAY = 86_400_000;
 const h = vi.hoisted(() => ({
@@ -123,9 +123,8 @@ async function finishedSession(draftScope?: string) {
     />
   );
   for (let guard = 0; guard < 6; guard++) {
-    const open = screen.queryAllByRole("button", { name: WORKOUT.markSet });
-    if (open.length === 0) break;
-    fireEvent.click(open[0]);
+    if (!screen.queryByRole("button", { name: WORKOUT.logSet })) break;
+    fireEvent.click(logButton());
   }
   await screen.findByRole("button", { name: WORKOUT.save });
   return complete;

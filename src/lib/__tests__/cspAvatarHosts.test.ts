@@ -49,9 +49,9 @@ function imgSources(): string[] {
   return imgSrc!.slice(1);
 }
 
-/** Whether a CSP host source (`https://x.y`, `https://*.y`) admits `host`. */
+/** Whether a CSP host or path-scoped source admits `host`. */
 function admits(source: string, host: string): boolean {
-  const m = /^https:\/\/(\*\.)?([^/]+)$/.exec(source);
+  const m = /^https:\/\/(\*\.)?([^/]+)(?:\/|$)/.exec(source);
   if (!m) return false;
   return m[1] ? host.endsWith(`.${m[2]}`) : host === m[2];
 }

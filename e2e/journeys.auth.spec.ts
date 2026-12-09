@@ -49,6 +49,7 @@ import {
   EXPECTED_FIRESTORE_HOST,
 } from "./helpers/emulator";
 import { answerRunningLevelIfAsked } from "./helpers/runPlan";
+import { logSetButton, setsToDo } from "./helpers/workoutScreen";
 
 // Sandbox rigs provide a system chromium instead of the Playwright-
 // managed download — same escape hatch every other auth spec carries.
@@ -179,20 +180,22 @@ test.describe("core user journeys", () => {
     await expect(page.getByLabel("Close workout")).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByLabel("Set 1 weight").first()).toBeVisible();
-    await expect(page.getByLabel("Set 1 reps").first()).toBeVisible();
+    // The set in hand: the first warm-up when the lift ramps, else set 1.
+    const weight = page.getByLabel(/^(Set|Warm-up) 1 weight$/);
+    const reps = page.getByLabel(/^(Set|Warm-up) 1 reps$/);
+    await expect(weight).toBeVisible();
+    await expect(reps).toBeVisible();
 
-    // Fill the first set and mark it complete — the DONE circle for a
-    // completed set leaves the "Mark set complete" state, so the
-    // remaining count drops by exactly one. The weight stays the plan's:
-    // a typed one more than twice it asks first (Lift16), and the plan's
-    // weight depends on the lift the bootstrapped day opens with.
-    await page.getByLabel("Set 1 reps").first().fill("8");
-    const doneButtons = page.getByLabel("Mark set complete");
-    const before = await doneButtons.count();
+    // Fill the set in hand and log it: its chip leaves the sets still to
+    // do, so their count drops by exactly one. The weight stays the
+    // plan's: a typed one more than twice it asks first (Lift16), and the
+    // plan's weight depends on the lift the bootstrapped day opens with.
+    await reps.fill("8");
+    const toDo = setsToDo(page);
+    const before = await toDo.count();
     expect(before).toBeGreaterThan(0);
-    await doneButtons.first().click();
-    await expect(doneButtons).toHaveCount(before - 1, { timeout: 10_000 });
+    await logSetButton(page).click();
+    await expect(toDo).toHaveCount(before - 1, { timeout: 10_000 });
 
     // Leave the session (day NOT completed — keeps re-runs
     // deterministic; full completion is covered at the unit layer).

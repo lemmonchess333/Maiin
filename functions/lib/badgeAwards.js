@@ -154,12 +154,20 @@ async function awardBadges(db, uid, ids, earnedBy, options = {}) {
 
     const want = wanted.slice();
     let keptEarly = null;
-    if (earlyDays.length > 0) {
-      const storedEarly = Array.isArray(stored.earlyLogDays)
-        ? stored.earlyLogDays
-        : [];
-      const kept = rules.keptEarlyDays(storedEarly, earlyDays);
-      if (JSON.stringify(kept) !== JSON.stringify(storedEarly)) keptEarly = kept;
+    const storedEarly = Array.isArray(stored.earlyLogDays)
+      ? stored.earlyLogDays
+      : [];
+    const kept =
+      earlyDays.length > 0
+        ? rules.keptEarlyDays(storedEarly, earlyDays)
+        : storedEarly;
+    if (
+      earlyDays.length > 0 &&
+      JSON.stringify(kept) !== JSON.stringify(storedEarly)
+    ) {
+      keptEarly = kept;
+    }
+    if (!earnedIdsOf(badges).has("early_bird")) {
       want.push(...rules.earlyBirdBadges(kept));
     }
 
@@ -201,11 +209,55 @@ async function timezoneOf(db, uid) {
   return typeof tz === "string" && tz ? tz : null;
 }
 
-/** early_bird's day for a log at `atMs`, while it is still to earn. */
+/** Recent early-log days across workouts, runs and meals (90-day window) so
+ *  accounts with historical pre-07:00 logs get credited towards early_bird
+ *  instead of stalling below 5 on the server while the client shows 5/5. */
+async function historicalEarlyDays(db, uid, fromDay, tz) {
+  const [workouts, runs, meals] = await Promise.all([
+    db
+      .collection(`users/${uid}/workouts`)
+      .where("date", ">=", fromDay)
+      .get(),
+    db
+      .collection(`users/${uid}/runs`)
+      .where("date", ">=", fromDay)
+      .get(),
+    db
+      .collection(`users/${uid}/meals`)
+      .where("date", ">=", fromDay)
+      .get(),
+  ]);
+  const found = [];
+  for (const d of workouts.docs) {
+    const day = rules.earlyDayOf(millisOf((d.data() || {}).createdAt), tz);
+    if (day) found.push(day);
+  }
+  for (const d of runs.docs) {
+    const data = d.data() || {};
+    if (!isVolumeEligibleRun(data)) continue;
+    const day = rules.earlyDayOf(millisOf(data.completedAt), tz);
+    if (day) found.push(day);
+  }
+  for (const d of meals.docs) {
+    const m = d.data() || {};
+    if (!isActiveMealDoc(m)) continue;
+    const day = rules.earlyDayOf(millisOf(m.createdAt), tz);
+    if (day) found.push(day);
+  }
+  return found;
+}
+
+/** early_bird's days for a log at `atMs`, while it is still to earn. */
 async function earlyDaysFor(db, uid, earned, atMs) {
   if (earned.has("early_bird") || !Number.isFinite(atMs)) return [];
-  const day = rules.earlyDayOf(atMs, await timezoneOf(db, uid));
-  return day ? [day] : [];
+  const tz = await timezoneOf(db, uid);
+  const day = rules.earlyDayOf(atMs, tz);
+  if (!day) return [];
+  const fromDay = rules.addDays(day, -90);
+  const backfilled = await historicalEarlyDays(db, uid, fromDay, tz).catch(
+    () => []
+  );
+  return rules.keptEarlyDays([day], backfilled);
 }
 
 /** The days with a saved workout, and with a run the challenges would

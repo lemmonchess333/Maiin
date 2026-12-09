@@ -6,7 +6,7 @@
  * post's own page nothing links back to itself.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ActivityCard from "../ActivityCard";
 import type { FeedItem } from "../../../hooks/useSocialFeed";
@@ -133,7 +133,7 @@ describe("a feed card opens its post", () => {
     renderCard(run());
     for (const name of [
       "Give props",
-      /props — show list/,
+      /props, show list/,
       "View comments",
       "More options",
     ]) {
@@ -173,5 +173,16 @@ describe("a feed card opens its post", () => {
     renderCard(run(), { linkToPost: false });
     expect(postLinks("r1")).toHaveLength(0);
     expect(screen.getByText("Tempo run")).toBeTruthy();
+  });
+
+  it("grows its menu from the ⋯ that opened it", () => {
+    renderCard(run());
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    const menu = screen.getByRole("menu");
+    // The ⋯ sits above the menu's right edge; jsdom has no @starting-style,
+    // so this holds the classes that make it so.
+    expect(menu).toHaveClass("origin-top-right");
+    expect(menu).toHaveClass("starting:opacity-0");
+    expect(menu).toHaveClass("duration-150");
   });
 });

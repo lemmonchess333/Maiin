@@ -20,8 +20,6 @@ import {
   runTransaction,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
-import { deleteFoodPhoto } from "@/lib/foodPhotoStore";
-import { invalidateFoodPhotoCache } from "@/hooks/useFoodPhotoUrls";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -37,8 +35,11 @@ import {
   clampFoodName,
   undoMealEntries,
   restoreMealEntries,
-  hardDeleteMealEntry,
+  hardDeleteMealWithPhoto,
 } from "@/lib/mealEntry";
+import { ATHLETE_MICRO_KEYS, type AthleteMicroKey } from "@/lib/microTargets";
+
+export type MealMicros = Partial<Record<AthleteMicroKey, number>>;
 
 export interface MealItem {
   name: string;
@@ -50,6 +51,9 @@ export interface MealItem {
   fiber?: number;
   sugar?: number;
   sodium?: number;
+  /** Optional athlete micronutrients & electrolytes (mg/mcg/g) from barcode
+   *  labels, custom foods, or enriched entries. */
+  micros?: MealMicros;
   /** F1d per-item locks: the fields of this item a person has set by
    *  hand, which a later automatic refinement must leave alone. */
   userEditedFields?: string[];
@@ -67,6 +71,7 @@ export interface Meal {
   totalFiber?: number;
   totalSugar?: number;
   totalSodium?: number;
+  totalMicros?: MealMicros;
   /** User-selected meal slot. When set, getMealCategory in Food.tsx uses this
    *  instead of the time-of-day heuristic. Persisted from the "+ Snacks" /
    *  "+ Breakfast" / ... targeting flow so a snack logged at 9am goes to
@@ -148,11 +153,27 @@ function safeNum(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function parseMicroBag(raw: unknown): MealMicros | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const record = raw as Record<string, unknown>;
+  const out: MealMicros = {};
+  let any = false;
+  for (const key of ATHLETE_MICRO_KEYS) {
+    const n = Number(record[key]);
+    if (Number.isFinite(n) && n > 0) {
+      out[key] = n;
+      any = true;
+    }
+  }
+  return any ? out : undefined;
+}
+
 /* Exported so the range-scoped and archive queries parse meal docs with
    THIS function rather than a second copy of it — the shape of a meal doc
    is one decision, and a parser that drifts is the mirror-parity failure
    this repo pays for most often. */
 export function parseMealDoc(id: string, raw: Record<string, unknown>): Meal {
+  const totalMicros = parseMicroBag(raw.totalMicros);
   return {
     id,
     date: typeof raw.date === "string" ? raw.date : "",
@@ -165,6 +186,7 @@ export function parseMealDoc(id: string, raw: Record<string, unknown>): Meal {
     totalFiber: raw.totalFiber != null ? safeNum(raw.totalFiber) : undefined,
     totalSugar: raw.totalSugar != null ? safeNum(raw.totalSugar) : undefined,
     totalSodium: raw.totalSodium != null ? safeNum(raw.totalSodium) : undefined,
+    ...(totalMicros ? { totalMicros } : {}),
     // Preserve the user-selected meal slot — without this the field was
     // being written to Firestore but stripped on read, so `+ Snacks`
     // flow always fell through to the breakfast/lunch/dinner time
@@ -495,9 +517,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   const hardDeleteMeal = useCallback(
     async (mealId: string) => {
       if (!uid) throw new Error("Sign in again before deleting this meal.");
-      await hardDeleteMealEntry(uid, mealId);
-      await deleteFoodPhoto(uid, mealId);
-      invalidateFoodPhotoCache(uid, mealId);
+      await hardDeleteMealWithPhoto(uid, mealId);
     },
     [uid]
   );

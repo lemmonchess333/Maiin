@@ -56,14 +56,10 @@ vi.mock("@/components/run/RunLaunchCard", () => ({
     racePace,
   }: {
     purpose?: string | null;
-    racePace?: { kind: string; blockKm?: number } | null;
+    racePace?: { kind: string } | null;
   }) => (
     <div>
-      <p data-testid="finish">
-        {racePace?.kind === "finish"
-          ? `${racePace.blockKm} km`
-          : (racePace?.kind ?? "none")}
-      </p>
+      <p data-testid="finish">{racePace?.kind ?? "none"}</p>
       <p data-testid="purpose">{purpose}</p>
     </div>
   ),
@@ -132,12 +128,18 @@ function launchLong(
   };
 }
 
-describe("Run launch card — a long run that finishes at race pace", () => {
-  it("names the finish the run will play, and why it's in the week", () => {
+describe("Run launch card — race pace in a long run is the plan's alone (Eng1 call 12)", () => {
+  it("launches a plain build long run with no race-pace finish, with a goal time too", () => {
+    // It played the last 5 of its 15 km at the goal pace.
     const { finish, purpose } = launchLong(6330);
-    // 15 km: the last 5 at the goal pace, as the run's own block.
-    expect(finish).toBe("5 km");
-    expect(purpose).toMatch(/rehearses race day/);
+    expect(finish).toBe("none");
+    expect(purpose).toMatch(/^The week’s anchor run/);
+  });
+
+  it("launches the plan's race-pace long run with its blocks at the goal pace", () => {
+    const { finish, purpose } = launchLong(6330, "long_16k_hmp", "long");
+    expect(finish).toBe("blocks");
+    expect(purpose).toMatch(/rehearses race pace/);
   });
 
   it("names a tempo at the goal pace, and why it's in the week", () => {

@@ -65,6 +65,7 @@ function computeFingerprint(
       run.avgPace,
       run.templateId,
       run.activityType,
+      run.scheduledRunId ?? null,
       run.createdAt instanceof Date
         ? run.createdAt.getTime()
         : typeof run.createdAt === "object"

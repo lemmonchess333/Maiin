@@ -16,7 +16,8 @@
 import { useState } from "react";
 import { Trash2, RotateCcw, Utensils } from "lucide-react";
 import { toast } from "@/lib/toast";
-import { useMeals, type Meal } from "@/hooks/useMeals";
+import { type Meal } from "@/hooks/useMeals";
+import { restoreMealEntries, hardDeleteMealWithPhoto } from "@/lib/mealEntry";
 import { useDeletedMeals } from "@/hooks/useDeletedMeals";
 import { DELETED_MEAL_RETENTION_DAYS, purgeCountdown } from "@/lib/mealPurge";
 import { useUid } from "@/lib/auth";
@@ -25,7 +26,9 @@ import { haptic } from "@/lib/haptic";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function deletedAtMs(meal: Meal): number {
   const v = meal.deletedAt;
@@ -77,18 +80,12 @@ function TimeLeft({
 
 export default function SettingsRecentlyDeleted() {
   const uid = useUid();
-  /* The LIST comes from its own query, ordered by deletion time — the
-     question this screen asks. `useMeals` answers a different one (the
-     newest 400 by `createdAt`), so a meal logged months ago and deleted
-     today was absent from it and could not be restored here at all.
-
-     The two writers still come from `useMeals`: both take a meal id and
-     write, so they are independent of which query loaded the row, and a
-     second copy of them is a second place for the soft-delete contract to
-     drift. */
-  const { restoreMeal, hardDeleteMeal } = useMeals();
-  const { deletedMeals, loading } = useDeletedMeals(uid);
+  /* The LIST comes from its own query ordered by deletion time. Restore and
+     permanent delete call the stateless writers in `src/lib/mealEntry.ts`
+     directly instead of mounting a wasted 400-doc `useMeals()` listener. */
+  const { deletedMeals, loading, error, retry } = useDeletedMeals(uid);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState<Meal | null>(null);
   // The days left are read against the time the page opened: a count in
   // whole days does not need to tick while it is open.
   const [nowMs] = useState(() => Date.now());
@@ -99,11 +96,11 @@ export default function SettingsRecentlyDeleted() {
   );
 
   async function handleRestore(meal: Meal) {
-    if (pendingId) return;
+    if (pendingId || !uid) return;
     setPendingId(meal.id);
     haptic();
     try {
-      await restoreMeal(meal.id);
+      await restoreMealEntries(uid, [meal.id]);
       toast.success(`${meal.foodName || "Meal"} restored.`);
     } catch (e) {
       logger.error("[SettingsRecentlyDeleted] restore failed", e);
@@ -115,10 +112,12 @@ export default function SettingsRecentlyDeleted() {
 
   async function handleHardDelete(meal: Meal) {
     if (pendingId) return;
+    setConfirmingDelete(null);
     setPendingId(meal.id);
     haptic("error");
     try {
-      await hardDeleteMeal(meal.id);
+      if (!uid) throw new Error("Sign in again before deleting this meal.");
+      await hardDeleteMealWithPhoto(uid, meal.id);
       toast.success(`${meal.foodName || "Meal"} permanently deleted.`);
     } catch (e) {
       logger.error("[SettingsRecentlyDeleted] hard-delete failed", e);
@@ -141,8 +140,14 @@ export default function SettingsRecentlyDeleted() {
     >
       {loading && sorted.length === 0 ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : error && sorted.length === 0 ? (
+        <ErrorState
+          title="Couldn’t load deleted meals"
+          description="Check your connection and try again."
+          retry={{ label: "Retry", onClick: retry }}
+        />
       ) : sorted.length === 0 ? (
-        <Card>
+        <Card tone="flat">
           <EmptyState
             compact
             icon={Utensils}
@@ -157,7 +162,7 @@ export default function SettingsRecentlyDeleted() {
             const deletedMs = deletedAtMs(meal);
             const relative = formatRelative(deletedMs);
             return (
-              <li key={meal.id} className="rounded-xl bg-card card-shadow p-3">
+              <li key={meal.id} className="rounded-xl bg-card surface-flat p-3">
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">
@@ -186,12 +191,12 @@ export default function SettingsRecentlyDeleted() {
                     Restore
                   </Button>
                   <Button
-                    variant="destructive"
-                    onClick={() => handleHardDelete(meal)}
+                    variant="ghost"
+                    onClick={() => setConfirmingDelete(meal)}
                     disabled={pendingId !== null}
                     aria-busy={isPending || undefined}
                     aria-label={`Permanently delete ${meal.foodName || "meal"}`}
-                    className="min-w-0"
+                    className="min-w-0 text-destructive-strong hover:bg-destructive/10"
                     leftIcon={<Trash2 className="size-4" />}
                   >
                     <span className="min-w-0 break-words">
@@ -204,6 +209,17 @@ export default function SettingsRecentlyDeleted() {
           })}
         </ul>
       )}
+      <ConfirmDialog
+        open={confirmingDelete !== null}
+        title={`Permanently delete ${confirmingDelete?.foodName || "this meal"}?`}
+        description="This removes the meal and any attached photo for good. It can’t be undone."
+        confirmLabel="Delete permanently"
+        destructive
+        onConfirm={() => {
+          if (confirmingDelete) void handleHardDelete(confirmingDelete);
+        }}
+        onCancel={() => setConfirmingDelete(null)}
+      />
     </SettingsSection>
   );
 }

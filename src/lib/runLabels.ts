@@ -80,6 +80,7 @@ export function durationLabel(durationSec: number): string {
   if (m >= 60) {
     const h = Math.floor(m / 60);
     const mm = m % 60;
+    // eslint-disable-next-line tropos/unit-treatment -- durationLabel's hour form waits on this file's own rewording pass, which routes it through formatDuration
     return `${h}h ${String(mm).padStart(2, "0")}m`;
   }
   return `${m}:${String(s).padStart(2, "0")}`;
@@ -240,10 +241,11 @@ export function longRunDistanceLabel(km: number, unit: DistanceUnit): string {
 
 /**
  * A planned run's name (Run21 (2)): the template's, and a run with work at
- * the goal race pace says so. A long run that finishes at it is "Long 18K
- * with race pace", running-evidence Appendix B's "Long run with race pace";
- * a tempo run at it is "20 Min Tempo at race pace". The race pace is
- * `racePaceWorkFor`'s, the launch's own gate.
+ * the goal race pace says so: a tempo run at it is "20 Min Tempo at race
+ * pace". A long run with race-pace blocks is named for them by its
+ * template ("Long 20K with marathon pace"); since Eng1 call 12 no plain
+ * long run finishes at race pace. The race pace is `racePaceWorkFor`'s,
+ * the launch's own gate.
  */
 export function runSessionName(
   template: Pick<RunTemplate, "name"> | null | undefined,
@@ -254,7 +256,6 @@ export function runSessionName(
 ): string {
   if (!template) return fallback;
   const name = runTemplateName(template.name, unit);
-  if (racePace?.kind === "finish") return `${name} with race pace`;
   if (racePace?.kind === "tempo") return `${name} at race pace`;
   return name;
 }

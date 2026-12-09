@@ -183,7 +183,8 @@ vi.mock("@/hooks/useRunTimer", () => ({
     rehydrate: () => {},
     recalcNow: () => {},
     formatTime: () => "30:00",
-    getAccumulatedSeconds: () => 1800,
+    // The clock the page reads its seconds from: the second drawn, here.
+    getAccumulatedSeconds: () => h.elapsed,
   }),
 }));
 vi.mock("@/hooks/useWakeLock", () => ({
@@ -275,6 +276,7 @@ function Summary() {
       activityType: string;
       target: { type: string; value?: number };
       hotDay?: boolean;
+      startWeather?: { temperatureC: number; dewPointC: number };
       heatAdjustment?: {
         from: number;
         to: number;
@@ -284,15 +286,28 @@ function Summary() {
       planMetadata?: { scheduledRunId: string | null };
     };
   };
-  const { activityType, target, hotDay, heatAdjustment, planMetadata } =
-    state.runConfig;
+  const {
+    activityType,
+    target,
+    hotDay,
+    startWeather,
+    heatAdjustment,
+    planMetadata,
+  } = state.runConfig;
   const adjusted = heatAdjustment
     ? `adjusted ${heatAdjustment.from}–${heatAdjustment.to}${heatAdjustment.effortOnly ? " by feel" : ""}${heatAdjustment.hrCeiling ? ` under ${heatAdjustment.hrCeiling} bpm` : ""}`
     : "not adjusted";
   return (
-    <p>
-      {`${activityType} · ${target.type} ${target.value ?? "-"} · ${hotDay ? "hot day" : "no hot day"} · ${adjusted} · ${planMetadata?.scheduledRunId ?? "no plan"}`}
-    </p>
+    <>
+      <p>
+        {`${activityType} · ${target.type} ${target.value ?? "-"} · ${hotDay ? "hot day" : "no hot day"} · ${adjusted} · ${planMetadata?.scheduledRunId ?? "no plan"}`}
+      </p>
+      <p data-testid="start-weather">
+        {startWeather
+          ? `${startWeather.temperatureC} °C, dew point ${startWeather.dewPointC} °C`
+          : "no weather kept"}
+      </p>
+    </>
   );
 }
 
@@ -459,6 +474,10 @@ describe("a hot day, started from Home", () => {
         "tempo · pace 319 · hot day · not adjusted · runday_today"
       )
     ).toBeInTheDocument();
+    // Eng3 call 4: the weather it started in goes with it.
+    expect(screen.getByTestId("start-weather")).toHaveTextContent(
+      "32 °C, dew point 25.8 °C"
+    );
   });
 
   it("adjusts the tempo for heat: the eased pace as a range, then the run carries it", async () => {
@@ -562,6 +581,11 @@ describe("a hot day, started from Home", () => {
     await skipCountdown();
     expect(screen.getByText("Finding GPS")).toBeInTheDocument();
     expect(h.launchCardRenders).toBe(0);
+    // Eng3 call 4: no weather read, none kept.
+    await finishOnTheTreadmill();
+    expect(screen.getByTestId("start-weather")).toHaveTextContent(
+      "no weather kept"
+    );
   });
 
   it("waits for a slow weather read only so long, then starts the tempo", async () => {

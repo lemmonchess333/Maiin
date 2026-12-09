@@ -111,7 +111,7 @@ describe("useRunTimer", () => {
     expect(result.current.elapsed).toBeGreaterThanOrEqual(5);
   });
 
-  it("recalcNow does nothing when paused", () => {
+  it("recalcNow adds nothing while paused", () => {
     const { result } = renderHook(() => useRunTimer());
     act(() => result.current.start());
     vi.advanceTimersByTime(3000);
@@ -121,8 +121,72 @@ describe("useRunTimer", () => {
     vi.advanceTimersByTime(10000);
     act(() => result.current.recalcNow());
 
-    // Should not change — timer is paused
+    // The time paused is not the run's.
     expect(result.current.elapsed).toBe(pausedElapsed);
+  });
+
+  /* Audit H1: auto-pause stops the clock from a GPS point, which the
+     phone's background watcher delivers with the screen locked while the
+     page's one-second interval is held back. The second drawn is then the
+     last one ticked, minutes behind the clock, and the finish, the cues,
+     the steps and the End dialog's too-short check all read it. */
+  describe("with the screen locked, ticks held back", () => {
+    it("a pause shows the time it banked, not the last second ticked", () => {
+      const { result } = renderHook(() => useRunTimer());
+      const started = Date.now();
+      act(() => result.current.start());
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+      expect(result.current.elapsed).toBe(15);
+      // 25 minutes locked: no tick reaches the page.
+      vi.setSystemTime(started + 1_515_000);
+      act(() => result.current.pause());
+      expect(result.current.getAccumulatedSeconds()).toBe(1515);
+      expect(result.current.elapsed).toBe(1515);
+    });
+
+    it("back on the screen, recalcNow while paused draws the banked time", () => {
+      const { result } = renderHook(() => useRunTimer());
+      const started = Date.now();
+      act(() => result.current.start());
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+      vi.setSystemTime(started + 1_515_000);
+      act(() => result.current.pause());
+      vi.setSystemTime(started + 1_600_000);
+      act(() => result.current.recalcNow());
+      expect(result.current.elapsed).toBe(1515);
+    });
+
+    it("read straight after a pause, before a render, counts the run once", () => {
+      const { result } = renderHook(() => useRunTimer());
+      const started = Date.now();
+      act(() => result.current.start());
+      vi.setSystemTime(started + 600_000);
+      let read = 0;
+      act(() => {
+        // Auto-pause, then the finish, on one GPS point: no render between.
+        result.current.pause();
+        read = result.current.getAccumulatedSeconds();
+      });
+      expect(read).toBe(600);
+    });
+
+    it("recalcNow straight after a resume, before a render, reads the running clock", () => {
+      const { result } = renderHook(() => useRunTimer());
+      act(() =>
+        result.current.rehydrate({ accumulatedSeconds: 600, isRunning: false })
+      );
+      const resumed = Date.now();
+      act(() => {
+        result.current.resume();
+        vi.setSystemTime(resumed + 30_000);
+        result.current.recalcNow();
+      });
+      expect(result.current.elapsed).toBe(630);
+    });
   });
 
   /* ── Phase B3 ─────────────────────────────────────────────────
