@@ -516,9 +516,15 @@ export default function Run() {
   // to start or to show itself, "starting" from the start until the GPS
   // screen takes over, "done" otherwise. The setup surfaces stay hidden
   // until "done", so the run's own card never flashes up on the way in.
+  const [easierRequested, setEasierRequested] = useState(
+    () => searchParams.get("easier") === "1"
+  );
   const [arrival, setArrival] = useState<"deciding" | "starting" | "done">(
     () =>
-      searchParams.get(START_ON_ARRIVAL_PARAM) === "1" ? "deciding" : "done"
+      searchParams.get(START_ON_ARRIVAL_PARAM) === "1" ||
+      searchParams.get("easier") === "1"
+        ? "deciding"
+        : "done"
   );
   /* Heat (heatAdjustment.ts): the weather where the phone is, read once as
      the page opens. On a hot day the planned run's card offers to adjust
@@ -1263,25 +1269,22 @@ export default function Run() {
   const runReadiness = useTodayReadiness(undefined, bodySignals.signals, {
     todayHardRun: checkLaunchReadiness,
   });
-  const startReadinessEasySwap = () => {
+  const buildReadinessEasySwapConfig = () => {
     const base = buildLaunchConfig(
       planDecision,
       profile?.audioCues !== false,
       launchShoeId
     );
-    if (heatSwapMinutes !== null) {
-      handleStart(heatSwapConfig(base, heatSwapMinutes));
-      return;
-    }
-    if (structuredLongRun) {
-      handleStart(heatLongSwapConfig(base));
-      return;
-    }
+    if (heatSwapMinutes !== null) return heatSwapConfig(base, heatSwapMinutes);
+    if (structuredLongRun) return heatLongSwapConfig(base);
     const easyMinutes = Math.max(
       25,
       Math.round(((launchWorkout?.estimatedDuration ?? 45) * 0.65) / 5) * 5
     );
-    handleStart(heatSwapConfig(base, easyMinutes));
+    return heatSwapConfig(base, easyMinutes);
+  };
+  const startReadinessEasySwap = () => {
+    handleStart(buildReadinessEasySwapConfig());
   };
   const launchReadiness =
     launchIsHardRun &&
@@ -1450,7 +1453,9 @@ export default function Run() {
     const audioCuesOn = profile?.audioCues !== false;
     const config =
       kind === "planned"
-        ? buildLaunchConfig(planDecision, audioCuesOn, launchShoeId)
+        ? easierRequested
+          ? buildReadinessEasySwapConfig()
+          : buildLaunchConfig(planDecision, audioCuesOn, launchShoeId)
         : buildTileConfig(
             "freerun",
             paceTable,
@@ -1458,6 +1463,7 @@ export default function Run() {
             audioCuesOn,
             launchShoeId
           );
+    if (easierRequested) setEasierRequested(false);
     handleStart(config).catch((err) => {
       logger.error("[Run] Start from Home failed", err);
       setArrival("done");
@@ -1488,7 +1494,9 @@ export default function Run() {
   }, [arrival, arrivalWaitsForHeat]);
   const heatFirst =
     heat.level === "extreme" ||
-    (heat.level === "hot" && (heatCanAdjust || heatSwapKind !== null));
+    (!easierRequested &&
+      heat.level === "hot" &&
+      (heatCanAdjust || heatSwapKind !== null));
   const arrivalHeat: ArrivalHeat =
     heat.status === "read"
       ? heatFirst
@@ -1515,6 +1523,7 @@ export default function Run() {
     setSearchParams(
       (params) => {
         params.delete(START_ON_ARRIVAL_PARAM);
+        params.delete("easier");
         return params;
       },
       { replace: true, state: arrivalState }
@@ -1523,6 +1532,7 @@ export default function Run() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     setArrival(decision === "show" ? "done" : "starting");
     if (decision !== "show") startArrivalRun(decision);
+    else if (easierRequested) setEasierRequested(false);
   }, [
     arrival,
     phase,
@@ -1533,6 +1543,7 @@ export default function Run() {
     arrivalPlannedRun,
     arrivalHeat,
     arrivalState,
+    easierRequested,
     setSearchParams,
   ]);
 

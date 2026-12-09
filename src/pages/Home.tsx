@@ -648,7 +648,10 @@ export default function Home() {
       return null;
     }
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.lift ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
       easierTarget: `${heroLift.startTarget}&easier=1`,
       easierSummary: summarizeEasier(
@@ -676,10 +679,16 @@ export default function Home() {
     ) {
       return null;
     }
+    const easierTarget = heroRun.startTarget.includes("?")
+      ? `${heroRun.startTarget}&easier=1`
+      : `${heroRun.startTarget}?easier=1`;
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.run ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
-      easierTarget: "/run?easier=1",
+      easierTarget,
       easierSummary: "swap to an easy run",
     };
   }, [
