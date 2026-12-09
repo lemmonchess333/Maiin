@@ -197,12 +197,18 @@ export const FEATURES: Feature[] = [
       { goto: "" },
       { click: { role: "button", name: "Get started", exact: true } },
       { url: /\/setup$/ },
-      { see: { role: "button", name: SETUP_OPTIONS.aims[0], exact: false } },
+      {
+        see: {
+          role: "radio",
+          name: SETUP_OPTIONS.activities[0],
+          exact: false,
+        },
+      },
       { absent: { css: "#login-email" } },
     ],
     expected:
-      "Setup's first question, signed out: the aims to choose from " +
-      "(Build muscle first), with no sign-in or sign-up form on screen.",
+      "Setup's first question, signed out: lifting, running or both " +
+      "(Strength first first), with no sign-in or sign-up form on screen.",
   },
   {
     id: "public-pages",
@@ -389,11 +395,11 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "program" },
       { click: { role: "button", name: WORKOUT.start, exact: true } },
-      { see: { role: "button", name: /^Complete / }, timeoutMs: 20_000 },
+      { see: { role: "button", name: WORKOUT.logSet }, timeoutMs: 20_000 },
     ],
     expected:
-      "The workout screen: the first exercise's sets with weight and reps, " +
-      "a Complete control per set and the rest timer; nothing saved.",
+      "The workout screen: the set in hand with its weight and reps and " +
+      "its Log set button, and the rest timer; nothing saved.",
   },
   {
     id: "lift-day-page",
@@ -724,7 +730,7 @@ export const FEATURES: Feature[] = [
     route: "/activity/:activityId",
     steps: [
       { goto: "activity/rich-feed-push" },
-      { click: { role: "button", name: /props — show list$/ } },
+      { click: { role: "button", name: /props, show list$/ } },
       { see: { text: "Jordan Reyes" } },
     ],
     expected:
