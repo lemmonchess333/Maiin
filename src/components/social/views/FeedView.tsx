@@ -136,7 +136,7 @@ export default function FeedView({
   const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
     true,
     ALL_RACE_FILTERS,
-    { skipCounts: true }
+    { skipCounts: true, enabled: active && shown === "communities" }
   );
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),

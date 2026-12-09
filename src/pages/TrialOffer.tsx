@@ -56,16 +56,11 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
 import StepDetails from "@/components/StepDetails";
+import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
 
 /** The analytics source of every paywall event this screen sends: the
  *  offer that follows setup. */
 const SOURCE = "onboarding" as const;
-
-const PRO_RACE_LABELS: Record<string, string> = {
-  half: "Your full half marathon plan beyond week 1",
-  marathon: "Your full marathon plan beyond week 1",
-  ultra: "Your full ultra plan beyond week 1",
-};
 
 export default function TrialOffer() {
   const { user, profile } = useAuth();
@@ -153,8 +148,8 @@ export default function TrialOffer() {
   };
 
   const canBuy = onSale && !!plans && !!selected;
-  const raceGoalBullet = profile?.raceGoal?.distance
-    ? PRO_RACE_LABELS[profile.raceGoal.distance]
+  const raceGoalBullet = isProRaceDistance(profile?.raceGoal?.distance)
+    ? `Your full ${proRaceName(profile.raceGoal.distance)} plan beyond week 1`
     : undefined;
   const dayOneBullets = raceGoalBullet
     ? [...TRIAL_OFFER_COPY.dayOne, raceGoalBullet]

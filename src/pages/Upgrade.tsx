@@ -310,17 +310,24 @@ export default function Upgrade() {
     });
   };
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     track("paywall_cta_clicked", {
       source,
       selectedPlan,
       platform,
     });
-    void startCheckout(selectedPlan, {
+    const outcome = await startCheckout(selectedPlan, {
       source,
       entryPoint: "upgrade",
       withTrial,
     });
+    if (outcome?.kind === "bought") {
+      setStatusBanner({
+        kind: "success",
+        message: "You’re on Pro.",
+      });
+      toast.success("Pro is on");
+    }
   };
 
   const handleManageSubscription = async () => {
@@ -559,11 +566,16 @@ export default function Upgrade() {
                 feature: undefined,
               };
             case "race_plan":
+              return {
+                heading: "Unlock your full race plan",
+                sub: "Continue your half marathon, marathon, or ultra build beyond week 1, with adaptive paces and weekly fuel targets.",
+                feature: undefined,
+              };
             case "paces":
               return {
-                heading: "Keep your fuel matched to your training",
-                sub: "Pro logs meals from a photo and adapts your calorie target as your mileage climbs.",
-                feature: "adaptive_tdee" as const,
+                heading: "Running paces that follow your fitness",
+                sub: "Pro updates your easy, tempo, and interval paces as your runs get faster, alongside photo logging and adaptive calories.",
+                feature: undefined,
               };
             case "trial_end":
             case "trial_strip":

@@ -189,14 +189,21 @@ describe("the trial offer at the end of setup", () => {
     }
   );
 
-  it("adds the runner's race plan beyond week 1 when they set up a half, marathon, or ultra", () => {
-    phone();
-    h.profile = { ...h.profile, raceGoal: { distance: "half" } };
-    show();
-    expect(
-      screen.getByText("Your full half marathon plan beyond week 1")
-    ).toBeInTheDocument();
-  });
+  it.each([
+    ["half", "Your full half marathon plan beyond week 1"],
+    ["marathon", "Your full marathon plan beyond week 1"],
+    ["50k", "Your full 50K plan beyond week 1"],
+    ["50mi", "Your full 50-mile race plan beyond week 1"],
+    ["100k", "Your full 100K plan beyond week 1"],
+  ] as const)(
+    "adds the runner's %s race plan beyond week 1",
+    (distance, expected) => {
+      phone();
+      h.profile = { ...h.profile, raceGoal: { distance } };
+      show();
+      expect(screen.getByText(expected)).toBeInTheDocument();
+    }
+  );
 
   it("a purchase waiting on approval goes Home and says so", async () => {
     phone();
