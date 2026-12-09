@@ -1006,6 +1006,7 @@ export default function ProgrammeRunSection({
   // date, never inside it ("Up next · Tue 27" over "Oct").
   const selectedDateLabel = format(
     parseLocalDate(selectedDateKey),
+    // eslint-disable-next-line tropos/date-treatment -- this file is being reworded in a pass of its own; move this onto formatShortWeekdayDayMonth there
     "EEE d MMM"
   ).replace(/ /g, " ");
   // Adaptive Paces: the user's personalised pace for the selected session,

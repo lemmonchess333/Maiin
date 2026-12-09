@@ -83,9 +83,9 @@ e2e/                    # Playwright specs; screenshot capture specs in e2e/scre
 
 ## Pages (src/pages/)
 
-Every `path=` in `src/App.tsx` is named here, and every file named here
-exists — pinned by `claudeMdFreshness.test.ts` in both directions
-(`/dev/*` is the one allowlisted family). Add the row with the route.
+Every `path=` in `src/App.tsx` is named here (`/dev/*` as one family),
+and every file named here exists. Nothing checks this since #3815 removed
+its test: add the row with the route, and remove it with the page.
 
 | Page                                   | Route                              | Description                                                                     |
 | -------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
@@ -321,11 +321,9 @@ Runtime: **Node 22** | Language: **Plain JS (CommonJS)**
 
 The table below is a SELECTION, not the inventory — it names 10 of the
 functions `functions/index.js` exports. The Pages table above claims
-completeness and is pinned both ways; this one does not and is not, so do
-not read a function's absence here as evidence it does not exist. The
-authoritative list is `grep -oE "^exports\.[A-Za-z0-9_]+" functions/index.js`.
-What IS pinned: the runtime above matches `firebase.json`, and every
-function named below still exists (`claudeMdFreshness.test.ts`).
+completeness; this one does not, so do not read a function's absence here
+as evidence it does not exist. The authoritative list is
+`grep -oE "^exports\.[A-Za-z0-9_]+" functions/index.js`.
 
 | Function                        | Trigger                     | Purpose                                                                                            |
 | ------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -395,21 +393,27 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
 - **Dates:** en-GB day-before-month ("22 Aug", "Saturday 23 August") via the
   `src/utils/formatters.ts` helpers. Locale-less `toLocaleDateString` follows
   the DEVICE (renders "Aug 22" on a US phone) and month-first date-fns
-  patterns ("MMM d") are the same bug in disguise — both are banned by
-  `src/utils/__tests__/dateTreatment.test.ts`. Chart-axis "22/8" numerals are
-  their own compact register and exempt.
+  patterns ("MMM d") are the same bug in disguise. The `tropos/date-treatment`
+  lint rule refuses both, a day-first pattern written outside
+  `formatters.ts`, and a stored day key ("2026-10-17") printed as stored.
+  Chart-axis "22/8" numerals are their own compact register and exempt.
 - **Times:** 24-hour "HH:mm" ("07:10", "13:13") via `formatTimeOfDay` in
   `src/utils/formatters.ts`. A clock pattern written at the site (date-fns
   "h:mm a", even "HH:mm"), an Intl time (`toLocaleTimeString`, an `hour`
-  option) and AM/PM in copy are banned by
-  `src/utils/__tests__/timeTreatment.test.ts`. Durations and paces ("23:41",
-  "5:18 /km") are not times of day.
-- **Units:** spaced — "60 kg", "5.2 km", "400 m", "2,633 kcal", and a pace "5:34 /km"
-  (`src/utils/__tests__/unitTreatment.test.ts` bans unspaced kg/km and a pace glued to its unit, including
-  the `${x}kg` template form). Two named exceptions: grams on the food
-  surface stay unspaced ("128g" — MacroColumn's documented house style), and
+  option) and AM/PM in copy are refused by `tropos/time-treatment`.
+  Durations and paces ("23:41", "5:18 /km") are not times of day.
+- **Units:** spaced — "60 kg", "5.2 km", "400 m", "2,633 kcal", a pace
+  "5:34 /km", a duration "3 min" or "1 h 5 min", and a signed figure
+  "−0.27" with the true minus (`withSign`). `tropos/unit-treatment`
+  refuses unspaced kg/km (the `${x}kg` template form included), a pace
+  glued to its unit, "3min", "1h 05m" and a sign written for the positive
+  case only. Two named exceptions: grams on the food surface stay unspaced
+  ("128g" — MacroColumn's documented house style), and
   `ShareCardRenderer`'s compact forms ("12.3km") are a deliberate
   space-constrained variant on the rasterised card.
+- **The three `tropos/` rules** live in `scripts/eslint/tropos-rules.js`.
+  An exception is an `eslint-disable-next-line` at its site with the
+  reason; `npm run lint` fails on one that no longer disables anything.
 
 ## Testing
 
@@ -431,18 +435,13 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
 - Run: `npm run test` (single run) or `npm run test:watch` (watch mode)
 
 **CI runs the same suite five ways, and knowing that changes what you
-write.** `unit` runs the whole suite on every pull request. On a pull
-request each variant below runs the tests its changes reach (`vitest
-related` on the changed files, plus every test whose text names one:
-`scripts/ci/variant-suite.mjs`), the whole suite when a change can reach
-any test without an import (dependencies, test config and setup,
-`__mocks__`, `scripts/ci`, `ci.yml`), and does not run when only
-root-level markdown, `docs/`, plan files or `ios/` changed
-(`scripts/ci/classify-changes.mjs`). Twice a
-day every variant runs the whole suite on main, and a red scheduled run
-opens or updates one `ready-for-agent` issue naming the commits since the
-last green one. Each variant exists because the single-condition run had
-been hiding a real defect:
+write.** `unit` runs the whole suite on every pull request. The four
+variants below run on main every night (04:41 UTC) and on a manual run
+of CI, never on a pull request (#3815), so a variant your change breaks
+goes red the next morning. A red nightly run opens or updates one
+`ready-for-agent` issue naming the commits since the last green one.
+Each variant exists because the single-condition run had been hiding a
+real defect:
 
 | job             | condition                                         | what it caught                                                                                                                                                             |
 | --------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -456,10 +455,10 @@ Practical consequences: do not spell a thousands separator in an
 assertion (`src/test/localeGrouping.ts` builds it), do not pin a fixture
 to a date literal that some window has to contain (derive it from the
 clock), and expect `unit-future` to go red a quarter BEFORE something
-expires rather than on the day. A variant failure in a test your change
-does not reach turns up in the scheduled run, not on your pull request.
+expires rather than on the day. When your change touches dates, times,
+locale or test order, run the matching variant locally before you push:
 
-Locally: `TROPOS_CLOCK_OFFSET_DAYS=90 npm run test` for the future run,
+`TROPOS_CLOCK_OFFSET_DAYS=90 npm run test` for the future run,
 `TROPOS_CLOCK_AT=2026-10-18 npm run test` to pin the day something
 breaks, `TZ=Pacific/Auckland` and `LC_ALL=de_DE.UTF-8` for the others.
 
@@ -498,9 +497,9 @@ already made for this repo.
 - Specs in `e2e/`: `*.spec.ts` run signed out on the `chromium` and `mobile` projects; `*.auth.spec.ts` and `*.capture.spec.ts` run on `auth-emulator` against the emulator rig
 - Run: `npm run test:e2e` or `npm run test:e2e:ui` (interactive)
 - Signed-in specs locally: `npm run test:e2e:auth`, which runs them one at a time as CI does; in parallel they share one seeded account and fail with nothing wrong in the app
-- Journeys (`e2e/journeys/*.auth.spec.ts`, the `journeys` project, CI's `journeys` job): one new account through weeks of the app, its day moved with the app open (`e2e/helpers/journey.ts`), the callables answered by their real handlers (`realCallables.ts`), and a trigger's step a journey needs run in its process (`serverSteps.ts`; the rig runs no Functions). Run them with `npm run test:e2e:journeys` against the emulators, in UTC. The names they find on screen live in `src/test/journeyScreens.ts`, pinned against the components by unit tests: rename a button there, not in a spec
+- Journeys (`e2e/journeys/*.auth.spec.ts`, the `journeys` project, CI's nightly `journeys` job): one new account through weeks of the app, its day moved with the app open (`e2e/helpers/journey.ts`), the callables answered by their real handlers (`realCallables.ts`), and a trigger's step a journey needs run in its process (`serverSteps.ts`; the rig runs no Functions). Run them with `npm run test:e2e:journeys` against the emulators, in UTC. The names they find on screen live in `src/test/journeyScreens.ts`, pinned against the components by unit tests: rename a button there, not in a spec
 - Capture specs, the emulator rig and screenshot diffs: `docs/agents/capture-rig.md`
-- `e2e/screenshots/largeText.capture.spec.ts` opens the main screens, every Settings section, a workout, a run, the detail pages, the Weekly review, sign-in, setup, Save your plan, the trial offer and Pro at 393 and 320 px with 1.35× and 2× text, and fails on anything past the screen or wider than its box. When it fails, fix the layout (wrap, give way, px for controls and margins), not the list: its `ACCEPTED` entries each carry a reason
+- `e2e/screenshots/largeText.capture.spec.ts` opens the main screens, every Settings section, a workout, a run, the detail pages, the Weekly review, sign-in, setup, Save your plan, the trial offer and Pro at 393 and 320 px with 1.35× and 2× text, and fails on anything past the screen or wider than its box. CI runs it only in the nightly `capture-specs` job, so run it on the rig yourself when you change a screen's layout. When it fails, fix the layout (wrap, give way, px for controls and margins), not the list: its `ACCEPTED` entries each carry a reason
 
 ## CI/CD
 
@@ -511,7 +510,7 @@ already made for this repo.
 - **deploy.yml:** Builds the whole app and deploys it to GitHub Pages (`/Maiin/`), the development and preview surface.
 - **deploy-hosting.yml:** Builds troposfit.com with `base: "/"` and deploys to Firebase Hosting. Since App1 Q52 (owner, 15 Nov 2026) that is the website, not the app: `npm run build:hosting` builds `website.html` (`src/website/`) alone and writes it out as `index.html` (`scripts/website/websiteEntry.ts`). It is the marketing site (Home, Lifting, Running, Food, Social, Pro, About, Press kit; `docs/website/design.md`), each page drawn into its own HTML after the build (`scripts/website/prerender.ts`) and served without a trailing slash, a shared post's page (`publicPostPage` fetches this `index.html`, which is Home) and a shared card's (`sharedCardPage`, Soc17), the legal and support pages and a real 404; firebase.json sends only the app's own addresses (`APP_ADDRESS_PREFIXES`) to Home, and every address already handed out keeps answering (`src/website/__tests__/websiteAddresses.test.tsx` follows each through firebase.json). It ships only `public/icons`, `public/legal` and the few drawings its pages use (`WEBSITE_PUBLIC_ART`) of the app's public folder, the worker that retires the app's at `sw.js` and `firebase-messaging-sw.js`, and the universal-links file, without whose `IOS_APP_ID_PREFIX` the build fails. The browser app is on Pages only. The web build's security headers (HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options`, a `frame-ancestors 'none'` CSP header, Permissions-Policy) live in `firebase.json` and ship ONLY via Hosting — GitHub Pages cannot set response headers, accepted because Pages is the preview surface, not the product. `frame-ancestors` is ignored in a `<meta>` CSP, which is why it is a header. Pinned by `hostingSecurityHeaders.test.ts`.
 - **deploy-ios.yml:** Separate and manual-only (`workflow_dispatch`): builds the web bundle into the iOS project and uploads to TestFlight. Its header marks it an unverified scaffold. Without the `IOS_DIST_CERT_*` secrets it makes each run's certificate and profile from the App Store Connect API key (`scripts/ios/asc-signing.mjs`, revoking the previous run's), so the owner needs no Mac (`docs/ios-release.md`).
-- **Required checks:** `unit` (the repository ruleset) and `emulator-tests` (main's branch protection). A check skipped by a job-level `if:` reports as passed, so `unit` never depends on what changed, and every job that does reads ci.yml's `changes` output through one fail-open condition. `ios-native-compile.yml` runs on a pull request only when a file the native compile reads changed, and daily on main. `ciChangeGating.test.ts` holds these shapes.
+- **Required checks:** `unit` (the repository ruleset) and `emulator-tests` (main's branch protection). A check skipped by a job-level `if:` reports as passed, so `unit` never depends on what changed, and every job that does reads ci.yml's `changes` output through one fail-open condition. `ios-native-compile.yml` runs on a pull request only when a file the native compile reads changed, and daily on main. ci.yml's unit variants and emulator-tests.yml's `capture-specs` and `journeys` run nightly on main and on a manual run, not on a pull request.
 - **Firebase project:** `adaptive-fitness-af8bb`
 
 ### Cloud Functions deploys and account deletion
@@ -698,9 +697,9 @@ Read `DESIGN_GUIDE.md` before UI work. It keeps one style across the app, and th
   Q31, 2026-11-13): steps feed the activity level offer under Food's
   wheel (`stepActivity.ts`, Pro, phone only), and Home asks to connect
   Health only where they can change the target.
-  `claudeMdFreshness.test.ts` fails when a name here stops rendering or
-  falls out of order; nothing notices a section missing from the line, so
-  re-read it against `src/pages/Home.tsx` when you add one to Home.
+  Nothing checks this line against the page since #3815 removed its
+  test, so re-read it against `src/pages/Home.tsx` when you add, rename
+  or move a section of Home.
 - **First week and first-use guide (FV1, owner 2026-10-04; App1,
   2026-11-13):** every account takes one first-week journey, XB1's v2
   (App1, whole-app grill Q27, ended the comparison group and removed the
@@ -720,7 +719,7 @@ Read `DESIGN_GUIDE.md` before UI work. It keeps one style across the app, and th
   that session (`firstWeekAction.ts`). `completeOnboarding` still stamps
   `activationJourneyVersion: 2` on every new account, for the activation
   report and app builds from before App1, but the app reads no account's
-  version (`oneFirstWeekJourney.test.ts`), so one stamped 1 or none gets
+  version, so one stamped 1 or none gets
   the same Home. `GuideHint` turns up once in each place it is used
   (Train's order, the first set, Food's composer, the first run), with
   nothing to meet first. The Tropos mark is the guide (no character; the
@@ -772,9 +771,9 @@ list's bar goes on both.
 
 ### Issue tracker
 
-GitHub Issues on `lemmonchess333/Maiin`. Local sessions use `gh`; agent
-harness sessions use the GitHub MCP tools (`mcp__github__*`). See
-`docs/agents/issue-tracker.md`.
+GitHub Issues on `lemmonchess333/Maiin`. Local sessions use `gh`; cloud
+sessions use `gh api` (REST only), or the GitHub MCP tools where the
+session has them. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
