@@ -76,15 +76,17 @@ export default function TrajectoryCard({
               "Start your week" zero-state nudge below is the calmer
               prompt to action. The row wraps, so at large text the chip
               goes under the count rather than past the card. */}
-          <div className="flex flex-wrap items-baseline gap-3 mb-3">
-            <span
-              className="text-3xl font-figure tabular-nums font-extrabold"
-              style={{ color: THEME.chrome.text }}
-            >
-              {thisWeek.sessions}
-            </span>
-            <span className="text-sm text-muted-foreground font-medium">
-              {sessionsUnit(thisWeek.sessions)}
+          <div className="flex flex-wrap items-baseline gap-2 mb-3">
+            <span className="inline-flex items-baseline gap-1.5">
+              <span
+                className="text-3xl font-figure tabular-nums font-extrabold"
+                style={{ color: THEME.chrome.text }}
+              >
+                {thisWeek.sessions}
+              </span>
+              <span className="text-sm text-muted-foreground font-medium">
+                {sessionsUnit(thisWeek.sessions)}
+              </span>
             </span>
             {thisWeek.sessions > 0 && (
               /* The delta compares against last week's running total at

@@ -9,6 +9,8 @@ import { preloadTab } from "@/lib/preloadTab";
 interface BottomNavigationProps {
   tabs: readonly { to: string; icon: TabIcon; label: string }[];
   pathname: string;
+  search?: string;
+  from?: string | null;
   /** The notification tray holds something unread: someone's props, a
    *  comment, a follow request (App1 Q34). A dot on Social, and the tab's
    *  name says so. It clears when the tray is opened, not on this tab. */
@@ -26,9 +28,11 @@ export const SOCIAL_NEW_ACTIVITY = "new activity";
 export default function BottomNavigation({
   tabs,
   pathname,
+  search,
+  from,
   socialNewActivity,
 }: BottomNavigationProps) {
-  const activeTab = activeTabForPath(pathname);
+  const activeTab = activeTabForPath(pathname, { search, from });
   const prefersReducedMotion = useReducedMotion();
 
   return (

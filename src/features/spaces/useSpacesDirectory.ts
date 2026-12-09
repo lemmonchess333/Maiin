@@ -70,7 +70,11 @@ const currentGeneration = () => generation;
  *  and have every mounted copy read it again: after a join or a leave. */
 export function invalidateSpacesDirectory(uid: string, spaceId?: string): void {
   for (const key of [...sharedReads.keys()]) {
-    if (spaceId ? key === `${uid}:${spaceId}` : key.startsWith(`${uid}:`)) {
+    if (
+      spaceId
+        ? key.startsWith(`${uid}:${spaceId}:`)
+        : key.startsWith(`${uid}:`)
+    ) {
       sharedReads.delete(key);
     }
   }
@@ -80,13 +84,15 @@ export function invalidateSpacesDirectory(uid: string, spaceId?: string): void {
 
 async function fetchMembership(
   uid: string,
-  def: SpaceDef
+  def: SpaceDef,
+  skipCounts = false
 ): Promise<{ membership: Membership; failed: boolean }> {
+  const needCount = !skipCounts && def.kind !== "race";
   const [countRes, memberRes] = await Promise.allSettled([
-    // Race cards show date + city, never a member count.
-    def.kind === "race"
-      ? Promise.resolve(null)
-      : getCountFromServer(collection(db, "spaces", def.id, "members")),
+    // Race cards and membership-only callers never display member counts.
+    needCount
+      ? getCountFromServer(collection(db, "spaces", def.id, "members"))
+      : Promise.resolve(null),
     getDoc(doc(db, "spaces", def.id, "members", uid)),
   ]);
   return {
@@ -101,23 +107,31 @@ async function fetchMembership(
   };
 }
 
-function readMembership(uid: string, def: SpaceDef): Promise<Membership> {
-  const key = `${uid}:${def.id}`;
+function readMembership(
+  uid: string,
+  def: SpaceDef,
+  skipCounts = false
+): Promise<Membership> {
+  const key = `${uid}:${def.id}:${skipCounts ? "m" : "c"}`;
   const existing = sharedReads.get(key);
   if (existing) return existing;
-  const read = fetchMembership(uid, def).then(({ membership, failed }) => {
-    // A failed read is not shared onward: the next copy to ask tries again.
-    if (failed && sharedReads.get(key) === read) sharedReads.delete(key);
-    return membership;
-  });
+  const read = fetchMembership(uid, def, skipCounts).then(
+    ({ membership, failed }) => {
+      // A failed read is not shared onward: the next copy to ask tries again.
+      if (failed && sharedReads.get(key) === read) sharedReads.delete(key);
+      return membership;
+    }
+  );
   sharedReads.set(key, read);
   return read;
 }
 
 export function useSpacesDirectory(
   includeRaces = false,
-  filters: RaceBrowseFilters = UK_RACE_FILTERS
+  filters: RaceBrowseFilters = UK_RACE_FILTERS,
+  options?: { skipCounts?: boolean }
 ) {
+  const skipCounts = options?.skipCounts === true;
   const overrides = useRaceEventOverrides();
   const todayKey = localDateString();
   const upcomingRaces = useMemo(
@@ -159,7 +173,8 @@ export function useSpacesDirectory(
     (async () => {
       const values = await Promise.all(
         defs.map(
-          async (def) => [def.id, await readMembership(uid, def)] as const
+          async (def) =>
+            [def.id, await readMembership(uid, def, skipCounts)] as const
         )
       );
       if (!cancelled)
@@ -173,7 +188,7 @@ export function useSpacesDirectory(
     return () => {
       cancelled = true;
     };
-  }, [uid, nonce, defs]);
+  }, [uid, nonce, defs, skipCounts]);
 
   // Always derive from the current filter; old requests cannot flash stale rows
   // or expose a previous account's Joined flags during an identity change.

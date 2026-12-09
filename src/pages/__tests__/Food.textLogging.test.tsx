@@ -580,7 +580,7 @@ describe("the composer's placeholder", () => {
     act(() => {
       vi.advanceTimersByTime(2 * 2800);
     });
-    expect(input).toHaveAttribute("placeholder", "Eggs");
+    expect(input).toHaveAttribute("placeholder", "Try “eggs on toast”");
     fireEvent.focus(input);
     expect(input).toHaveAttribute("placeholder", "Search a food");
   });

@@ -1,3 +1,4 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
@@ -370,9 +371,7 @@ export default function NutritionSection({
                 : formatWeightInUnit(goalWeightKg, weightUnit)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {weightUnit === "st"
-                ? "target"
-                : `${rateUnit} target`}
+              {weightUnit === "st" ? "target" : `${rateUnit} target`}
             </p>
           </div>
           <button
@@ -443,13 +442,19 @@ export default function NutritionSection({
                   : "Recomp"}
             </span>
           </span>
-          <span className="ml-auto text-xs font-mono tabular-nums font-medium text-foreground">
-            {withSign(
-              goalPlan.dailyOffset,
-              formatCalories(Math.abs(goalPlan.dailyOffset))
-            )}{" "}
-            {CALORIE_UNIT}/day
-          </span>
+          {profile.customCalorieTarget ? (
+            <span className="ml-auto text-xs text-muted-foreground">
+              Paused by manual target
+            </span>
+          ) : (
+            <span className="ml-auto text-xs font-mono tabular-nums font-medium text-foreground">
+              {withSign(
+                goalPlan.dailyOffset,
+                formatCalories(Math.abs(goalPlan.dailyOffset))
+              )}{" "}
+              {CALORIE_UNIT}/day
+            </span>
+          )}
         </div>
 
         {/* Calorie calculation chain — the destination of Home's
@@ -499,7 +504,7 @@ export default function NutritionSection({
                 key={tdee.targetCalories}
                 initial={{ opacity: 0.5, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                transition={SPRING_SNAP}
                 className="text-sm font-bold text-foreground"
               >
                 {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}

@@ -802,7 +802,7 @@ describe("small secondary text on a tint", () => {
       /text-micro text-muted-foreground/
     );
     expect(readFile("src/components/food/FoodHeroCard.tsx")).not.toMatch(
-      /transition-all text-muted-foreground"/
+      /transition(?:-all)? text-muted-foreground"/
     );
     expect(readFile("src/components/program/TrainingBlockCard.tsx")).toMatch(
       /focus === g\s*\?\s*"text-foreground"/

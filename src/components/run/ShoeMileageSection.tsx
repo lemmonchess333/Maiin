@@ -32,7 +32,7 @@ function MileagePill({ shoe }: { shoe: Shoe }) {
       </div>
       <div className="h-1.5 rounded-full track-cut overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all ${wearClass}`}
+          className={`h-full rounded-full transition-[width] ${wearClass}`}
           style={{ width: `${pct}%` }}
         />
       </div>

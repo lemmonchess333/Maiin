@@ -2,6 +2,10 @@ import { describe, it, expect } from "vitest";
 import {
   platesPerSide,
   platesInKit,
+  plateKitDenominations,
+  addPlatePerSide,
+  removePlatePerSide,
+  barbellTotalFromPlates,
   DEFAULT_BAR_KG,
   LIGHT_BAR_KG,
   LIGHT_BAR_LB,
@@ -107,5 +111,44 @@ describe("platesInKit with smallPlates and light bars", () => {
       remainder: 0,
       loadable: 125,
     });
+  });
+});
+
+describe("reverse plate builder helpers", () => {
+  it("returns canonical denominations for kg/lb and smallPlates", () => {
+    expect(plateKitDenominations("kg", false)).toEqual([
+      25, 20, 15, 10, 5, 2.5, 1.25,
+    ]);
+    expect(plateKitDenominations("kg", true)).toContain(0.625);
+    expect(plateKitDenominations("lbs", false)).toEqual([45, 35, 25, 10, 5, 2.5]);
+    expect(plateKitDenominations("lbs", true)).toContain(1.25);
+  });
+
+  it("adds and removes plates in descending order and computes total weight", () => {
+    let stack = addPlatePerSide([], 10);
+    stack = addPlatePerSide(stack, 20);
+    stack = addPlatePerSide(stack, 20);
+    stack = addPlatePerSide(stack, 2.5);
+    expect(stack).toEqual([
+      { plate: 20, count: 2 },
+      { plate: 10, count: 1 },
+      { plate: 2.5, count: 1 },
+    ]);
+    expect(barbellTotalFromPlates(20, stack)).toBe(125);
+
+    stack = removePlatePerSide(stack, 20);
+    expect(stack).toEqual([
+      { plate: 20, count: 1 },
+      { plate: 10, count: 1 },
+      { plate: 2.5, count: 1 },
+    ]);
+    expect(barbellTotalFromPlates(20, stack)).toBe(85);
+
+    stack = removePlatePerSide(stack, 10);
+    expect(stack).toEqual([
+      { plate: 20, count: 1 },
+      { plate: 2.5, count: 1 },
+    ]);
+    expect(barbellTotalFromPlates(20, stack)).toBe(65);
   });
 });

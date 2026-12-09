@@ -120,13 +120,7 @@ function SpaceCard({
     <Link
       to={`/space/${def.id}`}
       className={`relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat active:scale-[0.98] transition-transform ${CARD_SIZE[size].box}`}
-      style={
-        photo
-          ? undefined
-          : {
-              background: `linear-gradient(150deg, ${accent}26 0%, ${accent}0C 55%, ${accent}14 100%)`,
-            }
-      }
+      style={photo ? undefined : { backgroundColor: `${accent}14` }}
     >
       {/* Every photo card on the one dark shade (PhotoCaption's scrim),
           with no tint of its own, so the white words read alike on each. */}
@@ -161,8 +155,9 @@ function SpaceCard({
             photo ? "text-white" : "text-foreground"
           }`}
         >
-          {def.name} <span className="sr-only">space</span>
+          {def.name}
         </p>
+        <span className="sr-only"> space</span>
         {(event || people) && (
           <p
             className={`text-micro font-medium mt-0.5 flex items-center gap-1 ${

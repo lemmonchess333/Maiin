@@ -1,7 +1,10 @@
-import { Suspense, useId } from "react";
+import { Suspense, useId, useState, type CSSProperties } from "react";
+import { MapPin } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
 import type { Split } from "@/lib/gps";
 import type { RunLapSplit } from "@/lib/runLaps";
@@ -37,6 +40,12 @@ interface SplitsTableProps {
    *  steps): deeper for a lap faster than the run's average, lighter for
    *  one slower. Without it the bars are the plain coral. */
   averagePaceSeconds?: number;
+  /** Optional controlled selected split ordinal (1-indexed km/mile). */
+  selectedSplit?: number | null;
+  /** Called whenever the runner selects or clears a distance split row. */
+  onSelectSplit?: (km: number | null) => void;
+  /** Optional action to scroll the map into view for the selected split. */
+  onShowOnMap?: () => void;
 }
 
 /** A split's pace in seconds per km, or null for a lap with no usable
@@ -78,8 +87,14 @@ export default function SplitsTable({
   unit,
   lapSplits,
   averagePaceSeconds,
+  selectedSplit,
+  onSelectSplit,
+  onShowOnMap,
 }: SplitsTableProps) {
   const headingId = useId();
+  const [localSelectedKm, setLocalSelectedKm] = useState<number | null>(null);
+  const selectedKm =
+    selectedSplit !== undefined ? selectedSplit : localSelectedKm;
   const hasDistanceSplits = splits.length > 0;
   const laps = lapSplits ?? [];
   const hasLapSplits = laps.length > 0;
@@ -107,6 +122,24 @@ export default function SplitsTable({
     averagePaceSeconds > 0;
   const paceUnit = paceUnitLabel(unit);
 
+  const avgPace = shaded
+    ? (averagePaceSeconds as number)
+    : compared
+      ? timed.reduce((sum, s) => sum + (paceOf(s) as number), 0) / timed.length
+      : null;
+
+  const inspectedSplit =
+    compared && selectedKm !== null
+      ? (splits.find((s) => s.km === selectedKm && paceOf(s) !== null) ?? null)
+      : null;
+  const inspectedPace = inspectedSplit ? paceOf(inspectedSplit) : null;
+  // Convert delta into the reader's pace unit (per mile vs per km).
+  const unitFactor = unit === "mi" ? 1.609344 : 1;
+  const inspectedDeltaS =
+    inspectedPace !== null && avgPace !== null
+      ? Math.round((inspectedPace - avgPace) * unitFactor)
+      : null;
+
   const fastestDistanceLine =
     fastest && fastestPace !== null ? (
       <p className="mt-1 text-sm text-muted-foreground">
@@ -119,107 +152,232 @@ export default function SplitsTable({
       </p>
     ) : null;
 
+  const pacingInsight = (() => {
+    if (timed.length < 2) return null;
+    const mid = Math.floor(timed.length / 2);
+    const firstHalf = timed.slice(0, mid);
+    const secondHalf = timed.slice(timed.length - mid);
+    const avg = (group: readonly Split[]) =>
+      group.reduce((sum, s) => sum + (paceOf(s) as number), 0) / group.length;
+    const firstPace = avg(firstHalf);
+    const secondPace = avg(secondHalf);
+    const diffSec = secondPace - firstPace;
+    // Within 3 s/km reads as even pacing; faster second half is a negative split.
+    const verdict =
+      diffSec <= -3
+        ? "Negative split"
+        : diffSec >= 3
+          ? "Positive split"
+          : "Even split";
+    return { firstPace, secondPace, verdict };
+  })();
+
+  const pacingInsightLine = pacingInsight ? (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {pacingInsight.verdict} · first half{" "}
+      <span className="font-mono tabular-nums text-foreground">
+        {paceMinSec(Math.round(pacingInsight.firstPace), unit)}
+      </span>{" "}
+      · second half{" "}
+      <span className="font-mono tabular-nums text-foreground">
+        {paceMinSec(Math.round(pacingInsight.secondPace), unit)}
+      </span>{" "}
+      {paceUnit}
+    </p>
+  ) : null;
+
+  const distanceHeaderLines =
+    fastestDistanceLine || pacingInsightLine ? (
+      <>
+        {fastestDistanceLine}
+        {pacingInsightLine}
+      </>
+    ) : null;
+
+  const toggleSplit = (km: number) => {
+    haptic("select");
+    const next = selectedKm === km ? null : km;
+    if (selectedSplit === undefined) setLocalSelectedKm(next);
+    onSelectSplit?.(next);
+  };
+
   const distanceTable = (
-    <table
-      aria-labelledby={headingId}
-      className="w-full table-fixed border-collapse"
-    >
-      <thead>
-        <tr className="border-b border-border">
-          <th scope="col" className="w-10 pb-2 text-left font-normal">
-            <SectionLabel as="span">
-              {lapUnit === "mi" ? "Mi" : "Km"}
-            </SectionLabel>
-          </th>
-          <th scope="col" className="pb-2 text-right font-normal">
-            <SectionLabel as="span">Pace</SectionLabel>
-          </th>
-          {hasClimb && (
-            <th scope="col" className="w-16 pb-2 text-right font-normal">
+    <>
+      <table
+        aria-labelledby={headingId}
+        className="w-full table-fixed border-collapse"
+      >
+        <thead>
+          <tr className="border-b border-border">
+            <th scope="col" className="w-10 pb-2 text-left font-normal">
               <SectionLabel as="span">
-                <span aria-hidden="true">Elev</span>
-                <span className="sr-only">Elevation change</span>
+                {lapUnit === "mi" ? "Mi" : "Km"}
               </SectionLabel>
             </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {splits.map((split) => {
-          const pace = paceOf(split);
-          const isFastest = split === fastest;
-          return (
-            <tr key={split.km} data-fastest={isFastest || undefined}>
-              <th
-                scope="row"
+            <th scope="col" className="pb-2 text-right font-normal">
+              <SectionLabel as="span">Pace</SectionLabel>
+            </th>
+            {hasClimb && (
+              <th scope="col" className="w-16 pb-2 text-right font-normal">
+                <SectionLabel as="span">
+                  <span aria-hidden="true">Elev</span>
+                  <span className="sr-only">Elevation change</span>
+                </SectionLabel>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {splits.map((split, rowIndex) => {
+            const pace = paceOf(split);
+            const isFastest = split === fastest;
+            const selectable = compared && pace !== null;
+            const isSelected = selectable && selectedKm === split.km;
+            return (
+              <tr
+                key={split.km}
+                data-fastest={isFastest || undefined}
+                data-selected={isSelected || undefined}
+                tabIndex={selectable ? 0 : undefined}
+                onClick={selectable ? () => toggleSplit(split.km) : undefined}
+                onKeyDown={
+                  selectable
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggleSplit(split.km);
+                        }
+                      }
+                    : undefined
+                }
                 className={cn(
-                  "py-1.5 text-left text-sm font-mono tabular-nums",
-                  /* Explicit on every row: a <th> is bold by default,
-                     and the weight is what marks the fastest lap. */
-                  isFastest
-                    ? "font-bold text-foreground"
-                    : "font-normal text-muted-foreground"
+                  selectable &&
+                    "cursor-pointer transition-colors hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  isSelected && "bg-muted/55"
                 )}
               >
-                {split.km}
-                {isFastest && <span className="sr-only">, fastest</span>}
-              </th>
-              <td className="py-1.5">
-                <div className="flex items-center gap-3">
-                  <div className="h-2 min-w-0 flex-1" aria-hidden="true">
-                    {compared && pace !== null && fastestPace !== null && (
-                      <div
-                        data-testid="split-bar"
-                        className={cn(
-                          "h-full rounded-r-full",
-                          !shaded && "bg-running"
-                        )}
-                        style={{
-                          width: `${(fastestPace / pace) * 100}%`,
-                          ...(shaded
-                            ? {
-                                background: routePaceColor(
-                                  pace / (averagePaceSeconds as number)
-                                ),
-                              }
-                            : {}),
-                        }}
-                      />
-                    )}
-                  </div>
-                  <p className="w-[4.75rem] shrink-0 text-right text-sm text-foreground">
-                    <span
-                      className={cn(
-                        "font-mono tabular-nums",
-                        isFastest ? "font-bold" : "font-normal"
+                <th
+                  scope="row"
+                  className={cn(
+                    "py-1.5 text-left text-sm font-mono tabular-nums",
+                    /* Explicit on every row: a <th> is bold by default,
+                       and the weight is what marks the fastest lap. */
+                    isFastest
+                      ? "font-bold text-foreground"
+                      : "font-normal text-muted-foreground"
+                  )}
+                >
+                  {split.km}
+                  {isFastest && <span className="sr-only">, fastest</span>}
+                </th>
+                <td className="py-1.5">
+                  <div className="flex items-center gap-3">
+                    <div className="h-2 min-w-0 flex-1" aria-hidden="true">
+                      {compared && pace !== null && fastestPace !== null && (
+                        <div
+                          data-testid="split-bar"
+                          className={cn(
+                            "h-full rounded-r-full ds-split-bar-in",
+                            !shaded && "bg-running"
+                          )}
+                          style={
+                            {
+                              width: `${(fastestPace / pace) * 100}%`,
+                              "--bar-delay": `${Math.min(rowIndex, 10) * 28}ms`,
+                              ...(shaded
+                                ? {
+                                    background: routePaceColor(
+                                      pace / (averagePaceSeconds as number)
+                                    ),
+                                  }
+                                : {}),
+                            } as CSSProperties
+                          }
+                        />
                       )}
-                    >
-                      {paceMinSec(pace ?? 0, unit)}
-                    </span>
-                    {pace !== null && (
-                      <>
-                        {" "}
-                        <span className="text-xs text-muted-foreground">
-                          {paceUnit}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                </div>
-              </td>
-              {hasClimb && (
-                <td className="py-1.5 text-right text-sm text-muted-foreground">
-                  <span className="font-mono tabular-nums">
-                    {signedClimb(split, unit)}
-                  </span>{" "}
-                  <span className="text-xs">{elevationUnitLabel(unit)}</span>
+                    </div>
+                    <p className="w-[4.75rem] shrink-0 text-right text-sm text-foreground">
+                      <span
+                        className={cn(
+                          "font-mono tabular-nums",
+                          isFastest ? "font-bold" : "font-normal"
+                        )}
+                      >
+                        {paceMinSec(pace ?? 0, unit)}
+                      </span>
+                      {pace !== null && (
+                        <>
+                          {" "}
+                          <span className="text-xs text-muted-foreground">
+                            {paceUnit}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
                 </td>
+                {hasClimb && (
+                  <td className="py-1.5 text-right text-sm text-muted-foreground">
+                    <span className="font-mono tabular-nums">
+                      {signedClimb(split, unit)}
+                    </span>{" "}
+                    <span className="text-xs">{elevationUnitLabel(unit)}</span>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {inspectedSplit && inspectedPace !== null && inspectedDeltaS !== null && (
+        <div
+          key={inspectedSplit.km}
+          role="status"
+          aria-live="polite"
+          data-testid="split-delta-readout"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground motion-safe:transition-[opacity,transform] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:[transform:translateY(4px)]"
+        >
+          <span>
+            {lapNoun}{" "}
+            <span className="font-mono tabular-nums font-semibold text-foreground">
+              {inspectedSplit.km}
+            </span>{" "}
+            ·{" "}
+            <span className="font-mono tabular-nums font-semibold text-foreground">
+              {paceMinSec(inspectedPace, unit)}
+            </span>{" "}
+            {paceUnit}
+          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "font-mono tabular-nums font-semibold",
+                inspectedDeltaS < 0
+                  ? "text-running-strong"
+                  : "text-muted-foreground"
               )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+            >
+              {inspectedDeltaS === 0
+                ? "On average"
+                : inspectedDeltaS < 0
+                  ? `−${Math.abs(inspectedDeltaS)} s vs avg`
+                  : `+${inspectedDeltaS} s vs avg`}
+            </span>
+            {onShowOnMap && (
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<MapPin className="size-3.5" aria-hidden="true" />}
+                onClick={onShowOnMap}
+                className="-my-2 -mr-1 px-2 text-xs text-foreground"
+              >
+                Show on map
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 
   const distanceOnlyView = (
@@ -228,7 +386,7 @@ export default function SplitsTable({
         <SectionHeading id={headingId} size="compact">
           Splits
         </SectionHeading>
-        {fastestDistanceLine}
+        {distanceHeaderLines}
       </div>
       {distanceTable}
     </>
@@ -249,7 +407,7 @@ export default function SplitsTable({
             lapUnit={lapUnit}
             unit={unit}
             hasDistanceSplits={hasDistanceSplits}
-            fastestDistanceLine={fastestDistanceLine}
+            fastestDistanceLine={distanceHeaderLines}
             distanceTable={distanceTable}
           />
         </Suspense>

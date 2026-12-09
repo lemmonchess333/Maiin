@@ -19,6 +19,7 @@ import {
   waterTargetWords,
 } from "@/lib/waterUnits";
 import InlineNumerals from "@/components/ui/InlineNumerals";
+import RollingNumber from "@/components/ui/RollingNumber";
 import type { WaterDrink } from "@/lib/waterActions";
 import { lazyRetry } from "@/lib/lazyRetry";
 
@@ -324,6 +325,7 @@ export default function WaterCard({
         /* Only the compact tile routes removal through the sheet; the
            full-width card has its minus beside the reading. */
         totalMl={compact ? ml : undefined}
+        targetMl={compact ? targetMl : undefined}
         drinks={compact ? drinks : undefined}
         onRemoveDrink={compact ? onRemoveDrink : undefined}
       />
@@ -331,6 +333,10 @@ export default function WaterCard({
   );
 
   const fillBg = hasWater ? waterFillBackground(fillPercent) : "transparent";
+  const compactFillPercent = Math.min(fillPercent, 80);
+  const compactFillBg = hasWater
+    ? waterFillBackground(compactFillPercent)
+    : "transparent";
 
   /* The tile's heading, so Home's cards can be stepped through by heading.
      Unseen: the visible "Water" sits inside the tile's button, and a
@@ -344,13 +350,13 @@ export default function WaterCard({
         {heading}
         <m.div
           className="absolute inset-0 pointer-events-none rounded-xl"
-          style={{ background: fillBg }}
+          style={{ background: compactFillBg }}
           initial={{ y: "100%" }}
-          animate={{ y: `${100 - fillPercent}%` }}
+          animate={{ y: `${100 - compactFillPercent}%` }}
           transition={FILL_RISE}
         >
           {hasWater && (
-            <WaterWave fillPercent={fillPercent} splash={rippleKey} />
+            <WaterWave fillPercent={compactFillPercent} splash={rippleKey} />
           )}
         </m.div>
         {/* No bubbles on the compact tile. It is 176x134 CSS px, the
@@ -447,7 +453,7 @@ export default function WaterCard({
                 uses this treatment, so the compact one was the outlier
                 inside its own component too. */}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-              {splitWaterVolume(ml).value}
+              <RollingNumber value={ml} formatted={splitWaterVolume(ml).value} />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
               <span
@@ -599,7 +605,7 @@ export default function WaterCard({
           <div className="flex-1 min-w-0">
             <SectionLabel>Water</SectionLabel>{" "}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-              {splitWaterVolume(ml).value}
+              <RollingNumber value={ml} formatted={splitWaterVolume(ml).value} />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
               <span

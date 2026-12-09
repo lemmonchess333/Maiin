@@ -36,7 +36,12 @@ import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import { logger } from "../lib/logger";
 import { appErrorMessage } from "@/lib/callableErrors";
-import { detectBestEfforts, toGPX, estimateRunCalories } from "../lib/gps";
+import {
+  detectBestEfforts,
+  toGPX,
+  estimateRunCalories,
+  splitPointRange,
+} from "../lib/gps";
 import { postedActivityId, type SessionShareAction } from "../lib/sessionPost";
 import type { GPSPoint, Split } from "../lib/gps";
 import type { RunConfig } from "../components/run/RunSetupModal";
@@ -180,6 +185,7 @@ import {
   Pencil,
   Share,
 } from "lucide-react";
+import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
   canExportGpx,
@@ -270,6 +276,10 @@ const StarterNextGoals = lazyRetry(
 );
 const SavedSessionKudos = lazyRetry(
   () => import("@/components/social/SavedSessionKudos"),
+  { reloadOnChunkError: false }
+);
+const RunFlyoverModal = lazyRetry(
+  () => import("@/components/run/RunFlyoverModal"),
   { reloadOnChunkError: false }
 );
 
@@ -374,7 +384,7 @@ function InvalidRunReview({
           <button
             type="button"
             onClick={onDone}
-            className="w-full py-3 rounded-xl font-medium text-sm transition-all active:scale-[0.97] flex items-center justify-center gap-2 bg-muted text-foreground chip-edge"
+            className="w-full py-3 rounded-xl font-medium text-sm transition active:scale-[0.97] flex items-center justify-center gap-2 bg-muted text-foreground chip-edge"
           >
             <CheckCircle size={16} aria-hidden="true" />
             Done
@@ -634,6 +644,10 @@ export default function RunSummary() {
       : null
   );
   const [updating, setUpdating] = useState(false);
+  const [selectedSplitKm, setSelectedSplitKm] = useState<number | null>(null);
+  const [scrubPoint, setScrubPoint] = useState<GPSPoint | null>(null);
+  const [flyoverOpen, setFlyoverOpen] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   /* The finish screen's share action. A chain resumed after a failure sets
      it again for the same run id, and sessionPost remembers a run's post
      by that id, so the run is never posted twice. */
@@ -1016,6 +1030,16 @@ export default function RunSummary() {
     state.points,
     splits
   );
+  const selectedSplit =
+    selectedSplitKm !== null
+      ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
+      : null;
+  const splitHighlight =
+    selectedSplit && points.length > 1
+      ? splitPointRange(points, selectedSplit.km, lapUnit)
+      : null;
+  const flyoverPoints =
+    privacyZonesLoading || privacyZonesError ? [] : points;
   const calories = estimateRunCalories(distance, profile?.weightKg || 70);
   const avgPaceSeconds =
     elapsed > 0 && distance > 0 ? (elapsed / distance) * 1000 : 0;
@@ -1894,6 +1918,40 @@ export default function RunSummary() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
+  const renderRouteMap = (edge: "band" | "card") => (
+    <>
+      <RunMap
+        points={points}
+        currentPoint={null}
+        interactive={true}
+        distanceMarkers={true}
+        markerUnit={unit}
+        height="h-full"
+        darkMode={darkTheme}
+        paceColored={avgPaceSeconds > 0}
+        avgPaceSecPerKm={avgPaceSeconds}
+        drawIn={edge === "band"}
+        highlight={splitHighlight}
+        highlightTone="running"
+        fitHighlight
+        focusPoint={scrubPoint}
+      />
+      <RunRouteMapOverlays
+        selectedSplit={splitHighlight ? selectedSplit : null}
+        lapUnit={lapUnit}
+        unit={unit}
+        onClearSplit={() => setSelectedSplitKm(null)}
+        splitPillTestId="run-summary-map-split-pill"
+        showFlyover={flyoverPoints.length > 1}
+        onOpenFlyover={() => {
+          setSelectedSplitKm(null);
+          setFlyoverOpen(true);
+        }}
+        inset={edge === "band" ? "band" : "edge"}
+      />
+    </>
+  );
+
   return (
     <div
       className="min-h-screen bg-background text-foreground"
@@ -1982,21 +2040,11 @@ export default function RunSummary() {
                 band={
                   routeBand ? (
                     <div
+                      ref={mapContainerRef}
                       data-finish-band
                       className="absolute inset-y-0 -inset-x-4 overflow-hidden"
                     >
-                      <RunMap
-                        points={points}
-                        currentPoint={null}
-                        interactive={true}
-                        distanceMarkers={true}
-                        markerUnit={unit}
-                        height="h-full"
-                        darkMode={darkTheme}
-                        paceColored={avgPaceSeconds > 0}
-                        avgPaceSecPerKm={avgPaceSeconds}
-                        drawIn
-                      />
+                      {renderRouteMap("band")}
                     </div>
                   ) : undefined
                 }
@@ -2080,18 +2128,11 @@ export default function RunSummary() {
           {/* The plan's reward stands on the runner, as a lift's reward on
               its lift: the run's route comes under it. */}
           {finishPlan && points.length > 1 && (
-            <div className="mx-4 mt-6 h-56 overflow-hidden rounded-2xl">
-              <RunMap
-                points={points}
-                currentPoint={null}
-                interactive={true}
-                distanceMarkers={true}
-                markerUnit={unit}
-                height="h-full"
-                darkMode={darkTheme}
-                paceColored={avgPaceSeconds > 0}
-                avgPaceSecPerKm={avgPaceSeconds}
-              />
+            <div
+              ref={mapContainerRef}
+              className="relative mx-4 mt-6 h-56 overflow-hidden rounded-2xl"
+            >
+              {renderRouteMap("card")}
             </div>
           )}
 
@@ -2523,6 +2564,16 @@ export default function RunSummary() {
                 unit={unit}
                 lapSplits={state.lapSplits}
                 averagePaceSeconds={avgPaceSeconds}
+                selectedSplit={selectedSplitKm}
+                onSelectSplit={setSelectedSplitKm}
+                onShowOnMap={
+                  points.length > 1
+                    ? () =>
+                        mapContainerRef.current?.scrollIntoView({
+                          block: "start",
+                        })
+                    : undefined
+                }
               />
             </div>
           )}
@@ -2530,7 +2581,11 @@ export default function RunSummary() {
           {/* Elevation profile */}
           {points.length > 0 && (
             <div className="px-4 mb-4">
-              <ElevationProfile points={points} accentColor={THEME.running} />
+              <ElevationProfile
+                points={points}
+                accentColor={THEME.running}
+                onScrubPoint={setScrubPoint}
+              />
             </div>
           )}
 
@@ -2814,8 +2869,22 @@ export default function RunSummary() {
               ? historyRead.runs
               : null
           }
-          held={shareOpen}
+          held={shareOpen || flyoverOpen}
         />
+      )}
+
+      {flyoverOpen && flyoverPoints.length > 1 && (
+        <Suspense fallback={null}>
+          <RunFlyoverModal
+            points={flyoverPoints}
+            title={runName}
+            durationSec={elapsed}
+            avgPaceSecPerKm={avgPaceSeconds}
+            unit={unit}
+            darkMode={darkTheme}
+            onClose={() => setFlyoverOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* S1 share-card system — customization sheet + new renderer */}

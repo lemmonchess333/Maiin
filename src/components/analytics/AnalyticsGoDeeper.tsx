@@ -33,7 +33,7 @@ export default function AnalyticsGoDeeper({
   return (
     <section aria-label="Go deeper" className="@container space-y-1">
       <SectionHeading>Go deeper</SectionHeading>
-      <ul className="divide-y divide-border">
+      <ul className="divide-y divide-border/60">
         {ORDER.map((page) => {
           const { title, detail } = ANALYTICS_PAGES[page];
           return (
@@ -46,7 +46,7 @@ export default function AnalyticsGoDeeper({
                   haptic();
                   onOpen(page);
                 }}
-                className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-3 text-left transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               >
                 <span className="min-w-min flex-1 text-base font-semibold text-foreground">
                   {title}

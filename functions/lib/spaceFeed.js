@@ -245,7 +245,7 @@ async function syncMemberRows(db, spaceId, uid, { now = Date.now() } = {}) {
     .limit(JOIN_BACKFILL_MAX);
   const cutoff = now - JOIN_BACKFILL_DAYS * DAY_MS;
 
-  return db.runTransaction(async (tx) => {
+  const outcome = await db.runTransaction(async (tx) => {
     const [member, rowsSnap, restricted, live, posts] = await Promise.all([
       tx.get(memberRef),
       tx.get(rowsQuery),
@@ -258,8 +258,17 @@ async function syncMemberRows(db, spaceId, uid, { now = Date.now() } = {}) {
     );
 
     if (!member.exists || restricted.exists || !live) {
-      rows.forEach((doc) => tx.delete(doc.ref));
-      return { added: 0, removed: rows.length };
+      if (rows.length <= BATCH_WRITES) {
+        rows.forEach((doc) => tx.delete(doc.ref));
+        return { added: 0, removed: rows.length, overflowRefs: null };
+      }
+      // Over Firestore's 500-write transaction cap: commit batched deletes
+      // outside the transaction so a prolific member can always leave cleanly.
+      return {
+        added: 0,
+        removed: rows.length,
+        overflowRefs: rows.map((doc) => doc.ref),
+      };
     }
 
     const have = new Set(rows.map((doc) => doc.id));
@@ -272,8 +281,13 @@ async function syncMemberRows(db, spaceId, uid, { now = Date.now() } = {}) {
       tx.set(rowRef(db, spaceId, post.id), rowFor(post.id, activity));
       added += 1;
     }
-    return { added, removed: 0 };
+    return { added, removed: 0, overflowRefs: null };
   });
+
+  if (outcome.overflowRefs) {
+    await deleteAll(db, outcome.overflowRefs);
+  }
+  return { added: outcome.added, removed: outcome.removed };
 }
 
 /** Delete documents in batches Firestore accepts. */

@@ -364,12 +364,14 @@ final class HeartRateSensorPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralManager
     }
 
     private func append(_ reading: [String: Any], to sessionId: String) {
-        guard var list = sessions[sessionId] else { return }
-        list.append(reading)
-        if list.count > Self.maxReadingsPerSession {
-            list.removeFirst(list.count - Self.maxReadingsPerSession)
+        // Changed in place: a copy taken out of the dictionary shares its
+        // storage with the one still in it, so each reading copied the
+        // whole run's list, 7,200 readings by the end of a two-hour run.
+        guard let count = sessions[sessionId]?.count else { return }
+        sessions[sessionId]?.append(reading)
+        if count + 1 > Self.maxReadingsPerSession {
+            sessions[sessionId]?.removeFirst(count + 1 - Self.maxReadingsPerSession)
         }
-        sessions[sessionId] = list
     }
 
     // MARK: - CBCentralManagerDelegate

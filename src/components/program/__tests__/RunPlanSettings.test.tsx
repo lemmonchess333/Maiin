@@ -23,6 +23,7 @@ import type { ProgramState } from "@/features/program/programTypes";
 import type { ProgramReadiness } from "@/features/program/useProgram";
 import { SETUP_OPTIONS, SPORT_CHANGE } from "@/test/journeyScreens";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
+import { formatDayMonthYear } from "@/utils/formatters";
 
 /**
  * Run-Split contract, rebuilt for RUN-EV-02 (owner decision, P0): the
@@ -214,6 +215,17 @@ function openPickerFor(race: ReturnType<typeof firstUpcomingRace>) {
   fireEvent.change(screen.getByLabelText("Country"), {
     target: { value: "all" },
   });
+}
+
+/** Pick `race` on its own date. A race run on several nights has a row
+ *  for each, named alike but for the date (Supernova Kelpies 5K, 12 and
+ *  13 March 2027), so its name alone finds more than one once the
+ *  calendar makes it the first race ahead. */
+function pickRace(race: ReturnType<typeof firstUpcomingRace>) {
+  const night = `${race.name} ${formatDayMonthYear(parseLocalDate(race.event!.dateKey))} `;
+  fireEvent.click(
+    screen.getByRole("option", { name: (name) => name.startsWith(night) })
+  );
 }
 
 describe("RunPlanSettings", () => {
@@ -1593,9 +1605,7 @@ describe("RunPlanSettings", () => {
     pickRacePrep();
 
     openPickerFor(race);
-    fireEvent.click(
-      screen.getByRole("option", { name: new RegExp(race.name) })
-    );
+    pickRace(race);
 
     expect(
       (screen.getByLabelText(/Target date/i) as HTMLInputElement).value
@@ -1618,9 +1628,7 @@ describe("RunPlanSettings", () => {
     renderPage(baseProfile);
     pickRacePrep();
     openPickerFor(race);
-    fireEvent.click(
-      screen.getByRole("option", { name: new RegExp(race.name) })
-    );
+    pickRace(race);
 
     const date = screen.getByLabelText(/Target date/i) as HTMLInputElement;
     fireEvent.change(date, { target: { value: "2028-01-01" } });

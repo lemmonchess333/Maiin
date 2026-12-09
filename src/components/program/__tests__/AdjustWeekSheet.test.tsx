@@ -57,17 +57,17 @@ function setup() {
 }
 
 describe("AdjustWeekSheet — intent list", () => {
-  it("renders exactly the three actionable intents", () => {
+  it("renders exactly the three actionable intents with distinct subtitles", () => {
     setup();
     expect(
       screen.getByRole("button", { name: /I’m not feeling 100%/ })
-    ).toBeInTheDocument();
+    ).toHaveTextContent("Take it easy while you recover");
     expect(
       screen.getByRole("button", { name: /My week is crowded/ })
-    ).toBeInTheDocument();
+    ).toHaveTextContent("Re-plan from today");
     expect(
       screen.getByRole("button", { name: /I need easier running/ })
-    ).toBeInTheDocument();
+    ).toHaveTextContent("Swap quality runs to easy pace");
   });
 
   it("no longer offers the no-op 'Keep the plan as is' row", () => {

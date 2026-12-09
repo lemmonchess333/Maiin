@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -27,6 +28,10 @@ interface ProgressRingProps {
    *  are then the ring's size at the default 16px. For a ring that holds
    *  a large figure; a ring among fixed-size controls stays in pixels. */
   scaleWithText?: boolean;
+  /** Fill the arc from empty when it mounts (the default). Off where the
+   *  figure is being read, not arriving: score details stand still
+   *  (DESIGN_GUIDE §8). A change to `value` on screen still moves. */
+  drawIn?: boolean;
   /** Centre content — the number the ring is about. */
   children?: ReactNode;
   className?: string;
@@ -53,6 +58,7 @@ export default function ProgressRing({
   trackColor,
   cut = false,
   scaleWithText = false,
+  drawIn = true,
   children,
   className,
 }: ProgressRingProps) {
@@ -118,10 +124,12 @@ export default function ProgressRing({
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={circumference}
-            initial={reduce ? false : { strokeDashoffset: circumference }}
+            initial={
+              reduce || !drawIn ? false : { strokeDashoffset: circumference }
+            }
             animate={{ strokeDashoffset: circumference * (1 - clamped) }}
             transition={
-              reduce ? { duration: 0 } : { duration: 0.8, ease: "easeOut" }
+              reduce ? { duration: 0 } : { duration: 0.8, ease: EASE_OUT }
             }
           />
         )}

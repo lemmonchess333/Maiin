@@ -1,3 +1,4 @@
+import { EASE_DRAWER, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import {
   useState,
   useMemo,
@@ -361,7 +362,7 @@ export default function ExercisePicker({
             initial={motionSafe({ opacity: 0 })}
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
             className="fixed inset-0 z-[69]"
             style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
@@ -376,7 +377,7 @@ export default function ExercisePicker({
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
-            transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+            transition={{ duration: 0.3, ease: EASE_DRAWER }}
             className="fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
@@ -402,7 +403,7 @@ export default function ExercisePicker({
                   initial={motionSafe({ height: 0, opacity: 0 })}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={motionSafe({ height: 0, opacity: 0 })}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   className="overflow-hidden px-4 pb-3"
                 >
                   {/* The question keeps 8em beside its two answers, or
@@ -461,7 +462,7 @@ export default function ExercisePicker({
                     initial={motionSafe({ opacity: 0, width: 0 })}
                     animate={{ opacity: 1, width: "auto" }}
                     exit={motionSafe({ opacity: 0, width: 0 })}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
                     className="shrink-0 overflow-hidden"
                   >
                     <Button variant="ghost" onClick={cancelSearch}>
@@ -487,7 +488,7 @@ export default function ExercisePicker({
                   className={cn(
                     "h-11 px-4 rounded-full text-small whitespace-nowrap transition-colors shrink-0",
                     selectedCategory === cat
-                      ? "font-semibold text-white dark:text-background bg-segment-selected"
+                      ? "font-semibold text-segment-selected-foreground bg-segment-selected"
                       : "font-medium bg-muted text-muted-foreground"
                   )}
                 >
@@ -514,7 +515,7 @@ export default function ExercisePicker({
                   className={cn(
                     "rounded-full px-3.5 text-xs whitespace-nowrap shrink-0",
                     selectedEquipment === label
-                      ? "font-semibold border-primary/40 bg-primary/10 text-foreground"
+                      ? "font-semibold border-transparent bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90"
                       : "font-medium text-muted-foreground"
                   )}
                 >
@@ -583,6 +584,7 @@ export default function ExercisePicker({
               {filteredExercises.length === 0 && (
                 <EmptyState
                   compact
+                  drawIn={false}
                   icon={Search}
                   headline="No exercises found"
                   sub="Try a different search term or browse by muscle group"
@@ -598,7 +600,7 @@ export default function ExercisePicker({
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
-                  transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                  transition={SPRING_SNAP}
                   className="p-4 safe-area-pb border-t border-border"
                 >
                   <Button

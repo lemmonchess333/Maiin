@@ -38,9 +38,10 @@ const YESTERDAY = localDateString(
 );
 const PATH = `users/u1/waterLog/${YESTERDAY}`;
 
-/** The row's line, read whole: its figures sit in spans of their own. */
+/** The row's summary line, read whole: its figures sit in spans of their own. */
 const line = (pattern: RegExp) => (_: string, el: Element | null) =>
-  el?.tagName === "P" && pattern.test(el.textContent ?? "");
+  el?.hasAttribute("data-water-summary") === true &&
+  pattern.test(el.textContent ?? "");
 
 beforeEach(() => {
   resetFirestore();
@@ -91,7 +92,7 @@ describe("FoodWaterRow", () => {
     expect(await screen.findByText(line(/of 2/))).toHaveTextContent(
       "1.5 L of 2 L"
     );
-    const fill = container.querySelector("[data-water-bar] > div");
+    const fill = container.querySelector("[data-water-bar] > span");
     expect((fill as HTMLElement).style.width).toBe("75%");
   });
 
@@ -101,8 +102,24 @@ describe("FoodWaterRow", () => {
     expect(await screen.findByText(/reached/)).toHaveTextContent(
       "2.5 L · 2 L reached"
     );
-    const fill = container.querySelector("[data-water-bar] > div");
+    const fill = container.querySelector("[data-water-bar] > span");
     expect((fill as HTMLElement).style.width).toBe("100%");
     expect(container.textContent).not.toMatch(/!/);
+  });
+
+  it("opens WaterSizeSheet when tapping the water summary to log custom sizes or inspect drinks", async () => {
+    seedFirestore({ [PATH]: { ml: 500, targetMl: 2000 } });
+    render(<FoodWaterRow date={YESTERDAY} />);
+    expect(await screen.findByText(line(/of 2/))).toHaveTextContent(
+      "500 ml of 2 L"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Water/i }));
+    expect(await screen.findByText("Other amount")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add 750 ml/i }));
+    await act(async () => {
+      await flushWater("u1");
+    });
+    expect(readDoc(PATH)).toMatchObject({ ml: 1250 });
   });
 });

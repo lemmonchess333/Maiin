@@ -1,3 +1,5 @@
+// The display register's wide italic cut, as FinishHero loads it.
+import "@fontsource-variable/archivo/wdth-italic.css";
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Check } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -14,6 +16,10 @@ interface IsometricHoldTimerProps {
   onApplySeconds: (seconds: number) => void;
 }
 
+/** Same 240-unit SVG ring geometry as RestRing. */
+const R = 108;
+const RING = 2 * Math.PI * R;
+
 function formatHoldClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   const m = Math.floor(whole / 60);
@@ -23,9 +29,14 @@ function formatHoldClock(seconds: number): string {
 
 /**
  * Live stopwatch for timed isometric holds (`repUnit === "seconds"`), anchored
- * on wall-clock time so screen-locking never drifts the hold. Fires a single
- * haptic cue when the target hold duration is reached and fills the elapsed
- * seconds into the active set with one tap.
+ * on wall-clock time so screen-locking never drifts the hold.
+ *
+ * Mid-session screen craft (DESIGN_GUIDE §14x): draws at arm's-length display
+ * scale inside a radial ring (`stroke-lifting` while holding -> `stroke-success`
+ * when the target is reached, matching `RestRing`), ticks through the final
+ * 3-2-1 seconds before playing `restOver` on completion, and keeps its controls
+ * secondary so the workout's bottom `Log set` remains the screen's one filled
+ * button.
  */
 export default function IsometricHoldTimer({
   targetSeconds,
@@ -38,6 +49,7 @@ export default function IsometricHoldTimer({
   const startedAtRef = useRef<number | null>(null);
   const baseMsRef = useRef(0);
   const targetHitRef = useRef(false);
+  const lastCountdownSecRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!running) return;
@@ -45,9 +57,18 @@ export default function IsometricHoldTimer({
       if (startedAtRef.current === null) return;
       const nextMs = baseMsRef.current + (Date.now() - startedAtRef.current);
       setElapsedMs(nextMs);
+      const remainingSec = safeTarget - Math.floor(nextMs / 1000);
+      if (
+        remainingSec >= 1 &&
+        remainingSec <= 3 &&
+        lastCountdownSecRef.current !== remainingSec
+      ) {
+        lastCountdownSecRef.current = remainingSec;
+        haptic("tick");
+      }
       if (!targetHitRef.current && nextMs >= safeTarget * 1000) {
         targetHitRef.current = true;
-        haptic("medium");
+        haptic("restOver");
       }
     };
     tick();
@@ -79,6 +100,7 @@ export default function IsometricHoldTimer({
     startedAtRef.current = null;
     baseMsRef.current = 0;
     targetHitRef.current = false;
+    lastCountdownSecRef.current = null;
     setRunning(false);
     setElapsedMs(0);
   };
@@ -100,73 +122,103 @@ export default function IsometricHoldTimer({
       aria-label="Hold timer"
       size="compact"
       tone="flat"
-      className="space-y-3"
+      className="flex flex-col items-center gap-3 py-4"
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">
-            Hold timer · Target{" "}
-            <span className="font-mono tabular-nums">{safeTarget}s</span>
-          </p>
+      <div className="@container relative size-[184px] shrink-0">
+        <svg
+          viewBox="0 0 240 240"
+          className="size-full -rotate-90"
+          aria-hidden="true"
+        >
+          <circle
+            cx="120"
+            cy="120"
+            r={R}
+            fill="none"
+            strokeWidth="10"
+            stroke="hsl(var(--muted-foreground) / 0.22)"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r={R}
+            fill="none"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={RING}
+            strokeDashoffset={reachedTarget ? 0 : RING * (1 - progress)}
+            className={cn(
+              !reducedMotion &&
+                "transition-[stroke-dashoffset] duration-200 ease-out",
+              reachedTarget ? "stroke-success" : "stroke-lifting"
+            )}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+          <span
+            className={cn(
+              "text-small",
+              reachedTarget
+                ? "font-semibold text-foreground"
+                : "text-muted-foreground"
+            )}
+          >
+            {reachedTarget ? (
+              "Target reached"
+            ) : (
+              <>
+                Target{" "}
+                <span className="font-mono tabular-nums">{safeTarget}s</span>
+              </>
+            )}
+          </span>
           <p
             data-testid="hold-timer-readout"
-            className={cn(
-              "mt-0.5 text-2xl font-extrabold font-figure tabular-nums leading-none",
-              reachedTarget ? "text-primary" : "text-foreground"
-            )}
+            role="timer"
+            aria-label="Hold duration"
+            className="ds-display-figure ds-display-ring whitespace-nowrap text-foreground"
           >
             {formatHoldClock(elapsedSec)}
           </p>
         </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            variant={running ? "secondary" : "primary"}
-            size="sm"
-            leftIcon={
-              running ? (
-                <Pause className="size-4" aria-hidden="true" />
-              ) : (
-                <Play className="size-4" aria-hidden="true" />
-              )
-            }
-            onClick={toggle}
-          >
-            {running ? "Pause" : elapsedSec > 0 ? "Resume" : "Start hold"}
-          </Button>
-          {elapsedSec > 0 && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<Check className="size-4" aria-hidden="true" />}
-                onClick={apply}
-              >
-                Use {elapsedSec}s
-              </Button>
-              <IconButton
-                variant="ghost"
-                aria-label="Reset hold timer"
-                icon={<RotateCcw className="size-4" aria-hidden="true" />}
-                onClick={reset}
-              />
-            </>
-          )}
-        </div>
       </div>
 
-      <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-        aria-hidden="true"
-      >
-        <div
-          className={cn(
-            "h-full rounded-full",
-            "bg-primary",
-            !reducedMotion && "transition-[width] duration-200 ease-out"
-          )}
-          style={{ width: `${Math.round(progress * 100)}%` }}
-        />
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <Button
+          variant="secondary"
+          size="sm"
+          leftIcon={
+            running ? (
+              <Pause className="size-4" aria-hidden="true" />
+            ) : (
+              <Play className="size-4" aria-hidden="true" />
+            )
+          }
+          onClick={toggle}
+        >
+          {running ? "Pause" : elapsedSec > 0 ? "Resume" : "Start hold"}
+        </Button>
+        {elapsedSec > 0 && (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Check className="size-4" aria-hidden="true" />}
+              onClick={apply}
+            >
+              <span>
+                Use{" "}
+                <span className="font-mono tabular-nums">{elapsedSec}s</span>
+              </span>
+            </Button>
+            <IconButton
+              variant="ghost"
+              aria-label="Reset hold timer"
+              icon={<RotateCcw className="size-4" aria-hidden="true" />}
+              onClick={reset}
+            />
+          </>
+        )}
       </div>
     </Card>
   );

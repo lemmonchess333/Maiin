@@ -19,7 +19,7 @@ import { startOfWeek, endOfWeek } from "date-fns";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { db } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import { safeMerge } from "@/lib/offlineQueue";
 import { parseDailyLog } from "@/lib/firestoreGuards";
 import { logger } from "@/lib/logger";
@@ -74,13 +74,13 @@ interface DailyLogsValue {
 const DailyLogsContext = createContext<DailyLogsValue | null>(null);
 
 export function DailyLogsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const uid = useUid();
   const todayKey = useLocalDateKey();
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) {
+    if (!uid) {
       const reset = () => {
         setLogs([]);
         setLoading(false);
@@ -89,7 +89,7 @@ export function DailyLogsProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const logsRef = collection(db, "users", user.uid, "logs");
+    const logsRef = collection(db, "users", uid, "logs");
     const q = query(
       logsRef,
       where("date", ">=", dailyLogsFrom(todayKey)),
@@ -112,17 +112,17 @@ export function DailyLogsProvider({ children }: { children: ReactNode }) {
     );
 
     return unsubscribe;
-  }, [user, todayKey]);
+  }, [uid, todayKey]);
 
   const saveLog = useCallback(
     async (log: DailyLogPatch) => {
-      if (!user) return;
-      await safeMerge(db, user.uid, `users/${user.uid}/logs`, log.date, {
+      if (!uid) return;
+      await safeMerge(db, uid, `users/${uid}/logs`, log.date, {
         ...log,
         createdAt: Timestamp.now(),
       });
     },
-    [user]
+    [uid]
   );
 
   // The week's slice, memo'd on `logs`.
@@ -144,12 +144,15 @@ export function DailyLogsProvider({ children }: { children: ReactNode }) {
     return map;
   }, [logs]);
 
-  const value: DailyLogsValue = {
-    logs,
-    loading,
-    saveLog,
-    weeklyDayMap,
-  };
+  const value = useMemo<DailyLogsValue>(
+    () => ({
+      logs,
+      loading,
+      saveLog,
+      weeklyDayMap,
+    }),
+    [logs, loading, saveLog, weeklyDayMap]
+  );
 
   return (
     <DailyLogsContext.Provider value={value}>

@@ -13,6 +13,7 @@ import {
   useCommunitiesFeed,
 } from "@/features/spaces/useCommunitiesFeed";
 import { useSpacesDirectory } from "@/features/spaces/useSpacesDirectory";
+import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import SpaceFeedPost from "./SpaceFeedPost";
 import ActivityCard from "@/components/social/ActivityCard";
@@ -21,7 +22,7 @@ import PulseLine from "@/components/social/PulseLine";
 import { useSuggestedPeople } from "@/hooks/useSuggestedPeople";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import TrajectoryCard from "@/components/social/TrajectoryCard";
-import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
+import { ActivityCardSkeleton, Held } from "@/components/LoadingSkeleton";
 import { Users, Globe } from "lucide-react";
 import { Spinner } from "@/components/ui/Spinner";
 import SegmentedControl from "@/components/ui/SegmentedControl";
@@ -29,7 +30,10 @@ import {
   getPersonalTrajectory,
   type PersonalTrajectory,
 } from "@/lib/personalTrajectory";
-import { shouldRenderFollowingList } from "@/lib/socialGates";
+import {
+  shouldRenderFollowingList,
+  shouldShowFollowingFeed,
+} from "@/lib/socialGates";
 import { EmptyState as HexEmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
@@ -54,9 +58,17 @@ export interface FeedViewProps {
    *  every hook lived in Social.tsx. */
   active: boolean;
   feedSubTab: FeedSubTab;
+  /** The visit's source is not chosen yet: with none picked, it follows
+   *  from whether the person follows anyone, which is still being read.
+   *  `feedSubTab` is then only what the source would be for someone who
+   *  follows nobody, and nothing is drawn from it. */
+  sourcePending?: boolean;
   /** URL-writing callback — stays in the shell since it owns searchParams. */
   selectFeedSubTab: (next: FeedSubTab) => void;
   followingCount: number | null;
+  /** The count this phone last read for the account, or null: only for
+   *  the shape of what is held while the source is pending. */
+  expectedFollowingCount?: number | null;
   /** Who the person follows could not be read; `retryFollowingCount`
    *  reads it again. */
   followingCountFailed?: boolean;
@@ -80,8 +92,10 @@ export interface FeedViewProps {
 export default function FeedView({
   active,
   feedSubTab,
+  sourcePending = false,
   selectFeedSubTab,
   followingCount,
+  expectedFollowingCount = null,
   followingCountFailed = false,
   retryFollowingCount,
   followingFeedUnlocked,
@@ -97,6 +111,13 @@ export default function FeedView({
   const uid = useUid();
   const freshnessUid = uid;
 
+  /* The source on screen, or none while the visit's source is still to
+     be chosen. With none, no feed is read, no source is marked, and the
+     feed's placeholder stands under the sources: a source drawn before
+     the choice is one the person may then be moved off, and the lines
+     that come with the choice would land over its posts. */
+  const shown: FeedSubTab | null = sourcePending ? null : feedSubTab;
+
   // Feed hooks — discover only fetches when active (#7)
   /* Following feed is enabled only when the user is on the Feed tab
      AND the Following sub-tab. Previously it fetched on every Social
@@ -109,26 +130,28 @@ export default function FeedView({
   const followingFeed = useSocialFeed(
     false,
     blockedUsers,
-    active && feedSubTab === "following" && blockedReady,
+    active && shown === "following" && blockedReady,
     hiddenActivityIds
   );
   const exploreFeed = useDiscoverFeed(
-    feedSubTab === "explore" && blockedReady,
+    active && shown === "explore" && blockedReady,
     blockedUsers,
     hiddenActivityIds
   );
   /* SOC-P3a — the Spaces source: posts from joined spaces as a third
-     source. The directory hook resolves joined ids (bounded reads,
-     only meaningful once the user opens the Feed tab); the feed hook
-     fires only while this sub-tab is active. */
-  const { entries: spaceEntries, ready: spacesReady } =
-    useSpacesDirectory(true);
+     source. Pass ALL_RACE_FILTERS so international races are never dropped,
+     and skip member counts that this view never renders. */
+  const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
+    true,
+    ALL_RACE_FILTERS,
+    { skipCounts: true }
+  );
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
     [spaceEntries]
   );
   const communitiesFeed = useCommunitiesFeed(
-    active && feedSubTab === "communities" && blockedReady && spacesReady,
+    active && shown === "communities" && blockedReady && spacesReady,
     joinedSpaceIds
   );
   const visibleSpacePosts =
@@ -145,14 +168,15 @@ export default function FeedView({
      session) are all in. */
   const spacesKnown = blockedReady && spacesReady && communitiesFeed.loaded;
 
-  const activeFeed = feedSubTab === "following" ? followingFeed : exploreFeed;
+  const activeFeed = shown === "following" ? followingFeed : exploreFeed;
   /* Each source keeps what it read, across switches and for the session
      (`feedSnapshots`), and reads again behind it: the placeholder is only
      for a source with nothing read yet, as Strava and Instagram skeleton
      only a first load. Nothing is drawn until the blocks and hidden posts
      are known (SOCIAL-PRIVACY-01), kept posts included. */
-  const listKnown = blockedReady && activeFeed.loaded;
-  const shownItems = blockedReady ? activeFeed.items : NO_POSTS;
+  const drawable = shown !== null && blockedReady;
+  const listKnown = drawable && activeFeed.loaded;
+  const shownItems = drawable ? activeFeed.items : NO_POSTS;
 
   /* Soc5b pin (3): subtle new-content dot on inactive Feed sub-tab.
      Compares each sub-tab's newest visible item createdAt against the
@@ -160,12 +184,10 @@ export default function FeedView({
      sub-tab). Dot never renders on the active sub-tab — content is
      visible directly there. */
   // Only what can be drawn counts as seen.
-  const followingNewest = blockedReady
+  const followingNewest = drawable
     ? followingFeed.items[0]?.createdAt
     : undefined;
-  const exploreNewest = blockedReady
-    ? exploreFeed.items[0]?.createdAt
-    : undefined;
+  const exploreNewest = drawable ? exploreFeed.items[0]?.createdAt : undefined;
   const { followingHasNew, exploreHasNew } = useFeedSubTabFreshness({
     activeSubTab: feedSubTab,
     followingNewestCreatedAt: followingNewest,
@@ -185,7 +207,9 @@ export default function FeedView({
   useEffect(() => {
     renderStartRef.current = performance.now();
   }, []);
-  const feedShown = listKnown || (!!activeFeed.error && !activeFeed.loading);
+  const feedShown =
+    shown !== null &&
+    (listKnown || (!!activeFeed.error && !activeFeed.loading));
   useEffect(() => {
     if (!feedShown || renderReportedRef.current) return;
     if (renderStartRef.current === 0) return;
@@ -270,7 +294,7 @@ export default function FeedView({
      The card sits under the third post, not above the feed. */
   const trajectoryEnabled =
     active &&
-    feedSubTab === "following" &&
+    shown === "following" &&
     followingCount !== null &&
     followingCount >= 1;
   const [trajectory, setTrajectory] = useState<PersonalTrajectory | null>(null);
@@ -320,13 +344,12 @@ export default function FeedView({
   // the owner on 2026-10-01, so a new person sees real sessions, not
   // four prompts. Following with no follows is its own empty state.
   const showActivityList =
-    feedSubTab === "explore" ||
-    (feedSubTab === "following" &&
-      shouldRenderFollowingList(followingCount ?? 0));
+    shown === "explore" ||
+    (shown === "following" && shouldRenderFollowingList(followingCount ?? 0));
   /* Explore showing its empty state ("Tropos is quiet right now"): the
      same condition the empty state below is drawn on. */
   const exploreQuiet =
-    feedSubTab === "explore" &&
+    shown === "explore" &&
     listKnown &&
     shownItems.length === 0 &&
     !exploreFeed.error;
@@ -336,9 +359,7 @@ export default function FeedView({
      shorter list, or under the empty state when there are none).
      Posts come first, as on Strava. */
   const pointsActive =
-    feedSubTab === "following" &&
-    followingCount !== null &&
-    followingCount >= 1;
+    shown === "following" && followingCount !== null && followingCount >= 1;
   const pointsSlot = pointsActive ? Math.min(3, shownItems.length) : 0;
 
   /* People to follow, after the second post (or the last, on a shorter
@@ -399,6 +420,22 @@ export default function FeedView({
     return () => observer.disconnect();
   }, [feedHasMore, feedLoading]);
 
+  /* The line above the feed follows from how many people the person
+     follows, which is read after the page is drawn: landing then, it
+     pushed the feed's placeholder down. So while the source is pending
+     the line the phone's last count would bring is drawn unseen, in its
+     own markup, and the listener's answer fills it in where it is. The
+     last count only holds a place: nothing is said from it, and with
+     none kept (a first visit) nothing is held. */
+  const headHeld = shown === null;
+  const headCount = headHeld ? expectedFollowingCount : followingCount;
+  const headThin =
+    shown !== "communities" &&
+    headCount !== null &&
+    headCount > 0 &&
+    !(headHeld ? shouldShowFollowingFeed(headCount) : followingFeedUnlocked);
+  const headExplainer = (headHeld || shown === "explore") && headCount === 0;
+
   return (
     <>
       {active && (
@@ -412,7 +449,8 @@ export default function FeedView({
               ariaLabel="Feed source"
               emphasis="tabs"
               layout="fill-wrap"
-              value={feedSubTab}
+              /* None is picked out until the visit's source is chosen. */
+              value={shown}
               onChange={(next) => {
                 // Record a deliberate selection even when it matches the
                 // smart default, so a later count read cannot move it.
@@ -430,7 +468,8 @@ export default function FeedView({
                 label: (
                   <span className="relative inline-flex items-center justify-center gap-1">
                     {FEED_SOURCE_NAMES[source]}
-                    {source !== feedSubTab &&
+                    {shown !== null &&
+                      source !== shown &&
                       (source === "following"
                         ? followingHasNew
                         : source === "explore" && exploreHasNew) && (
@@ -453,17 +492,17 @@ export default function FeedView({
                 is quiet right now", Soc5) would contradict it. */}
             {!exploreQuiet && <PulseLine />}
 
-            {/* A thin follow graph gets one line and a route to People. */}
-            {feedSubTab !== "communities" &&
-              followingCount !== null &&
-              followingCount > 0 &&
-              !followingFeedUnlocked && (
-                <p className="mt-1 text-small text-muted-foreground">
+            {/* A thin follow graph gets one line and a route to People.
+                While the source is pending, the line the last count
+                would bring holds its place unseen (`headHeld`). */}
+            {headThin && headCount !== null && (
+              <p className="mt-1 text-small text-muted-foreground">
+                <Held on={headHeld}>
                   You follow{" "}
                   <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {followingCount}
+                    {headCount}
                   </span>{" "}
-                  {followingCount === 1 ? "person" : "people"}
+                  {headCount === 1 ? "person" : "people"}
                   <span aria-hidden="true"> · </span>
                   <button
                     type="button"
@@ -472,22 +511,25 @@ export default function FeedView({
                   >
                     Find people
                   </button>
-                </p>
-              )}
+                </Held>
+              </p>
+            )}
 
             {/* Someone following nobody lands on Explore. One line says
                 what it is and how Following fills; the posts follow. */}
-            {feedSubTab === "explore" && followingCount === 0 && (
+            {headExplainer && (
               <p className="mb-3 text-small text-muted-foreground">
-                Sessions shared publicly. Follow someone to see theirs under
-                Following.
+                <Held on={headHeld}>
+                  Sessions shared publicly. Follow someone to see theirs under
+                  Following.
+                </Held>
               </p>
             )}
 
             {/* Following, when who the person follows could not be read:
                 neither the posts nor "You don't follow anyone yet" is
                 known, so say so and read it again. */}
-            {feedSubTab === "following" && followingCountFailed && (
+            {shown === "following" && followingCountFailed && (
               <div
                 role="alert"
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 surface-flat"
@@ -506,7 +548,7 @@ export default function FeedView({
 
             {/* Following, with nobody followed yet: say so, and where to
                 find people. (Explore is one tap away on the chip.) */}
-            {feedSubTab === "following" && followingCount === 0 && (
+            {shown === "following" && followingCount === 0 && (
               <HexEmptyState
                 icon={Users}
                 headline="You don’t follow anyone yet"
@@ -525,7 +567,7 @@ export default function FeedView({
             {/* The hook keeps the raw error for the log; it is the SDK's
                 text ("Missing or insufficient permissions."), not a
                 sentence for the person. */}
-            {feedSubTab === "following" && followingFeed.error && (
+            {shown === "following" && followingFeed.error && (
               <ErrorState
                 title="Couldn’t load your feed"
                 description="Check your connection and try again."
@@ -541,7 +583,7 @@ export default function FeedView({
               we have no items AND there's an error; if cached items
               exist they keep rendering and the user can pull to
               refresh. */}
-            {feedSubTab === "explore" &&
+            {shown === "explore" &&
               exploreFeed.error &&
               exploreFeed.items.length === 0 &&
               !exploreFeed.loading && (
@@ -554,7 +596,7 @@ export default function FeedView({
 
             {/* Joined-Space posts, newest first. Props and comments work
                 here as on the post page; each card links straight there. */}
-            {feedSubTab === "communities" && (
+            {shown === "communities" && (
               <div className="space-y-3 mt-4">
                 {joinedSpaceIds.length > MAX_SPACES_IN_FEED && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3.5 py-2">
@@ -633,7 +675,7 @@ export default function FeedView({
                       }
                       /* Explore is where people you don't follow post;
                          Following is, by definition, people you do. */
-                      followAuthor={feedSubTab === "explore" && !isRestricted}
+                      followAuthor={shown === "explore" && !isRestricted}
                     />
                     {i + 1 === peopleSlot && (
                       <PeopleToFollowRow
@@ -668,7 +710,8 @@ export default function FeedView({
                 small centred spinner; full skeletons below real
                 cards would be visually noisy.
           */}
-            {!listKnown && !activeFeed.error && showActivityList && (
+            {(shown === null ||
+              (!listKnown && !activeFeed.error && showActivityList)) && (
               <div
                 className="space-y-3"
                 aria-live="polite"
@@ -700,9 +743,9 @@ export default function FeedView({
             {listKnown &&
               shownItems.length === 0 &&
               showActivityList &&
-              !(feedSubTab === "explore" && exploreFeed.error) && (
+              !(shown === "explore" && exploreFeed.error) && (
                 <div className="mt-6" aria-live="polite">
-                  {feedSubTab === "explore" ? (
+                  {shown === "explore" ? (
                     /* Soc5 locked Explore empty-state copy. Explore is a
                    consume-others'-content surface — Tropos's
                    positioning is calm/honest about a small network
@@ -749,7 +792,7 @@ export default function FeedView({
             {listKnown &&
               shownItems.length === 0 &&
               showActivityList &&
-              !(feedSubTab === "explore" && exploreFeed.error) &&
+              !(shown === "explore" && exploreFeed.error) &&
               ((peopleRowActive && suggestions.people.length > 0) ||
                 (pointsActive && pointsCard)) && (
                 <div className="mt-4 space-y-3">

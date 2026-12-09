@@ -85,6 +85,8 @@ import { track, type PaywallSource } from "@/lib/paywallAnalytics";
 import { THEME } from "@/lib/theme";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import IconButton from "@/components/ui/IconButton";
 import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -369,27 +371,23 @@ export default function Upgrade() {
       {/* Header: back on the plans beat, close on the offer beat. */}
       <header className="flex items-center justify-between min-h-11">
         {shownBeat === "plans" ? (
-          <button
+          <IconButton
             onClick={() => setBeat("offer")}
-            type="button"
-            className="size-11 inline-flex items-center justify-center -ml-2 rounded-lg hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Back to the Pro overview"
-          >
-            <ArrowLeft className="size-5 text-foreground" />
-          </button>
+            className="-ml-2"
+            icon={<ArrowLeft className="size-5 text-foreground" />}
+          />
         ) : (
           <span aria-hidden="true" />
         )}
         {/* Same exit as the text button below; a distinct name so the two
             are not one control announced twice. */}
-        <button
+        <IconButton
           onClick={leave}
-          type="button"
-          className="size-11 inline-flex items-center justify-center -mr-2 rounded-lg hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           aria-label="Close"
-        >
-          <X className="size-5 text-muted-foreground" />
-        </button>
+          className="-mr-2"
+          icon={<X className="size-5 text-muted-foreground" />}
+        />
       </header>
 
       {/* Checkout round-trip status banner */}
@@ -430,12 +428,9 @@ export default function Upgrade() {
           Same visual frame as the regular Pro tile (consistent layout)
           but the copy + action route them to the correct platform. */}
       {crossPlatformPro === "ios_iap" && (
-        <div
-          className="bg-card rounded-2xl border-l-4 border-primary p-4 space-y-3"
-          role="note"
-        >
+        <Card tone="flat" role="note" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Crown className="size-5 text-primary" aria-hidden="true" />
+            <Crown className="size-5 text-foreground" aria-hidden="true" />
             <p className="text-base font-semibold text-foreground">
               You’re a Pro member via the App Store
             </p>
@@ -451,23 +446,20 @@ export default function Upgrade() {
             rel="noopener noreferrer"
             className={cn(
               "w-full flex items-center justify-center gap-2 min-h-[44px] mt-1 rounded-xl",
-              "bg-muted text-foreground text-sm font-semibold",
+              "bg-muted chip-edge text-foreground text-sm font-semibold",
               "hover:bg-muted/80 active:scale-[0.98] transition-transform duration-150"
             )}
           >
             <ExternalLink className="size-4" aria-hidden="true" />
             <span>Open App Store subscriptions</span>
           </a>
-        </div>
+        </Card>
       )}
 
       {crossPlatformPro === "stripe" && (
-        <div
-          className="bg-card rounded-2xl border-l-4 border-primary p-4 space-y-3"
-          role="note"
-        >
+        <Card tone="flat" role="note" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Crown className="size-5 text-primary" aria-hidden="true" />
+            <Crown className="size-5 text-foreground" aria-hidden="true" />
             <p className="text-base font-semibold text-foreground">
               You’re a Pro member on the web
             </p>
@@ -476,14 +468,14 @@ export default function Upgrade() {
             Manage your subscription at troposfit.com. This account isn’t billed
             through the App Store.
           </p>
-        </div>
+        </Card>
       )}
 
       {/* Already-Pro state — same-platform Pro user, standard Manage flow */}
       {!crossPlatformPro && tier === "pro" && !isInTrial && (
-        <div className="bg-card rounded-2xl border-l-4 border-primary p-4 space-y-3">
+        <Card tone="flat" className="space-y-3">
           <div className="flex items-center gap-2">
-            <Crown className="size-5 text-primary" aria-hidden="true" />
+            <Crown className="size-5 text-foreground" aria-hidden="true" />
             <p className="text-base font-semibold text-foreground">
               You’re on Pro
             </p>
@@ -493,17 +485,17 @@ export default function Upgrade() {
           </p>
           {storeTrial && <TrialDetails trial={storeTrial} />}
           <ProIncludes />
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            fullWidth
             onClick={handleManageSubscription}
             disabled={manageLoading}
-            className={cn(
-              "w-full flex items-center justify-center gap-2 min-h-[44px] mt-1 rounded-xl",
-              "bg-muted text-foreground text-sm font-semibold",
-              "hover:bg-muted/80 active:scale-[0.98] transition-transform duration-150",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              "disabled:opacity-60 disabled:cursor-not-allowed"
-            )}
+            className="mt-1"
+            leftIcon={
+              manageLoading ? undefined : (
+                <ExternalLink className="size-4" aria-hidden="true" />
+              )
+            }
           >
             {manageLoading ? (
               <Spinner
@@ -512,20 +504,20 @@ export default function Upgrade() {
                 label="Opening subscription management"
               />
             ) : (
-              <>
-                <ExternalLink className="size-4" aria-hidden="true" />
-                <span>Manage subscription</span>
-              </>
+              <span>Manage subscription</span>
             )}
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
       {/* Trial state */}
       {isInTrial && (
-        <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 space-y-2">
+        <Card tone="flat" className="space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <Sparkles
+              className="size-4 text-foreground"
+              aria-hidden="true"
+            />
             <p className="text-sm font-medium text-foreground">
               Full Pro access
             </p>
@@ -534,7 +526,7 @@ export default function Upgrade() {
             {trialDaysLeft} day{trialDaysLeft !== 1 ? "s" : ""} left on your
             free trial. Subscribe any time to keep all Pro features.
           </p>
-        </div>
+        </Card>
       )}
 
       {/* ── Beat 1: the offer ─────────────────────────────────────── */}
@@ -556,7 +548,7 @@ export default function Upgrade() {
             case "history":
               return {
                 heading: "See your full training history",
-                sub: "Unlock every time range, plus photo meal logging and weekly adaptive calorie targets.",
+                sub: "See every time range, plus photo meal logging and weekly adaptive calorie targets.",
                 feature: undefined,
               };
             case "race_plan":

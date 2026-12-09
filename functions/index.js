@@ -2110,7 +2110,11 @@ exports.createCheckoutSession = functions
   // STRIPE_SECRET_KEY: creates the Stripe Checkout session.
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [STRIPE_SECRET_KEY] })
   .https.onRequest((req, res) => {
-    corsForPayments(req, res, async () => {
+    corsForPayments(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).json({ error: "Origin not allowed." });
+        return;
+      }
       try {
         if (req.method !== "POST") {
           res.status(405).json({ error: "Method not allowed" });
@@ -3655,7 +3659,7 @@ async function recordReminderPush(uid, kind, settle, sentAt) {
   );
 }
 
-async function maybeSendStreakNudge(uid, now, profile) {
+async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   // The sweep passes the user's document it already read; the hour is
   // checked from it before anything else is.
   const timezone =
@@ -3666,11 +3670,15 @@ async function maybeSendStreakNudge(uid, now, profile) {
   // The person's evening reminder: on, carried by push (the account takes
   // push), and this is its local hour. Off, or on the phone, the server
   // sends nothing (App1 Q26: one switch, one time, one channel).
-  const consentSnap = await db.doc(`users/${uid}/settings/push`).get();
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
   const hour = await reminderChoices.streakReminderPushHour(
     db,
     uid,
-    consentSnap.data() || null
+    pushConsent
   );
   if (hour === null || !isLocalSendHour(now, timezone, hour)) return false;
 
@@ -3837,7 +3845,7 @@ async function maybeSendStreakNudge(uid, now, profile) {
 // Last in the day's order (App1 Q60, lib/pushBudget.js): it starts at 10:00,
 // after the 09:00 pushes, gives way to an evening reminder still to come,
 // and waits for a later hour or day when today's push has gone.
-async function maybeSendBadgeNudge(uid, now, profile) {
+async function maybeSendBadgeNudge(uid, now, profile, sharedPushConsent) {
   const timezone =
     (profile || (await db.doc(`users/${uid}`).get()).data() || {}).timezone ||
     null;
@@ -3852,14 +3860,18 @@ async function maybeSendBadgeNudge(uid, now, profile) {
   )
     return false;
 
-  const [streakSnap, consentSnap, stateSnap] = await Promise.all([
+  // Check consent BEFORE fetching streaks/data and settings/pushState so
+  // opted-out or badge-muted users incur zero extra subcollection reads.
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!mayTargetUserConsent(pushConsent, "badge")) return false;
+
+  const [streakSnap, stateSnap] = await Promise.all([
     db.doc(`users/${uid}/streaks/data`).get(),
-    db.doc(`users/${uid}/settings/push`).get(),
     db.doc(`users/${uid}/settings/pushState`).get(),
   ]);
-
-  // Consent: badge push must be opted in.
-  if (!mayTargetUserConsent(consentSnap.data() || null, "badge")) return false;
 
   const state = stateSnap.data() || {};
   // ≤1/day idempotency (local day).
@@ -3939,7 +3951,7 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 const RECAP_LOCAL_HOUR = reminderChoices.REVIEW_REMINDER_HOUR;
 const RECAP_LOCAL_WEEKDAY = 1; // Monday (0=Sun..6=Sat)
 
-async function maybeSendWeeklyRecap(uid, now, profile) {
+async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   // Cheap gate first: the tz (from the sweep's read, or one profile read),
   // then the local Monday-09:00 check (skips the heavier reads on the other
   // 167 hours of the week).
@@ -3952,20 +3964,17 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
 
   const todayKey = localDateKeyInTz(now, timezone);
 
-  const [consentSnap, stateSnap] = await Promise.all([
-    db.doc(`users/${uid}/settings/push`).get(),
-    db.doc(`users/${uid}/settings/pushState`).get(),
-  ]);
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
+
+  const stateSnap = await db.doc(`users/${uid}/settings/pushState`).get();
 
   // The person's Monday review reminder: on, and carried by push. Off, or
   // on the phone, the server sends nothing (App1 Q26).
-  if (
-    !(await reminderChoices.reviewReminderByPush(
-      db,
-      uid,
-      consentSnap.data() || null
-    ))
-  )
+  if (!(await reminderChoices.reviewReminderByPush(db, uid, pushConsent)))
     return false;
 
   const state = stateSnap.data() || {};
@@ -4118,6 +4127,15 @@ exports.hourlyStreakNudge = functions
             if (!timezone || withinQuietHours(localHourInTz(now, timezone))) {
               return;
             }
+            // All three senders (recap, streak, badge) require global push
+            // opt-in. Reading `settings/push` once here short-circuits every
+            // non-push user before deletion-lock, reminders, streaks, and
+            // pushState reads (~6-8 Firestore reads saved per user per hour).
+            const pushConsent =
+              (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+            if (!pushConsent || !pushConsent.enabled) {
+              return;
+            }
             if (
               !(await accountDeletionLocks.shouldSystemWriteProceed(
                 db,
@@ -4132,7 +4150,8 @@ exports.hourlyStreakNudge = functions
             // skip the others. All three share the day's one push (App1 Q60,
             // lib/pushBudget.js), whose order decides between them.
             try {
-              if (await maybeSendWeeklyRecap(uid, now, profile)) recapSent++;
+              if (await maybeSendWeeklyRecap(uid, now, profile, pushConsent))
+                recapSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: recap send failed", {
                 uid,
@@ -4140,7 +4159,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendStreakNudge(uid, now, profile)) sent++;
+              if (await maybeSendStreakNudge(uid, now, profile, pushConsent))
+                sent++;
             } catch (e) {
               console.error("hourlyStreakNudge: streak send failed", {
                 uid,
@@ -4148,7 +4168,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendBadgeNudge(uid, now, profile)) badgeSent++;
+              if (await maybeSendBadgeNudge(uid, now, profile, pushConsent))
+                badgeSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: badge send failed", {
                 uid,
@@ -5685,6 +5706,7 @@ async function backfillChallengeProgressForParticipant(
       `backfillChallengeProgress: error for ${uid}/${challengeId}:`,
       err.message
     );
+    throw err;
   }
 }
 
@@ -7869,6 +7891,14 @@ exports.onSpacePostWritten = functions
         getBucket: () => admin.storage().bucket(),
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (
+        !after &&
+        change.before.ref &&
+        typeof change.before.ref.listCollections === "function"
+      ) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
     } catch (err) {
       functions.logger.error("onSpacePostWritten.error", {
         spaceId,
@@ -7941,6 +7971,10 @@ exports.screenPhoto = functions
         "Sign-in required."
       );
     }
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      admin.firestore(),
+      context.auth.uid
+    );
     const path = data && typeof data === "object" ? data.path : undefined;
     if (photoScreen.screenedOwner(path) !== context.auth.uid) {
       throw new functions.https.HttpsError(
@@ -10110,6 +10144,8 @@ exports.removeGoalSpaceMember = functions
         uid,
         spaceId,
         memberUid: data?.memberUid,
+        now: Date.now(),
+        makeCode: goalSpaceInviteCode,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);

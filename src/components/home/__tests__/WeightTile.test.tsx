@@ -236,4 +236,21 @@ describe("WeightTile", function () {
     expect(screen.queryByTestId("weight-sparkline")).not.toBeInTheDocument();
     expect(screen.queryByTestId("weight-tile-delta")).not.toBeInTheDocument();
   });
+
+  it("shows the delta period label beside the signed change when provided", function () {
+    render(
+      <WeightTile
+        lastWeight="79.5"
+        weightUnit="kg"
+        onLogWeight={vi.fn()}
+        lastWeightDate="Logged today"
+        sparklinePoints={[80.2, 80.0, 79.8, 79.5]}
+        deltaKg={-0.7}
+        deltaPeriod="10d"
+      />
+    );
+    expect(screen.getByTestId("weight-tile-delta")).toHaveTextContent(
+      "\u22120.7 kg · 10d"
+    );
+  });
 });

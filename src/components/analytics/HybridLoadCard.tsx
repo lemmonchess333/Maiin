@@ -329,7 +329,7 @@ export default function HybridLoadCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="inline-block h-0.5 w-3 rounded-full bg-primary"
+                className="inline-block h-0.5 w-3 rounded-full bg-lifting"
                 aria-hidden="true"
               />
               Fitness
@@ -345,7 +345,7 @@ export default function HybridLoadCard({
               <>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block size-2 rounded-sm bg-primary/35"
+                    className="inline-block size-2 rounded-sm bg-lifting/35"
                     aria-hidden="true"
                   />
                   Lift

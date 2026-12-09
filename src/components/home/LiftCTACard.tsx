@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Play } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
@@ -153,7 +153,9 @@ export default function LiftCTACard({
      name, the exercise count stands in. */
   const meta = [
     focus || `${count} ${count === 1 ? "exercise" : "exercises"}`,
-    ...(minutes !== null ? [aboutMinutes(minutes)] : []),
+    ...(state !== "completed" && minutes !== null
+      ? [aboutMinutes(minutes)]
+      : []),
   ];
 
   const openDay = function () {
@@ -234,8 +236,17 @@ export default function LiftCTACard({
     ) : (
       // HOME-ACTION-01: a completed lift is not launchable —
       // say what happened. The hero behind still opens the day.
-      <p className="pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground">
-        {statusLabel}
+      <p className="pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent">
+        {state === "completed" && (
+          <Check className="size-4 shrink-0" aria-hidden="true" />
+        )}
+        <span>{statusLabel}</span>
+        {state === "completed" && (
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </p>
     );
 
@@ -252,6 +263,8 @@ export default function LiftCTACard({
           ? {
               src: formArtCutoutUrl(art),
               className: "exercise-drawing",
+              width: art.width,
+              height: art.height,
               motion: heroMotionFor(art.src),
             }
           : null

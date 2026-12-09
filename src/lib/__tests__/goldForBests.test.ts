@@ -28,8 +28,8 @@ describe("gold is for bests", () => {
       "src/components/analytics/PRsTab.tsx",
       "src/components/analytics/PRCard.tsx",
     ])
-      expect(read(f), f).toContain(
-        "text-sm font-bold font-mono tabular-nums text-foreground"
+      expect(read(f), f).toMatch(
+        /text-sm font-bold font-mono tabular-nums (?:tracking-tight )?text-foreground/
       );
     const card = read("src/components/analytics/PRCard.tsx");
     expect(card).toContain('<Trophy className="size-4 text-achievement" />');

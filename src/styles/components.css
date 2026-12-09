@@ -192,7 +192,7 @@
 
 /* ─── PRESSABLE (tap feedback) ──────────────────────────────── */
 .pressable {
-  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 150ms var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 .pressable:active {
@@ -452,8 +452,11 @@ select.ds-input:focus {
   justify-content: flex-end;
   /* The stage's ground, fixed dark in both themes, behind photographs
      that have not arrived yet and either side of them on a wide window.
-     Scope primary button tokens to the dark stage so Get started stays
-     crisp white on dark photography even when the app is in light mode. */
+     The three primary tokens below reach only what reads them directly:
+     a Tailwind colour class is worked out once, on the root, so it never
+     hears them. Get started takes the stage's colours by class
+     (`Login.tsx`), which is what keeps it light on the photograph when
+     the app is in light mode. */
   background: hsl(var(--stage));
   --primary: var(--stage-foreground);
   --primary-strong: var(--stage-foreground);
@@ -475,7 +478,7 @@ select.ds-input:focus {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 1200ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 1200ms ease-in-out;
 }
 .welcome-photo[data-shown="true"][data-ready="true"] {
   opacity: 1;
@@ -651,23 +654,29 @@ select.ds-input:focus {
    clock. Implemented as a soft gradient scrim (see below) so it never
    reads as a hard frosted bar at the top of the page. */
 .ds-safe-top-occluder {
-  /* Soft top SCRIM, not a flat bar. Opaque behind the status-bar clock,
-     fading to transparent at its lower edge — so there is NO hard
-     horizontal seam at the top of the page or over content scrolling
-     underneath. The earlier flat `hsl(bg / 0.47)` fill left a
-     visible frosted "bar" with a hard bottom edge, worst once scrolled.
-     The backdrop blur is masked to fade out together with the scrim so
-     the blur rect doesn't reintroduce an edge. */
+  /* Soft top SCRIM, not a flat bar. Solid through the full --safe-top band
+     (clock, Dynamic Island, signal/battery) and fading to transparent across
+     the extra 12px below it (Layout.tsx), so bright scrolled pills never bleed
+     behind the status bar and there is still no hard horizontal seam. The
+     backdrop blur is masked to fade out together with the scrim. */
   background: linear-gradient(
     to bottom,
     hsl(var(--background)) 0%,
-    hsl(var(--background)) 58%,
+    hsl(var(--background)) calc(100% - 12px),
     hsl(var(--background) / 0) 100%
   );
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  -webkit-mask-image: linear-gradient(to bottom, black 56%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 56%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 12px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 12px),
+    transparent 100%
+  );
   /* The occluder is decoration over live content, so it must not eat
      taps. It spans the full viewport width at z-40 — above the
      page-chrome tier — so without this every control that scrolls into
@@ -799,14 +808,6 @@ html.launching [data-brand-mark] {
   font-variant-numeric: tabular-nums;
 }
 
-/* The live workout's rest countdown (DS4 rule 6: a live screen's one
-   display element). 64-72 px by the screen's width: "1:14" is about 200
-   px of the wide cut at 72, so it keeps a 320 px phone's rest band to its
-   two rows. */
-.ds-display-figure.ds-display-rest {
-  font-size: clamp(64px, 18vw, 72px);
-}
-
 /* A finish's one figure (`FinishHero`): 64 px from a 388 px phone up, 54
    on a 320 px one, below the register's floor only there. A total of
    five characters ("7,470") then takes about 57% of a 393 px screen, so
@@ -879,6 +880,22 @@ html.launching [data-brand-mark] {
    register's 120 px on a 393 px phone and 96 px on a 320 px one. */
 .ds-display-figure.ds-display-countdown {
   font-size: clamp(96px, 32vw, 120px);
+}
+
+/* The set in hand's weight and reps (`LoadStepper`), the live lift's
+   largest figures. Sized to the stepper's card (a size container) and to
+   the characters it holds (`--chars`), up to 64 px: "37.5" in a 170 px
+   card is about 60 px, and "137.5" still fits a 320 px phone's card,
+   whatever the text size. */
+.ds-display-figure.ds-display-stepper {
+  font-size: min(64px, calc(84cqi / (var(--chars, 2) * 0.72)));
+  line-height: 1.1;
+}
+
+/* The rest's time in the middle of its ring (`RestRing`), sized to the
+   ring (a size container): "2:00" sits inside it at any ring size. */
+.ds-display-figure.ds-display-ring {
+  font-size: min(72px, 24cqi);
 }
 
 /* Reduced-motion safety net for the shared primitives. The
@@ -985,6 +1002,25 @@ html.launching [data-brand-mark] {
     closest-side,
     rgb(255 255 255 / 0.09),
     rgb(255 255 255 / 0.05) 55%,
+    transparent
+  );
+}
+
+/* Warm ambient radial glow behind Food's calorie wheel so the hero carries
+   the nutrition hue clearly in both themes, including at 0 kcal logged. */
+.food-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--nutrition) / 0.14),
+    hsl(var(--nutrition) / 0.05) 58%,
+    transparent
+  );
+}
+.dark .food-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--nutrition) / 0.2),
+    hsl(var(--nutrition) / 0.08) 58%,
     transparent
   );
 }

@@ -52,7 +52,7 @@ export default function FinishWeek({
     <div
       data-finish-week={read.status}
       aria-hidden={week ? undefined : true}
-      className={cn("w-full text-left", !week && "invisible")}
+      className="w-full text-left"
     >
       <ul
         aria-label={`Week of ${formatDayMonthLong(monday)}`}
@@ -80,18 +80,31 @@ export default function FinishWeek({
                 </li>
               );
             })
-          : weekDays(localWeekKey(monday)).map((key) => (
-              <li
-                key={key}
-                className="flex min-w-0 flex-col items-center gap-1.5"
-              >
-                <WeekDayLetter date={parseLocalDate(key)} isToday={false} />
-                <span className="h-3.5 w-full" />
-              </li>
-            ))}
+          : weekDays(localWeekKey(monday)).map((key) => {
+              const isSessionDay = key === sessionDay;
+              return (
+                <li
+                  key={key}
+                  className="flex min-w-0 flex-col items-center gap-1.5"
+                >
+                  <WeekDayLetter
+                    date={parseLocalDate(key)}
+                    isToday={isSessionDay}
+                  />
+                  <span
+                    className={cn(
+                      "h-3.5 w-full rounded-full",
+                      isSessionDay
+                        ? "bg-lifting/45"
+                        : "bg-muted/60 motion-safe:animate-pulse"
+                    )}
+                  />
+                </li>
+              );
+            })}
       </ul>
       <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        {week && (
+        {week ? (
           <WeekSummary
             counts={{
               lifts: week.lifts,
@@ -101,6 +114,11 @@ export default function FinishWeek({
             }}
             runner={week.runner}
             standalone
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-block h-4 w-28 rounded bg-muted/60 motion-safe:animate-pulse"
           />
         )}
         {next && (

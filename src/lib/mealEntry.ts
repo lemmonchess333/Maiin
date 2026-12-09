@@ -1,6 +1,8 @@
 import { collection, doc, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { addDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
+import { deleteFoodPhoto } from "@/lib/foodPhotoStore";
+import { invalidateFoodPhotoCache } from "@/hooks/useFoodPhotoUrls";
 import {
   flushQueue,
   pendingDocumentWrites,
@@ -114,6 +116,20 @@ export async function hardDeleteMealEntry(
   }
   await deleteDocGuarded(doc(db, "users", uid, "meals", id));
   assertOwner();
+}
+
+/**
+ * Permanently deletes a soft-deleted meal document and removes its
+ * device-local photo blob + in-memory cache entry without requiring a live
+ * `useMeals()` subscription.
+ */
+export async function hardDeleteMealWithPhoto(
+  uid: string,
+  id: string
+): Promise<void> {
+  await hardDeleteMealEntry(uid, id);
+  await deleteFoodPhoto(uid, id);
+  invalidateFoodPhotoCache(uid, id);
 }
 
 export function notifyMealsLogged(

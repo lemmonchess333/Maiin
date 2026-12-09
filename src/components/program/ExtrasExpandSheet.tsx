@@ -160,9 +160,10 @@ function ExtraRunListItem({
         "hover:border-border"
       )}
     >
-      <div className="size-8 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-        <Footprints className="size-4 text-running" />
-      </div>
+      <Footprints
+        className="size-4 shrink-0 text-running"
+        aria-hidden="true"
+      />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">
           {distanceText}

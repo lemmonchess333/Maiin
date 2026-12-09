@@ -31,6 +31,21 @@
 @import "./styles/animations.css";
 
 @theme {
+  /* The app's three curves (DESIGN_GUIDE §8, owner 6 December 2026).
+     `--ease-out` takes the name Tailwind's own easing has and is the
+     default, so `ease-out` and every `transition-*` class draw it; the
+     other two add `ease-move` and `ease-drawer`. `src/lib/motion.ts`
+     holds the same curves for framer and the Web Animations API, and says
+     which to use (`motionCurves.test.ts` keeps the two files equal).
+       out      something arriving, or a control answering a touch
+       move     something already on screen moving to another place
+       drawer   a sheet coming up from an edge, as iOS draws one
+     `--ease-overshoot` is a reward landing, past its size and back. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-timing-function: var(--ease-out);
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -359,11 +374,14 @@
      de-emphasis is the type scale's job, not alpha's. Pinned by
      tokenContrast.test.ts across both themes. */
   --muted-foreground: 240 3.8% 43%;
-  /* The selected segment's fill & ink: crisp near-ink in light mode, crisp
-     near-white in dark mode (replacing flat mid-grey that read as disabled).
-     Clears 3:1 against every track/surface and >17:1 for its label in both
-     themes (controlBoundaries.test.ts). */
-  --segment-selected: 240 10% 10%; /* #17171C */
+  /* The selected segment's fill, under a white label. One grey for both
+     themes, like the sport -fill steps: white on it is 4.83:1 whatever
+     the theme, and it clears 3:1 against the track in both (the dark
+     --muted is the tighter of the two). Pinned by
+     controlBoundaries.test.ts. Grey and not the theme's ink (owner,
+     6 December 2026, DESIGN_GUIDE §14w): the ink made the selected tab a
+     second filled pill beside a screen's one filled button. */
+  --segment-selected: 240 4% 46%; /* #71717A */
   --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 88%; /* DS2: a hair stronger so hairlines register on the lighter canvas */
   --radius: 0.625rem; /* DS2: 8→10px base (premium radius curve) */
@@ -485,9 +503,10 @@
      the text colour (1.82:1 under --foreground). tokenContrast.test.ts
      holds both bars. */
   --muted-foreground: 240 5% 73%; /* #B7B7BE */
-  /* Crisp high-contrast active segment on dark (matches DS10 neutral primary). */
-  --segment-selected: 240 10% 96%; /* #F4F4F6 */
-  --segment-selected-foreground: 240 10% 6%; /* #0E0E11 */
+  /* The same as :root: a fill under white text does not turn with the
+     theme. */
+  --segment-selected: 240 4% 46%; /* #71717A */
+  --segment-selected-foreground: 0 0% 100%;
   --border: 240 6% 22%; /* #35353B */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);
@@ -828,11 +847,11 @@ html {
 button,
 [role="button"] {
   transition:
-    transform 120ms cubic-bezier(0.4, 0, 0.2, 1),
-    scale 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    transform 120ms var(--ease-out),
+    scale 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
 }
 
 /* Framer drives transform and opacity on these itself, a new value every
@@ -846,9 +865,9 @@ button,
 button[data-motion-driven],
 [role="button"][data-motion-driven] {
   transition:
-    scale 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
-    color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    scale 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
 }
 
 /* ─── INPUT & FORM FIELD POLISH ──────────────────────────────

@@ -5,15 +5,16 @@
  * and gone once there are props.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { FeedItem } from "../../../hooks/useSocialFeed";
 
+const giveHighFiveMock = vi.fn().mockResolvedValue(true);
 vi.mock("../../../lib/auth", () => ({
   useAuth: () => ({ user: { uid: "viewer" }, profile: null }),
 }));
 vi.mock("../../../lib/socialApi", () => ({
-  giveHighFive: vi.fn(),
+  giveHighFive: (...args: unknown[]) => giveHighFiveMock(...args),
   getKudosList: vi.fn(async () => []),
   blockUser: vi.fn(),
 }));
@@ -32,7 +33,10 @@ vi.mock("../BlockAwareAvatar", () => ({ default: () => <div /> }));
 
 import ActivityCard from "../ActivityCard";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  giveHighFiveMock.mockClear();
+});
 
 function item(authorId: string, kudosCount: number): FeedItem {
   return {
@@ -72,5 +76,32 @@ describe("ActivityCard — the first props", () => {
   it("says nothing of it once there are props", () => {
     renderCard(item("author", 3));
     expect(screen.queryByText(FIRST)).toBeNull();
+  });
+
+  it("gives props with a centered flame burst when the card body is double-tapped", () => {
+    renderCard(item("author", 0));
+    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
+    // Double-tap on the non-interactive prompt/card area
+    fireEvent.doubleClick(screen.getByText(FIRST));
+    expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
+  });
+
+  it("supports iOS touch pointer double-tap and deduplicates synthetic dblclick", () => {
+    renderCard(item("author", 0));
+    const target = screen.getByText(FIRST);
+    // Two quick primary touch taps within DOUBLE_TAP_MS and DOUBLE_TAP_PX
+    fireEvent.pointerDown(target, { pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 80, clientY: 120 });
+    fireEvent.pointerUp(target, { pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 81, clientY: 121 });
+    expect(giveHighFiveMock).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(target, { pointerType: "touch", isPrimary: true, pointerId: 2, clientX: 82, clientY: 120 });
+    fireEvent.pointerUp(target, { pointerType: "touch", isPrimary: true, pointerId: 2, clientX: 82, clientY: 121 });
+    expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("props-double-tap-burst")).toBeInTheDocument();
+
+    // A trailing synthetic dblclick (Android Chrome) must not double-trigger
+    fireEvent.doubleClick(target);
+    expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
   });
 });

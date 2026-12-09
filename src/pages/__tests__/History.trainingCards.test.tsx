@@ -33,6 +33,11 @@ import { parseSavedRun, type SavedRun } from "@/lib/savedRuns";
 const h = vi.hoisted(() => ({
   runs: [] as SavedRun[],
   workouts: [] as unknown[],
+  /** The one-shot read of every run is still out. */
+  lifetimeLoading: false,
+  /** Hand the page the window's totals too, as the real hook does. The
+   *  older tests here read cards that take the runs themselves. */
+  windowTotals: false,
   loadCard: null as null | { runs: readonly { id: string }[] },
   weeklyKm: [] as (number | null | undefined)[],
   profile: {
@@ -70,9 +75,20 @@ vi.mock("@/hooks/useRunningStats", async () => {
       const since = dates.localDateString(
         dates.rollingWindowStart(days, new Date())
       );
+      const runs = h.runs.filter((run) => run.day >= since);
       return {
-        weeklyData: [],
-        runs: h.runs.filter((run) => run.day >= since),
+        weeklyData: h.windowTotals
+          ? [
+              {
+                week: since,
+                runCount: runs.length,
+                totalDistance:
+                  runs.reduce((km, run) => km + run.distance, 0) / 1000,
+                avgPace: 300,
+              },
+            ]
+          : [],
+        runs,
         loading: false,
         failed: false,
         refresh: vi.fn(),
@@ -96,17 +112,21 @@ vi.mock("@/hooks/useMeals", () => ({
 vi.mock("@/hooks/useMealsInRange", () => ({
   useMealsInRange: () => ({ meals: [], loading: false }),
 }));
+/* Until it answers the hook holds nothing, as the real one does. */
 vi.mock("@/hooks/useLifetimeRunStats", () => ({
-  useLifetimeRunStats: () => ({
-    runCount: h.runs.length,
-    totalDistanceM: h.runs.reduce((sum, run) => sum + run.distance, 0),
-    firstRun: null,
-    races: [],
-    dated: [],
-    runs: h.runs,
-    loading: false,
-    failed: false,
-  }),
+  useLifetimeRunStats: () => {
+    const runs = h.lifetimeLoading ? [] : h.runs;
+    return {
+      runCount: runs.length,
+      totalDistanceM: runs.reduce((sum, run) => sum + run.distance, 0),
+      firstRun: null,
+      races: [],
+      dated: [],
+      runs,
+      loading: h.lifetimeLoading,
+      failed: false,
+    };
+  },
 }));
 vi.mock("@/hooks/useLifetimeMealStats", () => ({
   useLifetimeMealStats: () => ({ mealCount: 3, daysLogged: 1 }),
@@ -238,6 +258,8 @@ function liftWeeks() {
 
 beforeEach(() => {
   h.runs = twelveWeeks();
+  h.lifetimeLoading = false;
+  h.windowTotals = false;
   h.workouts = [];
   h.loadCard = null;
   h.weeklyKm = [];
@@ -307,5 +329,89 @@ describe("Sets per muscle counts one way", () => {
       screen.queryByRole("radiogroup", { name: "Synergist set counting" })
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/0\.5×/)).not.toBeInTheDocument();
+  });
+});
+
+/* The range before, and the runner's first run, come from the read of
+   every run, which lands after the range's own. What they fill used to
+   land with it: the sentence under a card's title and the weekly
+   average's key under its chart, each pushing the rest of the page down.
+   While that read is out their lines are held. */
+describe("while every run is still being read", () => {
+  const page = (path: string) => (
+    <MemoryRouter initialEntries={[path]}>
+      <History />
+    </MemoryRouter>
+  );
+  const profile = h.profile;
+  beforeEach(() => {
+    h.windowTotals = true;
+  });
+  afterEach(() => {
+    h.profile = profile;
+  });
+
+  it("the Distance card holds its sentence and its average, then says them in place", async () => {
+    h.lifetimeLoading = true;
+    const view = render(page("/history?view=running&range=1M"));
+    const key = await screen.findByTestId("average-pending");
+    expect(key).toHaveTextContent("Weekly average");
+    const held = screen.getByTestId("chart-reading-pending");
+    // A sentence of the kind that is coming, to size the line. Not said.
+    expect(held).toHaveTextContent(
+      /^You ran .+ more than the 30 days before\.$/
+    );
+    expect(held.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByTestId("chart-reading")).toBeNull();
+
+    h.lifetimeLoading = false;
+    view.rerender(page("/history?view=running&range=1M"));
+    await settle();
+    expect(screen.queryByTestId("average-pending")).toBeNull();
+    expect(screen.queryByTestId("chart-reading-pending")).toBeNull();
+    // Twelve even weeks: the same distance as the 30 days before.
+    expect(screen.getByTestId("chart-reading")).toHaveTextContent(
+      /^You ran .+ the 30 days before\.$/
+    );
+    expect(screen.getByText("Weekly average")).toBeInTheDocument();
+    expect(screen.getByTestId("weekly-average")).toBeInTheDocument();
+  });
+
+  it("the overview's range card holds its sentence where the compared-with line would flash", async () => {
+    h.lifetimeLoading = true;
+    const view = render(page("/history?range=1M"));
+    const held = await screen.findByTestId("chart-reading-pending");
+    expect(held).toHaveTextContent(
+      /^You trained \d+ more sessions than the 30 days before\.$/
+    );
+    expect(screen.queryByText("Compared with the 30 days before")).toBeNull();
+
+    h.lifetimeLoading = false;
+    view.rerender(page("/history?range=1M"));
+    await settle();
+    expect(screen.queryByTestId("chart-reading-pending")).toBeNull();
+    expect(screen.getByTestId("chart-reading")).toHaveTextContent(
+      /the 30 days before\.$/
+    );
+  });
+
+  it("holds nothing for an account younger than the range, which has its own line", async () => {
+    // Joined 10 days ago: the line says when it starts comparing, and
+    // that needs no read.
+    h.profile = {
+      ...h.profile,
+      // As Firestore hands a timestamp over.
+      createdAt: {
+        toMillis: () => addLocalDays(new Date(), -10).getTime(),
+      } as unknown as string,
+    };
+    h.runs = h.runs.filter((run) => run.day >= dayKey(9));
+    h.lifetimeLoading = true;
+    render(page("/history?range=1M"));
+    const line = await screen.findByTestId("chart-reading");
+    expect(line).toHaveTextContent(
+      /^From .+, this compares with the 30 days before\.$/
+    );
+    expect(screen.queryByTestId("chart-reading-pending")).toBeNull();
   });
 });

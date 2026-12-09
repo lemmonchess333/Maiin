@@ -40,6 +40,9 @@ import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import AccountFormLead, {
+  type AccountFormMessage,
+} from "@/components/auth/AccountFormLead";
 import BodyInputs from "@/components/onboarding/BodyInputs";
 import WeekPreview from "@/components/onboarding/WeekPreview";
 import FirstLiftPreview from "@/components/onboarding/FirstLiftPreview";
@@ -376,6 +379,10 @@ export default function Onboarding() {
   });
   /* Signed out, the review's button opens Save your plan in its place. */
   const [saveView, setSaveView] = useState(false);
+  /* Save your plan's form message, drawn in place of its lead line. */
+  const [saveMessage, setSaveMessage] = useState<AccountFormMessage | null>(
+    null
+  );
   /* Not now at the agreement, then Leave setup: the answers are forgotten,
      and nothing writes them again on the way out. */
   const draftClosedRef = useRef(false);
@@ -1198,14 +1205,18 @@ export default function Onboarding() {
     ? CHAPTERS
     : CHAPTERS.filter((name) => name !== "Your setup");
   const chapter = chapters.indexOf(CHAPTERS[CHAPTER_FOR_STEP[step]]);
-  /* Where this step sits in its chapter, for a chapter of more than one
-     step in this flow. */
+  /* Where this step sits in its chapter. The bar is the one place setup
+     says where you are (owner, 6 December 2026, DESIGN_GUIDE §14w): a
+     chapter of several steps fills its segment a step at a time, and a
+     screen reader hears the same from the segment's name. */
   const chapterSteps = flow.filter(
     (id) => CHAPTER_FOR_STEP[id] === CHAPTER_FOR_STEP[step]
   );
+  const chapterStep = Math.max(1, chapterSteps.indexOf(step) + 1);
+  const chapterFill = chapterStep / Math.max(1, chapterSteps.length);
   const chapterPosition =
     chapterSteps.length > 1
-      ? `${chapterSteps.indexOf(step) + 1} of ${chapterSteps.length} in this chapter`
+      ? `step ${chapterStep} of ${chapterSteps.length}`
       : null;
   const declinedHere = step === HEALTH_CONSENT_STEP && consentDeclined;
   /* A step's heading and questions are new elements on each step (keyed
@@ -1215,7 +1226,7 @@ export default function Onboarding() {
      moves; the old one goes at once, so Continue never waits. */
   const stepEnters = cn(
     stepMove !== 0 &&
-      "transition-[opacity,transform] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0",
+      "transition-[opacity,transform] duration-[220ms] ease-out starting:opacity-0",
     stepMove > 0 && "starting:[transform:translateX(16px)]",
     stepMove < 0 && "starting:[transform:translateX(-16px)]"
   );
@@ -1848,30 +1859,33 @@ export default function Onboarding() {
               icon={<X aria-hidden="true" />}
             />
           )}
-          <span className="text-muted-foreground">
-            {chapters[chapter]} ·{" "}
-            <span className="font-mono tabular-nums">
-              {chapter + 1} / {chapters.length}
-            </span>
-          </span>
+          {/* The chapter's name; the bar under it says which of them it
+              is and how far through. */}
+          <span className="text-muted-foreground">{chapters[chapter]}</span>
         </div>
         <ol className="flex gap-2" aria-label="Setup chapters">
           {chapters.map((name, index) => (
             <li
               key={name}
               aria-current={chapter === index ? "step" : undefined}
-              aria-label={`${name}${index < chapter ? ", completed" : ""}`}
+              aria-label={`${name}${index < chapter ? ", completed" : ""}${
+                index === chapter && chapterPosition
+                  ? `, ${chapterPosition}`
+                  : ""
+              }`}
               className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
             >
               {/* A chapter reached fills from the left, the way setup
-                  reads; going back empties it the same way. */}
+                  reads, a step at a time; going back empties it the same
+                  way. */}
               <span
-                className={cn(
-                  "block h-full origin-left bg-primary transition-transform duration-[250ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
-                  index <= chapter
-                    ? "[transform:scaleX(1)]"
-                    : "[transform:scaleX(0)]"
-                )}
+                data-chapter-fill=""
+                className="block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out"
+                style={{
+                  transform: `scaleX(${
+                    index < chapter ? 1 : index === chapter ? chapterFill : 0
+                  })`,
+                }}
               />
             </li>
           ))}
@@ -1882,8 +1896,11 @@ export default function Onboarding() {
         className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
         {(() => {
+          // Save your plan keeps the review's photograph: the plan the
+          // person has just read is what the account saves, so the screen
+          // that asks for the account still shows it.
           const revealCover =
-            step === 7 && !saveView
+            step === 7
               ? resolvePlanRevealCover({
                   activity: trainingActivity,
                   primaryGoal,
@@ -1916,23 +1933,8 @@ export default function Onboarding() {
                     className="absolute inset-0 -z-10 size-full object-cover"
                     style={{ objectPosition: revealCover.focus ?? "center" }}
                   />
-                  <span
-                    aria-hidden="true"
-                    className="photo-hero-scrim -z-10"
-                  />
+                  <span aria-hidden="true" className="photo-hero-scrim -z-10" />
                 </>
-              )}
-              {chapterPosition && (
-                <p
-                  className={cn(
-                    "text-micro",
-                    revealCover
-                      ? "font-semibold text-stage-foreground/85"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {chapterPosition}
-                </p>
               )}
               <h1
                 ref={headingRef}
@@ -1950,17 +1952,30 @@ export default function Onboarding() {
                       ? reveal.title
                       : STEP_META[step][0]}
               </h1>
-              <p
-                className={cn(
-                  "text-base",
-                  revealCover
-                    ? "font-medium text-stage-foreground/85"
-                    : "text-muted-foreground"
-                )}
-              >
-                {saveView
-                  ? SAVE_PLAN_COPY.lead
-                  : declinedHere
+              {saveView ? (
+                /* The account form's message takes this line's place, so
+                   the first one moves no way in (AccountFormLead). */
+                <AccountFormLead
+                  className={cn(
+                    "text-base",
+                    revealCover
+                      ? "font-medium text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                  onDark={!!revealCover}
+                  lead={SAVE_PLAN_COPY.lead}
+                  message={saveMessage}
+                />
+              ) : (
+                <p
+                  className={cn(
+                    "text-base",
+                    revealCover
+                      ? "font-medium text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {declinedHere
                     ? user
                       ? HEALTH_CONSENT_DECLINED_COPY.body
                       : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
@@ -1969,7 +1984,8 @@ export default function Onboarding() {
                       : step === 7
                         ? reveal.detail
                         : STEP_META[step][1]}
-              </p>
+                </p>
+              )}
             </div>
           );
         })()}
@@ -1984,6 +2000,7 @@ export default function Onboarding() {
                   })
                 }
                 onStopped={cancelSetupSave}
+                onMessage={setSaveMessage}
               />
             </Suspense>
           </div>
@@ -2560,18 +2577,6 @@ export default function Onboarding() {
                   off={analyticsOff}
                   onTurnOff={turnOffAnalytics}
                 />
-                {/* No to a question already answered yes takes the yes
-                    back: the plan is saved only with an agreement. */}
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  onClick={() => {
-                    setHealthConsentVersion(undefined);
-                    setConsentDeclined(true);
-                  }}
-                >
-                  {HEALTH_CONSENT_COPY.decline}
-                </Button>
               </div>
             ))}
           {step === 4 && (
@@ -3129,6 +3134,25 @@ export default function Onboarding() {
                         : "Continue"}
               </Button>
             </div>
+            {/* The agreement's no stands under its yes, at the foot, as on
+                the agreement's own screen (`HealthConsentGate`), and not
+                among the words above, where it belongs to neither them
+                nor the buttons (owner, 6 December 2026, DESIGN_GUIDE
+                §14w). No to a question already answered yes takes the
+                yes back: the plan is saved only with an agreement. */}
+            {step === HEALTH_CONSENT_STEP && (
+              <Button
+                variant="ghost"
+                fullWidth
+                disabled={saving}
+                onClick={() => {
+                  setHealthConsentVersion(undefined);
+                  setConsentDeclined(true);
+                }}
+              >
+                {HEALTH_CONSENT_COPY.decline}
+              </Button>
+            )}
           </footer>
         )
       )}

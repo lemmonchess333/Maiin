@@ -1,3 +1,4 @@
+import { EASE_OUT_CSS } from "@/lib/motion";
 import { createContext } from "react";
 
 /**
@@ -20,8 +21,9 @@ import { createContext } from "react";
  * done it leaves the element exactly as React drew it.
  */
 
-/** One curve for everything that comes in: fast out, a long settle. */
-export const ENTRANCE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/** One curve for everything that comes in: fast out, a long settle. It
+ *  is the app's arriving curve (`src/lib/motion.ts`). */
+export const ENTRANCE_EASE = EASE_OUT_CSS;
 
 /** A bar's rise (the mock's 420 ms). */
 export const BAR_MS = 420;

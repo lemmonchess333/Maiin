@@ -36,12 +36,13 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type MutableRefObject,
   type ReactNode,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Copy, UserPlus, Users } from "lucide-react";
+import { Check, ChevronDown, Copy, UserPlus, Users } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -50,9 +51,12 @@ import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
+import ProfileLink from "./ProfileLink";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Spinner } from "@/components/ui/Spinner";
-import { CirclesCardSkeleton } from "@/components/LoadingSkeleton";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
+import CirclesCardHeld, { CIRCLES_CARD_HEIGHT } from "./CirclesCardHeld";
 import { getTimeAgo } from "@/lib/timeAgo";
 import { formatDayMonth } from "@/utils/formatters";
 import { localWeekKey, localDateString } from "@/lib/dateHelpers";
@@ -195,10 +199,12 @@ function formatTargetDate(iso: string): string {
 const CIRCLE_SIZE_MIN_VISIBLE = 2;
 
 /** A Circle row's line under its name: "4 members · until 12 Sep", the
- *  size only from a pair, the date when it has one, or nothing. */
+ *  size only from a pair, the date when it has one, or nothing. Ended
+ *  circles read "ended" rather than "until". */
 function circleMeta(
   memberCount: number,
-  targetDate: string | null | undefined
+  targetDate: string | null | undefined,
+  active = true
 ): ReactNode {
   const size =
     memberCount >= CIRCLE_SIZE_MIN_VISIBLE ? (
@@ -207,14 +213,21 @@ function circleMeta(
       </>
     ) : null;
   const until = targetDate ? formatTargetDate(targetDate) : null;
+  const preposition = active ? "until" : "ended";
+  const lead = active ? "Until" : "Ended";
   if (size && until)
     return (
       <>
-        {size} · until {until}
+        {size} · {preposition} {until}
       </>
     );
   if (size) return size;
-  if (until) return <>Until {until}</>;
+  if (until)
+    return (
+      <>
+        {lead} {until}
+      </>
+    );
   return null;
 }
 
@@ -299,10 +312,18 @@ export type CirclesSectionState = "loading" | "none" | "solo" | "live";
 
 export default function CirclesSection({
   uid,
+  blockedUsers,
+  distanceUnit,
   onStateChange,
   refreshRef,
 }: {
   uid: string;
+  /** Bidirectional block set so Circle members, timeline, and meet-ups
+   *  hide blocked co-members. Optional so isolated mounts stay decoupled
+   *  from AuthProvider. */
+  blockedUsers?: ReadonlySet<string>;
+  /** Reader's preferred distance unit for Circle meet-up placeholders. */
+  distanceUnit?: DistanceUnit;
   /** Reports whether the user has a LIVE (multi-member) circle, a solo
    *  1-member circle, or none. With none, this section's start-or-join
    *  card carries the page's one filled button, so the weekly challenge's
@@ -339,6 +360,14 @@ export default function CirclesSection({
      shows as soon as the list lands. */
   const wordFilter = useWordFilter();
   const loading = circlesLoading || (circles.length > 0 && !wordFilter);
+  /* The card's height, kept for the account: the start-or-join card or
+     the list, whichever was drawn. Its placeholder is that tall the next
+     time (`CirclesCardHeld`). The line for a list that could not be read
+     is not measured: the place held is the card's. */
+  const { measure: measureCard, height: lastCardHeight } = useRememberedHeight(
+    CIRCLES_CARD_HEIGHT,
+    { keepFor: uid }
+  );
 
   /* A restricted account can read its Circles and leave them, but not
      start, join, check in, back a check-in or share (S4e). The section
@@ -443,7 +472,7 @@ export default function CirclesSection({
   /* CIRCLE-TARGET-LIFECYCLE — the reached-target prompt on the featured
      hero. `extendOpen` reveals the date input; `newTargetDate` holds it;
      `targetBusy` guards the in-flight callable (continue OR wrap). */
-  const [extendOpen, setExtendOpen] = useState(false);
+  const [extendForId, setExtendForId] = useState<string | null>(null);
   const [newTargetDate, setNewTargetDate] = useState("");
   const [targetBusy, setTargetBusy] = useState(false);
 
@@ -456,7 +485,7 @@ export default function CirclesSection({
       if (ok) {
         haptic("light");
         toast.success("Target extended. Keep it going.");
-        setExtendOpen(false);
+        setExtendForId(null);
         setNewTargetDate("");
       } else {
         toast.error("Couldn’t update the target. Try again.");
@@ -584,6 +613,9 @@ export default function CirclesSection({
     }
   }
 
+  const isBlockedOther = (otherUid: string) =>
+    otherUid !== uid && !!blockedUsers?.has(otherUid);
+
   // SOCIAL-FOCUS-01 — this LOCAL week's state, derived from the loaded
   // events (one-shot reads; deliberately no listeners). Departed
   // members' events survive leaving (only account deletion sweeps
@@ -591,37 +623,52 @@ export default function CirclesSection({
   // members — otherwise "3 of 2 focusing" and permanently-erroring
   // Back buttons appear after a mid-week departure.
   const thisWeek = localWeekKey();
-  const memberUids = new Set((members ?? []).map((m) => m.uid));
+  const visibleMembers =
+    members === null ? null : members.filter((m) => !isBlockedOther(m.uid));
+  const visibleEvents = events.filter((e) => !isBlockedOther(e.uid));
+  const memberUids = new Set((visibleMembers ?? []).map((m) => m.uid));
   const myCheckIn =
     events.find(
       (e) =>
         e.kind === "weekly_check_in" && e.uid === uid && e.weekKey === thisWeek
     ) ?? null;
-  const focusSetCount = countWeeklyFocusSet(events, thisWeek, memberUids);
+  const focusSetCount = countWeeklyFocusSet(
+    visibleEvents,
+    thisWeek,
+    memberUids
+  );
 
   /* Featured-card equivalents of the sheet derivations above, from the
      eager featuredDetail (member-filtered for the same mid-week-
      departure reason). */
-  const featuredMemberUids = new Set(
-    (featuredDetail?.members ?? []).map((m) => m.uid)
+  const featuredVisibleMembers = (featuredDetail?.members ?? []).filter(
+    (m) => !isBlockedOther(m.uid)
   );
+  const featuredMemberUids = new Set(featuredVisibleMembers.map((m) => m.uid));
   const featuredMyCheckIn =
     featuredDetail?.events.find(
       (e) =>
         e.kind === "weekly_check_in" && e.uid === uid && e.weekKey === thisWeek
     ) ?? null;
   const featuredFocusCount = featuredDetail
-    ? countWeeklyFocusSet(featuredDetail.events, thisWeek, featuredMemberUids)
+    ? countWeeklyFocusSet(
+        featuredDetail.events.filter((e) => !isBlockedOther(e.uid)),
+        thisWeek,
+        featuredMemberUids
+      )
     : 0;
 
+  const detailGenRef = useRef(0);
   const openDetail = async (c: CircleSummary) => {
     haptic("light");
+    const gen = ++detailGenRef.current;
     setDetailOf(c);
     setDetailSeenAt(Date.now());
     setMembers(null);
     setRenameDraft(null);
     setConfirmingLeave(false);
     const detail = await loadDetail(c.space.id);
+    if (gen !== detailGenRef.current) return;
     setMembers(detail.members);
     setEvents(detail.events);
     setMeetups(detail.meetups);
@@ -1047,8 +1094,9 @@ export default function CirclesSection({
 
       {/* The card's shape while the list loads, not a bare block: on a
           phone the list lands seconds after the heading, and a grey box
-          with nothing in it reads as broken. */}
-      {loading && <CirclesCardSkeleton />}
+          with nothing in it reads as broken. As tall as the card was the
+          last time, so the list landing moves nothing under it. */}
+      {loading && <CirclesCardHeld uid={uid} />}
 
       {/* SOCIAL-HOME-01 — a failed list read is NOT an empty list: the
           retry block replaces the list/empty state so a network blip
@@ -1076,11 +1124,15 @@ export default function CirclesSection({
           only (!loadFailed). "Join with code" sits beside Start so an
           invited user isn't funneled into creating. */}
       {!loading && !loadFailed && circles.length === 0 && (
-        <div className="rounded-2xl bg-card p-4 space-y-3 surface-flat">
-          <div className="flex items-start gap-3">
-            <div className="size-9 shrink-0 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Users className="size-4 text-primary-strong" aria-hidden />
-            </div>
+        <div
+          ref={measureCard}
+          className="rounded-2xl bg-card p-4 space-y-3 surface-flat"
+        >
+          <div className="flex items-start gap-2.5">
+            <Users
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              aria-hidden
+            />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">
                 Train with a few friends
@@ -1130,19 +1182,30 @@ export default function CirclesSection({
           checked in this week; the rest stay summary rows. */}
       {!loading && !loadFailed && circles.length > 0 && (
         <div
+          ref={measureCard}
           className={cardClasses({
             size: "compact",
             tone: "flat",
             padded: false,
             className: "overflow-hidden",
           })}
+          /* The first Circle's line (its next meet-up, who is focusing)
+             is read after the list. Until it is in, the card keeps the
+             height it last had, so a line that adds to the row lands in
+             room already there. */
+          style={
+            featuredId !== null &&
+            featuredDetail === null &&
+            lastCardHeight !== null
+              ? { minHeight: lastCardHeight }
+              : undefined
+          }
         >
           {listRows.length > 0 && (
             <ul aria-label="Your circles" className="divide-y divide-border/40">
               {listRows.map((c) => {
                 const isFeatured = c.space.id === featuredId;
-                const targetReached =
-                  isFeatured && isTargetReached(c.space, uid);
+                const targetReached = isTargetReached(c.space, uid);
                 const title = (
                   <>
                     {circleTitle(c.space, wordFilter)}
@@ -1160,7 +1223,7 @@ export default function CirclesSection({
                 const pulse =
                   isFeatured &&
                   featuredDetail &&
-                  featuredDetail.members.length >= 2 &&
+                  featuredVisibleMembers.length >= 2 &&
                   featuredFocusCount > 0;
                 /* The featured Circle's next meet-up, when it has one,
                  is its line: the most useful thing to know about it this
@@ -1187,12 +1250,16 @@ export default function CirclesSection({
                     </span>{" "}
                     of{" "}
                     <span className="font-mono tabular-nums">
-                      {featuredDetail!.members.length}
+                      {featuredVisibleMembers.length}
                     </span>{" "}
                     focusing this week
                   </>
                 ) : (
-                  circleMeta(c.space.memberCount, c.space.targetDate)
+                  circleMeta(
+                    c.space.memberCount,
+                    c.space.targetDate,
+                    c.space.active
+                  )
                 );
                 /* The one next step: a Circle of one that its owner can
                  invite to asks for someone to invite; any other active
@@ -1237,7 +1304,7 @@ export default function CirclesSection({
                           You’ve reached your target date. Keep training
                           together, or wrap this circle up.
                         </p>
-                        {extendOpen ? (
+                        {extendForId === c.space.id ? (
                           <div className="space-y-2">
                             {/* An empty date field draws as a blank bar on
                               the iPhone, and its intrinsic width runs past
@@ -1272,7 +1339,7 @@ export default function CirclesSection({
                               <Button
                                 variant="ghost"
                                 onClick={() => {
-                                  setExtendOpen(false);
+                                  setExtendForId(null);
                                   setNewTargetDate("");
                                 }}
                               >
@@ -1288,7 +1355,7 @@ export default function CirclesSection({
                               disabled={targetBusy}
                               onClick={() => {
                                 haptic("light");
-                                setExtendOpen(true);
+                                setExtendForId(c.space.id);
                               }}
                             >
                               Continue
@@ -1379,7 +1446,7 @@ export default function CirclesSection({
         title="What support would help?"
         description="Circles are small, invite-only groups around one shared goal. Numbers and photos stay private."
       >
-        <div className="px-4 space-y-2 pb-2">
+        <div className="overflow-y-auto min-h-0 px-4 space-y-2 pb-2">
           {COLD_START_OPTIONS.map((t) => (
             <button
               key={t.type}
@@ -1431,7 +1498,7 @@ export default function CirclesSection({
         title="Start a circle"
         description="Invite-only, 2–8 people. The circle sees check-ins and meet-ups, never your numbers, meals or photos."
       >
-        <div className="px-4 space-y-3 pb-2">
+        <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-2">
           {goalPrechosen ? (
             /* Goal already chosen (cold-start / hand-off) — show it as a
                compact confirmed header instead of re-showing the full
@@ -1442,7 +1509,7 @@ export default function CirclesSection({
                 (t) => t.type === template
               );
               return (
-                <div className="flex items-start justify-between gap-2 p-3 rounded-xl bg-primary/10 border border-primary/40">
+                <div className="flex items-start justify-between gap-2 p-3 rounded-xl border border-primary ring-1 ring-primary">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">
                       {chosen?.label}
@@ -1478,30 +1545,43 @@ export default function CirclesSection({
               {(template === "hybrid"
                 ? [...LAUNCH_TEMPLATES, HYBRID_TEMPLATE]
                 : LAUNCH_TEMPLATES
-              ).map((t) => (
-                <button
-                  key={t.type}
-                  type="button"
-                  aria-pressed={template === t.type}
-                  onClick={() => {
-                    haptic("light");
-                    setTemplate(t.type);
-                  }}
-                  className={cn(
-                    "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
-                    template === t.type
-                      ? "bg-primary/10 border border-primary/40"
-                      : "bg-muted chip-edge border border-transparent"
-                  )}
-                >
-                  <p className="text-sm font-semibold text-foreground">
-                    {t.label}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {t.description}
-                  </p>
-                </button>
-              ))}
+              ).map((t) => {
+                const selected = template === t.type;
+                return (
+                  <button
+                    key={t.type}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      haptic("light");
+                      setTemplate(t.type);
+                    }}
+                    className={cn(
+                      "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97] flex items-start justify-between gap-3",
+                      selected
+                        ? "bg-card border border-primary ring-1 ring-primary"
+                        : "bg-muted chip-edge border border-transparent"
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">
+                        {t.label}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t.description}
+                      </p>
+                    </div>
+                    {selected && (
+                      <span
+                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-strong text-primary-foreground"
+                        aria-hidden="true"
+                      >
+                        <Check className="size-3.5" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
           <input
@@ -1588,7 +1668,7 @@ export default function CirclesSection({
         title="Join a circle"
         description="Paste the invite code a friend shared with you."
       >
-        <div className="px-4 space-y-3 pb-2">
+        <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-2">
           <input
             type="text"
             value={joinInput}
@@ -1613,26 +1693,32 @@ export default function CirclesSection({
       <BottomSheet
         open={detailOf !== null}
         onOpenChange={(open) => {
-          if (!open) setDetailOf(null);
+          if (!open) {
+            detailGenRef.current += 1;
+            setDetailOf(null);
+            setFocusSheetOpen(false);
+          }
         }}
         title={detailOf ? circleTitle(detailOf.space, wordFilter) : ""}
         description={detailOf ? memberLine(detailOf.space) : undefined}
       >
         {detailOf && (
-          <div className="px-4 space-y-4 pb-2">
-            {members === null && (
+          <div className="overflow-y-auto min-h-0 px-4 space-y-4 pb-2">
+            {visibleMembers === null && (
               <div className="flex justify-center py-6">
                 <Spinner label="Loading circle" />
               </div>
             )}
 
-            {members !== null && (
+            {visibleMembers !== null && (
               <>
                 <div className="flex flex-wrap gap-2">
-                  {members.map((m) => (
-                    <span
+                  {visibleMembers.map((m) => (
+                    <ProfileLink
                       key={m.uid}
-                      className="px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge"
+                      uid={m.uid}
+                      onClick={() => setDetailOf(null)}
+                      className="inline-flex items-center min-h-[36px] px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge hover:bg-muted/80 transition-colors"
                     >
                       {m.displayName}
                       {m.role === "owner" && (
@@ -1641,7 +1727,7 @@ export default function CirclesSection({
                           · owner
                         </span>
                       )}
-                    </span>
+                    </ProfileLink>
                   ))}
                 </div>
 
@@ -1787,7 +1873,7 @@ export default function CirclesSection({
                 <Suspense fallback={null}>
                   <CircleMeetupList
                     meetups={upcomingMeetups(meetups, memberUids, detailSeenAt)}
-                    members={members}
+                    members={visibleMembers}
                     viewerUid={uid}
                     ownerUid={detailOf.space.ownerId}
                     canPlan={
@@ -1817,22 +1903,22 @@ export default function CirclesSection({
                       </span>{" "}
                       of{" "}
                       <span className="font-mono tabular-nums">
-                        {members.length}
+                        {visibleMembers.length}
                       </span>{" "}
                       focusing this week
                     </p>
                   )}
-                  {events.length === 0 && (
+                  {visibleEvents.length === 0 && (
                     <p className="text-xs text-muted-foreground">
                       {leadsWithInvite(detailOf)
                         ? "Nothing yet. Check-ins start once someone joins."
                         : "Quiet so far. Setting a weekly focus gets things moving."}
                     </p>
                   )}
-                  {events.map((e) => {
+                  {visibleEvents.map((e) => {
                     const name =
-                      members.find((m) => m.uid === e.uid)?.displayName ??
-                      "Someone";
+                      visibleMembers.find((m) => m.uid === e.uid)
+                        ?.displayName ?? "Someone";
                     const copy =
                       e.kind === "weekly_check_in"
                         ? checkInTimelineCopy(e.weeklyFocus)
@@ -2059,6 +2145,7 @@ export default function CirclesSection({
             open={meetupSheetOpen}
             onOpenChange={setMeetupSheetOpen}
             defaultSport={defaultMeetupSport(detailOf?.space.type ?? "race")}
+            unit={distanceUnit}
             busy={meetupBusy}
             onSubmit={submitMeetup}
           />

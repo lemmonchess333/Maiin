@@ -110,6 +110,7 @@ vi.mock("@/components/program/ExercisePicker", () => ({
 import WorkoutSession from "../WorkoutSession";
 import { WORKOUT } from "@/test/journeyScreens";
 import { roleRepsFor } from "@/features/program/roleTable";
+import { logButton, outstandingChips, setField } from "@/test/workoutScreen";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -128,7 +129,7 @@ const lift = (over: Partial<ProgramExercise>) =>
   ({
     sets: 2,
     reps: 8,
-    // Both lifts here are loaded, and a loaded lift can't be ticked at 0 kg.
+    // Both lifts here are loaded, and a loaded lift can't be logged at 0 kg.
     weight: 15,
     restSeconds: 0,
     ...over,
@@ -182,24 +183,28 @@ async function addLateralRaise() {
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 
+/** The weight field of the set in hand. */
+const weightField = () =>
+  screen.getByRole("spinbutton", { name: /weight$/ }) as HTMLInputElement;
+
 /** Every set the session has left, filling any blank weight first. */
 function completeAll() {
   for (let guard = 0; guard < 50; guard++) {
-    for (const field of screen.queryAllByRole("spinbutton", {
-      name: /weight$/,
-    }) as HTMLInputElement[])
-      if (!field.value && !field.disabled)
-        fireEvent.change(field, { target: { value: "10" } });
-    const open = screen
-      .queryAllByRole("button", { name: WORKOUT.markSet })
-      .filter((b) => !(b as HTMLButtonElement).disabled);
+    const open = screen.queryByRole("list", { name: "Sets" })
+      ? outstandingChips()
+      : [];
     if (open.length === 0) {
-      const next = screen.queryByRole("button", { name: "Next exercise" });
+      const next = screen.queryByRole("button", { name: WORKOUT.nextExercise });
       if (!next) return;
       fireEvent.click(next);
       continue;
     }
+    // The first set still to do, chosen, its weight filled, then logged.
     fireEvent.click(open[0]);
+    const weight = weightField();
+    if (!weight.value && !weight.disabled)
+      fireEvent.change(weight, { target: { value: "10" } });
+    fireEvent.click(logButton());
   }
   throw new Error("The session did not finish");
 }
@@ -286,7 +291,7 @@ describe("Add exercise", () => {
   it("a session with no exercises opens on Add exercise and grows from there", async () => {
     const complete = openSession([]);
     expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: WORKOUT.markSet })).toBeNull();
+    expect(screen.queryByRole("button", { name: WORKOUT.logSet })).toBeNull();
     await addLateralRaise();
     expect(heading()).toBe("Lateral Raise");
     completeAll();
@@ -372,7 +377,7 @@ describe("Start fresh", () => {
     openSession([]);
     fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
     expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: WORKOUT.markSet })).toBeNull();
+    expect(screen.queryByRole("button", { name: WORKOUT.logSet })).toBeNull();
   });
 });
 
@@ -448,8 +453,8 @@ describe("an exercise added before last time is read", () => {
     openSession([]);
     await screen.findByText("No exercises yet");
     await addLateralRaise();
-    const weight = screen.getByRole("spinbutton", { name: "Set 1 weight" });
-    const reps = screen.getByRole("spinbutton", { name: "Set 1 reps" });
+    const weight = setField("Set 1", "weight");
+    const reps = setField("Set 1", "reps");
     fireEvent.change(weight, { target: { value: "7" } });
     fireEvent.change(reps, { target: { value: "11" } });
     resumeReads();
@@ -487,8 +492,7 @@ describe("an exercise added before last time is read", () => {
     deferReads();
     openSession();
     await addLateralRaise();
-    const firstSet = () =>
-      screen.getByRole("spinbutton", { name: "Set 1 weight" });
+    const firstSet = () => setField("Set 1", "weight");
     expect(firstSet()).not.toHaveValue(9);
     resumeReads();
     await act(async () => {
@@ -627,14 +631,11 @@ describe("Remove from workout (Mob2 call 11)", () => {
     // Its warm-up, then its first working set.
     for (let guard = 0; guard < 6; guard++) {
       if (screen.queryByRole("button", { name: "Edit completed set 1" })) break;
-      for (const field of screen.getAllByRole("spinbutton", {
-        name: /weight$/,
-      }) as HTMLInputElement[])
-        if (!field.value && !field.disabled)
-          fireEvent.change(field, { target: { value: "8" } });
-      fireEvent.click(
-        screen.getAllByRole("button", { name: WORKOUT.markSet })[0]
-      );
+      fireEvent.click(outstandingChips()[0]);
+      const weight = weightField();
+      if (!weight.value && !weight.disabled)
+        fireEvent.change(weight, { target: { value: "8" } });
+      fireEvent.click(logButton());
       await act(async () => {});
     }
     expect(
@@ -696,20 +697,18 @@ describe("a removal keeps the bests of the exercises after it", () => {
     // The second raise's first working set, past its best.
     for (let guard = 0; guard < 6; guard++) {
       if (screen.queryByRole("button", { name: "Edit completed set 1" })) break;
-      const [weight] = screen
-        .getAllByRole("spinbutton", { name: /weight$/ })
-        .filter((field) => !(field as HTMLInputElement).disabled);
-      fireEvent.change(weight, { target: { value: "6" } });
-      const [reps] = screen
-        .getAllByRole("spinbutton", { name: /reps$/ })
-        .filter((field) => !(field as HTMLInputElement).disabled);
-      fireEvent.change(reps, { target: { value: "12" } });
-      fireEvent.click(
-        screen.getAllByRole("button", { name: WORKOUT.markSet })[0]
-      );
+      fireEvent.click(outstandingChips()[0]);
+      fireEvent.change(weightField(), { target: { value: "6" } });
+      fireEvent.change(screen.getByRole("spinbutton", { name: /reps$/ }), {
+        target: { value: "12" },
+      });
+      fireEvent.click(logButton());
       await act(async () => {});
     }
-    expect(screen.getByText("Best")).toBeInTheDocument();
+    // The set's chip carries the trophy, described as its best.
+    expect(
+      screen.getByRole("button", { name: "Edit completed set 1" })
+    ).toHaveAccessibleDescription("Best");
 
     fireEvent.click(
       screen.getAllByRole("button", { name: "Lateral Raise" })[0]
@@ -723,6 +722,8 @@ describe("a removal keeps the bests of the exercises after it", () => {
       screen.getAllByRole("button", { name: "Lateral Raise" })
     ).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Lateral Raise" }));
-    expect(screen.getByText("Best")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit completed set 1" })
+    ).toHaveAccessibleDescription("Best");
   });
 });

@@ -25,7 +25,7 @@ import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
@@ -85,7 +85,10 @@ import {
   ArrowUpDown,
 } from "lucide-react";
 import PageShell from "@/components/ui/PageShell";
+import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PlanShapeStrip from "@/components/program/PlanShapeStrip";
+import { planShapeBelongsOn } from "@/features/program/planShapeLayout";
 import { usePlanShape } from "@/features/program/usePlanShape";
 import { splitLabel } from "@/features/program/programEngine";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
@@ -101,7 +104,17 @@ import TrackProgrammeSectionView from "@/components/program/TrackProgrammeSectio
 import DeloadBanner from "@/components/program/DeloadBanner";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
-import { lighterWeekOffer } from "@/lib/lighterWeekOffer";
+import {
+  lighterWeekOffer,
+  lighterWeekOfferCanStand,
+} from "@/lib/lighterWeekOffer";
+import {
+  keepLighterWeekOfferRecord,
+  lighterWeekOfferToDraw,
+  lighterWeekOfferToKeep,
+  readLighterWeekOfferRecord,
+  rememberedLighterWeekOffer,
+} from "@/lib/lighterWeekOfferMemory";
 import { runHeaderLine } from "@/lib/runHeaderLine";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
 import { deloadRunSwapCount } from "@/lib/deloadChangeSummary";
@@ -151,7 +164,7 @@ function ProgramInner() {
     releaseTrainingBlock,
     keepTrainingBlockFocus,
   } = program;
-  const { profile, updateProfile } = useAuth();
+  const { profile, updateProfile, refreshProfile } = useAuth();
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
   const todayKey = useLocalDateKey();
@@ -174,6 +187,9 @@ function ProgramInner() {
     weeks: perfWeeks,
     currentWeek: perfWeek,
     previousWeek: perfPreviousWeek,
+    loading: perfLoading,
+    failed: perfFailed,
+    refresh: refreshPerformance,
   } = usePerformanceWeeks(3);
   // PROGRAM-DELOAD-01: Apply routes through the server applyDeloadWeek
   // command; undo lives in the success toast (reversibility-over-
@@ -256,7 +272,11 @@ function ProgramInner() {
     [setSearchParams, tabOwner]
   );
 
-  const { workouts: recentWorkouts, loading: workoutsLoading } = useWorkouts();
+  const {
+    workouts: recentWorkouts,
+    loading: workoutsLoading,
+    refresh: refreshWorkouts,
+  } = useWorkouts();
 
   // Core navigation state. The selected training day is mirrored into the URL
   // (?day=N) so opening an exercise detail and pressing back RESTORES the day
@@ -344,6 +364,22 @@ function ProgramInner() {
       : (programState?.weekNumber ?? 1)
   }`;
   const deloadNotice = useDismissOnce(deloadDismissKey(noticeWeekKey));
+  /* The lighter-week offer this phone drew on an earlier visit
+     (`lighterWeekOfferMemory`), read once as the page opens: the banner
+     is then in place before the week's figures are read, and the list
+     under it is drawn where it will stay. Read again when the account
+     changes under the page, as the dismissal is. */
+  const storageUid = useUidForStorageKey();
+  const [offerMemory, setOfferMemory] = useState(() => ({
+    uid: storageUid,
+    record: readLighterWeekOfferRecord(storageUid),
+  }));
+  if (offerMemory.uid !== storageUid) {
+    setOfferMemory({
+      uid: storageUid,
+      record: readLighterWeekOfferRecord(storageUid),
+    });
+  }
 
   // Auto-select on a new week or a new day (not on individual completion).
   // Skips the reset on the FIRST run when the URL pinned a day
@@ -392,6 +428,27 @@ function ProgramInner() {
     recentLayoff,
     recentRuns,
     today: todayKey,
+  });
+
+  // Read-only pull-to-refresh across Train (Lift + Run tabs). Disabled while
+  // reorderMode is active so dragging exercises vertically in DndContext
+  // never competes with the pull gesture.
+  const runSectionRefreshRef = useRef<(() => void) | null>(null);
+  const handlePullRefresh = useCallback(async () => {
+    refreshWorkouts?.();
+    refreshPerformance?.();
+    runSectionRefreshRef.current?.();
+    await Promise.allSettled([refreshProfile?.()]);
+  }, [refreshWorkouts, refreshPerformance, refreshProfile]);
+  const {
+    isRefreshing: pullRefreshing,
+    pull,
+    readyAt: pullReadyAt,
+    bindProps: pullBindProps,
+  } = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    minDisplayMs: 600,
+    enabled: !reorderMode,
   });
 
   if (loading) {
@@ -569,6 +626,13 @@ function ProgramInner() {
   // half was already canonical. The derivation moved to
   // src/lib/runHeaderLine.ts so the case could be pinned by a test.
   const resolvedRunPlan = resolveRunPlan(profile, programState, todayKey);
+  /** What the plan alone says about an offer, before any figures. */
+  const offerPlan = {
+    lighterWeekAllowed: !!programState && lighterWeekAllowed(programState),
+    currentWeek: programState?.runPlan?.currentWeek,
+    totalWeeks: programState?.runPlan?.totalWeeks,
+    distance: resolvedRunPlan.raceGoal?.distance as RaceDistance | undefined,
+  };
   /**
    * The one lighter-week decision (whole-app grill Q11): the engine's
    * recommendation for lifting, running or both, while a lighter week can
@@ -592,12 +656,36 @@ function ProgramInner() {
       lifts: (programState?.workouts?.length ?? 0) > 0,
       runs: (programState?.runDays?.length ?? 0) > 0,
     },
-    lighterWeekAllowed: !!programState && lighterWeekAllowed(programState),
-    currentWeek: programState?.runPlan?.currentWeek,
-    totalWeeks: programState?.runPlan?.totalWeeks,
-    distance: resolvedRunPlan.raceGoal?.distance as RaceDistance | undefined,
+    ...offerPlan,
   });
-  const showDeloadSuggest = lighterOffer !== null;
+  /* The offer as drawn. Its figures answer after the day's list is drawn,
+     so until they do Train draws the offer this phone drew earlier in the
+     week, in its place and the height it will be, while one could still
+     stand. The read then keeps it or takes it away. A read that failed
+     says neither, so it leaves what is drawn and what is kept. */
+  const offerUnread = perfLoading || perfFailed;
+  const rememberedOffer = rememberedLighterWeekOffer(
+    offerMemory.record,
+    noticeWeekKey
+  );
+  const shownOffer = lighterWeekOfferToDraw({
+    unread: offerUnread,
+    offer: lighterOffer,
+    remembered: rememberedOffer,
+    dismissed: deloadNotice.dismissed,
+    canStand: lighterWeekOfferCanStand(offerPlan),
+  });
+  const showDeloadSuggest = shownOffer !== null;
+  /* What the phone keeps for the next visit. A week from the history is
+     not this week, so looking at one changes nothing. */
+  const offerToKeep = isViewingHistory
+    ? undefined
+    : lighterWeekOfferToKeep({
+        unread: offerUnread,
+        offer: lighterOffer,
+        dismissed: deloadNotice.dismissed,
+        week: noticeWeekKey,
+      });
   // The week's lighter-week offer is the advice on the Lift tab while it
   // shows: the day's own waits under it, and so does the level suggestion
   // (`programNotices`).
@@ -735,6 +823,7 @@ function ProgramInner() {
 
   return (
     <PageShell
+      {...pullBindProps}
       title="Train"
       banner={<ProgramOfflineBanner />}
       /* Tab-aware, so the Run tab does not read as an add-on under a
@@ -747,8 +836,14 @@ function ProgramInner() {
         activeTab === "run" ? liftHeaderText : programRunHeaderLine,
       ]}
       subtitleBelow
+      /* The switch sits over the line and the picture it changes, and
+         the lift plan's bars are Lift's alone: over Run they would read
+         as the running's, for someone who runs free (owner, 6 December
+         2026, DESIGN_GUIDE §14w). */
+      controlsAbove
       summary={
-        planShapeView.outline && (
+        planShapeView.outline &&
+        planShapeBelongsOn(planShapeView.outline.kind, activeTab) && (
           <PlanShapeStrip
             outline={planShapeView.outline}
             shape={planShapeView.shape}
@@ -829,6 +924,74 @@ function ProgramInner() {
         />
       }
     >
+      <PullToRefreshIndicator
+        pull={pull}
+        readyAt={pullReadyAt}
+        refreshing={pullRefreshing}
+      />
+      <LighterWeekOfferKeeper uid={storageUid} keep={offerToKeep} />
+      {/* Cross-sport awareness: on days with both a lift and a run on the
+          plan, surface the other sport in one calm line with a 1-tap switch. */}
+      {(() => {
+        if (!programState || isViewingHistory) return null;
+        const todayRun = (programState.runDays ?? []).find(
+          (r) =>
+            r.date === todayKey &&
+            !r.completed &&
+            (r.status === undefined || r.status === "planned")
+        );
+        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        const schedDay = profile?.weekSchedule?.find(
+          (d) => d.day === todayWeekdayIdx
+        );
+        const liftScheduledToday =
+          schedDay?.type === "both" ||
+          (schedDay?.type === "lift" && Boolean(todayRun));
+        const nextIncompleteLift = displayWorkouts.find((w) => !w.completed);
+        if (!todayRun || !liftScheduledToday || !nextIncompleteLift)
+          return null;
+        const otherIsRun = activeTab === "lift";
+        const runLabel = todayRun.type
+          ? `${todayRun.type.charAt(0).toUpperCase()}${todayRun.type.slice(1).replace(/_/g, " ")} run`
+          : "Scheduled run";
+        const otherTitle = otherIsRun ? runLabel : nextIncompleteLift.dayName;
+        return (
+          <div className="pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              size="sm"
+              onClick={() => {
+                haptic("light");
+                selectTab(otherIsRun ? "run" : "lift");
+              }}
+              className="justify-between rounded-xl px-3 py-2 text-xs"
+            >
+              <span className="flex min-w-0 items-center gap-2 truncate">
+                <span
+                  aria-hidden="true"
+                  className={
+                    otherIsRun
+                      ? "size-2 shrink-0 rounded-full bg-running"
+                      : "size-2 shrink-0 rounded-full bg-lifting"
+                  }
+                />
+                <span className="truncate">
+                  Also today:{" "}
+                  <strong className="font-semibold text-foreground">
+                    {otherTitle}
+                  </strong>
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold text-foreground">
+                {otherIsRun ? "View run" : "View lift"}
+              </span>
+            </Button>
+          </div>
+        );
+      })()}
+
       {/* ── LIFT tab — WeekPhaseRow + ProgrammeWeekSelector (split-ordered
             rotation cursor) + Session content. Wrapped in a conditional so
             the lift surface only renders when the user switches to it. */}
@@ -941,6 +1104,7 @@ function ProgramInner() {
             dismissFellBehindPrompt={dismissFellBehindPrompt}
             recentLayoff={recentLayoff}
             recentRuns={recentRuns}
+            refreshRef={runSectionRefreshRef}
             /* The lighter-week offer covers both sports (Q11), so a
                runner meets it here as a lifter does on the Lift tab: the
                same decision, words and dismissal. The offer only; the
@@ -951,7 +1115,8 @@ function ProgramInner() {
                 <TrackProgrammeSectionView section="deload_banner">
                   <DeloadBanner
                     visible
-                    reason={lighterOffer?.reason}
+                    drawnBefore={rememberedOffer !== null}
+                    reason={shownOffer?.reason}
                     dismissed={deloadNotice.dismissed}
                     onDismiss={deloadNotice.dismiss}
                     weekKey={`w${displayWeekNumber}`}
@@ -1000,7 +1165,8 @@ function ProgramInner() {
                   <DeloadBanner
                     /* An active lighter week is state and shows regardless. */
                     visible={showDeloadSuggest}
-                    reason={lighterOffer?.reason}
+                    drawnBefore={rememberedOffer !== null}
+                    reason={shownOffer?.reason}
                     dismissed={deloadNotice.dismissed}
                     onDismiss={deloadNotice.dismiss}
                     weekKey={`w${displayWeekNumber}`}
@@ -1247,7 +1413,8 @@ function ProgramInner() {
               navigate(
                 activeTab === "lift"
                   ? "/settings/lift-plan"
-                  : "/settings/run-plan"
+                  : "/settings/run-plan",
+                { state: { backTo: "/program", backLabel: "Train" } }
               );
             }}
             className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -1311,4 +1478,24 @@ function ProgramInner() {
       </BottomSheet>
     </PageShell>
   );
+}
+
+/**
+ * Keeps the phone's copy of the lighter-week offer in step with what
+ * Train drew (`lighterWeekOfferMemory`): a record to store, null to
+ * forget it, undefined to leave it. Draws nothing. The answer is worked
+ * out below Train's loading return, where no effect can go, so the
+ * write has a component of its own.
+ */
+function LighterWeekOfferKeeper({
+  uid,
+  keep,
+}: {
+  uid: string;
+  keep: string | null | undefined;
+}) {
+  useEffect(() => {
+    keepLighterWeekOfferRecord(uid, keep);
+  }, [uid, keep]);
+  return null;
 }

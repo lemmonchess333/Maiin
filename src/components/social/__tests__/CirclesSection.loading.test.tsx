@@ -32,7 +32,9 @@ vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
   default: () => <div data-testid="focus-sheet" />,
 }));
 
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import CirclesSection from "../CirclesSection";
+import { CIRCLES_CARD_HEIGHT } from "../CirclesCardHeld";
 
 function circle(id: string, title: string): CircleSummary {
   return {
@@ -80,8 +82,41 @@ function renderSection() {
   );
 }
 
+const KEPT = `tropos.height.${CIRCLES_CARD_HEIGHT}:me`;
+/** The card's height as the phone keeps it for the account, at this
+ *  screen (jsdom lays nothing out, so no card has one of its own). */
+const rememberCardAt = (height: number) =>
+  localStorage.setItem(
+    KEPT,
+    JSON.stringify({ height, width: window.innerWidth, text: 16 })
+  );
+const keptHeight = () => {
+  const kept = localStorage.getItem(KEPT);
+  return kept === null ? null : (JSON.parse(kept) as { height: number }).height;
+};
+const realOffsetHeight = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  "offsetHeight"
+);
+/** Every element drawn from here on is `height` px tall. */
+const layOutAt = (height: number) =>
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get: () => height,
+  });
+
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
+  if (realOffsetHeight)
+    Object.defineProperty(
+      HTMLElement.prototype,
+      "offsetHeight",
+      realOffsetHeight
+    );
+});
 
 describe("CirclesSection while the list loads", () => {
   it("holds the card's shape on the card's surface, and says it is loading", () => {
@@ -125,5 +160,53 @@ describe("CirclesSection while the list loads", () => {
     expect(
       container.querySelector('[data-skeleton="circles-card"]')
     ).not.toBeNull();
+  });
+});
+
+/* The placeholder is the card an account with no Circle meets. An account
+   with Circles has a list, a row for each: another height, and Discover
+   under it moves when the list lands on a placeholder of the wrong one.
+   So the section remembers the height of the card it drew. */
+describe("CirclesSection holds the height its card last had", () => {
+  it("is as tall as the card was the last time, while the list loads", () => {
+    rememberCardAt(213);
+    mockUseGoalSpaces.mockReturnValue(hookValue({ loading: true }));
+    const { container } = renderSection();
+    const held = screen.getByTestId("circles-card-held");
+    expect(held.style.height).toBe("213px");
+    expect(held.firstElementChild).toBe(
+      container.querySelector('[data-skeleton="circles-card"]')
+    );
+  });
+
+  it("holds it through the wait for the word filter too", () => {
+    rememberCardAt(213);
+    mockUseGoalSpaces.mockReturnValue(
+      hookValue({ circles: [circle("c1", "Spring block")] })
+    );
+    renderSection();
+    expect(screen.getByTestId("circles-card-held").style.height).toBe("213px");
+  });
+
+  it("is the placeholder's own height the first time", () => {
+    mockUseGoalSpaces.mockReturnValue(hookValue({ loading: true }));
+    renderSection();
+    expect(screen.queryByTestId("circles-card-held")).toBeNull();
+  });
+
+  it("remembers the card it draws", () => {
+    layOutAt(144);
+    mockUseGoalSpaces.mockReturnValue(hookValue());
+    renderSection();
+    expect(screen.getByText("Train with a few friends")).toBeInTheDocument();
+    expect(keptHeight()).toBe(144);
+  });
+
+  it("does not remember the line for a list that could not be read", () => {
+    layOutAt(58);
+    mockUseGoalSpaces.mockReturnValue(hookValue({ loadFailed: true }));
+    renderSection();
+    expect(screen.getByText("Couldn’t load your circles.")).toBeInTheDocument();
+    expect(keptHeight()).toBeNull();
   });
 });

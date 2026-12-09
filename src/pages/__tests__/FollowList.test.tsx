@@ -159,4 +159,36 @@ describe("who you follow", () => {
       await screen.findByText("You don’t follow anyone yet")
     ).toBeVisible();
   });
+
+  it("shows search when 6 or more people are listed and filters by name", async () => {
+    resetFirestore();
+    seedFirestore({
+      "following/me/users/u1": { followedAt: at(1) },
+      "following/me/users/u2": { followedAt: at(2) },
+      "following/me/users/u3": { followedAt: at(3) },
+      "following/me/users/u4": { followedAt: at(4) },
+      "following/me/users/u5": { followedAt: at(5) },
+      "following/me/users/u6": { followedAt: at(6) },
+      "users/u1/public/profile": { displayName: "Ada" },
+      "users/u2/public/profile": { displayName: "Bea" },
+      "users/u3/public/profile": { displayName: "Cal" },
+      "users/u4/public/profile": { displayName: "Dan" },
+      "users/u5/public/profile": { displayName: "Eva" },
+      "users/u6/public/profile": { displayName: "Finn" },
+    });
+    renderAt("/following");
+
+    const search = await screen.findByLabelText("Search following");
+    fireEvent.change(search, { target: { value: "finn" } });
+    const list = screen.getByRole("list", { name: "Following" });
+    expect(within(list).getByText("Finn")).toBeVisible();
+    expect(within(list).queryByText("Ada")).toBeNull();
+
+    fireEvent.change(search, { target: { value: "zzzz" } });
+    expect(screen.getByText("No matching people")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      within(screen.getByRole("list", { name: "Following" })).getByText("Ada")
+    ).toBeVisible();
+  });
 });

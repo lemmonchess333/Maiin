@@ -18,6 +18,7 @@ import {
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import ProfileLink from "@/components/social/ProfileLink";
 
 /** Keep the preview and feed on one formatter; its numbers take the inline number tier.
  *  In the reader's unit, as the feed card's rows are (Lift18). */
@@ -162,7 +163,7 @@ export default function SaveRoutineSheet({
           : "A copy of this workout. You can run it again from the Train tab."
       }
     >
-      <div className="px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Name input */}
         <div className="space-y-2">
           <label
@@ -220,23 +221,33 @@ export default function SaveRoutineSheet({
         </div>
 
         <div className="flex gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving || saved}
-            className="flex-1 py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium transition-transform active:scale-[0.98] disabled:opacity-60"
-          >
-            Cancel
-          </button>
+          {saved ? (
+            <ProfileLink
+              to="/program"
+              onClick={onClose}
+              className="flex-1 min-h-[44px] py-3 rounded-xl bg-primary-strong text-primary-foreground text-sm font-semibold transition-transform active:scale-[0.98] flex items-center justify-center"
+            >
+              Open programme
+            </ProfileLink>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="flex-1 min-h-[44px] py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium transition-transform active:scale-[0.98] disabled:opacity-60"
+            >
+              Cancel
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSave}
             disabled={saving || saved || !name.trim()}
             aria-live="polite"
-            className={`flex-1 py-3 rounded-xl text-sm font-semibold active:scale-[0.98] disabled:opacity-90 transition flex items-center justify-center gap-1.5 ${
+            className={`flex-1 min-h-[44px] py-3 rounded-xl text-sm font-semibold active:scale-[0.98] disabled:opacity-90 transition flex items-center justify-center gap-1.5 ${
               saved
                 ? "bg-muted text-foreground chip-edge"
-                : "bg-primary text-primary-foreground"
+                : "bg-primary-strong text-primary-foreground"
             }`}
           >
             {saved ? (

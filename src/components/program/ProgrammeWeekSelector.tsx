@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef } from "react";
 import { m } from "framer-motion";
 import { Check, Ban } from "lucide-react";
@@ -289,7 +290,7 @@ export default function ProgrammeWeekSelector({
                   animate={{
                     boxShadow: glow ?? "0 0 0 0 transparent",
                   }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   style={{
                     width: CELL_PX,
                     height: CELL_PX,

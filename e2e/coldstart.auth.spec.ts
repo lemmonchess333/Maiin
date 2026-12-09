@@ -31,7 +31,7 @@ import {
 test.describe("cold-start: a brand-new user can open every surface", () => {
   test.skip(
     !emulatorActive,
-    `Requires E2E_AUTH_EMULATOR=1 with FIREBASE_AUTH_EMULATOR_HOST=${EXPECTED_AUTH_HOST} and FIRESTORE_EMULATOR_HOST=${EXPECTED_FIRESTORE_HOST}`,
+    `Requires E2E_AUTH_EMULATOR=1 with FIREBASE_AUTH_EMULATOR_HOST=${EXPECTED_AUTH_HOST} and FIRESTORE_EMULATOR_HOST=${EXPECTED_FIRESTORE_HOST}`
   );
 
   // Collect uncaught page errors for the whole test; asserted at the end.
@@ -73,9 +73,9 @@ test.describe("cold-start: a brand-new user can open every surface", () => {
 
     for (const { path, heading } of surfaces) {
       await page.goto(path);
-      await expect(
-        page.locator("h1", { hasText: heading }),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("h1", { hasText: heading })).toBeVisible({
+        timeout: 15_000,
+      });
       // Bottom nav persists → the authed Layout shell survived this
       // route's cold-start render.
       await expect(page.locator("nav").first()).toBeVisible();
@@ -88,7 +88,7 @@ test.describe("cold-start: a brand-new user can open every surface", () => {
 
     expect(
       pageErrors,
-      `Uncaught page errors during cold-start walk:\n${pageErrors.join("\n")}`,
+      `Uncaught page errors during cold-start walk:\n${pageErrors.join("\n")}`
     ).toEqual([]);
   });
 });

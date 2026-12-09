@@ -2,14 +2,18 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { useMemo, useState, Suspense, useCallback } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
-import { m } from "framer-motion";
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Trophy,
   Search,
   Dumbbell,
 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import Collapse from "@/components/ui/Collapse";
+import { IconButton } from "@/components/ui/IconButton";
+import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { EXERCISES } from "@/lib/exercises";
 import { epley1RMExact } from "@/lib/analytics";
@@ -123,6 +127,7 @@ export default function ExerciseHistory() {
   // all-time bests above the chart stay free.
   const { isPro } = useSubscription();
   const [metric, setMetric] = useState<Metric>("1RM");
+  const [showLoads, setShowLoads] = useState(false);
   // Top-level tab: "progress" (chart + sessions), "form" (muscle
   // diagrams + instructions) or, on a barbell lift, "board" (the heaviest
   // set of each person you follow, Run30 call 3). Default depends on entry
@@ -397,7 +402,7 @@ export default function ExerciseHistory() {
         icon={Search}
         accent={THEME.lifting}
         headline="Exercise not found"
-        sub={`"${decodedName}" isn’t in your logs or the exercise database.`}
+        sub={`"${decodedName}" isn’t in your logs or the exercise library.`}
         action={{ label: "Browse exercises", onClick: goBack }}
       />
     );
@@ -407,38 +412,42 @@ export default function ExerciseHistory() {
   const hasOnlyOneSession = allSessions.length === 1;
 
   return (
-    <m.div
-      className={`space-y-4 pt-2 pb-8 ${ONE_CARD_RADIUS}`}
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-    >
+    /* A page arrives at once (DESIGN_GUIDE §14h): no fade or rise. */
+    <div className={`space-y-4 pt-2 pb-8 ${ONE_CARD_RADIUS}`}>
       {/* ── Header ───────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label="Back"
-          className="size-11 flex items-center justify-center rounded-full bg-card active:scale-90 transition-transform card-shadow"
-        >
-          <ChevronLeft className="size-5 text-foreground" />
-        </button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground truncate">
-            {decodedName}
-          </h1>
-          {exercise && (
-            /* Wraps at larger text: "Barbell" ran past the screen at double
-               size on a 320px phone. */
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-              <SectionLabel as="span" className="font-bold text-lifting-strong">
-                {exercise.muscleGroup}
-              </SectionLabel>
-              <span className="text-xs text-muted-foreground">
-                {exercise.equipment}
-              </span>
-            </div>
-          )}
+      <div className="@container">
+        <div className="flex items-center gap-2.5">
+          <IconButton
+            onClick={goBack}
+            aria-label="Back"
+            icon={<ChevronLeft className="size-5 text-foreground" />}
+            className="rounded-full bg-card hover:bg-card card-shadow"
+          />
+          <ExerciseThumb
+            exerciseId={exercise?.id ?? decodedName}
+            size="sm"
+            className="shrink-0 @max-[14rem]:hidden"
+          />
+          <div className="flex-1 min-w-0">
+            <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground truncate">
+              {decodedName}
+            </h1>
+            {exercise && (
+              /* Wraps at larger text: "Barbell" ran past the screen at double
+                 size on a 320px phone. */
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                <SectionLabel
+                  as="span"
+                  className="font-bold text-lifting-strong"
+                >
+                  {exercise.muscleGroup}
+                </SectionLabel>
+                <span className="text-xs text-muted-foreground">
+                  {exercise.equipment}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -560,34 +569,22 @@ export default function ExerciseHistory() {
             <div className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat">
               <div className="flex items-center gap-2">
                 <Trophy className="size-4 text-achievement" />
-                {/* One heading, and it is the accurate one. The weighted
-                    branch named this card for rep RANGES, and
-                    nothing here is a range: a set counts for a bucket
-                    only when its reps EQUAL the bucket. The honest
-                    wording already existed three characters away, on the
-                    bodyweight side of this same ternary. */}
                 <h3 className="text-base font-bold text-foreground">
                   Bests by reps
                 </h3>
               </div>
-              {/* The columns are the rep counts THIS lifter trains, so
-                  every one carries a record and the em-dash branch is
-                  gone. A fixed 1/3/5/10 left someone programming eights
-                  looking at four blanks. Two a row under 15em of card
-                  (larger text, from 1.35× on a 393pt phone): a quarter of
-                  it no longer held "142.5 kg" or a date. Wide-first. */}
               <div className="grid grid-cols-4 gap-2 @max-[15em]:grid-cols-2">
                 {repRangePRs.map((pr) => (
                   <div key={pr.reps} className="text-center">
                     <SectionLabel>{pr.reps}RM</SectionLabel>
-                    <p className="text-sm font-bold font-mono tabular-nums text-foreground mt-0.5">
+                    <p className="text-lg font-extrabold font-figure tabular-nums text-foreground mt-0.5">
                       {isBodyweight && pr.weightKg === 0
                         ? "BW"
                         : `${kitLoadIn(pr.weightKg, liftUnit, exercise?.id)}`}
                       {pr.weightKg > 0 && (
                         <>
                           {" "}
-                          <span className="text-micro font-normal text-muted-foreground">
+                          <span className="font-sans text-micro font-normal text-muted-foreground">
                             {unitLabel}
                           </span>
                         </>
@@ -602,10 +599,61 @@ export default function ExerciseHistory() {
             </div>
           )}
 
-          {/* ── Time range — shared SegmentedControl (wrap layout). Was a
-                row of sub-44px scroll pills (touch-target gap + no a11y); now
-                the radiogroup primitive with proper targets + keyboard nav,
-                matching the Progress/Form switch above. */}
+          {/* ── Training loads (%1RM) — collapsible reference strip ─── */}
+          {!isTimed && !isBodyweight && headerStats.best1RM > 0 && (
+            <div className="@container rounded-2xl bg-card surface-flat overflow-hidden">
+              <Button
+                type="button"
+                variant="ghost"
+                fullWidth
+                aria-expanded={showLoads}
+                aria-controls="exercise-training-loads"
+                onClick={() => {
+                  haptic("select");
+                  setShowLoads((open) => !open);
+                }}
+                className="justify-between rounded-none px-4 py-3 text-sm font-semibold text-foreground"
+                rightIcon={
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-4 text-muted-foreground transition-transform ${showLoads ? "rotate-180" : ""}`}
+                  />
+                }
+              >
+                Training loads (%1RM)
+              </Button>
+              <Collapse
+                open={showLoads}
+                id="exercise-training-loads"
+                className="border-t border-border/40 px-4 py-3"
+              >
+                <div className="grid grid-cols-4 gap-2 @max-[15em]:grid-cols-2">
+                  {[95, 90, 85, 80, 75, 70, 65, 60].map((pct) => (
+                    <div
+                      key={pct}
+                      className="rounded-lg bg-muted/50 px-2 py-2 text-center"
+                    >
+                      <p className="text-micro font-semibold font-mono tabular-nums text-muted-foreground">
+                        {pct}%
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold font-mono tabular-nums text-foreground">
+                        {kitLoadIn(
+                          (headerStats.best1RM * pct) / 100,
+                          liftUnit,
+                          exercise?.id
+                        )}{" "}
+                        <span className="text-micro font-normal text-muted-foreground">
+                          {unitLabel}
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </Collapse>
+            </div>
+          )}
+
+          {/* ── Time range — shared SegmentedControl (wrap layout). */}
           <SegmentedControl
             ariaLabel="Chart time range"
             layout="wrap"
@@ -627,15 +675,11 @@ export default function ExerciseHistory() {
 
           {/* ── Chart with metric toggle ────────────────────────────── */}
           {hasOnlyOneSession ? (
-            /* A sentence alone sits on the page, not in a card (§14r). */
             <p className="py-8 text-center text-sm text-muted-foreground">
               Log more sessions to see progression
             </p>
           ) : (
             <div className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat">
-              {/* At larger text the switch drops under its label, and under
-                  10.5em of card (double size) its options stack full width:
-                  in a row they were wider than the screen. Wide-first. */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SectionLabel>Progression ({chartUnit})</SectionLabel>
                 <SegmentedControl
@@ -688,11 +732,15 @@ export default function ExerciseHistory() {
                 .map((s) => {
                   const previous = previousSets.get(s.workoutId);
                   const isPR = prSessions.has(s.workoutId);
+                  const inlineSets = s.sets
+                    .slice(0, 6)
+                    .map((set) =>
+                      isTimed
+                        ? `${set.reps}s`
+                        : `${set.weightKg === 0 ? "BW" : kitLoadIn(set.weightKg, liftUnit, exercise?.id)}×${set.reps}`
+                    );
+                  const extraSetCount = s.sets.length - inlineSets.length;
                   return (
-                    /* Each row opens the workout it was part of, so the
-                       history leads back to the whole session. At larger
-                       text the top set drops under the session's text
-                       rather than squeezing it. */
                     <Link
                       key={s.workoutId}
                       to={`/workout/${encodeURIComponent(s.workoutId)}`}
@@ -704,8 +752,6 @@ export default function ExerciseHistory() {
                           <p className="text-xs font-medium text-foreground">
                             {formatDayMonth(parseLocalDate(s.date))}
                           </p>
-                          {/* The PR chip every other best wears. White on
-                              the food orange measured 2.76:1. */}
                           {isPR && (
                             <span className="text-micro font-bold px-1.5 py-0.5 rounded-full bg-achievement/15 text-achievement-strong">
                               Best
@@ -721,6 +767,12 @@ export default function ExerciseHistory() {
                               ? `${s.totalReps} reps total`
                               : `${Math.round(liftVolumeIn(s.volume, liftUnit))} ${unitLabel} volume`}
                         </p>
+                        {inlineSets.length > 0 && (
+                          <p className="mt-1 text-micro font-mono tabular-nums text-muted-foreground break-words">
+                            {inlineSets.join(" · ")}
+                            {extraSetCount > 0 ? ` +${extraSetCount}` : ""}
+                          </p>
+                        )}
                       </div>
                       <div className="ml-auto max-w-full text-right flex-shrink-0">
                         <p className="text-sm font-bold font-mono tabular-nums text-foreground">
@@ -750,6 +802,6 @@ export default function ExerciseHistory() {
           </div>
         </>
       )}
-    </m.div>
+    </div>
   );
 }

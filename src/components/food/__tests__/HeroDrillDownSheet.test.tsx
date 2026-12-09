@@ -477,3 +477,122 @@ describe("HeroDrillDownSheet — the way to the week", () => {
     expect(screen.queryByRole("button", { name: /^Last 7 days/ })).toBeNull();
   });
 });
+
+describe("HeroDrillDownSheet — layout polish and activity burn summary", () => {
+  it("places Macros before Training-aware fuel and uses a single lock icon on the free card", () => {
+    render(
+      <Harness
+        dailyTargets={targets({ trainingFuel: fuel({ applied: false }) })}
+      />
+    );
+    const macrosHeading = screen.getByText("Macros");
+    const fuelSection = screen.getByLabelText("Training-aware fuel");
+    expect(
+      macrosHeading.compareDocumentPosition(fuelSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    // Only the Pro badge carries a lock icon; the CTA button does not duplicate it.
+    const cta = screen.getByRole("button", {
+      name: /See training-aware macros/i,
+    });
+    expect(cta.querySelector("svg")).toBeNull();
+    expect(fuelSection.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("formats Sugar and Sodium limits with a clean (limit) caption", () => {
+    render(<Harness dailyTargets={targets()} />);
+    expect(screen.getAllByText("(limit)")).toHaveLength(2);
+  });
+
+  it("shows a single activity row without a duplicate Burned total when only Lifting has burn", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          actualLiftBurn: 9,
+          actualRunBurn: 0,
+          actualBurn: 9,
+          hasCompletedActivity: true,
+        })}
+      />
+    );
+    expect(screen.getByText("Lifting")).toBeInTheDocument();
+    expect(screen.queryByText("Running")).toBeNull();
+    expect(screen.queryByText("Burned")).toBeNull();
+  });
+
+  it("shows Lifting, Running, and the Burned total when both sports have burn", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          actualLiftBurn: 180,
+          actualRunBurn: 420,
+          actualBurn: 600,
+          hasCompletedActivity: true,
+        })}
+      />
+    );
+    expect(screen.getByText("Lifting")).toBeInTheDocument();
+    expect(screen.getByText("Running")).toBeInTheDocument();
+    expect(screen.getByText("Burned")).toBeInTheDocument();
+  });
+
+  it("shows the Week pace calorie bank when at least two days are logged and hides it with fewer", () => {
+    const oneDay = [
+      {
+        key: "2026-07-13",
+        isToday: true,
+        isSelected: true,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 2100,
+        target: 2500,
+        progress: 0.84,
+        over: 0,
+        beforeJoined: false,
+      },
+    ];
+    const { rerender } = render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={oneDay}
+      />
+    );
+    expect(screen.queryByTestId("weekly-calorie-bank")).toBeNull();
+
+    rerender(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={[
+          ...oneDay,
+          {
+            key: "2026-07-14",
+            isToday: false,
+            isSelected: false,
+            isFuture: false,
+            isSelectable: true,
+            eaten: 2300,
+            target: 2500,
+            progress: 0.92,
+            over: 0,
+            beforeJoined: false,
+          },
+        ]}
+      />
+    );
+    const bank = screen.getByTestId("weekly-calorie-bank");
+    expect(bank).toHaveTextContent(/Week pace/i);
+    expect(bank).toHaveTextContent(/600 kcal under/i);
+    expect(bank).toHaveTextContent(/2 logged days/i);
+  });
+});

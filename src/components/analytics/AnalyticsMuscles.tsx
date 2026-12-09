@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ChevronRight } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { Skeleton } from "@/components/LoadingSkeleton";
@@ -49,7 +50,7 @@ export default function AnalyticsMuscles({
       <button
         type="button"
         onClick={() => {
-          haptic();
+          haptic("select");
           onOpen();
         }}
         className={cardClasses({
@@ -58,14 +59,18 @@ export default function AnalyticsMuscles({
             "block w-full text-left transition-transform motion-safe:active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         })}
       >
-        <span className="mb-2 block text-sm font-medium text-foreground">
-          Muscles trained
+        <span className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
+          <span>Muscles trained</span>
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
         </span>
         <Suspense fallback={<Skeleton className="h-32 w-full" />}>
           <MuscleHeatMap data={data} variant="compact" />
         </Suspense>
         {untrained.length > 0 && (
-          <p className="mt-3 pt-2.5 border-t border-border/50 text-xs text-muted-foreground">
+          <p className="mt-3 pt-2.5 border-t border-border/40 text-xs text-muted-foreground">
             Not trained in this range: {untrained.slice(0, 3).join(", ")}
             {untrained.length > 3 ? ` +${untrained.length - 3} more` : ""}
           </p>

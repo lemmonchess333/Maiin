@@ -59,6 +59,12 @@ const LEAD_EXPLAINER =
 interface PerformanceSectionProps {
   /** Whether anything is logged at all: see `performanceEmptyCopy`. */
   hasLoggedSession?: boolean;
+  /** Whether the page has read what is logged. Until it has, a week with
+   *  no score keeps the loading shape: which of the empty card's two
+   *  sentences applies is `hasLoggedSession`, not yet known, and on day
+   *  one the page draws no Performance at all. A week that has a score
+   *  needs neither and is drawn as soon as it is read. */
+  sessionsKnown?: boolean;
   /** The reader's distance unit, for the running figures. History passes
    *  its own; `km` stands in only where nothing does. */
   distanceUnit?: DistanceUnit;
@@ -112,6 +118,7 @@ function Heading() {
  */
 export default function PerformanceSection({
   hasLoggedSession = false,
+  sessionsKnown = true,
   distanceUnit = "km",
   detailsOpen = false,
   onToggleDetails,
@@ -121,13 +128,17 @@ export default function PerformanceSection({
   const { currentWeek, docsAvailable, loading, failed, refresh } =
     usePerformanceWeeks();
   const liftUnit = useLiftUnit();
-  const arrival = useArrivedAfterLoading(loading);
+  /* The week is being read, or it has no score and the page cannot yet
+     say what is logged (`sessionsKnown`). A read that failed says so at
+     once. */
+  const waiting = loading || (!failed && !sessionsKnown && !currentWeek);
+  const arrival = useArrivedAfterLoading(waiting);
   const detailsId = useId();
 
   /* While the week loads, the heading is already the loaded one and the
      card holds the loaded card's shape (Pol1), so the week arriving moves
      nothing under it. */
-  if (loading) {
+  if (waiting) {
     return (
       <section aria-label="Performance" className="space-y-2">
         <Heading />

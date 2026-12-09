@@ -48,6 +48,9 @@ const NOW = Date.parse("2026-07-15T12:00:00Z");
 const SPACE = "space-1";
 
 function seedMember(docs, uid) {
+  if (!docs.has(`goalSpaces/${SPACE}`)) {
+    docs.set(`goalSpaces/${SPACE}`, { active: true, ownerId: uid });
+  }
   docs.set(`goalSpaces/${SPACE}/members/${uid}`, { uid, role: "member" });
 }
 
@@ -399,5 +402,20 @@ describe("backWeeklyCheckIn", () => {
     await expect(
       backWeeklyCheckIn(backArgs(store.firestore, { uid: "stranger" }))
     ).rejects.toBeInstanceOf(GoalSpaceError);
+  });
+
+  it("rejects check-ins and focus backs once the circle has ended", async () => {
+    const store = makeStore();
+    await seedCheckIn(store);
+    seedMember(store.docs, "bob");
+    store.docs.set(`goalSpaces/${SPACE}`, { active: false, ownerId: "alice" });
+    await expect(
+      weeklyCheckIn(
+        checkInArgs(store.firestore, { uid: "bob", weeklyFocus: "running" })
+      )
+    ).rejects.toMatchObject({ code: "failed-precondition" });
+    await expect(
+      backWeeklyCheckIn(backArgs(store.firestore, { uid: "bob" }))
+    ).rejects.toMatchObject({ code: "failed-precondition" });
   });
 });

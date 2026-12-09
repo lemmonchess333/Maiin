@@ -1,3 +1,5 @@
+import { EASE_OUT } from "@/lib/motion";
+import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
 import { liftInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
@@ -615,7 +617,7 @@ export default function LiftSessionView({
     initial:
       direction === 0 ? false : motionSafe({ opacity: 0, x: direction * 16 }),
     animate: { opacity: 1, x: 0 },
-    transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const },
+    transition: { duration: 0.18, ease: EASE_OUT },
   };
 
   return (
@@ -903,7 +905,7 @@ export default function LiftSessionView({
                      row still opens the exercise's page on its Form tab,
                      still swipes and long-presses to its manage menu, and
                      still has the "…" that opens that menu visibly. */
-                  <div className="rounded-xl bg-card surface-flat overflow-hidden divide-y divide-border">
+                  <div className="rounded-xl bg-card surface-flat overflow-hidden divide-y divide-border/60">
                     {pairRuns(selectedWorkout.exercises).map((run) => {
                       const row = (ex: ProgramExercise, i: number) => (
                         <div key={rowId(ex, idx, i)} data-swipe-card="true">
@@ -945,7 +947,7 @@ export default function LiftSessionView({
                                     state: { initialTab: "form" },
                                   });
                                 }}
-                                className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors active:bg-muted"
+                                className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors hover:bg-muted/40 active:bg-muted"
                                 onTouchStart={(e) => {
                                   if (reorderMode) return;
                                   exercisePress.start(e, {
@@ -1025,7 +1027,7 @@ export default function LiftSessionView({
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
+                    className="w-full py-3 text-center active:scale-[0.97] transition flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
                   >
                     <Plus className="size-4" /> Add exercise
                   </button>
@@ -1132,6 +1134,9 @@ export default function LiftSessionView({
       <AnimatePresence>
         {contextMenu && (
           <>
+            {/* Placed by the press (a long press's point, the ⋯ button's
+                foot), clamped to the screen; it grows from that point, so
+                it reads as the row's, not as a box from nowhere. */}
             <m.div
               initial={motionSafe({ opacity: 0 })}
               animate={{ opacity: 1 }}
@@ -1149,14 +1154,18 @@ export default function LiftSessionView({
               }`}
               initial={motionSafe({ opacity: 0, scale: 0.95 })}
               animate={{ opacity: 1, scale: 1 }}
-              exit={motionSafe({ opacity: 0, scale: 0.95 })}
-              transition={{ duration: 0.15 }}
+              /* Closing answers a tap, so it is quicker than opening. */
+              exit={motionSafe({
+                opacity: 0,
+                scale: 0.95,
+                transition: { duration: 0.1, ease: EASE_OUT },
+              })}
+              transition={{ duration: 0.15, ease: EASE_OUT }}
               className="fixed z-[201] bg-card rounded-xl shadow-lg border border-border/50 overflow-hidden"
-              style={{
-                top: Math.min(contextMenu.y, window.innerHeight - 220),
-                left: Math.min(contextMenu.x - 80, window.innerWidth - 200),
-                width: 200,
-              }}
+              style={menuAtPoint(contextMenu, {
+                width: window.innerWidth,
+                height: window.innerHeight,
+              })}
             >
               <button
                 type="button"

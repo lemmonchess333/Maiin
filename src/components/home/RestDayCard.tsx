@@ -5,6 +5,7 @@ import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { runPoseUrl } from "@/lib/runPoses";
+import { RUN_POSE_CUTOUTS } from "@/lib/runPoses.data";
 import type { HeroWeek } from "@/lib/homeHero";
 
 /**
@@ -45,7 +46,12 @@ export default function RestDayCard({
       sport="rest"
       title="Rest day"
       description="A walk or some mobility helps."
-      picture={{ src: runPoseUrl("rest-walk"), className: "exercise-drawing" }}
+      picture={{
+        src: runPoseUrl("rest-walk"),
+        className: "exercise-drawing",
+        width: RUN_POSE_CUTOUTS["rest-walk"].width,
+        height: RUN_POSE_CUTOUTS["rest-walk"].height,
+      }}
       week={week}
       line={
         tomorrow && !week
