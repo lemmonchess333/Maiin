@@ -1,6 +1,6 @@
 {
   "tolerance": 0.05,
-  "total": 8485872,
+  "total": 8506455,
   "coldStart": [
     "analyticsClient",
     "analyticsProvider",
@@ -388,7 +388,7 @@
     "PostPhotoViewer": 8227,
     "postShareLink": 306,
     "preload-helper": 1525,
-    "PrivacyPolicy": 27238,
+    "PrivacyPolicy": 47821,
     "privacyZones": 1094,
     "profanityFilter": 3168,
     "ProfileLink": 311,
