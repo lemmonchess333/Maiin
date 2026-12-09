@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { weeklyPriceLabel, type PlanId, type ProPlan } from "@/lib/proPlans";
 
@@ -29,13 +30,36 @@ export default function PlanPicker({
   disabled = false,
   className,
 }: Props) {
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const activeIndex = Math.max(
+    0,
+    plans.findIndex((p) => p.id === selectedPlan)
+  );
+
+  const handleKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    if (disabled || plans.length < 2) return;
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      nextIndex = (index + 1) % plans.length;
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + plans.length) % plans.length;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    onSelect(plans[nextIndex].id);
+    buttonRefs.current[nextIndex]?.focus();
+  };
+
   return (
     <div
       role="radiogroup"
       aria-label="Choose Pro billing plan"
       className={cn("space-y-2", className)}
     >
-      {plans.map((plan) => {
+      {plans.map((plan, index) => {
         const isSelected = selectedPlan === plan.id;
         // In the plan's own currency, or nothing: never pounds beside a
         // dollar price.
@@ -43,11 +67,16 @@ export default function PlanPicker({
         return (
           <button
             key={plan.id}
+            ref={(el) => {
+              buttonRefs.current[index] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={isSelected}
+            tabIndex={index === activeIndex ? 0 : -1}
             disabled={disabled}
             onClick={() => onSelect(plan.id)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
               // The price drops under the plan's name when the two no longer
               // fit (larger text) rather than leaving the screen. Never cut.
@@ -65,13 +94,7 @@ export default function PlanPicker({
                 : "border-border hover:border-primary/40"
             )}
           >
-            {plan.topBadge ? (
-              <span className="absolute -top-2.5 left-4 text-micro px-2 py-0.5 rounded-full bg-primary-strong text-primary-foreground font-semibold">
-                {plan.topBadge}
-              </span>
-            ) : null}
-
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <div
                 className={cn(
                   "size-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
@@ -83,10 +106,17 @@ export default function PlanPicker({
                   <div className="size-2.5 rounded-full bg-primary" />
                 ) : null}
               </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground leading-tight">
-                  {plan.label}
-                </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="text-sm font-semibold text-foreground leading-tight">
+                    {plan.label}
+                  </p>
+                  {plan.topBadge ? (
+                    <span className="text-micro px-2 py-0.5 rounded-full bg-primary-strong text-primary-foreground font-semibold">
+                      {plan.topBadge}
+                    </span>
+                  ) : null}
+                </div>
                 {plan.savingsLabel ? (
                   <p className="text-xs font-medium text-foreground mt-0.5">
                     {plan.savingsLabel}

@@ -13,23 +13,20 @@ const EMITTED = [
   "assets/barlow-latin-500-normal-B4kP2xQa.woff2",
   "assets/barlow-latin-600-normal-Cq1mT9zR.woff2",
   "assets/barlow-latin-700-normal-D7wE3nYu.woff2",
-  "assets/barlow-latin-800-normal-Fh6sV0Lc.woff2",
-  "assets/barlow-vietnamese-800-normal-qRpaaN48.woff2",
+  "assets/barlow-vietnamese-700-normal-qRpaaN48.woff2",
   "assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2",
   "assets/archivo-latin-wght-normal-E0tuGl4L.woff2",
   "assets/archivo-vietnamese-wght-normal-XAtsl5Q_.woff2",
 ];
 
 describe("first-paint font preloads", () => {
-  it("preloads the Latin text face at each weight and the Latin numeral face, and nothing else", () => {
+  it("preloads the four Latin Barlow UI weights, and nothing else (Archivo loads lazily)", () => {
     const tags = firstPaintFontPreloads(EMITTED, "/Maiin/");
     expect(tags.map((t) => t.attrs?.href)).toEqual([
       "/Maiin/assets/barlow-latin-400-normal-eXO_dkmS.woff2",
       "/Maiin/assets/barlow-latin-500-normal-B4kP2xQa.woff2",
       "/Maiin/assets/barlow-latin-600-normal-Cq1mT9zR.woff2",
       "/Maiin/assets/barlow-latin-700-normal-D7wE3nYu.woff2",
-      "/Maiin/assets/barlow-latin-800-normal-Fh6sV0Lc.woff2",
-      "/Maiin/assets/archivo-latin-wght-normal-E0tuGl4L.woff2",
     ]);
   });
 
@@ -49,26 +46,23 @@ describe("first-paint font preloads", () => {
   it("fails the build when a face is missing rather than dropping its preload", () => {
     expect(() =>
       firstPaintFontPreloads(
-        EMITTED.filter((f) => !f.includes("archivo-latin-wght")),
+        EMITTED.filter((f) => !f.includes("barlow-latin-700")),
         "/"
       )
-    ).toThrow(/archivo-latin-wght-normal/);
+    ).toThrow(/barlow-latin-700-normal/);
   });
 
   it("matches the files fontsource ships, and the faces main.tsx loads", () => {
     /* The patterns are fontsource's file names. Hold them to the
        packages, so an upgrade that renames a file fails here first. */
-    const files = [
-      ...readdirSync(resolve(root, "node_modules/@fontsource/barlow/files")),
-      ...readdirSync(
-        resolve(root, "node_modules/@fontsource-variable/archivo/files")
-      ),
-    ].map((name) => `assets/${name.replace(/\.woff2$/, "-HASHHASH.woff2")}`);
-    expect(firstPaintFontPreloads(files, "/")).toHaveLength(6);
+    const files = readdirSync(
+      resolve(root, "node_modules/@fontsource/barlow/files")
+    ).map((name) => `assets/${name.replace(/\.woff2$/, "-HASHHASH.woff2")}`);
+    expect(firstPaintFontPreloads(files, "/")).toHaveLength(4);
 
     const main = readFileSync(resolve(root, "src/main.tsx"), "utf8");
     expect(main).toContain('import "./styles/barlow.css";');
-    expect(main).toContain('import "@fontsource-variable/archivo/wght.css";');
+    expect(main).not.toContain('import "@fontsource-variable/archivo/wght.css";');
   });
 
   it("preloads the files styles/barlow.css declares, at the weights it declares", () => {
@@ -78,12 +72,11 @@ describe("first-paint font preloads", () => {
         /@fontsource\/barlow\/files\/(barlow-latin-\d+-normal)\.woff2/g
       ),
     ].map(([, name]) => `assets/${name}-HASHHASH.woff2`);
-    expect(latin).toHaveLength(5);
-    const preloaded = firstPaintFontPreloads(
-      [...latin, "assets/archivo-latin-wght-normal-HASHHASH.woff2"],
-      "/"
-    ).map((t) => String(t.attrs?.href).replace(/^\//, ""));
-    expect(preloaded.slice(0, 5)).toEqual(latin);
+    expect(latin).toHaveLength(4);
+    const preloaded = firstPaintFontPreloads(latin, "/").map((t) =>
+      String(t.attrs?.href).replace(/^\//, "")
+    );
+    expect(preloaded).toEqual(latin);
   });
 
   it("ships Barlow's licence with the files, as the OFL asks", () => {

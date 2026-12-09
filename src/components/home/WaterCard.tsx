@@ -589,7 +589,7 @@ export default function WaterCard({
         {hasWater && <WaterWave fillPercent={fillPercent} splash={rippleKey} />}
       </m.div>
       {ml > 2 * GLASS_ML && <WaterBubbles />}
-      <div className="relative z-10 flex items-center gap-4">
+      <div className="relative z-10 flex flex-wrap items-center gap-4">
         {/* Left cluster (drop + reading) opens the size sheet. */}
         <button
           type="button"
@@ -622,11 +622,8 @@ export default function WaterCard({
         {controls}
       </div>
       {syncStatus && (
-        <div
-          role="status"
-          className="relative z-10 text-micro text-muted-foreground mt-2"
-        >
-          {syncStatus}
+        <div className="relative z-10 flex flex-wrap items-center gap-1 text-micro text-muted-foreground mt-2">
+          <span role="status">{syncStatus}</span>
           {onRetry && (
             <Button variant="ghost" onClick={onRetry}>
               Retry sync

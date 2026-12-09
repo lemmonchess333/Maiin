@@ -244,6 +244,10 @@ export default function WeightLogSheet({
       );
     }
   };
+  const selectedUnitRef = useRef(selectedUnit);
+  useEffect(() => {
+    selectedUnitRef.current = selectedUnit;
+  }, [selectedUnit]);
   useEffect(() => {
     // A cleared native date input is editable state, not a document path.
     if (!validWeightDate(date)) return;
@@ -261,6 +265,7 @@ export default function WeightLogSheet({
     )
       .then((entry) => {
         if (cancelled) return;
+        const activeUnit = selectedUnitRef.current;
         if (
           entry &&
           !typedRef.current &&
@@ -269,9 +274,9 @@ export default function WeightLogSheet({
         ) {
           setPreciseKg(entry.kg);
           setValue(
-            selectedUnit === "st"
+            activeUnit === "st"
               ? String(kgToStonePounds(entry.kg).stone)
-              : formatWeightInUnit(entry.kg, selectedUnit)
+              : formatWeightInUnit(entry.kg, activeUnit)
           );
           setPounds(String(kgToStonePounds(entry.kg).pounds));
         }
@@ -287,7 +292,7 @@ export default function WeightLogSheet({
     return () => {
       cancelled = true;
     };
-  }, [uid, date, selectedUnit]);
+  }, [uid, date]);
   return (
     <BottomSheet
       open
@@ -426,8 +431,9 @@ export default function WeightLogSheet({
               disabled={saving}
               onChange={(event) => {
                 noteInteraction();
-                setDate(event.target.value);
-                setLoadingEntry(true);
+                const nextDate = event.target.value;
+                setDate(nextDate);
+                setLoadingEntry(validWeightDate(nextDate));
                 setCorrection(null);
                 setError("");
               }}

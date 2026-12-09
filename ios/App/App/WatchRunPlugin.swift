@@ -31,7 +31,11 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
 
     override func load() {
         coordinator.onEvent = { [weak self] event, payload in
-            self?.notifyListeners(event, data: payload, retainUntilConsumed: true)
+            self?.notifyListeners(
+                event,
+                data: payload,
+                retainUntilConsumed: event == "watchCommand"
+            )
         }
     }
 

@@ -142,4 +142,51 @@ describe("Food — one day at a time", () => {
       [day(2)]
     );
   });
+
+  it("supports one-handed horizontal swiping on the hero zone to step between days", () => {
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    const day = (back: number) =>
+      localDateString(addLocalDays(new Date(), -back));
+    const zone = screen.getByTestId("food-hero-swipe-zone");
+
+    // Swiping left on Today cannot move into the future.
+    act(() => {
+      fireEvent.touchStart(zone, { touches: [{ clientX: 220, clientY: 120 }] });
+      fireEvent.touchMove(zone, { touches: [{ clientX: 120, clientY: 122 }] });
+      fireEvent.touchEnd(zone, {
+        changedTouches: [{ clientX: 120, clientY: 122 }],
+      });
+    });
+    expect(screen.getAllByTestId("day-hero").map((h) => h.textContent)).toEqual(
+      [day(0)]
+    );
+
+    // Swiping right steps back to yesterday.
+    act(() => {
+      fireEvent.touchStart(zone, { touches: [{ clientX: 100, clientY: 120 }] });
+      fireEvent.touchMove(zone, { touches: [{ clientX: 190, clientY: 124 }] });
+      fireEvent.touchEnd(zone, {
+        changedTouches: [{ clientX: 190, clientY: 124 }],
+      });
+    });
+    expect(screen.getAllByTestId("day-hero").map((h) => h.textContent)).toEqual(
+      [day(1)]
+    );
+
+    // Swiping left steps forward back to Today.
+    act(() => {
+      fireEvent.touchStart(zone, { touches: [{ clientX: 200, clientY: 120 }] });
+      fireEvent.touchMove(zone, { touches: [{ clientX: 110, clientY: 122 }] });
+      fireEvent.touchEnd(zone, {
+        changedTouches: [{ clientX: 110, clientY: 122 }],
+      });
+    });
+    expect(screen.getAllByTestId("day-hero").map((h) => h.textContent)).toEqual(
+      [day(0)]
+    );
+  });
 });

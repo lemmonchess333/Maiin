@@ -68,7 +68,7 @@ export default function OptionCard({
           {selected && (
             <Check
               className={cn(
-                "size-4",
+                "size-[16px]",
                 tone === "running"
                   ? "text-running-strong"
                   : "text-lifting-strong"

@@ -36,7 +36,7 @@
  *   - Returning from a Stripe round-trip shows a status banner and
  *     clears `?checkout=...` from the URL.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscription, isCheckoutTrialEligible } from "@/lib/subscription";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,6 @@ import {
 import { useAuth } from "@/lib/auth";
 import { takeTrialOfferWebCheckout } from "@/lib/trialOffer";
 import { track, type PaywallSource } from "@/lib/paywallAnalytics";
-import { THEME } from "@/lib/theme";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -212,8 +211,7 @@ export default function Upgrade() {
   const handleRestore = async () => {
     track("restore_purchases_clicked", { source, platform });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
-    const { toast } = await import("sonner");
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
     } else if (result.error) {
@@ -235,6 +233,15 @@ export default function Upgrade() {
   // The plans beat prints the prices; without them it would be a header
   // and nothing else, so the page shows the offer, which says why.
   const shownBeat: Beat = plans ? beat : "offer";
+  const beatHeadingRef = useRef<HTMLHeadingElement>(null);
+  const prevBeatRef = useRef<Beat>(shownBeat);
+
+  useEffect(() => {
+    if (prevBeatRef.current === shownBeat) return;
+    prevBeatRef.current = shownBeat;
+    window.scrollTo(0, 0);
+    beatHeadingRef.current?.focus();
+  }, [shownBeat]);
 
   // Checkout round-trip status. The web checkout returns here with
   // ?checkout=success or ?checkout=cancelled. Show a banner, emit
@@ -303,17 +310,24 @@ export default function Upgrade() {
     });
   };
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     track("paywall_cta_clicked", {
       source,
       selectedPlan,
       platform,
     });
-    void startCheckout(selectedPlan, {
+    const outcome = await startCheckout(selectedPlan, {
       source,
       entryPoint: "upgrade",
       withTrial,
     });
+    if (outcome?.kind === "bought") {
+      setStatusBanner({
+        kind: "success",
+        message: "You’re on Pro.",
+      });
+      toast.success("Pro is on");
+    }
   };
 
   const handleManageSubscription = async () => {
@@ -348,7 +362,7 @@ export default function Upgrade() {
   const leaveLabel = fromOnboarding ? "Continue with Free" : "Not now";
 
   const footer = (
-    <div className="space-y-2">
+    <div className="space-y-1">
       {platform === "ios" && onSale ? (
         <p className="text-micro text-muted-foreground text-center">
           Already purchased?{" "}
@@ -356,7 +370,7 @@ export default function Upgrade() {
             type="button"
             onClick={handleRestore}
             disabled={loading}
-            className="underline underline-offset-2 disabled:opacity-50"
+            className="inline-flex items-center min-h-[44px] px-1 underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             Restore
           </button>
@@ -552,11 +566,16 @@ export default function Upgrade() {
                 feature: undefined,
               };
             case "race_plan":
+              return {
+                heading: "Unlock your full race plan",
+                sub: "Continue your half marathon, marathon, or ultra build beyond week 1, with adaptive paces and weekly fuel targets.",
+                feature: undefined,
+              };
             case "paces":
               return {
-                heading: "Keep your fuel matched to your training",
-                sub: "Pro logs meals from a photo and adapts your calorie target as your mileage climbs.",
-                feature: "adaptive_tdee" as const,
+                heading: "Running paces that follow your fitness",
+                sub: "Pro updates your easy, tempo, and interval paces as your runs get faster, alongside photo logging and adaptive calories.",
+                feature: undefined,
               };
             case "trial_end":
             case "trial_strip":
@@ -583,8 +602,10 @@ export default function Upgrade() {
         <section className="space-y-4" aria-labelledby="pro-offer-heading">
           <div className="text-center space-y-2 pt-2">
             <h1
+              ref={beatHeadingRef}
+              tabIndex={-1}
               id="pro-offer-heading"
-              className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance"
+              className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance focus:outline-none"
             >
               {offerCopy.heading}
             </h1>
@@ -615,54 +636,55 @@ export default function Upgrade() {
               are one bold sentence, so the amount billed is as prominent as
               the trial (Guideline 3.1.2), and "No payment due today" is the
               reassurance under it rather than the headline over a page
-              with no price on it. The plan is the one selected: yearly
-              until the person picks another on the plans beat. */}
-          {!onSale ? (
-            <ProNotOnSale />
-          ) : !plans || !selected ? (
-            <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
-          ) : withTrial ? (
-            <div className="space-y-1 text-center">
-              <p className="text-base font-bold text-foreground text-balance">
-                {getBilledPriceLine(selected, true)}
+              with no price on it. Sticky on mobile so the price and primary
+              CTA stay reachable without scrolling past the full list. */}
+          <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
+            {!onSale ? (
+              <ProNotOnSale />
+            ) : !plans || !selected ? (
+              <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
+            ) : withTrial ? (
+              <div className="space-y-1 text-center">
+                <p className="text-base font-bold text-foreground text-balance">
+                  {getBilledPriceLine(selected, true)}
+                </p>
+                <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+                  <Check
+                    className="size-4 text-success-strong"
+                    strokeWidth={3}
+                    aria-hidden="true"
+                  />
+                  No payment due today
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center">
+                {getInlinePriceSummary(plans)}
               </p>
-              <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
-                <Check
-                  className="size-4"
-                  strokeWidth={3}
-                  aria-hidden="true"
-                  style={{ color: THEME.success }}
-                />
-                No payment due today
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground text-center">
-              {getInlinePriceSummary(plans)}
-            </p>
-          )}
-
-          <div className="space-y-2">
-            {/* The app's primary button: it was a purple-to-teal gradient,
-                the one decorative gradient left on a button. */}
-            {onSale && plans && (
-              <Button
-                variant="neutral"
-                size="lg"
-                fullWidth
-                onClick={handleContinue}
-              >
-                Continue
-              </Button>
             )}
-            <Button
-              variant="ghost"
-              fullWidth
-              className="text-muted-foreground"
-              onClick={leave}
-            >
-              {leaveLabel}
-            </Button>
+
+            <div className="space-y-2">
+              {/* The app's primary button: it was a purple-to-teal gradient,
+                  the one decorative gradient left on a button. */}
+              {onSale && plans && (
+                <Button
+                  variant="neutral"
+                  size="lg"
+                  fullWidth
+                  onClick={handleContinue}
+                >
+                  Continue
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                fullWidth
+                className="text-muted-foreground"
+                onClick={leave}
+              >
+                {leaveLabel}
+              </Button>
+            </div>
           </div>
 
           {/* Renewal terms belong under a price: with none yet there is
@@ -684,8 +706,10 @@ export default function Upgrade() {
         <section className="space-y-4" aria-labelledby="pro-plans-heading">
           <div className="space-y-1">
             <h1
+              ref={beatHeadingRef}
+              tabIndex={-1}
               id="pro-plans-heading"
-              className="text-h1 font-extrabold leading-tight tracking-tight text-foreground"
+              className="text-h1 font-extrabold leading-tight tracking-tight text-foreground focus:outline-none"
             >
               Choose your plan
             </h1>

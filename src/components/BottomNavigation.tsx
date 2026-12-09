@@ -108,7 +108,7 @@ export default function BottomNavigation({
                   // doesn't push siblings off-screen. Active state comes
                   // from activeTabForPath; Link also preserves aria-current
                   // on owned routes such as /user/:uid outside /social.
-                  "bottom-nav-link relative flex-1 min-w-0 min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-full py-1.5 motion-safe:transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:min-h-[44px] lg:rounded-xl lg:px-3.5 lg:py-2.5",
+                  "bottom-nav-link relative flex-1 min-w-0 min-h-[54px] flex flex-col items-center justify-center gap-[4px] rounded-full py-[6px] motion-safe:transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:min-h-[44px] lg:rounded-xl lg:px-3.5 lg:py-2.5",
                   isActive
                     ? "bottom-nav-link--active"
                     : "text-foreground hover:bg-muted/45"

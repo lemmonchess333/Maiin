@@ -536,4 +536,137 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
     expect(screen.getByText("Running")).toBeInTheDocument();
     expect(screen.getByText("Burned")).toBeInTheDocument();
   });
+
+  it("shows the Week pace calorie bank when at least two completed days are logged and hides it with fewer", () => {
+    const oneDay = [
+      {
+        key: "2026-07-13",
+        isToday: false,
+        isSelected: false,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 2100,
+        target: 2500,
+        progress: 0.84,
+        over: 0,
+        beforeJoined: false,
+      },
+      {
+        key: "2026-07-15",
+        isToday: true,
+        isSelected: true,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 900,
+        target: 2500,
+        progress: 0.36,
+        over: 0,
+        beforeJoined: false,
+      },
+    ];
+    const { rerender } = render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-15"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={oneDay}
+      />
+    );
+    expect(screen.queryByTestId("weekly-calorie-bank")).toBeNull();
+
+    rerender(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-15"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={[
+          oneDay[0],
+          {
+            key: "2026-07-14",
+            isToday: false,
+            isSelected: false,
+            isFuture: false,
+            isSelectable: true,
+            eaten: 2300,
+            target: 2500,
+            progress: 0.92,
+            over: 0,
+            beforeJoined: false,
+          },
+          oneDay[1],
+        ]}
+      />
+    );
+    const bank = screen.getByTestId("weekly-calorie-bank");
+    expect(bank).toHaveTextContent(/Week pace/i);
+    expect(bank).toHaveTextContent(/600 kcal under/i);
+    expect(bank).toHaveTextContent(/2 logged days/i);
+  });
+});
+
+describe("HeroDrillDownSheet — vitamins & electrolytes", () => {
+  it("expands on tap to show electrolytes, vitamins, and caffeine with honest provenance", () => {
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        meals={[
+          {
+            foodName: "Grilled salmon",
+            totalCalories: 280,
+          },
+          {
+            foodName: "Espresso",
+            totalCalories: 5,
+            totalMicros: { caffeine: 95 },
+          },
+        ]}
+      />
+    );
+
+    const toggle = screen.getByRole("button", {
+      name: /Vitamins & electrolytes/i,
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Potassium")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Potassium")).toBeInTheDocument();
+    expect(screen.getByText("Vitamin D")).toBeInTheDocument();
+    expect(screen.getByText("Caffeine")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Combines scanned nutrition labels with standard estimates/i)
+    ).toBeInTheDocument();
+  });
+
+  it("renders the partial-day toggle when passed and calls onToggle", () => {
+    const onToggle = vi.fn();
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        partialDay={{ marked: false, onToggle }}
+      />
+    );
+
+    const btn = screen.getByRole("button", { name: "Mark as partial day" });
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(btn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePrivacyZones } from "@/hooks/usePrivacyZones";
 import { applyPrivacyZones } from "@/lib/privacyZones";
+import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { useShareRoute } from "@/hooks/useShareRoute";
 import { useSavedRoutes } from "@/hooks/useSavedRoutes";
 import { toast } from "@/lib/toast";
@@ -161,6 +162,12 @@ function isBestEffort(value: unknown): value is BestEffort {
 }
 
 export default function RunDetail() {
+  const { runId } = useParams<{ runId: string }>();
+  const { user } = useAuth();
+  return <RunDetailContent key={`${user?.uid ?? ""}:${runId ?? ""}`} />;
+}
+
+function RunDetailContent() {
   const unit = useDistanceUnit();
   const { runId } = useParams<{ runId: string }>();
   const navigate = useNavigate();
@@ -221,6 +228,13 @@ export default function RunDetail() {
         : applyPrivacyZones<GPSPoint>(run?.points ?? [], privacy.zones),
     [run?.points, privacy.loading, privacy.error, privacy.zones]
   );
+
+  const flyoverPoints = useMemo(() => {
+    if (sharedPoints.length < 2) return [];
+    return profile?.hideSharedRouteEnds === false
+      ? sharedPoints
+      : clipRouteEnds(sharedPoints, DEFAULT_CLIP_METERS);
+  }, [sharedPoints, profile?.hideSharedRouteEnds]);
 
   /* Best efforts, as the finish screen listed them: saved with the run,
      worked out from the full trace. A run saved before they were kept
@@ -542,7 +556,7 @@ export default function RunDetail() {
             unit={unit}
             onClearSplit={() => setSelectedSplitKm(null)}
             splitPillTestId="run-map-split-pill"
-            showFlyover
+            showFlyover={flyoverPoints.length > 1}
             onOpenFlyover={() => {
               setSelectedSplitKm(null);
               setFlyoverOpen(true);
@@ -714,7 +728,7 @@ export default function RunDetail() {
               </div>
               <h1 className="mt-1 text-display font-extrabold font-figure tabular-nums leading-none text-foreground">
                 {distanceValue(run.distance, unit, 2)}{" "}
-                <span className="font-sans text-h3 font-bold text-muted-foreground">
+                <span className="font-sans text-h3 font-semibold text-muted-foreground">
                   {distanceUnitLabel(unit)}
                 </span>
               </h1>
@@ -820,8 +834,8 @@ export default function RunDetail() {
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="-mr-2 -mt-1 shrink-0 text-xs text-muted-foreground"
+                  size="md"
+                  className="-mr-2 -mt-1 min-h-11 shrink-0 text-xs text-muted-foreground"
                   onClick={() => {
                     setNotesWanted(true);
                     setNotesOpen(true);
@@ -1148,10 +1162,10 @@ export default function RunDetail() {
         </Suspense>
       )}
 
-      {flyoverOpen && hasGpsTrace && (
+      {flyoverOpen && flyoverPoints.length > 1 && (
         <Suspense fallback={null}>
           <RunFlyoverModal
-            points={run.points}
+            points={flyoverPoints}
             title={heading}
             durationSec={typeof run.duration === "number" ? run.duration : 0}
             avgPaceSecPerKm={avgPace}

@@ -26,7 +26,10 @@ vi.mock("@/hooks/useNotifications", () => ({
   useNotifications: () => ({ unreadCount: 0 }),
 }));
 vi.mock("@/hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
-vi.mock("@/features/program/commandOutbox", () => ({ outboxLength: () => 0 }));
+vi.mock("@/features/program/commandOutbox", () => ({
+  outboxLength: () => 0,
+  subscribeCommandOutbox: () => () => {},
+}));
 vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof import("framer-motion")>()),
   AnimatePresence: ({ children }: PropsWithChildren) => children,

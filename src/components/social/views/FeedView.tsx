@@ -6,7 +6,7 @@ import {
 import { useDiscoverFeed } from "@/hooks/useDiscoverFeed";
 import { useFeedSubTabFreshness } from "@/hooks/useFeedSubTabFreshness";
 import { useUid } from "@/lib/auth";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import {
   MAX_SPACES_IN_FEED,
@@ -17,19 +17,11 @@ import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import SpaceFeedPost from "./SpaceFeedPost";
 import ActivityCard from "@/components/social/ActivityCard";
-import PeopleToFollowRow from "@/components/social/PeopleToFollowRow";
-import PulseLine from "@/components/social/PulseLine";
-import { useSuggestedPeople } from "@/hooks/useSuggestedPeople";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
-import TrajectoryCard from "@/components/social/TrajectoryCard";
 import { ActivityCardSkeleton, Held } from "@/components/LoadingSkeleton";
 import { Users, Globe } from "lucide-react";
 import { Spinner } from "@/components/ui/Spinner";
 import SegmentedControl from "@/components/ui/SegmentedControl";
-import {
-  getPersonalTrajectory,
-  type PersonalTrajectory,
-} from "@/lib/personalTrajectory";
 import {
   shouldRenderFollowingList,
   shouldShowFollowingFeed,
@@ -144,7 +136,7 @@ export default function FeedView({
   const { entries: spaceEntries, ready: spacesReady } = useSpacesDirectory(
     true,
     ALL_RACE_FILTERS,
-    { skipCounts: true }
+    { skipCounts: true, enabled: active && shown === "communities" }
   );
   const joinedSpaceIds = useMemo(
     () => spaceEntries.filter((e) => e.joined).map((e) => e.def.id),
@@ -284,113 +276,11 @@ export default function FeedView({
     );
   };
 
-  /* SOC-P1c — the points card's data. FeedView owns the
-     getPersonalTrajectory fetch (lifted out of TrajectoryCard — same
-     one-shot bounded read), fired under exactly the conditions the card
-     renders: Following, for anyone who follows someone (at none,
-     Following is its empty state). Until 11 November 2026 the friends'
-     board took the slot from the second follow; it went (Trim1 call
-     3(a)), and the slot is the person's own week for everyone.
-     The card sits under the third post, not above the feed. */
-  const trajectoryEnabled =
-    active &&
-    shown === "following" &&
-    followingCount !== null &&
-    followingCount >= 1;
-  const [trajectory, setTrajectory] = useState<PersonalTrajectory | null>(null);
-  const [trajectoryLoading, setTrajectoryLoading] = useState(true);
-  /* The read below restarts whenever the slot turns on or the account
-     changes. The loading flag goes back up in that same render (React's
-     "adjust state during render" idiom): raised from the effect, it would
-     first commit a render that paints the previous read as this one. */
-  const trajectoryFor = trajectoryEnabled && uid ? uid : null;
-  const [trajectoryReadFor, setTrajectoryReadFor] = useState(trajectoryFor);
-  if (trajectoryReadFor !== trajectoryFor) {
-    setTrajectoryReadFor(trajectoryFor);
-    if (trajectoryFor !== null) setTrajectoryLoading(true);
-  }
-  useEffect(() => {
-    if (!trajectoryEnabled || !uid) return;
-    let cancelled = false;
-    getPersonalTrajectory(uid)
-      .then((d) => {
-        if (!cancelled) setTrajectory(d);
-      })
-      .catch(() => {
-        if (!cancelled) setTrajectory(null);
-      })
-      .finally(() => {
-        if (!cancelled) setTrajectoryLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [trajectoryEnabled, uid]);
-  /* The week is "open" (no sessions yet) only once the data says so,
-     never while loading. */
-  const weekOpen =
-    trajectoryEnabled &&
-    !trajectoryLoading &&
-    trajectory !== null &&
-    trajectory.thisWeek.sessions === 0;
-
   // SOC-P1b — the following ACTIVITY feed renders from the FIRST follow.
-  // The old ≥3-follow hard gate hid real activity from a user's first
-  // two follows: they followed someone, that person trained, and the
-  // feed still read "Follow 3+ to unlock" — a locked door in front of
-  // content that already existed.
-  // Explore renders for everyone, from day one: the solo-first stack
-  // that replaced it for anyone following nobody (Soc8) was retired by
-  // the owner on 2026-10-01, so a new person sees real sessions, not
-  // four prompts. Following with no follows is its own empty state.
   const showActivityList =
     shown === "explore" ||
     (shown === "following" && shouldRenderFollowingList(followingCount ?? 0));
-  /* Explore showing its empty state ("Tropos is quiet right now"): the
-     same condition the empty state below is drawn on. */
-  const exploreQuiet =
-    shown === "explore" &&
-    listKnown &&
-    shownItems.length === 0 &&
-    !exploreFeed.error;
-
-  /* Where the cards that used to sit above the feed go now: the
-     Following points card under the third post (or the last, on a
-     shorter list, or under the empty state when there are none).
-     Posts come first, as on Strava. */
-  const pointsActive =
-    shown === "following" && followingCount !== null && followingCount >= 1;
-  const pointsSlot = pointsActive ? Math.min(3, shownItems.length) : 0;
-
-  /* People to follow, after the second post (or the last, on a shorter
-     list, or under the empty state), while the graph is thin: under three follows, the same span
-     the follow line above the feed covers. Suggestions cost a bounded
-     read, so they stop once someone follows three people. A restricted
-     account can't follow, so it sees neither this nor the Follow links. */
   const { isRestricted } = useRestrictedStatus(uid ?? undefined);
-  const peopleRowActive =
-    active &&
-    showActivityList &&
-    blockedReady &&
-    spacesReady &&
-    !isRestricted &&
-    followingCount !== null &&
-    !followingFeedUnlocked;
-  const suggestions = useSuggestedPeople(
-    peopleRowActive,
-    blockedUsers,
-    joinedSpaceIds
-  );
-  const peopleSlot = peopleRowActive ? Math.min(2, shownItems.length) : 0;
-
-  /* The week card: your own week against last week, unless the week has
-     nothing in it yet (a card of zeros says nothing). `followingCount ===
-     null` is still loading: render nothing rather than a card that then
-     goes. */
-  const pointsCard =
-    followingCount === null || weekOpen ? null : (
-      <TrajectoryCard data={trajectory} loading={trajectoryLoading} />
-    );
 
   // Infinite scroll sentinel — stable ref for loadMore (#21)
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -406,6 +296,7 @@ export default function FeedView({
   const { hasMore: feedHasMore, loading: feedLoading } = activeFeed;
 
   useEffect(() => {
+    if (!active) return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -418,7 +309,7 @@ export default function FeedView({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [feedHasMore, feedLoading]);
+  }, [active, feedHasMore, feedLoading, shownItems.length]);
 
   /* The line above the feed follows from how many people the person
      follows, which is read after the page is drawn: landing then, it
@@ -485,12 +376,6 @@ export default function FeedView({
                 ),
               }))}
             />
-
-            {/* Soc15: other people are training today, whichever source
-                is on screen. Social only; nothing below ten sessions. Not
-                over Explore's empty state, whose locked headline ("Tropos
-                is quiet right now", Soc5) would contradict it. */}
-            {!exploreQuiet && <PulseLine />}
 
             {/* A thin follow graph gets one line and a route to People.
                 While the source is pending, the line the last count
@@ -622,22 +507,36 @@ export default function FeedView({
                     <ActivityCardSkeleton stagger={1} />
                   </div>
                 )}
-                {spacesKnown && visibleSpacePosts.length === 0 && (
-                  <HexEmptyState
-                    icon={Users}
-                    headline={
-                      joinedSpaceIds.length === 0
-                        ? "Join a space to fill this feed"
-                        : "Your spaces are quiet right now"
-                    }
-                    sub={
-                      joinedSpaceIds.length === 0
-                        ? "Posts from the spaces you join appear here."
-                        : "When members post in your spaces, their posts appear here."
-                    }
-                    action={{ label: "Browse spaces", onClick: openTogether }}
-                  />
-                )}
+                {spacesKnown &&
+                  communitiesFeed.error &&
+                  visibleSpacePosts.length === 0 && (
+                    <ErrorState
+                      title="Couldn’t load posts from your Spaces"
+                      description="Check your connection and try again."
+                      retry={{
+                        label: "Retry",
+                        onClick: () => void communitiesFeed.refresh(),
+                      }}
+                    />
+                  )}
+                {spacesKnown &&
+                  !communitiesFeed.error &&
+                  visibleSpacePosts.length === 0 && (
+                    <HexEmptyState
+                      icon={Users}
+                      headline={
+                        joinedSpaceIds.length === 0
+                          ? "Join a space to fill this feed"
+                          : "Your spaces are quiet right now"
+                      }
+                      sub={
+                        joinedSpaceIds.length === 0
+                          ? "Posts from the spaces you join appear here."
+                          : "When members post in your spaces, their posts appear here."
+                      }
+                      action={{ label: "Browse spaces", onClick: openTogether }}
+                    />
+                  )}
                 {visibleSpacePosts.map((item) => {
                   const def = spaceDef(item.spaceId);
                   if (!def) return null;
@@ -660,32 +559,15 @@ export default function FeedView({
 
             {showActivityList && (
               <div className="space-y-3">
-                {shownItems.map((item, i) => (
-                  <Fragment key={item.id}>
-                    <ActivityCard
-                      feedItem={item}
-                      /* SOC-P1d: the card's share affordance was orphaned —
-                         ActivityCard supported onShare but no feed surface
-                         ever passed it, so Share2 never rendered where
-                         finished sessions are displayed. Own cards only:
-                         sharing someone ELSE's session raises consent
-                         questions this deliberately doesn't open. */
-                      onShare={
-                        item.authorId === uid ? openShareCard : undefined
-                      }
-                      /* Explore is where people you don't follow post;
-                         Following is, by definition, people you do. */
-                      followAuthor={shown === "explore" && !isRestricted}
-                    />
-                    {i + 1 === peopleSlot && (
-                      <PeopleToFollowRow
-                        people={suggestions.people}
-                        onFollowed={suggestions.remove}
-                        onSeeAll={openPeople}
-                      />
-                    )}
-                    {i + 1 === pointsSlot && pointsCard}
-                  </Fragment>
+                {shownItems.map((item) => (
+                  <ActivityCard
+                    key={item.id}
+                    feedItem={item}
+                    onShare={
+                      item.authorId === uid ? openShareCard : undefined
+                    }
+                    followAuthor={shown === "explore" && !isRestricted}
+                  />
                 ))}
               </div>
             )}
@@ -735,29 +617,13 @@ export default function FeedView({
                 <div ref={sentinelRef} className="h-1" aria-hidden="true" />
               )}
 
-            {/* Empty state — show when no results AND no error to retry.
-              The error case renders its own retry banner above
-              (Sprint 5) so the empty state would be a duplicate
-              "nothing to see here" + "actually, there was an error"
-              double message. */}
+            {/* Empty state — show when no results AND no error to retry. */}
             {listKnown &&
               shownItems.length === 0 &&
               showActivityList &&
               !(shown === "explore" && exploreFeed.error) && (
                 <div className="mt-6" aria-live="polite">
                   {shown === "explore" ? (
-                    /* Soc5 locked Explore empty-state copy. Explore is a
-                   consume-others'-content surface — Tropos's
-                   positioning is calm/honest about a small network
-                   rather than pushing the user to create content
-                   themselves (which is what the Following empty
-                   state implicitly does via "find people"). No
-                   action CTA per the lock. */
-                    /* SOCIAL-HOME-01: the dead end routes somewhere
-                       useful — Together holds the user's Circles and
-                       the cold-start selector, which don't depend on
-                       anyone else posting. Supersedes the Soc5
-                       no-CTA lock. */
                     <HexEmptyState
                       icon={Globe}
                       headline="Tropos is quiet right now"
@@ -768,10 +634,6 @@ export default function FeedView({
                       }}
                     />
                   ) : (
-                    /* Following, with people followed but nothing from
-                       them yet. Below three follows the line above the
-                       feed already carries Find people, so this doesn't
-                       repeat it. */
                     <HexEmptyState
                       compact
                       icon={Users}
@@ -784,26 +646,6 @@ export default function FeedView({
                       }
                     />
                   )}
-                </div>
-              )}
-
-            {/* With no posts to sit between, the row and the points card
-                follow the empty state rather than leaving the feed. */}
-            {listKnown &&
-              shownItems.length === 0 &&
-              showActivityList &&
-              !(shown === "explore" && exploreFeed.error) &&
-              ((peopleRowActive && suggestions.people.length > 0) ||
-                (pointsActive && pointsCard)) && (
-                <div className="mt-4 space-y-3">
-                  {peopleRowActive && (
-                    <PeopleToFollowRow
-                      people={suggestions.people}
-                      onFollowed={suggestions.remove}
-                      onSeeAll={openPeople}
-                    />
-                  )}
-                  {pointsActive && pointsCard}
                 </div>
               )}
           </div>

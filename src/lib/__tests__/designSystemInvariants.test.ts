@@ -233,15 +233,15 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     return m?.[1] ?? "";
   }
 
-  it("an inline number is the text face; a figure is Archivo", () => {
+  it("everyday UI and figures share Barlow; Arena display register is Archivo", () => {
     expect(firstFamily("display")).toBe("Barlow");
-    // `font-mono` means "a number", not a monospace face: inside a line
-    // of text it is the words' own face.
+    // `font-mono` means "an inline number", not a monospace face.
     expect(firstFamily("mono")).toBe(firstFamily("display"));
-    expect(firstFamily("figure")).toBe("Archivo Variable");
-    // A unit or word inside a figure steps back to the text face with
-    // `font-sans`; Tailwind's default there is the system font, a third
-    // face.
+    // Everyday standalone KPI figures share Barlow for zero grotesque drift.
+    expect(firstFamily("figure")).toBe(firstFamily("display"));
+    // Arena/finish/live display figures reserve Archivo Variable.
+    expect(firstFamily("arena")).toBe("Archivo Variable");
+    // A unit or word inside a figure stays in Barlow via `font-sans`.
     expect(firstFamily("sans")).toBe(firstFamily("display"));
   });
 
@@ -880,9 +880,9 @@ describe("DS ratchets — surface-level drift", () => {
     // micro step.
     const src = readFileSync(resolve(repoRoot, LABEL_PRIMITIVE), "utf8");
     expect(src).toMatch(
-      /caption: "text-xs font-semibold text-muted-foreground"/
+      /caption: "text-xs font-medium text-muted-foreground"/
     );
-    expect(src).toMatch(/section: "text-xs font-bold text-foreground"/);
+    expect(src).toMatch(/section: "text-xs font-semibold text-foreground"/);
     expect(src).not.toMatch(/text-caption/);
   });
 
@@ -1282,10 +1282,6 @@ describe("form controls share the field primitive", () => {
       why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
-      count: 1,
-      why: "a search bar: filled, borderless, with its magnifier",
-    },
-    "src/components/social/views/PeopleView.tsx": {
       count: 1,
       why: "a search bar: filled, borderless, with its magnifier",
     },

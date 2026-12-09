@@ -125,17 +125,20 @@ export default function SavedRoutinesSection() {
           />
           <SectionHeading>Saved routines</SectionHeading>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leftIcon={<Plus className="size-4" aria-hidden="true" />}
-          onClick={() => {
-            haptic("light");
-            setEditorState({ open: true, routine: null });
-          }}
-        >
-          New
-        </Button>
+        {(routines.length > 0 || loading || loadFailed) && (
+          <Button
+            variant="ghost"
+            size="md"
+            className="min-h-11 text-xs"
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={() => {
+              haptic("light");
+              setEditorState({ open: true, routine: null });
+            }}
+          >
+            New
+          </Button>
+        )}
       </div>
 
       {loadFailed && routines.length === 0 ? (
@@ -161,7 +164,8 @@ export default function SavedRoutinesSection() {
           </div>
           <Button
             variant="secondary"
-            size="sm"
+            size="md"
+            className="min-h-11 text-xs"
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               haptic("light");

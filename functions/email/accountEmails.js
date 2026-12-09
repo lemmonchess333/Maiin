@@ -28,10 +28,12 @@ const {
 } = require("../lib/emailRateLimit");
 const { requestPasswordReset } = require("../lib/passwordResetRequest");
 const verificationEmail = require("../lib/verificationEmail");
+const accountDeletionLocks = require("../lib/accountDeletionLocks");
 
 // Resend API key — provisioned via: firebase functions:secrets:set RESEND_API_KEY
 // (defineSecret registers by NAME; index.js declaring the same name is fine.)
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
+const RESEND_TIMEOUT_MS = 10_000;
 
 /** Deliver one email via the Resend REST API (global fetch, no SDK
  *  dependency). `from` is a plain env var so the sender can move from Resend's
@@ -69,6 +71,7 @@ async function sendViaResend({
       ...(text ? { text } : {}),
       ...(headers ? { headers } : {}),
     }),
+    signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
   });
   if (!resp.ok) {
     const body = await resp.text().catch(() => "");
@@ -102,9 +105,10 @@ exports.sendViaResend = sendViaResend;
  */
 exports.sendPasswordResetLinkCallable = functions
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [RESEND_API_KEY] })
-  .https.onCall(async (data) => {
+  .https.onCall(async (data, context) => {
     const reply = await requestPasswordReset({
       data,
+      callerIp: context && context.rawRequest && context.rawRequest.ip,
       firestore: admin.firestore(),
       generateLink: (e) => admin.auth().generatePasswordResetLink(e),
       sendEmail: sendViaResend,
@@ -134,6 +138,10 @@ exports.sendVerificationEmailCallable = functions
     if (!context.auth) {
       throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
     }
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      admin.firestore(),
+      context.auth.uid
+    );
     const currentUser = await admin.auth().getUser(context.auth.uid);
     const email = currentUser.email;
     if (!email) {

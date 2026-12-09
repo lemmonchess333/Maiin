@@ -163,7 +163,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
       </div>
       <div className="text-right flex-shrink-0 flex items-center gap-2">
         <div>
-          <p className="text-sm font-bold font-mono tabular-nums tracking-tight text-foreground">
+          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
             {isBW && pr.weight === 0 ? (
               "BW"
             ) : isBW && pr.weight > 0 ? (
@@ -297,11 +297,11 @@ function LiftPRList({
                   <Button
                     key={option}
                     type="button"
-                    size="sm"
+                    size="md"
                     variant="secondary"
                     aria-pressed={selected}
                     className={cn(
-                      "px-3 text-xs",
+                      "min-h-11 px-3 text-xs",
                       selected &&
                         "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                     )}

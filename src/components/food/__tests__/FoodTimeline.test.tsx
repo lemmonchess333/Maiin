@@ -404,3 +404,92 @@ describe("FoodTimeline — the portion on each row", () => {
     expect(caption("Stew")).toBe("Lunch · 13:00");
   });
 });
+
+describe("FoodTimeline — interleaved training sessions", () => {
+  it("interleaves completed lifts and runs chronologically with meals and supports tap navigation", () => {
+    const onOpenSession = vi.fn();
+    const { container } = render(
+      <FoodTimeline
+        meals={[
+          meal("m1", "Oats", {
+            meal: "breakfast",
+            createdAt: new Date(2026, 9, 11, 7, 30),
+          }),
+          meal("m2", "Protein shake", {
+            meal: "snacks",
+            totalProtein: 32,
+            createdAt: new Date(2026, 9, 11, 10, 15),
+          }),
+        ]}
+        sessions={[
+          {
+            id: "w1",
+            kind: "lift",
+            date: "2026-10-11",
+            title: "Lift · Bench Press",
+            loggedAtMs: new Date(2026, 9, 11, 9, 0).getTime(),
+            calories: 320,
+            durationMinutes: 45,
+          },
+          {
+            id: "r1",
+            kind: "run",
+            date: "2026-10-11",
+            title: "Tempo run",
+            loggedAtMs: new Date(2026, 9, 11, 18, 0).getTime(),
+            calories: 520,
+            durationMinutes: 40,
+            distanceM: 8000,
+          },
+        ]}
+        onOpenSession={onOpenSession}
+        openRowId={null}
+        setOpenRowId={() => {}}
+        onDelete={() => {}}
+        onEdit={() => {}}
+      />
+    );
+
+    expect(screen.getByText(/Day log/i)).toBeInTheDocument();
+    expect(container.querySelector('[data-training-timeline-row="lift"]')).not.toBeNull();
+    expect(container.querySelector('[data-training-timeline-row="run"]')).not.toBeNull();
+    expect(screen.getByText("Refuelled after")).toBeInTheDocument();
+    expect(
+      screen.getByText("Post-run · top up carbs & fluids")
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tempo run, view session" })
+    );
+    expect(onOpenSession).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "r1", kind: "run" })
+    );
+  });
+
+  it("shows completed training sessions even before the first meal of the day is logged", () => {
+    render(
+      <FoodTimeline
+        meals={[]}
+        sessions={[
+          {
+            id: "w1",
+            kind: "lift",
+            date: "2026-10-11",
+            title: "Lift · Squat",
+            loggedAtMs: new Date(2026, 9, 11, 8, 0).getTime(),
+            calories: 280,
+          },
+        ]}
+        openRowId={null}
+        setOpenRowId={() => {}}
+        onDelete={() => {}}
+        onEdit={() => {}}
+      />
+    );
+    expect(screen.getByText("Lift · Squat")).toBeInTheDocument();
+    expect(screen.getByText("Post-lift · aim for protein")).toBeInTheDocument();
+    expect(
+      screen.getByText("Meals you log today show here.")
+    ).toBeInTheDocument();
+  });
+});

@@ -13,7 +13,6 @@ import {
 } from "@/lib/weeklyReviewViewModel";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { retireReviewReminder } from "@/hooks/useReviewReminder";
-import { markReminderAnswered } from "@/lib/reminderAnswers";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth, withSign } from "@/utils/formatters";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
@@ -356,7 +355,7 @@ function BestMoment({
           <Trophy className="size-4" aria-hidden="true" />
           New best
         </span>
-        <p className="text-h2 font-extrabold text-foreground">
+        <p className="text-h2 font-extrabold text-foreground text-balance">
           {best.exerciseName}
         </p>
         <p className="text-foreground">
@@ -419,21 +418,12 @@ export default function WeeklyReview() {
   // D16 — the personal "why", resurfaced. Empty/whitespace = no why set.
   const trainingWhy = profile?.trainingWhy?.trim() || undefined;
 
-  // Seeing the review IS the "viewed" event — it retires the Home entry.
-  // A read that failed showed nothing, so the entry stays.
+  // Defer marking the review viewed until the user reaches the final slide
+  // (or on a single-slide review like "Your first review"), so backing out
+  // accidentally from slide 1 doesn't permanently hide the Home entry.
   const { dismiss } = useDismissOnce(reviewViewedKey(weekKey));
   const viewedRef = useRef(false);
-  useEffect(() => {
-    if (loading || failed || viewedRef.current) return;
-    viewedRef.current = true;
-    dismiss();
-    // Monday's notification for this week has nothing left to say, and a
-    // review read answers Monday's push (App1 Q62).
-    if (review) void retireReviewReminder(weekKey).catch(() => {});
-    if (review && user)
-      void markReminderAnswered(user.uid, "review").catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once: `dismiss` takes a new identity per render and must not re-fire
-  }, [loading, failed]);
+  const [activeSlide, setActiveSlide] = useState(0);
 
   /* Back to wherever the recap was opened from; opened directly (a
      notification, a bookmark), there is nowhere to go back to, so Home. */
@@ -525,7 +515,11 @@ export default function WeeklyReview() {
   } else {
     const best =
       review.kind === "normal" ? (review.training?.best ?? null) : null;
-    const pro = proMonth.report;
+    // Never show a paying user a slide saying Pro made zero changes.
+    const pro =
+      proMonth.report && proMonth.report.lines.length > 0
+        ? proMonth.report
+        : null;
     const proSlides: RecapSlide[] = pro
       ? [
           {
@@ -621,10 +615,25 @@ export default function WeeklyReview() {
     }
   }
 
+  const reachedEnd = !loading && !failed && activeSlide >= slides.length - 1;
+  useEffect(() => {
+    if (!reachedEnd || viewedRef.current) return;
+    viewedRef.current = true;
+    dismiss();
+    // Monday's notification for this week has nothing left to say.
+    if (review) void retireReviewReminder(weekKey).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once: `dismiss` takes a new identity per render and must not re-fire
+  }, [reachedEnd]);
+
   const training = review?.kind === "normal" ? review.training : null;
   return (
     <>
-      <RecapStory eyebrow={eyebrow} slides={slides} onClose={close} />
+      <RecapStory
+        eyebrow={eyebrow}
+        slides={slides}
+        onClose={close}
+        onSlideChange={setActiveSlide}
+      />
       {review && training && (
         <ShareCardSheet
           open={shareOpen}

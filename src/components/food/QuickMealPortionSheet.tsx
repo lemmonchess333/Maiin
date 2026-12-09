@@ -95,6 +95,7 @@ export default function QuickMealPortionSheet({
             pro: recipeScaled.protein,
             carb: recipeScaled.carbs,
             fat: recipeScaled.fat,
+            ...(recipeScaled.fiber > 0 ? { fiber: recipeScaled.fiber } : {}),
             portionSize: recipeScaled.servingSize,
           }
         : scaleQuickMeal(meal, number);
@@ -129,6 +130,21 @@ export default function QuickMealPortionSheet({
     ? recipeScaled.calories
     : valid
       ? Math.round(meal.cal * number)
+      : 0;
+  const scaledPro = recipeScaled
+    ? recipeScaled.protein
+    : valid
+      ? Math.round(meal.pro * number * 10) / 10
+      : 0;
+  const scaledCarb = recipeScaled
+    ? recipeScaled.carbs
+    : valid
+      ? Math.round(meal.carb * number * 10) / 10
+      : 0;
+  const scaledFat = recipeScaled
+    ? recipeScaled.fat
+    : valid
+      ? Math.round(meal.fat * number * 10) / 10
       : 0;
 
   // Subtle vertical tick on the live readout when the user scales the portion.
@@ -206,8 +222,8 @@ export default function QuickMealPortionSheet({
           >
             <Button
               variant="secondary"
-              size="sm"
-              className="flex-1"
+              size="md"
+              className="min-h-11 flex-1"
               disabled={saving || (valid && number <= GRAM_STEP)}
               onClick={() => stepGrams(-GRAM_STEP)}
             >
@@ -217,8 +233,8 @@ export default function QuickMealPortionSheet({
             </Button>
             <Button
               variant="secondary"
-              size="sm"
-              className="flex-1"
+              size="md"
+              className="min-h-11 flex-1"
               disabled={saving || (valid && number >= MAX_GRAMS)}
               onClick={() => stepGrams(GRAM_STEP)}
             >
@@ -239,11 +255,11 @@ export default function QuickMealPortionSheet({
                 <Button
                   key={preset}
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   aria-pressed={active}
                   disabled={saving}
                   className={cn(
-                    "font-mono tabular-nums",
+                    "min-h-11 font-mono tabular-nums",
                     active &&
                       "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected"
                   )}
@@ -259,35 +275,19 @@ export default function QuickMealPortionSheet({
           </div>
         )}
         {valid ? (
-          recipeScaled ? (
-            <>
-              <p className={cn("text-sm font-mono tabular-nums", readoutTickClass)}>
-                {recipeScaled.calories} {CALORIE_UNIT} · P{" "}
-                {recipeScaled.protein}g · C {recipeScaled.carbs}g · F{" "}
-                {recipeScaled.fat}g
-              </p>
-              <PortionLeftLine
-                day={day}
-                portion={{
-                  calories: recipeScaled.calories,
-                  protein: recipeScaled.protein,
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <p className={cn("text-sm font-mono tabular-nums", readoutTickClass)}>
-                {scaledCal} {CALORIE_UNIT}
-              </p>
-              <PortionLeftLine
-                day={day}
-                portion={{
-                  calories: meal.cal * number,
-                  protein: meal.pro * number,
-                }}
-              />
-            </>
-          )
+          <>
+            <p className={cn("text-sm font-mono tabular-nums", readoutTickClass)}>
+              {scaledCal} {CALORIE_UNIT} · P {scaledPro}g · C {scaledCarb}g · F{" "}
+              {scaledFat}g
+            </p>
+            <PortionLeftLine
+              day={day}
+              portion={{
+                calories: recipeScaled ? recipeScaled.calories : meal.cal * number,
+                protein: recipeScaled ? recipeScaled.protein : meal.pro * number,
+              }}
+            />
+          </>
         ) : (
           <p role="alert" className="text-sm text-destructive-strong">
             {errorCopy}

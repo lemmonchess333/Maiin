@@ -1,9 +1,9 @@
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import type { CalorieRingMode } from "./CalorieRing";
 import { overshootFill, ringFill } from "@/lib/calorieRingFill";
 import { useCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { lazyRetry } from "@/lib/lazyRetry";
-import { CalendarDays, Lock } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Lock } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
@@ -18,12 +18,25 @@ import {
   formatNutrientAmount,
   formatNutrientFigure,
   CALORIE_UNIT,
+  type NutrientUnit,
 } from "@/utils/formatNutrition";
 import { clampPct } from "@/lib/percentageHelpers";
-import { resolveMicroTargets, type MicroKind } from "@/lib/microTargets";
+import {
+  resolveAthleteMicroTargets,
+  resolveMicroTargets,
+  type AthleteMicroTarget,
+  type MicroKind,
+} from "@/lib/microTargets";
+import {
+  summarizeDayAthleteMicros,
+  type MicroMealLike,
+} from "@/lib/foodMicros";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
+import type { FoodWeekDay } from "@/lib/foodWeek";
+import { computeWeeklyCalorieBank } from "@/lib/weeklyCalorieBank";
+import { haptic } from "@/lib/haptic";
 
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
 
@@ -55,10 +68,25 @@ interface HeroDrillDownSheetProps {
   isToday: boolean;
   dailyTotals: DailyTotals;
   dailyTargets: EffectiveTargets;
+  /** Visible meals for the selected day — powers the expandable athlete
+   *  vitamins & electrolytes breakdown (label data + USDA common-food
+   *  estimates). Optional so callers without meal docs stay untouched. */
+  meals?: readonly MicroMealLike[];
+  /** Calendar week holding the selected day (FoodWeekStrip's data), used to
+   *  surface a calm 7-day calorie bank across logged days. */
+  weekDays?: readonly FoodWeekDay[];
+  /** Dates marked as partial logs (excluded from weekly calorie bank variance). */
+  incompleteDates?: readonly string[];
   /** Opens the week on Analytics' Food page. The page owns the
    *  navigation and closes the sheet before it goes. Without it the row
    *  is not drawn. */
   onOpenWeek?: () => void;
+  /** Optional partial-day flag for adaptive calorie learning, moved off
+   *  the main diary so TDEE algorithm controls stay inside calorie details. */
+  partialDay?: {
+    marked: boolean;
+    onToggle: () => void;
+  };
 }
 
 interface MacroRowProps {
@@ -122,7 +150,7 @@ interface MicroRowProps {
   label: string;
   consumed: number;
   target: number;
-  unit: "g" | "mg";
+  unit: NutrientUnit;
   kind: MicroKind;
   color: string;
 }
@@ -213,7 +241,11 @@ export default function HeroDrillDownSheet({
   isToday,
   dailyTotals,
   dailyTargets,
+  meals,
+  weekDays,
+  incompleteDates,
   onOpenWeek,
+  partialDay,
 }: HeroDrillDownSheetProps) {
   /* The same mode the hero tile is showing. Read from the shared store
      rather than passed as a prop: this sheet renders from Food.tsx, a
@@ -232,10 +264,22 @@ export default function HeroDrillDownSheet({
       ? Math.round(overshootFill(dailyTotals.calories, target) * 100)
       : Math.round(ringFill(dailyTotals.calories, target, mode) * 100);
   const showBurnBreakdown = dailyTargets.actualBurn > 0;
+  const weeklyBank = weekDays
+    ? computeWeeklyCalorieBank(weekDays, incompleteDates)
+    : null;
 
   const { isPro } = useSubscription();
   const { profile } = useAuth();
   const micros = resolveMicroTargets(profile?.sex, dailyTargets.finalTarget);
+  const athleteTargets = useMemo(
+    () => resolveAthleteMicroTargets(profile?.sex, dailyTargets.finalTarget),
+    [profile?.sex, dailyTargets.finalTarget]
+  );
+  const athleteMicroSummary = useMemo(
+    () => (meals ? summarizeDayAthleteMicros(meals) : null),
+    [meals]
+  );
+  const [athleteMicrosOpen, setAthleteMicrosOpen] = useState(false);
   const [showMacroPaywall, setShowMacroPaywall] = useState(false);
   const [macroPaywallQueued, setMacroPaywallQueued] = useState(false);
   const fuel = dailyTargets.trainingFuel;
@@ -311,6 +355,92 @@ export default function HeroDrillDownSheet({
                   : `${formatCalories(-remaining)} ${CALORIE_UNIT} over target`}
             </p>
           </section>
+
+          {/* Weekly calorie bank across completed logged days — reframes
+              single-day noise into the week's real pacing (MacroFactor pattern). */}
+          {weeklyBank && (
+            <section
+              aria-label="Week pace"
+              data-testid="weekly-calorie-bank"
+              className="rounded-xl bg-muted/50 p-3 space-y-2"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <SectionLabel as="span">Week pace</SectionLabel>
+                {weeklyBank.status === "on-track" ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
+                    <Check
+                      className="size-3.5 text-success"
+                      aria-hidden="true"
+                    />
+                    On track
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      "font-mono tabular-nums text-xs font-semibold",
+                      weeklyBank.status === "over"
+                        ? "text-warning-strong"
+                        : "text-nutrition-strong"
+                    )}
+                  >
+                    {weeklyBank.delta > 0
+                      ? `${formatCalories(weeklyBank.delta)} ${CALORIE_UNIT} over`
+                      : `${formatCalories(Math.abs(weeklyBank.delta))} ${CALORIE_UNIT} under`}
+                  </span>
+                )}
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden bg-muted">
+                <div
+                  className="h-full rounded-full transition-[width]"
+                  style={{
+                    width: `${Math.round(weeklyBank.fillRatio * 100)}%`,
+                    background:
+                      weeklyBank.status === "over"
+                        ? THEME.calorieRing.deep
+                        : THEME.semantic.nutrition,
+                  }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  {formatCalories(weeklyBank.eatenTotal)} /{" "}
+                  {formatCalories(weeklyBank.targetTotal)} {CALORIE_UNIT}
+                </span>{" "}
+                across{" "}
+                <span className="font-mono tabular-nums">
+                  {weeklyBank.loggedDays}
+                </span>{" "}
+                logged days
+                {weeklyBank.dailyAvgDelta !== 0 && (
+                  <>
+                    {" ("}
+                    <span className="font-mono tabular-nums">
+                      {weeklyBank.dailyAvgDelta > 0 ? "+" : "-"}
+                      {formatCalories(Math.abs(weeklyBank.dailyAvgDelta))}
+                    </span>
+                    {"/day)"}
+                  </>
+                )}
+              </p>
+              {weeklyBank.suggestedRemainingDailyKcal !== null && (
+                <p
+                  data-testid="weekly-rollover-suggestion"
+                  className="text-xs text-muted-foreground"
+                >
+                  <span className="font-mono tabular-nums font-medium text-foreground">
+                    {formatCalories(weeklyBank.suggestedRemainingDailyKcal)}{" "}
+                    {CALORIE_UNIT}/day
+                  </span>{" "}
+                  across the remaining{" "}
+                  <span className="font-mono tabular-nums">
+                    {weeklyBank.remainingDaysInWeek}
+                  </span>{" "}
+                  {weeklyBank.remainingDaysInWeek === 1 ? "day" : "days"} keeps
+                  your week on pace.
+                </p>
+              )}
+            </section>
+          )}
 
           {/* Macros */}
           <section className="space-y-4">
@@ -451,6 +581,81 @@ export default function HeroDrillDownSheet({
             ))}
           </section>
 
+          {/* Expandable athlete micronutrients & electrolytes (potassium,
+              calcium, magnesium, iron, vitamin C, vitamin D, saturated fat,
+              caffeine) derived from scanned labels + USDA common-food profiles.
+              Collapsed by default to keep the breakdown calm and scannable. */}
+          {athleteMicroSummary && (
+            <section
+              aria-label="Vitamins and electrolytes"
+              className="rounded-xl bg-muted/50 p-3 space-y-3"
+            >
+              <Button
+                variant="ghost"
+                fullWidth
+                aria-expanded={athleteMicrosOpen}
+                onClick={() => {
+                  haptic("light");
+                  setAthleteMicrosOpen((v) => !v);
+                }}
+                className="justify-between px-1 hover:bg-transparent"
+              >
+                <span className="flex flex-col items-start text-left">
+                  <span className="text-sm font-semibold text-foreground">
+                    Vitamins &amp; electrolytes
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {athleteMicroSummary.hasAnyData
+                      ? "Potassium, iron, magnesium, vitamin D & caffeine"
+                      : "Electrolytes, vitamins & caffeine"}
+                  </span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                    athleteMicrosOpen && "rotate-180"
+                  )}
+                />
+              </Button>
+              {athleteMicrosOpen && (
+                <div className="space-y-4 pt-1">
+                  {athleteTargets.map((targetItem: AthleteMicroTarget) => {
+                    const color =
+                      targetItem.group === "electrolytes"
+                        ? THEME.semantic.hydration
+                        : targetItem.key === "saturatedFat"
+                          ? macroAccent.fat
+                          : targetItem.key === "caffeine"
+                            ? THEME.semantic.nutrition
+                            : THEME.semantic.positive;
+                    return (
+                      <MicroRow
+                        key={targetItem.key}
+                        label={targetItem.label}
+                        consumed={athleteMicroSummary.totals[targetItem.key]}
+                        target={targetItem.target}
+                        unit={targetItem.unit}
+                        kind={targetItem.kind}
+                        color={color}
+                      />
+                    );
+                  })}
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {!athleteMicroSummary.hasAnyData
+                      ? "Log meals or scan barcodes to track electrolytes, vitamins and caffeine."
+                      : athleteMicroSummary.estimatedCount > 0 &&
+                          athleteMicroSummary.labelledCount > 0
+                        ? "Combines scanned nutrition labels with standard estimates for whole foods."
+                        : athleteMicroSummary.estimatedCount > 0
+                          ? "Estimated from standard whole-food nutrition profiles."
+                          : "From scanned nutrition labels."}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Activity today — only when activity has been recorded.
             Nutr1 (expenditure-inclusive): this is INFORMATIONAL. The
             calorie target already accounts for activity, so burned
@@ -515,6 +720,25 @@ export default function HeroDrillDownSheet({
                   Already counted in your target. No need to eat it back.
                 </p>
               </div>
+            </section>
+          )}
+
+          {partialDay && (
+            <section aria-label="Calorie learning" className="space-y-2">
+              <Button
+                variant="secondary"
+                fullWidth
+                aria-pressed={partialDay.marked}
+                onClick={partialDay.onToggle}
+              >
+                {partialDay.marked
+                  ? "Partial day · tap to count in calorie learning"
+                  : "Mark as partial day"}
+              </Button>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Leave an incomplete log out so it doesn&apos;t skew your
+                adaptive calorie target.
+              </p>
             </section>
           )}
 

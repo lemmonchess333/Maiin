@@ -252,8 +252,24 @@ function planEntitlementWrite(userData, entitlement, { sandboxAllowed = false, r
           reportedPrice,
         })
       : null;
-  if (trialReminder.sameRecord(userData.subscriptionTrial ?? null, trial)) return plan;
-  return { ...plan, write: { ...plan.write, subscriptionTrial: trial } };
+  const trialChanged = !trialReminder.sameRecord(
+    userData.subscriptionTrial ?? null,
+    trial
+  );
+  const observedTrial =
+    !plan.sandboxRefused &&
+    (plan.result === "granted" || plan.result === "revoked") &&
+    (entitlement.trial != null || entitlement.periodType === "trial") &&
+    userData.hasUsedTrial !== true;
+  if (!trialChanged && !observedTrial) return plan;
+  return {
+    ...plan,
+    write: {
+      ...plan.write,
+      ...(trialChanged ? { subscriptionTrial: trial } : {}),
+      ...(observedTrial ? { hasUsedTrial: true } : {}),
+    },
+  };
 }
 
 /**

@@ -676,16 +676,14 @@ describe("RunSummary — Save", () => {
     ).toBeInTheDocument();
   });
 
-  it("tells the league line it is before the save, then saving while queued", async () => {
+  it("saves cleanly without rendering a weekly league line", async () => {
     renderUnsaved();
-    const stage = () =>
-      screen.getByTestId("league-line").getAttribute("data-stage");
     await screen.findByRole("heading", { name: "Run done", level: 1 });
-    expect(stage()).toBe("before");
+    expect(screen.queryByTestId("league-line")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
     await screen.findByRole("button", { name: RUN.done });
     expect(queued()).toHaveLength(1);
-    expect(stage()).toBe("saving");
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 
   it("counts a Watch run as one, with how much of it the heart rate covered", async () => {
@@ -2082,21 +2080,10 @@ describe("RunSummary — results", () => {
   });
 });
 
-describe("RunSummary — the league line (Run30 call 2)", () => {
-  it("opened on a saved run's receipt, it is past the save from the start", async () => {
+describe("RunSummary — weekly league line pruned", () => {
+  it("keeps the saved run receipt calm without a weekly league line", async () => {
     renderSummary();
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByTestId("league-line").getAttribute("data-stage")).toBe(
-      "onServer"
-    );
-  });
-
-  it("comes below the run's figures, so landing late pushes none of them down", async () => {
-    renderSummary();
-    const pace = await screen.findByText("Average pace");
-    const line = screen.getByTestId("league-line");
-    expect(
-      pace.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    await screen.findByText("Average pace");
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 });

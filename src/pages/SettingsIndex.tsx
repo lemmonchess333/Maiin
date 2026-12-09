@@ -204,7 +204,9 @@ export default function SettingsIndex() {
           ? "Half"
           : dist === "marathon"
             ? "Marathon"
-            : dist.toUpperCase();
+            : dist === "50mi"
+              ? "50 mi"
+              : dist.toUpperCase();
     } else if (runDays > 0) {
       rowValues["run-plan"] = (
         <span className="font-mono tabular-nums">{runDays}×/wk</span>
@@ -212,13 +214,32 @@ export default function SettingsIndex() {
     } else if (profile.runMode === "freeform") {
       rowValues["run-plan"] = "Freeform";
     }
-    if (
-      typeof profile.targetCalories === "number" &&
-      profile.targetCalories > 0
-    ) {
+    const customKcal =
+      typeof profile.customCalorieTarget === "number" &&
+      profile.customCalorieTarget > 0
+        ? profile.customCalorieTarget
+        : null;
+    const adaptedKcal =
+      !customKcal &&
+      typeof profile.adaptiveCapState?.lastApplied === "number" &&
+      profile.adaptiveCapState.lastApplied > 0
+        ? profile.adaptiveCapState.lastApplied
+        : null;
+    const displayKcal =
+      customKcal ??
+      adaptedKcal ??
+      (typeof profile.targetCalories === "number" && profile.targetCalories > 0
+        ? profile.targetCalories
+        : null);
+    if (displayKcal !== null) {
       rowValues["nutrition"] = (
         <span className="font-mono tabular-nums">
-          {formatCalories(profile.targetCalories)} {CALORIE_UNIT}
+          {formatCalories(displayKcal)} {CALORIE_UNIT}
+          {customKcal !== null
+            ? " · Custom"
+            : adaptedKcal !== null
+              ? " · Adapting"
+              : ""}
         </span>
       );
     }

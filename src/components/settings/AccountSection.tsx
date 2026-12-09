@@ -1,7 +1,7 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { haptic } from "@/lib/haptic";
-import { writeString } from "@/lib/localStore";
+import { removeKeysForUid, writeString } from "@/lib/localStore";
 import { LogOut } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
@@ -205,6 +205,9 @@ function AccountSectionContent({
     const cleanup = await Promise.allSettled([
       discardDeletedAccountPushState(user.uid),
       purgeFoodPhotos(user.uid),
+      Promise.resolve().then(() => {
+        removeKeysForUid(user.uid);
+      }),
     ]);
     cleanup.forEach((result) => {
       if (result.status === "rejected") {
@@ -474,7 +477,11 @@ function AccountSectionContent({
             variant="primary"
             fullWidth
             onClick={() => {
-              window.open(APPLE_MANAGE_SUBSCRIPTIONS_URL, "_blank");
+              window.open(
+                APPLE_MANAGE_SUBSCRIPTIONS_URL,
+                "_blank",
+                "noopener,noreferrer"
+              );
             }}
           >
             Open subscription settings

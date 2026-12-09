@@ -76,8 +76,9 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
     private var highestTransportGeneration = UserDefaults.standard.double(forKey: "TroposWatchTransportGeneration")
     private var appliedGenerationThisLaunch = false
     private var expiryTimer: Timer?
-    /// The unit the phone last wrote, for a snapshot that came without labels.
-    private var usesMiles = false
+    /// The unit the phone last wrote, for a snapshot that came without labels
+    /// and for distance-step formatting in WatchRunView.
+    @Published private(set) var usesMiles = false
     private let activeMaxAge: TimeInterval = 6 * 60 * 60
     private let reviewMaxAge: TimeInterval = 7 * 24 * 60 * 60
     private var lastStepHaptic: Date?
@@ -99,9 +100,6 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             let connection = WCSession.default
             connection.delegate = self
             connection.activate()
-            if !connection.receivedApplicationContext.isEmpty {
-                receive(connection.receivedApplicationContext)
-            }
         }
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             self?.expireLocalStateIfNeeded()
@@ -290,11 +288,12 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
                incoming.total == previous.total, incoming.index > previous.index {
                 playStepHaptic(incoming.haptic)
             }
+            let previousRevision = revision
             step = nextStep
             revision = newRevision
             phase = newPhase
             saveStatus = nextSaveStatus
-            if saveStatus != nil {
+            if saveStatus != nil || newRevision > previousRevision || newPhase == "review" {
                 pendingAction = nil
                 pendingCommandId = nil
             }
@@ -380,10 +379,11 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             let workout = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
             workout.delegate = self
             workoutSession = workout
-            heartRateStart = Date()
-            workout.startActivity(with: heartRateStart!)
+            let startedAt = Date()
+            heartRateStart = startedAt
+            workout.startActivity(with: startedAt)
             let predicate = HKQuery.predicateForSamples(
-                withStart: heartRateStart!, end: nil, options: .strictStartDate
+                withStart: startedAt, end: nil, options: .strictStartDate
             )
             let query = HKAnchoredObjectQuery(
                 type: heartRateType, predicate: predicate,
@@ -467,6 +467,7 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         DispatchQueue.main.async { [weak self] in
+            self?.stopHeartRate()
             guard self?.phase != "review" else { return }
             self?.heartRateBpm = nil
             self?.message = "Heart rate unavailable"

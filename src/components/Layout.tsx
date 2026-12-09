@@ -30,7 +30,10 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/lib/toast";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { haptic } from "@/lib/haptic";
-import { outboxLength } from "@/features/program/commandOutbox";
+import {
+  outboxLength,
+  subscribeCommandOutbox,
+} from "@/features/program/commandOutbox";
 import { layoutKey } from "@/lib/sessionPages";
 import { useUid } from "@/lib/auth";
 import { m, AnimatePresence } from "framer-motion";
@@ -52,14 +55,14 @@ function useQueuedChanges(uid: string | null) {
   const subscribe = useCallback(
     (cb: () => void) => {
       if (!uid) return () => {};
-      // Firestore queue changes publish immediately. Programme commands
-      // retain the existing poll; it must continue after reconnection.
-      const unsubscribe = subscribeQueuedWrites(cb);
-      const id = setInterval(cb, 3000);
+      // Both Firestore queue writes and programme command outbox writes publish
+      // immediately via in-tab pub/sub and cross-tab storage events.
+      const unsubscribeWrites = subscribeQueuedWrites(cb);
+      const unsubscribeOutbox = subscribeCommandOutbox(cb);
       window.addEventListener("storage", cb);
       return () => {
-        unsubscribe();
-        clearInterval(id);
+        unsubscribeWrites();
+        unsubscribeOutbox();
         window.removeEventListener("storage", cb);
       };
     },
@@ -186,6 +189,12 @@ export default function Layout() {
     setRetryingUid(owner);
     try {
       await flushQueue(db, owner);
+      if (outboxLength(owner) > 0) {
+        const { flushProgramCommands } = await import(
+          "@/features/program/programCommandClient"
+        );
+        await flushProgramCommands(owner);
+      }
     } catch {
       // The durable record remains queued. Keep its status visible; a
       // failed retry must never turn into a server-saved acknowledgement.

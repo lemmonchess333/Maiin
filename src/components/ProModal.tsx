@@ -29,7 +29,7 @@
  *      one implementation for ProModal and Upgrade.tsx so they
  *      can't diverge on loading / error / auth handling.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
   DEFAULT_PLAN,
@@ -43,12 +43,17 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { useProCheckout } from "@/hooks/useProCheckout";
 import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
+import { toast } from "@/lib/toast";
 import {
   offersTrial,
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
 import { track } from "@/lib/paywallAnalytics";
-import { DAILY_AI_LIMITS, isCheckoutTrialEligible } from "@/lib/subscription";
+import {
+  DAILY_AI_LIMITS,
+  isCheckoutTrialEligible,
+  useSubscription,
+} from "@/lib/subscription";
 import { Check, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
@@ -108,6 +113,13 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   const { loading, error, notice, startCheckout, requiresSignIn } =
     useProCheckout();
   const { user, profile } = useAuth();
+  const { isPro } = useSubscription();
+  const wasProRef = useRef(isPro);
+  useEffect(() => {
+    const wasPro = wasProRef.current;
+    wasProRef.current = isPro;
+    if (!wasPro && isPro) onClose();
+  }, [isPro, onClose]);
   // The App Store's prices on the RC build, and no price until they come;
   // the pound plans on the web (IAP slice 3, #1099; Guideline 3.1.2), so
   // the displayed price matches Apple's sheet, a mismatch being an App
@@ -172,18 +184,22 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     });
   };
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     track("paywall_cta_clicked", {
       source: featureKey ? "feature_gate" : "unknown",
       featureKey,
       selectedPlan,
       platform,
     });
-    void startCheckout(selectedPlan, {
+    const outcome = await startCheckout(selectedPlan, {
       source: featureKey ? "feature_gate" : "unknown",
       featureKey,
       withTrial,
     });
+    if (outcome?.kind === "bought") {
+      toast.success("Pro is on");
+      onClose();
+    }
   };
 
   // Restore purchases is iOS-only. `restorePurchases()` on web
@@ -196,10 +212,10 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       platform,
     });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
-    const { toast } = await import("sonner");
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
+      onClose();
     } else if (result.error) {
       toast.error(result.error);
     }
@@ -302,12 +318,17 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
         {!onSale ? (
           <ProNotOnSale />
         ) : plans ? (
-          <PlanPicker
-            plans={plans}
-            selectedPlan={selectedPlan}
-            onSelect={handlePlanSelect}
-            disabled={loading}
-          />
+          <div className="space-y-4">
+            <PlanPicker
+              plans={plans}
+              selectedPlan={selectedPlan}
+              onSelect={handlePlanSelect}
+              disabled={loading}
+            />
+            {/* Sub1a trial transparency — lives in the scroll body so short
+                phones and 2x text keep room for the plans above the footer. */}
+            {selected && withTrial ? <TrialTimeline plan={selected} /> : null}
+          </div>
         ) : (
           <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
         )}
@@ -334,9 +355,6 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
 
         {onSale && selected ? (
           <>
-            {/* Sub1a trial transparency — what actually happens, before the ask. */}
-            {withTrial ? <TrialTimeline plan={selected} /> : null}
-
             {/* The app's primary button, as Upgrade's are: it was a
                 purple-to-teal gradient. */}
             <Button
@@ -375,14 +393,16 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
         )}
 
         {showRestore ? (
-          <button
-            type="button"
-            onClick={handleRestore}
-            disabled={loading}
-            className="block mx-auto text-micro text-muted-foreground underline underline-offset-2 disabled:opacity-50"
-          >
-            Restore purchases
-          </button>
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={handleRestore}
+              disabled={loading}
+              className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+            >
+              Restore purchases
+            </button>
+          </div>
         ) : null}
 
         <PaywallLegalLinks />

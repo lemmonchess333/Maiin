@@ -45,6 +45,7 @@ import {
   meetsTrialOffer,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -55,6 +56,7 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
 import StepDetails from "@/components/StepDetails";
+import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
 
 /** The analytics source of every paywall event this screen sends: the
  *  offer that follows setup. */
@@ -125,16 +127,18 @@ export default function TrialOffer() {
     if (!outcome) return;
     // The web checkout has the window; its return goes Home (Upgrade).
     if (outcome.kind === "redirected") return;
+    // Sheet dismissed or checkout failed: stay on the offer so the person can
+    // switch plan, read the inline error, or retry. "Not now" always goes Home.
+    if (outcome.kind === "cancelled" || outcome.kind === "failed") return;
     if (outcome.kind === "pending")
       toast.success(PENDING_MESSAGE[outcome.pending]);
-    // Bought, closed or failed (useProCheckout's toast says why): Home.
     goHome();
   };
 
   const restore = async () => {
     track("restore_purchases_clicked", { source: SOURCE, platform });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
       goHome();
@@ -144,6 +148,12 @@ export default function TrialOffer() {
   };
 
   const canBuy = onSale && !!plans && !!selected;
+  const raceGoalBullet = isProRaceDistance(profile?.raceGoal?.distance)
+    ? `Your full ${proRaceName(profile.raceGoal.distance)} plan beyond week 1`
+    : undefined;
+  const dayOneBullets = raceGoalBullet
+    ? [...TRIAL_OFFER_COPY.dayOne, raceGoalBullet]
+    : TRIAL_OFFER_COPY.dayOne;
 
   return (
     <div
@@ -179,7 +189,7 @@ export default function TrialOffer() {
                 aria-label="What Pro adds from your first day"
                 className="min-w-0 flex-1 space-y-2 self-center"
               >
-                {TRIAL_OFFER_COPY.dayOne.map((line) => (
+                {dayOneBullets.map((line) => (
                   <li key={line} className="flex items-start gap-2 text-sm">
                     <Check
                       className="size-4 text-primary mt-0.5 shrink-0"
@@ -192,6 +202,7 @@ export default function TrialOffer() {
               </ul>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
         </section>
 
         {!onSale ? (

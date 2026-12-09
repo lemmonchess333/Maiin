@@ -100,25 +100,43 @@ export default function LoadStepper({
         size: "compact",
         padded: false,
         className:
-          "@container relative flex min-w-0 flex-col items-center px-2 pb-3 pt-2.5",
+          "@container relative flex min-w-0 flex-col items-center px-2 pb-3 pt-1",
       })}
     >
-      <div className="flex min-h-6 items-center gap-1">
-        <p className="text-small font-semibold text-muted-foreground">
+      <div className="grid w-full min-h-[44px] grid-cols-[44px_minmax(0,1fr)_44px] items-center">
+        <span aria-hidden="true" />
+        <p className="text-center text-small font-semibold text-muted-foreground">
           {caption}
         </p>
+        <div className="flex justify-end">{accessory}</div>
       </div>
-      {accessory && <div className="absolute right-1 top-1">{accessory}</div>}
       <input
         type="number"
+        step="any"
         inputMode={inputMode}
         value={shown}
         placeholder={placeholder}
         aria-label={inputLabel}
         disabled={disabled}
+        onKeyDown={(event) => {
+          if (disabled) return;
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            stepMore();
+          } else if (event.key === "ArrowDown" && canLess) {
+            event.preventDefault();
+            stepLess();
+          }
+        }}
         onChange={(event) => {
           setTick(null);
-          onChange(Number(event.target.value) || 0);
+          const raw = event.target.value;
+          if (raw === "") {
+            onChange(0);
+            return;
+          }
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) onChange(parsed);
         }}
         style={{ "--chars": chars } as CSSProperties}
         className={cn(

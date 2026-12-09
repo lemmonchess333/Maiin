@@ -304,7 +304,7 @@ describe("rcRestore", () => {
     );
     const { rcRestore } = await loadModule();
 
-    const outcome = await rcRestore();
+    const outcome = await rcRestore(UID);
     expect(outcome.error).toBe("Couldn’t restore your purchases.");
     expect(outcome.detail).toBe("Error performing request.");
   });
@@ -315,7 +315,7 @@ describe("rcRestore", () => {
     });
     const { rcRestore } = await loadModule();
 
-    expect(await rcRestore()).toEqual({ success: true, isProActive: true });
+    expect(await rcRestore(UID)).toEqual({ success: true, isProActive: true });
   });
 
   it("reports no prior purchases when the entitlement is inactive", async () => {
@@ -324,9 +324,55 @@ describe("rcRestore", () => {
     });
     const { rcRestore } = await loadModule();
 
-    const outcome = await rcRestore();
+    const outcome = await rcRestore(UID);
     expect(outcome.success).toBe(false);
     expect(outcome.error).toMatch(/no prior purchases/i);
+  });
+
+  it("binds an anonymous RevenueCat session to the signed-in account before restoring", async () => {
+    mockPurchases.getAppUserID
+      .mockResolvedValueOnce({ appUserID: "$RCAnonymousID:abc" })
+      .mockResolvedValueOnce({ appUserID: UID });
+    mockPurchases.restorePurchases.mockResolvedValue({
+      customerInfo: proActiveInfo,
+    });
+    const { rcRestore } = await loadModule();
+
+    expect(await rcRestore(UID)).toEqual({ success: true, isProActive: true });
+    expect(mockPurchases.logIn).toHaveBeenCalledExactlyOnceWith({
+      appUserID: UID,
+    });
+    expect(mockPurchases.logIn.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPurchases.restorePurchases.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("never restores onto an anonymous account if identity binding fails", async () => {
+    mockPurchases.getAppUserID.mockResolvedValue({
+      appUserID: "$RCAnonymousID:abc",
+    });
+    const { rcRestore } = await loadModule();
+
+    const outcome = await rcRestore(UID);
+    expect(outcome).toEqual({
+      success: false,
+      isProActive: false,
+      error: "Couldn’t restore your purchases.",
+      detail: "RevenueCat is not signed in as this account",
+    });
+    expect(mockPurchases.restorePurchases).not.toHaveBeenCalled();
+  });
+
+  it("waits for sign-in configuration before restoring when called without an explicit uid", async () => {
+    mockPurchases.restorePurchases.mockResolvedValue({
+      customerInfo: proActiveInfo,
+    });
+    const { rcRestore, configureRevenueCat } = await loadModule();
+    const pending = rcRestore();
+    await Promise.resolve();
+    expect(mockPurchases.restorePurchases).not.toHaveBeenCalled();
+    await configureRevenueCat(UID);
+    expect(await pending).toEqual({ success: true, isProActive: true });
   });
 });
 

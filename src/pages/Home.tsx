@@ -122,7 +122,6 @@ import {
   summarizeEasier,
 } from "@/features/program/easierToday";
 import VerifyEmailBanner from "@/components/home/VerifyEmailBanner";
-import RemindersQuietCard from "@/components/home/RemindersQuietCard";
 import StepsPrimingModal from "@/components/home/StepsPrimingModal";
 import { useSteps } from "@/hooks/useSteps";
 import { stepsFeedTheTarget } from "@/lib/stepActivity";
@@ -138,10 +137,8 @@ import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
 
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import TrackSectionView from "@/components/home/TrackSectionView";
-import ContextualTipBanner from "@/components/home/ContextualTipBanner";
 import TrialEndedDialog from "@/components/home/TrialEndedDialog";
 import { targetHasAdapted } from "@/hooks/useTrialReminder";
-import { recalibrationCheckIn } from "@/lib/recalibrationCheckIn";
 import { shouldShowHomeProStrip } from "@/lib/homeProStrip";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
 import { usePriorHomeVisit } from "@/hooks/usePriorHomeVisit";
@@ -285,10 +282,21 @@ export default function Home() {
     [todayKey]
   );
   const currentWeekKey = localWeekKey(today);
+  const activeTrialStartKey = useMemo(() => {
+    const started = profile?.subscriptionTrial?.startedAt;
+    if (!started) return null;
+    const ms = Date.parse(started);
+    return Number.isFinite(ms) ? localDateString(new Date(ms)) : null;
+  }, [profile?.subscriptionTrial?.startedAt]);
   const mealsWindow = useMemo(
     () =>
-      homeMealsWindow(currentWeekKey, startDayKey(profile?.createdAt), today),
-    [currentWeekKey, today, profile?.createdAt]
+      homeMealsWindow(
+        currentWeekKey,
+        startDayKey(profile?.createdAt),
+        today,
+        activeTrialStartKey
+      ),
+    [currentWeekKey, today, profile?.createdAt, activeTrialStartKey]
   );
   const {
     meals,
@@ -459,7 +467,9 @@ export default function Home() {
 
   useEffect(
     function () {
-      if (streak > prevStreakRef.current && prevStreakRef.current > 0) {
+      const prev = prevStreakRef.current;
+      prevStreakRef.current = streak;
+      if (streak > prev && prev > 0) {
         setStreakBounce(true);
         const t = setTimeout(function () {
           setStreakBounce(false);
@@ -468,7 +478,6 @@ export default function Home() {
           clearTimeout(t);
         };
       }
-      prevStreakRef.current = streak;
     },
     [streak]
   );
@@ -650,7 +659,10 @@ export default function Home() {
       return null;
     }
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.lift ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
       easierTarget: `${heroLift.startTarget}&easier=1`,
       easierSummary: summarizeEasier(
@@ -678,10 +690,16 @@ export default function Home() {
     ) {
       return null;
     }
+    const easierTarget = heroRun.startTarget.includes("?")
+      ? `${heroRun.startTarget}&easier=1`
+      : `${heroRun.startTarget}?easier=1`;
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.run ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
-      easierTarget: "/run?easier=1",
+      easierTarget,
       easierSummary: "swap to an easy run",
     };
   }, [
@@ -822,12 +840,21 @@ export default function Home() {
   // it replaces the old set-state-in-effect one-time check. It compares
   // instants, so it reads the mount time rather than `today`, which is
   // the day's midnight.
+  const rcTrialLapsed = !!(
+    !isPro &&
+    profile?.revenueCat?.periodType === "trial" &&
+    profile.revenueCat.entitlementActive === false &&
+    profile.revenueCat.expiresAt &&
+    new Date(profile.revenueCat.expiresAt).getTime() < nowMs
+  );
   const trialExpiredEligible = !!(
     profile &&
+    !isPro &&
     !isInTrial &&
-    profile.trialExpiresAt &&
     !profile.trialExpiryPromptShown &&
-    new Date(profile.trialExpiresAt).getTime() < nowMs
+    ((profile.trialExpiresAt &&
+      new Date(profile.trialExpiresAt).getTime() < nowMs) ||
+      rcTrialLapsed)
   );
   const trialSurface = useSurface({
     id: "trial-expired",
@@ -966,6 +993,17 @@ export default function Home() {
     priority: 25,
     eligible: !!goalOffer && !goalReachedDismissed,
     suppressedBy: ["fell-behind", "trial-expired"],
+  });
+  const stepsPrimingSurface = useSurface({
+    id: "steps-priming",
+    priority: 4,
+    eligible:
+      stepsFeedTarget &&
+      stepsData.ready &&
+      stepsData.status === "unprompted" &&
+      !stepsData.primingShown &&
+      !firstHomeVisit &&
+      !firstHomeVisitThisOpen,
   });
 
   // #995 tier-3 education lane (≤1 inline card at a time). The first-week
@@ -1111,7 +1149,6 @@ export default function Home() {
   const closePeek = useCallback(function () {
     setPeekDate(null);
   }, []);
-  const weekStripRef = useRef<HTMLDivElement>(null);
   /* Today's session card and the week card under it, at the heights they
      last had on this day of the week: Home reads the programme again on
      every return, and their placeholders then are the size of what lands.
@@ -1127,22 +1164,6 @@ export default function Home() {
     useRememberedHeight(user?.uid ? `home-week:${weekday}` : null, {
       keepFor: user?.uid,
     });
-  useEffect(
-    function () {
-      if (!peekDate || !weekStripRef.current) return;
-      const observer = new IntersectionObserver(
-        function (entries) {
-          if (!entries[0].isIntersecting) setPeekDate(null);
-        },
-        { threshold: 0.1 }
-      );
-      observer.observe(weekStripRef.current);
-      return function () {
-        observer.disconnect();
-      };
-    },
-    [peekDate]
-  );
   const peekW = useMemo(
     function () {
       return peekDate ? getWorkoutsForDate(peekDate) : [];
@@ -1283,13 +1304,16 @@ export default function Home() {
   const refreshSteps = stepsData.refresh;
   const handlePullRefresh = useCallback(async () => {
     refreshWorkouts?.();
-    void refreshMeals?.();
     retryWater?.();
     refreshClaimMap?.();
     refreshHomeData?.();
     if (freeRunHero) refreshFreeRuns?.();
     if (inActivationWindow) refreshLifetimeRuns?.();
-    await Promise.allSettled([refreshProfile?.(), refreshSteps?.()]);
+    await Promise.allSettled([
+      refreshMeals?.(),
+      refreshProfile?.(),
+      refreshSteps?.(),
+    ]);
   }, [
     refreshWorkouts,
     refreshMeals,
@@ -1357,27 +1381,23 @@ export default function Home() {
         <>
           {/* The flame opens the streak's days (Mob1 call 4): a month of
               logged and covered days, and the way to the badges. */}
-          {streak > 0 ? (
-            <button
-              type="button"
-              onClick={() => setStreakSheet(true)}
-              aria-haspopup="dialog"
-              aria-label={`${streak}-day streak, show the days`}
-              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <StreakFlame
-                streak={streak}
-                bounce={streakBounce}
-                display={<m.span>{streakDisplay}</m.span>}
-              />
-            </button>
-          ) : (
+          <button
+            type="button"
+            onClick={() => setStreakSheet(true)}
+            aria-haspopup="dialog"
+            aria-label={
+              streak > 0
+                ? `${streak}-day streak, show the days`
+                : "Streak history and badges"
+            }
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
             <StreakFlame
               streak={streak}
               bounce={streakBounce}
               display={<m.span>{streakDisplay}</m.span>}
             />
-          )}
+          </button>
           {/* Settings opens from the user's own avatar (DS3): the photo when
               there is one, otherwise the initial on the chrome's neutral
               tint (DS10 call 1: purple means lifting). The
@@ -1410,10 +1430,7 @@ export default function Home() {
           nothing, so it is not the page's Pro offer (`HomeProOffer`, at
           the foot): it stays here, seen before the charge. */}
       {(() => {
-        const trialStart = profile.subscriptionTrial?.startedAt;
-        const trialStartKey = trialStart
-          ? localDateString(new Date(trialStart))
-          : null;
+        const trialStartKey = activeTrialStartKey;
         let activityNote: string | null = null;
         if (trialStartKey) {
           const trialLifts = workouts.filter(
@@ -1547,7 +1564,6 @@ export default function Home() {
           segments, each a day that opens its peek. */}
       {showWeekStrip && (
         <m.div
-          ref={weekStripRef}
           variants={{
             hidden: { opacity: 0, y: 12 },
             visible: {
@@ -1679,12 +1695,6 @@ export default function Home() {
         <VerifyEmailBanner />
       </SectionErrorBoundary>
 
-      {/* A reminder that went quiet after 3 went unopened, said once
-          (App1 Q62). Renders nothing otherwise. */}
-      <SectionErrorBoundary sectionName="reminders-quiet">
-        <RemindersQuietCard />
-      </SectionErrorBoundary>
-
       <m.div
         variants={{
           hidden: { opacity: 0, y: 12 },
@@ -1725,8 +1735,9 @@ export default function Home() {
             transition: { duration: 0.3, ease: EASE_OUT },
           },
         }}
-        className="grid grid-cols-2 gap-2 items-stretch"
+        className="@container"
       >
+        <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
         <SectionErrorBoundary sectionName="water">
           <WaterCard
             compact
@@ -1762,49 +1773,8 @@ export default function Home() {
             deltaPeriod={weightDeltaPeriod}
           />
         </SectionErrorBoundary>
+        </div>
       </m.div>
-
-      <div className="space-y-2" role="group" aria-label="Helpful tips">
-        {/* D7 — proactive recalibration check-in at 4-week block boundaries.
-            Per-seam tipKey so each boundary can surface once even after an
-            earlier one was dismissed; gentle + dismiss-once. */}
-        {(() => {
-          const recal = recalibrationCheckIn({
-            weekNumber: programState?.weekNumber,
-          });
-          const recalHref =
-            !planKind.lifts && planKind.runs
-              ? "/settings/run-plan"
-              : "/settings/lift-plan";
-          return recal ? (
-            <ContextualTipBanner
-              tipKey={recal.tipKey}
-              lanePriority={12}
-              title={recal.title}
-              description={recal.description}
-              ctaLabel="Edit plan"
-              ctaHref={recalHref}
-              visible={true}
-            />
-          ) : null;
-        })()}
-
-        {/* What left this lane, and why, so none of it comes back by habit:
-          - The goal-weight nudge (2026-07-20): an optional refinement, the
-            app runs fine on the maintenance default.
-          - "Your activity is already in your target" (Nutr1): the walk's
-            Food stop said it (FV1). Behind the first-week card, it never
-            reached a new account in the week that most needed it. The
-            walk itself went with App1 (whole-app grill Q27).
-          - Three tips (FV2, 2026-10-04). The age-and-sex nudge: setup
-            asks both, and Settings › Profile is where either changes,
-            sex included (Male, Female or Not set), so a nudge on Home
-            asked again for answers already given. The experience nudge:
-            written when setup didn't ask, it now asked people a week later
-            to check the answer they had just given. The race-goal
-            invitation: Train's Run tab carries the same card where run
-            plans live, and this copy only worked on days 8 to 14. */}
-      </div>
 
       {/* The page's one Pro offer, after everything the person came to
           Home for (owner, 28 November 2026: one Pro prompt a screen, below
@@ -1944,7 +1914,8 @@ export default function Home() {
             prompt={fellBehindPrompt}
             dismissFellBehindPrompt={dismissFellBehindPrompt}
             realignRacePlan={async () => {
-              await realignAndSay();
+              if (!(await realignAndSay()))
+                throw new Error("The plan wasn’t realigned");
             }}
             onRaceMoved={() => {
               // "My race moved" — clear the flag and route to the dedicated
@@ -1972,7 +1943,9 @@ export default function Home() {
             onClose={closeRunReturn}
             onEasyRun={() => {
               // Settled before the page goes, so the run back is not
-              // greeted on the way home.
+              // greeted on the way home. Unlock speech inside the tap so
+              // start-on-arrival audio cues work on iOS Safari.
+              unlockSpeech();
               closeRunReturn();
               closePeek();
               navigate(
@@ -2042,27 +2015,13 @@ export default function Home() {
         />
       </Suspense>
 
-      {/* Steps priming (surface B) — native only, at most once ever. `open`
-          is derived: connecting or dismissing persists primingShown, which
-          flips this false. On web status is "unavailable" so it never opens.
-          Only where steps can change the target (Q31's offer on Food): a
-          free account, or one on a learned or manual target, is not asked
-          for data that would feed nothing.
-          Not in the open of the app that held the first Home visit: that
-          visit leads to the first session, whose finish screen has already
-          asked about sharing and reminders, and back on Home this would be
-          the third question in a minute. */}
+      {/* Steps priming (surface B) — native only, at most once ever. Arbitrated
+          through useSurface so it never stacks over FellBehind / Trial modals. */}
       <StepsPrimingModal
-        open={
-          stepsFeedTarget &&
-          stepsData.ready &&
-          stepsData.status === "unprompted" &&
-          !stepsData.primingShown &&
-          !firstHomeVisit &&
-          !firstHomeVisitThisOpen
-        }
+        open={stepsPrimingSurface.active}
         onConnect={stepsData.connect}
         onDismiss={function () {
+          stepsPrimingSurface.dismiss();
           void stepsData.dismissPriming();
         }}
       />

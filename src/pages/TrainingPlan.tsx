@@ -9,6 +9,7 @@ import { goalDayName } from "@/lib/raceGoalEntry";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronRight,
   Dumbbell,
@@ -30,6 +31,7 @@ import SessionCommandCard from "@/components/program/SessionCommandCard";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
+import WeekRhythmStrip from "@/components/program/plan/WeekRhythmStrip";
 import WeekResetCard, {
   type WeekResetOutcome,
 } from "@/components/program/plan/WeekResetCard";
@@ -45,6 +47,8 @@ import {
   buildTrainingPlanWorkspace,
   weekCountLabel,
 } from "@/lib/trainingPlanWorkspace";
+import { buildWeekRhythm } from "@/lib/hybridTrainingPath";
+import { THEME } from "@/lib/theme";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
   formatDayMonth,
@@ -200,6 +204,13 @@ export default function TrainingPlan() {
       }),
     [todayKey, profile, programState, workouts, claims.runs, claims.claimMap]
   );
+  const weekRhythm = useMemo(() => buildWeekRhythm(model.days), [model.days]);
+  const [focusedDateKey, setFocusedDateKey] = useState<string | null>(null);
+  const dayRowRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const handleSelectRhythmDay = (dateKey: string) => {
+    setFocusedDateKey((prev) => (prev === dateKey ? null : dateKey));
+    dayRowRefs.current[dateKey]?.scrollIntoView({ block: "nearest" });
+  };
   const unfinished = resumableWorkout(
     inFlight.drafts,
     programState,
@@ -581,6 +592,12 @@ export default function TrainingPlan() {
                 ].filter((item): item is string => item !== null)}
               />
             )}
+            <WeekRhythmStrip
+              model={weekRhythm}
+              focusedDateKey={focusedDateKey}
+              onSelectDay={handleSelectRhythmDay}
+              held={rowsHeld}
+            />
             {/* Under 14em of card (large text on a phone) the day's date
                 goes above its sessions rather than beside them: beside, the
                 date column grows with the text and leaves a session's words
@@ -591,233 +608,330 @@ export default function TrainingPlan() {
               tone="flat"
               className="overflow-hidden @container"
             >
-              <ol className="divide-y divide-border">
-                {model.days.map((day) => (
-                  <li
-                    key={day.dateKey}
-                    className={cn(
-                      "flex gap-3 p-3 @max-[14em]:flex-col @max-[14em]:gap-1",
-                      day.isToday && "bg-muted"
-                    )}
-                    aria-current={day.isToday ? "date" : undefined}
-                  >
-                    <div className="w-11 shrink-0 text-center @max-[14em]:flex @max-[14em]:w-auto @max-[14em]:items-baseline @max-[14em]:gap-2 @max-[14em]:text-left">
-                      <p className="text-xs text-muted-foreground">
-                        {formatShortWeekday(parseLocalDate(day.dateKey))}
-                      </p>
-                      {/* A day before the plan began is its date alone,
-                          in the grey of a day with nothing to say. */}
-                      <p
-                        className={cn(
-                          "text-base font-semibold font-mono tabular-nums",
-                          day.beforeStart &&
-                            day.isEmpty &&
-                            "text-muted-foreground"
-                        )}
-                      >
-                        {parseLocalDate(day.dateKey).getDate()}
-                      </p>
-                      {day.isToday && (
-                        <p className="text-xs font-semibold text-foreground">
-                          Today
-                        </p>
+              <ol className="divide-y divide-border/50">
+                {model.days.map((day, idx) => {
+                  const isLast = idx === model.days.length - 1;
+                  const isFocused = focusedDateKey === day.dateKey;
+                  const activeItems = day.activities.filter((a) => !a.notDone);
+                  const hasLift = activeItems.some((a) => a.kind === "lift");
+                  const hasRun = activeItems.some((a) => a.kind === "run");
+                  const isDouble = !rowsHeld && hasLift && hasRun;
+                  const allDone =
+                    !rowsHeld &&
+                    activeItems.length > 0 &&
+                    activeItems.every((a) => a.completed);
+                  const isRestNode =
+                    rowsHeld || day.beforeStart || activeItems.length === 0;
+                  const doubleNodeStyle =
+                    !isRestNode && isDouble
+                      ? {
+                          backgroundImage: `conic-gradient(${THEME.lifting} 0deg 180deg, ${THEME.running} 180deg 360deg)`,
+                        }
+                      : undefined;
+
+                  return (
+                    <li
+                      key={day.dateKey}
+                      ref={(el) => {
+                        dayRowRefs.current[day.dateKey] = el;
+                      }}
+                      className={cn(
+                        "flex gap-2.5 p-3 transition-colors @max-[14em]:flex-col @max-[14em]:gap-1",
+                        day.isToday && "bg-muted",
+                        isFocused &&
+                          !day.isToday &&
+                          "bg-muted/60 ring-1 ring-inset ring-border"
                       )}
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-2">
-                      {/* Until a saved session has been read, a day draws
-                          the rows the plan gives it with their words unseen
-                          (`rowsHeld`): the same markup, so each day is the
-                          height it will be. Every day said "Loading
-                          activities" over a second line, taller than a rest
-                          day and shorter than a day with two sessions, and
-                          the list moved as the sessions arrived. */}
-                      {day.activities.map((activity) => {
-                        /* A session left undone is drawn quietly: the
-                             grey of the words beside it, no sport colour and
-                             no bold, and no word but on the most recent
-                             (owner, 28 November 2026). */
-                        const quiet = !!activity.notDone;
-                        /* The one undone session that keeps its offer:
-                             the most recent run, when it can still move
-                             this week (the Move a run sheet, opened on it).
-                             Its Move stands where the chevron was. */
-                        const moveOffer =
-                          !rowsHeld &&
-                          activity.latestNotDone &&
-                          canEdit &&
-                          !!activity.runDay?.id &&
-                          eligibleRuns.some(
-                            (run) => run.id === activity.runDay?.id
-                          );
-                        const content = (
-                          <>
+                      aria-current={day.isToday ? "date" : undefined}
+                    >
+                      <div className="w-10 shrink-0 text-center @max-[14em]:flex @max-[14em]:w-auto @max-[14em]:items-baseline @max-[14em]:gap-2 @max-[14em]:text-left">
+                        <p className="text-xs text-muted-foreground">
+                          {formatShortWeekday(parseLocalDate(day.dateKey))}
+                        </p>
+                        {/* A day before the plan began is its date alone,
+                            in the grey of a day with nothing to say. */}
+                        <p
+                          className={cn(
+                            "text-base font-semibold font-mono tabular-nums",
+                            day.beforeStart &&
+                              day.isEmpty &&
+                              "text-muted-foreground"
+                          )}
+                        >
+                          {parseLocalDate(day.dateKey).getDate()}
+                        </p>
+                        {day.isToday && (
+                          <p className="text-micro font-semibold text-foreground">
+                            Today
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Connected vertical path rail with sport-coded day node */}
+                      <div
+                        aria-hidden="true"
+                        className="flex w-4 shrink-0 flex-col items-center pt-1 @max-[14em]:hidden"
+                      >
+                        {isRestNode ? (
+                          <span className="mt-1 size-2 rounded-full bg-muted-foreground/30" />
+                        ) : isDouble ? (
+                          <span
+                            className="flex size-4 items-center justify-center rounded-full p-[2px]"
+                            style={doubleNodeStyle}
+                          >
                             <span
                               className={cn(
-                                "mt-1 shrink-0",
-                                rowsHeld && "invisible",
-                                quiet
-                                  ? "text-muted-foreground"
-                                  : activity.kind === "run"
-                                    ? "text-running-strong"
-                                    : "text-lifting-strong"
+                                "flex size-full items-center justify-center rounded-full",
+                                allDone
+                                  ? "bg-transparent text-white"
+                                  : "bg-card"
                               )}
                             >
-                              {activity.kind === "run" ? (
-                                <Footprints
-                                  className="size-4"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <Dumbbell
-                                  className="size-4"
-                                  aria-hidden="true"
-                                />
+                              {allDone && (
+                                <Check className="size-2.5 stroke-[3]" />
                               )}
                             </span>
-                            <span className="min-w-0 flex-1">
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "flex size-4 items-center justify-center rounded-full border-2",
+                              hasRun ? "border-running" : "border-lifting",
+                              allDone
+                                ? hasRun
+                                  ? "bg-running text-white"
+                                  : "bg-lifting text-white"
+                                : "bg-card"
+                            )}
+                          >
+                            {allDone ? (
+                              <Check className="size-2.5 stroke-[3]" />
+                            ) : day.isToday ? (
                               <span
                                 className={cn(
-                                  "block text-base",
+                                  "size-1.5 rounded-full",
+                                  hasRun ? "bg-running" : "bg-lifting"
+                                )}
+                              />
+                            ) : null}
+                          </span>
+                        )}
+                        {!isLast && (
+                          <span className="mt-1 w-0.5 flex-1 min-h-4 rounded-full bg-border" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-2">
+                        {isDouble && (
+                          <p className="text-micro font-semibold text-muted-foreground">
+                            Double day
+                          </p>
+                        )}
+                        {/* Until a saved session has been read, a day draws
+                            the rows the plan gives it with their words unseen
+                            (`rowsHeld`): the same markup, so each day is the
+                            height it will be. Every day said "Loading
+                            activities" over a second line, taller than a rest
+                            day and shorter than a day with two sessions, and
+                            the list moved as the sessions arrived. */}
+                        {day.activities.map((activity) => {
+                          /* A session left undone is drawn quietly: the
+                               grey of the words beside it, no sport colour and
+                               no bold, and no word but on the most recent
+                               (owner, 28 November 2026). */
+                          const quiet = !!activity.notDone;
+                          /* The one undone session that keeps its offer:
+                               the most recent run, when it can still move
+                               this week (the Move a run sheet, opened on it).
+                               Its Move stands where the chevron was. */
+                          const moveOffer =
+                            !rowsHeld &&
+                            activity.latestNotDone &&
+                            canEdit &&
+                            !!activity.runDay?.id &&
+                            eligibleRuns.some(
+                              (run) => run.id === activity.runDay?.id
+                            );
+                          const content = (
+                            <>
+                              <span
+                                className={cn(
+                                  "mt-1 shrink-0",
+                                  rowsHeld && "invisible",
                                   quiet
-                                    ? "font-medium text-muted-foreground"
-                                    : "font-bold"
+                                    ? "text-muted-foreground"
+                                    : activity.kind === "run"
+                                      ? "text-running-strong"
+                                      : "text-lifting-strong"
                                 )}
                               >
-                                <Held on={rowsHeld}>{activity.title}</Held>
+                                {activity.kind === "run" ? (
+                                  <Footprints
+                                    className="size-4"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Dumbbell
+                                    className="size-4"
+                                    aria-hidden="true"
+                                  />
+                                )}
                               </span>
-                              {activity.meta && (
-                                <span className="block text-xs text-muted-foreground">
-                                  <Held on={rowsHeld}>{activity.meta}</Held>
+                              <span className="min-w-0 flex-1">
+                                <span
+                                  className={cn(
+                                    "block text-base",
+                                    quiet
+                                      ? "font-medium text-muted-foreground"
+                                      : "font-bold"
+                                  )}
+                                >
+                                  <Held on={rowsHeld}>{activity.title}</Held>
                                 </span>
+                                {activity.meta && (
+                                  <span className="block text-xs text-muted-foreground">
+                                    <Held on={rowsHeld}>{activity.meta}</Held>
+                                  </span>
+                                )}
+                              </span>
+                              {activity.completed ? (
+                                <CheckCircle2
+                                  className={cn(
+                                    "size-4 mt-1 shrink-0 text-muted-foreground",
+                                    rowsHeld && "invisible"
+                                  )}
+                                  aria-label="Completed"
+                                />
+                              ) : moveOffer ? null : (
+                                <ChevronRight
+                                  className={cn(
+                                    "size-4 mt-1 shrink-0 text-muted-foreground",
+                                    rowsHeld && "invisible"
+                                  )}
+                                  aria-hidden="true"
+                                />
                               )}
-                            </span>
-                            {activity.completed ? (
-                              <CheckCircle2
+                            </>
+                          );
+                          const label = [
+                            activity.title,
+                            activity.meta || (quiet ? "not done" : null),
+                            formatWeekday(parseLocalDate(day.dateKey)),
+                          ]
+                            .filter(Boolean)
+                            .join(", ");
+                          const rowSurface = cn(
+                            "flex min-h-[44px] flex-1 items-start gap-2 rounded-xl px-2.5 py-1.5",
+                            !rowsHeld &&
+                              (day.isToday
+                                ? "border border-border/60 bg-background/80"
+                                : "border border-border/40 bg-muted/35")
+                          );
+                          // A held row opens nothing: it may not be the
+                          // session the day turns out to have.
+                          const row =
+                            activity.href && !rowsHeld ? (
+                              <Link
+                                key={activity.id}
+                                to={activity.href}
                                 className={cn(
-                                  "size-4 mt-1 shrink-0 text-muted-foreground",
-                                  rowsHeld && "invisible"
+                                  rowSurface,
+                                  "transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
                                 )}
-                                aria-label="Completed"
-                              />
-                            ) : moveOffer ? null : (
-                              <ChevronRight
-                                className={cn(
-                                  "size-4 mt-1 shrink-0 text-muted-foreground",
-                                  rowsHeld && "invisible"
-                                )}
-                                aria-hidden="true"
-                              />
-                            )}
-                          </>
-                        );
-                        const label = [
-                          activity.title,
-                          activity.meta || (quiet ? "not done" : null),
-                          formatWeekday(parseLocalDate(day.dateKey)),
-                        ]
-                          .filter(Boolean)
-                          .join(", ");
-                        // A held row opens nothing: it may not be the
-                        // session the day turns out to have.
-                        const row =
-                          activity.href && !rowsHeld ? (
-                            <Link
-                              key={activity.id}
-                              to={activity.href}
-                              className="flex min-h-[44px] flex-1 items-start gap-2 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-primary"
-                              aria-label={label}
-                            >
-                              {content}
-                            </Link>
-                          ) : (
+                                aria-label={label}
+                              >
+                                {content}
+                              </Link>
+                            ) : (
+                              <div
+                                key={activity.id}
+                                className={rowSurface}
+                                aria-hidden={rowsHeld || undefined}
+                              >
+                                {content}
+                              </div>
+                            );
+                          return moveOffer ? (
                             <div
                               key={activity.id}
-                              className="flex min-h-[44px] flex-1 items-start gap-2 py-1"
-                              aria-hidden={rowsHeld || undefined}
+                              className="flex items-start gap-1"
                             >
-                              {content}
+                              {row}
+                              <Button
+                                variant="ghost"
+                                className="shrink-0 text-running-strong"
+                                onClick={() =>
+                                  setMove({ id: activity.runDay?.id })
+                                }
+                                aria-label={`Move ${activity.title}`}
+                              >
+                                Move
+                              </Button>
                             </div>
+                          ) : (
+                            row
                           );
-                        return moveOffer ? (
-                          <div
-                            key={activity.id}
-                            className="flex items-start gap-1"
-                          >
-                            {row}
-                            <Button
-                              variant="ghost"
-                              className="shrink-0 text-running-strong"
-                              onClick={() =>
-                                setMove({ id: activity.runDay?.id })
-                              }
-                              aria-label={`Move ${activity.title}`}
-                            >
-                              Move
-                            </Button>
-                          </div>
-                        ) : (
-                          row
-                        );
-                      })}
-                      {/* A day before the plan began says nothing: it held
-                          no plan to keep or to miss. A rest day's words wait
-                          for the saved sessions, which can put one on it,
-                          and hold their place until then. */}
-                      {day.isEmpty && !day.beforeStart && (
-                        <div className="py-1">
-                          <p className="text-base font-bold">
-                            {evidenceFailed ? (
-                              "Activity unavailable"
-                            ) : (
-                              <Held on={evidencePending}>Rest day</Held>
+                        })}
+                        {/* A day before the plan began says nothing: it held
+                            no plan to keep or to miss. A rest day's words wait
+                            for the saved sessions, which can put one on it,
+                            and hold their place until then. */}
+                        {day.isEmpty && !day.beforeStart && (
+                          <div className="py-1">
+                            <p className="text-base font-bold">
+                              {evidenceFailed ? (
+                                "Activity unavailable"
+                              ) : (
+                                <Held on={evidencePending}>Rest day</Held>
+                              )}
+                            </p>
+                            {evidenceFailed && (
+                              <p className="text-xs text-muted-foreground">
+                                Saved sessions are still arriving or need a reload
+                              </p>
                             )}
-                          </p>
-                          {evidenceFailed && (
-                            <p className="text-xs text-muted-foreground">
-                              Saved sessions are still arriving or need a reload
-                            </p>
-                          )}
-                          {/* Today's rest day can still take a session:
-                              an empty workout or a free run. The line is
-                              laid out while the sessions are read, unseen
-                              and out of reach, so today's row does not grow
-                              by it when they arrive. */}
-                          {day.isToday && !evidenceFailed && (
-                            <p
-                              className={cn(
-                                "mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground",
-                                evidencePending && "invisible relative"
-                              )}
-                              aria-hidden={evidencePending || undefined}
-                            >
-                              Add activity:
-                              {(
-                                [
-                                  ["/empty-workout", "Empty workout"],
-                                  ["/run", "Free run"],
-                                ] as const
-                              ).map(([to, label]) => (
-                                <Link
-                                  key={to}
-                                  to={to}
-                                  className={buttonClasses({
-                                    variant: "ghost",
-                                    size: "sm",
-                                  })}
-                                >
-                                  {label}
-                                </Link>
-                              ))}
-                              {evidencePending && (
-                                <span className="ds-skeleton visible absolute inset-y-2 left-0 w-2/3 rounded bg-muted dark:bg-muted/60" />
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                            {/* Today's rest day can still take a session:
+                                an empty workout or a free run. The line is
+                                laid out while the sessions are read, unseen
+                                and out of reach, so today's row does not grow
+                                by it when they arrive. */}
+                            {day.isToday && !evidenceFailed && (
+                              <p
+                                className={cn(
+                                  "mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground",
+                                  evidencePending && "invisible relative"
+                                )}
+                                aria-hidden={evidencePending || undefined}
+                              >
+                                Add activity:
+                                {(
+                                  [
+                                    ["/empty-workout", "Empty workout"],
+                                    ["/run", "Free run"],
+                                  ] as const
+                                ).map(([to, label]) => (
+                                  <Link
+                                    key={to}
+                                    to={to}
+                                    className={buttonClasses({
+                                      variant: "ghost",
+                                      size: "sm",
+                                    })}
+                                  >
+                                    {label}
+                                  </Link>
+                                ))}
+                                {evidencePending && (
+                                  <span className="ds-skeleton visible absolute inset-y-2 left-0 w-2/3 rounded bg-muted dark:bg-muted/60" />
+                                )}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
             </Card>
           </section>

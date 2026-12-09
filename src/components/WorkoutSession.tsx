@@ -52,8 +52,15 @@ import {
   Plus,
   MoreHorizontal,
   ChevronDown,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
+import { useCustomExercises } from "@/lib/customExercises";
+import {
+  readAllPinnedCues,
+  writePinnedCue,
+} from "@/lib/exercisePinnedNotes";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
 import { addedLiftWeightFromSets } from "@/features/program/carriedLoads";
 import { accountStartMs, startDayKey } from "@/lib/startDay";
@@ -232,23 +239,29 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
 import { liftArtFor } from "@/lib/liveActivityArt";
+import RevealBoundary from "@/components/RevealBoundary";
+const NO_RELOAD = { reloadOnChunkError: false } as const;
 // An exercise's menu (swap, skip, superset), loaded when it is first
 // opened: the workout screen's chunk has no room to spare.
 const ExerciseMenuSheet = lazyRetry(
-  () => import("@/components/workout/ExerciseMenuSheet")
+  () => import("@/components/workout/ExerciseMenuSheet"),
+  NO_RELOAD
 );
 const PlateCalculatorSheet = lazyRetry(
-  () => import("@/components/workout/PlateCalculatorSheet")
+  () => import("@/components/workout/PlateCalculatorSheet"),
+  NO_RELOAD
 );
 // The screen of a session with no exercises yet, which most never show.
 const EmptySessionScreen = lazyRetry(
-  () => import("@/components/workout/EmptySessionScreen")
+  () => import("@/components/workout/EmptySessionScreen"),
+  NO_RELOAD
 );
 // The exercise list for "Swap for today" and "Add exercise", loaded when
 // it is opened.
 
 const ExercisePicker = lazyRetry(
-  () => import("@/components/program/ExercisePicker")
+  () => import("@/components/program/ExercisePicker"),
+  NO_RELOAD
 );
 // The finish screen, and Finish's question about today's swaps, load
 // beside the workout screen rather than in it. Both are fetched as soon as
@@ -259,13 +272,15 @@ const loadCompleteScreen = () =>
 const loadKeepSwapSheet = () => import("@/components/workout/KeepSwapSheet");
 void loadCompleteScreen().catch(() => {});
 void loadKeepSwapSheet().catch(() => {});
-const SessionCompleteScreen = lazyRetry(loadCompleteScreen);
-const KeepSwapSheet = lazyRetry(loadKeepSwapSheet);
+const SessionCompleteScreen = lazyRetry(loadCompleteScreen, NO_RELOAD);
+const KeepSwapSheet = lazyRetry(loadKeepSwapSheet, NO_RELOAD);
 const IsometricHoldTimer = lazyRetry(
-  () => import("@/components/workout/IsometricHoldTimer")
+  () => import("@/components/workout/IsometricHoldTimer"),
+  NO_RELOAD
 );
 const ExerciseRestSheet = lazyRetry(
-  () => import("@/components/workout/ExerciseRestSheet")
+  () => import("@/components/workout/ExerciseRestSheet"),
+  NO_RELOAD
 );
 
 interface WorkoutDay {
@@ -456,6 +471,8 @@ interface Props {
   initialDayName?: string;
   /** Optional host-specific post-save slot (e.g. routine template sync). */
   completionExtras?: ReactNode;
+  /** Active gym profile equipment override (when overriding profile?.equipment for this session). */
+  equipmentOverride?: string;
 }
 
 export default function WorkoutSession({
@@ -483,8 +500,10 @@ export default function WorkoutSession({
   initialExercises,
   initialDayName,
   completionExtras,
+  equipmentOverride,
 }: Props) {
   const { user, profile } = useAuth();
+  useCustomExercises(user?.uid);
   // Loads are stored in kg; the lifter reads and types them in this unit.
   const liftUnit = useLiftUnit();
   const [initialDay] = useState(incomingDay);
@@ -549,7 +568,7 @@ export default function WorkoutSession({
         seedDay,
         initialCompletionId,
         progressionBaseline,
-        profile?.equipment
+        equipmentOverride ?? profile?.equipment
       );
       return initialDayName ? { ...base, dayName: initialDayName } : base;
     }
@@ -1334,12 +1353,20 @@ export default function WorkoutSession({
   const isBarbell = currentExercise
     ? getExerciseById(currentExercise.exerciseId)?.equipment === "Barbell"
     : false;
-  // Barbell plate breakdown for the prescribed weight, a read-only hint.
+  // Barbell plate breakdown: tracks the active working/top/drop/failure set's
+  // live weight so stepped or adjusted sets show accurate plates immediately,
+  // falling back to the target weight while warming up.
+  const activePlateSet = setLogs[safeExIndex]?.[currentSetIndex];
+  const plateWeightKg =
+    activePlateSet &&
+    activePlateSet.type !== "warmup" &&
+    activePlateSet.weight > 0
+      ? activePlateSet.weight
+      : (currentExercise?.weight ?? 0);
   const plateLoad = useMemo(() => {
-    if (!currentExercise || currentExercise.weight <= 0 || !isBarbell)
-      return null;
-    return platesInKit(currentExercise.weight, liftUnit, { smallPlates });
-  }, [currentExercise, isBarbell, liftUnit, smallPlates]);
+    if (!currentExercise || plateWeightKg <= 0 || !isBarbell) return null;
+    return platesInKit(plateWeightKg, liftUnit, { smallPlates });
+  }, [currentExercise, plateWeightKg, isBarbell, liftUnit, smallPlates]);
 
   const currentSets = setLogs[currentExIndex] ?? [];
   // Warm-ups are optional, so the session's progress counts the sets that
@@ -1452,6 +1479,23 @@ export default function WorkoutSession({
     (exerciseId: string, seconds: number | null) => {
       const next = writeExerciseRestOverride(user?.uid, exerciseId, seconds);
       setRestOverridesByUid((prev) => ({ ...prev, [restOverrideUid]: next }));
+    },
+    [user?.uid, restOverrideUid]
+  );
+
+  // Permanent per-exercise setup cues (seat height, pin number, grip width),
+  // separated from one-off session notes so machine settings stay pinned.
+  const [pinnedCuesByUid, setPinnedCuesByUid] = useState<
+    Record<string, Record<string, string>>
+  >({});
+  const pinnedCues = useMemo(
+    () => pinnedCuesByUid[restOverrideUid] ?? readAllPinnedCues(user?.uid),
+    [pinnedCuesByUid, restOverrideUid, user?.uid]
+  );
+  const savePinnedCue = useCallback(
+    (exerciseId: string, cue: string) => {
+      const next = writePinnedCue(user?.uid, exerciseId, cue);
+      setPinnedCuesByUid((prev) => ({ ...prev, [restOverrideUid]: next }));
     },
     [user?.uid, restOverrideUid]
   );
@@ -2059,6 +2103,12 @@ export default function WorkoutSession({
     setPrResults(next.results);
     setFiredPRs(next.fired);
     setVolumeBest(next.volumeBest);
+    const rebuiltVolumeFired = new Set<string>();
+    for (const [name, entry] of Object.entries(next.volumeBest)) {
+      const baseVol = volumeBaseline.current[name]?.volume ?? 0;
+      if (entry.volume > baseVol) rebuiltVolumeFired.add(name);
+    }
+    firedVolumePRs.current = rebuiltVolumeFired;
   };
 
   /** The finish screen's "Started" (Mob2 call 12): the session began
@@ -2202,6 +2252,9 @@ export default function WorkoutSession({
         i === index ? startingSetRows(rows, exercise, last) : current
       )
     );
+    setSkippedRows(({ [index]: _cleared, ...rest }) => rest);
+    const replaced = day.exercises[index];
+    if (replaced) firedVolumePRs.current.delete(replaced.name);
     setLastCompleted(null);
     setCurrentExIndex(index);
     setCurrentSetIndex(0);
@@ -2603,15 +2656,22 @@ export default function WorkoutSession({
 
   /* The picker for "Add exercise", in add mode: as many as are ticked. */
   const addPicker = adding && (
-    <Suspense fallback={null}>
-      <ExercisePicker
-        open
-        headerTitle="Add exercise"
-        onSelect={(picked) => addExercises([picked])}
-        onMultiSelect={addExercises}
-        onClose={() => setAdding(false)}
-      />
-    </Suspense>
+    <RevealBoundary
+      onError={() => {
+        setAdding(false);
+        toast.error("Needs a connection to load the exercise list.");
+      }}
+    >
+      <Suspense fallback={null}>
+        <ExercisePicker
+          open
+          headerTitle="Add exercise"
+          onSelect={(picked) => addExercises([picked])}
+          onMultiSelect={addExercises}
+          onClose={() => setAdding(false)}
+        />
+      </Suspense>
+    </RevealBoundary>
   );
   const openAddPicker = () => {
     haptic("light");
@@ -2930,7 +2990,7 @@ export default function WorkoutSession({
           the sets left and has Edit workout to go back for them. When
           none remain, the bar's own Finish workout takes over, so there
           is one Finish at a time. */}
-        <div className="grid min-h-14 grid-cols-[minmax(2.75rem,1fr)_minmax(0,auto)_minmax(2.75rem,1fr)] items-center gap-2 px-2 pt-1">
+        <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-1">
           <IconButton
             variant="ghost"
             aria-label="Close workout"
@@ -3025,7 +3085,7 @@ export default function WorkoutSession({
               tabIndex={-1}
               className="scroll-mt-3 pt-1"
             >
-              <div className="relative h-[clamp(9rem,22dvh,14rem)] short:h-[7.5rem]">
+              <div className="relative h-[clamp(144px,22dvh,224px)] short:h-[120px]">
                 <AnimatePresence initial={false}>
                   {rest ? (
                     <m.div
@@ -3234,13 +3294,13 @@ export default function WorkoutSession({
                   {currentExercise && (
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="md"
                       aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(focusRestSeconds)}`}
                       onClick={() => {
                         haptic("light");
                         setRestSheetOpen(true);
                       }}
-                      className="-mr-1 gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground"
+                      className="-mr-1 min-h-11 gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground"
                     >
                       <Timer className="size-3.5" aria-hidden="true" />
                       <span className="font-mono tabular-nums">
@@ -3253,106 +3313,108 @@ export default function WorkoutSession({
                 {/* Weight and reps as the screen's largest figures, each
                   typed into or stepped a plate or a rep at a time. A done
                   set's figures stay at full strength: they are its record. */}
-                <div
-                  ref={figuresRef}
-                  data-set-figures
-                  className="grid grid-cols-2 gap-3"
-                >
-                  <LoadStepper
-                    caption="Weight"
-                    unit={
-                      focusBodyweight
-                        ? `${liftUnitLabel(liftUnit)} added`
-                        : liftUnitLabel(liftUnit)
-                    }
-                    value={kitLoadIn(
-                      focusSet.weight,
-                      liftUnit,
-                      currentExercise.exerciseId
-                    )}
-                    placeholder={focusSet.weight === 0 ? emptyWeight : ""}
-                    inputLabel={`${focusName} weight`}
-                    inputMode="decimal"
-                    lessLabel="Less weight"
-                    moreLabel="More weight"
-                    disabled={!focusOpen}
-                    canLess={focusSet.weight > 0}
-                    onChange={(value) =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        kitLoadToKg(value, liftUnit, currentExercise.exerciseId)
-                      )
-                    }
-                    onLess={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        loadGrid.below(focusSet.weight)
-                      )
-                    }
-                    onMore={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "weight",
-                        loadGrid.above(focusSet.weight)
-                      )
-                    }
-                    accessory={
-                      isBarbell ? (
-                        <button
-                          type="button"
-                          aria-label="Plate calculator"
-                          onClick={() => {
-                            haptic("light");
-                            setShowPlates(true);
-                          }}
-                          className="flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        >
-                          <Disc className="size-4" aria-hidden="true" />
-                        </button>
-                      ) : undefined
-                    }
-                  />
-                  <LoadStepper
-                    caption={focusTimed ? "Time" : "Reps"}
-                    unit={focusTimed ? "seconds" : "reps"}
-                    value={focusSet.reps}
-                    placeholder="0"
-                    inputLabel={`${focusName} ${focusTimed ? "seconds" : "reps"}`}
-                    inputMode="numeric"
-                    lessLabel={focusTimed ? "Fewer seconds" : "Fewer reps"}
-                    moreLabel={focusTimed ? "More seconds" : "More reps"}
-                    disabled={!focusOpen}
-                    canLess={focusSet.reps > 0}
-                    onChange={(value) =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        value
-                      )
-                    }
-                    onLess={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        Math.max(0, focusSet.reps - repStep)
-                      )
-                    }
-                    onMore={() =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        focusSet.reps + repStep
-                      )
-                    }
-                  />
+                <div className="@container">
+                  <div
+                    ref={figuresRef}
+                    data-set-figures
+                    className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-3"
+                  >
+                    <LoadStepper
+                      caption="Weight"
+                      unit={
+                        focusBodyweight
+                          ? `${liftUnitLabel(liftUnit)} added`
+                          : liftUnitLabel(liftUnit)
+                      }
+                      value={kitLoadIn(
+                        focusSet.weight,
+                        liftUnit,
+                        currentExercise.exerciseId
+                      )}
+                      placeholder={focusSet.weight === 0 ? emptyWeight : ""}
+                      inputLabel={`${focusName} weight`}
+                      inputMode="decimal"
+                      lessLabel="Less weight"
+                      moreLabel="More weight"
+                      disabled={!focusOpen}
+                      canLess={focusSet.weight > 0}
+                      onChange={(value) =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          kitLoadToKg(value, liftUnit, currentExercise.exerciseId)
+                        )
+                      }
+                      onLess={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          loadGrid.below(focusSet.weight)
+                        )
+                      }
+                      onMore={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          loadGrid.above(focusSet.weight)
+                        )
+                      }
+                      accessory={
+                        isBarbell ? (
+                          <button
+                            type="button"
+                            aria-label="Plate calculator"
+                            onClick={() => {
+                              haptic("light");
+                              setShowPlates(true);
+                            }}
+                            className="flex size-[44px] shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            <Disc className="size-[16px]" aria-hidden="true" />
+                          </button>
+                        ) : undefined
+                      }
+                    />
+                    <LoadStepper
+                      caption={focusTimed ? "Time" : "Reps"}
+                      unit={focusTimed ? "seconds" : "reps"}
+                      value={focusSet.reps}
+                      placeholder="0"
+                      inputLabel={`${focusName} ${focusTimed ? "seconds" : "reps"}`}
+                      inputMode="numeric"
+                      lessLabel={focusTimed ? "Fewer seconds" : "Fewer reps"}
+                      moreLabel={focusTimed ? "More seconds" : "More reps"}
+                      disabled={!focusOpen}
+                      canLess={focusSet.reps > 0}
+                      onChange={(value) =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "reps",
+                          value
+                        )
+                      }
+                      onLess={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "reps",
+                          Math.max(0, focusSet.reps - repStep)
+                        )
+                      }
+                      onMore={() =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "reps",
+                          focusSet.reps + repStep
+                        )
+                      }
+                    />
+                  </div>
                 </div>
 
                 {/* Live threshold preview: acknowledges a record attempt the
@@ -3445,7 +3507,7 @@ export default function WorkoutSession({
                 {/* Effort, picked before the set is logged so it reaches
                   the progression call made when the last set is. */}
                 {showRPE && focusOpen && focusType !== "warmup" && (
-                  <div data-rpe-row className="space-y-1">
+                  <div data-rpe-row className="@container space-y-1">
                     <SegmentedControl
                       ariaLabel={`RPE for ${lowerFirst(focusName)}`}
                       value={focusSet.rpe ?? null}
@@ -3497,22 +3559,25 @@ export default function WorkoutSession({
             )}
 
             {/* Live stopwatch for timed holds (planks, dead hangs, wall
-              sits): loaded only when the exercise is timed. */}
-            {focusTimed && focusSet && (
-              <Suspense fallback={null}>
-                <IsometricHoldTimer
-                  key={`${safeExIndex}-${currentSetIndex}`}
-                  targetSeconds={focusSet.reps || currentExercise.reps}
-                  onApplySeconds={(seconds) =>
-                    updateSetLog(
-                      currentExIndex,
-                      currentSetIndex,
-                      "reps",
-                      seconds
-                    )
-                  }
-                />
-              </Suspense>
+              sits): loaded only when the exercise is timed and the focused
+              set is still open so completed sets cannot be silently mutated. */}
+            {focusTimed && focusOpen && focusSet && (
+              <RevealBoundary onError={() => {}}>
+                <Suspense fallback={null}>
+                  <IsometricHoldTimer
+                    key={`${safeExIndex}-${currentSetIndex}`}
+                    targetSeconds={focusSet.reps || currentExercise.reps}
+                    onApplySeconds={(seconds) =>
+                      updateSetLog(
+                        currentExIndex,
+                        currentSetIndex,
+                        "reps",
+                        seconds
+                      )
+                    }
+                  />
+                </Suspense>
+              </RevealBoundary>
             )}
 
             {/* Below the set: the last note on this exercise (usually a
@@ -3576,8 +3641,8 @@ export default function WorkoutSession({
                 </div>
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="-mr-2 -mt-2 text-muted-foreground"
+                  size="md"
+                  className="-mr-2 -mt-2 min-h-11 text-xs text-muted-foreground"
                   onClick={() => setShowRPE(!showRPE)}
                 >
                   {showRPE ? "Hide RPE" : "Show RPE"}
@@ -3585,21 +3650,69 @@ export default function WorkoutSession({
               </div>
             )}
 
-            <input
-              ref={notesInputRef}
-              type="text"
-              placeholder="Add a note for next time"
-              aria-label="Exercise notes"
-              value={exerciseNotes[currentExIndex] || ""}
-              onChange={(e) => {
-                hasEnteredValues.current = true;
-                setExerciseNotes((prev) => ({
-                  ...prev,
-                  [currentExIndex]: e.target.value,
-                }));
-              }}
-              className="ds-input min-h-11 w-full text-sm"
-            />
+            {currentExercise && pinnedCues[currentExercise.exerciseId] && (
+              <div className="flex items-center gap-2 rounded-xl bg-muted/60 pl-3 pr-1 py-1 text-xs text-foreground">
+                <Pin
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 flex-1 break-words py-2">
+                  {pinnedCues[currentExercise.exerciseId]}
+                </p>
+                <IconButton
+                  variant="ghost"
+                  aria-label="Unpin setup cue"
+                  icon={<PinOff className="size-3.5" aria-hidden="true" />}
+                  onClick={() => {
+                    haptic("light");
+                    savePinnedCue(currentExercise.exerciseId, "");
+                    toast.success("Setup cue removed", {
+                      id: "pinned-cue-removed",
+                    });
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <input
+                ref={notesInputRef}
+                type="text"
+                placeholder="Add a note for next time"
+                aria-label="Exercise notes"
+                value={exerciseNotes[currentExIndex] || ""}
+                onChange={(e) => {
+                  hasEnteredValues.current = true;
+                  setExerciseNotes((prev) => ({
+                    ...prev,
+                    [currentExIndex]: e.target.value,
+                  }));
+                }}
+                className="ds-input min-h-11 min-w-0 flex-1 text-sm"
+              />
+              {currentExercise && exerciseNotes[currentExIndex]?.trim() && (
+                <IconButton
+                  variant="ghost"
+                  aria-label="Pin note as permanent setup cue"
+                  title="Pin as permanent setup cue"
+                  icon={<Pin className="size-4" aria-hidden="true" />}
+                  onClick={() => {
+                    const text = (exerciseNotes[currentExIndex] || "").trim();
+                    if (!text) return;
+                    haptic("light");
+                    savePinnedCue(currentExercise.exerciseId, text);
+                    setExerciseNotes((prev) => {
+                      const next = { ...prev };
+                      delete next[currentExIndex];
+                      return next;
+                    });
+                    toast.success("Setup cue pinned for future sessions", {
+                      id: "pinned-cue-saved",
+                    });
+                  }}
+                />
+              )}
+            </div>
 
             {/* A set's type, as Hevy and MacroFactor ask it: tap the set's
               badge and pick. Each type says what it does here, because the
@@ -3728,10 +3841,10 @@ export default function WorkoutSession({
               <div data-dock-undo className="mb-3 flex justify-center">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   onClick={handleUndo}
                   leftIcon={<RotateCcw className="size-3.5" />}
-                  className="pointer-events-auto dock-glass"
+                  className="pointer-events-auto min-h-11 dock-glass"
                 >
                   Undo last set
                 </Button>
@@ -3857,7 +3970,7 @@ export default function WorkoutSession({
                     <span className="font-mono tabular-nums">
                       {setOrdinal(currentSets, currentSetIndex)}
                     </span>{" "}
-                    <span className="whitespace-nowrap text-base font-semibold opacity-70">
+                    <span className="text-base font-semibold opacity-70">
                       ·{" "}
                       <span className="font-mono tabular-nums">
                         {nextSetLoad(focusSet, currentExercise, liftUnit)}
@@ -3915,110 +4028,149 @@ export default function WorkoutSession({
         />
 
         {menuFor !== null && day.exercises[menuFor] && (
-          <Suspense fallback={null}>
-            <ExerciseMenuSheet
-              open
-              onClose={() => setMenuFor(null)}
-              exerciseName={day.exercises[menuFor].name}
-              onHelp={() => setSetHelpRequest((request) => request + 1)}
-              nothingDone={
-                !(setLogs[menuFor] ?? []).some((set) => set.completed)
-              }
-              swappedFor={
-                swapAt(menuFor) ? plannedAt(menuFor)?.name : undefined
-              }
-              skipped={skippedRows[menuFor] !== undefined}
-              // An exercise added today stands in for nothing: there is no
-              // planned lift to swap it for.
-              onSwap={
-                plannedAt(menuFor) ? () => setSwapFor(menuFor) : undefined
-              }
-              onSwapBack={() => {
-                const planned = plannedAt(menuFor);
-                if (planned) swapForToday(menuFor, planned.exerciseId);
-              }}
-              onSkip={() => skipExercise(menuFor)}
-              session={{
-                exercises: day.exercises,
-                supersets: prescription.supersets,
-                index: menuFor,
-              }}
-              onSuperset={(withNext) => regroup(menuFor, withNext)}
-              onUnskip={() => unskipExercise(menuFor)}
-              onRemove={
-                isAddedToday(menuFor, initialDay.exercises.length)
-                  ? () => {
-                      // Its done sets go with it, so that is asked first,
-                      // once the menu has gone.
-                      const sets = doneSetsOf(menuFor);
-                      if (sets === 0) removeExercise(menuFor);
-                      else
-                        setRemoving({
-                          index: menuFor,
-                          name: day.exercises[menuFor].name,
-                          sets,
-                          open: true,
-                        });
-                    }
-                  : undefined
-              }
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setMenuFor(null);
+              toast.error("Needs a connection to load this tool.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <ExerciseMenuSheet
+                open
+                onClose={() => setMenuFor(null)}
+                exerciseName={day.exercises[menuFor].name}
+                onHelp={() => setSetHelpRequest((request) => request + 1)}
+                nothingDone={
+                  !(setLogs[menuFor] ?? []).some((set) => set.completed)
+                }
+                swappedFor={
+                  swapAt(menuFor) ? plannedAt(menuFor)?.name : undefined
+                }
+                skipped={skippedRows[menuFor] !== undefined}
+                // An exercise added today stands in for nothing: there is no
+                // planned lift to swap it for.
+                onSwap={
+                  plannedAt(menuFor) ? () => setSwapFor(menuFor) : undefined
+                }
+                onSwapBack={() => {
+                  const planned = plannedAt(menuFor);
+                  if (planned) swapForToday(menuFor, planned.exerciseId);
+                }}
+                onSkip={() => skipExercise(menuFor)}
+                session={{
+                  exercises: day.exercises,
+                  supersets: prescription.supersets,
+                  index: menuFor,
+                }}
+                onSuperset={(withNext) => regroup(menuFor, withNext)}
+                onUnskip={() => unskipExercise(menuFor)}
+                onRemove={
+                  isAddedToday(menuFor, initialDay.exercises.length)
+                    ? () => {
+                        // Its done sets go with it, so that is asked first,
+                        // once the menu has gone.
+                        const sets = doneSetsOf(menuFor);
+                        if (sets === 0) removeExercise(menuFor);
+                        else
+                          setRemoving({
+                            index: menuFor,
+                            name: day.exercises[menuFor].name,
+                            sets,
+                            open: true,
+                          });
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
 
         {swapFor !== null && day.exercises[swapFor] && (
-          <Suspense fallback={null}>
-            <ExercisePicker
-              open
-              headerTitle={`Swap ${day.exercises[swapFor].name} for today`}
-              pickAction="Swap for today"
-              currentExerciseId={day.exercises[swapFor].exerciseId}
-              onSelect={(picked) => {
-                swapForToday(swapFor, picked.id);
-                setSwapFor(null);
-              }}
-              onClose={() => setSwapFor(null)}
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setSwapFor(null);
+              toast.error("Needs a connection to load the exercise list.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <ExercisePicker
+                open
+                headerTitle={`Swap ${day.exercises[swapFor].name} for today`}
+                pickAction="Swap for today"
+                currentExerciseId={day.exercises[swapFor].exerciseId}
+                onSelect={(picked) => {
+                  swapForToday(swapFor, picked.id);
+                  setSwapFor(null);
+                }}
+                onClose={() => setSwapFor(null)}
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
         {addPicker}
 
         {showPlates && (
-          <Suspense fallback={null}>
-            <PlateCalculatorSheet
-              open
-              onClose={() => setShowPlates(false)}
-              weightKg={
-                currentSets[currentSetIndex]?.weight ||
-                currentSets.find((st) => st.weight > 0)?.weight ||
-                0
-              }
-              smallPlates={smallPlates}
-              warmups={currentSets
-                .filter((set) => set.type === "warmup")
-                .map(({ weight, reps }) => ({ weight, reps }))}
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setShowPlates(false);
+              toast.error("Needs a connection to load the plate calculator.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <PlateCalculatorSheet
+                open
+                onClose={() => setShowPlates(false)}
+                weightKg={
+                  currentSets[currentSetIndex]?.weight ||
+                  currentSets.find((st) => st.weight > 0)?.weight ||
+                  0
+                }
+                smallPlates={smallPlates}
+                warmups={currentSets
+                  .filter((set) => set.type === "warmup")
+                  .map(({ weight, reps }) => ({ weight, reps }))}
+                onApplyWeight={
+                  focusOpen
+                    ? (nextWeightKg) =>
+                        updateSetLog(
+                          currentExIndex,
+                          currentSetIndex,
+                          "weight",
+                          nextWeightKg
+                        )
+                    : undefined
+                }
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
 
         {restSheetOpen && currentExercise && (
-          <Suspense fallback={null}>
-            <ExerciseRestSheet
-              open
-              exerciseName={currentExercise.name}
-              defaultSeconds={restSecondsFor(currentExercise, {
-                fixedRest,
-                sessionMinutes,
-              })}
-              overrideSeconds={
-                restOverrides[currentExercise.exerciseId] ?? null
-              }
-              onSelect={(seconds) =>
-                updateExerciseRest(currentExercise.exerciseId, seconds)
-              }
-              onClose={() => setRestSheetOpen(false)}
-            />
-          </Suspense>
+          <RevealBoundary
+            onError={() => {
+              setRestSheetOpen(false);
+              toast.error("Needs a connection to load rest settings.");
+            }}
+          >
+            <Suspense fallback={null}>
+              <ExerciseRestSheet
+                open
+                exerciseName={currentExercise.name}
+                defaultSeconds={restSecondsFor(currentExercise, {
+                  fixedRest,
+                  sessionMinutes,
+                })}
+                overrideSeconds={
+                  restOverrides[currentExercise.exerciseId] ?? null
+                }
+                onSelect={(seconds) =>
+                  updateExerciseRest(currentExercise.exerciseId, seconds)
+                }
+                onClose={() => setRestSheetOpen(false)}
+              />
+            </Suspense>
+          </RevealBoundary>
         )}
 
         {currentExercise?.name && (

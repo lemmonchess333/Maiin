@@ -1,21 +1,32 @@
 import { EASE_OUT } from "@/lib/motion";
 import { useId, useState } from "react";
 import { m } from "framer-motion";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Minus } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Collapse } from "@/components/ui/Collapse";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { haptic } from "@/lib/haptic";
 import {
   DEFAULT_BAR_KG,
   LB_BAR,
   LIGHT_BAR_KG,
   LIGHT_BAR_LB,
+  addPlatePerSide,
+  barbellTotalFromPlates,
+  plateKitDenominations,
   platesInKit,
+  removePlatePerSide,
   type PlateBreakdown,
+  type PlateCount,
 } from "@/lib/plateMath";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import { formatLoad, liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import {
+  formatLoad,
+  liftUnitLabel,
+  loadToKg,
+  type LiftUnit,
+} from "@/lib/liftLoad";
 import { cn } from "@/lib/utils";
 
 interface PlateCalculatorSheetProps {
@@ -32,6 +43,8 @@ interface PlateCalculatorSheetProps {
    * screen. None for an exercise the session gives no warm-up.
    */
   warmups?: readonly { weight: number; reps: number }[];
+  /** Optional callback to apply a built or nearest-loadable weight (in kg) back to the active set. */
+  onApplyWeight?: (weightKg: number) => void;
 }
 
 /** Visual plate geometry (height, width, and opacity step in the lifting hue)
@@ -46,17 +59,17 @@ function plateStyle(plate: number, unit: LiftUnit) {
   return { h: 24, w: 7, opacity: 0.46 };
 }
 
-/** Lay out expanded per-side plates left-to-right from `startX`. */
+/** Lay out expanded per-side plates left-to-right from `startX`, with a stable
+ *  per-denomination occurrence key so adding one plate slides only the new
+ *  plate onto the sleeve. */
 function layoutPlates(
-  perSide: PlateBreakdown["perSide"],
+  perSide: readonly PlateCount[],
   unit: LiftUnit,
   startX: number,
   maxSleeveRight: number
 ) {
-  const expanded = perSide.flatMap(({ plate, count }) =>
-    Array.from({ length: count }, () => plate)
-  );
   const plates: Array<{
+    key: string;
     plate: number;
     idx: number;
     x: number;
@@ -65,11 +78,20 @@ function layoutPlates(
     opacity: number;
   }> = [];
   let cursor = startX;
-  for (let idx = 0; idx < expanded.length; idx++) {
-    const plate = expanded[idx];
+  let idx = 0;
+  for (const { plate, count } of perSide) {
     const geom = plateStyle(plate, unit);
-    plates.push({ plate, idx, x: cursor, ...geom });
-    cursor += geom.w + 3;
+    for (let occ = 0; occ < count; occ++) {
+      plates.push({
+        key: `${plate}-${occ}`,
+        plate,
+        idx,
+        x: cursor,
+        ...geom,
+      });
+      cursor += geom.w + 3;
+      idx += 1;
+    }
   }
   const scaleX =
     cursor > maxSleeveRight
@@ -83,11 +105,11 @@ function layoutPlates(
 function BarbellSleeveDiagram({
   perSide,
   unit,
-  diagramKey,
+  barKey,
 }: {
   perSide: PlateBreakdown["perSide"];
   unit: LiftUnit;
-  diagramKey: string;
+  barKey: string;
 }) {
   const reducedMotion = useReducedMotion();
   // Fit generously on the sleeve; cap visual width so extreme stacks never clip.
@@ -133,22 +155,26 @@ function BarbellSleeveDiagram({
         />
         {/* Plates sliding onto the sleeve from the right */}
         <g
-          key={diagramKey}
+          key={barKey}
           transform={
             scaleX < 1
               ? `translate(${startX}, 0) scale(${scaleX}, 1) translate(${-startX}, 0)`
               : undefined
           }
         >
-          {plates.map(({ plate, idx, x, h, w, opacity }) => (
+          {plates.map(({ key, idx, x, h, w, opacity }) => (
             <m.g
-              key={`${idx}-${plate}`}
+              key={key}
               initial={reducedMotion ? false : { x: 22, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               transition={
                 reducedMotion
                   ? { duration: 0 }
-                  : { duration: 0.22, delay: idx * 0.035, ease: EASE_OUT }
+                  : {
+                      duration: 0.2,
+                      delay: Math.min(idx * 0.025, 0.15),
+                      ease: EASE_OUT,
+                    }
               }
             >
               <rect
@@ -171,13 +197,14 @@ function BarbellSleeveDiagram({
 }
 
 /**
- * Plate calculator (#985 — the last in-session logging primitive vs
- * Hevy/Strong). Shows a proportional barbell-sleeve diagram plus the
- * per-side breakdown for the current set's weight on a standard
- * (20 kg / 45 lb) or lighter (15 kg / 35 lb) bar, honouring `smallPlates`
- * when enabled; when the weight isn't exactly loadable, says so and names
- * the nearest loadable weight instead of pretending. Below it, the
- * session's own warm-up sets for the exercise, each with its plates.
+ * Interactive plate calculator & reverse barbell builder (#985). Shows a
+ * proportional barbell-sleeve diagram plus the per-side breakdown for the
+ * current set's weight on a standard (20 kg / 45 lb) or lighter (15 kg /
+ * 35 lb) bar, honouring `smallPlates` when enabled. Lifters can tap plates in
+ * the rack to slide them onto the bar or tap loaded plate pills to pull them
+ * off, then apply the resulting weight (or the nearest loadable weight when
+ * off-kit) straight back into the active set. Below it, the session's own
+ * warm-up sets for the exercise, each with its plates.
  */
 export default function PlateCalculatorSheet({
   open,
@@ -185,6 +212,7 @@ export default function PlateCalculatorSheet({
   weightKg,
   smallPlates = false,
   warmups = [],
+  onApplyWeight,
 }: PlateCalculatorSheetProps) {
   const titleId = useId();
   const warmupListId = useId();
@@ -192,11 +220,77 @@ export default function PlateCalculatorSheet({
   const label = liftUnitLabel(unit);
   const [useLightBar, setUseLightBar] = useState(false);
   const [showWarmup, setShowWarmup] = useState(false);
+  const [draft, setDraft] = useState<{
+    seedWeightKg: number;
+    perSide: PlateCount[];
+  } | null>(null);
+
   const standardBar = unit === "lbs" ? LB_BAR : DEFAULT_BAR_KG;
   const lightBar = unit === "lbs" ? LIGHT_BAR_LB : LIGHT_BAR_KG;
   const bar = useLightBar ? lightBar : standardBar;
   const kitOptions = { smallPlates, barWeight: bar };
-  const breakdown = platesInKit(weightKg, unit, kitOptions);
+  const baseBreakdown = platesInKit(weightKg, unit, kitOptions);
+  const denominations = plateKitDenominations(unit, smallPlates);
+
+  const activeDraft =
+    draft && draft.seedWeightKg === weightKg ? draft.perSide : null;
+  const isCustom = activeDraft !== null;
+  const activePerSide: PlateCount[] | null = isCustom
+    ? activeDraft
+    : baseBreakdown
+      ? baseBreakdown.perSide
+      : null;
+
+  const builtTotalUnit = isCustom
+    ? barbellTotalFromPlates(bar, activeDraft)
+    : null;
+  const activeWeightKg =
+    builtTotalUnit !== null ? loadToKg(builtTotalUnit, unit) : weightKg;
+
+  const canApplyCustom =
+    Boolean(onApplyWeight) &&
+    isCustom &&
+    Math.abs(activeWeightKg - weightKg) > 0.01;
+  const canApplyNearest =
+    Boolean(onApplyWeight) &&
+    !isCustom &&
+    Boolean(baseBreakdown && baseBreakdown.remainder > 0);
+
+  const handleAddPlate = (plate: number) => {
+    haptic("light");
+    const seed = activePerSide ?? [];
+    setDraft({
+      seedWeightKg: weightKg,
+      perSide: addPlatePerSide(seed, plate),
+    });
+  };
+
+  const handleRemovePlate = (plate: number) => {
+    haptic("light");
+    const seed = activePerSide ?? [];
+    setDraft({
+      seedWeightKg: weightKg,
+      perSide: removePlatePerSide(seed, plate),
+    });
+  };
+
+  const handleClear = () => {
+    haptic("light");
+    setDraft({ seedWeightKg: weightKg, perSide: [] });
+  };
+
+  const handleReset = () => {
+    haptic("light");
+    setDraft(null);
+  };
+
+  const handleApply = (nextWeightKg: number) => {
+    if (!onApplyWeight) return;
+    haptic("medium");
+    onApplyWeight(nextWeightKg);
+    onClose();
+  };
+
   const warmupSteps = warmups.map((set) => ({
     ...set,
     breakdown: platesInKit(set.weight, unit, kitOptions),
@@ -205,16 +299,28 @@ export default function PlateCalculatorSheet({
   return (
     <Dialog open={open} onClose={onClose} labelledBy={titleId} size="sm">
       <div className="p-5 space-y-4">
-        <div>
-          <h3 id={titleId} className="text-base font-bold text-foreground">
-            Plate up{" "}
-            <span className="font-mono tabular-nums">
-              {formatLoad(weightKg, unit)}
-            </span>
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {bar} {label} bar · per side{smallPlates ? " · small plates" : ""}
-          </p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 id={titleId} className="text-base font-bold text-foreground">
+              Plate up{" "}
+              <span className="font-mono tabular-nums">
+                {formatLoad(activeWeightKg, unit)}
+              </span>
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {bar} {label} bar · per side{smallPlates ? " · small plates" : ""}
+            </p>
+          </div>
+          {isCustom && (
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={handleReset}
+              className="-mr-2 -mt-1 min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Reset
+            </Button>
+          )}
         </div>
 
         <div
@@ -227,78 +333,133 @@ export default function PlateCalculatorSheet({
             aria-pressed={!useLightBar}
             onClick={() => setUseLightBar(false)}
           >
-            <span className="font-mono tabular-nums">{standardBar}</span>{" "}
-            {label} bar
+            <span className="whitespace-nowrap">
+              <span className="font-mono tabular-nums">{standardBar}</span>{" "}
+              {label} bar
+            </span>
           </Button>
           <Button
             variant={useLightBar ? "lifting-tinted" : "secondary"}
             aria-pressed={useLightBar}
             onClick={() => setUseLightBar(true)}
           >
-            <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
-            bar
+            <span className="whitespace-nowrap">
+              <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
+              bar
+            </span>
           </Button>
         </div>
 
-        {breakdown && (
+        {activePerSide !== null && (
           <BarbellSleeveDiagram
-            perSide={breakdown.perSide}
+            perSide={activePerSide}
             unit={unit}
-            diagramKey={`${bar}-${weightKg}-${smallPlates}`}
+            barKey={`${bar}-${unit}-${smallPlates}`}
           />
         )}
 
-        {!breakdown && (
+        {activePerSide === null && (
           <p className="text-sm text-muted-foreground leading-relaxed">
-            That’s below the bar ({bar} {label}). Try dumbbells or a lighter
-            bar.
+            That’s below the bar ({bar} {label}). Try dumbbells, a lighter bar,
+            or tap plates below to build a load.
           </p>
         )}
 
-        {breakdown && breakdown.perSide.length === 0 && (
+        {activePerSide !== null && activePerSide.length === 0 && (
           <p className="text-sm text-muted-foreground leading-relaxed">
             Just the bar.
           </p>
         )}
 
-        {breakdown && breakdown.perSide.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {breakdown.perSide.map(({ plate, count }) => (
-              <span
+        {activePerSide !== null && activePerSide.length > 0 && (
+          <div
+            role="group"
+            aria-label="Loaded plates per side"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {activePerSide.map(({ plate, count }) => (
+              <Button
                 key={plate}
-                className="inline-block whitespace-nowrap rounded-xl bg-lifting/10 px-3 py-2 text-sm font-semibold text-lifting-strong"
+                variant="lifting-tinted"
+                size="md"
+                aria-label={`Remove one ${plate} ${label} plate per side`}
+                onClick={() => handleRemovePlate(plate)}
+                className="min-h-11 gap-1.5 whitespace-nowrap px-3 text-xs"
               >
                 {/* One run of text, so a space and not a flex gap sits
                     between the plate and its unit. */}
-                <span className="font-mono tabular-nums">
-                  {count} × {plate}
-                </span>{" "}
-                {label}
-              </span>
+                <span>
+                  <span className="font-mono tabular-nums">
+                    {count} × {plate}
+                  </span>{" "}
+                  {label}
+                </span>
+                <Minus
+                  className="size-3 shrink-0 opacity-65"
+                  aria-hidden="true"
+                />
+              </Button>
             ))}
           </div>
         )}
 
-        {breakdown && breakdown.remainder > 0 && (
+        {!isCustom && baseBreakdown && baseBreakdown.remainder > 0 && (
           <p className="text-xs text-muted-foreground leading-relaxed">
-            {breakdown.remainder} {label} can’t be loaded with{" "}
+            {baseBreakdown.remainder} {label} can’t be loaded with{" "}
             {smallPlates ? "this plate set" : "standard plates"}. Nearest:{" "}
             <span className="font-mono tabular-nums text-foreground">
-              {breakdown.loadable} {label}
+              {baseBreakdown.loadable} {label}
             </span>
             .
           </p>
         )}
 
+        {/* Interactive reverse plate rack: tap any plate to slide it onto each side. */}
+        <div className="space-y-2 border-t border-border/50 pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Add per side
+            </span>
+            {activePerSide !== null && activePerSide.length > 0 && (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={handleClear}
+                className="-mr-2 -my-2 min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                Clear bar
+              </Button>
+            )}
+          </div>
+          <div
+            role="group"
+            aria-label="Add plate per side"
+            className="grid grid-cols-4 gap-1.5"
+          >
+            {denominations.map((plate) => (
+              <Button
+                key={plate}
+                variant="secondary"
+                size="md"
+                aria-label={`Add ${plate} ${label} plate per side`}
+                onClick={() => handleAddPlate(plate)}
+                className="min-h-11 px-2 font-mono text-xs tabular-nums"
+              >
+                +{plate}
+              </Button>
+            ))}
+          </div>
+        </div>
+
         {warmupSteps.length > 0 && (
           <div className="border-t border-border/50 pt-3 space-y-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               fullWidth
               aria-expanded={showWarmup}
               aria-controls={warmupListId}
-              className="justify-between px-1 text-foreground"
+              className="min-h-11 justify-between px-1 text-foreground"
               onClick={() => setShowWarmup((openState) => !openState)}
             >
               <span>Warm-up ramp</span>
@@ -343,9 +504,47 @@ export default function PlateCalculatorSheet({
           </div>
         )}
 
-        <Button variant="outline" className="w-full" onClick={onClose}>
-          Done
-        </Button>
+        {canApplyCustom ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => handleApply(activeWeightKg)}
+            >
+              <span>
+                Use{" "}
+                <span className="font-mono tabular-nums">
+                  {formatLoad(activeWeightKg, unit)}
+                </span>
+              </span>
+            </Button>
+          </div>
+        ) : canApplyNearest && baseBreakdown ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Done
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() =>
+                handleApply(loadToKg(baseBreakdown.loadable, unit))
+              }
+            >
+              <span>
+                Use{" "}
+                <span className="font-mono tabular-nums">
+                  {baseBreakdown.loadable} {label}
+                </span>
+              </span>
+            </Button>
+          </div>
+        ) : (
+          <Button variant="outline" className="w-full" onClick={onClose}>
+            Done
+          </Button>
+        )}
       </div>
     </Dialog>
   );
