@@ -197,7 +197,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       platform,
     });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
     } else if (result.error) {

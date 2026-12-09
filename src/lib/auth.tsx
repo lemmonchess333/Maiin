@@ -1153,13 +1153,18 @@ async function clearOutgoingWatchAccount(
     const { syncWatchRunAccount } = await import("./watchRunBridge");
     await syncWatchRunAccount(uid);
     if (previousUid && previousUid !== uid) {
-      const [{ clearHeartRateSessionsForUser }, { clearWatchRunSyncStatus }] =
-        await Promise.all([
-          import("./heartRateSession"),
-          import("./watchRunSyncStatus"),
-        ]);
+      const [
+        { clearHeartRateSessionsForUser },
+        { clearWatchRunSyncStatus },
+        { clearHomeWidgets },
+      ] = await Promise.all([
+        import("./heartRateSession"),
+        import("./watchRunSyncStatus"),
+        import("./homeWidgets"),
+      ]);
       clearHeartRateSessionsForUser(previousUid);
       clearWatchRunSyncStatus(previousUid);
+      await clearHomeWidgets();
     }
   };
   if (!CONNECTED_TRAINING_RELEASED) {

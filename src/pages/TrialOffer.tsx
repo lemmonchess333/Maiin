@@ -143,7 +143,7 @@ export default function TrialOffer() {
   const restore = async () => {
     track("restore_purchases_clicked", { source: SOURCE, platform });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
       goHome();

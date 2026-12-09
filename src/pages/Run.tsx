@@ -2045,17 +2045,19 @@ export default function Run() {
       typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
         ?.name,
     });
+    const isPaused = phase === "paused" || autoPaused;
     const data = {
       distance: distanceLabel(gps.distance, unit),
       pace: paceS !== null ? paceLabel(paceS, unit) : "—",
       elapsed: timer.formatTime(clockSeconds()),
-      label: phase === "paused" ? "Paused" : name,
-      paused: phase === "paused",
+      label: isPaused ? "Paused" : name,
+      paused: isPaused,
     };
     void startRunActivity(data);
     void updateRunActivity(data);
   }, [
     phase,
+    autoPaused,
     timer,
     timer.elapsed,
     clockSeconds,
@@ -2268,7 +2270,7 @@ export default function Run() {
       sessionId,
       revision: watchRevisionRef.current,
       phase,
-      elapsedSeconds: timer.elapsed,
+      elapsedSeconds: clockSeconds(),
       distanceMeters: gps.distance,
       paceSecondsPerKm: currentRollingPaceSec,
       recordedAtMs: Date.now(),

@@ -69,11 +69,12 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         lock.lock()
         defer { lock.unlock() }
         let available = releaseEnabled && WCSession.isSupported()
+        let activated = available && WCSession.default.activationState == .activated
         var result: [String: Any] = [
             "available": available,
-            "paired": available && WCSession.default.isPaired,
-            "installed": available && WCSession.default.isWatchAppInstalled,
-            "reachable": available && WCSession.default.isReachable,
+            "paired": activated && WCSession.default.isPaired,
+            "installed": activated && WCSession.default.isWatchAppInstalled,
+            "reachable": activated && WCSession.default.isReachable,
             "enabled": enabled
         ]
         if let sessionId = snapshot?["sessionId"] as? String,
@@ -212,7 +213,7 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         }
         send(["kind": "snapshot", "snapshot": newSnapshot])
         lock.unlock()
-        emitStatus()
+        if durable { emitStatus() }
         return true
     }
 

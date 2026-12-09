@@ -211,7 +211,7 @@ export default function Upgrade() {
   const handleRestore = async () => {
     track("restore_purchases_clicked", { source, platform });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
     } else if (result.error) {
