@@ -63,7 +63,7 @@ function averagePace(points: GPSPoint[]): number {
   return (seconds / totalDistance(points)) * 1000;
 }
 
-const middle = THEME.warning;
+const middle = THEME.running;
 
 describe("routePaceRatios", () => {
   it("keeps a steady run one colour through ordinary GPS wobble", () => {
@@ -123,7 +123,7 @@ describe("routePaceRatios", () => {
       const i = points.findIndex((p) => (p.lon + 0.12) * M_LON >= metres);
       return routePaceColor(ratios[i] as number);
     };
-    expect(colourAt(1200)).toBe(THEME.pace.fast);
+    expect(colourAt(1200)).toBe(THEME.routePace.fast);
     expect(colourAt(300)).toBe(middle);
     expect(colourAt(2100)).toBe(middle);
   });
@@ -173,7 +173,7 @@ describe("routePaceRatios", () => {
     const ratios = routePaceRatios(points, 270);
     expect(ratios[first.length]).toBeNull();
     expect(routePaceColor(ratios[first.length + 1] as number)).toBe(
-      THEME.pace.fast
+      THEME.routePace.fast
     );
   });
 

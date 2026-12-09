@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { useTrainingFuelData } from "./useTrainingFuelData";
+import {
+  useTrainingFuelData,
+  useTrainingTimelineSessions,
+} from "./useTrainingFuelData";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { useAuth } from "@/lib/auth";
 import {
@@ -11,8 +14,12 @@ import {
   describeDayIntensity,
   type DayIntensity,
 } from "@/lib/dayIntensity";
-import { resolveTaper } from "@/lib/taperNutrition";
-import { applyEveFuelFloor, eveOfLongRun } from "@/lib/fueling";
+import { goalDeficitOffset, resolveTaper } from "@/lib/taperNutrition";
+import {
+  applyEveFuelFloor,
+  eveOfLongRun,
+  resolveLongRunCutRefuel,
+} from "@/lib/fueling";
 import { runTemplateName } from "@/lib/runLabels";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { trainingSignalsForNutrition } from "@/lib/trainingSignals";
@@ -141,6 +148,9 @@ export interface EffectiveTargets {
   taperActive: boolean;
   /** Exact training-aware shift versus a same-calorie REST split. */
   trainingFuel: TrainingFuelAdjustment;
+  /** Completed lifts and runs for this date (shared from useTrainingFuelData,
+   *  zero extra Firestore reads). Optional for test fixtures. */
+  daySessions?: readonly import("@/lib/foodTimelineSessions").TrainingTimelineSession[];
 }
 
 interface PlannedTargets {
@@ -190,7 +200,8 @@ function computePlannedTargets(
 
   const dayType = getDayTypeForDate(date, schedule);
   const isRunDay = dayType === "run" || dayType === "both";
-  const baseTarget = profile?.targetCalories || 2200;
+  const baseTarget =
+    profile?.customCalorieTarget || profile?.targetCalories || 2200;
 
   if (!profile) {
     return {
@@ -261,6 +272,12 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
 
   const { program, workouts, runs, workoutsLoaded, runsLoaded } =
     useTrainingFuelData(user?.uid ?? null, today);
+  const selectedDayKey = date ? localDateString(date) : today;
+  const daySessions = useTrainingTimelineSessions(
+    user?.uid ?? null,
+    today,
+    selectedDayKey
+  );
 
   // ── Derive effective targets ──────────────────────────────────────────
   return useMemo<EffectiveTargets>(() => {
@@ -336,7 +353,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     ) {
       finalTarget = adaptiveValue;
       const m = getAdjustedTargets(
-        { ...profile, targetCalories: adaptiveValue },
+        {
+          ...profile,
+          customCalorieTarget: undefined,
+          targetCalories: adaptiveValue,
+        },
         planned.dayType,
         programForNutrition,
         macroIntensity
@@ -375,10 +396,27 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // and macro MOVE is skipped, the eligible-but-not-applied shape free users
     // already get.
     const manualOverride = !!profile?.customCalorieTarget;
-    if (taper && profile && isPro && !manualOverride) {
-      finalTarget = taper.taperedCalories;
+    const cutRefuel =
+      !taper && profile
+        ? resolveLongRunCutRefuel(
+            localDateString(targetDate),
+            profile,
+            programForNutrition,
+            goalDeficitOffset(profile),
+            finalTarget
+          )
+        : null;
+    const hardCalorieOverride = taper
+      ? taper.taperedCalories
+      : (cutRefuel?.refuelCalories ?? null);
+    if (hardCalorieOverride !== null && profile && isPro && !manualOverride) {
+      finalTarget = hardCalorieOverride;
       const m = getAdjustedTargets(
-        { ...profile, targetCalories: finalTarget },
+        {
+          ...profile,
+          customCalorieTarget: undefined,
+          targetCalories: finalTarget,
+        },
         planned.dayType,
         programForNutrition,
         "HARD"
@@ -389,7 +427,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       aggressive = m.aggressive;
       infeasible = m.infeasible;
       minFeasibleKcal = m.minFeasibleKcal;
-      taperActive = true;
+      taperActive = taper !== null;
     }
 
     // Training-aware fuel DELTA — the exact carb↔fat move the final split
@@ -401,7 +439,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // also be eligible-but-not-applied (or fat→protein only).
     const restSplit = profile
       ? getAdjustedTargets(
-          { ...profile, targetCalories: finalTarget },
+          {
+            ...profile,
+            customCalorieTarget: undefined,
+            targetCalories: finalTarget,
+          },
           planned.dayType,
           programForNutrition,
           "REST"
@@ -412,41 +454,34 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     const proteinDeltaG = Math.max(0, protein - restSplit.protein);
     const trainingFuel: TrainingFuelAdjustment = {
       intensity,
-      eligible: intensity !== "REST" || taper !== null || eve !== null,
+      eligible:
+        intensity !== "REST" ||
+        taper !== null ||
+        eve !== null ||
+        cutRefuel !== null,
       applied: carbDeltaG > 0 || fatDeltaG > 0 || proteinDeltaG > 0,
       carbDeltaG,
       fatDeltaG,
       proteinDeltaG,
     };
 
-    // Descriptive day LABEL (the conversion hook) — derived from the REAL day
-    // for ALL users, never from the gated macro split. NEVER asserts a macro
-    // change. "" on a plain rest day so the Food hero suppresses it. Priority:
-    // race week → deload week → eve-of-long-run → training-intensity label.
-    // The eve label only claims the quiet days (REST/EASY) — a day with its
-    // own hard training keeps its own label.
     const signals = trainingSignalsForNutrition(programForNutrition);
-    // The long run in the reader's unit, as the plan names it.
+    const distanceUnit = resolveDistanceUnit(profile?.preferredDistanceUnit);
+    const cutLabel = cutRefuel
+      ? `${runTemplateName(cutRefuel.templateName, distanceUnit)} · long-run fuel`
+      : null;
     const eveLabel =
       eve && (intensity === "REST" || intensity === "EASY")
-        ? `${runTemplateName(
-            eve.templateName,
-            resolveDistanceUnit(profile?.preferredDistanceUnit)
-          )} tomorrow, fuel up today`
+        ? `${runTemplateName(eve.templateName, distanceUnit)} tomorrow, fuel up today`
         : null;
-    const annotation = taper
-      ? taper.annotation
-      : signals.isDeload
+    const fuelLabel = taper?.annotation ?? cutLabel ?? eveLabel;
+    const annotation =
+      taper?.annotation ??
+      cutLabel ??
+      (signals.isDeload
         ? "Lighter week"
-        : eveLabel
-          ? eveLabel
-          : intensity === "REST"
-            ? ""
-            : describeDayIntensity(intensity);
-    // The fuel label is the annotation's fuelling part. A lighter week
-    // does not hide the eve of a long run here: the eve's fuel floor
-    // applies in one too.
-    const fuelLabel = taper ? taper.annotation : eveLabel;
+        : (eveLabel ??
+          (intensity === "REST" ? "" : describeDayIntensity(intensity))));
 
     return {
       baseTarget: planned.baseTarget,
@@ -474,6 +509,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       minFeasibleKcal,
       taperActive,
       trainingFuel,
+      daySessions,
     };
   }, [
     profile,
@@ -481,6 +517,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     runsLoaded,
     workouts,
     runs,
+    daySessions,
     date,
     today,
     adaptiveSource,

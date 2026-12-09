@@ -21,7 +21,6 @@ const SPORTS = [
     to: "/lifting",
     kicker: "Lifting",
     kickerClass: "text-lifting-strong",
-    light: "lifting",
     art: ["/form-art/overhead-press.webp"],
     line: "2 to 6 sessions a week. Each one starts from what you lifted last time.",
     link: "See lifting",
@@ -30,7 +29,6 @@ const SPORTS = [
     to: "/running",
     kicker: "Running",
     kickerClass: "text-running-strong",
-    light: "running",
     art: ["/form-art/run-fast.webp"],
     line: "GPS runs, and race plans from 5K to marathon around your lifting.",
     link: "See running",
@@ -39,7 +37,6 @@ const SPORTS = [
     to: "/food",
     kicker: "Food",
     kickerClass: "text-nutrition-strong",
-    light: "nutrition",
     art: ["/food-art/eggs.webp", "/food-art/bowl.webp", "/food-art/salad.webp"],
     line: "A daily calorie target from your numbers. Log by typing or barcode.",
     link: "See food",
@@ -124,26 +121,27 @@ export default function Home() {
 
       <section className="site-section" aria-labelledby="sports-title">
         <div className="site-container">
-          <h2 id="sports-title" className="site-h2 max-w-[40rem]">
-            Lifting, running and food in one plan
-          </h2>
-          <p className="site-lede mt-4 text-muted-foreground max-w-[40rem]">
-            One setup covers the three: the days you lift, the runs around them
-            and a calorie target for your goal. Use one, two or all three.
-          </p>
-          <ul className="mt-10 grid gap-4 md:grid-cols-3">
+          <div className="max-w-[40rem]">
+            <h2 id="sports-title" className="site-h2">
+              Lifting, running and food in one plan
+            </h2>
+            <p className="site-lede mt-4 text-muted-foreground">
+              One setup covers the three: the days you lift, the runs around
+              them and a calorie target for your goal. Use one, two or all
+              three.
+            </p>
+          </div>
+          <ul className="mt-10 border-t border-border/60 divide-y divide-border/60">
             {SPORTS.map((sport) => (
               <li key={sport.to}>
                 <Link
                   to={sport.to}
-                  className="group flex h-full flex-col rounded-[24px] bg-card card-shadow p-5 transition-transform active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="group flex flex-col gap-5 py-7 transition-colors sm:flex-row sm:items-center sm:gap-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 >
-                  <div className="sport-card-art" data-light={sport.light}>
+                  <div className="sport-row-art">
                     <div
                       className={
-                        sport.art.length > 1
-                          ? "sport-card-art-trio"
-                          : "contents"
+                        sport.art.length > 1 ? "sport-row-art-trio" : "contents"
                       }
                     >
                       {sport.art.map((src) => (
@@ -157,14 +155,18 @@ export default function Home() {
                       ))}
                     </div>
                   </div>
-                  <p className={`site-kicker mt-4 ${sport.kickerClass}`}>
-                    {sport.kicker}
-                  </p>
-                  <p className="mt-1 text-base">{sport.line}</p>
-                  <p className="mt-auto pt-4 inline-flex items-center gap-1.5 text-sm font-semibold">
+                  <div className="min-w-0 flex-1">
+                    <p className={`site-kicker ${sport.kickerClass}`}>
+                      {sport.kicker}
+                    </p>
+                    <p className="mt-1.5 text-lg text-foreground/90 max-w-[34rem]">
+                      {sport.line}
+                    </p>
+                  </div>
+                  <p className="inline-flex items-center gap-1.5 min-h-[44px] shrink-0 text-sm font-semibold text-foreground">
                     {sport.link}
                     <ArrowRight
-                      className="size-4 transition-transform group-hover:translate-x-0.5"
+                      className="size-4 transition-transform group-hover:translate-x-1"
                       aria-hidden="true"
                     />
                   </p>
@@ -205,7 +207,7 @@ export default function Home() {
       </Feature>
 
       <section className="site-section" aria-labelledby="pro-title">
-        <div className="site-container grid gap-8 md:grid-cols-2 md:items-center">
+        <div className="site-container grid gap-10 md:grid-cols-[1fr_1.15fr] md:items-start">
           <div>
             <p className="site-kicker text-lifting-strong">Tropos Pro</p>
             <h2 id="pro-title" className="site-h2 mt-2">
@@ -219,13 +221,13 @@ export default function Home() {
               to="/pro"
               className="mt-6 inline-flex items-center gap-1.5 min-h-[44px] text-base font-semibold"
             >
-              What Pro adds
+              See everything in Pro
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
-          <ul className="rounded-[24px] bg-card card-shadow p-6 space-y-3">
+          <ul className="border-t border-border/60 divide-y divide-border/60">
             {PRO_INCLUDES.slice(0, 4).map((line) => (
-              <li key={line} className="flex gap-3 text-base">
+              <li key={line} className="flex gap-3 py-4 text-base">
                 <CircleCheck
                   className="size-5 shrink-0 mt-0.5 text-lifting-strong"
                   aria-hidden="true"

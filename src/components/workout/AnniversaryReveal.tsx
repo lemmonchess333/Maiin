@@ -1,3 +1,5 @@
+import "@fontsource-variable/archivo/wdth-italic.css";
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Share2 } from "lucide-react";
@@ -109,7 +111,7 @@ export default function AnniversaryReveal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground"
       data-testid="anniversary-reveal"
       data-kind={anniversary.kind}
@@ -159,13 +161,14 @@ export default function AnniversaryReveal({
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
           transition={
             reduce
-              ? { duration: 0.3 }
-              : { type: "spring", stiffness: 260, damping: 14, delay: 0.1 }
+              ? { duration: 0.3, ease: EASE_OUT }
+              : { ...SPRING_POP, delay: 0.1 }
           }
         >
           <span
             className="font-figure font-black italic tabular-nums leading-none"
             style={{
+              fontFamily: "var(--font-arena)",
               color: colour,
               fontSize: words.figure.length > 3 ? 52 : 72,
               fontStretch: "125%",
@@ -182,7 +185,11 @@ export default function AnniversaryReveal({
           className="w-full min-w-0 space-y-1"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: reduce ? 0 : 0.35, duration: 0.3 }}
+          transition={{
+            delay: reduce ? 0 : 0.35,
+            duration: 0.3,
+            ease: EASE_OUT,
+          }}
         >
           {/* Focused as the reveal opens, so a screen reader starts on
               it. Not a control, so no ring (LeagueResultReveal says why

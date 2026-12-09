@@ -34,6 +34,19 @@ describe("OutgrownDayNotice", () => {
     ).toBeInTheDocument();
   });
 
+  it("says a plan with no length has none, and names the hour it is judged against", () => {
+    renderNotice({ minutes: 152, length: 60, lengthChosen: false });
+    expect(screen.getByText("Pull A takes about 152 min")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Your plan has no session length. Rebuild it for 60 min, or keep this day as it is."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Rebuild for 60 min" })
+    ).toBeInTheDocument();
+  });
+
   it("asks before it rebuilds, and rebuilds on Rebuild", () => {
     const { onRebuild } = renderNotice();
     fireEvent.click(screen.getByRole("button", { name: "Rebuild for 45 min" }));

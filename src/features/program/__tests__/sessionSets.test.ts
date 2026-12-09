@@ -4,12 +4,15 @@ import {
   hardestEffort,
   readSessionSets,
   recordedReps,
+  sameWeight,
   sessionOutcome,
   type SessionRead,
 } from "../sessionSets";
 import { applySessionSets } from "../programEngine";
 import { effortCueFor } from "../effortCue";
 import { loadGridFor } from "../loadSteps";
+import { loadIn } from "@/lib/liftLoad";
+import { lbToKg } from "@/lib/weightUnits";
 import type { ProgramExercise } from "../programTypes";
 
 const done = (
@@ -484,8 +487,10 @@ describe("how far a lift comes down: 10% on its step grid, at least a step", () 
     );
     return out.weight;
   };
+  // A cable stack, which steps 2.5 kg all the way down: a barbell lift
+  // stops at the bar (liftWeightFloors.test.ts).
   const curl = {
-    exerciseId: "barbell-curl",
+    exerciseId: "cable-curl",
     movementCategory: "arms_biceps" as const,
   };
 
@@ -700,5 +705,34 @@ describe("RPE autoregulation — final push-set exemption and re-climb gate", ()
       false
     );
     expect(clean.weight).toBe(92.5);
+  });
+});
+
+/* Engine audit, 30 November 2026, S10: an lb lifter sees a kg plan weight
+   to a tenth of a lb, and a weight typed back as shown lands up to
+   0.0227 kg from the plan's. It is the plan's weight. */
+describe("an lb weight typed back as shown", () => {
+  it("is the weight the plan asked for", () => {
+    const plan = 21.25;
+    const typed = lbToKg(loadIn(plan, "lbs"));
+    expect(Math.abs(typed - plan)).toBeGreaterThan(0.01);
+    expect(sameWeight(typed, plan)).toBe(true);
+    const read = readSessionSets(
+      [4, 4, 4].map((reps) => ({ completed: true, weight: typed, reps })),
+      3
+    )!;
+    expect(sessionOutcome(read, { weight: plan, reps: 5, sets: 3 })).toBe(
+      "miss"
+    );
+  });
+
+  it("holds for every kg-grid weight shown in lb", () => {
+    for (let kg = 20; kg <= 200; kg += 1.25)
+      expect(sameWeight(lbToKg(loadIn(kg, "lbs")), kg), `${kg}`).toBe(true);
+  });
+
+  it("keeps the smallest real step apart", () => {
+    expect(sameWeight(20, 20 + lbToKg(0.5))).toBe(false);
+    expect(sameWeight(20, 20.25)).toBe(false);
   });
 });

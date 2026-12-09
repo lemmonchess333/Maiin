@@ -89,13 +89,20 @@ vi.mock("@/features/spaces/SpacePostComposer", () => ({
 import Space from "../Space";
 import { Timestamp } from "firebase/firestore";
 import {
+  deferReads,
   failNextFirestore,
+  flushSnapshots,
+  pendingReads,
   readDoc,
+  rejectRead,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   setSnapshotMetadata,
   unfiredFailures,
 } from "@/test/firestoreHarness";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import { toast } from "@/lib/toast";
 import { localWeekKey } from "@/lib/dateHelpers";
 
@@ -147,6 +154,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   resetFirestore();
+  // The hero remembers its height by Space; each test starts with none.
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
   h.sessions = [];
   h.raceGoal = null;
 });
@@ -297,6 +307,9 @@ describe("Space page", () => {
 
     await screen.findByText("No posts from members yet");
     expect(screen.getByText("Join to post here.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Join space" })
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Share your last session" })
     ).toBeNull();
@@ -700,5 +713,193 @@ describe("Run27 call 11: sharing, the week and the members' sessions", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Posts" }));
     expect(await screen.findByTestId("space-post")).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent("");
+  });
+});
+
+/* The Tropos Team's pinned notes come in the posts read and stand above
+   "From members". With the heading drawn before that read, a note lands
+   over it and pushes it and everything under it down the page. */
+describe("while the posts are being read", () => {
+  afterEach(async () => {
+    cleanup();
+    resumeReads();
+    releaseAllReads();
+    await flushSnapshots();
+  });
+  const placeholder = () => screen.queryByTestId("space-members-loading");
+  const membersHeading = () =>
+    screen.queryByRole("heading", { name: "From members" });
+
+  it("holds the members' half as a placeholder, then draws the note and the half together", async () => {
+    seedFirestore({
+      [MEMBER_DOC]: { uid: "viewer", joinedAt: at(new Date(2026, 8, 1)) },
+      [`${SPACE}/posts/team-intro`]: TEAM_NOTE,
+      [`${SPACE}/posts/p1`]: PRIYA,
+    });
+    deferReads();
+    renderSpace();
+    // The hero is drawn at once: it needs nothing read.
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Women's Running" })
+    ).toBeInTheDocument();
+    expect(placeholder()).toHaveAttribute("aria-label", "Loading posts");
+    expect(membersHeading()).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByTestId("space-post")).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    const heading = await screen.findByRole("heading", {
+      name: "From members",
+    });
+    expect(placeholder()).toBeNull();
+    const posts = screen.getAllByTestId("space-post");
+    expect(posts.map((p) => p.textContent)).toEqual([
+      `Tropos Team: ${TEAM_NOTE.body}`,
+      `Priya S.: ${PRIYA.body}`,
+    ]);
+    expect(
+      heading.compareDocumentPosition(posts[0]) &
+        Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy();
+  });
+
+  it("holds it on the Sessions view too", async () => {
+    deferReads();
+    render(
+      <MemoryRouter initialEntries={["/space/womens-running?view=sessions"]}>
+        <Routes>
+          <Route path="/space/:spaceId" element={<Space />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await screen.findByRole("heading", { level: 1, name: "Women's Running" });
+    expect(placeholder()).toBeInTheDocument();
+    expect(membersHeading()).toBeNull();
+  });
+
+  it("a read that fails ends the wait: the half is drawn, saying so", async () => {
+    seedFirestore({ [`${SPACE}/posts/team-intro`]: TEAM_NOTE });
+    deferReads();
+    renderSpace();
+    await screen.findByRole("heading", { level: 1, name: "Women's Running" });
+    expect(placeholder()).toBeInTheDocument();
+
+    expect(rejectRead(pendingReads().indexOf(`${SPACE}/posts`))).toBe(true);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t load posts"
+    );
+    expect(placeholder()).toBeNull();
+    expect(membersHeading()).toBeInTheDocument();
+  });
+});
+
+/* The hero's week line and plan-group line are read after the name is
+   drawn, and each adds a line under it. The words sit at the hero's foot,
+   so a line landing lifts the name. jsdom lays nothing out: a remembered
+   height is put where the phone keeps it, and a drawn hero is given its
+   height by hand. */
+describe("the hero while its lines are being read", () => {
+  const KEPT = "tropos.height.space-hero:womens-running:viewer";
+  const rememberWordsAt = (height: number) =>
+    localStorage.setItem(
+      KEPT,
+      JSON.stringify({ height, width: window.innerWidth, text: 16 })
+    );
+  const keptHeight = () => {
+    const kept = localStorage.getItem(KEPT);
+    return kept === null
+      ? null
+      : (JSON.parse(kept) as { height: number }).height;
+  };
+  const realOffsetHeight = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "offsetHeight"
+  );
+  const layOutAt = (height: number) =>
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get: () => height,
+    });
+  const WEEK = {
+    [`${SPACE}/weeks/${localWeekKey(NOW)}`]: {
+      weekKey: localWeekKey(NOW),
+      members: 38,
+      sessions: 127,
+      meters: 412_300,
+      updatedAt: at(NOW),
+    },
+  };
+  /** The hero's words, and the row they share with Join. */
+  const hero = async () => {
+    const words = (
+      await screen.findByRole("heading", { level: 1, name: "Women's Running" })
+    ).parentElement as HTMLElement;
+    return { words, row: words.parentElement as HTMLElement };
+  };
+
+  afterEach(async () => {
+    cleanup();
+    resumeReads();
+    releaseAllReads();
+    await flushSnapshots();
+    if (realOffsetHeight)
+      Object.defineProperty(
+        HTMLElement.prototype,
+        "offsetHeight",
+        realOffsetHeight
+      );
+  });
+
+  it("keeps the words at the height they last had in this Space, with the name at the top", async () => {
+    rememberWordsAt(148);
+    seedFirestore(WEEK);
+    deferReads();
+    renderSpace();
+    const { words, row } = await hero();
+    expect(screen.queryByTestId("space-week")).toBeNull();
+    expect(row.style.minHeight).toBe("148px");
+    expect(words).toHaveClass("self-start");
+
+    resumeReads();
+    releaseAllReads();
+    expect(await screen.findByTestId("space-week")).toBeInTheDocument();
+    // Read: the words are their own height, at the hero's foot again.
+    expect(row.style.minHeight).toBe("");
+    expect(words).not.toHaveClass("self-start");
+  });
+
+  it("holds nothing the first time in a Space", async () => {
+    seedFirestore(WEEK);
+    deferReads();
+    renderSpace();
+    const { words, row } = await hero();
+    expect(row.style.minHeight).toBe("");
+    expect(words).not.toHaveClass("self-start");
+  });
+
+  it("remembers the words once their lines are read, and not before", async () => {
+    seedFirestore(WEEK);
+    layOutAt(148);
+    deferReads();
+    renderSpace();
+    await hero();
+    expect(keptHeight()).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    await screen.findByTestId("space-week");
+    await waitFor(() => expect(keptHeight()).toBe(148));
+  });
+
+  it("keeps one Space's height from another's", async () => {
+    localStorage.setItem(
+      "tropos.height.space-hero:london-marathon:viewer",
+      JSON.stringify({ height: 148, width: window.innerWidth, text: 16 })
+    );
+    deferReads();
+    renderSpace();
+    const { row } = await hero();
+    expect(row.style.minHeight).toBe("");
   });
 });

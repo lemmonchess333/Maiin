@@ -84,7 +84,7 @@ export default function Pro() {
           <div className="mt-5">
             <AppStoreBadge />
           </div>
-          <div className="mt-2 rounded-[24px] bg-card card-shadow p-6">
+          <div className="mt-6 border-t border-border/60 pt-5 max-w-[34rem]">
             <p className="text-lg font-bold">
               {getBilledPriceLine(YEARLY, true)}
             </p>
@@ -97,9 +97,9 @@ export default function Pro() {
             </p>
           </div>
         </div>
-        <ul className="rounded-[28px] bg-card card-shadow p-6 md:p-8 space-y-4">
+        <ul className="border-t border-border/60 divide-y divide-border/60">
           {PRO_INCLUDES.map((line) => (
-            <li key={line} className="flex gap-3 text-base">
+            <li key={line} className="flex gap-3 py-4 text-base">
               <CircleCheck
                 className="size-5 shrink-0 mt-0.5 text-lifting-strong"
                 aria-hidden="true"

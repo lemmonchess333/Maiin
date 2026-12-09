@@ -1,3 +1,4 @@
+import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   animate,
@@ -7,10 +8,11 @@ import {
   type PanInfo,
 } from "framer-motion";
 import MotionMaxRoot from "@/components/MotionMaxRoot";
-import { Pencil, Trash2 } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { haptic } from "@/lib/haptic";
-import { swipeSettlesOpen } from "@/lib/foodRowSwipe";
+import { swipeCommitsRepeat, swipeSettlesOpen } from "@/lib/foodRowSwipe";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { formatCalories } from "@/utils/formatNutrition";
@@ -47,6 +49,12 @@ interface FoodRowProps {
    */
   onEdit?: () => void;
   /**
+   * Log another serving of this row (+1) via a rightward swipe (or an
+   * inline action button under Reduce Motion). Asymmetric to swipe-left
+   * Delete: right = positive repeat, left = destructive delete.
+   */
+  onRepeat?: () => void;
+  /**
    * Optional metadata caption under the food name (the timeline uses
    * it for "Breakfast · 08:12"). Pure presentation — the swipe/tap
    * machinery is untouched, the row just grows a second line.
@@ -64,12 +72,9 @@ interface FoodRowProps {
   photoSrc?: string;
 }
 
-// Single destructive swipe action (Delete only). Editing is reached by
-// TAPPING the row — it opens the edit sheet, which is the discoverable,
-// full-form surface for changes. This mirrors the dominant calorie-app
-// convention (MyFitnessPal / Lose It! / MacroFactor / Cronometer all
-// tap-to-edit, swipe-to-delete) and Apple's native Mail/Reminders swipe
-// (single trailing destructive action with full-swipe-to-commit).
+// Asymmetric swipe actions: left = destructive Delete (trailing panel + full
+// swipe), right = positive "+1" repeat serving (spring-back commit). Editing
+// stays on TAP — opening the edit sheet for full portion/macro changes.
 //
 // `OPEN_OFFSET` is the resting open position that reveals the Delete
 // panel. `FULL_SWIPE_THRESHOLD` is the iOS "swipe all the way to delete"
@@ -80,8 +85,10 @@ interface FoodRowProps {
 const OPEN_OFFSET = -96;
 const OPEN_THRESHOLD = -52;
 const FULL_SWIPE_THRESHOLD = -200;
+const REPEAT_COMMIT_THRESHOLD = 72;
+const REPEAT_MAX_DRAG = 96;
 /** How the row settles, open or closed. */
-const SETTLE = { type: "spring", stiffness: 400, damping: 35 } as const;
+const SETTLE = SPRING_SNAP;
 
 /**
  * Quantity label formatter (change #5).
@@ -123,6 +130,7 @@ export default function FoodRow({
   onOpenChange,
   onDelete,
   onEdit,
+  onRepeat,
   subLabel,
   accessibleFoodName,
   photoSrc,
@@ -130,17 +138,19 @@ export default function FoodRow({
   const reduce = useReducedMotion() === true;
   const hasFiredHapticRef = useRef(false);
   const hasFiredCommitRef = useRef(false);
+  const hasFiredRepeatRef = useRef(false);
+  const wasOpenAtDragStartRef = useRef(false);
 
   // Close the row externally (when another row opens) by resetting drag via key.
   // We use Framer Motion's animate prop to drive the x value directly.
   const targetX = isOpen ? OPEN_OFFSET : 0;
   /* The row's offset, shared by the drag, the open/close animation and
-     the Delete panel under it. The panel shows only while the row is off
-     zero. At rest the row covers it exactly, but the card's rounded
-     corner clips both layers with the same soft edge, and the red shows
-     through that edge as a hairline along the last row's corners. */
+     both underlying panels. Each panel shows only while the row moves
+     toward its side. At rest the row covers both exactly, avoiding any
+     corner hairline bleed along the card's rounded edge. */
   const x = useMotionValue(0);
   const deletePanelOpacity = useTransform(x, (v) => (v < -0.5 ? 1 : 0));
+  const repeatPanelOpacity = useTransform(x, (v) => (v > 0.5 ? 1 : 0));
 
   // Reset the "fired haptic" flags whenever the row closes so the next drag
   // can fire again.
@@ -148,10 +158,25 @@ export default function FoodRow({
     if (!isOpen) {
       hasFiredHapticRef.current = false;
       hasFiredCommitRef.current = false;
+      hasFiredRepeatRef.current = false;
     }
   }, [isOpen]);
 
+  const handleDragStart = () => {
+    wasOpenAtDragStartRef.current = isOpen;
+    hasFiredRepeatRef.current = false;
+  };
+
   const handleDrag = (_e: unknown, info: PanInfo) => {
+    if (onRepeat && !wasOpenAtDragStartRef.current) {
+      const pos = x.get();
+      if (pos >= REPEAT_COMMIT_THRESHOLD && !hasFiredRepeatRef.current) {
+        haptic("light");
+        hasFiredRepeatRef.current = true;
+      } else if (pos < REPEAT_COMMIT_THRESHOLD) {
+        hasFiredRepeatRef.current = false;
+      }
+    }
     // Peek haptic when the Delete panel first crosses into "will open".
     if (info.offset.x < OPEN_THRESHOLD && !hasFiredHapticRef.current) {
       haptic("light");
@@ -168,13 +193,24 @@ export default function FoodRow({
   };
 
   const handleDragEnd = (_e: unknown, info: PanInfo) => {
-    // Full swipe → delete immediately (undo toast is the safety net).
+    const velocity = info.velocity.x;
+    // Swipe right on a closed row → log +1 serving and spring cleanly back.
+    if (
+      onRepeat &&
+      !wasOpenAtDragStartRef.current &&
+      swipeCommitsRepeat(x.get(), velocity, REPEAT_COMMIT_THRESHOLD)
+    ) {
+      haptic("medium");
+      animate(x, 0, { ...SETTLE, velocity });
+      onRepeat();
+      return;
+    }
+    // Full swipe left → delete immediately (undo toast is the safety net).
     if (info.offset.x < FULL_SWIPE_THRESHOLD) {
       haptic("medium");
       onDelete();
       return;
     }
-    const velocity = info.velocity.x;
     const open = swipeSettlesOpen(x.get(), velocity, OPEN_THRESHOLD);
     // The `animate` prop only moves the row when `isOpen` changes, so a
     // drag that ends in the state it began in settles here, carrying the
@@ -257,6 +293,11 @@ export default function FoodRow({
              at large text sizes cut the time ("Dinner · 8:15 …"). */
           <p className="text-micro text-muted-foreground break-words mt-0.5">
             {subLabel}
+          </p>
+        )}
+        {(group.totalPro > 0 || group.totalCarb > 0 || group.totalFat > 0) && (
+          <p className="text-caption font-mono tabular-nums text-muted-foreground mt-0.5">
+            {`${Math.round(group.totalPro)}g P · ${Math.round(group.totalCarb)}g C · ${Math.round(group.totalFat)}g F`}
           </p>
         )}
       </div>
@@ -352,19 +393,30 @@ export default function FoodRow({
             {rowInner}
           </div>
         )}
-        <button
-          type="button"
+        {/* The two buttons are sized in px, as controls are, at the 44 px
+            floor: in rem they grew with the text, and at double text on a
+            320 px phone they took 170 px of the row and left the name 72 px. */}
+        {onRepeat && (
+          <IconButton
+            variant="ghost"
+            onClick={onRepeat}
+            aria-label={`Log another ${actionName}`}
+            icon={<Plus className="size-4" />}
+            className="size-[44px] text-nutrition-strong"
+          />
+        )}
+        <IconButton
+          variant="ghost"
           onClick={onDelete}
           aria-label={`Delete ${actionName}`}
-          className="p-2.5 mr-1 rounded-lg text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 transition active:scale-90"
-        >
-          <Trash2 aria-hidden="true" className="size-4" />
-        </button>
+          icon={<Trash2 className="size-4" />}
+          className="size-[44px] text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
+        />
       </div>
     );
   }
 
-  // ── Standard swipe row: tap to edit, swipe to delete ────────────────────
+  // ── Standard swipe row: tap to edit, swipe right for +1, swipe left to delete ──
   /* The exit folds the row away when its meal is deleted. It plays
      because FoodTimeline's list holds the AnimatePresence: a presence of
      the row's own would unmount with the row, which would vanish in one
@@ -373,23 +425,48 @@ export default function FoodRow({
     <m.div
       className="relative overflow-hidden"
       data-food-row
-      /* Swipe-to-delete owns the horizontal gesture here. Marking the
+      /* Swipe actions own the horizontal gesture here. Marking the
            row `data-swipe-card` makes useSwipeNavigation (the page-level
            swipe-between-tabs handler in Layout) hard-block when a swipe
            starts inside this row — without it, swiping to delete also
            navigated to the adjacent tab ("it just switches pages"). */
       data-swipe-card
       exit={{ height: 0, opacity: 0 }}
-      transition={{ height: { duration: 0.25 }, opacity: { duration: 0.2 } }}
+      transition={{
+        height: { duration: 0.25, ease: EASE_OUT },
+        opacity: { duration: 0.2, ease: EASE_OUT },
+      }}
     >
       {/*
-          Single Delete panel revealed from the right. The button spans
-          the full width (so a full swipe floods red behind the row — the
-          iOS Mail look) while its icon+label sit in a fixed slot at the
-          right edge so they stay put as the row slides past OPEN_OFFSET.
-          Tapping the exposed strip deletes.
+          Asymmetric panels under the row:
+          - Leading (left): "+1" nutrition-orange panel revealed only while
+            swiping right (x > 0.5), committing on release and springing back.
+          - Trailing (right): Delete panel revealed only while swiping left
+            (x < -0.5), settling open or deleting immediately on full swipe.
         */}
       <MotionMaxRoot>
+        {onRepeat && (
+          <m.div
+            data-motion-driven
+            data-repeat-panel
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-start bg-nutrition-fill text-white"
+            style={{ opacity: repeatPanelOpacity }}
+          >
+            <span
+              className="flex flex-col items-center justify-center gap-1 text-micro font-medium"
+              style={{ width: REPEAT_MAX_DRAG }}
+            >
+              <Plus
+                className="size-[18px]"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span className="font-mono tabular-nums">+1</span>
+            </span>
+          </m.div>
+        )}
+
         <m.button
           data-motion-driven
           type="button"
@@ -417,8 +494,15 @@ export default function FoodRow({
           data-motion-driven
           drag="x"
           dragDirectionLock
-          dragConstraints={{ left: OPEN_OFFSET, right: 0 }}
-          dragElastic={{ left: 0.7, right: 0 }}
+          dragConstraints={{
+            left: OPEN_OFFSET,
+            right: onRepeat && !isOpen ? REPEAT_MAX_DRAG : 0,
+          }}
+          dragElastic={{
+            left: 0.7,
+            right: onRepeat && !isOpen ? 0.35 : 0,
+          }}
+          onDragStart={handleDragStart}
           onDrag={handleDrag}
           onDragEnd={handleDragEnd}
           onTap={handleTap}

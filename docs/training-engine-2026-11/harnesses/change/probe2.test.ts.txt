@@ -1,0 +1,26 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { liftPlanInput, savedLiftPlan } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { TRAIL_50K, HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { rebuild } from "./lib";
+import { capture, personFrom } from "./snapshots";
+const out: string[] = [];
+const show = (st: { workouts: { dayName: string; completed?: boolean; exercises: { exerciseId: string; sets: number; reps: number; weight: number; baseSets?: number; preDeloadWeight?: number }[] }[] }) => st.workouts.map((d) => `  ${d.completed ? "[done] " : ""}${d.dayName}: ${d.exercises.map((e) => `${e.exerciseId} ${e.sets}(${e.baseSets ?? "-"})x${e.reps}@${e.weight}${e.preDeloadWeight !== undefined ? `(pre ${e.preDeloadWeight})` : ""}`).join(", ")}`).join("\n");
+it("probe", () => {
+  const snaps = capture(TRAIL_50K, 24, "2026-03-09");
+  const race = snaps[0].profile.raceGoal!.targetDate;
+  out.push(`race ${race}`);
+  for (const s of snaps) {
+    if (!["2026-07-10", "2026-07-17", "2026-07-19", "2026-07-22", "2026-07-24", "2026-07-26", "2026-08-02", "2026-04-15"].includes(s.date)) continue;
+    out.push(`\n=== ${s.date} wk=${s.state.weekNumber} phase=${s.state.currentPhase} raceWeek=${s.state.raceWeek} easing=${JSON.stringify(s.state.easingBack)}\n${show(s.state)}`);
+    const ls = lastSetsByExercise(s.workouts as never);
+    out.push(` lastSets squat=${JSON.stringify(ls.get("squat"))} deadlift=${JSON.stringify(ls.get("deadlift"))} rdl=${JSON.stringify(ls.get("romanian-deadlift"))}`);
+    for (const [n, last] of [[3, false], [4, false], [4, true]] as const) {
+      const p = personFrom(s, `days->${n}${last ? "+last" : ""}`); const saved = savedLiftPlan(p.profile);
+      rebuild(p, liftPlanInput({ profile: p.profile, programState: p.state, saved, draft: { ...saved, liftDays: n }, recentLayoff: "none", recentRuns: null, ...(last ? { lastSets: ls } : {}) }), "x");
+      out.push(` -> ${n} days${last ? " +last" : ""}: phase=${p.state.currentPhase} raceWeek=${p.state.raceWeek}\n${show(p.state)}`);
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/probe2.out", out.join("\n"));
+}, 300000);

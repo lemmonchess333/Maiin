@@ -93,6 +93,7 @@ function ScoreCard({
           color={hue}
           cut
           scaleWithText
+          drawIn={false}
         >
           <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
             <span className="sr-only">Your score </span>
@@ -200,7 +201,7 @@ function ScoreBar({
       </div>
       <div className="h-1.5 rounded-full overflow-hidden track-cut">
         <div
-          className="h-full rounded-full transition-all duration-700"
+          className="h-full rounded-full transition-[width] duration-700"
           style={{ width: `${Math.min(value, 100)}%`, background: color }}
         />
       </div>

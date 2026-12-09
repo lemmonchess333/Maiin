@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import BottomNavigation from "@/components/BottomNavigation";
+import ActiveSessionMiniBar from "@/components/ActiveSessionMiniBar";
 import { cn } from "@/lib/utils";
 import { WifiOff, Check, CloudUpload } from "lucide-react";
 import {
@@ -29,10 +30,14 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/lib/toast";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { haptic } from "@/lib/haptic";
-import { outboxLength } from "@/features/program/commandOutbox";
+import {
+  outboxLength,
+  subscribeCommandOutbox,
+} from "@/features/program/commandOutbox";
 import { layoutKey } from "@/lib/sessionPages";
 import { useUid } from "@/lib/auth";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
@@ -43,21 +48,21 @@ import {
   useCallback,
   useState,
 } from "react";
-import { PageContentSkeleton } from "@/components/LoadingSkeleton";
+import RoutePlaceholder from "@/components/RoutePlaceholder";
 
 /** Queue state describes local persistence, not network connectivity. */
 function useQueuedChanges(uid: string | null) {
   const subscribe = useCallback(
     (cb: () => void) => {
       if (!uid) return () => {};
-      // Firestore queue changes publish immediately. Programme commands
-      // retain the existing poll; it must continue after reconnection.
-      const unsubscribe = subscribeQueuedWrites(cb);
-      const id = setInterval(cb, 3000);
+      // Both Firestore queue writes and programme command outbox writes publish
+      // immediately via in-tab pub/sub and cross-tab storage events.
+      const unsubscribeWrites = subscribeQueuedWrites(cb);
+      const unsubscribeOutbox = subscribeCommandOutbox(cb);
       window.addEventListener("storage", cb);
       return () => {
-        unsubscribe();
-        clearInterval(id);
+        unsubscribeWrites();
+        unsubscribeOutbox();
         window.removeEventListener("storage", cb);
       };
     },
@@ -77,6 +82,37 @@ function useQueuedChanges(uid: string | null) {
     .split(":")
     .map(Number);
   return { count, failedWorkouts, failedRuns, failedMeals, refused };
+}
+
+/** How long an online change waits on this phone before the banner says
+ *  so. A meal deleted online goes through the durable queue and syncs in
+ *  well under a second, and saying so flashed the banner for half a
+ *  second each time (owner's recording, 29 November 2026). Two seconds
+ *  is a Tropos heuristic: past the one second people notice as a wait,
+ *  so a change that has not synced by then is worth naming. */
+const SYNC_LINE_HOLD_MS = 2000;
+
+/**
+ * Whether the "waiting to sync" banner is due while changes are queued.
+ * It is due at once when there is something to act on or the phone is
+ * offline (`showNow`), and otherwise once the changes have waited
+ * `SYNC_LINE_HOLD_MS`. Once shown it stays until the queue empties, so
+ * coming back online never hides it for the length of the hold.
+ *
+ * React's adjust-state-while-rendering pattern for the latch and the
+ * reset, as in `useArrivedAfterLoading`; only the hold's timer sets state
+ * from an effect.
+ */
+function useSyncLineDue(pending: boolean, showNow: boolean): boolean {
+  const [due, setDue] = useState(false);
+  if (!pending && due) setDue(false);
+  if (pending && showNow && !due) setDue(true);
+  useEffect(() => {
+    if (!pending || due) return;
+    const id = window.setTimeout(() => setDue(true), SYNC_LINE_HOLD_MS);
+    return () => window.clearTimeout(id);
+  }, [pending, due]);
+  return pending && (due || showNow);
 }
 
 const tabs: { to: string; icon: TabIcon; label: string }[] = [
@@ -136,6 +172,10 @@ export default function Layout() {
         ? "session"
         : "run"
       : "workout";
+  const syncLineDue = useSyncLineDue(
+    queueCount > 0,
+    !isOnline || failedCount > 0 || refused > 0
+  );
   const waitingCount = Math.max(0, queueCount - failedCount);
   const pendingText =
     failedCount > 0
@@ -149,6 +189,12 @@ export default function Layout() {
     setRetryingUid(owner);
     try {
       await flushQueue(db, owner);
+      if (outboxLength(owner) > 0) {
+        const { flushProgramCommands } = await import(
+          "@/features/program/programCommandClient"
+        );
+        await flushProgramCommands(owner);
+      }
     } catch {
       // The durable record remains queued. Keep its status visible; a
       // failed retry must never turn into a server-saved acknowledgement.
@@ -222,7 +268,7 @@ export default function Layout() {
            the status-bar zone on scroll. Stays BELOW sheets/drawers (z-50),
            which must cover the full screen including the safe area. */
         className="fixed top-0 left-0 right-0 z-40 ds-safe-top-occluder"
-        style={{ height: "var(--safe-top)" }}
+        style={{ height: "calc(var(--safe-top) + 12px)" }}
       />
       {/* Sprint 5: removed the React-rendered skip link from this
           component. The canonical skip link lives in index.html (line
@@ -240,7 +286,7 @@ export default function Layout() {
           whether the transition plays. */}
       <div aria-live="polite">
         <AnimatePresence>
-          {(!isOnline || queueCount > 0) && (
+          {(!isOnline || syncLineDue) && (
             <m.div
               key="pending-sync"
               initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
@@ -251,7 +297,9 @@ export default function Layout() {
                   : { height: 0, opacity: 0 }
               }
               transition={
-                prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: EASE_OUT }
               }
               className="overflow-hidden"
             >
@@ -306,7 +354,9 @@ export default function Layout() {
                   : { height: 0, opacity: 0 }
               }
               transition={
-                prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: EASE_OUT }
               }
               className="overflow-hidden"
             >
@@ -350,20 +400,25 @@ export default function Layout() {
             so the engine they share stays mounted (`layoutKey`). */}
         <div key={layoutKey(location.pathname)}>
           <Suspense
-            fallback={<PageContentSkeleton pathname={location.pathname} />}
+            fallback={<RoutePlaceholder pathname={location.pathname} />}
           >
             <Outlet />
           </Suspense>
         </div>
       </main>
 
-      {/* Bottom tab bar */}
+      {/* Global active-session mini-bar + Bottom tab bar */}
       {!hideNav && !keyboardUp && (
-        <BottomNavigation
-          tabs={tabs}
-          pathname={location.pathname}
-          socialNewActivity={unreadActivity > 0}
-        />
+        <>
+          <ActiveSessionMiniBar uid={uid} pathname={location.pathname} />
+          <BottomNavigation
+            tabs={tabs}
+            pathname={location.pathname}
+            search={location.search}
+            from={(location.state as { from?: string } | null)?.from ?? null}
+            socialNewActivity={unreadActivity > 0}
+          />
+        </>
       )}
     </div>
   );

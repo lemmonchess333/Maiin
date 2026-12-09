@@ -130,12 +130,17 @@ export function useSteps(): UseStepsResult {
 
   const fetchSteps = useCallback(async () => {
     const total = await getTodayStepTotal();
-    setSteps(total);
+    if (total !== null) setSteps(total);
   }, []);
 
   // Load: availability + persisted flags, then today's steps if connected.
   useEffect(() => {
     let alive = true;
+    flagsDirtyRef.current = false;
+    flagsRef.current = DEFAULT_FLAGS;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per-account state on uid change
+    setFlags(DEFAULT_FLAGS);
+    setSteps(null);
     (async () => {
       const avail = await isHealthAvailable();
       if (!alive) return;

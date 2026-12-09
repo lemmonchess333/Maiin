@@ -24,6 +24,8 @@ import {
   type RaceTargetProfile,
 } from "../racePace";
 import { RUN_TEMPLATES } from "../workoutTemplates";
+import { heatEasedPaceTable, heatEasedRaceTarget } from "../heatAdjustment";
+import { isWorkSegment, pinnedWorkPace } from "../runSegments";
 import type { ScheduledRunDay, RunPlan } from "@/features/program/runScheduler";
 
 // Pin a "today" so the tests don't drift across the calendar.
@@ -1733,10 +1735,145 @@ describe("A2 — the long-shot feasibility gate", () => {
     ).toBe(true);
   });
 
+  it("a stretch half whose pace is past threshold is not prescribed either (running 5)", () => {
+    // 1:27 half (4:07 /km) for a runner whose threshold is 4:16 to 4:21: a
+    // tempo cannot be held there, and its slow verdicts fed "Take this week
+    // easier?". The oracle for the band is the verdict.
+    const STRETCH_HALF = 87 * 60;
+    expect(
+      raceTargetVerdict({
+        unit: "km",
+        distance: "half",
+        targetTimeS: STRETCH_HALF,
+        runFitness: fitness,
+      })!.band
+    ).toBe("stretch");
+
+    const tempo = compute(buildTempo, STRETCH_HALF, currentVdot);
+    const block = tempo.prefill.segments!.find((s) => s.type === "moderate")!;
+    expect(block.pacePinned).toBeUndefined();
+    const long = compute(buildLong, STRETCH_HALF, currentVdot);
+    expect(
+      (long.prefill.segments ?? []).some((s) => s.pacePinned === true)
+    ).toBe(false);
+  });
+
   it("with no benchmark there is nothing to judge against — the goal stands", () => {
     const long = compute(buildLong, 80 * 60, null);
     expect(
       (long.prefill.segments ?? []).some((s) => s.pacePinned === true)
     ).toBe(true);
+  });
+});
+
+/* Engine audit, 1 December 2026, H8: "Adjust for heat" eased the goal time
+   and judged it against the runner's cool-day VDOT, so a hotter day made a
+   long shot look closer. A 1:42 half for a runner of VDOT 40 (a long shot)
+   became a stretch in 2–3% heat, with tempos pinned at 4:57 /km against a
+   cool threshold of 5:06 to 5:11; in 4.5–6% it was within reach, and a
+   3:25 marathon held race-pace blocks at 5:07 against a hot marathon band
+   of 5:20 to 5:37. The goal is judged as on a cool day, and only the pace
+   it sets is eased, so the adjustment can only slow a session. */
+describe("A2 — the feasibility gate on a hot day (H8)", () => {
+  const fitness = { benchmark: null, vdot: 40 };
+  const table = paceTableFromFitness(fitness)!;
+  const currentVdot = table.vdot;
+  const plan = (distance: "half" | "marathon"): RunPlan => ({
+    mode: "race_prep",
+    raceGoal: { distance, targetDate: farFutureDate(70) },
+    totalWeeks: distance === "half" ? 10 : 18,
+    currentWeek: distance === "half" ? 5 : 8, // build, a race-pace week
+  });
+  const twoToThree = { from: 0.02, to: 0.03 };
+  const fourAndAHalfToSix = { from: 0.045, to: 0.06 };
+  const launch = (
+    distance: "half" | "marathon",
+    templateId: string,
+    type: string,
+    targetTimeS: number,
+    heat: { from: number; to: number } | null
+  ) => {
+    const target = { distance, targetTimeS, currentVdot };
+    return computePlanMetadata({
+      displayUnit: "km",
+      profileRunMode: "race_prep",
+      todayDayIndex: MONDAY,
+      runPlan: plan(distance),
+      runDays: [makeRunDay(MONDAY, templateId, type)],
+      urlTemplateId: null,
+      urlType: null,
+      // As the run screen's adjusted run (`heatPrefill`, Run.tsx).
+      paceTable: heat ? heatEasedPaceTable(table, heat) : table,
+      raceTarget: heat ? heatEasedRaceTarget(target, heat) : target,
+    }).prefill;
+  };
+  const workPace = (prefill: ReturnType<typeof launch>) =>
+    prefill.segments?.find((s) => isWorkSegment(s) && (s.paceTarget ?? 0) > 0)
+      ?.paceTarget ?? null;
+  const LONG_SHOT_HALF = 102 * 60;
+  const LONG_SHOT_MARATHON = 3 * 3600 + 25 * 60;
+
+  it("keeps a long-shot half's tempo at threshold, eased, in any heat", () => {
+    expect(
+      raceTargetVerdict({
+        unit: "km",
+        distance: "half",
+        targetTimeS: LONG_SHOT_HALF,
+        runFitness: fitness,
+      })!.band
+    ).toBe("long_shot");
+    for (const heat of [twoToThree, fourAndAHalfToSix]) {
+      const tempo = launch("half", "tempo_20", "tempo", LONG_SHOT_HALF, heat);
+      expect(pinnedWorkPace(tempo.segments)).toBeNull();
+      const hotThreshold = heatEasedPaceTable(table, heat)!.threshold;
+      expect(workPace(tempo)).toBeGreaterThanOrEqual(hotThreshold[0]);
+    }
+  });
+
+  it("runs a hot long-shot marathon's race-pace blocks by effort", () => {
+    expect(
+      raceTargetVerdict({
+        unit: "km",
+        distance: "marathon",
+        targetTimeS: LONG_SHOT_MARATHON,
+        runFitness: fitness,
+      })!.band
+    ).toBe("long_shot");
+    for (const heat of [twoToThree, fourAndAHalfToSix]) {
+      const long = launch(
+        "marathon",
+        "long_24k_mp",
+        "long",
+        LONG_SHOT_MARATHON,
+        heat
+      );
+      expect((long.segments ?? []).some((s) => s.pacePinned === true)).toBe(
+        false
+      );
+    }
+  });
+
+  it("only ever slows a session: never a goal pace the cool day holds back, never faster", () => {
+    const heats = [twoToThree, { from: 0.03, to: 0.045 }, fourAndAHalfToSix];
+    const sessions: ["half" | "marathon", string, string, number[]][] = [
+      ["half", "tempo_20", "tempo", [95, 100, 102, 105, 110, 115]],
+      ["half", "long_16k_hmp", "long", [95, 100, 102, 105, 110, 115]],
+      ["marathon", "tempo_20", "tempo", [200, 205, 210, 215, 225, 235]],
+      ["marathon", "long_24k_mp", "long", [200, 205, 210, 215, 225, 235]],
+    ];
+    for (const [distance, id, type, minutes] of sessions)
+      for (const goal of minutes.map((m) => m * 60)) {
+        const cool = launch(distance, id, type, goal, null);
+        for (const heat of heats) {
+          const hot = launch(distance, id, type, goal, heat);
+          const label = `${distance} ${id} ${String(goal / 60)} min, ${String(heat.from)}`;
+          if (pinnedWorkPace(cool.segments) === null)
+            expect(pinnedWorkPace(hot.segments), label).toBeNull();
+          const coolPace = workPace(cool);
+          const hotPace = workPace(hot);
+          if (coolPace !== null && hotPace !== null)
+            expect(hotPace, label).toBeGreaterThanOrEqual(coolPace);
+        }
+      }
   });
 });

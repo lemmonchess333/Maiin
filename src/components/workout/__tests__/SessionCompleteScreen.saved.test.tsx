@@ -12,6 +12,11 @@ import type { ProgramExercise } from "@/features/program/programTypes";
 import type { SetPR } from "@/lib/prTracking";
 import { LiftUnitContext } from "@/hooks/useLiftUnit";
 import type { ReactNode } from "react";
+import type { SessionWeekRead } from "@/hooks/useSessionWeek";
+import type { UserProfile } from "@/lib/auth";
+import { sessionWeek } from "@/lib/sessionWeek";
+import { liftSessionDay } from "@/lib/liftCompletion";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 
 const motionPref = vi.hoisted(() => ({ reduce: true }));
 vi.mock("@/hooks/useReducedMotion", () => ({
@@ -24,7 +29,6 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "u1" },
   }),
 }));
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
@@ -94,6 +98,20 @@ vi.mock("@/features/league/LeagueRiseLine", () => ({
   default: ({ stage }: { stage: string }) => (
     <span data-testid="league-line" data-stage={stage} />
   ),
+}));
+
+/* The week the lift was done in (`useSessionWeek`), read once saved. A
+   read that failed is the screen as it was before the week moved onto it,
+   so the tests written then hold it; the week's own tests set it ready. */
+const weekRead = vi.hoisted(() => ({
+  current: { status: "failed" } as SessionWeekRead,
+  days: [] as (string | null)[],
+}));
+vi.mock("@/hooks/useSessionWeek", () => ({
+  useSessionWeek: (day: string | null) => {
+    weekRead.days.push(day);
+    return day ? weekRead.current : { status: "loading" };
+  },
 }));
 
 const confetti = vi.hoisted(() => Object.assign(vi.fn(), { reset: vi.fn() }));
@@ -247,6 +265,8 @@ const follows = (earlier: Node, later: Node) =>
   0;
 
 beforeEach(() => {
+  weekRead.current = { status: "failed" };
+  weekRead.days = [];
   kudos.fails = false;
   motionPref.reduce = true;
   streaks.newBadge = { id: "first-pr", name: "First PR" };
@@ -306,6 +326,32 @@ describe("SessionCompleteScreen — saved (Pol1)", () => {
     expect(summary.tagName).toBe("SUMMARY");
     expect(summary).toHaveClass("list-none");
     expect(summary.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+    expect(summary.closest("details")?.open).toBe(true);
+  });
+
+  it("places Muscles worked and open Exercises ahead of post-save prompts", async () => {
+    render(<SessionCompleteScreen {...screenProps({ saved: true })} />);
+    const muscles = screen.getByRole("heading", { name: "Muscles worked" });
+    const exercises = screen.getByRole("heading", { name: "Exercises" });
+    const reminder = await screen.findByText(
+      "Remind you before your next session?",
+      {},
+      { timeout: 5_000 }
+    );
+    expect(follows(muscles, exercises)).toBe(true);
+    expect(follows(exercises, reminder)).toBe(true);
+  });
+
+  it("keeps the review hero compact before save, then promotes to the full display hero once saved", () => {
+    const view = render(<SessionCompleteScreen {...screenProps()} />);
+    expect(document.querySelector("[data-finish-figure]")).not.toHaveClass(
+      "ds-display-finish"
+    );
+    view.rerender(<SessionCompleteScreen {...screenProps({ saved: true })} />);
+    expect(document.querySelector("[data-finish-figure]")).toHaveClass(
+      "ds-display-figure",
+      "ds-display-finish"
+    );
   });
 
   it("keeps the review's order: the decision before the session's detail", () => {
@@ -770,35 +816,8 @@ describe("SessionCompleteScreen — what a finished run gets (App1 Q30)", () => 
   });
 });
 
-describe("the league line (Run30 call 2)", () => {
-  const stage = () =>
-    screen.getByTestId("league-line").getAttribute("data-stage");
-
-  it("is before the save on the review, so it reads the group first", () => {
-    render(<SessionCompleteScreen {...screenProps()} />);
-    expect(stage()).toBe("before");
-  });
-
-  it("is saving while saving, after a failed save and while queued", () => {
-    const { rerender } = render(
-      <SessionCompleteScreen {...screenProps({ completing: true })} />
-    );
-    expect(stage()).toBe("saving");
-    rerender(
-      <SessionCompleteScreen
-        {...screenProps({ saveStatus: "needs-attention" })}
-      />
-    );
-    expect(stage()).toBe("saving");
-    rerender(
-      <SessionCompleteScreen
-        {...screenProps({ saved: true, saveStatus: "queued" })}
-      />
-    );
-    expect(stage()).toBe("saving");
-  });
-
-  it("is on the server once the save has synced", () => {
+describe("no league rank banner on workout completion", () => {
+  it("keeps the finish screen focused on the workout without a league line", () => {
     render(
       <SessionCompleteScreen
         {...screenProps({
@@ -808,6 +827,110 @@ describe("the league line (Run30 call 2)", () => {
         })}
       />
     );
-    expect(stage()).toBe("onServer");
+    expect(screen.queryByTestId("league-line")).toBeNull();
+  });
+});
+
+/* The week on the first screen (owner, 29 November 2026): Home's seven
+   segments under the figure and line, with what comes next as their
+   caption, in "Next: …"'s place on a routine session and under the
+   reward's line on a reward. "Your week so far" no longer repeats it. */
+describe("SessionCompleteScreen — the week on the first screen", () => {
+  /** The week holding the session, its lift saved today. */
+  function ready(): SessionWeekRead {
+    const today = liftSessionDay(undefined);
+    return {
+      status: "ready",
+      week: sessionWeek({
+        weekKey: localWeekKey(parseLocalDate(today)),
+        today,
+        profile: { uid: "u1" } as UserProfile,
+        programState: null,
+        workouts: [{ id: "w1", date: today }],
+        runs: [],
+      }),
+    };
+  }
+  const line = () => document.querySelector("[data-finish-line]");
+  const week = () => document.querySelector("[data-finish-week]");
+  const firstScreen = () =>
+    document.querySelector("[data-finish-register]") as HTMLElement;
+
+  it("reads the week only once saved, for the day the lift started", () => {
+    weekRead.current = ready();
+    const started = new Date();
+    started.setHours(0, 5, 0, 0);
+    const view = render(
+      <SessionCompleteScreen
+        {...screenProps({ startedAt: started.getTime() })}
+      />
+    );
+    expect(weekRead.days.every((d) => d === null)).toBe(true);
+    expect(week()).toBeNull();
+    view.rerender(
+      <SessionCompleteScreen
+        {...screenProps({ saved: true, startedAt: started.getTime() })}
+      />
+    );
+    expect(weekRead.days.at(-1)).toBe(liftSessionDay(started.getTime()));
+  });
+
+  it("puts the week where the next session's line was, and the line under it", () => {
+    weekRead.current = ready();
+    render(
+      <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
+    );
+    expect(firstScreen()).toHaveAttribute("data-finish-register", "summary");
+    expect(line()).toBeNull();
+    expect(firstScreen()).toContainElement(week() as HTMLElement);
+    expect(week()).toHaveAttribute("data-finish-week", "ready");
+    const next = screen.getByText("Next: Legs · Squat focus");
+    expect(week()).toContainElement(next);
+    expect(screen.getAllByText("Next: Legs · Squat focus")).toHaveLength(1);
+    expect(
+      screen.getByRole("list", { name: "This week so far" })
+    ).toHaveTextContent(/Lifts\s*1\s*of\s*3/);
+    expect(screen.queryByText("Your week so far")).toBeNull();
+  });
+
+  it("keeps a reward's line above the week, and says what comes next once", () => {
+    weekRead.current = ready();
+    render(
+      <SessionCompleteScreen
+        {...screenProps({
+          saved: true,
+          moments: [
+            { kind: "pr", exercise: "Bench Press", weightKg: 80, reps: 8 },
+          ],
+        })}
+      />
+    );
+    expect(firstScreen()).toHaveAttribute("data-finish-register", "reward");
+    expect(line()).toHaveTextContent("You benched 80 kg × 8");
+    expect(follows(line()!, week()!)).toBe(true);
+    expect(firstScreen()).toContainElement(week() as HTMLElement);
+    expect(week()).toContainElement(
+      screen.getByText("Next: Legs · Squat focus")
+    );
+    expect(screen.getAllByText("Next: Legs · Squat focus")).toHaveLength(1);
+  });
+
+  it("holds the week's place while it is read, with nothing said twice", () => {
+    weekRead.current = { status: "loading" };
+    render(
+      <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
+    );
+    expect(week()).toHaveAttribute("data-finish-week", "loading");
+    expect(line()).toBeNull();
+    expect(screen.getAllByText("Next: Legs · Squat focus")).toHaveLength(1);
+  });
+
+  it("says what comes next in the line when the week cannot be read", () => {
+    weekRead.current = { status: "failed" };
+    render(
+      <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
+    );
+    expect(week()).toBeNull();
+    expect(line()).toHaveTextContent("Next: Legs · Squat focus");
   });
 });

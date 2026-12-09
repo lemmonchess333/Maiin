@@ -337,6 +337,45 @@ describe("the weekly average", () => {
     renderRuns("km", { average: null });
     expect(screen.queryByTestId("weekly-average")).toBeNull();
   });
+
+  /* The average waits for the read of every run, and its key used to
+     land under the chart after the card was drawn, pushing the cards
+     below it down a line. */
+  it("holds its key's line while it is worked out, named, the figure to come", () => {
+    renderRuns("km", { average: null, averageText: "", averagePending: true });
+    const key = screen.getByTestId("average-pending");
+    expect(key).toHaveTextContent("Weekly average");
+    // Nothing is read out until there is a figure to read.
+    expect(key).toHaveAttribute("aria-hidden", "true");
+    expect(key.lastElementChild!.className).toMatch(/\btext-transparent\b/);
+    // No line across the bars yet: there is nothing to draw it at.
+    expect(screen.queryByTestId("weekly-average")).toBeNull();
+  });
+
+  it("holds the key in the real key's own line", () => {
+    const { unmount } = renderRuns("km", {
+      average: null,
+      averageText: "",
+      averagePending: true,
+    });
+    const held = screen.getByTestId("average-pending").className;
+    unmount();
+    renderRuns();
+    expect(screen.getByText("Weekly average").className).toBe(held);
+  });
+
+  it("holds nothing over days, or once there is an average", () => {
+    const { unmount } = renderRuns("km", {
+      granularity: "daily",
+      average: null,
+      averagePending: true,
+    });
+    expect(screen.queryByTestId("average-pending")).toBeNull();
+    unmount();
+    renderRuns("km", { averagePending: true });
+    expect(screen.queryByTestId("average-pending")).toBeNull();
+    expect(screen.getByText("Weekly average")).toBeInTheDocument();
+  });
 });
 
 describe("too few sessions for a chart", () => {

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useShoes, type Shoe } from "@/hooks/useShoes";
 import { cn } from "@/lib/utils";
 import { Plus, Star, Archive, Footprints, RotateCw } from "lucide-react";
@@ -17,6 +19,13 @@ import {
   SHOE_MAX_MIN_KM,
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useUid } from "@/lib/auth";
+import { haptic } from "@/lib/haptic";
+import {
+  SHOE_ROLES,
+  SHOE_ROLE_SHORT,
+  useShoeRoles,
+} from "@/lib/shoeRotation";
 
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
@@ -39,7 +48,7 @@ function MileageBar({ shoe }: { shoe: Shoe }) {
       </div>
       <div className="h-2 rounded-full track-cut overflow-hidden">
         <div
-          className={cn("h-full rounded-full transition-all", wearClass)}
+          className={cn("h-full rounded-full transition-[width]", wearClass)}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -49,6 +58,8 @@ function MileageBar({ shoe }: { shoe: Shoe }) {
 
 export default function ShoesManager() {
   const unit = useDistanceUnit();
+  const storageUid = useUid();
+  const { roles, assignRole } = useShoeRoles(storageUid);
   const {
     shoes,
     activeShoes,
@@ -58,6 +69,7 @@ export default function ShoesManager() {
     reconcileMileageFromRuns,
     loading,
     error,
+    retry,
   } = useShoes();
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState("");
@@ -68,6 +80,7 @@ export default function ShoesManager() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [pendingRetire, setPendingRetire] = useState<Shoe | null>(null);
 
   // Only show suggestions when the user is actively typing into the name
   // field and hasn't yet picked an exact match (substring match against
@@ -134,34 +147,51 @@ export default function ShoesManager() {
 
   if (error)
     return (
-      <div className="text-center py-4">
-        <p className="text-xs text-destructive-strong">
-          Couldn’t load your shoes
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">Try again later</p>
-      </div>
+      <ErrorState
+        title="Couldn’t load your shoes"
+        description="Check your connection and try again."
+        retry={{ label: "Retry", onClick: retry }}
+      />
     );
 
   const retired = shoes.filter((s) => s.retired);
+
+  const minReplaceDisplay = Math.round(
+    distanceIn(SHOE_MAX_MIN_KM * 1000, unit)
+  );
+
+  const handleRetire = async (shoeId: string) => {
+    try {
+      await retireShoe(shoeId);
+    } catch (err) {
+      logger.error("[ShoesManager] retireShoe failed", err);
+      toast.error("Couldn’t retire the shoe. Try again.");
+    }
+  };
 
   const handleAdd = async () => {
     if (!newName.trim() || adding) return;
     /* `maxKm` is stored in kilometres, so a value typed in miles has to
        convert on the way IN — the one place in this component where the
        conversion runs toward storage. Left empty, it is the default. The
-       input's `min` does not stop typing, so the floor is held here: a
-       0 or negative limit flagged the shoe as worn out on its first run. */
+       input's `min` does not stop typing, so the floor is held here against
+       the displayed unit minimum (so 31 mi, shown as the floor, is accepted
+       rather than rejected at 49.89 km). */
     const typed = newMax.trim();
-    const maxKm =
-      typed === ""
-        ? SHOE_MAX_DEFAULT_KM
-        : distanceToMetres(Number(typed), unit) / 1000;
-    if (!Number.isFinite(maxKm) || maxKm < SHOE_MAX_MIN_KM) {
+    const typedNumber = Number(typed);
+    if (
+      typed !== "" &&
+      (!Number.isFinite(typedNumber) || typedNumber < minReplaceDisplay)
+    ) {
       toast.error(
         `Replace at needs to be at least ${storedKmLabel(SHOE_MAX_MIN_KM, unit)}.`
       );
       return;
     }
+    const maxKm =
+      typed === ""
+        ? SHOE_MAX_DEFAULT_KM
+        : Math.max(SHOE_MAX_MIN_KM, distanceToMetres(typedNumber, unit) / 1000);
     setAdding(true);
     try {
       await addShoe(newName.trim(), newBrand.trim(), maxKm);
@@ -188,11 +218,11 @@ export default function ShoesManager() {
             My shoes
           </SectionHeading>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
           {activeShoes.length > 0 && (
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               onClick={handleRecalculate}
               disabled={recalculating}
               aria-label="Recalculate mileage from run history"
@@ -211,7 +241,7 @@ export default function ShoesManager() {
           )}
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
             onClick={() => setShowAdd(!showAdd)}
             leftIcon={<Plus className="size-3.5" />}
           >
@@ -221,7 +251,7 @@ export default function ShoesManager() {
       </div>
 
       {showAdd && (
-        <div className="p-3 rounded-xl bg-card border border-border space-y-3 dark:card-shadow dark:border-transparent">
+        <div className="p-3 rounded-xl bg-card border border-border space-y-3 surface-flat dark:border-transparent">
           {/* Name with typeahead — the panel sits above the brand field
               via absolute positioning so it never pushes layout. Brand
               and max-km auto-fill when the user picks a known model. */}
@@ -296,7 +326,7 @@ export default function ShoesManager() {
                   id="shoe-max-km"
                   type="number"
                   inputMode="numeric"
-                  min={Math.round(distanceIn(SHOE_MAX_MIN_KM * 1000, unit))}
+                  min={minReplaceDisplay}
                   value={newMax}
                   placeholder={storedKmLabel(SHOE_MAX_DEFAULT_KM, unit, false)}
                   onChange={(e) => setNewMax(e.target.value)}
@@ -335,7 +365,7 @@ export default function ShoesManager() {
       {activeShoes.map((shoe) => (
         <div
           key={shoe.id}
-          className="p-3 rounded-xl bg-card border border-border space-y-2 dark:card-shadow dark:border-transparent"
+          className="p-3 rounded-xl bg-card border border-border space-y-2 surface-flat dark:border-transparent"
         >
           <div className="flex items-center justify-between">
             <div>
@@ -349,11 +379,16 @@ export default function ShoesManager() {
                 type="button"
                 onClick={() => void handleSetDefault(shoe.id)}
                 className={cn(
-                  "size-11 inline-flex items-center justify-center rounded-lg transition-colors",
+                  "size-11 inline-flex items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   shoe.isDefault
                     ? "text-achievement"
                     : "text-muted-foreground hover:text-achievement"
                 )}
+                aria-label={
+                  shoe.isDefault
+                    ? `${shoe.name} is your default shoe`
+                    : `Set ${shoe.name} as default`
+                }
                 title="Set as default"
               >
                 <Star
@@ -363,8 +398,9 @@ export default function ShoesManager() {
               </button>
               <button
                 type="button"
-                onClick={() => retireShoe(shoe.id)}
-                className="size-11 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors"
+                onClick={() => setPendingRetire(shoe)}
+                className="size-11 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={`Retire ${shoe.name}`}
                 title="Retire shoe"
               >
                 <Archive className="size-4" />
@@ -372,6 +408,35 @@ export default function ShoesManager() {
             </div>
           </div>
           <MileageBar shoe={shoe} />
+          <div
+            role="group"
+            aria-label={`Rotation role for ${shoe.name}`}
+            className="flex flex-wrap gap-1.5 pt-1"
+          >
+            {SHOE_ROLES.map((role) => {
+              const active = roles[shoe.id] === role;
+              return (
+                <Button
+                  key={role}
+                  variant="outline"
+                  size="md"
+                  aria-pressed={active}
+                  onClick={() => {
+                    haptic("light");
+                    assignRole(shoe.id, active ? null : role);
+                  }}
+                  className={cn(
+                    "rounded-full px-3 text-xs",
+                    active
+                      ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {SHOE_ROLE_SHORT[role]}
+                </Button>
+              );
+            })}
+          </div>
         </div>
       ))}
 
@@ -395,6 +460,20 @@ export default function ShoesManager() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingRetire !== null}
+        title={pendingRetire ? `Retire ${pendingRetire.name}?` : "Retire shoe?"}
+        description="Retired shoes keep their logged mileage and move out of your active rotation."
+        confirmLabel="Retire shoe"
+        destructive
+        onConfirm={() => {
+          const target = pendingRetire;
+          setPendingRetire(null);
+          if (target) void handleRetire(target.id);
+        }}
+        onCancel={() => setPendingRetire(null)}
+      />
     </div>
   );
 }

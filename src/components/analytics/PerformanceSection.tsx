@@ -59,6 +59,12 @@ const LEAD_EXPLAINER =
 interface PerformanceSectionProps {
   /** Whether anything is logged at all: see `performanceEmptyCopy`. */
   hasLoggedSession?: boolean;
+  /** Whether the page has read what is logged. Until it has, a week with
+   *  no score keeps the loading shape: which of the empty card's two
+   *  sentences applies is `hasLoggedSession`, not yet known, and on day
+   *  one the page draws no Performance at all. A week that has a score
+   *  needs neither and is drawn as soon as it is read. */
+  sessionsKnown?: boolean;
   /** The reader's distance unit, for the running figures. History passes
    *  its own; `km` stands in only where nothing does. */
   distanceUnit?: DistanceUnit;
@@ -112,6 +118,7 @@ function Heading() {
  */
 export default function PerformanceSection({
   hasLoggedSession = false,
+  sessionsKnown = true,
   distanceUnit = "km",
   detailsOpen = false,
   onToggleDetails,
@@ -121,13 +128,17 @@ export default function PerformanceSection({
   const { currentWeek, docsAvailable, loading, failed, refresh } =
     usePerformanceWeeks();
   const liftUnit = useLiftUnit();
-  const arrival = useArrivedAfterLoading(loading);
+  /* The week is being read, or it has no score and the page cannot yet
+     say what is logged (`sessionsKnown`). A read that failed says so at
+     once. */
+  const waiting = loading || (!failed && !sessionsKnown && !currentWeek);
+  const arrival = useArrivedAfterLoading(waiting);
   const detailsId = useId();
 
   /* While the week loads, the heading is already the loaded one and the
      card holds the loaded card's shape (Pol1), so the week arriving moves
      nothing under it. */
-  if (loading) {
+  if (waiting) {
     return (
       <section aria-label="Performance" className="space-y-2">
         <Heading />
@@ -202,6 +213,10 @@ export default function PerformanceSection({
         currentWeek.signals,
         leadEvidence(currentWeek, plan, new Date())
       );
+  const takeMore = takeMoreLine(
+    establishing ? null : verb.state,
+    currentWeek.signals
+  );
   const { measures } = performanceWeekBreakdown(currentWeek, {
     distanceUnit,
     liftUnit,
@@ -217,11 +232,11 @@ export default function PerformanceSection({
             {/* The window, and the number at caption rank beside it:
                 free (owner, 18 November), never a second hero. */}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="text-xs font-semibold text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {scoreWindowLabel(currentWeek.weekKey, new Date())}
               </p>
               <p
-                className="text-xs font-semibold text-muted-foreground"
+                className="text-xs font-medium text-muted-foreground"
                 data-lead-score=""
               >
                 Your score{" "}
@@ -246,13 +261,16 @@ export default function PerformanceSection({
             <p className="text-sm text-muted-foreground">{line}</p>
           </div>
           <LoadAgainstUsual measures={measures} />
-          {/* Whether you can take more (Q10), in the engine's own terms. */}
-          <p
-            className="text-sm font-semibold text-foreground"
-            data-take-more=""
-          >
-            {takeMoreLine(establishing ? null : verb.state)}
-          </p>
+          {/* Whether you can take more (Q10), in the engine's own terms;
+              nothing, when the window holds nothing. */}
+          {takeMore && (
+            <p
+              className="text-sm font-semibold text-foreground"
+              data-take-more=""
+            >
+              {takeMore}
+            </p>
+          )}
         </Card>
       </ArrivalFade>
 
@@ -298,7 +316,7 @@ export default function PerformanceSection({
           <SectionErrorBoundary sectionName="performance-details">
             <Suspense
               fallback={
-                <div className="p-4 rounded-2xl bg-card motion-safe:animate-pulse h-48 dark:card-shadow" />
+                <div className="p-4 rounded-2xl bg-card motion-safe:animate-pulse h-48 surface-flat" />
               }
             >
               <PerformanceDetails distanceUnit={distanceUnit} />

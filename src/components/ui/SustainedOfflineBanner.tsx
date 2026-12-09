@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { WifiOff } from "lucide-react";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -77,7 +78,9 @@ export default function SustainedOfflineBanner({
             prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }
           }
           transition={
-            prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+            prefersReducedMotion
+              ? { duration: 0 }
+              : { duration: 0.2, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >

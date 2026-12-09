@@ -1,0 +1,54 @@
+/**
+ * The benchmark the app derives over a long season: when it is set, whether
+ * a later and better effort replaces it, and what the summary's verdicts say
+ * about easy runs as the runner gets fitter.
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("derived benchmark over a season", () => {
+  const out: string[] = [];
+  const RUNNERS = [
+    { key: "new", freq: "new", vdot: 26, weeklyMinutes: 0, runningWeeks: 0 },
+    { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+    { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+  ] as const;
+  for (const r of RUNNERS)
+    for (const goal of ["build_10k", "faster_5k", "keep_fit", "race-10k", "race-half"] as const)
+      for (const accepts of [false, true])
+        for (const days of [3, 4]) {
+          const answers = goal.startsWith("race-")
+            ? { runMode: "race_prep", raceDistance: goal.slice(5), raceTargetDate: at(30, 6) }
+            : { runMode: "freeform", rollingGoal: goal };
+          const persona = {
+            name: `drv-${r.key}-${goal}-${accepts}-${days}`, start: at(0, 0),
+            answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, weeklyRunDays: days, experience: "beginner", ...answers } as never,
+            nutrition: "maintain", ...NO_LIFTING,
+            running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1, acceptsDerived: accepts },
+          } as unknown as LiftPersona;
+          let lastFitness = "";
+          const fitnessLog: string[] = [];
+          const season = simulateLiftSeason(persona, {
+            weeks: 30, seed: 7,
+            observeHome: ({ date, profile }) => {
+              const f = profile.runFitness;
+              const key = f ? `${f.vdot}${f.pendingConfirmation ? "p" : ""}` : "none";
+              if (key !== lastFitness) { fitnessLog.push(`${date.slice(2)}:${key}`); lastFitness = key; }
+            },
+          });
+          const trials = season.runs.filter((x) => x.templateId.startsWith("time_trial")).map((x) => `${x.date.slice(2)}:${x.templateId.replace("time_trial_", "TT")}@true${x.trueVdot.toFixed(1)}`);
+          // verdicts of easy/long runs by quarter
+          const q = [0, 1, 2, 3].map((i) => season.runs.filter((x) => (x.type === "easy" || x.type === "long") && x.date >= at(i * 7.5) && x.date < at((i + 1) * 7.5)));
+          const share = q.map((runs) => `${runs.filter((x) => x.verdict === "easy-too-fast").length}/${runs.filter((x) => x.verdict).length}`);
+          const tv = season.runs.length ? `${season.runs[0].trueVdot.toFixed(1)}->${season.runs[season.runs.length - 1].trueVdot.toFixed(1)}` : "-";
+          out.push(`${r.key} ${goal} ${days}d accepts=${accepts}: trueVDOT ${tv} | fitness ${fitnessLog.join(" ")} | trials ${trials.join(" ")} | easy-too-fast by quarter ${share.join(" ")}`);
+          const derives = season.events.filter((e) => e.includes("derived") || e.includes("accepted") || e.includes("cleared"));
+          if (derives.length) out.push("    " + derives.slice(0, 8).join(" ; "));
+        }
+  console.log(out.join("\n"));
+}, 1_800_000);

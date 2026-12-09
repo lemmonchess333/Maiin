@@ -56,4 +56,54 @@ function shouldIgnoreSubscriptionDeleted({ userData, subscriptionId, eventCreate
   return { ignore: false, reason: null };
 }
 
-module.exports = { shouldIgnoreSubscriptionDeleted };
+/**
+ * Decide whether a Stripe `customer.subscription.updated` event should be
+ * IGNORED. Applies lifetime + staleness guards to all updates, AND applies
+ * the Audit F3 source-ownership + subscription-ID-mismatch guards whenever
+ * the incoming update would downgrade the user to `"free"` (e.g. a displaced
+ * Stripe subscription transitioning to `past_due`/`unpaid`/`canceled` after
+ * the user migrated to Apple IAP).
+ *
+ * @param {{ userData: object|null|undefined, subscriptionId: string,
+ *           eventCreated: number|undefined, incomingTier: "pro"|"free" }} input
+ * @returns {{ ignore: boolean, reason: string|null }}
+ */
+function shouldIgnoreSubscriptionUpdated({
+  userData,
+  subscriptionId,
+  eventCreated,
+  incomingTier,
+}) {
+  if (!userData) return { ignore: true, reason: "no-user" };
+
+  if (userData.planKind === "lifetime") {
+    return { ignore: true, reason: "lifetime" };
+  }
+
+  const lastUpdate = Number(userData.subscriptionUpdatedAt) || 0;
+  if (eventCreated && eventCreated <= lastUpdate) {
+    return { ignore: true, reason: "stale" };
+  }
+
+  if (incomingTier === "free") {
+    if (
+      userData.subscriptionSource &&
+      userData.subscriptionSource !== "stripe"
+    ) {
+      return { ignore: true, reason: `owned-by-${userData.subscriptionSource}` };
+    }
+    if (
+      userData.stripeSubscriptionId &&
+      userData.stripeSubscriptionId !== subscriptionId
+    ) {
+      return { ignore: true, reason: "sub-id-mismatch" };
+    }
+  }
+
+  return { ignore: false, reason: null };
+}
+
+module.exports = {
+  shouldIgnoreSubscriptionDeleted,
+  shouldIgnoreSubscriptionUpdated,
+};

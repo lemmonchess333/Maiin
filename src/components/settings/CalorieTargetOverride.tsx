@@ -42,7 +42,11 @@ export default function CalorieTargetOverride({
           Override daily target (optional)
         </label>
         {!!value && (
-          <Button variant="ghost" onClick={() => void save(undefined)}>
+          <Button
+            variant="secondary"
+            className="rounded-full px-3 text-xs shrink-0"
+            onClick={() => void save(undefined)}
+          >
             Reset to calculated
           </Button>
         )}

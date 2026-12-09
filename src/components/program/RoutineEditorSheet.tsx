@@ -21,8 +21,8 @@ interface DraftRow {
   key: string;
   name: string;
   exerciseId?: string;
-  setCount: number;
-  targetReps: number;
+  setCountInput: string;
+  targetRepsInput: string;
   /** Displayed in the lifter's preferred weight unit (empty string = bodyweight/unset). */
   weightInput: string;
 }
@@ -46,16 +46,34 @@ function buildRows(
     key: `${ex.exerciseId ?? ex.name}-${i}`,
     name: ex.name,
     exerciseId: ex.exerciseId,
-    setCount: Math.max(1, ex.setCount || 3),
-    targetReps: Math.max(1, ex.targetReps || 8),
+    setCountInput: String(Math.max(1, ex.setCount || 3)),
+    targetRepsInput: String(Math.max(1, ex.targetReps || 8)),
     weightInput:
       ex.targetWeightKg > 0 ? String(loadIn(ex.targetWeightKg, unit)) : "",
   }));
 }
 
-function summaryForRow(row: DraftRow, weightKg: number): string {
-  const base = `${row.setCount}×${row.targetReps}`;
-  return weightKg > 0 ? `${base}×${loadIn(weightKg, "kg")} kg` : base;
+function parseClampedInt(
+  raw: string,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  const n = Number.parseInt(raw.trim(), 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function summaryForRow(
+  setCount: number,
+  targetReps: number,
+  weightKg: number,
+  unit: "kg" | "lbs"
+): string {
+  const base = `${setCount}×${targetReps}`;
+  return weightKg > 0
+    ? `${base}×${loadIn(weightKg, unit)} ${liftUnitLabel(unit)}`
+    : base;
 }
 
 export default function RoutineEditorSheet({
@@ -82,8 +100,8 @@ export default function RoutineEditorSheet({
         key: `${ex.id}-${Date.now()}-${idx}`,
         name: ex.name,
         exerciseId: ex.id,
-        setCount: 3,
-        targetReps: 10,
+        setCountInput: "3",
+        targetRepsInput: "10",
         weightInput: "",
       })),
     ]);
@@ -126,20 +144,19 @@ export default function RoutineEditorSheet({
     setSaving(true);
     try {
       const exercises: SavedRoutineExercise[] = rows.map((row) => {
-        const parsed = Number.parseFloat(row.weightInput);
+        const parsed = Number.parseFloat(
+          row.weightInput.trim().replace(",", ".")
+        );
         const weightKg =
           Number.isFinite(parsed) && parsed > 0
             ? loadToKg(parsed, liftUnit)
             : 0;
-        const setCount = Math.max(1, Math.min(20, Math.round(row.setCount)));
-        const targetReps = Math.max(
-          1,
-          Math.min(200, Math.round(row.targetReps))
-        );
+        const setCount = parseClampedInt(row.setCountInput, 3, 1, 20);
+        const targetReps = parseClampedInt(row.targetRepsInput, 10, 1, 200);
         return {
           name: row.name,
           ...(row.exerciseId ? { exerciseId: row.exerciseId } : {}),
-          summary: summaryForRow({ ...row, setCount, targetReps }, weightKg),
+          summary: summaryForRow(setCount, targetReps, weightKg, liftUnit),
           setCount,
           targetReps,
           targetWeightKg: weightKg,
@@ -224,7 +241,7 @@ export default function RoutineEditorSheet({
               rows.map((row, idx) => (
                 <div
                   key={row.key}
-                  className="space-y-2 rounded-xl border border-border bg-card p-3 dark:border-transparent dark:card-shadow"
+                  className="space-y-2 rounded-xl border border-border bg-card p-3 dark:border-transparent surface-flat"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
@@ -260,16 +277,18 @@ export default function RoutineEditorSheet({
                     <label className="space-y-1 text-xs text-muted-foreground">
                       <span>Sets</span>
                       <input
-                        type="number"
+                        type="text"
                         inputMode="numeric"
-                        min={1}
-                        max={20}
-                        value={row.setCount}
+                        value={row.setCountInput}
                         onChange={(e) =>
                           updateRow(idx, {
-                            setCount: Math.max(
-                              1,
-                              Number.parseInt(e.target.value, 10) || 1
+                            setCountInput: e.target.value.replace(/[^\d]/g, ""),
+                          })
+                        }
+                        onBlur={(e) =>
+                          updateRow(idx, {
+                            setCountInput: String(
+                              parseClampedInt(e.target.value, 3, 1, 20)
                             ),
                           })
                         }
@@ -279,16 +298,21 @@ export default function RoutineEditorSheet({
                     <label className="space-y-1 text-xs text-muted-foreground">
                       <span>Reps</span>
                       <input
-                        type="number"
+                        type="text"
                         inputMode="numeric"
-                        min={1}
-                        max={200}
-                        value={row.targetReps}
+                        value={row.targetRepsInput}
                         onChange={(e) =>
                           updateRow(idx, {
-                            targetReps: Math.max(
-                              1,
-                              Number.parseInt(e.target.value, 10) || 1
+                            targetRepsInput: e.target.value.replace(
+                              /[^\d]/g,
+                              ""
+                            ),
+                          })
+                        }
+                        onBlur={(e) =>
+                          updateRow(idx, {
+                            targetRepsInput: String(
+                              parseClampedInt(e.target.value, 10, 1, 200)
                             ),
                           })
                         }
@@ -298,10 +322,8 @@ export default function RoutineEditorSheet({
                     <label className="space-y-1 text-xs text-muted-foreground">
                       <span>Load ({liftUnitLabel(liftUnit)})</span>
                       <input
-                        type="number"
+                        type="text"
                         inputMode="decimal"
-                        min={0}
-                        step="0.5"
                         value={row.weightInput}
                         placeholder="0"
                         onChange={(e) =>

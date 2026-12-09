@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -30,7 +31,7 @@ export default function ArrivalFade({
     <m.div
       initial={fade ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
       onAnimationComplete={fade ? onArrived : undefined}
       className={className}
     >

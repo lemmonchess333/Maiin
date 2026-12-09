@@ -45,10 +45,17 @@ vi.mock("@/hooks/useRestrictedStatus", () => ({
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import { Timestamp } from "firebase/firestore";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import LeagueCard from "../LeagueCard";
+import LeagueCardSkeleton from "../LeagueCardSkeleton";
+import { JOIN_ACTION, LEAGUE_CARD_HEIGHT } from "../leagueCardBoxes";
 import {
+  deferReads,
   failNextFirestore,
+  flushSnapshots,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
@@ -67,6 +74,15 @@ function renderCard() {
   );
 }
 
+/** The not-joined card, once the league's figure has been read: its words
+ *  and Join are on screen before that, so a test of what the figure adds
+ *  or leaves out waits for the read itself. */
+async function joinCardRead() {
+  const card = await screen.findByRole("region", { name: "Weekly leagues" });
+  await waitFor(() => expect(card).not.toHaveAttribute("aria-busy"));
+  return card;
+}
+
 beforeEach(() => {
   resetFirestore();
   H.profile = { uid: "me" };
@@ -74,7 +90,11 @@ beforeEach(() => {
   H.call.mockReset().mockResolvedValue({ data: { join: true, joined: 4 } });
   H.refresh.mockReset().mockResolvedValue(undefined);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
+});
 
 describe("not joined", () => {
   it("says what a league is, what joining shows and to whom, what it starts at and how many are in so far, and offers Join", async () => {
@@ -82,8 +102,9 @@ describe("not joined", () => {
       "leagueStatus/current": { joined: 4, needed: 10, open: false },
     });
     renderCard();
+    await joinCardRead();
     expect(
-      await screen.findByRole("heading", { name: "Weekly leagues" })
+      screen.getByRole("heading", { name: "Weekly leagues" })
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -140,8 +161,9 @@ describe("not joined", () => {
       },
     });
     renderCard();
+    await joinCardRead();
     expect(
-      await screen.findByRole("button", { name: "Join the league" })
+      screen.getByRole("button", { name: "Join the league" })
     ).toBeInTheDocument();
     expect(screen.queryByText(/The league starts/)).toBeNull();
     expect(
@@ -281,6 +303,317 @@ describe("joined", () => {
     expect(card.textContent).toContain("4th of 18");
     expect(card.textContent).toContain("3 of 4 sessions");
     expect(card.textContent).toMatch(/Ends (Sunday|tonight)/);
+  });
+});
+
+/* While the league is being read the card holds its own place. One block
+   cannot stand for everyone: the card of someone not joined is about
+   90 px taller than a group's, and Circles and Discover move down the
+   page when a card lands on a block the wrong height. jsdom lays nothing
+   out, so what is pinned is that each placeholder is drawn in the boxes,
+   and for someone not joined the words, of the card it stands for. */
+describe("while the league is being read", () => {
+  afterEach(async () => {
+    resumeReads();
+    releaseAllReads();
+    await flushSnapshots();
+  });
+
+  /** What sets a not-joined card's height: its stack, the row its words
+   *  share with the badges, and each line of words in its own type. */
+  const shape = (root: HTMLElement) => {
+    const stack = root.firstElementChild as HTMLElement;
+    const row = stack.firstElementChild as HTMLElement;
+    return {
+      card: root.className,
+      stack: stack.className,
+      row: row.className,
+      badges: (row.children[0] as HTMLElement).className,
+      words: (row.children[1] as HTMLElement).className,
+      lines: [...root.querySelectorAll("h3, p")].map(
+        (el) => `${el.className} | ${el.textContent}`
+      ),
+    };
+  };
+
+  it("someone not joined is shown the words and Join at once, and nothing about what it is waiting for", async () => {
+    seedFirestore({
+      "leagueStatus/current": { joined: 4, needed: 10, open: false },
+    });
+    deferReads();
+    renderCard();
+    const card = screen.getByRole("region", { name: "Weekly leagues" });
+    expect(card).toHaveAttribute("aria-busy", "true");
+    expect(
+      screen.getByRole("heading", { name: "Weekly leagues" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Join the league" })
+    ).toBeInTheDocument();
+    // Not yet known whether the league is waiting for people, so the card
+    // does not say it is.
+    expect(screen.queryByText(/The league starts/)).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByTestId("league-card-loading")).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    expect(
+      await screen.findByText(
+        "The league starts once 10 people have joined. 4 so far."
+      )
+    ).toBeInTheDocument();
+    expect(card).not.toHaveAttribute("aria-busy");
+  });
+
+  it("the placeholder for someone not joined says the card's own words, in its own boxes", async () => {
+    seedFirestore({
+      "leagueStatus/current": {
+        joined: 40,
+        needed: 10,
+        open: true,
+        weekKey: WEEK,
+      },
+    });
+    const held = render(<LeagueCardSkeleton optedIn={false} uid="me" />);
+    const placeholder = screen.getByTestId("league-card-loading");
+    const heldWords = placeholder.textContent;
+    const heldShape = shape(placeholder);
+    // A block for Join, the button's height.
+    expect(
+      (placeholder.firstElementChild?.lastElementChild as HTMLElement).className
+    ).toContain("min-h-[44px]");
+    expect(
+      screen.getByRole("heading", { name: "Weekly leagues" })
+    ).toBeInTheDocument();
+    held.unmount();
+
+    renderCard();
+    const card = await joinCardRead();
+    // Join is the one thing the card says that its placeholder does not.
+    expect(card.textContent).toBe(`${heldWords}Join the league`);
+    expect(shape(card)).toEqual(heldShape);
+    expect(heldShape.lines).toHaveLength(3);
+  });
+
+  it("someone who has joined is held the shape of their group's card", async () => {
+    H.profile = { uid: "me", leagueOptIn: true };
+    seedFirestore({
+      "leagueStatus/current": {
+        joined: 40,
+        needed: 10,
+        open: true,
+        weekKey: WEEK,
+      },
+      "leagueMembers/me": { tier: "gold", groupId: "g1", weekKey: WEEK },
+      "leagueGroups/g1/standings/me": {
+        uid: "me",
+        name: "Me",
+        tier: "gold",
+        points: 75,
+        done: 3,
+        planned: 4,
+        reachedAt: at(30),
+      },
+    });
+    deferReads();
+    renderCard();
+    const placeholder = screen.getByTestId("league-card-loading");
+    expect(placeholder.textContent?.trim()).toBe("");
+    expect(screen.queryByRole("button")).toBeNull();
+    const body = placeholder.firstElementChild as HTMLElement;
+    const [head, bar, foot] = [...body.children] as HTMLElement[];
+    const held = {
+      body: body.className,
+      head: head.className,
+      words: (head.children[1] as HTMLElement).className,
+      points: (head.children[2] as HTMLElement).className,
+      foot: foot.className,
+    };
+    expect(body.children).toHaveLength(3);
+    expect(head.children).toHaveLength(3);
+    expect(bar.className).toContain("h-2");
+    // The badge's box: 48 px wide and 9:8 tall, as `TierBadge` draws it.
+    expect((head.children[0] as HTMLElement).style.width).toBe("48px");
+    expect((head.children[0] as HTMLElement).style.height).toBe("54px");
+
+    resumeReads();
+    releaseAllReads();
+    const card = await screen.findByTestId("league-card");
+    const cardBody = card.firstElementChild as HTMLElement;
+    const [cardHead, cardBar, cardFoot] = [
+      ...cardBody.children,
+    ] as HTMLElement[];
+    expect({
+      body: cardBody.className,
+      head: cardHead.className,
+      words: (cardHead.children[1] as HTMLElement).className,
+      points: (cardHead.children[2] as HTMLElement).className,
+      foot: cardFoot.className,
+    }).toEqual(held);
+    expect(cardBody.children).toHaveLength(3);
+    expect(cardHead.children).toHaveLength(3);
+    expect(cardBar.className).toContain("h-2");
+    const badge = cardHead.children[0];
+    expect(badge.getAttribute("width")).toBe("48");
+    expect(badge.getAttribute("height")).toBe("54");
+  });
+});
+
+/* The two guesses above are not every card: the line about what the
+   league is waiting for, its bar, and the card of someone waiting for
+   Monday are other heights. The card remembers its own for the account,
+   and its placeholder is that tall the next time. jsdom lays nothing out,
+   so a remembered height is put where the phone keeps it, and a drawn
+   card is given its height by hand. */
+describe("the height the card last had", () => {
+  const KEPT = `tropos.height.${LEAGUE_CARD_HEIGHT}:me`;
+  const rememberCardAt = (height: number) =>
+    localStorage.setItem(
+      KEPT,
+      JSON.stringify({ height, width: window.innerWidth, text: 16 })
+    );
+  const keptHeight = () => {
+    const kept = localStorage.getItem(KEPT);
+    return kept === null
+      ? null
+      : (JSON.parse(kept) as { height: number }).height;
+  };
+  const realOffsetHeight = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "offsetHeight"
+  );
+  /** Every element drawn from here on is `height` px tall. */
+  const layOutAt = (height: number) =>
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get: () => height,
+    });
+  const GROUP = {
+    "leagueStatus/current": {
+      joined: 40,
+      needed: 10,
+      open: true,
+      weekKey: WEEK,
+    },
+    "leagueMembers/me": { tier: "gold", groupId: "g1", weekKey: WEEK },
+    "leagueGroups/g1/standings/me": {
+      uid: "me",
+      name: "Me",
+      tier: "gold",
+      points: 75,
+      done: 3,
+      planned: 4,
+      reachedAt: at(30),
+    },
+  };
+
+  afterEach(async () => {
+    resumeReads();
+    releaseAllReads();
+    await flushSnapshots();
+    if (realOffsetHeight)
+      Object.defineProperty(
+        HTMLElement.prototype,
+        "offsetHeight",
+        realOffsetHeight
+      );
+  });
+
+  it("holds the card of someone not joined while the league is read, with Join at its foot", async () => {
+    rememberCardAt(286);
+    seedFirestore({
+      "leagueStatus/current": { joined: 4, needed: 10, open: false },
+    });
+    deferReads();
+    renderCard();
+    const card = screen.getByRole("region", { name: "Weekly leagues" });
+    expect(card.style.minHeight).toBe("286px");
+    // Join is the stack's last piece and sits at its foot, so the room
+    // the height keeps is above the button.
+    const join = screen.getByRole("button", { name: "Join the league" });
+    expect(join).toHaveClass(JOIN_ACTION);
+    expect(card.firstElementChild?.lastElementChild).toBe(join);
+
+    resumeReads();
+    releaseAllReads();
+    expect(
+      await screen.findByText(
+        "The league starts once 10 people have joined. 4 so far."
+      )
+    ).toBeInTheDocument();
+    // Read: the card is its own height again.
+    expect(card.style.minHeight).toBe("");
+    expect(join.previousElementSibling).toHaveTextContent("The league starts");
+  });
+
+  it("holds nothing the first time", () => {
+    deferReads();
+    renderCard();
+    expect(
+      screen.getByRole("region", { name: "Weekly leagues" }).style.minHeight
+    ).toBe("");
+  });
+
+  it("makes the placeholder for someone who has joined exactly that tall", () => {
+    H.profile = { uid: "me", leagueOptIn: true };
+    rememberCardAt(96);
+    seedFirestore(GROUP);
+    deferReads();
+    renderCard();
+    expect(screen.getByTestId("league-card-loading").style.height).toBe("96px");
+  });
+
+  it("leaves that placeholder its own height the first time", () => {
+    H.profile = { uid: "me", leagueOptIn: true };
+    seedFirestore(GROUP);
+    deferReads();
+    renderCard();
+    expect(screen.getByTestId("league-card-loading").style.height).toBe("");
+  });
+
+  it("makes the page's placeholder for someone not joined at least that tall", () => {
+    rememberCardAt(286);
+    render(<LeagueCardSkeleton optedIn={false} uid="me" />);
+    const placeholder = screen.getByTestId("league-card-loading");
+    expect(placeholder.style.minHeight).toBe("286px");
+    expect(
+      placeholder.firstElementChild?.lastElementChild as HTMLElement
+    ).toHaveClass(JOIN_ACTION);
+  });
+
+  it("remembers a group's card as it is drawn", async () => {
+    H.profile = { uid: "me", leagueOptIn: true };
+    seedFirestore(GROUP);
+    layOutAt(138);
+    renderCard();
+    await screen.findByTestId("league-card");
+    expect(keptHeight()).toBe(138);
+  });
+
+  it("remembers the card of someone not joined only once the league is read", async () => {
+    seedFirestore({
+      "leagueStatus/current": { joined: 4, needed: 10, open: false },
+    });
+    layOutAt(286);
+    deferReads();
+    renderCard();
+    // Short of its waiting line: not a height to hold the next time.
+    expect(keptHeight()).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    await joinCardRead();
+    await waitFor(() => expect(keptHeight()).toBe(286));
+  });
+
+  it("does not remember the line that says the league could not be read", async () => {
+    H.profile = { uid: "me", leagueOptIn: true };
+    layOutAt(72);
+    failNextFirestore("getDoc", { path: "leagueMembers/me" });
+    renderCard();
+    await screen.findByText("Couldn’t load your league.");
+    expect(keptHeight()).toBeNull();
   });
 });
 

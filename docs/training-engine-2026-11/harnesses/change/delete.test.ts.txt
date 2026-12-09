@@ -1,0 +1,62 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { planWithoutSession, type SavedProgrammeCompletion } from "@/lib/workoutCompletion";
+import { liftPlanInput, savedLiftPlan } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { INTERMEDIATE_MAN, NOVICE_MAN, SIX_DAYS_GENERAL } from "@/test/sim/liftPersonas";
+import { HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { BARBELL_EASIER_DAYS, SWAPS_AND_KEEPS, LIGHTER_AFTER_MISSES } from "@/test/sim/actionPersonas";
+import { rebuild, weekOf, check } from "./lib";
+import { capture, personFrom } from "./snapshots";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+type W = { id: string; date: string; programmeCompletion?: SavedProgrammeCompletion };
+it("deleting a logged lift", () => {
+  for (const [persona, weeks] of [[INTERMEDIATE_MAN, 10], [NOVICE_MAN, 10], [SIX_DAYS_GENERAL, 8], [HYBRID_3_4_TRIM, 20], [BARBELL_EASIER_DAYS, 10], [SWAPS_AND_KEEPS, 10], [LIGHTER_AFTER_MISSES, 12]] as const) {
+    const snaps = capture(persona, weeks, "2026-03-09");
+    let reverted = 0, exact = 0, notExact = 0, movedOn = 0, sessions = 0, later = 0, laterReverted = 0;
+    const examples: string[] = [];
+    for (let i = 1; i < snaps.length; i++) {
+      const s = snaps[i], prev = snaps[i - 1];
+      const ws = s.workouts as W[];
+      const newest = ws[0];
+      if (!newest || newest.date !== prev.date || !newest.programmeCompletion) continue;
+      sessions++;
+      // The sim leaves committedExercises empty; the app stores the day's lifts as the save left them.
+      const di0 = newest.programmeCompletion.context.dayIndex;
+      newest.programmeCompletion = { ...newest.programmeCompletion, committedExercises: JSON.parse(JSON.stringify(s.state.workouts[di0]?.exercises ?? [])) } as never;
+      const back = planWithoutSession(s.state, newest.programmeCompletion, newest.id);
+      if (!back) { movedOn++; if (examples.length < 3) examples.push(`   ${s.date}: delete of ${newest.date}'s session leaves the plan (moved on): week ${weekOf(prev.date)} -> ${weekOf(s.date)}, plan wk ${prev.state.weekNumber} -> ${s.state.weekNumber}`); continue; }
+      reverted++;
+      const di = newest.programmeCompletion.context.dayIndex;
+      const strip = (d: unknown) => JSON.stringify(d, (k, v) => (k === "updatedAt" ? undefined : v));
+      if (strip(back.workouts[di]) === strip(prev.state.workouts[di])) exact++;
+      else {
+        notExact++;
+        if (examples.length < 6) {
+          const a = prev.state.workouts[di], b = back.workouts[di];
+          const diffs = b.exercises.map((e, j) => { const o = a.exercises[j]; return o && (o.weight !== e.weight || o.reps !== e.reps || o.sets !== e.sets || o.exerciseId !== e.exerciseId) ? `${o.exerciseId} ${o.sets}x${o.reps}@${o.weight} -> ${e.exerciseId} ${e.sets}x${e.reps}@${e.weight}` : null; }).filter(Boolean);
+          examples.push(`   ${s.date}: delete of ${newest.date}'s session does not give the day back as it was: ${diffs.join(" | ") || `(fields other than sets/reps/weight: ${Object.keys(b).filter((k) => strip((b as never)[k]) !== strip((a as never)[k])).join(",")}; exercise fields: ${[...new Set(b.exercises.flatMap((e, j) => Object.keys(e).filter((k) => strip((e as never)[k]) !== strip((a.exercises[j] as never)?.[k]))))].join(",")})`}`);
+        }
+      }
+      // The session before it, deleted now.
+      const older = ws.find((w) => w.id !== newest.id && w.programmeCompletion && weekOf(w.date) === weekOf(s.date));
+      if (older?.programmeCompletion) { later++; if (planWithoutSession(s.state, older.programmeCompletion, older.id)) laterReverted++; }
+    }
+    P(`${persona.name}: ${sessions} sessions deleted the morning after. Plan put back ${reverted} (exactly as before ${exact}, differently ${notExact}); plan left as it was ${movedOn}. An earlier session of the same week deleted: ${later}, put back ${laterReverted}.`);
+    examples.forEach(P);
+  }
+  // A delete after the lift plan was edited.
+  {
+    const snaps = capture(INTERMEDIATE_MAN, 4, "2026-03-09");
+    const s = snaps.find((x) => x.date === "2026-03-19")!;
+    const p = personFrom(s, "edit then delete"); const saved = savedLiftPlan(p.profile);
+    rebuild(p, liftPlanInput({ profile: p.profile, programState: p.state, saved, draft: { ...saved, sessionMinutes: 45 }, recentLayoff: "none", recentRuns: null, lastSets: lastSetsByExercise(s.workouts as never) }), "minutes");
+    const w = (s.workouts as W[])[0];
+    const back = planWithoutSession(p.state, w.programmeCompletion!, w.id);
+    const tw = trainingWeek({ weekKey: weekOf(p.today), profile: p.profile as never, programState: (back ?? p.state) as never, workouts: (s.workouts as W[]).filter((x) => x.id !== w.id) as never, runs: [] });
+    P(`\nedit (60 -> 45 min) then delete yesterday's session: plan put back=${!!back}; plan days done ${(back ?? p.state).workouts.filter((d) => d.completed).length}; Home lifts ${tw.lifts.done}/${tw.lifts.planned}`);
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/delete.out", out.join("\n"));
+}, 600000);

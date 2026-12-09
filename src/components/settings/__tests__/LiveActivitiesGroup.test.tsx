@@ -16,6 +16,7 @@ const endEveryCard = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@/lib/liveActivities", () => ({ endEveryCard }));
 vi.mock("@/lib/platform", () => ({ isNativePlatform: vi.fn(() => true) }));
 
+import { isNativePlatform } from "@/lib/platform";
 import LiveActivitiesGroup from "../LiveActivitiesGroup";
 import {
   LIVE_ACTIVITIES_OFF_KEY,
@@ -25,11 +26,18 @@ import { readString, remove } from "@/lib/localStore";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isNativePlatform).mockReturnValue(true);
   remove(LIVE_ACTIVITIES_OFF_KEY);
 });
 afterEach(cleanup);
 
 describe("the Live Activities switch", () => {
+  it("hides itself on web browsers where Lock Screen Live Activities do not exist", () => {
+    vi.mocked(isNativePlatform).mockReturnValue(false);
+    const { container } = render(<LiveActivitiesGroup />);
+    expect(container.innerHTML).toBe("");
+  });
+
   it("is on until it is turned off", () => {
     render(<LiveActivitiesGroup />);
     expect(screen.getByText("Lock Screen")).toBeTruthy();

@@ -235,6 +235,15 @@ describe("ProModal — initialPlan", () => {
 });
 
 describe("ProModal — feature-specific hero", () => {
+  it("the default modal shows the ScanTile meal photo beside the feature list (§14w)", () => {
+    renderModal({ onClose: vi.fn() });
+    const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
+    expect(frame).toHaveAttribute("data-scan-tile");
+    expect(
+      screen.getByRole("list", { name: "Pro features" })
+    ).toBeInTheDocument();
+  });
+
   it("the AI-food gate shows the product, not a blurred stand-in", () => {
     renderModal({ onClose: vi.fn(), featureKey: "ai_food_logging" });
     const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
@@ -320,6 +329,50 @@ describe("ProModal — checkout", () => {
     const note = await screen.findByText(/The App Store has your purchase\./);
     expect(note.getAttribute("role")).toBe("status");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("closes the modal as soon as a native purchase completes", async () => {
+    purchaseMock.mockResolvedValueOnce({ kind: "bought" });
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: /Start Pro/ }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("closes the modal after Restore purchases succeeds on iOS", async () => {
+    isNativeIOSMock.mockReturnValue(true);
+    restoreMock.mockResolvedValueOnce({ success: true });
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: "Restore purchases" }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("closes the modal if subscription turns Pro while it is open", async () => {
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      subscriptionTier: "free",
+    });
+    const onClose = vi.fn();
+    const { rerender } = renderModal({ onClose });
+    expect(onClose).not.toHaveBeenCalled();
+
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      subscriptionTier: "pro",
+    });
+    rerender(
+      <MemoryRouter initialEntries={["/upgrade"]}>
+        <ProModal onClose={onClose} />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

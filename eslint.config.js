@@ -6,6 +6,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
+import tropos from "./scripts/eslint/tropos-rules.js";
 
 // The colour, theme and motion rules every source file is held to. A
 // file that needs one rule more (PALETTE_TABLES, below) spreads these
@@ -185,6 +186,91 @@ export default defineConfig([
       ],
     },
   },
+  // ── Single-door localStorage enforcement (replaces localStorageGuard.test.ts) ──
+  // src/lib/localStore.ts is the sole browser wrapper around localStorage so
+  // private-mode, quota, and blocked-storage errors are handled in one place.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/lib/localStore.ts",
+      "src/test/**",
+      "src/**/__tests__/**",
+      "src/**/*.test.{ts,tsx}",
+      "src/**/*.spec.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "localStorage",
+          message:
+            "Use src/lib/localStore.ts (readString/writeString/remove/readJson/writeJson) instead of touching localStorage directly.",
+        },
+      ],
+    },
+  },
+  // ── One date, one time of day, one unit treatment ──────────────────
+  // CLAUDE.md's Conventions, held by scripts/eslint/tropos-rules.js. An
+  // exception is an eslint-disable-next-line at its site with the reason;
+  // --max-warnings 0 fails on one that no longer disables anything.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/test/**",
+      "src/**/__tests__/**",
+      "src/**/*.test.{ts,tsx}",
+      "src/**/*.spec.{ts,tsx}",
+    ],
+    plugins: { tropos },
+    rules: {
+      "tropos/date-treatment": "error",
+      "tropos/time-treatment": "error",
+      "tropos/unit-treatment": "error",
+    },
+  },
+  // The helpers' home, where a date's and a time's patterns are written.
+  {
+    files: ["src/utils/formatters.ts"],
+    plugins: { tropos },
+    rules: {
+      "tropos/date-treatment": ["error", { home: true }],
+      "tropos/time-treatment": ["error", { home: true }],
+    },
+  },
+  // The rasterised share card's compact stats ("12.3km") are a
+  // deliberate variant for its small figures: see distanceLabel2Compact.
+  {
+    files: ["src/components/share/ShareCardRenderer.tsx"],
+    plugins: { tropos },
+    rules: { "tropos/unit-treatment": "off" },
+  },
+  // ── No unconditionally disabled unit/rules tests (replaces noDisabledTests.test.ts) ──
+  // Conditional skips (describe.skipIf, ternary describe.skip) remain allowed.
+  {
+    files: [
+      "src/**/*.test.{ts,tsx}",
+      "scripts/**/*.test.{ts,tsx}",
+      "firestore.*.test.ts",
+      "storage.rules.test.ts",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RESTRICTED_SYNTAX,
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|todo)$/]",
+          message:
+            "Do not commit unconditionally skipped or todo tests. Fix and enable, delete, or use a conditional guard like describe.skipIf(...).",
+        },
+        {
+          selector: "CallExpression[callee.name=/^(xit|xdescribe)$/]",
+          message:
+            "Do not commit xit()/xdescribe() disabled tests. Fix and enable, or delete.",
+        },
+      ],
+    },
+  },
   // ── Cloud Functions (CommonJS runtime) ──────────────────────────────
   {
     files: ["functions/**/*.js"],
@@ -222,6 +308,20 @@ export default defineConfig([
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
           caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|todo)$/]",
+          message:
+            "Do not commit unconditionally skipped or todo tests. Fix and enable, delete, or use a conditional guard like describe.skipIf(...).",
+        },
+        {
+          selector: "CallExpression[callee.name=/^(xit|xdescribe)$/]",
+          message:
+            "Do not commit xit()/xdescribe() disabled tests. Fix and enable, or delete.",
         },
       ],
     },

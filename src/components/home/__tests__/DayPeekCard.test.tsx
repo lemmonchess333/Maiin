@@ -148,6 +148,11 @@ function emptyTotals() {
 // by date string regardless of "future vs past". The weekday is read
 // with the date, at the call: read once when the file loaded, a run that
 // crossed midnight put every later case's Tuesday in last week.
+/** Today, or the day itself when it is still ahead: a case about a run's
+ *  guidance reads it on a day not yet past, whatever day the suite runs
+ *  on (a day before today says what happened, not how to do it). */
+const notAfter = (date: string): string =>
+  localDateString() < date ? localDateString() : date;
 const dayOfThisWeek = (dow: number): string => {
   const todaySunday = new Date();
   todaySunday.setDate(todaySunday.getDate() - todaySunday.getDay() + dow);
@@ -156,6 +161,51 @@ const dayOfThisWeek = (dow: number): string => {
   const d = String(todaySunday.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 };
+
+describe("DayPeekCard — a run on a day before today", () => {
+  it("says it was not done, with no guidance for doing it, and keeps Manage day", () => {
+    const today = localDateString();
+    const date = localDateString(addLocalDays(parseLocalDate(today), -1));
+    const profile = {
+      ...makeProfile(
+        makeSchedule(["run", "run", "run", "run", "run", "run", "run"])
+      ),
+      runMode: "race_prep",
+    } as UserProfile;
+    const program = makeProgramState([
+      makeRunDay({
+        dayIndex: parseLocalDate(date).getDay(),
+        date,
+        weekKey: localWeekKey(parseLocalDate(date)),
+        templateId: "easy_30",
+      }),
+    ]);
+    program.runPlan = {
+      currentWeek: 0,
+      totalWeeks: 16,
+      raceGoal: { distance: "marathon", targetDate: "2027-06-01" },
+    } as ProgramState["runPlan"];
+    renderCard(
+      <DayPeekCard
+        todayKey={today}
+        dateKey={date}
+        profile={profile}
+        programState={program}
+        claimMap={emptyClaimMap}
+        extras={emptyExtras}
+        workouts={[]}
+        dailyTotals={emptyTotals()}
+        onClose={vi.fn()}
+        onManage={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Easy 30")).toHaveTextContent("Easy 30 · Not done");
+    expect(screen.queryByText("Why this run")).toBeNull();
+    expect(screen.queryByText(/min total/)).toBeNull();
+    // Manage day holds Mark as done: what happened can still be said.
+    expect(screen.getByText("Manage day")).toBeInTheDocument();
+  });
+});
 
 describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)", () => {
   it("renders 'Run scheduled' for a planned run day with date+weekKey set", () => {
@@ -270,7 +320,7 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
     } as ProgramState["runPlan"];
     renderCard(
       <DayPeekCard
-        todayKey={localDateString()}
+        todayKey={notAfter(date)}
         dateKey={date}
         profile={profile}
         programState={program}
@@ -383,7 +433,7 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
     const why = (program: ProgramState) => {
       const { unmount } = renderCard(
         <DayPeekCard
-          todayKey={localDateString()}
+          todayKey={notAfter(date)}
           dateKey={date}
           profile={profile}
           programState={program}
@@ -1453,7 +1503,7 @@ describe("DayPeekCard — a long run that finishes at race pace (Run21 (2))", ()
     } as ProgramState["runPlan"];
     return renderCard(
       <DayPeekCard
-        todayKey={localDateString()}
+        todayKey={notAfter(date)}
         dateKey={date}
         profile={profile}
         programState={program}
@@ -1519,7 +1569,7 @@ describe("DayPeekCard — a run in a plan with no race date (Run24 (3))", () => 
     };
     return renderCard(
       <DayPeekCard
-        todayKey={localDateString()}
+        todayKey={notAfter(date)}
         dateKey={date}
         profile={profile}
         programState={program}
@@ -1681,6 +1731,16 @@ describe("DayPeekCard — the lift the week lays on the day", () => {
       />
     );
   }
+
+  /* Owner's recording, 29 November 2026: on the Sunday, Saturday's and
+     Friday's peeks said "Push B · still to do", and Wednesday's offered
+     its easy run's dose and "Why this run". A day before today says what
+     happened: a lift not done there says "Not done", as Your plan does. */
+  it("says a lift still to do was not done on a day before today", () => {
+    renderPeek(day(4), lifts("Pull", "Push", "Legs"), day(6));
+    expect(screen.getByText(/· Not done/)).toBeInTheDocument();
+    expect(screen.queryByText(/still to do/)).toBeNull();
+  });
 
   it("says where a passed lift day's lift went, never that it was missed", () => {
     renderPeek(day(0), lifts("Pull", "Push", "Legs"));

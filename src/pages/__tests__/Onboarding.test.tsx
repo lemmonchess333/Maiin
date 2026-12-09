@@ -37,7 +37,9 @@ import { OBJECTIONABLE_NAME_MESSAGE } from "@/lib/profanityFilter";
 import { track } from "@/lib/lifecycleAnalytics";
 import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
+import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
+import { EQUIPMENT_PHOTOS } from "@/lib/planPhotos";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -155,12 +157,13 @@ describe("onboarding chapters and commit", () => {
   it("requires goal, running intent and limitations, preserving explicit choices on reload", () => {
     open();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /Build muscle/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
       screen.getByRole("region", { name: "Draft week" })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Both" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
@@ -185,6 +188,55 @@ describe("onboarding chapters and commit", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
     expect(complete).not.toHaveBeenCalled();
   });
+  /* Launch list, agent check 9: nobody under 18 gets through setup. The
+     numbers screen is on every sport's path (onboardingFlow), and the
+     review's Start my plan holds the same line, so an answer kept from an
+     earlier visit cannot carry an under-18 year past it. */
+  it.each(["lifting", "running", "both"] as const)(
+    "refuses a year of birth under 18 on the numbers screen and at Start my plan (%s)",
+    async (trainingActivity) => {
+      const tooYoung = String(new Date().getFullYear() - 17);
+      saveOnboardingDraft("setup-test", {
+        ...draft,
+        trainingActivity,
+        activityConfirmed: true,
+        step: 5,
+      });
+      open();
+      expect(
+        screen.getByRole("heading", { name: "Start with your numbers" })
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+        target: { value: "81.5" },
+      });
+      fireEvent.change(screen.getByLabelText("Height (cm)"), {
+        target: { value: "175" },
+      });
+      fireEvent.change(screen.getByLabelText(SETUP.birthYear), {
+        target: { value: tooYoung },
+      });
+      expect(
+        screen.getByText(BIRTH_YEAR_MESSAGES["too-young"])
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+      // The same answers with an adult's year go on: the year is what held it.
+      fireEvent.change(screen.getByLabelText(SETUP.birthYear), {
+        target: { value: "1995" },
+      });
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+      cleanup();
+      saveOnboardingDraft("setup-test", {
+        ...draft,
+        trainingActivity,
+        activityConfirmed: true,
+        step: 7,
+        birthYearText: tooYoung,
+      });
+      open();
+      fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+      expect(complete).not.toHaveBeenCalled();
+    }
+  );
   it("edits from review and commits the exact rendered plan once, including maintenance nutrition", async () => {
     saveOnboardingDraft("setup-test", draft);
     const builder = vi.spyOn(planning, "buildOnboardingPlan");
@@ -521,16 +573,18 @@ describe("the days that suit them", () => {
 describe("activity-relevant setup", () => {
   it("creates a genuine free-running-only plan, skips lift setup and goes on to Home after the offer", async () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
+    expect(
+      screen.getByRole("radio", { name: "Running first" })
+    ).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("radio", { name: "Running" })).toHaveAttribute(
-      "aria-checked",
-      "true"
-    );
+    // DS12 call 2: Running first asks no lifting goal and no lifting week.
+    expect(
+      screen.queryByRole("radiogroup", { name: SETUP.goals })
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("radiogroup", { name: "Lift sessions per week" })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     // A runner is asked for the agreement before About you's numbers.
@@ -610,17 +664,19 @@ describe("activity-relevant setup", () => {
       trainingActivity: "both",
     });
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Edit lift sessions" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Running" }));
+    // DS12 call 2: the sport is its own first step, edited from its row.
+    fireEvent.click(screen.getByRole("button", { name: "Edit training" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     cleanup();
     open();
-    fireEvent.click(screen.getByRole("radio", { name: "Both" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
+    expect(screen.getByText("5 per week")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit lift sessions" }));
     expect(screen.getByRole("radio", { name: "5" })).toHaveAttribute(
       "aria-checked",
       "true"
     );
-    fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
-    expect(screen.getByText("5 per week")).toBeInTheDocument();
   });
   it("keeps a running-first hybrid review led by its run while preserving its lifts", async () => {
     saveOnboardingDraft("setup-test", {
@@ -826,9 +882,10 @@ describe("the first planned run's dose", () => {
 describe("answers the user has not given", () => {
   const reachSetup = () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Build muscle/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Lifting" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   };
 
@@ -890,8 +947,7 @@ describe("answers the user has not given", () => {
 describe("a race with or without its date", () => {
   const reachRunningPlan = () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
   };
@@ -956,8 +1012,7 @@ describe("a race with or without its date", () => {
 
   it("doesn't ask someone new to running, whose plan starts with run-walk", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
@@ -1141,8 +1196,7 @@ describe("a race with or without its date", () => {
 describe("a race chosen from the list", () => {
   const reachEnteredRace = async () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
@@ -1166,8 +1220,7 @@ describe("a race chosen from the list", () => {
 
   it("is offered only for a race you have entered", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
@@ -1243,8 +1296,14 @@ describe("a race chosen from the list", () => {
       runningLongestMinutes: "60",
     });
     open();
-    // The review names the race.
-    expect(screen.getByText(/^London Marathon · /)).toBeInTheDocument();
+    // The review names the race: its hero counts down to it (DS12 call 3),
+    // and the line under the hero names it.
+    expect(
+      screen.getByRole("heading", { name: /^\d+ weeks to your marathon$/ })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/^London Marathon · /).length).toBeGreaterThan(
+      0
+    );
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
     const { profileData, programState } = complete.mock.calls[0][0];
@@ -1285,18 +1344,23 @@ describe("the goal is named the same way throughout", () => {
     saveOnboardingDraft("setup-test", { ...draft, step: 0 });
     open();
     expect(
-      screen.getByRole("button", { name: /Build muscle/ })
+      screen.getByRole("radio", { name: "Build muscle" })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Hypertrophy/ })
     ).not.toBeInTheDocument();
   });
 
-  it("titles the last step Your plan", () => {
+  /* DS12 call 3: the last step's heading is the plan's hero. Without a race
+     it opens on the first week, its counts in the line under it. */
+  it("titles the last step by the plan: the first week without a race", () => {
     saveOnboardingDraft("setup-test", { ...draft, step: 7 });
     open();
     expect(
-      screen.getByRole("heading", { name: "Your plan" })
+      screen.getByRole("heading", { name: "Your first week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("3 lifts, and your runs whenever you like.")
     ).toBeInTheDocument();
   });
 });
@@ -1348,8 +1412,7 @@ describe("where the draft week is worth showing", () => {
 describe("new runners", () => {
   const reachRunStep = () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   };
 
@@ -1455,9 +1518,10 @@ describe("new runners", () => {
     cleanup();
     localStorage.clear();
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Support my running/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Both" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Support my running" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
     expect(
@@ -1676,10 +1740,11 @@ describe("the longest run setup states", () => {
   });
 });
 
-/* DS3: each choice shows a drawing of what it leads to. The drawings are
-   decorative, so the exact names below prove they add nothing to what a
-   screen reader hears, and the e2e selectors that find these cards by
-   name keep working. */
+/* DS3: each choice shows a drawing of what it leads to; the goals and
+   Lifting, Running or Both are photographs instead (owner, 30 November
+   2026). The pictures are decorative, so the exact names below prove they
+   add nothing to what a screen reader hears, and the e2e selectors that
+   find these cards by name keep working. */
 describe("choices with drawings", () => {
   const artOf = (name: string | RegExp) => {
     const card = screen.getByRole("button", { name });
@@ -1691,34 +1756,59 @@ describe("choices with drawings", () => {
     };
   };
 
-  it("draws each goal, and the drawing adds nothing to its name", () => {
+  const photoOf = (group: string, name: string) =>
+    within(screen.getByRole("radiogroup", { name: group }))
+      .getByRole("radio", { name })
+      .querySelector("img")
+      ?.getAttribute("src") ?? "";
+
+  it("shows each goal's photograph, which adds nothing to its name", () => {
     open();
-    expect(artOf("Build muscle").img).toMatch(/\/form-art\/db-curl\.webp$/);
-    expect(artOf("Get stronger").img).toMatch(/\/form-art\/squat\.webp$/);
-    // Every goal is a drawn figure: a swing for fat loss, the run card's
-    // runner for running.
-    expect(artOf("Lose fat").img).toMatch(
-      /\/form-art\/kettlebell-swing\.webp$/
-    );
-    expect(artOf("General fitness").img).toMatch(/\/form-art\/push-ups\.webp$/);
-    expect(artOf("Support my running").kind).toBe("run");
-    expect(artOf("Support my running").img).toMatch(
-      /\/form-art\/run-easy\.webp$/
-    );
+    fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const photos = [
+      ["Build muscle", /lift-build-muscle\.webp$/],
+      ["Get stronger", /lift-get-stronger\.webp$/],
+      ["Lose fat", /lift-lose-fat\.webp$/],
+      ["General fitness", /lift-general-fitness\.webp$/],
+      ["Support my running", /lift-support-running\.webp$/],
+    ] as const;
+    for (const [name, photo] of photos)
+      expect(photoOf(SETUP.goals, name)).toMatch(photo);
   });
 
-  it("draws the kit each setup means, and experience as a level", () => {
+  it("asks the sport first, each a photograph, nothing chosen for you", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Build muscle/ }));
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    for (const [name, photo] of [
+      ["Running first", /sport-running\.webp$/],
+      ["Strength first", /sport-lifting\.webp$/],
+      ["Run + strength", /sport-both\.webp$/],
+    ] as const) {
+      expect(photoOf(SETUP.activities, name)).toMatch(photo);
+      expect(screen.getByRole("radio", { name })).toHaveAttribute(
+        "aria-checked",
+        "false"
+      );
+    }
+    // "First" says the other sport can be added any time, so Strength
+    // first promises no runs it does not plan.
+    expect(
+      screen.getByRole("radio", { name: "Strength first" })
+    ).toHaveAccessibleDescription("Lifts only. Add runs any time");
+  });
+
+  it("draws each equipment setup as a photograph card, and experience as a level", () => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Lifting" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(artOf(/Full gym/).img).toMatch(/chest-press-machine\.webp$/);
-    // The approved incline press still pictures dumbbells and a bench
-    // while the flat bench illustration is withheld.
-    expect(artOf(/Home gym/).img).toMatch(/incline-db-press\.webp$/);
-    expect(artOf(/Minimal/).img).toMatch(/goblet-squat\.webp$/);
-    expect(artOf(/No equipment/).img).toMatch(/bodyweight-squat\.webp$/);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(artOf(/Full gym/).img).toBe(EQUIPMENT_PHOTOS.full_gym);
+    expect(artOf(/Home gym/).img).toBe(EQUIPMENT_PHOTOS.home_gym);
+    expect(artOf(/Minimal/).img).toBe(EQUIPMENT_PHOTOS.minimal);
+    expect(artOf(/No equipment/).img).toBe(EQUIPMENT_PHOTOS.no_equipment);
     for (const [name, solid] of [
       [/New to lifting/, 1],
       [/Some experience/, 2],
@@ -1747,18 +1837,26 @@ describe("setup, by the names the journeys use", () => {
 
   it("reaches Start my plan, with every answer the journeys give on its screen", async () => {
     open();
-    for (const aim of SETUP_OPTIONS.aims)
-      expect(button(aim)).toBeInTheDocument();
-    fireEvent.click(button("Get stronger"));
-    next();
-
     for (const activity of SETUP_OPTIONS.activities)
       expect(
         within(group(SETUP.activities)).getByRole("radio", { name: activity })
       ).toBeInTheDocument();
     fireEvent.click(
-      within(group(SETUP.activities)).getByRole("radio", { name: "Both" })
+      within(group(SETUP.activities)).getByRole("radio", {
+        name: "Run + strength",
+      })
     );
+    next();
+
+    for (const aim of SETUP_OPTIONS.aims)
+      expect(
+        within(group(SETUP.goals)).getByRole("radio", { name: aim })
+      ).toBeInTheDocument();
+    fireEvent.click(
+      within(group(SETUP.goals)).getByRole("radio", { name: "Get stronger" })
+    );
+    next();
+
     for (const days of SETUP_OPTIONS.liftDays)
       expect(
         within(group(SETUP.liftDays)).getByRole("radio", { name: days })
@@ -2135,9 +2233,10 @@ describe("goal weight and weekly pace", () => {
 describe("what each answer changes (FV3)", () => {
   it("shows the first lift for the kit chosen, and changes it with the kit", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Build muscle/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Lifting" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     // Nothing chosen yet: no lift for a kit nobody picked.
     expect(
@@ -2332,12 +2431,18 @@ describe("body answers through interruptions", () => {
 describe("the agreement to store health details", () => {
   const healthStep = () =>
     screen.getByRole("heading", { name: SETUP.healthDetails });
+  /** The chapter the bar marks as this one. */
+  const chapterNow = () =>
+    within(screen.getByRole("list", { name: "Setup chapters" }))
+      .getAllByRole("listitem")
+      .find((item) => item.getAttribute("aria-current") === "step")!;
   const toAgreement = () => {
-    // A lifter: aim, week, kit, then the agreement.
+    // A lifter: the sport, aim, week, kit, then the agreement.
     open();
-    fireEvent.click(screen.getByRole("button", { name: /Get stronger/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
-    fireEvent.click(screen.getByRole("radio", { name: "Lifting" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Get stronger" }));
+    fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
     fireEvent.click(screen.getByRole("button", { name: SETUP.continue }));
     fireEvent.click(screen.getByRole("button", { name: /Full gym/ }));
     fireEvent.click(screen.getByRole("button", { name: /Some experience/ }));
@@ -2360,8 +2465,10 @@ describe("the agreement to store health details", () => {
     toAgreement();
     expect(healthStep()).toHaveFocus();
     // About you opens on it: the agreement, the limitations, the numbers.
-    expect(screen.getByText("About you ·", { exact: false })).toBeVisible();
-    expect(screen.getByText("1 of 3 in this chapter")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("banner")).getByText("About you")
+    ).toBeVisible();
+    expect(chapterNow()).toHaveAccessibleName("About you, step 1 of 3");
     for (const line of [
       HEALTH_CONSENT_COPY.stored,
       HEALTH_CONSENT_COPY.use,
@@ -2382,7 +2489,7 @@ describe("the agreement to store health details", () => {
     expect(
       screen.getByRole("heading", { name: "Anything to work around?" })
     ).toBeInTheDocument();
-    expect(screen.getByText("2 of 3 in this chapter")).toBeInTheDocument();
+    expect(chapterNow()).toHaveAccessibleName("About you, step 2 of 3");
     expect(
       loadOnboardingDraft("setup-test", ONBOARDING_MAX_STEP)
     ).toMatchObject({
@@ -2456,6 +2563,44 @@ describe("the agreement to store health details", () => {
     localStorage.setItem("tropos.usageAnalytics.off", "1");
     toAgreement();
     expect(screen.getByText(USAGE_ANALYTICS_OFF_NOTICE)).toBeInTheDocument();
+  });
+
+  it("says where you are once: the bar, its chapter filling a step at a time", () => {
+    toAgreement();
+    const fillOf = (item: HTMLElement) =>
+      item.querySelector<HTMLElement>("[data-chapter-fill]")!.style.transform;
+    const items = within(
+      screen.getByRole("list", { name: "Setup chapters" })
+    ).getAllByRole("listitem");
+    const now = items.indexOf(chapterNow());
+    // The chapters before are full, this one a third (step 1 of 3), the
+    // rest empty.
+    expect(items.slice(0, now).map(fillOf)).toEqual(
+      items.slice(0, now).map(() => "scaleX(1)")
+    );
+    expect(fillOf(items[now])).toMatch(/^scaleX\(0\.3333/);
+    expect(items.slice(now + 1).map(fillOf)).toEqual(
+      items.slice(now + 1).map(() => "scaleX(0)")
+    );
+    // No count beside the chapter's name, and no line over the question.
+    expect(screen.queryByText(/\d+ ?\/ ?\d+/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/in this chapter/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: SETUP.agreeHealth }));
+    expect(fillOf(chapterNow())).toMatch(/^scaleX\(0\.6666/);
+  });
+
+  it("puts Not now at the foot, under I agree", () => {
+    toAgreement();
+    const agree = screen.getByRole("button", { name: SETUP.agreeHealth });
+    const decline = screen.getByRole("button", {
+      name: HEALTH_CONSENT_COPY.decline,
+    });
+    // In the footer with the yes, not among the agreement's words.
+    expect(decline.closest("footer")).toBe(agree.closest("footer"));
+    expect(decline.closest("footer")).not.toBeNull();
+    expect(
+      agree.compareDocumentPosition(decline) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("says why on Not now, and offers going back, deleting the account and signing out", async () => {
@@ -2684,5 +2829,171 @@ describe("the exercise warning", () => {
     open();
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText(EXERCISE_WARNING)).not.toBeInTheDocument();
+  });
+});
+
+/* DS12 call 3: setup's end reveals the plan. A race plan counts down to its
+   race over its season; every other plan opens on its week. Under it, the
+   lifting: where the main lifts start and how they climb, in the rules
+   sheet's words, never a weight promised for a later week. */
+describe("the plan revealed at setup's end", () => {
+  it("counts a race plan down over its season, with today's fitness and the leg trim", async () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      primaryGoal: "hypertrophy",
+      daysPerWeek: 4,
+      experience: "intermediate",
+      runMode: "race_prep",
+      raceDistance: "half",
+      raceTargetDate: localDateString(addLocalDays(new Date(), 16 * 7)),
+      recentRaceDistance: "10k",
+      recentRaceMinutes: "50",
+      recentRaceSeconds: "00",
+      runningWeekMinutes: "120",
+      runningLongestMinutes: "50",
+      trainingActivity: "both",
+    });
+    open();
+    expect(
+      screen.getByRole("heading", { name: /^\d+ weeks to your half$/ })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("region", { name: "Your season" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Your recent 10K puts your half at about .+ today\.$/)
+    ).toBeInTheDocument();
+    const lifting = screen.getByRole("region", { name: "Your lifting" });
+    expect(
+      within(lifting).getByText(
+        /fewer leg sets a week while your runs build\.$/
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(lifting).getByText(/^When every set hits its target/)
+    ).toBeInTheDocument();
+    expect(within(lifting).getAllByRole("listitem").length).toBeGreaterThan(0);
+    // No week is promised a weight.
+    expect(screen.queryByText(/by week \d+/i)).toBeNull();
+  });
+
+  it("opens a lifter's plan with no race on the week, and draws no season", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      experience: "beginner",
+      runFrequency: "none",
+      trainingActivity: "lifting",
+    });
+    open();
+    expect(
+      screen.getByRole("heading", { name: "Your first week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("3 lifts, built from your answers.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Your season" })).toBeNull();
+    // A beginner's plan has no lighter weeks, and the card says nothing of
+    // them: "schedules none" needs the rules sheet's heading to read.
+    expect(
+      within(screen.getByRole("region", { name: "Your lifting" })).queryByText(
+        /schedules none/
+      )
+    ).toBeNull();
+  });
+
+  it("says nothing of lifting or a prediction for a runner with no race time", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      daysPerWeek: 0,
+      trainingActivity: "running",
+      primaryGoal: "running",
+    });
+    open();
+    expect(screen.queryByRole("region", { name: "Your lifting" })).toBeNull();
+    expect(screen.queryByText(/^Your recent /)).toBeNull();
+  });
+
+  it("hides usual-days selection on freeform running-only and ignores stale trainingDays in buildOnboardingPlan", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 3,
+      daysPerWeek: 0,
+      trainingActivity: "running",
+      primaryGoal: "running",
+      runFrequency: "regular",
+      runMode: "freeform",
+      runConfirmed: true,
+      trainingDays: [1],
+    });
+    open();
+    expect(screen.queryByText(USUAL_DAYS_COPY.title)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+
+    const built = planning.buildOnboardingPlan(
+      {
+        ...draft,
+        daysPerWeek: 0,
+        runFrequency: "regular",
+        runMode: "freeform",
+        weeklyRunDays: 3,
+        trainingDays: [1],
+      },
+      "recomp",
+      localDateString(new Date())
+    );
+    expect(built.profileUpdates.weeklyRunDaysTarget).toBe(0);
+  });
+
+  it("walks through newly required lifting steps when switching from Running to Both at Review", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 7,
+      daysPerWeek: 0,
+      trainingActivity: "running",
+      activityConfirmed: true,
+      primaryGoal: "running",
+      goalConfirmed: true,
+      equipmentConfirmed: false,
+      experienceConfirmed: false,
+      injuries: [],
+    });
+    open();
+    fireEvent.click(screen.getByText("Your answers"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit training" }));
+
+    fireEvent.click(screen.getByRole("radio", { name: "Run + strength" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Training goal (step 0) because goal came from Running
+    expect(
+      screen.getByRole("radiogroup", { name: "Training goal" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Lift sessions per week (step 1) so 4 lift days isn't assumed unread
+    const liftDaysGroup = screen.getByRole("radiogroup", {
+      name: "Lift sessions per week",
+    });
+    expect(liftDaysGroup).toBeInTheDocument();
+    fireEvent.click(within(liftDaysGroup).getByRole("radio", { name: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Stops at Setup (step 2)
+    const fullGym = screen.getByRole("button", { name: /^Full gym/ });
+    expect(fullGym).toBeInTheDocument();
+    fireEvent.click(fullGym);
+    fireEvent.click(screen.getByRole("button", { name: /^New to lifting/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Skips already-answered Running (step 3) and health consent, stops at Limitations (step 4)
+    expect(screen.getByText(EXERCISE_WARNING)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(`^${SETUP.noInjuries}`) })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
+
+    // Lands back on Review with Start my plan enabled
+    expect(screen.getByRole("button", { name: "Start my plan" })).toBeEnabled();
   });
 });

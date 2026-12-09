@@ -32,7 +32,7 @@
  * Out of v1: pagination beyond 50, status filters
  * (pending/resolved), ban-user flow. Each is a small follow-up.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { isAdminUid } from "@/lib/adminAuth";
@@ -67,7 +67,8 @@ interface ReportTarget {
   name?: string | null;
   segmentId?: string;
   /** A reported post's photos (Soc15 call 2): the download URLs of its own
-   *  uploads only, resolved by the server (functions/lib/postPhotos.js). */
+   *  uploads only, resolved by the server (functions/lib/postPhotos.js, and
+   *  for a Space post functions/lib/spacePostPhoto.js). */
   photos?: string[];
 }
 
@@ -176,7 +177,7 @@ function targetPhotos(report: Report): string[] {
     .slice(0, 4);
 }
 
-function targetPreview(report: Report): string {
+function targetPreview(report: Report): ReactNode {
   const t = report.target;
   if (!t) return "(target unavailable)";
   if (
@@ -185,8 +186,17 @@ function targetPreview(report: Report): string {
   )
     return t.text || "(empty comment)";
   if (report.targetType === "user") return t.displayName || "(user)";
-  if (report.targetType === "space_post")
-    return t.title || t.body || "(empty post)";
+  // A Space post can have both, and the body is what was written: the
+  // moderator reads the post as its readers did.
+  if (report.targetType === "space_post") {
+    if (!t.title || !t.body) return t.title || t.body || "(empty post)";
+    return (
+      <>
+        <span className="block font-medium">{t.title}</span>
+        <span className="block">{t.body}</span>
+      </>
+    );
+  }
   if (report.targetType === "segment") return t.name || "(segment)";
   return (
     t.caption ||

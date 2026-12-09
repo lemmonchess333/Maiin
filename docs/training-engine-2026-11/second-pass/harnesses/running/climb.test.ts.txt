@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { generateRacePlanV2 } from "@/features/program/runScheduler";
+import { defaultWeekSchedule } from "@/lib/scheduleUtils";
+import { runMinutesAtPace } from "@/features/program/planShape";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
+it("climb", () => {
+  for (const [dist, climbs] of [["5k", [0, 60, 200, 1000, 3000, 20000]], ["10k", [0, 150, 500, 2000, 20000]], ["half", [0, 300, 1000, 5000]], ["marathon", [0, 500, 2500, 8000]], ["50k", [0, 1500, 4000, 20000]]] as const)
+    for (const climbM of climbs) {
+      const plan = generateRacePlanV2({ weekSchedule: defaultWeekSchedule(0, 4), raceGoal: { distance: dist as never, targetDate: "2027-03-21", climbM }, weeklyRunDays: 4, currentDate: "2026-11-30", weekStart: "2026-11-30", recentLayoff: "none", easyPaceSPerKm: 360, runningBaseline: { version: 1, experience: "regular", weeklyMinutes: 200, longestRunMinutes: 70, confirmedAt: "2026-11-30", source: "self_reported" }, runTimeLimits: null, newRunnerUntil: null, recentRuns: null });
+      const longs = plan.weeks.map((w) => w.find((r) => r.type === "long")?.templateId ?? "-");
+      const peak = Math.max(...plan.weeks.flat().filter((r) => r.type === "long").map((r) => runMinutesAtPace(r.templateId, 360)));
+      const q = [...new Set(plan.weeks.flat().filter((r) => r.type === "intervals" || r.type === "tempo").map((r) => r.templateId))];
+      const s = getRaceGoalPlannerState({ distance: dist as never, climbM, targetDate: "2027-03-21", currentDate: "2026-11-30", liftDays: 0, weeklyRunDays: 4, easyPaceSPerKm: 360 } as never);
+      console.log(`${dist} climb ${climbM} m (${(climbM / ({ "5k": 5, "10k": 10, half: 21.1, marathon: 42.2, "50k": 50 } as Record<string, number>)[dist]).toFixed(0)} m/km): peak long ${Math.round(peak)} min | "${s.statusTitle}" | longs ${longs.join(" ")} | quality ${q.join(",")}`);
+    }
+  void RUN_TEMPLATES;
+});

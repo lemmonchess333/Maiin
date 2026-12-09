@@ -12,18 +12,24 @@ import {
   WATER_PRESETS,
   MAX_SINGLE_LOG_ML,
   formatWaterVolume,
+  waterTargetWords,
 } from "@/lib/waterUnits";
 import type { WaterDrink } from "@/lib/waterActions";
 import { formatTimeOfDay } from "@/utils/formatters";
 import { Collapse } from "@/components/ui/Collapse";
+import InlineNumerals from "@/components/ui/InlineNumerals";
+
+const DRINKS_PREVIEW_LIMIT = 4;
 
 export default function WaterSizeSheet({
   open,
   onClose,
   onLog,
   totalMl,
+  targetMl,
   drinks,
   onRemoveDrink,
+  title = "Water today",
 }: {
   open: boolean;
   onClose: () => void;
@@ -31,12 +37,17 @@ export default function WaterSizeSheet({
   /** The day's total, shown beside the title. Undefined on call sites
    *  that only add (the full-width card), which then render no log. */
   totalMl?: number;
+  /** Daily hydration target in ml, shown beside the day's running total. */
+  targetMl?: number;
   /** Today's drinks, newest first. Each row takes back THAT drink. */
   drinks?: WaterDrink[];
   onRemoveDrink?: (id: string) => void | boolean;
+  /** Sheet title; defaults to "Water today" on Home and today's Food view. */
+  title?: string;
 }) {
   const amountId = useId();
   const [customOpen, setCustomOpen] = useState(false);
+  const [showAllDrinks, setShowAllDrinks] = useState(false);
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const value = Number(amount);
@@ -52,6 +63,7 @@ export default function WaterSizeSheet({
       return;
     }
     haptic();
+    setShowAllDrinks(false);
     onClose();
   }
   /* Removal keeps the sheet OPEN, unlike a log. Taking one drink back is
@@ -66,11 +78,26 @@ export default function WaterSizeSheet({
     haptic("light");
   }
 
+  const targetSummary =
+    totalMl !== undefined && targetMl !== undefined
+      ? waterTargetWords(totalMl, targetMl)
+      : null;
+  const visibleDrinks =
+    drinks && !showAllDrinks && drinks.length > DRINKS_PREVIEW_LIMIT
+      ? drinks.slice(0, DRINKS_PREVIEW_LIMIT)
+      : drinks;
+  const hasMoreDrinks = !!drinks && drinks.length > DRINKS_PREVIEW_LIMIT;
+
   return (
     <BottomSheet
       open={open}
-      onOpenChange={(next) => !next && onClose()}
-      title="Water today"
+      onOpenChange={(next) => {
+        if (!next) {
+          setShowAllDrinks(false);
+          onClose();
+        }
+      }}
+      title={title}
     >
       <div className="overflow-y-auto px-4 py-4 space-y-3">
         {/* The day's running total, beside the presets that change it.
@@ -81,7 +108,14 @@ export default function WaterSizeSheet({
           <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
             {formatWaterVolume(totalMl)}
             <span className="ml-2 text-xs font-medium font-sans text-muted-foreground">
-              today
+              {targetSummary ? (
+                <>
+                  {targetSummary.met && <span aria-hidden="true">· </span>}
+                  <InlineNumerals>{targetSummary.words}</InlineNumerals>
+                </>
+              ) : (
+                "today"
+              )}
             </span>
           </p>
         )}
@@ -193,11 +227,11 @@ export default function WaterSizeSheet({
             the thing you just logged. Entries written before receipts
             carried a time still list; they show no time rather than
             being dropped. */}
-        {drinks && drinks.length > 0 && onRemoveDrink && (
+        {visibleDrinks && visibleDrinks.length > 0 && onRemoveDrink && (
           <div className="border-t border-border/50 pt-3 space-y-1">
             <SectionLabel>Today&rsquo;s drinks</SectionLabel>
             <ul className="space-y-1">
-              {drinks.map((drink) => (
+              {visibleDrinks.map((drink) => (
                 <li key={drink.id} className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
@@ -227,6 +261,19 @@ export default function WaterSizeSheet({
                 </li>
               ))}
             </ul>
+            {hasMoreDrinks && drinks && (
+              <Button
+                variant="ghost"
+                size="md"
+                fullWidth
+                className="text-muted-foreground"
+                onClick={() => setShowAllDrinks((v) => !v)}
+              >
+                {showAllDrinks
+                  ? "Show fewer"
+                  : `Show all ${drinks.length} drinks`}
+              </Button>
+            )}
           </div>
         )}
         {error && (

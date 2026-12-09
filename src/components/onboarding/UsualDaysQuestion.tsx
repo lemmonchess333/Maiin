@@ -67,12 +67,14 @@ export default function UsualDaysQuestion({
             return (
               <Button
                 key={day}
-                variant={on ? "primary" : "secondary"}
+                variant="secondary"
                 aria-pressed={on}
                 aria-label={DAY_LABELS[day]}
                 onClick={() => toggle(day)}
                 className={cn(
-                  "@container w-full min-w-0 min-h-[44px] px-0 text-micro"
+                  "@container w-full min-w-0 min-h-[44px] px-0 text-micro",
+                  on &&
+                    "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                 )}
               >
                 <span className="@max-[2.75em]:hidden">{DAY_LABELS[day]}</span>

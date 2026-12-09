@@ -25,7 +25,7 @@ export default function AdaptiveWarmupBar({
   const pct = Math.round(Math.max(0, Math.min(fraction, 1)) * 100);
 
   return (
-    <div className="mt-2" role="status" aria-live="polite">
+    <div className="mt-2 mb-3" role="status" aria-live="polite">
       <div className="flex items-center justify-between gap-2 mb-1">
         <span className="text-micro font-medium text-muted-foreground">
           Learning your metabolism
@@ -38,7 +38,7 @@ export default function AdaptiveWarmupBar({
         </span>
       </div>
       <div
-        className="h-1 rounded-full overflow-hidden"
+        className="h-1.5 rounded-full overflow-hidden"
         style={{ background: "hsl(var(--nutrition) / 0.12)" }}
       >
         <div

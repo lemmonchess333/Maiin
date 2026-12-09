@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { plannedRunVerdict, workPaceSeconds } from "@/lib/plannedRunVerdict";
-import { paceTableFromFitness, resolveSessionPaces } from "@/lib/runPaces";
+import {
+  paceTableFromFitness,
+  resolveSessionPaces,
+  trainingBands,
+} from "@/lib/runPaces";
 import { heatEasedPaceTable } from "@/lib/heatAdjustment";
 import type { RunPlanMetadata } from "@/lib/runPlanMetadata";
 import {
@@ -216,6 +220,58 @@ describe("plannedRunVerdict — a goal-pace tempo judged against its goal", () =
         unit: "km",
       })?.tone
     ).toBe("on");
+  });
+});
+
+/* RUN-EV-08 and Run20 (1): a benchmark the app derived and the runner has
+   not accepted sets no paces, so the plan gave its sessions their effort
+   words. The verdict judges a run against what the plan prescribed, so it
+   says nothing of such a run, as it says nothing with no benchmark. The
+   simulator's new marathoner: the app derives VDOT 32.4 from their time
+   trial, the runner is 30.9, and their tempos, held at their own tempo
+   pace, read slow against the derived one. */
+describe("plannedRunVerdict — a benchmark the runner never accepted", () => {
+  const derived = { benchmark: null, vdot: 32.4 };
+  const pending = { ...derived, pendingConfirmation: true };
+  const accepted = { ...derived, pendingConfirmation: false };
+  const own = trainingBands(30.9);
+  const ownTempo = (own.threshold[0] + own.threshold[1]) / 2;
+  const ownEasy = (own.easy[0] + own.easy[1]) / 2;
+  const judge = (
+    runFitness: typeof pending | typeof accepted,
+    templateId: string,
+    pace: number
+  ) => {
+    // A tempo's whole run carries its warm-up and cool-down.
+    const tempo = templateId.startsWith("tempo");
+    return plannedRunVerdict({
+      planMetadata: planned(templateId),
+      avgPaceSeconds: tempo ? pace + 30 : pace,
+      workPaceSeconds: tempo ? pace : null,
+      distance: 8000,
+      runFitness,
+      unit: "km",
+    });
+  };
+
+  it("never calls a tempo slow against it", () => {
+    expect(judge(pending, "tempo_20", ownTempo)).toBeNull();
+    expect(judge(pending, "tempo_20", ownTempo + 60)).toBeNull();
+  });
+
+  it("judges no other session against it either", () => {
+    expect(judge(pending, "easy_30", ownEasy)).toBeNull();
+    expect(judge(pending, "easy_30", ownEasy - 90)).toBeNull();
+  });
+
+  it("judges against it once the runner accepts it", () => {
+    // Anchor: the same tempo against the accepted benchmark is slow, so
+    // the cases above are judged by the gate, not by the pace.
+    expect(judge(accepted, "tempo_20", ownTempo)?.tone).toBe("slow");
+    // A derived benchmark from before the flag is confirmed by default.
+    expect(judge(derived as typeof accepted, "tempo_20", ownTempo)?.tone).toBe(
+      "slow"
+    );
   });
 });
 

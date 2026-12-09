@@ -438,6 +438,33 @@ describe("newRunnerRaceNote", () => {
     expect(plan(null).newRunnerNote).toBeNull();
     expect(getRaceGoalPlannerState(base).newRunnerNote).toBeNull();
   });
+
+  /* Past the window, 40 minutes in one go, a new runner's long run climbs
+     the plan's own ladder, so the line reads the plan's longest run, as
+     the status line does, not the build's five minutes a week. */
+  it("reads the plan's own long run once the window is over", () => {
+    const marathon = (weeks: number) =>
+      getRaceGoalPlannerState({
+        ...base,
+        targetDate: weeksOut(weeks),
+        newRunnerUntil: until,
+        easyPaceSPerKm: 470,
+      });
+    // Twenty weeks out the plan's long run reaches 16 km, about 2 h 5 min
+    // at 7:50 /km, which the status line says too.
+    expect(marathon(20).newRunnerNote).toBe(
+      "Your plan builds to about 2 h 5 min of running by then, and a marathon takes about 4 h 55 min. You can run-walk it, or choose a later date."
+    );
+    expect(marathon(20).statusDescription).toContain(
+      "Your longest run will be 16 km, about 2 h 5 min."
+    );
+    // Twenty-four weeks out it reaches 22 km, about 2 h 50 min: more than
+    // half the marathon. The build's minutes alone said 1 h 50.
+    expect(marathon(24).statusDescription).toContain(
+      "Your longest run will be 22 km, about 2 h 50 min."
+    );
+    expect(marathon(24).newRunnerNote).toBeNull();
+  });
 });
 
 describe("raceTargetVerdict — A2 feasibility (display register)", () => {
@@ -483,6 +510,27 @@ describe("raceTargetVerdict — A2 feasibility (display register)", () => {
     // note (the enrichment gate declines the goal pace on the same band).
     expect(at(1090).line).toMatch(/paces stay on your current fitness/i);
     expect(at(1130).line).not.toMatch(/paces stay on your current fitness/i);
+  });
+
+  it("a half or marathon stretch run past threshold says the paces stay, as the gate holds them (running 5)", () => {
+    // Current VDOT 49.8: threshold 4:16 to 4:21 /km.
+    const at = (distance: "half" | "marathon", timeS: number) =>
+      raceTargetVerdict({
+        unit: "km",
+        distance,
+        targetTimeS: timeS,
+        runFitness: fitness,
+      })!;
+    const hold = /paces stay on your current fitness/i;
+    // 1:27 half: a stretch at 4:07 /km, past threshold's fast edge.
+    expect(at("half", 5220).band).toBe("stretch");
+    expect(at("half", 5220).line).toMatch(hold);
+    // 1:30 half: within reach, its pace trained.
+    expect(at("half", 5400).band).toBe("within_reach");
+    expect(at("half", 5400).line).not.toMatch(hold);
+    // 3:02 marathon: a stretch at 4:19 /km, slower than threshold.
+    expect(at("marathon", 10920).band).toBe("stretch");
+    expect(at("marathon", 10920).line).not.toMatch(hold);
   });
 
   it("the band is unit-free; only the quoted goal pace converts", () => {
@@ -743,5 +791,32 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
     expect(raceRunDaysNote("100k", 4)).toBeNull();
     // A road race's notes are unchanged.
     expect(raceRunDaysNote("marathon", 3)).toBeNull();
+  });
+
+  it("notes marathon durability range when recent weekly volume trails short-distance VDOT", () => {
+    const fitness = {
+      benchmark: { distanceM: 5000, timeS: 1200 }, // 20:00 5K (~49.8 VDOT)
+      vdot: null,
+      source: "manual" as const,
+    };
+    const lowVolume = raceTargetVerdict({
+      distance: "marathon",
+      targetTimeS: 3 * 3600 + 12 * 60, // ~3:12 marathon, VDOT-equivalent on paper
+      runFitness: fitness,
+      unit: "km",
+      avgWeeklyKm: 22,
+    });
+    expect(lowVolume?.line).toMatch(
+      /At 22 km\/wk of recent volume, marathon durability typically points closer to /
+    );
+
+    const highVolume = raceTargetVerdict({
+      distance: "marathon",
+      targetTimeS: 3 * 3600 + 12 * 60,
+      runFitness: fitness,
+      unit: "km",
+      avgWeeklyKm: 95,
+    });
+    expect(highVolume?.line).not.toMatch(/marathon durability/);
   });
 });

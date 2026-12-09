@@ -13,6 +13,7 @@
  * Recently deleted meals and the exports moved into one "Your data" page,
  * the Data & Storage section Set1 and Home2/Food6 put them in.
  */
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { m } from "framer-motion";
 import {
@@ -38,6 +39,9 @@ import SettingsAvatar from "@/components/settings/SettingsAvatar";
 import SettingsOfflineBanner from "@/components/settings/SettingsOfflineBanner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { haptic } from "@/lib/haptic";
+import { resolveLiftUnit } from "@/lib/liftLoad";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
+import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 
 declare const __APP_VERSION__: string;
 
@@ -174,6 +178,76 @@ export default function SettingsIndex() {
       "Free"
     );
 
+  const rowValues: Record<string, ReactNode> = {
+    account: plan,
+  };
+  if (profile) {
+    const liftDays = profile.weekSchedule
+      ? profile.weekSchedule.filter(
+          (d) => d.type === "lift" || d.type === "both"
+        ).length
+      : (profile.daysPerWeek ?? 0);
+    if (liftDays > 0) {
+      rowValues["lift-plan"] = (
+        <span className="font-mono tabular-nums">{liftDays}×/wk</span>
+      );
+    }
+    const runDays = profile.weekSchedule
+      ? profile.weekSchedule.filter(
+          (d) => d.type === "run" || d.type === "both"
+        ).length
+      : (profile.weeklyRunDaysTarget ?? 0);
+    if (profile.runMode === "race_prep" && profile.raceGoal?.distance) {
+      const dist = profile.raceGoal.distance;
+      rowValues["run-plan"] =
+        dist === "half"
+          ? "Half"
+          : dist === "marathon"
+            ? "Marathon"
+            : dist === "50mi"
+              ? "50 mi"
+              : dist.toUpperCase();
+    } else if (runDays > 0) {
+      rowValues["run-plan"] = (
+        <span className="font-mono tabular-nums">{runDays}×/wk</span>
+      );
+    } else if (profile.runMode === "freeform") {
+      rowValues["run-plan"] = "Freeform";
+    }
+    const customKcal =
+      typeof profile.customCalorieTarget === "number" &&
+      profile.customCalorieTarget > 0
+        ? profile.customCalorieTarget
+        : null;
+    const adaptedKcal =
+      !customKcal &&
+      typeof profile.adaptiveCapState?.lastApplied === "number" &&
+      profile.adaptiveCapState.lastApplied > 0
+        ? profile.adaptiveCapState.lastApplied
+        : null;
+    const displayKcal =
+      customKcal ??
+      adaptedKcal ??
+      (typeof profile.targetCalories === "number" && profile.targetCalories > 0
+        ? profile.targetCalories
+        : null);
+    if (displayKcal !== null) {
+      rowValues["nutrition"] = (
+        <span className="font-mono tabular-nums">
+          {formatCalories(displayKcal)} {CALORIE_UNIT}
+          {customKcal !== null
+            ? " · Custom"
+            : adaptedKcal !== null
+              ? " · Adapting"
+              : ""}
+        </span>
+      );
+    }
+    const weightU = resolveLiftUnit(profile.liftingWeightUnit);
+    const distU = resolveDistanceUnit(profile.preferredDistanceUnit);
+    rowValues["units-appearance"] = `${weightU} · ${distU}`;
+  }
+
   return (
     <PageShell title="Settings" banner={<SettingsOfflineBanner />}>
       {/* You. The photo is its own button (it opens the photo sheet);
@@ -181,7 +255,7 @@ export default function SettingsIndex() {
           a button cannot sit inside a button. */}
       <m.div
         variants={pageItemVariant}
-        className="rounded-xl bg-card flex flex-wrap items-center gap-x-3 pl-3 dark:card-shadow"
+        className="rounded-xl bg-card flex flex-wrap items-center gap-x-3 pl-3 surface-flat"
       >
         {profile ? <SettingsAvatar profile={profile} /> : null}
         <button
@@ -220,7 +294,7 @@ export default function SettingsIndex() {
                 description={row.description}
                 icon={row.icon}
                 iconClassName={row.tint}
-                value={row.slug === "account" ? plan : undefined}
+                value={rowValues[row.slug]}
                 onClick={() => navigate(`/settings/${row.slug}`)}
               />
             ))}

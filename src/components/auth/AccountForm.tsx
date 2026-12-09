@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import {
   friendlyAuthError,
@@ -10,8 +10,7 @@ import {
 } from "@/lib/authErrors";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import BootSteps from "@/components/BootSteps";
-import { isNativePlatform } from "@/lib/platform";
+import type { AccountFormMessage } from "@/components/auth/AccountFormLead";
 import { readLastSignInMethod, type SignInMethod } from "@/lib/signInMethod";
 
 /** The mark on the way in this phone last used (Polish2 call 3): with Hide
@@ -54,6 +53,10 @@ interface Props {
   onStart?: () => void;
   /** It closed or failed, after `onStart`; the person is still signed out. */
   onStopped?: () => void;
+  /** What the form has to say, or null: the page draws it in place of the
+   *  line under its heading (`AccountFormLead`), so the first message
+   *  moves no way in and no field. Called before the page is painted. */
+  onMessage: (message: AccountFormMessage | null) => void;
 }
 
 /**
@@ -70,6 +73,7 @@ export default function AccountForm({
   onLegalLink,
   onStart,
   onStopped,
+  onMessage,
 }: Props) {
   const {
     signIn,
@@ -93,6 +97,26 @@ export default function AccountForm({
   const shownNotice = notice || (!isSignUp && standingNotice) || "";
   const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
   const isLoading = loadingAction !== null;
+  /* A message stays until the next answer replaces it. Clearing it as a
+     try began closed its box under the thumb and the answer opened it
+     again a second later, so every second try moved the whole form up and
+     then down. It dims while the next try is out, and each answer draws it
+     afresh (`answer`), so a screen reader hears the same words again. */
+  const [answer, setAnswer] = useState(0);
+  const showError = (message: string) => {
+    setNotice("");
+    setError(message);
+    setAnswer((n) => n + 1);
+  };
+  const showNotice = (message: string) => {
+    setError("");
+    setNotice(message);
+    setAnswer((n) => n + 1);
+  };
+  const clearMessages = () => {
+    setError("");
+    setNotice("");
+  };
   const legalLink = () => onLegalLink?.(email);
   // Switching between making an account and signing in starts the form's
   // messages afresh; the email stays.
@@ -103,11 +127,26 @@ export default function AccountForm({
     setNotice("");
   }
 
+  /* The message goes to the page, which draws it under its heading. A
+     layout effect, so it is in place in the same frame as the answer. */
+  const messageKind = error ? "error" : shownNotice ? "notice" : null;
+  const messageText = error || shownNotice;
+  useLayoutEffect(() => {
+    onMessage(
+      messageKind
+        ? { kind: messageKind, text: messageText, answer, waiting: isLoading }
+        : null
+    );
+  }, [onMessage, messageKind, messageText, answer, isLoading]);
+  // Gone with the form, so a page that draws it again starts with none.
+  useLayoutEffect(() => () => onMessage(null), [onMessage]);
+
   const handleForgotPassword = async () => {
-    setError("");
-    setNotice("");
     if (!email.trim()) {
-      setError("Enter your email above, then tap Forgot password");
+      // The message heads the form, above the field it asks for, so it
+      // names no direction, and the field takes the cursor.
+      showError("Enter your email, then tap Forgot password");
+      document.getElementById("login-email")?.focus();
       return;
     }
     setLoadingAction("reset");
@@ -129,7 +168,7 @@ export default function AccountForm({
         !message.includes("user-not-found") &&
         !message.includes("invalid-credential")
       ) {
-        setError(
+        showError(
           message.startsWith("Too many")
             ? message
             : friendlyAuthError(message, "Couldn’t send the link. Try again.")
@@ -139,7 +178,7 @@ export default function AccountForm({
       }
     }
     // Same neutral message whether or not the account exists.
-    setNotice(
+    showNotice(
       `If an account exists for ${email.trim()}, a reset link is on its way.`
     );
     setLoadingAction(null);
@@ -147,8 +186,6 @@ export default function AccountForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
-    setNotice("");
     setLoadingAction("email");
     onStart?.();
     try {
@@ -157,6 +194,7 @@ export default function AccountForm({
       } else {
         await signIn(email, password);
       }
+      clearMessages();
     } catch (err: unknown) {
       onStopped?.();
       const message =
@@ -168,11 +206,11 @@ export default function AccountForm({
       if (!isSignUp && /invalid-credential|wrong-password/.test(message)) {
         const hint = providerHint(await fetchSignInMethods(email));
         if (hint) {
-          setError(hint);
+          showError(hint);
           return;
         }
       }
-      setError(
+      showError(
         friendlyAuthError(
           message,
           isSignUp
@@ -193,7 +231,12 @@ export default function AccountForm({
      right button by name. */
   const surfaceOAuthError = async (err: unknown) => {
     const message = err instanceof Error ? err.message : "Something went wrong";
-    if (isSignInCancelled(err)) return;
+    // Backing out of the Apple or Google sheet is an answer too: what an
+    // earlier try said is no longer about the last thing done.
+    if (isSignInCancelled(err)) {
+      clearMessages();
+      return;
+    }
     if (message.includes("account-exists-with-different-credential")) {
       const collidingEmail = (err as { customData?: { email?: string } })
         ?.customData?.email;
@@ -202,24 +245,23 @@ export default function AccountForm({
           await fetchSignInMethods(collidingEmail)
         );
         if (hint) {
-          setError(hint);
+          showError(hint);
           return;
         }
       }
     }
-    setError(friendlyAuthError(message, "Couldn’t sign in. Try again."));
+    showError(friendlyAuthError(message, "Couldn’t sign in. Try again."));
   };
 
   const handleOAuth = async (
     action: "google" | "apple",
     run: () => Promise<void>
   ) => {
-    setError("");
-    setNotice("");
     setLoadingAction(action);
     onStart?.();
     try {
       await run();
+      clearMessages();
     } catch (err: unknown) {
       onStopped?.();
       await surfaceOAuthError(err);
@@ -233,44 +275,10 @@ export default function AccountForm({
 
   return (
     <>
-      {/* Notices and errors sit above every way in, so one from the
-          Apple or Google sheet is read where the eye already is. */}
+      {/* The form's message is the page's to draw, under its heading
+          (`onMessage`). Above every way in, so one from the Apple or
+          Google sheet is read where the eye already is. */}
       {banner}
-      {error && (
-        <div
-          id="login-error"
-          role="alert"
-          className="flex items-start gap-2.5 p-3 rounded-xl bg-destructive-bg border border-destructive/15 text-destructive-strong text-sm font-medium"
-        >
-          <AlertCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {/* On the iPhone, what each sign-in step did and how long it took,
-          for a failure nobody can inspect there (bootTrace.ts). */}
-      {error && isNativePlatform() && (
-        <details className="text-left">
-          <summary className="cursor-pointer text-xs text-muted-foreground">
-            Details
-          </summary>
-          <div className="mt-2">
-            <BootSteps />
-          </div>
-        </details>
-      )}
-
-      {shownNotice && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 p-3 rounded-xl bg-primary/8 border border-primary/15 text-foreground text-sm font-medium"
-        >
-          <Mail
-            className="size-4 shrink-0 mt-0.5 text-primary"
-            aria-hidden="true"
-          />
-          <span>{shownNotice}</span>
-        </div>
-      )}
 
       <div className="space-y-3">
         <Button
@@ -341,38 +349,49 @@ export default function AccountForm({
             />
           </div>
 
-          <div className="relative">
-            <label htmlFor="login-password" className="sr-only">
-              Password
-            </label>
-            <Lock
-              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              id="login-password"
-              type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              className="ds-input pl-10 pr-12 py-3"
-            />
-            {/* size="md" is the iOS HIG 44pt floor — the password
-                toggle is a standalone control inside the input, so
-                the IconButton docs' "sm acceptable only when the
-                parent row provides extra tap area" caveat doesn't
-                apply here. The input already has pr-12, so 44px
-                fits without overlapping typed text. */}
-            <IconButton
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              size="md"
-              className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
-              icon={showPassword ? <EyeOff /> : <Eye />}
-            />
+          <div>
+            <div className="relative">
+              <label htmlFor="login-password" className="sr-only">
+                Password
+              </label>
+              <Lock
+                className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                aria-describedby={isSignUp ? "login-password-hint" : undefined}
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                className="ds-input pl-10 pr-12 py-3"
+              />
+              {/* size="md" is the iOS HIG 44pt floor — the password
+                  toggle is a standalone control inside the input, so
+                  the IconButton docs' "sm acceptable only when the
+                  parent row provides extra tap area" caveat doesn't
+                  apply here. The input already has pr-12, so 44px
+                  fits without overlapping typed text. */}
+              <IconButton
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                size="md"
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                icon={showPassword ? <EyeOff /> : <Eye />}
+              />
+            </div>
+            {isSignUp && (
+              <p
+                id="login-password-hint"
+                className="mt-1.5 text-xs text-muted-foreground"
+              >
+                At least 6 characters.
+              </p>
+            )}
           </div>
 
           {/* Forgot password — sign-in only. Sends a reset link to the
@@ -395,8 +414,13 @@ export default function AccountForm({
           )}
         </div>
 
+        {/* Outlined, as Google's is: the screen's one filled button is
+            Continue with Apple, the first way in (A6). Filled as well, the
+            two stood at one weight and neither led (owner, 6 December
+            2026, DESIGN_GUIDE §14w). */}
         <Button
           type="submit"
+          variant="outline"
           loading={loadingAction === "email"}
           disabled={isLoading && loadingAction !== "email"}
           fullWidth

@@ -11,18 +11,21 @@ export interface FoodAverage {
   delta?: { value: string; positive: boolean } | null;
   /** "target 2,350 kcal", "target 181g". */
   target?: string;
+  /** Optional trailing context ("est. burn 2,480 kcal/day", "31% of kcal"). */
+  note?: string;
   /** The range's days, for the line's shape; left out when too thin. */
   sparkline?: readonly number[];
   lineColor: string;
 }
 
-/** "↓1% vs last · target 2,350 kcal": what a figure stands against. */
+/** "↓1% vs last · target 2,350 kcal · est. burn 2,480 kcal/day": what a figure stands against. */
 function againstLine(average: FoodAverage): string | null {
   const parts = [
     average.delta
       ? `${average.delta.positive ? "↑" : "↓"}${average.delta.value} vs last`
       : null,
     average.target ?? null,
+    average.note ?? null,
   ].filter((part): part is string => !!part);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
@@ -61,6 +64,7 @@ export default function FoodAverages({
             height={32}
             fluid
             endDot
+            entranceId={`food-average-lead-${lead.key}`}
             className="mt-3 block"
           />
         )}
@@ -94,6 +98,7 @@ export default function FoodAverages({
                 <Sparkline
                   values={row.sparkline}
                   color={row.lineColor}
+                  entranceId={`food-average-${row.key}`}
                   className="shrink-0 @max-[20em]:hidden"
                 />
               )}

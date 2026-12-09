@@ -1,15 +1,17 @@
+import { Footprints } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import SectionLabel from "@/components/ui/SectionLabel";
 import {
   STARTER_GOAL_NAME,
   type StarterProgress,
 } from "@/features/program/starterProgress";
+import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 
 /**
- * Run9's starter goal on Train: where the goal stands, in weeks rather
- * than a date, since a week not done repeats and the end moves. No phase
- * words, no compressed or Realign notes and no easier week: repeating a
- * week is the easing. One plain line when the week repeats last week's,
- * and one when this week is done.
+ * Run9's starter goal on Train: opens on the starter goal's editorial
+ * photograph to match `RaceCockpitCard` and `RollingPlanCard`, then states
+ * where the goal stands in stages rather than a date, since a stage not done
+ * repeats and the end moves.
  */
 export default function StarterGoalCard({
   progress,
@@ -18,14 +20,31 @@ export default function StarterGoalCard({
 }) {
   const completed = progress.runsThisStage ?? progress.runsThisWeek;
   const weekDone = completed >= progress.runsForTheWeek;
+  const cover = resolveRunCoverPhoto({ starterActive: true });
   return (
-    <Card tone="flat" className="space-y-1 rounded-xl">
-      <p className="text-sm font-bold text-running-strong">
-        {STARTER_GOAL_NAME}
-      </p>
-      <p className="text-base font-bold text-foreground">
-        {progress.weekLabel} · {progress.toGoLabel}
-      </p>
+    <Card tone="flat" className="overflow-hidden space-y-3">
+      <div className="relative isolate -mx-4 -mt-4 flex min-h-[96px] flex-col justify-end gap-0.5 px-4 pb-3 pt-6 text-stage-foreground">
+        <img
+          src={cover.src}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 -z-10 size-full object-cover"
+          style={{ objectPosition: cover.focus }}
+        />
+        <span aria-hidden="true" className="race-band-scrim -z-10" />
+        <SectionLabel
+          as="span"
+          className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
+        >
+          <Footprints className="size-3.5" aria-hidden="true" />
+          {STARTER_GOAL_NAME}
+        </SectionLabel>
+        <p className="text-xl font-extrabold tracking-tight leading-tight text-stage-foreground">
+          {progress.weekLabel} · {progress.toGoLabel}
+        </p>
+      </div>
       {weekDone ? (
         <p className="text-sm text-muted-foreground">
           {progress.reached

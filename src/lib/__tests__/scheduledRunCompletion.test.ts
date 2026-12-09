@@ -362,6 +362,53 @@ describe("race day", () => {
     expect(claimOf(map, "race")).toBeUndefined();
   });
 
+  /* C4 (engine audit, 30 November 2026): race day took the general 70%,
+     so a race measured short showed done while the server, at Q1 P4's 95%,
+     recorded it not run and gave no recovery. One answer now. */
+  it("refuses a race run under 95% of the race, as the server does", () => {
+    const map = computeClaims(
+      [raceDay],
+      [run("r1", "2026-05-12", 100, { distance: 39_600, avgPace: 330 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBeUndefined();
+  });
+
+  it("takes one at 95% of it", () => {
+    const map = computeClaims(
+      [raceDay],
+      [run("r1", "2026-05-12", 100, { distance: 40_090, avgPace: 330 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBe("r1");
+  });
+
+  it("takes no run from the day after: the server reads the race date", () => {
+    const map = computeClaims(
+      [raceDay],
+      [run("r1", "2026-05-13", 100, { distance: 42_200, avgPace: 330 })],
+      {},
+      "2026-05-13",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBeUndefined();
+  });
+
+  it("keeps 70% for a planned run that is not the race", () => {
+    const map = computeClaims(
+      [day("long", "2026-05-12", 2, "long_15k")],
+      [run("r1", "2026-05-12", 100, { distance: 10_600 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "long")).toBe("r1");
+  });
+
   it("does not extend the leniency to ordinary quality days", () => {
     // A tempo day is still gated on pace — the short-circuit is race-only.
     const map = computeClaims(
@@ -571,5 +618,106 @@ describe("getCompletionKind", () => {
     );
     expect(getCompletionKind("d", map)).toBeNull();
     expect(getCompletionKind("absent", map)).toBeNull();
+  });
+});
+
+describe("a run done on another day of the week (Eng2 call 2)", () => {
+  // Monday 11 May 2026 to Sunday 17 May.
+  const thursday = day("thu", "2026-05-14", 4, "long_15k", { type: "long" });
+
+  it("gives a planned run the earlier run the person paired, past the bars", () => {
+    const monday = run("r1", "2026-05-11", 100); // 5 km of a 15 km day
+    const paired = computeClaims(
+      [thursday],
+      [monday],
+      { thu: { completedAt: 1, savedRunId: "r1" } },
+      "2026-05-14",
+      DEPS
+    );
+    expect(claimOf(paired, "thu")).toBe("r1");
+    expect(paired.get("thu")?.claimedRunDate).toBe("2026-05-11");
+    expect(getCompletionKind("thu", paired)).toBe("real");
+    // The app never pairs it by itself (PR-J-Q1 P1).
+    const alone = computeClaims([thursday], [monday], {}, "2026-05-14", DEPS);
+    expect(claimOf(alone, "thu")).toBeUndefined();
+  });
+
+  it("reads a pairing whose run is not among the runs read as a mark by hand", () => {
+    const map = computeClaims(
+      [thursday],
+      [],
+      { thu: { completedAt: 1, savedRunId: "gone" } },
+      "2026-05-14",
+      DEPS
+    );
+    expect(isRunDayComplete("thu", map)).toBe(true);
+    expect(getCompletionKind("thu", map)).toBe("manual");
+  });
+
+  it("never pairs a race", () => {
+    const race = day("race", "2026-05-17", 0, "marathon_race", {
+      type: "race",
+    });
+    const map = computeClaims(
+      [race],
+      [run("r1", "2026-05-12", 100, { distance: 42200 })],
+      { race: { completedAt: 1, savedRunId: "r1" } },
+      "2026-05-17",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBeUndefined();
+  });
+
+  it("fills the planned run a run was started from, on another day of its week", () => {
+    const tuesday = day("tue", "2026-05-12", 2);
+    const thu = day("thu", "2026-05-14", 4);
+    const map = computeClaims(
+      [tuesday, thu],
+      [run("r1", "2026-05-12", 100, { scheduledRunId: "thu" })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(map, "thu")).toBe("r1");
+    expect(map.get("thu")?.claimedRunDate).toBe("2026-05-12");
+    expect(claimOf(map, "tue")).toBeUndefined();
+  });
+
+  it("holds a run started from a card to the plan's bar, and to its week", () => {
+    const short = computeClaims(
+      [thursday],
+      [run("r1", "2026-05-12", 100, { scheduledRunId: "thu", distance: 2000 })],
+      {},
+      "2026-05-12",
+      DEPS
+    );
+    expect(claimOf(short, "thu")).toBeUndefined();
+    const nextWeek = computeClaims(
+      [day("thu", "2026-05-14", 4)],
+      [run("r1", "2026-05-19", 100, { scheduledRunId: "thu" })],
+      {},
+      "2026-05-19",
+      DEPS
+    );
+    expect(claimOf(nextWeek, "thu")).toBeUndefined();
+  });
+
+  it("leaves a race its own date's alone, wherever its run was started", () => {
+    const race = day("race", "2026-05-17", 0, "marathon_race", {
+      type: "race",
+    });
+    const map = computeClaims(
+      [race],
+      [
+        run("r1", "2026-05-16", 100, {
+          scheduledRunId: "race",
+          distance: 42200,
+        }),
+      ],
+      {},
+      "2026-05-17",
+      DEPS
+    );
+    expect(claimOf(map, "race")).toBeUndefined();
   });
 });

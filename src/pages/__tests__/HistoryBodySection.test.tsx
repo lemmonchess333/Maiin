@@ -54,7 +54,7 @@ function sectionFrom(id: string): string {
 describe("Body section — the weight chart stands on its own", () => {
   it("exists, and holds the weight chart", () => {
     const body = sectionFrom("analytics-body");
-    expect(body).toContain("<TrendWeight />");
+    expect(body).toContain("<TrendWeight");
     expect(body).toContain("Body");
   });
 
@@ -79,7 +79,7 @@ describe("Body section — the weight chart stands on its own", () => {
        page back to printing the same chart twice for a user who logs
        both. */
     expect(sectionFrom("analytics-nutrition")).not.toContain("<TrendWeight");
-    const renders = history.match(/<TrendWeight\s*\/>/g) ?? [];
+    const renders = history.match(/<TrendWeight\b/g) ?? [];
     expect(renders).toHaveLength(1);
   });
 

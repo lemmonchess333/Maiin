@@ -46,6 +46,7 @@ export function levelSetsUpdate(
         | "currentPhase"
         | "raceWeek"
         | "easingBack"
+        | "settings"
       >
     | null
     | undefined,
@@ -60,7 +61,8 @@ export function levelSetsUpdate(
     state.workouts,
     toExperience(from),
     toExperience(to),
-    minutes
+    minutes,
+    state.settings?.loadUnit ?? "kg"
   );
   return update ? { ...update, minutes } : null;
 }

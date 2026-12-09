@@ -5,6 +5,7 @@ import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { runPoseUrl } from "@/lib/runPoses";
+import { RUN_POSE_CUTOUTS } from "@/lib/runPoses.data";
 import type { HeroWeek } from "@/lib/homeHero";
 
 /**
@@ -32,7 +33,12 @@ export default function RestDayCard({
   week = null,
 }: {
   /** Tomorrow's session, when there is one: its name and where it opens. */
-  tomorrow?: { label: string; target: string; dateKey?: string } | null;
+  tomorrow?: {
+    label: string;
+    target: string;
+    dateKey?: string;
+    sport?: "lift" | "run";
+  } | null;
   navigate?: (path: string) => void;
   /** The week the hero leads with (`heroWeek`). */
   week?: HeroWeek | null;
@@ -40,19 +46,26 @@ export default function RestDayCard({
   const upcomingDay = tomorrow?.dateKey
     ? formatShortWeekdayDayMonth(parseLocalDate(tomorrow.dateKey))
     : null;
+  const tomorrowMark =
+    tomorrow?.sport ?? (tomorrow?.target.includes("tab=run") ? "run" : "lift");
   return (
     <SessionHero
       sport="rest"
       title="Rest day"
       description="A walk or some mobility helps."
-      picture={{ src: runPoseUrl("rest-walk"), className: "exercise-drawing" }}
+      picture={{
+        src: runPoseUrl("rest-walk"),
+        className: "exercise-drawing",
+        width: RUN_POSE_CUTOUTS["rest-walk"].width,
+        height: RUN_POSE_CUTOUTS["rest-walk"].height,
+      }}
       week={week}
       line={
         tomorrow && !week
           ? {
               title: tomorrow.label,
               detail: upcomingDay ? `Next session, ${upcomingDay}` : "Tomorrow",
-              mark: "lift",
+              mark: tomorrowMark,
             }
           : null
       }

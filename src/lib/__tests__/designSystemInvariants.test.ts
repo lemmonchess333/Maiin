@@ -233,15 +233,15 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     return m?.[1] ?? "";
   }
 
-  it("an inline number is the text face; a figure is Archivo", () => {
+  it("everyday UI and figures share Barlow; Arena display register is Archivo", () => {
     expect(firstFamily("display")).toBe("Barlow");
-    // `font-mono` means "a number", not a monospace face: inside a line
-    // of text it is the words' own face.
+    // `font-mono` means "an inline number", not a monospace face.
     expect(firstFamily("mono")).toBe(firstFamily("display"));
-    expect(firstFamily("figure")).toBe("Archivo Variable");
-    // A unit or word inside a figure steps back to the text face with
-    // `font-sans`; Tailwind's default there is the system font, a third
-    // face.
+    // Everyday standalone KPI figures share Barlow for zero grotesque drift.
+    expect(firstFamily("figure")).toBe(firstFamily("display"));
+    // Arena/finish/live display figures reserve Archivo Variable.
+    expect(firstFamily("arena")).toBe("Archivo Variable");
+    // A unit or word inside a figure stays in Barlow via `font-sans`.
     expect(firstFamily("sans")).toBe(firstFamily("display"));
   });
 
@@ -407,7 +407,20 @@ describe("DS ratchets — surface-level drift", () => {
   // 292 → 293: Turn off at the end of the health-details agreement's
   // analytics line (owner, 23 November 2026), a link inside a sentence,
   // whose 44 px target is padding the line takes back (AnalyticsNotice).
-  const RAW_BUTTON_BASELINE = 293;
+  // 293 → 285: locked in after PRsTab, WorkoutDetail, ExerciseHistory and
+  // prior Button/IconButton migrations removed eight hand-rolled <button>s.
+  // 285 → 287: the workout screen with one set in hand (§14u, 5 December
+  // 2026). Its set chips (3), its exercise segments (1), the rest ring's
+  // time (1) and the 3-2-1's whole-screen tap (1) are chips and surfaces,
+  // which stay bare; the set table's two ticks, the old rest timer's time
+  // and one of the screen's own went, so the screen is two up.
+  // 287 → 284: Upgrade's header Back/Close and Manage subscription moved
+  // onto IconButton and Button.
+  // 284 → 285: the programme editor's option cards (SettingsOptionCard)
+  // were framer buttons that staggered in each time the editor opened; the
+  // stagger went (7 December 2026) and they are the bare pressable cards
+  // they were drawn as, counted here now instead of as motion buttons.
+  const RAW_BUTTON_BASELINE = 285;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -605,33 +618,37 @@ describe("DS ratchets — surface-level drift", () => {
     expect(src).toMatch(/card: "bg-card card-shadow"/);
   });
 
-  /* Raised cards (DESIGN_GUIDE §14s rule 1, owner 24 November 2026).
-     The raised card, `card-shadow`'s lift and on dark its lit edge
-     (§14o), belongs to a screen's one hero. Every other card is a flat
-     plane: `tone="flat"` on `Card`, `tone: "flat"` in `cardClasses()`,
-     or `surface-flat` on a card drawn by hand. This counts what still
-     asks for the raised look outside the surfaces named below, each a
-     screen's hero or a dock that floats over the page:
+  /* A screen's hero and its other cards (DESIGN_GUIDE §14s). From 24 to
+     29 November 2026 every card but a screen's one hero was a flat plane.
+     The owner then called the flattening a mistake ("I think they looked
+     better before they got flattened"), so every card is raised again,
+     the hero and the rest alike: the secondary token, `--ds-shadow-flat`,
+     is `var(--ds-shadow-card)` (litEdges.test.ts holds that). The split
+     stays in the code as a seam, so how the cards that are not a hero
+     look stays one line in tokens.css if the call moves again: a hero
+     asks for `card-shadow` (the `card` tone), and every other card asks
+     for the secondary token, `tone="flat"` on `Card`, `tone: "flat"` in
+     `cardClasses()`, or `surface-flat` on a card drawn by hand. This
+     counts what asks for `card-shadow` outside the surfaces named below,
+     each a screen's hero or a dock that floats over the page:
 
      - a `Card` with no `tone` or the `card` tone;
      - a `cardClasses()` call with no `tone` or the `card` tone;
      - a hand-written class string with `card-shadow` and no variant in
-       front of it. `dark:card-shadow` is the flat look's dark half (a
-       card whose light look is its own), and a `rounded-full` control
-       (a round Back button) is a button, not a card: neither counts.
+       front of it. `dark:card-shadow` is a card whose light look is its
+       own, and a `rounded-full` control (a round Back button) is a
+       button, not a card: neither counts.
 
      A tone held in a variable is not followed: the count trades that for
      reading every file the same way. The website (`src/website`) is
      outside the app and keeps its own design doc
      (`docs/website/design.md`), so it is not scanned.
 
-     At the start of the sweep (28 November 2026) the app had 130 raised
-     cards: 74 `Card` and `cardClasses()` uses and 56 hand-drawn, 120 of
-     them outside the heroes. The first PR flattened Progress, Food, Home,
-     Social and League (65 left); the second took Train, runs, workouts,
-     the finishes, setup and the rest to 0. The floor is 0: a new hero
-     is a screen's one primary card, named below with the screen it
-     leads, and every other card is flat. */
+     At the start of the flat sweep (28 November 2026) the app had 130
+     cards asking for `card-shadow`, 120 of them outside the heroes; the
+     sweep's two PRs moved those onto the secondary token, and the floor
+     is 0. A new hero is a screen's one primary card, named below with
+     the screen it leads. */
   const RAISED_CARDS: Record<string, { uses: number; why: string }> = {
     "src/components/analytics/PerformanceSection.tsx": {
       uses: 2,
@@ -665,9 +682,9 @@ describe("DS ratchets — surface-level drift", () => {
       uses: 1,
       why: "Train's Lift and Run tabs and the Plan page: the next session",
     },
-    "src/components/WorkoutSession.tsx": {
-      uses: 2,
-      why: "A workout: the current exercise's set table; and the rest timer's dock, glass floating over the page (§14o), not a plane in it",
+    "src/components/workout/LoadStepper.tsx": {
+      uses: 1,
+      why: "A workout: the set in hand's weight and reps, the screen's one hero (owner, 5 December 2026)",
     },
     "src/components/workout/NewBestMoment.tsx": {
       uses: 1,
@@ -759,23 +776,29 @@ describe("DS ratchets — surface-level drift", () => {
     return n;
   }
 
-  it("raised cards outside the named heroes do not increase (secondary cards are flat)", () => {
+  it("cards outside the named heroes ask for the secondary token, not card-shadow", () => {
     const { total, byFile } = scan((src, rel) =>
       Math.max(0, raisedCardUses(src, rel) - (RAISED_CARDS[rel]?.uses ?? 0))
     );
-    expectRatchet("raised card", total, RAISED_CARD_BASELINE, byFile);
+    expectRatchet(
+      "card-shadow outside the heroes",
+      total,
+      RAISED_CARD_BASELINE,
+      byFile
+    );
   });
 
-  it("each named surface is still raised, once per state named (positive pin)", () => {
-    // A hero that moved or went flat leaves a stale entry that would let
-    // another card in that file rise unseen: the list is kept exact.
+  it("each named hero still asks for card-shadow, once per state named (positive pin)", () => {
+    // A hero that moved or took the secondary token leaves a stale entry
+    // that would let another card in that file ask for card-shadow
+    // unseen: the list is kept exact.
     for (const [rel, { uses }] of Object.entries(RAISED_CARDS)) {
       const src = readFileSync(resolve(repoRoot, rel), "utf8");
       expect(raisedCardUses(src, rel), rel).toBe(uses);
     }
   });
 
-  it("counts the three ways a card asks to be raised (positive pin)", () => {
+  it("counts the three ways a card asks for card-shadow (positive pin)", () => {
     const sample = [
       'import { Card } from "@/components/ui/Card";',
       'const a = <Card className="p-4" />;',
@@ -809,12 +832,12 @@ describe("DS ratchets — surface-level drift", () => {
     expectRatchet("shadow-card trap", total, SHADOW_TRAP_BASELINE, byFile);
   });
 
-  /* Capitals with letter-spacing are one register with one place, named
-     in DESIGN_GUIDE §4: a table's column headers (the workout's set
-     table, "SET  PREVIOUS  KG  REPS", as Hevy and Strong set theirs). The
-     brand name is not one: it is title case beside the mark (DS8). Every
-     other label, caption, eyebrow, pill and control caption is written
-     in sentence case, the run screen's included.
+  /* Capitals with letter-spacing have no place in the app (DESIGN_GUIDE
+     §4): the one they had, the workout's set table's column headers,
+     went with the table (owner, 5 December 2026). The brand name is not
+     one: it is title case beside the mark (DS8). Every label, caption,
+     eyebrow, pill and control caption is written in sentence case, the
+     run screen's included.
      An exact list, not a ratchet: a new site is a design decision, and it
      goes into the guide and this list together. Counted: any string
      literal carrying `uppercase` and a wide `tracking-*` utility (so a
@@ -822,9 +845,7 @@ describe("DS ratchets — surface-level drift", () => {
      `textTransform: "uppercase"`. The share card is rasterised and keeps
      its own register; `pages/dev/*` is outside the scan as usual. */
   const LABEL_PRIMITIVE = "src/components/ui/SectionLabel.tsx";
-  const CAPS_REGISTER: Record<string, number> = {
-    "src/components/WorkoutSession.tsx": 1,
-  };
+  const CAPS_REGISTER: Record<string, number> = {};
   const CAPS_EXEMPT = new Set(["src/components/share/ShareCardRenderer.tsx"]);
   it("capitals with letter-spacing appear only in the one documented place", () => {
     const caps = (lit: string) =>
@@ -859,9 +880,9 @@ describe("DS ratchets — surface-level drift", () => {
     // micro step.
     const src = readFileSync(resolve(repoRoot, LABEL_PRIMITIVE), "utf8");
     expect(src).toMatch(
-      /caption: "text-xs font-semibold text-muted-foreground"/
+      /caption: "text-xs font-medium text-muted-foreground"/
     );
-    expect(src).toMatch(/section: "text-xs font-bold text-foreground"/);
+    expect(src).toMatch(/section: "text-xs font-semibold text-foreground"/);
     expect(src).not.toMatch(/text-caption/);
   });
 
@@ -1244,9 +1265,9 @@ describe("form controls share the field primitive", () => {
      list rather than lingering with a stale reason, and nothing new goes
      on without its reason written beside it. */
   const INPUTS_OFF_FIELD: Record<string, { count: number; why: string }> = {
-    "src/components/WorkoutSession.tsx": {
-      count: 2,
-      why: "the set row's weight and reps: compact 44px cells on FIELD_EDGE",
+    "src/components/workout/LoadStepper.tsx": {
+      count: 1,
+      why: "the set in hand's weight or reps, typed into as the workout's largest figure, between its minus and plus",
     },
     "src/components/food/EditServingsSheet.tsx": {
       count: 2,
@@ -1261,10 +1282,6 @@ describe("form controls share the field primitive", () => {
       why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
-      count: 1,
-      why: "a search bar: filled, borderless, with its magnifier",
-    },
-    "src/components/social/views/PeopleView.tsx": {
       count: 1,
       why: "a search bar: filled, borderless, with its magnifier",
     },

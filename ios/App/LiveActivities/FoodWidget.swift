@@ -199,7 +199,11 @@ struct WaterRow: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
-                Text("\(waterVolume(ml)) of \(waterVolume(water.targetMl))")
+                Text(
+                    water.targetMl > 0
+                        ? "\(waterVolume(ml)) of \(waterVolume(water.targetMl))"
+                        : waterVolume(ml)
+                )
                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -266,6 +270,8 @@ struct FoodGauge: View {
             if let figures {
                 Text(figures.figure, format: .number)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             } else {
                 Text("–")
             }
@@ -273,7 +279,10 @@ struct FoodGauge: View {
         .gaugeStyle(.accessoryCircularCapacity)
         .widgetAccentable()
         .accessibilityLabel(
-            figures.map { $0.isOver ? "\($0.figure) calories over" : "\($0.figure) calories left" }
+            figures.map {
+                if !$0.hasTarget { return "\($0.figure) calories logged" }
+                return $0.isOver ? "\($0.figure) calories over" : "\($0.figure) calories left"
+            }
                 ?? "Calories. Open Tropos to update."
         )
     }

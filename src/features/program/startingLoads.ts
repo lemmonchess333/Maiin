@@ -18,7 +18,11 @@ import { catalogueLoadFor } from "./catalogueLoads";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { BAR_KG, barWeight } from "./warmupRamp";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { equipmentGridFor, loadGridFor } from "./loadSteps";
+import {
+  equipmentGridFor,
+  loadGridFor,
+  noLighterThanTheBar,
+} from "./loadSteps";
 import {
   contraindicatedFor,
   heldForInjury,
@@ -356,7 +360,11 @@ export function addedExerciseWeight(
     repUnit
   );
   if (seed <= 0) return 0;
-  return exercise.equipment === "Barbell" ? Math.max(seed, BAR_KG) : seed;
+  // The bar of the lifter's kit: an lb lifter's barbell lift started at
+  // 20 kg, 44.09 lb, under their 45 lb bar (engine audit S6).
+  return exercise.equipment === "Barbell"
+    ? Math.max(seed, barWeight(ctx?.unit ?? "kg"))
+    : seed;
 }
 
 /**
@@ -373,7 +381,10 @@ export function weightAfterExerciseSwap(
     "weight" | "exerciseId" | "movementCategory" | "reps" | "repUnit"
   >,
   toExerciseId: string,
-  ctx?: StartingLoadContext
+  ctx?: StartingLoadContext,
+  /** The lifter's kit, where a caller knows it without a body weight
+   *  (Swap for today, audit H18). The context's, else kg. */
+  unit: LiftUnit = ctx?.unit ?? "kg"
 ): { weight: number; movementCategory: MovementCategory } {
   const catalogTarget = getExerciseById(toExerciseId);
   const targetCategory =
@@ -405,13 +416,18 @@ export function weightAfterExerciseSwap(
           ex.reps,
           ex.repUnit
         );
-  // A ratio-scaled weight lands on the 2.5 kg step; an lb lifter's goes to
-  // the new lift's own lb kit instead (Lift18). A fresh seed already does.
+  // A ratio-scaled weight goes to the new lift's own kit, the dumbbell rack
+  // or the bells in kg as in lb (Lift4 (6), Lift18): a 22.5 kg bench became
+  // dumbbells of 7.5 kg, which no rack has (engine audit S7). A fresh seed
+  // already does.
   const onKit =
-    scaled > 0 && ctx?.unit === "lbs"
-      ? loadGridFor(toExerciseId, false, "lbs").nearest(scaled)
+    scaled > 0
+      ? loadGridFor(toExerciseId, false, unit).nearest(scaled)
       : weight;
-  return { weight: onKit, movementCategory: targetCategory };
+  return {
+    weight: noLighterThanTheBar(toExerciseId, onKit, unit),
+    movementCategory: targetCategory,
+  };
 }
 
 /** Who a plan with no bodyweight is estimated for: the light end of adults,
@@ -470,6 +486,7 @@ export function seedStartingLoads(
     unloadedOnly = false,
     building,
     injuries = [],
+    fromSets,
   }: {
     /** Seed only lifts at 0 kg: a plan the person already has keeps the
      *  loads it shows, and only a lift with none gets a first guess. */
@@ -482,8 +499,28 @@ export function seedStartingLoads(
      *  (`noneUnderTheBar`). Unset, as for a settings save that keeps the
      *  week, every lift is the person's own. */
     building?: Building;
+    /** A lift's first weight from the person's own saved sets, at the
+     *  reps given (`lastLoadFor` over `lastSetsByExercise`), or null for a
+     *  lift they have not done. Tried before the profile's guess (owner,
+     *  29 November 2026). Passed in, since the rule reads the role table
+     *  this module sits under. */
+    fromSets?: (exercise: ProgramExercise, reps: number) => number | null;
   } = {}
 ): WorkoutDay[] {
+  // The highest rep target each lift is prescribed at anywhere in the
+  // week (a slot's `baseReps`, else its `reps`), for `fromSets`: a lift
+  // held on two days keeps one load, read at its lightest day's reps, so
+  // no slot starts above what the person's own sets support. The heavier
+  // day starts a little light and progresses (owner review, 29 Nov 2026).
+  const topReps = new Map<string, number>();
+  if (fromSets)
+    for (const day of workouts)
+      for (const ex of day.exercises) {
+        if (ex.repUnit === "seconds") continue;
+        const reps = ex.baseReps ?? ex.reps;
+        if (Number.isFinite(reps) && reps > (topReps.get(ex.exerciseId) ?? 0))
+          topReps.set(ex.exerciseId, reps);
+      }
   const seeded = workouts.map((day) => ({
     ...day,
     exercises: day.exercises.map((ex: ProgramExercise) => {
@@ -506,6 +543,23 @@ export function seedStartingLoads(
         if (carriedLoad) return ex; // genuinely calibrated — never touch it
       }
       if (unloadedOnly && (ex.weight ?? 0) > 0) return ex;
+      // The person's own last session of the lift first, at the highest
+      // reps the week asks of it (`topReps`), not the programme's one
+      // anchor: the anchor's guess leans on the table's conservatism (the
+      // note below), and real sets have none to lean on. One load across
+      // the lift's days still, and the scaling never adds load.
+      const own =
+        fromSets?.(
+          ex,
+          topReps.get(ex.exerciseId) ?? repAnchor ?? SEED_REP_ANCHOR
+        ) ?? null;
+      if (own !== null && own > 0)
+        return {
+          ...ex,
+          weight: own,
+          lastSuccessfulWeight: own,
+          lastAttemptedWeight: own,
+        };
       const fromTheBar =
         !ctx &&
         !BODYWEIGHT_IDS.has(ex.exerciseId) &&

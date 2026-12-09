@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { build, checkPlan, type Draft } from "./checks";
+import { primaryJudgementForExercise } from "@/features/program/volumeModel";
+import { getExerciseById } from "@/lib/exercises";
+import { estimateSessionSeconds } from "@/features/program/expressSession";
+it("show", () => {
+  const drafts: Draft[] = JSON.parse(process.env.DRAFTS ?? "[]");
+  for (const d of drafts) {
+    const p = build(d);
+    const out: string[] = ["### " + JSON.stringify(d), "schedule " + p.weekSchedule.map((s: { type: string }) => s.type[0]).join("") + " split " + p.programState.splitType + " minutes " + String(p.programState.sessionMinutes)];
+    for (const day of p.programState.workouts) {
+      out.push(`  ${day.dayName} [${day.dayType}] est ${Math.round(estimateSessionSeconds(day.exercises as never, { sessionMinutes: p.programState.sessionMinutes ?? 60 }) / 60)} min, ${day.exercises.reduce((n, e) => n + e.sets, 0)} sets`);
+      for (const e of day.exercises) out.push(`     ${e.sets}x${e.reps}${e.repRangeMax ? "-" + e.repRangeMax : ""}${e.repUnit === "seconds" ? "s" : ""} @${e.weight}  ${e.exerciseId} (${e.movementCategory}; ${String(primaryJudgementForExercise(e as never))}; ${getExerciseById(e.exerciseId)?.equipment}) ${e.isAccessory ? "" : "MAIN"} ${e.notes ? "NOTE: " + e.notes : ""}`);
+    }
+    out.push("  violations: " + checkPlan(d, p).map((x) => x.key + " " + x.detail).join(" | "));
+    console.log(out.join("\n"));
+  }
+});

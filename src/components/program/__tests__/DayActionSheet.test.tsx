@@ -288,6 +288,49 @@ describe("DayActionSheet — planned run", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  // Run24 (4): no pace on a time trial; the run is how it is found.
+  it.each(["time_trial_3k", "time_trial_5k"])(
+    "Run24 (4): %s shows its time and no pace",
+    (templateId) => {
+      const { profile, callbacks } = setup();
+      const runDay = makeRunDay({
+        id: `runday_${templateId}`,
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey: todayWeekKey(),
+        templateId,
+        status: "planned",
+      });
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{
+            ...profile,
+            runFitness: {
+              benchmark: { distanceM: 5000, timeS: 25 * 60 },
+              vdot: 38.3,
+              source: "manual",
+              updatedAt: "2026-09-01T00:00:00.000Z",
+              pendingConfirmation: false,
+            },
+          }}
+          programState={makeProgramState([runDay])}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      const metaLine = Array.from(document.querySelectorAll("p"))
+        .map((el) => el.textContent ?? "")
+        .find((text) => /^about \d+ min\b/.test(text));
+      // On main: "about 40 min · 4:45–4:53 /km", the interval band.
+      expect(metaLine).toBeDefined();
+      expect(metaLine).not.toMatch(/\/km/);
+    }
+  );
+
   it("Run21 (2): names a long run that finishes at race pace, and says why", () => {
     // Half, 10 weeks: week 6 is the build, where a goal time gives a long
     // run of 12 km or more a race-pace finish (the launch's gate).
@@ -715,6 +758,67 @@ describe("DayActionSheet — planned run", () => {
     );
     fireEvent.click(screen.getByText(/Mark as done/i));
     expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id);
+  });
+
+  it("offers an unplanned run from earlier in the week in place of Mark as done (Eng2 call 2)", () => {
+    // Thursday 10 September 2026, with a run on Monday that filled no plan.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 10, 12, 0, 0));
+    try {
+      const { profile, programState, callbacks, runDay } = setup();
+      const monday: SavedRunDoc = {
+        id: "run-monday",
+        date: "2026-09-07",
+        distance: 5000,
+        createdAt: { seconds: 1 },
+      };
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={new Map([["2026-09-07", [monday]]])}
+          {...callbacks}
+        />
+      );
+      expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText("Count Monday’s run for this"));
+      expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id, {
+        savedRunId: "run-monday",
+      });
+      cleanup();
+      // Paired, the day says which day the run was done.
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={
+            new Map([
+              [
+                runDay.id!,
+                {
+                  claimedSavedRunId: "run-monday",
+                  claimedRunDate: "2026-09-07",
+                  manualCompleted: true,
+                  legacyCompleted: false,
+                },
+              ],
+            ])
+          }
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      expect(screen.getByText("Done Mon")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("RUN-RESCHEDULE-01: a planned run offers Move to another day → 7-day picker; picking a day calls moveRunDay(id, dayIndex)", () => {
@@ -1735,5 +1839,29 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
     const select = screen.getByRole("combobox") as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
+  });
+
+  it("an ordinary planned run omits race templates from its swap picker and uses flat DS cards", () => {
+    renderSheet(
+      makeRunDay({
+        id: "runday_easy_swap",
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey: todayWeekKey(),
+        status: "planned",
+        templateId: "easy_30",
+        type: "easy",
+      })
+    );
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((o) => o.value);
+    expect(optionValues).toContain("easy_30");
+    expect(optionValues).not.toContain("5k_race");
+    expect(optionValues).not.toContain("marathon_race");
+
+    const runCard = screen.getByRole("region", { name: "Run actions" });
+    expect(runCard.getAttribute("style") ?? "").not.toContain(
+      "linear-gradient"
+    );
   });
 });

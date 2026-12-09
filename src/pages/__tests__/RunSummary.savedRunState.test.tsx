@@ -676,16 +676,14 @@ describe("RunSummary — Save", () => {
     ).toBeInTheDocument();
   });
 
-  it("tells the league line it is before the save, then saving while queued", async () => {
+  it("saves cleanly without rendering a weekly league line", async () => {
     renderUnsaved();
-    const stage = () =>
-      screen.getByTestId("league-line").getAttribute("data-stage");
     await screen.findByRole("heading", { name: "Run done", level: 1 });
-    expect(stage()).toBe("before");
+    expect(screen.queryByTestId("league-line")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
     await screen.findByRole("button", { name: RUN.done });
     expect(queued()).toHaveLength(1);
-    expect(stage()).toBe("saving");
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 
   it("counts a Watch run as one, with how much of it the heart rate covered", async () => {
@@ -1001,6 +999,10 @@ describe("RunSummary — splits, best efforts and the route key", () => {
           .join(" ")
       );
     expect(rows).toEqual(["1 6:12 /km", "2 6:04 /km", "3, fastest 5:52 /km"]);
+    // Each bar is shaded as the route over it is: by its lap's pace
+    // against the run's average (1150 s over 3.2 km, 5:59 /km).
+    for (const bar of within(table).getAllByTestId("split-bar"))
+      expect(bar).not.toHaveClass("bg-running");
     // The second, loose list of the same laps is gone: its "km 1" rows
     // and its "Average" footer.
     expect(screen.queryByText(/^km 1$/)).toBeNull();
@@ -1037,7 +1039,7 @@ describe("RunSummary — splits, best efforts and the route key", () => {
     expect(Math.min(...values)).toBeLessThan(3.2);
   });
 
-  it("lists best efforts from the track, and opens on the route in the run's coral", async () => {
+  it("lists best efforts from the track, and opens on the route shaded within the run's coral", async () => {
     const points = track(13, 30);
     renderFinished({
       points,
@@ -1050,9 +1052,16 @@ describe("RunSummary — splits, best efforts and the route key", () => {
       within(efforts).getByText("1K").nextElementSibling?.textContent
     ).toBe("4:30");
     /* DS4 (§14m rules 11 and 23): the finish opens on the map as a
-       full-bleed band, its route the run's one colour. The pace-coloured
-       route and its key are the saved run's page's (RunDetail). */
-    expect(h.mapProps.at(-1)?.paceColored).toBeFalsy();
+       full-bleed band, its route the run's one colour: since 29 November
+       2026 (owner) shaded within the coral by pace against the run's
+       average, and drawing itself in as the screen opens. No key: the
+       splits under it name each lap's pace, their bars in the same
+       shades. */
+    expect(h.mapProps.at(-1)).toMatchObject({
+      paceColored: true,
+      avgPaceSecPerKm: 360 / 1.334,
+      drawIn: true,
+    });
     expect(screen.queryByRole("img", { name: /^Route pace/ })).toBeNull();
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
   });
@@ -2071,21 +2080,10 @@ describe("RunSummary — results", () => {
   });
 });
 
-describe("RunSummary — the league line (Run30 call 2)", () => {
-  it("opened on a saved run's receipt, it is past the save from the start", async () => {
+describe("RunSummary — weekly league line pruned", () => {
+  it("keeps the saved run receipt calm without a weekly league line", async () => {
     renderSummary();
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByTestId("league-line").getAttribute("data-stage")).toBe(
-      "onServer"
-    );
-  });
-
-  it("comes below the run's figures, so landing late pushes none of them down", async () => {
-    renderSummary();
-    const pace = await screen.findByText("Average pace");
-    const line = screen.getByTestId("league-line");
-    expect(
-      pace.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    await screen.findByText("Average pace");
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 });

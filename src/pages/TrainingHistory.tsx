@@ -32,6 +32,8 @@ import { Skeleton } from "@/components/LoadingSkeleton";
 import HistoryDateSheet from "@/components/analytics/HistoryDateSheet";
 import { useAuth } from "@/lib/auth";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useStallWatch } from "@/hooks/useStallWatch";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
@@ -55,10 +57,74 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { workoutsWithBests } from "@/lib/workoutBests";
 import { formatDayMonthYear, formatMonthYear } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
+import { THEME } from "@/lib/theme";
+import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import MiniMuscleFigure, {
+  hasMuscleFigure,
+} from "@/components/social/MiniMuscleFigure";
+
+function MiniRouteThumb({
+  points,
+}: {
+  points: ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>;
+}) {
+  const path = useMemo(() => {
+    if (points.length < 2) return null;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    for (const p of points) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    const latSpan = maxLat - minLat;
+    const lonSpan = maxLon - minLon;
+    if (latSpan === 0 && lonSpan === 0) return null;
+    const pad = 5;
+    const box = 36 - pad * 2;
+    const scale = Math.max(latSpan, lonSpan);
+    const xOffset = pad + (box - (lonSpan / scale) * box) / 2;
+    const yOffset = pad + (box - (latSpan / scale) * box) / 2;
+    const segments: string[] = [];
+    points.forEach((p, idx) => {
+      const x = xOffset + ((p.lon - minLon) / scale) * box;
+      const y = yOffset + ((maxLat - p.lat) / scale) * box;
+      const cmd = idx === 0 || p.breakBefore ? "M" : "L";
+      segments.push(`${cmd}${x.toFixed(1)} ${y.toFixed(1)}`);
+    });
+    return segments.join(" ");
+  }, [points]);
+
+  if (!path) return null;
+  return (
+    <svg
+      viewBox="0 0 36 36"
+      className="size-9"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d={path}
+        fill="none"
+        stroke={THEME.running}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** No rows: what the list is drawn from before any answer. */
+const NO_SESSIONS: never[] = [];
 
 /** A click the browser takes elsewhere (a new tab or window), which the
  *  page leaves alone. */
@@ -122,12 +188,57 @@ export default function TrainingHistory() {
   const pending = sources.some((source) => !source.answered);
   const failed = sources.some((source) => source.readFailed);
   const complete = sources.every((source) => source.evidenceReady);
-  const provisional = !pending && !failed && !complete;
-  const sessions = useMemo(
-    () =>
-      trainingHistorySessions(lifts.items, runs.items, filters, unit, liftUnit),
-    [lifts.items, runs.items, filters, unit, liftUnit]
+  /* Every source has answered, and not all of it is the server's word
+     yet: this phone's own copy, or a session still waiting to sync. With
+     a connection that lasts a fraction of a second on every open, so the
+     page says it only when it tells the person something: the phone is
+     offline, or the server has said nothing for as long as Progress waits
+     before it calls a read slow (`useStallWatch`'s own wait, so the two
+     pages cannot disagree). */
+  const unconfirmed = !pending && !failed && !complete;
+  const { isOnline } = useOnlineStatus();
+  const serverSilent =
+    useStallWatch({ trainingHistoryServer: unconfirmed && isOnline }).length >
+    0;
+  const provisional = unconfirmed && (!isOnline || serverSilent);
+  /* The rows are drawn from one answer of every source on show, to one
+     question. A new question (a filter, Show more, Try again) is answered
+     by each source in its own time, and rows drawn from the first answer
+     alone are pushed apart when the second lands. So while a question is
+     out the list keeps the last full answer and as many rows as it was
+     showing, and when there is none (the page has just opened, or the
+     view adds a sport not read yet) it keeps the placeholder. */
+  const answer = useMemo(
+    () => ({
+      uid: user?.uid,
+      sport: filters.sport,
+      lifts: lifts.items,
+      runs: runs.items,
+      count: position.count,
+    }),
+    [user?.uid, filters.sport, lifts.items, runs.items, position.count]
   );
+  const [settled, setSettled] = useState<typeof answer | null>(null);
+  if (!pending && settled !== answer) setSettled(answer);
+  const held =
+    settled &&
+    settled.uid === user?.uid &&
+    (settled.sport === "all" || settled.sport === filters.sport)
+      ? settled
+      : null;
+  const drawn = pending ? held : answer;
+  const liftItems: typeof lifts.items = drawn?.lifts ?? NO_SESSIONS;
+  const runItems: typeof runs.items = drawn?.runs ?? NO_SESSIONS;
+  const shownCount = Math.min(drawn?.count ?? position.count, position.count);
+  const sessions = useMemo(
+    () => trainingHistorySessions(liftItems, runItems, filters, unit, liftUnit),
+    [liftItems, runItems, filters, unit, liftUnit]
+  );
+  /* Nothing to draw, and an answer is still on its way: the first one, or
+     the server's word on a period this phone holds nothing for. Its own
+     copy cannot say the period is empty. */
+  const waiting =
+    sessions.length === 0 && (pending || (unconfirmed && !provisional));
   // An empty period offers the last session: one newest read of each.
   const empty = !pending && !failed && complete && sessions.length === 0;
   // Of the kind shown: a Runs view jumps to the last run, not a lift.
@@ -147,8 +258,8 @@ export default function TrainingHistory() {
     .at(-1);
   // The rows on screen that set a new best, worked out after the page.
   const [bests, setBests] = useState<{ key: string; ids: Set<string> }>();
-  const visible = sessions.slice(0, position.count);
-  const shownLifts = lifts.items.filter((w) =>
+  const visible = sessions.slice(0, shownCount);
+  const shownLifts = liftItems.filter((w) =>
     visible.some((row) => row.key === `lift:${w.id}`)
   );
   const bestsKey = shownLifts.map((w) => w.id).join();
@@ -173,10 +284,43 @@ export default function TrainingHistory() {
     provisional
   );
   // A source that filled its read may hold more of the period.
+  const onShow: ReadonlyArray<readonly unknown[]> =
+    filters.sport === "runs"
+      ? [runItems]
+      : filters.sport === "lifts"
+        ? [liftItems]
+        : [liftItems, runItems];
   const more =
-    position.count < sessions.length ||
-    (!searching &&
-      sources.some((source) => source.items.length >= position.count));
+    shownCount < sessions.length ||
+    (!searching && onShow.some((items) => items.length >= shownCount));
+  const liftCategoriesById = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const w of liftItems) {
+      const cats = Array.from(
+        new Set(
+          (w.exercises ?? []).map((ex) =>
+            inferMovementCategory(ex.exerciseName, ex.exerciseId)
+          )
+        )
+      );
+      if (hasMuscleFigure(cats)) map.set(w.id, cats);
+    }
+    return map;
+  }, [liftItems]);
+
+  const runRouteById = useMemo(() => {
+    const map = new Map<
+      string,
+      ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>
+    >();
+    for (const r of runItems) {
+      if (Array.isArray(r.routePreview) && r.routePreview.length >= 2) {
+        map.set(r.id, r.routePreview);
+      }
+    }
+    return map;
+  }, [runItems]);
+
   const groups = new Map<string, HistorySession[]>();
   for (const session of visible) {
     const month = session.day.slice(0, 7);
@@ -330,7 +474,7 @@ export default function TrainingHistory() {
       {provisional && (
         <Banner
           variant="neutral"
-          description="Showing available sessions on this device. This period may be incomplete until history finishes syncing."
+          description="Showing saved offline sessions. This period may be incomplete until you reconnect."
           action={
             <Button variant="ghost" onClick={retry}>
               Retry
@@ -341,30 +485,67 @@ export default function TrainingHistory() {
       <section
         aria-label="Saved sessions"
         className="space-y-4"
-        aria-busy={pending}
+        aria-busy={pending || waiting}
       >
-        <div
-          className="flex flex-wrap justify-between items-baseline gap-2"
-          role="status"
-          aria-live="polite"
-        >
-          <p className="text-sm font-semibold font-mono tabular-nums">
-            {pending && sessions.length === 0
-              ? "Loading sessions…"
-              : failed && sessions.length === 0
-                ? "History unavailable"
-                : `${visible.length} ${noun}${visible.length === 1 ? "" : "s"}${complete && !more ? "" : " shown"}`}
+        {/* The count's row ends in one line that is always here, in place
+            of the gap the list kept under it (`mb-0` drops that gap, and
+            the line is its 1rem, growing with the text as it did). The
+            words that say a read is out are set in it, so they come and
+            go without moving a row. */}
+        <div role="status" aria-live="polite" className="mb-0">
+          <div className="flex flex-wrap justify-between items-baseline gap-2">
+            <p className="text-sm font-semibold font-mono tabular-nums">
+              {waiting
+                ? "Loading sessions…"
+                : failed && sessions.length === 0
+                  ? "History unavailable"
+                  : `${visible.length} ${noun}${visible.length === 1 ? "" : "s"}${complete && !more ? "" : " shown"}`}
+            </p>
+            <span className="text-xs text-muted-foreground">Newest first</span>
+          </div>
+          <p
+            data-testid="sessions-reading"
+            className="min-h-4 text-xs leading-4 text-muted-foreground"
+          >
+            {waiting
+              ? "Loading saved lifts and runs…"
+              : pending
+                ? "Updating this period…"
+                : null}
           </p>
-          <span className="text-xs text-muted-foreground">Newest first</span>
+          {!waiting && visible.length > 0 && (() => {
+            const shownKeys = new Set(visible.map((row) => row.key));
+            const liftCount = visible.filter((row) => row.kind === "lift").length;
+            const visibleRuns = runItems.filter((r) =>
+              shownKeys.has(`run:${r.id}`)
+            );
+            const runDistanceM = visibleRuns.reduce(
+              (sum, r) => sum + (Number.isFinite(r.distance) ? r.distance : 0),
+              0
+            );
+            const parts: string[] = [];
+            if (liftCount > 0) {
+              parts.push(`${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`);
+            }
+            if (visibleRuns.length > 0) {
+              parts.push(
+                `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
+              );
+              if (runDistanceM > 0) {
+                parts.push(
+                  `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                );
+              }
+            }
+            if (parts.length < 2) return null;
+            return (
+              <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                {parts.join(" · ")}
+              </p>
+            );
+          })()}
         </div>
-        {pending && (
-          <p className="text-sm text-muted-foreground" role="status">
-            {sessions.length > 0
-              ? "Updating this period…"
-              : "Loading saved lifts and runs…"}
-          </p>
-        )}
-        {pending && sessions.length === 0 ? (
+        {waiting ? (
           <Card
             padded={false}
             size="compact"
@@ -421,19 +602,36 @@ export default function TrainingHistory() {
                           >
                             <span
                               className={cn(
-                                "size-9 rounded-lg shrink-0 inline-flex items-center justify-center @max-[12rem]:hidden",
+                                "size-10 rounded-lg shrink-0 inline-flex items-center justify-center overflow-hidden @max-[12rem]:hidden",
                                 session.kind === "lift"
-                                  ? "bg-lifting/12 text-lifting-strong"
-                                  : "bg-running/12 text-running-strong"
+                                  ? liftCategoriesById.has(session.id)
+                                    ? "bg-muted/70"
+                                    : "bg-lifting/12 text-lifting-strong"
+                                  : runRouteById.has(session.id)
+                                    ? "bg-running/10"
+                                    : "bg-running/12 text-running-strong"
                               )}
                               aria-label={
                                 session.kind === "lift" ? "Lift" : "Run"
                               }
                             >
                               {session.kind === "lift" ? (
-                                <Dumbbell
-                                  className="size-5"
-                                  aria-hidden="true"
+                                liftCategoriesById.has(session.id) ? (
+                                  <MiniMuscleFigure
+                                    categories={liftCategoriesById.get(
+                                      session.id
+                                    )!}
+                                    className="h-9 w-auto"
+                                  />
+                                ) : (
+                                  <Dumbbell
+                                    className="size-5"
+                                    aria-hidden="true"
+                                  />
+                                )
+                              ) : runRouteById.has(session.id) ? (
+                                <MiniRouteThumb
+                                  points={runRouteById.get(session.id)!}
                                 />
                               ) : (
                                 <Footprints
@@ -473,7 +671,7 @@ export default function TrainingHistory() {
                                     className="size-3.5 shrink-0"
                                     aria-hidden="true"
                                   />
-                                  Saved on this phone · Waiting to sync
+                                  Saved on this device · Waiting to sync
                                 </span>
                               )}
                             </div>
@@ -495,50 +693,69 @@ export default function TrainingHistory() {
               </Button>
             )}
           </>
-        ) : !pending && !failed && !complete ? (
+        ) : provisional ? (
           <EmptyState
             headline="This period isn’t fully loaded"
-            sub="No matching sessions are available on this device yet. Connect and retry to check the full period."
+            sub="No matching sessions are saved offline yet. Connect and retry to check the full period."
             action={{ label: "Try again", onClick: retry }}
           />
         ) : !pending && !failed ? (
-          <EmptyState
-            headline={
-              filters.search.trim()
-                ? "No matching sessions"
-                : "No saved sessions in this period"
-            }
-            sub={
-              filters.search.trim()
-                ? "Try another name or clear the search to see this period’s sessions."
-                : "Choose another date range to look through older training."
-            }
-            action={
-              filters.search.trim()
-                ? {
-                    label: "Clear search",
-                    onClick: () => change({ search: "" }),
-                    variant: "neutral",
-                  }
-                : lastDay
-                  ? {
-                      label: "Jump to your last session",
-                      variant: "neutral",
-                      onClick: () =>
-                        change({
-                          from: localDateString(
-                            addLocalDays(parseLocalDate(lastDay), -29)
-                          ),
-                          to: lastDay,
-                        }),
-                    }
-                  : {
-                      label: "Change dates",
-                      onClick: () => setDatesOpen(true),
-                      variant: "neutral",
-                    }
-            }
-          />
+          (() => {
+            const allTimeFrom = localDateString(
+              addLocalDays(parseLocalDate(today), -365 * 5)
+            );
+            const canWidenSearch =
+              filters.search.trim().length > 0 &&
+              (filters.from > allTimeFrom || filters.to < today);
+            return (
+              <EmptyState
+                headline={
+                  filters.search.trim()
+                    ? "No matching sessions"
+                    : "No saved sessions in this period"
+                }
+                sub={
+                  canWidenSearch
+                    ? "Nothing matched in this date range. Search across all your training or clear the search."
+                    : filters.search.trim()
+                      ? "Try another name or clear the search to see this period’s sessions."
+                      : "Choose another date range to look through older training."
+                }
+                action={
+                  canWidenSearch
+                    ? {
+                        label: "Search all time",
+                        onClick: () =>
+                          change({ from: allTimeFrom, to: today }),
+                        variant: "neutral",
+                      }
+                    : filters.search.trim()
+                      ? {
+                          label: "Clear search",
+                          onClick: () => change({ search: "" }),
+                          variant: "neutral",
+                        }
+                      : lastDay
+                        ? {
+                            label: "Jump to your last session",
+                            variant: "neutral",
+                            onClick: () =>
+                              change({
+                                from: localDateString(
+                                  addLocalDays(parseLocalDate(lastDay), -29)
+                                ),
+                                to: lastDay,
+                              }),
+                          }
+                        : {
+                            label: "Change dates",
+                            onClick: () => setDatesOpen(true),
+                            variant: "neutral",
+                          }
+                }
+              />
+            );
+          })()
         ) : null}
       </section>
       {datesOpen && (

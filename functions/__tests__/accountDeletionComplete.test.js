@@ -233,6 +233,23 @@ function setup(extra = {}) {
     "goalSpaces/owned/members/alice": { uid: "alice" },
     "goalSpaces/owned/members/bob": { uid: "bob" },
     "goalSpaceInvites/join": { spaceId: "owned" },
+    // A Circle of hers whose one other member is restricted, so nobody can
+    // take it on and it closes.
+    "goalSpaces/closing": {
+      ownerId: "alice",
+      title: "Alice's other circle",
+      memberCount: 2,
+      inviteCode: "shut",
+      active: true,
+    },
+    "goalSpaces/closing/members/alice": { uid: "alice" },
+    "goalSpaces/closing/members/erin": { uid: "erin" },
+    "goalSpaces/closing/meetups/erins": {
+      organiserUid: "erin",
+      going: ["erin"],
+    },
+    "goalSpaceInvites/shut": { spaceId: "closing" },
+    "globalRestrictedUids/erin": { at: now },
     "reports/report": {
       reporterId: "bob",
       targetUid: "alice",
@@ -424,9 +441,9 @@ describe("complete account erasure", () => {
       "spaces/running/posts/bobs-post/likes/alice",
       "goalSpaces/old/events/event",
       "goalSpaces/old/meetups/hers",
-      // A closed Circle's meet-ups go with it.
-      "goalSpaces/owned/meetups/planned",
-      "goalSpaceInvites/join",
+      // A closed Circle's meet-ups go with it, and its invite.
+      "goalSpaces/closing/meetups/erins",
+      "goalSpaceInvites/shut",
       "reportAuthority/report",
       "rateLimits/alice_scan",
       "rateLimits/verifyemail_alice_verificationEmail",
@@ -471,6 +488,11 @@ describe("complete account erasure", () => {
       "liftBoards/bench-press/lifters/bob",
       "users/bob/liftEfforts/b2_bench-press",
       "challenges/weekly/participants/bob/applied/run-4",
+      // Her Circle passed to Bob: it goes on, with his meet-up and its
+      // invite, and he is told.
+      "goalSpaces/owned/meetups/planned",
+      "goalSpaceInvites/join",
+      "notifications/bob/items/circle_handed_on_owned",
     ])
       expect(data.has(path), path).toBe(true);
     // The day's count names no one and stands, as the community goal's.
@@ -516,11 +538,20 @@ describe("complete account erasure", () => {
       "carol",
     ]);
     expect(data.get("goalSpaces/owned")).toMatchObject({
+      ownerId: "bob",
+      title: "Alice's circle",
+      memberCount: 1,
+      active: true,
+    });
+    expect(data.get("goalSpaces/owned/members/bob").role).toBe("owner");
+    expect(data.get("goalSpaces/closing")).toMatchObject({
       ownerId: null,
+      title: "Closed circle",
       memberCount: 1,
       active: false,
+      inviteCode: null,
     });
-    expect(data.has("goalSpaces/owned/members/bob")).toBe(true);
+    expect(data.has("goalSpaces/closing/members/erin")).toBe(true);
     expect(data.has("rateLimits/alice2_scan")).toBe(true);
     const evidence = [...data].filter(([path]) =>
       path.startsWith("deletedCommentEvidence/")

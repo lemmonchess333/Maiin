@@ -22,7 +22,7 @@
  * highlight always corresponds to a phase the scheduler can emit.
  */
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   ChevronRight,
   Flag,
@@ -37,7 +37,7 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
 import { haptic } from "@/lib/haptic";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import { spaceEditorialImage } from "@/lib/editorialImages";
-import { cn } from "@/lib/utils";
+import { resolveRaceDistancePhoto } from "@/lib/planPhotos";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonthYear } from "@/utils/formatters";
 import PhaseRail from "./PhaseRail";
@@ -104,6 +104,10 @@ export default function RaceCockpitCard({
   const placePhoto = raceSpaceLinked
     ? spaceEditorialImage(raceSpace!.id)
     : null;
+  const distanceCover = resolveRaceDistancePhoto(distanceLabel);
+  const bandCover = placePhoto
+    ? { src: placePhoto, focus: "center" }
+    : distanceCover;
   const hasProgress = currentWeek != null && totalWeeks != null;
   const progress = hasProgress
     ? Math.min(100, Math.max(0, ((currentWeek! + 1) / totalWeeks!) * 100))
@@ -114,87 +118,85 @@ export default function RaceCockpitCard({
   const dateLabel = Number.isNaN(target.getTime())
     ? targetDate
     : formatDayMonthYear(target);
+  /* The date line's facts. When the event name takes the heading, the
+     distance demotes into this line. */
+  const dateFacts: ReactNode[] = [
+    ...(eventName ? [distanceLabel] : []),
+    dateLabel,
+    <span key="out" className="font-medium text-foreground">
+      {daysToRace} {daysToRace === 1 ? "day" : "days"} out
+    </span>,
+    ...(hasProgress
+      ? [
+          <InlineNumerals key="week">{`week ${currentWeek! + 1} of ${totalWeeks!}`}</InlineNumerals>,
+        ]
+      : []),
+  ];
 
   return (
     <section
       aria-label="Race plan"
-      className={cn(
-        "rounded-2xl bg-card p-4 space-y-4 surface-flat",
-        placePhoto && "overflow-hidden"
-      )}
+      className="overflow-hidden rounded-2xl bg-card p-4 space-y-4 surface-flat"
     >
-      {placePhoto && (
-        /* The race's place across the top, its name on the scrim. The
-           band grows with larger text rather than cutting the name. */
-        <div className="relative isolate -mx-4 -mt-4 flex min-h-[88px] flex-col justify-end gap-0.5 px-4 pb-3 pt-6 text-stage-foreground">
-          <img
-            src={placePhoto}
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-            draggable={false}
-            className="absolute inset-0 -z-10 size-full object-cover"
-          />
-          <span aria-hidden="true" className="race-band-scrim -z-10" />
-          <SectionLabel
-            as="span"
-            className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
-          >
-            <Flag className="size-3.5" aria-hidden="true" />
-            Race plan
-          </SectionLabel>
-          <h3 className="text-xl font-extrabold tracking-tight leading-tight">
-            {eventName || distanceLabel}
-          </h3>
-        </div>
-      )}
+      {/* The race's place (when bound to a Space) or its distance cover
+          across the top, its name on the scrim. The band grows with larger
+          text rather than cutting the name. */}
+      <div className="relative isolate -mx-4 -mt-4 flex min-h-[96px] flex-col justify-end gap-0.5 px-4 pb-3 pt-6 text-stage-foreground">
+        <img
+          src={bandCover.src}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 -z-10 size-full object-cover"
+          style={{ objectPosition: bandCover.focus ?? "center" }}
+        />
+        <span aria-hidden="true" className="race-band-scrim -z-10" />
+        <SectionLabel
+          as="span"
+          className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
+        >
+          <Flag className="size-3.5" aria-hidden="true" />
+          Race plan
+        </SectionLabel>
+        <h3 className="text-xl font-extrabold tracking-tight leading-tight">
+          {eventName || distanceLabel}
+        </h3>
+      </div>
       {/* "Edit run plan" drops under the heading, at the right, once the
           heading would be narrower than 9em (a long event name, or larger
           text on the phone). It is the Run tab's one way into the run plan
           editor while a race is set. */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="space-y-1 min-w-[min(100%,9em)] flex-1">
-          {!placePhoto && (
-            <>
-              <SectionLabel
-                as="span"
-                className="inline-flex items-center gap-1.5 font-bold text-running-strong"
-              >
-                <Flag className="size-3.5" aria-hidden="true" />
-                Race plan
-              </SectionLabel>
-              <h3 className="text-2xl font-extrabold tracking-tight text-foreground leading-tight">
-                {eventName || distanceLabel}
-              </h3>
-            </>
-          )}
           {/* The week sits on the date line. The rail below marks the
               phase, and the page header names the week too, so tiles for
               Week and Phase said both a third time. */}
           {/* Each fact keeps to one line, so a narrow card breaks the line
-              at a middot, never inside "week 1 of 10". */}
-          <p className="text-sm text-muted-foreground">
-            {/* When the event name takes the heading, the distance demotes
-                into this meta row. */}
-            {eventName && (
-              <>
-                <span className="whitespace-nowrap">{distanceLabel}</span>
-                {" · "}
-              </>
-            )}
-            <span className="whitespace-nowrap">{dateLabel}</span>
-            {" · "}
-            <span className="whitespace-nowrap font-medium text-foreground">
-              {daysToRace} {daysToRace === 1 ? "day" : "days"} out
+              between facts, never inside "week 1 of 10". A separator
+              never starts or ends a line, as on MetaLine: each sits in a
+              0.6em box held to the fact after it, and the line is drawn
+              0.6em to the left in a clipped box, so the box that opens a
+              line falls in the clipped strip (owner's recording, 29
+              November 2026: a wrapped line began "· 315 days out"). */}
+          <p className="overflow-hidden text-sm text-muted-foreground">
+            <span className="-ml-[0.6em] block">
+              {dateFacts.map((fact, i) => (
+                <Fragment key={i}>
+                  {i > 0 && " "}
+                  <span className="whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      data-meta-separator=""
+                      className="inline-block w-[0.6em] whitespace-pre text-center"
+                    >
+                      {i > 0 ? "· " : ""}
+                    </span>
+                    {fact}
+                  </span>
+                </Fragment>
+              ))}
             </span>
-            {hasProgress && (
-              <>
-                {" · "}
-                <span className="whitespace-nowrap">
-                  <InlineNumerals>{`week ${currentWeek! + 1} of ${totalWeeks!}`}</InlineNumerals>
-                </span>
-              </>
-            )}
           </p>
         </div>
         <button
@@ -211,7 +213,7 @@ export default function RaceCockpitCard({
         <div className="space-y-2">
           <div className="h-2 rounded-full track-cut overflow-hidden">
             <div
-              className="h-full rounded-full transition-all bg-running"
+              className="h-full rounded-full transition-[width] bg-running"
               style={{ width: `${progress}%` }}
             />
           </div>

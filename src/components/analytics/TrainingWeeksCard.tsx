@@ -20,6 +20,8 @@ import { binAxis } from "@/components/analytics/binAxis";
 import ChartReading, {
   type ChartReadingLine,
 } from "@/components/analytics/ChartReading";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 
 /** Drawing units; the SVG scales to the card's width. */
 const CHART_W = 300;
@@ -83,6 +85,7 @@ export default function TrainingWeeksCard({
   reading,
   average,
   averageText,
+  averagePending = false,
   footer,
   onPick,
   verdict = null,
@@ -99,6 +102,10 @@ export default function TrainingWeeksCard({
   average: number | null;
   /** The average in words, beside its key: "28.9k kg". */
   averageText: string;
+  /** The average is still being worked out and there will be one: its key
+   *  under the chart holds its line, so the average landing moves nothing
+   *  under it. */
+  averagePending?: boolean;
   footer?: ReactNode;
   /** Told when a bar is picked, for the page's chart-tap event. */
   onPick?: (bin: SummaryBin) => void;
@@ -124,8 +131,14 @@ export default function TrainingWeeksCard({
   const hasChart = sessions >= T5_BARS_MIN_COUNT;
   const selected =
     bins.find((b) => b.key === picked) ?? bins[bins.length - 1] ?? null;
+  /* The bars rise once a visit, then the average lands across them. */
+  const entrance = useChartEntrance<SVGSVGElement>(`training-weeks-${sport}`, {
+    ready: hasChart && selected !== null,
+  });
 
   const showAverage = granularity !== "daily" && average !== null;
+  const holdAverage =
+    granularity !== "daily" && average === null && averagePending;
   /* Headroom over the tallest bar, so a steady run of weeks does not sit
      flush with the top and swallow the average line along its tops. */
   const peak =
@@ -256,6 +269,7 @@ export default function TrainingWeeksCard({
         <div className="@container">
           <div className="relative">
             <svg
+              ref={entrance}
               viewBox={`0 0 ${CHART_W} ${CHART_H}`}
               width="100%"
               aria-hidden="true"
@@ -270,6 +284,8 @@ export default function TrainingWeeksCard({
                   <rect
                     key={b.key}
                     data-bin={b.key}
+                    data-chart-bar=""
+                    data-chart-i={i}
                     x={x}
                     y={CHART_H - h}
                     width={barW}
@@ -282,6 +298,8 @@ export default function TrainingWeeksCard({
                   <rect
                     key={b.key}
                     data-bin={b.key}
+                    data-chart-bar=""
+                    data-chart-i={i}
                     x={x}
                     y={CHART_H - 3}
                     width={barW}
@@ -294,6 +312,7 @@ export default function TrainingWeeksCard({
               {showAverage && (
                 <line
                   data-testid="weekly-average"
+                  data-chart-fade=""
                   x1={0}
                   x2={CHART_W}
                   y1={averageY}
@@ -431,6 +450,22 @@ export default function TrainingWeeksCard({
               <span className="font-mono tabular-nums font-semibold text-foreground">
                 {averageText}
               </span>
+            </p>
+          )}
+          {/* The key's own line with its figure still to come. The
+              stand-in is this bar's reading, a figure in the same unit
+              and about as long. */}
+          {holdAverage && (
+            <p
+              aria-hidden="true"
+              data-testid="average-pending"
+              className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              <span className="w-4 border-t-[1.5px] border-dashed border-foreground/60" />
+              {averageLabel}{" "}
+              <SkeletonText className="font-mono tabular-nums font-semibold">
+                {describe(amount(selected))}
+              </SkeletonText>
             </p>
           )}
         </div>

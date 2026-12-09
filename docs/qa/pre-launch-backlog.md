@@ -13,6 +13,290 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## A haptic for each moment (5 December 2026)
+
+Every haptic used to reach the iPhone as Capacitor's `vibrate`, which
+starts a new haptic engine each time and buzzes at full strength for the
+length asked: a 10 ms tick was a hard buzz, and the rest timer's two
+pulses one long one. `TroposHapticsPlugin.swift` now plays each moment's
+own shape on one Core Haptics engine (`src/lib/hapticPatterns.ts`), presses
+through UIKit's prepared generators, and plays one haptic for calls made in
+the same moment. The unit tests pin what is asked for; only a phone shows
+how it feels. Needs a TestFlight build from this change onwards, with
+System Haptics on (Settings → Sounds & Haptics).
+
+- [ ] **Each moment feels different.** In a workout: log a set (a dull
+      clunk and its rebound), get a new best (three rising taps and a
+      shimmer), let a rest run out with the phone in a pocket (two firm
+      pulses), finish and save (a heavy landing that rolls off). On a run:
+      the 3, 2, 1 (crisp clicks), Go (a knock and a short rumble), a hard
+      interval (three hard knocks) and a recovery (a soft swell), then hold
+      End (a buzz that swells under the finger until the run ends).
+      Passing: each is felt, none is the old long buzz, and no moment
+      plays twice.
+- [ ] **Presses are light.** Switch a Settings toggle, change a segmented
+      control (Progress's range), pick an exercise's chip and an RPE in a
+      workout. Passing: a small click each, never a buzz.
+- [ ] **Still felt after the app sleeps.** Leave the app in the background
+      for five minutes, come back and log a set. Passing: the clunk is
+      felt on the first tap (the engine restarts itself).
+- [ ] **Silent where it should be.** System Haptics off. Passing: nothing
+      is felt, and nothing else changes.
+
+## The workout, one set in hand (DESIGN_GUIDE §14u, 5 December 2026)
+
+A lift shows one exercise at a time: its drawing, its sets as chips, the
+set in hand's weight and reps between minus and plus, and one Log set
+button at the foot. A session opened from Start counts 3, 2, 1 over the
+first set; the rest timer takes the drawing's place. Unit tests and the
+emulator journeys log whole sessions through it; only a phone shows the
+sizes under a thumb, the count-in's haptic and the keyboard over the
+steppers. Needs a TestFlight build from this change onwards.
+
+- [ ] **Start counts in, once.** From Train, Start a lift. Passing: 3, 2,
+      1 over the screen, a knock on Go, then the first set in hand; a tap
+      on the count goes at once. Close the app mid-session and open it
+      again: the draft resumes with no count. Open a saved routine: it
+      counts in too.
+- [ ] **A whole lift with one thumb.** Log every set of a programme day,
+      changing the weight with plus and minus on one set and typing it on
+      another. Passing: the button reads the set and its load ("Log set 2
+      · 60 kg × 8"), the keyboard never covers the figure being typed,
+      each logged chip pops its check, the rest ring replaces the drawing
+      and Next exercise and Finish workout follow in turn.
+- [ ] **Out of order and corrected.** Tap set 3's chip and log it before
+      set 2; tap a done chip, change its reps and its type (Change set
+      type). Passing: each lands on the set chosen, and Undo takes back
+      the last one logged.
+- [ ] **Large text.** Settings → Accessibility → Larger Text at the
+      largest standard size. Passing: the name, the steppers and the Log
+      button fit at 320 pt wide (an iPhone SE) without clipping.
+
+## The design pass: how things move (DESIGN_GUIDE §8 and §14v, 6 December 2026)
+
+Everything that moves takes one of three curves and two springs
+(`src/lib/motion.ts`), a session's line on Home and Train carries its
+mark as a glyph in the words, and the recap's figures take their job's
+colour. Unit tests hold the curves and the markup, and the emulator
+frames show the still screens; only a phone shows how a press, a sheet
+and a reward feel in the hand. Needs a TestFlight build from this change
+onwards.
+
+- [ ] **A press answers at once.** Tap Start workout, a tab, a day on
+      Home's week and a row in Settings. Passing: each dips the moment
+      the finger lands and comes back without a wobble; nothing feels
+      like it waits before it moves.
+- [ ] **Sheets and selections.** Open and drag down a sheet (a day's
+      sheet on Train, Food's serving sheet), switch Lift and Run on
+      Train, and toggle a switch in Settings → Notifications. Passing:
+      the sheet rises quickly and settles with no bounce, a sheet let go
+      halfway settles from where it was, and the selected pill and the
+      switch's thumb glide across.
+- [ ] **Only rewards bounce.** Finish a lift with a new best, and open a
+      waiting badge from Home. Passing: the badge and the new best land
+      with one small bounce; no button, card or sheet on the way there
+      bounces.
+- [ ] **The session's line.** Home and Train on a lift day and a run
+      day, in both themes, on an iPhone SE and a large phone. Passing:
+      the small drawing stands on the card with no box behind it, the
+      line under the lift's name starts with a small arrow or equals
+      sign, and the name and load fit one line at the default text size.
+- [ ] **The review's colours.** Open the Weekly review after a week with
+      lifts, runs and food. Passing: kg lifted reads in lifting's
+      purple, the distance in running's coral, the food days in food's
+      orange, the session count in the text colour, each easy to read in
+      both themes outdoors.
+- [ ] **The welcome in light mode.** Set the phone to light, sign out
+      and open the app. Passing: Get started is a light pill with dark
+      words on every photograph as they change, never a dark pill that
+      is lost on one.
+- [ ] **Save your plan with the keyboard up.** Go through setup signed
+      out on an iPhone SE and a large phone. Passing: Save your plan
+      opens under the review's photograph with its title on it; tapping
+      Email and then Password brings each field above the keyboard, and
+      Create account can be reached without closing the keyboard first.
+- [ ] **The chosen plan on the trial offer.** Reach the trial offer at
+      the end of setup in light mode, and tap each plan. Passing: the
+      chosen plan has a dark outline on a white card and the other a
+      faint one; neither looks greyed out.
+
+## The first run and the selected tab, as called (DESIGN_GUIDE §14w, 6 December 2026)
+
+Seven calls the owner made from the first-run frames: the selected tab is
+grey, sign-in holds one filled button, setup says where you are on its
+bar alone, the health agreement's Not now is at the foot, Train's switch
+leads its header, Progress before the first session draws the person's
+own week, and the trial offer shows a meal photo being read. Unit tests
+hold each and the emulator frames show them at 393 and 320 px in both
+themes, in Chromium. A phone shows WebKit, daylight and the loop moving.
+Needs a TestFlight build from this change onwards.
+
+- [ ] **The selected tab outdoors.** Train (Lift and Run), Progress
+      (Overview and Bests, and the range), Social (Together and Feed) and
+      the exercise picker's chips, in both themes, in daylight. Passing:
+      the chosen one is plainly the chosen one at a glance, and on Train
+      Start workout is the only white or black pill.
+- [ ] **Sign-in and Save your plan lead with Apple.** Signed out, open
+      Sign in, then go through setup to Save your plan. Passing: Continue
+      with Apple is the one filled button on each, Google's and the email
+      form's own are outlined, and each still reads as a button to press.
+- [ ] **Setup's bar.** Go through setup as a lifter and as a runner.
+      Passing: the bar's segment for the chapter in hand grows with each
+      Continue and shrinks with each Back, the header shows the chapter's
+      name alone, and with VoiceOver on the bar reads "About you, step 2
+      of 3".
+- [ ] **Not now on the health agreement.** Reach the agreement in setup
+      on an iPhone SE and a large phone, at the default and the largest
+      text size. Passing: Not now is the last thing on the screen, under
+      Back and I agree, in reach of a thumb, and tapping it shows what
+      declining means, as before.
+- [ ] **Train's Run tab for a free runner.** On an account that lifts to
+      a plan and runs free, open Train and switch to Run and back.
+      Passing: the switch stays where it is, the line under it changes
+      with the tab, the plan's bars show on Lift and not on Run, and
+      nothing below jumps more than the bars' own height.
+- [ ] **Progress on day one, early and late in the week.** Make an
+      account on a Monday or Tuesday and open Progress; make another on
+      a Saturday or Sunday (or move the phone's date) and open it.
+      Passing: the first shows this week with today's letter marked and a
+      bar on each day Home's week shows a session; the second says "Next
+      week" over the days from Monday, with no letter marked; the bars
+      and the count match Home's week card each time, and the bars rise
+      once, from Monday on (still under Reduce Motion).
+- [ ] **The trial offer's meal photo.** Reach the trial offer at the end
+      of setup on an iPhone SE, a standard and a large phone. Passing: a
+      line passes down the photograph and "720 kcal" shows, about every
+      seven seconds, without a stutter while the page scrolls; under
+      Reduce Motion the photograph and its figures stand still; at the
+      largest text size the photograph gives way and the list takes the
+      width; and Start free trial, its price line and Not now are on
+      screen without scrolling on each phone.
+
+## Screens that hold still while they load (DESIGN_GUIDE §10a, 7 December 2026)
+
+What arrives late no longer moves what is already drawn on Home, Train,
+Progress and Social. It was measured in a desktop browser at phone size
+on a slow connection (`docs/agents/layout-shift-rig.md`). A phone has the
+launch animation over the first Home, its own text sizes, the keyboard
+and its own copy of the data, none of which the rig has. Needs a
+TestFlight build from this change onwards. Do these on mobile data,
+somewhere the signal is weak if you can: on Wi-Fi the reads land before
+the eye can see them.
+
+- [ ] **Back to Home.** On a session day and on a rest day: open the
+      app, go to Food and back to Home, then Train and back. Passing:
+      the food card, Water and Weight are where they were each time, and
+      nothing under the session card moves as it appears.
+- [ ] **The day's first open.** Force-quit, then open the app on a
+      session day and on a rest day. Passing: when the launch animation
+      lifts, Home is in place. If the food card moves once, note how far.
+- [ ] **Home at a larger text size.** Text size two steps up, then the
+      first check again. Passing: the macro tiles' placeholders are the
+      height of the tiles that replace them, and "Food logged" in the
+      week card does not add a line when it fills in.
+- [ ] **Progress.** Open Progress, then Running and Food from it.
+      Passing: the range card and its pills stay where they first
+      appear, the Performance card's placeholder is replaced without the
+      page under it moving, and the food-days card is there from the
+      start with its two target rows filling in. On an account with no
+      target saved for its food days, the second open holds no rows.
+- [ ] **Progress on a new account.** Finish setup on a new account and
+      open Progress before saving anything. Passing: the first-week
+      picture is what loads; the page does not show a full page's
+      placeholder first.
+- [ ] **Saved sessions.** Open Progress → All sessions on a good
+      connection, then in aeroplane mode. Passing: online, no notice
+      flashes above the list; offline, "Showing available sessions on
+      this device" is there and stays.
+- [ ] **Train.** Open Train on Lift, switch to Run and back, then open
+      Your plan. Passing: Start workout is on the plan's card from the
+      start (dimmed for a moment), the week's rows do not move as saved
+      sessions arrive, and on the Run tab "Edit run plan" stays put.
+- [ ] **A lighter week offered.** In a week when Train offers a lighter
+      week, open Train twice. Passing: the second time the offer is
+      there as the page appears, and the exercise list does not slide
+      down under it.
+- [ ] **Social.** Open Social, go to Feed and back to Together.
+      Passing: the league card, the week's challenge and the list under
+      them do not move as they fill in, the first time or on the way
+      back. Following one or two people, open Feed a second time:
+      "You follow 2 people" is in place before the posts, and they do
+      not move down under it.
+- [ ] **A Space and a profile.** Open a Space you are in, then your own
+      profile. Passing: the Space's name stays where it first appears
+      while its week fills in, "From members" and what is under it
+      arrive together, and the profile's week card is one height whether
+      it shows figures, "Nothing yet." or is still loading.
+- [ ] **A wrong password twice.** Sign out, type a wrong password and
+      tap Sign in, then tap Sign in again. Passing: the message stays in
+      place and dims while the second try is checked, and no field or
+      button moves on the second try.
+- [ ] **The first wrong password.** Sign out, type a wrong password and
+      tap Sign in. Passing: the message takes the place of "Track food,
+      lifting, running, and progress in one place." under Welcome back,
+      in red, and Apple, Google and the two fields do not move. Then the
+      same at the end of setup, on Save your plan: the message is white
+      on the photograph, in place of the line under the heading.
+- [ ] **Account and the review.** As a Pro or trial account, open
+      Settings → Account, then Home's Weekly review. Passing: on Account
+      the AI usage row is its full height from the start, its two counts
+      filling in; on the review the dates and the close button stay where
+      they first appear when the cards arrive.
+- [ ] **Challenges offline.** In aeroplane mode, on a phone that has not
+      opened Social since the app was installed, open Social. Passing:
+      the week's card says "Challenges show when you’re back online", not
+      "No active challenges". Back online, pull to refresh or reopen:
+      the week's challenge appears.
+- [ ] **Menus grow from what opened them, and the sign-in message
+      crosses in.** On an iPhone (iOS 17.5 or later, where
+      `@starting-style` runs), tap ⋯ on a post in the Feed: the menu
+      grows from the ⋯ over its right edge, quickly, and closes at once.
+      Long-press an exercise on Train near the screen's left edge: the
+      menu stays on screen and grows from your finger. On sign-in, a
+      wrong password twice: the message fades in where the line under
+      the heading was, and again on the second try. On iOS before 17.5
+      the post menu and the message simply appear; nothing else may
+      differ. With Reduce Motion on, all three simply appear.
+- [ ] **Gestures follow the finger, and motion keeps its curve.** On an
+      iPhone: scroll Social's feed down, then drag back up past the top
+      in one movement: the refresh circle comes in from nothing rather
+      than jumping out ready. During a run, flick the panel and grab it
+      while it is still moving: it stops under your finger; drag it past
+      its top or bottom stop and it gives a little, then springs back.
+      Press and hold Finish, slide your finger off the button: the ring
+      runs back out and the run carries on. Open a post's photo and flick
+      it down hard: it leaves at the speed of the flick. Tap between
+      Week, Month and Year on Progress: the grey pill slides across.
+      Food's macro bars and a challenge's bar sit at their values when
+      the card opens and slide when a figure changes. Loading Home, the
+      skeleton's sweep runs smoothly while the page fills in. On the
+      Watch, a run's time, distance and pace read as before. With Reduce
+      Motion on, none of these slide.
+
+## A run that ends auto-paused with the screen locked (audit H1, 2026-12-01)
+
+Auto-pause stops the run's clock on a GPS point, which the background
+watcher delivers with the screen locked while the page's one-second
+interval is held back. The pause banked the right time but drew the last
+second ticked, and on the way back the redraw did nothing while paused, so
+the finish saved that second, and a stale figure under 30 s made the End
+dialog's Discard lose the run on one tap. The pause now draws what it
+banked, the redraw works paused, and the finish, laps, cues, steps, the
+Watch's end and the too-short check read the clock (`useRunTimer`,
+`Run.tsx` `clockSeconds`). Hook and page tests pin it; only a phone shows
+a locked screen. Check 2 of `docs/run-live-activity.md`'s device list
+("Stats keep updating with screen locked") is the same run: tick both.
+
+- [ ] **A run that ends auto-paused with the screen locked saves the right
+      time.** On the TestFlight build, auto-pause on, start an outdoor run
+      and lock the phone. Run at least ten minutes, then stand still until
+      auto-pause would have stopped the clock, with the phone still
+      locked. Unlock and, without moving, tap End. Passing: the clock on
+      screen shows the ten minutes and more, not the time when the phone
+      was locked; the End dialog offers Save (Discard asks "Discard this
+      run?" first); the finish screen and the saved run show the same
+      time.
+
 ## One last time for a lift, and no best from a GPS catch-up (2026-11-23)
 
 Home's hero and Train's session card set today's lift against the saved
@@ -159,6 +443,71 @@ efforts; only production shows how long the real trigger takes.
       first time: no row for it. Save a run in airplane mode and stay on the
       finish: no segment rows until it syncs, then they come as on a
       connection.
+
+## The run finish's moments (owner, 29 November 2026; #3661, #3664, #3668)
+
+The run finish draws its route in over a second, shaded within coral by
+pace (`RunMap` `drawIn`, `routeDrawIn.ts`: an SVG over the map uncovered
+by one stroke-dashoffset animation, then the map's own line); names a
+planned day's session and says "You finished week 3 of 10." when a run
+finishes its race plan's week (`runPlanFacts`); and opens as the plan's
+reward, with confetti, the weeks filled and the starter goal's next
+goals, on the run that reaches the starter goal or the goal race
+(`runPlanFinished`). The unit tests drive each on jsdom and the captures
+were WebKitGTK; only a phone shows the animation's cost and its seam.
+
+- [ ] **The route draws in smoothly, and hands over without a seam.** On an
+      iPhone, finish an outdoor run of a few kilometres. Passing: the line
+      runs from the start dot to the finish in about a second at an even
+      speed, each kilometre's marker pops as the line reaches it, nothing
+      drops frames, and at the end the line does not flicker, thicken or
+      move as the map's own line replaces it. Pan the map while it draws:
+      the whole route and every marker show at once. With Reduce Motion
+      on, the route is simply there.
+- [ ] **A planned run's week.** On a race plan, run the week's last planned
+      run (any session type) and save on a connection. Passing: the
+      headline names the planned session, "You finished week N of M." sits
+      under the distance with its figure in coral, and the run's post on
+      the feed carries "Week N of M done".
+- [ ] **The plan's reward.** Reach the starter goal with a run (or run the
+      goal race). Passing: after Save, confetti, the drawn runner, "You
+      finished the last week of your plan.", every stage (or week) filled,
+      and, for the starter goal, What's next with the three goals, the 5K
+      with "About m:ss today." when a benchmark is set. Tap Done: Home
+      still shows the Done card; tap a goal instead: Run plan opens with it
+      chosen and the card is gone from Home and Train.
+
+## The lift finish's week and the recap's seven days (owner, 29 November 2026; #3665, #3666)
+
+The lift's saved finish draws Home's seven week segments under its
+figure and line, the session's own segment filling in once from the left
+(`WeekSegment`'s `arriving`, `ds-segment-fill`; no glow, DS11 call 3),
+with Home's counts and "Next: …" as their caption (`FinishWeek`, read once
+after the save by `useSessionWeek`). The weekly recap's first slide opens
+on the reviewed week's bars, which rise once a day after the day before
+(`RecapWeek`, `ds-bar-rise`), says "2 more than the week before" or "As
+many as the week before" under the sessions, and docks its verdict and
+button at the slide's foot. The unit tests drive both on jsdom and the
+captures were WebKitGTK; only a phone shows the motion's cost.
+
+- [ ] **The segment fills and the bars rise at 60 Hz.** On an iPhone, save
+      a lift, then open last week's review. Passing: the finish's segment
+      for today fills from its left edge in about half a second and the
+      recap's bars rise one day after another from Monday, neither
+      dropping a frame nor jumping at its end, and nothing else on either
+      screen moves with them.
+- [ ] **Both still under Reduce Motion.** Turn on Settings › Accessibility
+      › Motion › Reduce Motion and repeat. Passing: today's segment is
+      drawn filled from the first frame and never shows empty first, the
+      recap's bars stand at their heights from the first frame, and
+      nothing on the finish glows.
+- [ ] **The week after each kind of lift.** Save a lift from Train's plan,
+      a saved routine and an empty workout. Passing: each finish shows the
+      week holding today's lift with its segment filled, the same days
+      filled as Home's week card shows afterwards, "Lifts N of M" (and
+      "Runs N" for a runner) under the segments, and "Next: …" beside them
+      for the plan's lift only; the routine and the empty workout show the
+      counts alone, and no screen says what comes next twice.
 
 ## A cropped run, and only runs imported (training audit fixes, 2026-11-28)
 
@@ -1750,6 +2099,8 @@ TestFlight script names each one.
 - [ ] **Haptics on a real iPhone.** Tick a set in a workout, then follow
       someone. Passing: a tap is felt each time. `src/lib/haptic.ts`
       calls `@capacitor/haptics` on native, which no test can feel.
+      Since 5 December 2026 it goes through Tropos's own plugin first:
+      the checks under "A haptic for each moment" cover this row too.
 - [ ] **Change the password and the email.** Settings → Account → Sign-in &
       security, on an email account. Change the password, sign out and sign
       in with the new one. Then change the email and tap the link sent to the
@@ -1869,6 +2220,26 @@ the resume in jsdom. WKWebView's own resume events need a device.
       session shows as skipped, under the "Race week" banner ("No lifting
       in the two days before your race…").
 
+## Progress on day one, drawn from its own cards (owner, 2026-11-29)
+
+Affects: Progress before the first session (`ProgressDayOne`, the
+`dayone-*` rules in `animations.css`). Three of the page's own cards,
+empty and tilted back, land one after another on the plain page and
+then fill, rise and draw. The unit tests pin the words, the button,
+the drawing and the Reduce Motion gate; the captures were WebKitGTK on a
+desktop at 390 and 320 px and at double text. The 3D tilt and the frame
+rate in WKWebView are for a phone.
+
+- [ ] **The picture.** Sign up a new account on a TestFlight build and
+      open Progress. Passing: the three cards stand tilted back with their
+      lit edges in dark and their shadows in light, the words and Start a
+      workout under them as before, nothing past the screen's edge.
+- [ ] **The entrance.** Passing: each card lands about 0.4 s after the
+      last, then its bars fill, its weeks rise or its line draws; no
+      stutter.
+- [ ] **Reduce Motion.** With Reduce Motion on, open Progress on the same
+      account. Passing: the picture is there whole from the first frame.
+
 ## The polish round on a phone (Pol1, 2026-10-11)
 
 Affects: the workout screen's rest timer and set ticks
@@ -1900,6 +2271,31 @@ need an iPhone.
       launch on a slow connection: the placeholder is the page's shape,
       and nothing moves as the score and the range card arrive, at the
       default text size and at a larger one.
+
+## Progress's charts come in, once per visit (owner, 2026-11-29)
+
+Affects: every chart on Progress and its pages (`useChartEntrance`,
+`src/lib/chartEntrance.ts`): the Performance card's bars, the range
+card's weeks, the Trends lines, Fitness and form, the Lifting and Running
+weeks, the weight trend, calorie balance, the macro donut, an exercise's
+progress line and a run's elevation. The unit tests pin the timing, the
+once-per-visit rule and Reduce Motion; the captures were WebKitGTK on a
+desktop. The frame rate and the iPhone's own Reduce Motion are for a
+phone.
+
+- [ ] **They come in, once.** Open Progress on a TestFlight build.
+      Passing: the Performance bars fill and the usual-week marks land,
+      the range card's weeks rise one after another; scrolling down,
+      Fitness and form's days rise and its lines draw as it comes into
+      view. Change the range, open Lifting and come back to Overview:
+      nothing comes in again. Leave for Home and come back: it does.
+- [ ] **Frames.** Watch Fitness and form come in (six weeks of days,
+      about 110 bars). Passing: no stutter. SVG transforms are painted,
+      not composited, in WebKit; if it stutters, the cap on the bars'
+      spread (`BAR_SPREAD_MS`) or the day bars' entrance is what to cut.
+- [ ] **Reduce Motion.** Turn on Settings, Accessibility, Motion, Reduce
+      Motion and open Progress. Passing: every chart is drawn as it
+      stands from the first frame, with nothing hidden and nothing moving.
 
 ## The workout's docked cards, frosted over the list (DS6 step 5, 2026-11-18)
 
@@ -3474,7 +3870,7 @@ Needs a 24h + 1-week observation cycle in production to see each trigger fire at
 
 - [ ] `dailyRaceReconciliationSweep` (Pub/Sub, 04:00 UTC daily) — confirm first natural firing in Cloud Functions logs: should log `starting` → `evaluating N users` → `done — noShow=X, recoveryCleared=Y`. No `fatal error:` lines. Spot-check one race-prep user whose race date passed >3 days ago with no logged race: their `runDay.status` should flip to `race_no_show` within 24h.
 - [x] _(Proven 2026-10-17: e2e/journeys/marathon-with-lifting.auth.spec.ts saves the race run on race day with a document built as the app builds it (journeyRunDoc.ts, held field for field to runDocument by src/lib/**tests**/journeyRunDoc.test.ts). It then runs onRunCreated's real step (\_maybeWriteRecoveryEntryForRun, via e2e/helpers/serverSteps.ts) and asserts the next week is recovery. The journeys job passed on main 4fdf5a12 (Firebase Emulator Tests run 39073527575). Gate cases are in functions/**tests**/recoveryEntry.test.js. The trigger's deployed source is byte-verified in run 39063239262.)_ `onRunCreated` recovery-entry extension — log a real race-templated saved run matching the user's `raceGoal.targetDate` at ≥95% planned distance. Confirm `onRunCreated` logs include `recovery-entry written for {uid}` and the user's `programState.runPlan.phase` flips to `"recovery"` with `completedRaces[]` containing the race-day runDay id.
-- [ ] `weeklyFellBehindCheck` (Pub/Sub, Mondays 05:00 UTC) — confirm first natural firing (next Monday after deploy). Logs should read `evaluating week YYYY-MM-DD (Sun..Sat)` → `done — set=X, clear=Y`. Spot-check a user who ran <50% of their weekly target the prior week — their `programState.pendingFellBehindPrompt` should be present.
+- [ ] `weeklyFellBehindCheck` (Pub/Sub, every UTC hour of Sunday and Monday; it grades each person at 05:00 on their own Monday, K4 of the engine audit, 1 December 2026) — confirm the first natural Sunday and Monday after deploy. Each run logs `starting` → `done — graded=G, set=X, clear=Y`, with graded above 0 at Monday 05:00 UTC (UK time in winter) and, for an account on Los Angeles time, at Monday 13:00 UTC, not before. Spot-check a user who ran <50% of their weekly target the prior week — their `programState.pendingFellBehindPrompt` should be present, with the `weekKey` of their own last Monday.
 - [x] _(Proven 2026-10-17: The flow was redesigned: the buttons are now Realign / My race moved / Not now, not shift/compress/skip. On the emulator, e2e/screenshots/fellbehind-detrained.screens.capture.spec.ts (seeded by seed:fellbehind and run by the capture-specs job, green in run 39073527575) signs in a user who has pendingFellBehindPrompt set and asserts the sheet opens on Home by itself. src/components/program/**tests**/FellBehindSheet.test.tsx pins the 'real runs / target / percent' summary and each button's writer ('tapping Realign calls realignRacePlan', 'tapping Not now calls dismissFellBehindPrompt', and so on).)_ L4 client UI — once any user has `pendingFellBehindPrompt` set, log in as them, confirm the `FellBehindSheet` auto-opens on Home with the correct copy ("X of N runs (Y%)") and that all three buttons (shift / compress / skip) write the expected programState change.
 
 ## Run9 3b — server recovery-exit materialization (PR #901)
@@ -5913,6 +6309,27 @@ phone has not drawn it, and nothing here can film a cold start.
       send the result; the next session swaps it into
       `src/assets/welcome/welcome-3-crew.webp` and its manifest.
 
+## The welcome's logo in white, and two photographs replaced (2026-11-30)
+
+Affects: the welcome's lockup (`.welcome-lockup` in `components.css`, the
+top shade in `.welcome-photos::after`), the website header over Home's
+photographs (`website.css`), and `welcome-4-overhead.webp` and
+`welcome-5-underpass.webp` in `src/assets/welcome/` (`welcomePhotos.ts`).
+Captured in Chromium at 393 and 375 px; Chromium has no status bar, so on a
+phone the lockup sits 47 to 59 px lower, further into each photograph.
+
+- [ ] **The logo on every photograph.** On a 6.1 inch iPhone, wait on the
+      welcome through all five. Passing: the white mark and "Tropos" read
+      at a glance on each, the underpass runner's pale sky included, with
+      no dark patch around them; the top shade is gone well above every
+      face.
+- [ ] **The iPhone SE.** The same on an SE. Passing: the barbell's ends
+      and the runner's head are in frame, clear of the logo and the
+      headline.
+- [ ] **troposfit.com on a phone.** Open the website's Home on a phone.
+      Passing: the header's mark is white beside the name over the
+      photographs, and purple on the plain pages.
+
 ## The welcome opens whenever no one is signed in, and sign-in's lifter shows on iPhone (DS9 STATUS, 2026-11-15)
 
 Affects: `Login.tsx` (which screen a signed-out visit opens on, and
@@ -5996,6 +6413,53 @@ drawn them.
 - [ ] **Larger Text.** At the largest size, open Run plan and Train.
       Passing: the cards grow taller and keep every word; the band grows
       with the race's name.
+
+## The plan revealed at setup's end (2026-11-30)
+
+Affects: setup's review (`Onboarding.tsx` step 7), `RevealSeason` (Your
+plan's chart on the plan setup has built, loaded on its own),
+`RevealLifting`, `planReveal.ts`. Captured in Chromium at 393 px; no phone
+has drawn it.
+
+- [ ] **A race plan.** Set up Run + strength with a race about 16 weeks
+      out. Passing: the heading is "16 weeks to your half" (the race's
+      distance), the line under it names the race and its date, the season
+      chart draws within a second with Base and Build and the lighter
+      weeks, and Your lifting says how many leg sets the build takes off.
+- [ ] **A beginner lifter.** Passing: the heading is "Your first week",
+      the week is the first card, and Your lifting shows the main lifts'
+      starting weights in your unit (kg or lb) and says nothing of lighter
+      weeks.
+- [ ] **A recent race time.** A runner who gives a recent 10K. Passing: a
+      line under the season says what it puts your race at "today"; a
+      runner who gives none sees no such line.
+- [ ] **Larger Text.** At the largest size the heading wraps and the
+      starting weights go one to a row; nothing is cut.
+
+## Setup's goal and Lifting, Running or Both, and Lift plan's focus, as photograph cards (2026-11-30)
+
+Affects: setup's first question (the five goals) and its Lifting, Running
+or Both, and Settings → Lift plan's Training focus, now `PhotoChoiceCards`
+with the photographs in `src/assets/plan/` (`GOAL_PHOTOS`,
+`ACTIVITY_PHOTOS`). Captured in Chromium at 393 px in both themes; no phone
+has drawn them.
+
+- [ ] **Setup's cards.** Open setup from the welcome. Passing: the five
+      goals are photographs, two to a row with General fitness and
+      Support my running's names readable over the photograph in both
+      themes; tapping Get stronger gives it the lifting colour's edge and
+      a tick, Support my running the running colour's; on the next screen
+      Lifting, Running and Both are photographs, and the week below
+      follows the one chosen.
+- [ ] **Lift plan's focus.** Open Settings → Lift plan. Passing: the five
+      focus cards are photographs; the chosen one has a white (dark
+      theme) or black (light theme) edge and tick, and choosing another
+      opens Save changes as before.
+- [ ] **VoiceOver.** Swipe through setup's goals. Passing: each is read as
+      its name, "selected" or not, then its fact ("Heavier lifts, lower
+      reps").
+- [ ] **Larger Text.** At the largest size, open setup and Lift plan.
+      Passing: the cards go one to a row, grow taller and keep every word.
 
 ## Readiness, and the Health plugin that reads sleep and heart (2026-11-13)
 
@@ -6178,7 +6642,7 @@ no phone has drawn it.
 Affects: the plan's `time_trial_3k` and `time_trial_5k` sessions (`runScheduler`'s trial weeks), their segments on the run screen (`segmentsFromTimeTrial`), and the run summary reading the trial's work as a race (`benchmarkEffortOf`). Unit tests drive each piece; no phone has run a time trial.
 
 - [ ] **Week 2 without a benchmark.** Set up a half 16 weeks out with no race time. Passing: week 2 shows "3K time trial" on the strides day, with its words (a warm-up, 3 km as hard as you can hold evenly, a cool-down, a parkrun does the same job).
-- [ ] **Running it.** Start the time trial. Passing: the run screen shows the warm-up, then "3 km time trial" with no pace bar and no pace alerts, then the cool-down; the 3 km segment ends at 3 km.
+- [ ] **Running it.** Start the time trial, once on an account with a benchmark (the 5 km trial every five weeks). Passing: Train's card shows its minutes and no pace; the run screen shows the warm-up, then "3 km time trial" (or 5 km) with no pace beside it, on the Watch too, no pace bar and no pace alerts, then the cool-down; the trial's segment ends at its distance. Before audit H7's fix a VDOT 40 runner read "5 km time trial at 4:36–4:43 /km".
 - [ ] **The new paces.** Finish it faster than the paces in use. Passing: the run summary offers the new paces, read from the 3 km only (not the warm-up and cool-down); on a Pro account one tap takes them, on a free account the card names Pro and nothing changes; with no paces before, the card reads "Your training paces, from this run".
 
 ## A shorter base for a regular runner (Run24 (2), 2026-11-13)
@@ -6541,16 +7005,28 @@ picker and Home's day peek (the heat line), Home's Start of a planned run
 bands, easy limit and heart-rate ceiling cue, and the run summary's verdict
 (tone `heat`). Hot is a T+DP sum over 130 °F, extreme over 180 °F
 (`heatLevel`). The weather is the setup strip's own read
-(`getCurrentWeather`, MET Norway through the callable), asked only once
-location permission is granted, the same way on the web and in the app.
-Unit and page tests drive it; no phone has shown it.
+(`getCurrentWeather`, MET Norway through the callable). It never asks for
+location: on the web it reads only once location is already allowed, and
+in the app it reads the native source (`nativeLocationSource.getCurrent`,
+which never prompts), using a fix no older than five minutes and waiting
+up to five seconds for a fresh one. Until 1 December 2026 the app used the
+web's check, which WKWebView answers "prompt" whatever was chosen, so no
+iPhone run had weather or any heat surface. Unit and page tests drive it;
+no phone has shown it.
 
 - [ ] **The weather in the app at all.** On an iPhone with location allowed
-      for Tropos, open a run's setup (Customise). Passing: the weather strip
-      shows the temperature and "Weather data from MET Norway". If it never
-      shows, the web view's location permission reads "prompt" in the app
-      (`navigator.permissions` in WKWebView), and no heat surface can show
-      either: file it before the rows below.
+      for Tropos (While Using), open a run's setup (Customise), on iOS 15
+      if a device has it and on the current iOS. Then do it again after
+      travelling 20 km or more with Tropos closed for a few hours, and
+      once with Settings, Tropos, Location set to Never, and once on a
+      fresh install before any run has asked for location. Passing: with
+      location allowed the weather strip shows the temperature and
+      "Weather data from MET Norway" within about five seconds, for where
+      the phone is now, not where it was (the five-minute limit on the
+      phone's last-known fix); with location Never or not yet asked, no
+      strip, no location prompt, and the setup opens without a wait. If
+      the strip never shows with location allowed, no heat surface can
+      show either: file it before the rows below.
 - [ ] **A hot-day run, no strap.** On a hot day (for example 30 °C at 60%
       humidity), with a confirmed benchmark and a planned tempo today, tap
       Start run on Home. Passing: the run page opens on the tempo's card (it
@@ -7461,7 +7937,7 @@ has run either.
       Account shows Pro). Tapped while still offline, the paywall says
       "Couldn’t start checkout. Try again." and no sheet opens.
 
-## One push a day, and a reminder nobody answers goes quiet (App1 Q60 and Q62, 2026-11-14)
+## One push a day, and a reminder stays on (App1 Q60 and Q62, 2026-11-14; Q62 reversed 2026-12-09)
 
 Affects: every server push not from a person (`hourlyStreakNudge`'s
 streak, first-week, recap and badge pushes; `hourlyChallengeAnnouncements`),
@@ -7469,12 +7945,13 @@ now at most 1 a day and 5 in any 7 local days per account
 (`users/{uid}/settings/pushBudget`), the evening reminder first, then the
 review, a closing challenge, new challenges, a badge (from 10:00 local).
 Monday's review no longer silences that evening's streak reminder: on a day
-the evening reminder may still go, the review push waits for it. And every
-reminder, push or phone, goes quiet after 3 ignored running, said once on
-Home (`RemindersQuietCard`). "Answered" is the app opened after it the same
-day, a tap on it, a log that day (streak) or the review read (review).
-Unit-tested on both sides; nothing has been seen on a phone or a deployed
-sender.
+the evening reminder may still go, the review push waits for it. Q62 had
+every reminder go quiet after 3 ignored running; the owner reversed it on 9
+December 2026 (the App1 row's STATUS): a reminder stays on until the person
+turns it off, so its four checks (the opened signal, three ignored push and
+phone reminders, a tap on a phone reminder) are retired unrun, and one
+check below replaces them. Unit-tested; nothing has been seen on a phone or
+a deployed sender.
 
 - [ ] **One a day, by the order.** An account with push, the evening
       reminder on at 20:00, a streak of 2 or more, and a new badge earned
@@ -7494,29 +7971,20 @@ sender.
 - [ ] **Quiet hours.** Nothing from these senders between 22:00 and 08:00
       local, and no badge before 10:00, on an account in a time zone well
       away from UTC (Auckland or Los Angeles).
-- [ ] **The opened signal, push.** Tap an evening reminder push from the lock
-      screen. Passing: `users/{uid}/settings/reminders.streakAnsweredAt` is
-      written within seconds. Then on a second evening, ignore the push but
-      open Tropos from its icon that evening. Passing: `streakAnsweredAt`
-      is written again (the same-day open counts).
-- [ ] **Three ignored push reminders.** Let three evening reminder pushes
-      go by without opening the app or logging (or set `streakIgnored: 2`
-      and a `streakSentAt` from yesterday in the console). Passing: no
-      fourth push; `streakEnabled` false and `streakQuietAt` set; on the
-      next open Home shows "Streak reminders are off" once, Settings →
-      Notifications shows Streak off, and turning it on there sends again.
-- [ ] **Three ignored phone reminders.** On an iPhone with meal reminders on
-      and push off, do not open Tropos for 3 days, then open it. Passing:
-      Home says "Meal reminders are off" once, Settings shows Meals off,
-      and no meal notification comes the next day.
-- [ ] **A tap on a phone reminder.** Tap a workout reminder from the
-      notification centre the morning after it fired (after midnight).
-      Passing: it counts as answered (no quiet after it and two more
-      unopened days).
+- [ ] **A reminder stays on.** On an account with push, the evening
+      reminder on and a streak a log today would keep, set what the old
+      rule kept in the console: `streakIgnored: 2` and a `streakSentAt`
+      from yesterday on `users/{uid}/settings/reminders`. Log nothing.
+      Passing: that evening's push comes, and Settings → Notifications
+      still shows Streak on. Likewise for a phone reminder: meal reminders on and push off, do
+      not open Tropos for 3 days, then open it. Passing: Home says nothing
+      about reminders, Settings shows Meals on, and the next day's meal
+      notification comes.
 - [ ] **Deployed senders.** After the functions deploy, read the deployed
       source of `hourlyStreakNudge` and `hourlyChallengeAnnouncements`.
-      Passing: both reach `pushBudget.claimPushBudget`, and the streak and
-      recap senders call `settleReminderBeforeSend`.
+      Passing: both reach `pushBudget.claimPushBudget`, and neither the
+      streak nor the recap sender reads or writes `settings/reminders`'
+      `SentAt`, `Ignored` or `QuietAt` fields.
 
 ## Pushes from people, and props once a day (App1 Q18, 2026-11-14)
 
@@ -7888,7 +8356,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -8056,3 +8524,33 @@ at the extreme. No phone has shown it.
       (section 11), and the app has no notice built for it. Before the
       first such change, decide how it is told (a Home card or a push)
       and when, and leave time to cancel Pro or delete the account.
+
+## Signing out asks nothing about push (2026-12-01)
+
+Every sign-out releases this device's push token (`unregisterDeviceToken`,
+from `auth.tsx`). With no binding stored it used to mint a token to release.
+On the web, Firebase's `getToken` showed the browser's notification prompt
+and the sign-out waited on it. On the iPhone, the plugin's `getToken` turned
+FCM auto-init on for good, overriding Info.plist's
+`FirebaseMessagingAutoInitEnabled=false`, then minted a token over the
+network and sent a claim, a release and a delete. A failed claim refused
+the sign-out with "Couldn't sign out". Now that fallback runs only where
+push is allowed, and a stored binding is released as before.
+Unit-tested (`pushNotifications.test.ts`); no browser or phone has shown it.
+
+- [ ] **An account that never turned push on signs out at once.** On the
+      iPhone, on a fresh install, make an account, never turn on a
+      streak or review reminder (so iOS never asks about notifications),
+      and sign out, once online and once in Airplane Mode. Passing: Login
+      shows at once both times, with no "Couldn't sign out", and in
+      Proxyman or Charles (or Console, filtering on `FirebaseMessaging`)
+      no request goes to `fcmregistrations.googleapis.com` or
+      `fcmtoken.googleapis.com` during the sign-out. On the web build in a
+      fresh profile, where the site has never been asked about
+      notifications, sign in and sign out. Passing: no notification prompt
+      shows, and Login follows at once.
+- [ ] **Push still lets go of the device.** On an account with the streak
+      reminder on by push (iOS asked, Allow), sign out, sign in as a
+      second account that has push off, and wait for the first account's
+      evening streak push time. Passing: no push for the first account
+      reaches the phone.

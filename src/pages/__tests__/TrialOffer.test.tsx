@@ -122,6 +122,26 @@ describe("the trial offer at the end of setup", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 
+  it("shows the product beside its words: a meal photo being read", () => {
+    phone();
+    show();
+    const tile = screen.getByRole("img", {
+      name: /^Sample: a meal photo of .+, read by Pro as \d+ kcal/,
+    });
+    const list = screen.getByRole("list", {
+      name: "What Pro adds from your first day",
+    });
+    // One row: the photo, then the list, the photo as tall as the list.
+    expect(tile.parentElement).toBe(list.parentElement);
+    expect(tile.parentElement).toHaveClass("flex", "items-stretch");
+    expect(
+      tile.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Where large text leaves the list no room, the photo gives way.
+    expect(tile.className).toMatch(/@max-\[16em\]:hidden/);
+    expect(tile.parentElement!.parentElement).toHaveClass("@container");
+  });
+
   it("Not now goes Home", async () => {
     phone();
     show();
@@ -130,16 +150,9 @@ describe("the trial offer at the end of setup", () => {
     expect(h.startCheckout).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["the trial is started", { kind: "bought" }],
-    ["the store's sheet is closed", { kind: "cancelled" }],
-    [
-      "the purchase fails",
-      { kind: "failed", message: "Couldn’t start checkout. Try again." },
-    ],
-  ])("goes Home when %s, never stranding anyone", async (_, outcome) => {
+  it("goes Home when the trial is started", async () => {
     phone();
-    h.startCheckout.mockResolvedValue(outcome);
+    h.startCheckout.mockResolvedValue({ kind: "bought" });
     show();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
     await atHome();
@@ -150,6 +163,47 @@ describe("the trial offer at the end of setup", () => {
       fromTrialOffer: true,
     });
   });
+
+  it.each([
+    ["the store's sheet is closed", { kind: "cancelled" }],
+    [
+      "the purchase fails",
+      { kind: "failed", message: "Couldn’t start checkout. Try again." },
+    ],
+  ])(
+    "stays on the offer when %s so the person can switch plans or retry, with Not now enabled",
+    async (_, outcome) => {
+      phone();
+      h.startCheckout.mockResolvedValue(outcome);
+      show();
+      fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+      await vi.waitFor(() => expect(h.startCheckout).toHaveBeenCalled());
+      expect(screen.queryByTestId("home")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: TRIAL_OFFER.notNow })
+      ).toBeEnabled();
+      fireEvent.click(
+        screen.getByRole("button", { name: TRIAL_OFFER.notNow })
+      );
+      await atHome();
+    }
+  );
+
+  it.each([
+    ["half", "Your full half marathon plan beyond week 1"],
+    ["marathon", "Your full marathon plan beyond week 1"],
+    ["50k", "Your full 50K plan beyond week 1"],
+    ["50mi", "Your full 50-mile race plan beyond week 1"],
+    ["100k", "Your full 100K plan beyond week 1"],
+  ] as const)(
+    "adds the runner's %s race plan beyond week 1",
+    (distance, expected) => {
+      phone();
+      h.profile = { ...h.profile, raceGoal: { distance } };
+      show();
+      expect(screen.getByText(expected)).toBeInTheDocument();
+    }
+  );
 
   it("a purchase waiting on approval goes Home and says so", async () => {
     phone();

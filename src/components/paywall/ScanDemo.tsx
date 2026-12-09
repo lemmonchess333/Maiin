@@ -1,3 +1,4 @@
+import { EASE_MOVE, EASE_OUT } from "@/lib/motion";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { m, type Easing, type Transition } from "framer-motion";
 import {
@@ -42,6 +43,7 @@ import {
 } from "@/utils/formatters";
 import rigatoniUrl from "@/assets/pro-demo/rigatoni.webp";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
+import { SCAN_DEMO_RESULT } from "./scanDemoResult";
 
 /**
  * A meal logged from a photo, start to finish, on a phone: it slides in
@@ -65,22 +67,6 @@ import { useMacroPalette } from "@/hooks/useMacroPalette";
  * motion gets the result sheet, settled and close enough to read, which
  * is also what the screen reader's label describes.
  */
-
-/** What the scanner said about this photo. Where the photo came from and
- *  where these numbers must come from: src/assets/pro-demo/README.md. */
-const SCAN_DEMO_RESULT = {
-  title: "Rigatoni with prawns",
-  calories: 720,
-  protein: 32,
-  carbs: 95,
-  fat: 24,
-  meal: "Dinner",
-  items: [
-    { name: "Rigatoni", portion: "220 g", calories: 400 },
-    { name: "Tomato cream sauce", portion: "120 g", calories: 210 },
-    { name: "Prawns", portion: "100 g", calories: 110 },
-  ],
-} as const;
 
 /** The day the meal lands in: the target and what was logged before it. */
 const DAY = {
@@ -191,7 +177,8 @@ const FLIGHT_END = arcEndPoint(
   DAY.target,
   "left"
 );
-const FLIGHT_EASE = [0.4, 0, 0.2, 1] as const;
+/* The page's own flight (`FoodLogFlight`) moves on this curve. */
+const FLIGHT_EASE = EASE_MOVE;
 /** What flies: our drawing of the dish, as the page reads it from the
  *  meal's names. */
 const FLIGHT_ART = foodArtUrl(
@@ -821,7 +808,7 @@ function ResultSheet({ live }: { live: boolean }) {
                     },
                     scale: {
                       ...LOOP,
-                      ease: "easeOut",
+                      ease: EASE_OUT,
                       times: times(0, TAP - 0.1, TAP, TAP + 0.35, LOOP_S),
                     },
                   }}

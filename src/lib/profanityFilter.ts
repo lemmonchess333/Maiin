@@ -28,11 +28,26 @@
  * it.
  */
 
-import leoProfanity from "leo-profanity";
+import englishWords from "leo-profanity/dictionary/default.json";
 import { containsHateTerm } from "./hateTerms";
 
-// leo-profanity's default English dictionary loads on first
-// import. No need to call `loadDictionary` ourselves.
+// Importing the English dictionary JSON directly drops ~88 KB of unused
+// French and Russian wordlists from the bundle while keeping the exact
+// 253-word English list and check/clean semantics of leo-profanity.
+const ENGLISH_WORD_SET: ReadonlySet<string> = new Set(englishWords);
+
+function sanitize(str: string): string {
+  return str.toLowerCase().replace(/\.|,/g, " ");
+}
+
+function hasEnglishProfanity(str: string): boolean {
+  if (!str) return false;
+  const words = sanitize(str).match(/[^ ]+/g) || [];
+  for (const word of words) {
+    if (ENGLISH_WORD_SET.has(word)) return true;
+  }
+  return false;
+}
 
 /**
  * Returns true when `text` contains any blocked word. Whitespace-
@@ -42,7 +57,7 @@ import { containsHateTerm } from "./hateTerms";
  */
 export function containsProfanity(text: unknown): boolean {
   if (typeof text !== "string" || !text.trim()) return false;
-  return leoProfanity.check(text) || containsHateTerm(text);
+  return hasEnglishProfanity(text) || containsHateTerm(text);
 }
 
 /* The refusal sentences live without the word lists, so a composer can say
@@ -61,6 +76,14 @@ export {
  * for me" affordance can preview the cleaned form.
  */
 export function cleanProfanity(text: string): string {
-  if (typeof text !== "string") return "";
-  return leoProfanity.clean(text);
+  if (typeof text !== "string" || !text) return "";
+  const sanitizedArr = sanitize(text).split(/(\s)/);
+  const resultArr = text.split(/(\s|,|\.)/);
+  for (let i = 0; i < sanitizedArr.length; i++) {
+    const item = sanitizedArr[i];
+    if (ENGLISH_WORD_SET.has(item)) {
+      resultArr[i] = "*".repeat(item.length);
+    }
+  }
+  return resultArr.join("");
 }

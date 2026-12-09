@@ -1,0 +1,24 @@
+import { it } from "vitest";
+import { benchmarkFromRaceTime, manualRunFitness, paceTableFromFitness, predictedRaceTimesFromFitness, vdotFromRace, parseRaceTimeToSeconds, trainingBands } from "@/lib/runPaces";
+
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+it("paces across the range", () => {
+  const bad: string[] = [];
+  for (const [label, distM] of [["5k", 5000], ["10k", 10000]] as const)
+    for (const timeS of [600, 720, 780, 900, 1080, 1320, 1500, 1800, 2100, 2400, 2700, 3000, 3600, 4200, 5400, 7200]) {
+      const vdot = vdotFromRace(distM, timeS);
+      let table = null; let pred = null;
+      try {
+        const fit = manualRunFitness({ benchmark: { distanceM: distM, timeS }, vdot }, new Date("2026-11-30T12:00:00"));
+        table = paceTableFromFitness(fit as never);
+        pred = predictedRaceTimesFromFitness(fit as never);
+      } catch (e) { bad.push(`${label} ${fmt(timeS)} THREW ${String(e)}`); continue; }
+      const t = table as unknown as Record<string, unknown> | null;
+      const line = t ? Object.entries(t).filter(([k]) => k !== "race").map(([k, v]) => `${k}=${Array.isArray(v) ? v.map((x) => fmt(x as number)).join("-") : typeof v === "number" ? (k === "vdot" ? (v as number).toFixed(1) : fmt(v as number)) : JSON.stringify(v)}`).join(" ") : "NO TABLE";
+      console.log(`${label} in ${fmt(timeS)}: vdot ${vdot.toFixed(1)} | ${line} | pred ${pred ? Object.entries(pred).map(([k, v]) => `${k}=${fmt(v as number)}`).join(" ") : "none"}`);
+    }
+  console.log("BAD", bad);
+  console.log("parse:", ["25:00", "0:25:00", "25", "1:05:00", "99:99", "abc", "-5:00", "0:00", "5:00:00", "24:60"].map((x) => `${x}=>${String(parseRaceTimeToSeconds(x))}`).join(" | "));
+  console.log("benchmark 5k 3:00 =>", JSON.stringify(benchmarkFromRaceTime("5k" as never, "3:00")), "| 5k 3:00:00 =>", JSON.stringify(benchmarkFromRaceTime("5k" as never, "3:00:00")));
+  void trainingBands;
+});

@@ -63,6 +63,7 @@ import {
   withoutPaceTargets,
 } from "../components/run/runConfigDefaults";
 import RunSetupSkeleton from "../components/run/RunSetupSkeleton";
+import { HUD_DESTRUCTIVE } from "../components/run/runHudTypography";
 import RunResumePrompt from "../components/run/RunResumePrompt";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -98,7 +99,6 @@ import {
 import { sessionCompleteCue } from "../lib/runCueCopy";
 import IntervalStepShell from "../components/run/IntervalStepShell";
 import TreadmillMode from "../components/run/TreadmillMode";
-import PaceZoneBar from "../components/run/PaceZoneBar";
 import RunBottomSheet from "../components/run/RunBottomSheet";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import BackToStartChip from "../components/run/BackToStartChip";
@@ -153,6 +153,7 @@ import { useStartCountdown } from "@/hooks/useStartCountdown";
 import StartCountdown from "@/components/run/StartCountdown";
 import {
   isRunWalkTemplateId,
+  isTimeTrialTemplateId,
   RUN_TEMPLATES,
   runsByEffort,
 } from "../lib/workoutTemplates";
@@ -209,6 +210,7 @@ import {
   heatLine,
   heatSwapLine,
   isHotDay,
+  runStartWeather,
   isQualitySession,
   HEAT_LONG_SWAP,
   HEAT_LONG_SWAP_LINE,
@@ -339,6 +341,14 @@ export default function Run() {
       : null
   );
   const timer = useRunTimer();
+  /* The run's whole seconds as its clock stands now. `timer.elapsed` is
+     the second last drawn, by an interval the phone holds back with the
+     screen locked while the background watcher's GPS points keep coming,
+     and auto-pause stops the clock on one of those points. Whatever acts
+     on the run's time (the finish, a lap, the cues, the steps, the Watch,
+     the End dialog's too-short check) reads the clock (audit H1). */
+  const { getAccumulatedSeconds: readClock } = timer;
+  const clockSeconds = useCallback(() => Math.floor(readClock()), [readClock]);
   const gps = useGPS(timer.elapsed);
   const wakeLock = useWakeLock();
   const { user, profile } = useAuth();
@@ -506,9 +516,15 @@ export default function Run() {
   // to start or to show itself, "starting" from the start until the GPS
   // screen takes over, "done" otherwise. The setup surfaces stay hidden
   // until "done", so the run's own card never flashes up on the way in.
+  const [easierRequested, setEasierRequested] = useState(
+    () => searchParams.get("easier") === "1"
+  );
   const [arrival, setArrival] = useState<"deciding" | "starting" | "done">(
     () =>
-      searchParams.get(START_ON_ARRIVAL_PARAM) === "1" ? "deciding" : "done"
+      searchParams.get(START_ON_ARRIVAL_PARAM) === "1" ||
+      searchParams.get("easier") === "1"
+        ? "deciding"
+        : "done"
   );
   /* Heat (heatAdjustment.ts): the weather where the phone is, read once as
      the page opens. On a hot day the planned run's card offers to adjust
@@ -518,6 +534,9 @@ export default function Run() {
      when the weather answered after the start). */
   const heat = useHotDay();
   const hotNow = isHotDay(heat.weather);
+  /* Eng3 call 4: the temperature and dew point the run starts in, kept on
+     the run when the weather was read. */
+  const startWeather = runStartWeather(heat.weather);
   const startedThisVisitRef = useRef(false);
   const [heatAccepted, setHeatAccepted] = useState(false);
   /* The heart-rate ceiling's cue, spoken at most once a minute and a half
@@ -772,6 +791,11 @@ export default function Run() {
     // A run adjusted for heat shows its eased band (heatAdjustment.ts).
     const type = runConfig?.activityType;
     if (type !== "intervals" && type !== "tempo") return undefined;
+    // Run24 (4): no pace on a time trial, an interval-type session. Its
+    // step refuses the band itself (`noPace`); this holds for a trial
+    // started before its steps said so, resumed.
+    if (isTimeTrialTemplateId(runTemplateIdOf(runConfig?.planMetadata)))
+      return undefined;
     const fitness = prescriptivePaceTableFromFitness(
       profile?.runFitness ?? null
     );
@@ -780,7 +804,12 @@ export default function Run() {
       ? heatEasedPaceTable(fitness, adjustment)
       : fitness;
     return table ? resolveSessionPaces(type, table).band : undefined;
-  }, [runConfig?.activityType, runConfig?.heatAdjustment, profile?.runFitness]);
+  }, [
+    runConfig?.activityType,
+    runConfig?.heatAdjustment,
+    runConfig?.planMetadata,
+    profile?.runFitness,
+  ]);
 
   // ─── Phase B1: programme prefill + context strip ─────────────────
   //
@@ -1240,25 +1269,22 @@ export default function Run() {
   const runReadiness = useTodayReadiness(undefined, bodySignals.signals, {
     todayHardRun: checkLaunchReadiness,
   });
-  const startReadinessEasySwap = () => {
+  const buildReadinessEasySwapConfig = () => {
     const base = buildLaunchConfig(
       planDecision,
       profile?.audioCues !== false,
       launchShoeId
     );
-    if (heatSwapMinutes !== null) {
-      handleStart(heatSwapConfig(base, heatSwapMinutes));
-      return;
-    }
-    if (structuredLongRun) {
-      handleStart(heatLongSwapConfig(base));
-      return;
-    }
+    if (heatSwapMinutes !== null) return heatSwapConfig(base, heatSwapMinutes);
+    if (structuredLongRun) return heatLongSwapConfig(base);
     const easyMinutes = Math.max(
       25,
       Math.round(((launchWorkout?.estimatedDuration ?? 45) * 0.65) / 5) * 5
     );
-    handleStart(heatSwapConfig(base, easyMinutes));
+    return heatSwapConfig(base, easyMinutes);
+  };
+  const startReadinessEasySwap = () => {
+    handleStart(buildReadinessEasySwapConfig());
   };
   const launchReadiness =
     launchIsHardRun &&
@@ -1298,7 +1324,7 @@ export default function Run() {
     stampRunStart(at);
     timer.start(at);
     audioCues.speak("Go!");
-    haptic("heavy");
+    haptic("go");
   };
 
   /* Go, when the countdown is done or skipped (Run27 (1)). A run with no
@@ -1313,7 +1339,7 @@ export default function Run() {
       stampRunStart(at);
       timer.start(at);
       audioCues.speak("Go!");
-      haptic("heavy");
+      haptic("go");
       return;
     }
     const fixInHand = gps.startAwaitingFix(at);
@@ -1346,6 +1372,7 @@ export default function Run() {
       planMetadata: finalisedMetadata,
       // A run started on a hot day is never judged slow afterwards.
       ...(hotNow ? { hotDay: true } : {}),
+      ...(startWeather ? { startWeather } : {}),
     };
     startedThisVisitRef.current = true;
     setRunConfig(finalConfig);
@@ -1426,7 +1453,9 @@ export default function Run() {
     const audioCuesOn = profile?.audioCues !== false;
     const config =
       kind === "planned"
-        ? buildLaunchConfig(planDecision, audioCuesOn, launchShoeId)
+        ? easierRequested
+          ? buildReadinessEasySwapConfig()
+          : buildLaunchConfig(planDecision, audioCuesOn, launchShoeId)
         : buildTileConfig(
             "freerun",
             paceTable,
@@ -1434,6 +1463,7 @@ export default function Run() {
             audioCuesOn,
             launchShoeId
           );
+    if (easierRequested) setEasierRequested(false);
     handleStart(config).catch((err) => {
       logger.error("[Run] Start from Home failed", err);
       setArrival("done");
@@ -1464,7 +1494,9 @@ export default function Run() {
   }, [arrival, arrivalWaitsForHeat]);
   const heatFirst =
     heat.level === "extreme" ||
-    (heat.level === "hot" && (heatCanAdjust || heatSwapKind !== null));
+    (!easierRequested &&
+      heat.level === "hot" &&
+      (heatCanAdjust || heatSwapKind !== null));
   const arrivalHeat: ArrivalHeat =
     heat.status === "read"
       ? heatFirst
@@ -1491,6 +1523,7 @@ export default function Run() {
     setSearchParams(
       (params) => {
         params.delete(START_ON_ARRIVAL_PARAM);
+        params.delete("easier");
         return params;
       },
       { replace: true, state: arrivalState }
@@ -1499,6 +1532,7 @@ export default function Run() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     setArrival(decision === "show" ? "done" : "starting");
     if (decision !== "show") startArrivalRun(decision);
+    else if (easierRequested) setEasierRequested(false);
   }, [
     arrival,
     phase,
@@ -1509,6 +1543,7 @@ export default function Run() {
     arrivalPlannedRun,
     arrivalHeat,
     arrivalState,
+    easierRequested,
     setSearchParams,
   ]);
 
@@ -1554,6 +1589,7 @@ export default function Run() {
         ...(requiresManualDistance(runConfig) && manualDistanceDraftRef.current
           ? { manualDistanceDraft: manualDistanceDraftRef.current }
           : {}),
+        ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
       };
       const saved = writeStoredRun(uid, snapshot);
       // A boolean state bails out on repeated failures/successes. Updating a
@@ -1561,17 +1597,32 @@ export default function Run() {
       setSnapshotWriteFailed(!saved);
       return saved;
     },
-    [runConfig, phase, timer, gps, profile?.uid, player.checkpoint]
+    [
+      runConfig,
+      phase,
+      timer,
+      gps,
+      profile?.uid,
+      player.checkpoint,
+      manualLapAnchors,
+    ]
   );
 
   /* The run's config as it finishes. A run started on this visit before
      the weather answered takes the hot day now, when the read the page
-     opened with says hot: the config is not changed mid-run, where its
-     steps are being played. */
-  const configAtFinish = (config: RunConfig): RunConfig =>
-    !config.hotDay && hotNow && startedThisVisitRef.current
-      ? { ...config, hotDay: true }
-      : config;
+     opened with says hot, and the weather it started in (Eng3 call 4): the
+     config is not changed mid-run, where its steps are being played. */
+  const configAtFinish = (config: RunConfig): RunConfig => {
+    if (!startedThisVisitRef.current) return config;
+    const takesHot = !config.hotDay && hotNow;
+    const takesWeather = !config.startWeather && startWeather !== null;
+    if (!takesHot && !takesWeather) return config;
+    return {
+      ...config,
+      ...(takesHot ? { hotDay: true } : {}),
+      ...(takesWeather && startWeather ? { startWeather } : {}),
+    };
+  };
 
   const keepFinishedRun = (finish: StoredRunFinish, points: GPSPoint[]) => {
     const uid = profile?.uid;
@@ -1655,6 +1706,7 @@ export default function Run() {
         ? (resumePrompt.manualDistanceDraft ?? null)
         : null
     );
+    setManualLapAnchors(resumePrompt.manualLapAnchors ?? []);
     const coachingRestored = !!(
       resumeCoaching?.checkpoint &&
       resumeCoaching.segments &&
@@ -1872,6 +1924,7 @@ export default function Run() {
 
   useEffect(() => {
     if (phase !== "active") return;
+    const seconds = clockSeconds();
     /* Cumulative distance + elapsed, NOT a pace: the hook measures each
        split between markers itself. It used to be handed
        `calculatePace(gps.distance, timer.elapsed)` — the whole-run average
@@ -1880,8 +1933,8 @@ export default function Run() {
     // Run20 (5): not on a run-walk, whose pace is an average over its runs
     // and its walks, and whose every step speaks its own line.
     if (!runWalkSession) {
-      audioCues.checkDistanceCue(gps.distance, timer.elapsed);
-      audioCues.checkTimeCue(timer.elapsed, gps.distance);
+      audioCues.checkDistanceCue(gps.distance, seconds);
+      audioCues.checkTimeCue(seconds, gps.distance);
     }
 
     // Pace zone alerts for tempo/interval runs.
@@ -1922,7 +1975,7 @@ export default function Run() {
         audioCues.checkPaceAlert(
           currentRollingPaceSec,
           runConfig.target.value,
-          timer.elapsed
+          seconds
         );
       }
     }
@@ -1946,13 +1999,13 @@ export default function Run() {
       hr.bpm != null && !adjustedForHeat ? easyHeartRateCeiling(hr.maxHr) : 0;
     if (!hrGoverns && !runWalkSession && judgingEasy) {
       if (hr.bpm != null && easyHrCeiling > 0) {
-        audioCues.checkEasyHeartRate(hr.bpm, easyHrCeiling, timer.elapsed);
+        audioCues.checkEasyHeartRate(hr.bpm, easyHrCeiling, seconds);
       } else if (easyFastEdge) {
         if (currentRollingPaceSec !== null) {
           audioCues.checkEasyCeiling(
             currentRollingPaceSec,
             easyFastEdge,
-            timer.elapsed
+            seconds
           );
         }
       }
@@ -1973,6 +2026,7 @@ export default function Run() {
     gps.distance,
     currentRollingPaceSec,
     timer.elapsed,
+    clockSeconds,
     phase,
     audioCues,
     runConfig,
@@ -2002,19 +2056,22 @@ export default function Run() {
       typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
         ?.name,
     });
+    const isPaused = phase === "paused" || autoPaused;
     const data = {
       distance: distanceLabel(gps.distance, unit),
       pace: paceS !== null ? paceLabel(paceS, unit) : "—",
-      elapsed: timer.formatTime(timer.elapsed),
-      label: phase === "paused" ? "Paused" : name,
-      paused: phase === "paused",
+      elapsed: timer.formatTime(clockSeconds()),
+      label: isPaused ? "Paused" : name,
+      paused: isPaused,
     };
     void startRunActivity(data);
     void updateRunActivity(data);
   }, [
     phase,
+    autoPaused,
     timer,
     timer.elapsed,
+    clockSeconds,
     gps.distance,
     currentRollingPaceSec,
     unit,
@@ -2297,11 +2354,12 @@ export default function Run() {
   useEffect(() => {
     if (phase === "active" && sessionSegments)
       tickSessionPlayer(
-        timer.elapsed,
+        clockSeconds(),
         requiresManualDistance(runConfig) ? 0 : gps.distance
       );
   }, [
     timer.elapsed,
+    clockSeconds,
     gps.distance,
     phase,
     sessionSegments,
@@ -2318,19 +2376,21 @@ export default function Run() {
     segmentIndexRef.current = player.state.index;
     if (player.isComplete) {
       audioCues.speak(sessionCompleteCue(cueSeed));
-      haptic("medium");
+      haptic("success");
       return;
     }
     const seg = player.current;
     if (!seg) return;
     if (seg.cue) audioCues.speak(seg.cue);
-    if (seg.type === "hard" || seg.type === "recovery") haptic("medium");
+    if (seg.type === "hard") haptic("intervalHard");
+    else if (seg.type === "recovery") haptic("intervalEasy");
   }, [player.state.index, player, sessionSegments, audioCues, cueSeed]);
 
   const finishRun = (distanceOverride?: number, requireDurable = false) => {
     // Persist the finished review before navigating. A relaunch can reopen
     // RunSummary with its original run ID and stopped clock.
     const finishedAt = Date.now();
+    const clockAtFinish = clockSeconds();
     const finalDistance = distanceOverride ?? gps.distance;
     /* The run's moving time (Run28 call 1): with auto-pause off, read from
        its trace, whose points then carry the stops it would have paused
@@ -2343,7 +2403,7 @@ export default function Run() {
       recoveries: evidence.recoveries,
       startedAt: recordingStartedAtRef.current,
       finishedAt,
-      elapsedSeconds: timer.elapsed,
+      elapsedSeconds: clockAtFinish,
       autoPause: !!runConfig?.autoPause,
       outdoorGps: isOutdoorGpsRun(runConfig),
       pausedByHand: evidence.pausedByHand,
@@ -2371,10 +2431,10 @@ export default function Run() {
 
     const structuredLapSplits = resumedRef.current
       ? []
-      : player.lapSplits(timer.elapsed, gps.distance);
+      : player.lapSplits(clockAtFinish, gps.distance);
     const manualLapSplits = buildManualLapSplits(
       manualLapAnchors,
-      moving.seconds,
+      clockAtFinish,
       finalDistance
     );
     const lapSplits =
@@ -2395,7 +2455,7 @@ export default function Run() {
       workPortion:
         resumedRef.current || requiresManualDistance(runConfig)
           ? null
-          : player.workPortion(timer.elapsed, gps.distance),
+          : player.workPortion(clockAtFinish, gps.distance),
       ...(lapSplits.length > 0 ? { lapSplits } : {}),
     };
     const previousRevision = watchRevisionRef.current;
@@ -2473,7 +2533,7 @@ export default function Run() {
     const distanceNow = requiresManualDistance(runConfig)
       ? treadmillDistance
       : gps.distance;
-    const elapsedNow = timer.elapsed;
+    const elapsedNow = clockSeconds();
     const prev = manualLapAnchors[manualLapAnchors.length - 1] ?? {
       elapsed: 0,
       distance: 0,
@@ -2585,7 +2645,7 @@ export default function Run() {
             sessionId: identity.sessionId,
             revision: watchRevisionRef.current,
             phase: nextPhase,
-            elapsedSeconds: timer.elapsed,
+            elapsedSeconds: clockSeconds(),
             distanceMeters: gps.distance,
             paceSecondsPerKm: currentRollingPaceSec,
             recordedAtMs: Date.now(),
@@ -2664,7 +2724,7 @@ export default function Run() {
     const at = Date.now();
     if (recordingStartedAtRef.current === null) stampRunStart(at);
     timer.start(at);
-    haptic("heavy");
+    haptic("go");
   }, [gps, timer, sessionSegments, replaceManualDistanceDraft, stampRunStart]);
 
   const handleMoveToTreadmill = useCallback(() => {
@@ -2680,8 +2740,16 @@ export default function Run() {
     const at = Date.now();
     if (recordingStartedAtRef.current === null) stampRunStart(at);
     timer.start(at);
-    haptic("heavy");
+    haptic("go");
   }, [gps, timer, replaceManualDistanceDraft, stampRunStart]);
+
+  const handleCancelAcquiring = useCallback(() => {
+    gps.stop();
+    if (profile?.uid) discardStoredSession(profile.uid, identityRef.current);
+    // Back to the run's own card, where Customise is.
+    setArrival("done");
+    dispatch({ type: "CANCEL_ACQUIRING" });
+  }, [gps, profile]);
 
   if (locked && (phase === "active" || phase === "paused")) {
     return (
@@ -2713,10 +2781,10 @@ export default function Run() {
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
         </div>
-        <p className="text-5xl font-figure tabular-nums text-white/40 font-bold">
+        <p className="text-5xl font-figure tabular-nums text-white/75 font-bold">
           {timer.formatTime(timer.elapsed)}
         </p>
-        <p className="text-2xl font-figure tabular-nums text-white/30 mt-3">
+        <p className="text-2xl font-figure tabular-nums text-white/65 mt-3">
           {/* In the reader's unit, as the sheet under it reads: this said
               "km" over a kilometre figure to a runner who reads miles. */}
           {distanceValue(
@@ -2757,9 +2825,9 @@ export default function Run() {
               </svg>
             }
           />
-          <p className="text-white/40 text-xs motion-safe:animate-pulse">
-            Double-tap to unlock
-          </p>
+          {/* Still: a hint that pulsed for as long as the screen stayed
+              locked, a whole run, was motion with nothing to say. */}
+          <p className="text-white/60 text-xs">Double-tap to unlock</p>
         </div>
       </div>
     );
@@ -2772,17 +2840,21 @@ export default function Run() {
   /* Single derivation reused by RunBottomSheet's End-dialog (which
      swaps Discard to primary for sub-threshold runs to default the
      misclick path toward not-saving) and the dialog's discard branch
-     (which skips ConfirmDialog when the run is already invalid).
-     `currentDistance` is metres throughout the active run; the helper
-     wants km. timer.elapsed is seconds. */
-  const liveInvalidReason = runConfig
-    ? getInvalidRunReason({
-        activityType: runConfig.activityType,
-        place: runConfig.place,
-        distanceKm: (currentDistance ?? 0) / 1000,
-        elapsedSeconds: timer.elapsed,
-      })
-    : null;
+     (which skips ConfirmDialog when the run is already invalid, asking
+     again at the tap). `currentDistance` is metres throughout the active
+     run; the helper wants km. The seconds are the clock's: a run that
+     auto-paused with the screen locked drew a second minutes old, under
+     the 30 s floor, and Discard then lost it on one tap (audit H1). */
+  const invalidReasonNow = () =>
+    runConfig
+      ? getInvalidRunReason({
+          activityType: runConfig.activityType,
+          place: runConfig.place,
+          distanceKm: (currentDistance ?? 0) / 1000,
+          elapsedSeconds: clockSeconds(),
+        })
+      : null;
+  const liveInvalidReason = invalidReasonNow();
   const isInvalid = liveInvalidReason !== null;
 
   return (
@@ -2915,9 +2987,11 @@ export default function Run() {
                       : undefined
                   }
                   heat={setupHeat}
+                  onShoeChange={setLaunchShoeId}
                   savedPreferences={{
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
+                    shoeId: launchShoeId ?? undefined,
                     // Plan-derived prefill: activityType, target, intervals.
                     // Empty object on freeform / rest_day / completed_day /
                     // elapsed-plan / missing-template paths.
@@ -2983,9 +3057,10 @@ export default function Run() {
             const { lit: bars, colour: barColor } = gpsSignalBars(quality);
             return (
               <div
-                className="flex-1 flex flex-col items-center justify-center px-8"
+                className="flex-1 min-h-0 overflow-y-auto px-[24px] py-6"
                 style={{ background: THEME.bg }}
               >
+                <div className="min-h-full flex flex-col items-center justify-center">
                 {/* Signal rings */}
                 <div className="relative size-28 flex items-center justify-center mb-8">
                   <div
@@ -3092,7 +3167,10 @@ export default function Run() {
                     </div>
                   )
                 ) : gps.error ? (
-                  <p className="text-xs text-destructive-strong mt-2 text-center max-w-[280px]">
+                  <p
+                    className="text-xs mt-2 text-center max-w-[280px]"
+                    style={{ color: HUD_DESTRUCTIVE }}
+                  >
                     Can’t get a GPS signal right now. Move outside, or track
                     without GPS below.
                   </p>
@@ -3173,19 +3251,15 @@ export default function Run() {
                   >
                     On a treadmill
                   </Button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      gps.stop();
-                      // Back to the run's own card, where Customise is.
-                      setArrival("done");
-                      dispatch({ type: "CANCEL_ACQUIRING" });
-                    }}
-                    className="text-sm"
-                    style={{ color: "rgba(255,255,255,0.7)" }}
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    onClick={handleCancelAcquiring}
+                    className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
                   >
                     Cancel
-                  </button>
+                  </Button>
+                </div>
                 </div>
               </div>
             );
@@ -3218,14 +3292,14 @@ export default function Run() {
                       paused={phase === "paused"}
                       onSkip={() => {
                         haptic();
-                        player.skip(timer.elapsed, 0);
+                        player.skip(clockSeconds(), 0);
                       }}
                     />
                   ) : undefined
                 }
                 onSave={(distance) => {
                   setTreadmillDistance(distance);
-                  haptic("success");
+                  haptic("finish");
                   finishRun(distance);
                 }}
                 onDiscard={() => {
@@ -3269,21 +3343,6 @@ export default function Run() {
                   signalQuality={gps.signalQuality}
                 />
               </div>
-
-              {(runConfig?.activityType === "tempo" ||
-                runConfig?.activityType === "intervals") &&
-                judgingPace &&
-                barPace !== null && (
-                  <div className="absolute top-[calc(var(--safe-top)+2.5rem)] left-4 right-4 z-50">
-                    <PaceZoneBar
-                      /* The last 30 seconds, as the alerts read it: the whole
-                     run's average carries the warm-up into every reading. */
-                      currentPace={clockHeld ? 0 : (currentRollingPaceSec ?? 0)}
-                      targetPace={barPace}
-                      tolerance={15}
-                    />
-                  </div>
-                )}
 
               <RunMap
                 points={gps.points}
@@ -3352,11 +3411,11 @@ export default function Run() {
 
                 {autoPaused && (
                   <div
-                    className="max-w-full whitespace-nowrap rounded-full bg-warning-bg px-3 py-2 text-center"
+                    className="max-w-full rounded-2xl bg-warning-bg px-3 py-2 text-center"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-warning-strong">
+                    <p className="text-xs text-balance text-warning-strong">
                       Auto-paused · start moving to resume
                     </p>
                   </div>
@@ -3364,11 +3423,13 @@ export default function Run() {
 
                 {bgGapBanner && (
                   <div
-                    className="max-w-full whitespace-nowrap rounded-full bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                    className="max-w-full rounded-2xl bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-warning-strong">{bgGapBanner}</p>
+                    <p className="text-xs text-balance text-warning-strong">
+                      {bgGapBanner}
+                    </p>
                   </div>
                 )}
 
@@ -3412,11 +3473,11 @@ export default function Run() {
                   if (gapSeconds < 8) return null;
                   return (
                     <div
-                      className="max-w-full whitespace-nowrap rounded-full bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                      className="max-w-full rounded-2xl bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
                       role="status"
                       aria-live="polite"
                     >
-                      <p className="text-xs text-destructive-strong">
+                      <p className="text-xs text-balance text-destructive-strong">
                         GPS recovering · last fix {Math.round(gapSeconds)}s ago
                       </p>
                     </div>
@@ -3437,7 +3498,7 @@ export default function Run() {
                 paceHeld={clockHeld}
                 onResume={handleResume}
                 onStop={() => {
-                  haptic("success");
+                  haptic("finish");
                   finishRun();
                 }}
                 onLap={!sessionSegments ? handleManualLap : undefined}
@@ -3447,7 +3508,7 @@ export default function Run() {
                ConfirmDialog "Discard this run?" gate before tearing
                down GPS / timer / wake-lock. */
                 onDiscard={() => {
-                  if (isInvalid) {
+                  if (invalidReasonNow() !== null) {
                     timer.pause();
                     gps.stop();
                     wakeLock.release();
@@ -3469,14 +3530,29 @@ export default function Run() {
                       band={intervalBand}
                       onSkip={() => {
                         haptic();
-                        player.skip(timer.elapsed, gps.distance);
+                        player.skip(clockSeconds(), gps.distance);
                       }}
                     />
                   ) : undefined
                 }
                 weightKg={profile?.weightKg || 70}
+                uid={user?.uid}
                 bpm={hr.bpm}
                 hrZone={hr.zone}
+                paceZone={
+                  (runConfig?.activityType === "tempo" ||
+                    runConfig?.activityType === "intervals") &&
+                  judgingPace &&
+                  barPace !== null
+                    ? {
+                        currentPace: clockHeld
+                          ? 0
+                          : (currentRollingPaceSec ?? 0),
+                        targetPace: barPace,
+                        tolerance: 15,
+                      }
+                    : null
+                }
               />
             </div>
           )}
@@ -3535,6 +3611,12 @@ export default function Run() {
           confirmLabel="Leave"
           onConfirm={() => {
             setShowLeaveConfirm(false);
+            if (timer.isRunning) timer.pause();
+            if (isOutdoorGpsRun(runConfig)) gps.stop();
+            writeSnapshot("paused", {
+              accumulatedSeconds: timer.getAccumulatedSeconds(),
+              isRunning: false,
+            });
             navigate("/");
           }}
           onCancel={() => setShowLeaveConfirm(false)}

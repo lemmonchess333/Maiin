@@ -11,7 +11,7 @@ import { NEW_BEST_DAYS, type LiftProgressRow } from "@/lib/liftProgress";
 import type { PaceByKindRow } from "@/lib/runInsights";
 import { paceIn, paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
-import { kgToLb } from "@/lib/weightUnits";
+import { kgToLb, type BodyWeightUnit } from "@/lib/weightUnits";
 import { keepTogether } from "@/utils/formatters";
 import { STEADY_RATE_KG } from "@/utils/weightTrend";
 
@@ -64,15 +64,16 @@ export function bodyLine({
   hideNumber,
 }: {
   kgPerWeek: number | null;
-  unit: "kg" | "lbs";
+  unit: BodyWeightUnit;
   hideNumber: boolean;
 }): string | null {
   if (kgPerWeek === null) return null;
   if (Math.abs(kgPerWeek) < STEADY_RATE_KG) return "Holding steady";
   const direction = kgPerWeek < 0 ? "Down" : "Up";
   if (hideNumber) return `Trending ${direction.toLowerCase()}`;
-  const v = Math.abs(unit === "lbs" ? kgToLb(kgPerWeek) : kgPerWeek);
-  return `${direction} ${keepTogether(`${v.toFixed(2)} ${unit}`)} a week`;
+  const v = Math.abs(unit === "kg" ? kgPerWeek : kgToLb(kgPerWeek));
+  const unitText = unit === "st" ? "lb" : unit;
+  return `${direction} ${keepTogether(`${v.toFixed(2)} ${unitText}`)} a week`;
 }
 
 export function foodLine({

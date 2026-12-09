@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import WeightScaleDial from "@/components/home/WeightScaleDial";
 import { HEIGHT_CM, WEIGHT_KG, heightRangeInFeet } from "@/lib/bodyMetrics";
+import { cn } from "@/lib/utils";
 import {
   kgToLb,
   lbToKg,
@@ -10,8 +11,8 @@ import {
 } from "@/lib/weightUnits";
 
 type WeightUnit = "kg" | "lbs" | "st";
-const valueClass =
-  "ds-input w-full min-w-0 min-h-16 text-center text-display font-figure tabular-nums";
+const valueBaseClass =
+  "ds-input w-full min-w-0 min-h-16 text-center font-figure tabular-nums";
 /* Each box says its unit under it, and, before anything is entered, shows
    the figure the dial points at as its placeholder: an unanswered box
    stays empty (nothing advances on numbers nobody entered), but an empty
@@ -113,9 +114,20 @@ export default function BodyInputs({
   const editWeight = (text: string, remainder: string) => {
     setWeight(text);
     setPounds(remainder);
-    setWeightAnswered(text.trim() !== "");
+    const hasMain = text.trim() !== "";
+    const hasRemainder = weightUnit === "st" && remainder.trim() !== "";
+    setWeightAnswered(hasMain);
+    if (!hasMain) {
+      const remValid =
+        !hasRemainder ||
+        (Number.isFinite(numeric(remainder)) &&
+          numeric(remainder) >= 0 &&
+          numeric(remainder) < 14);
+      setWeightValid(remValid);
+      return;
+    }
     const main = numeric(text);
-    const remaining = numeric(remainder);
+    const remaining = remainder.trim() === "" ? 0 : numeric(remainder);
     const kg =
       weightUnit === "st"
         ? stonePoundsToKg(main, remaining)
@@ -134,9 +146,20 @@ export default function BodyInputs({
   const editHeight = (text: string, remainder: string) => {
     setHeight(text);
     setInches(remainder);
-    setHeightAnswered(text.trim() !== "");
+    const hasMain = text.trim() !== "";
+    const hasRemainder = heightUnit === "ft" && remainder.trim() !== "";
+    setHeightAnswered(hasMain);
+    if (!hasMain) {
+      const remValid =
+        !hasRemainder ||
+        (Number.isFinite(numeric(remainder)) &&
+          numeric(remainder) >= 0 &&
+          numeric(remainder) < 12);
+      setHeightValid(remValid);
+      return;
+    }
     const main = numeric(text);
-    const remaining = numeric(remainder);
+    const remaining = remainder.trim() === "" ? 0 : numeric(remainder);
     const cm = heightUnit === "cm" ? main : (main * 12 + remaining) * 2.54;
     const valid =
       Number.isFinite(cm) &&
@@ -187,7 +210,11 @@ export default function BodyInputs({
               </span>
               <input
                 inputMode="decimal"
-                className={valueClass}
+                className={cn(
+                  "ds-input",
+                  valueBaseClass,
+                  weightUnit === "st" ? "px-2 text-h1" : "text-display"
+                )}
                 value={weight}
                 placeholder={weightText(weightKg, weightUnit)}
                 aria-invalid={!weightValid}
@@ -205,7 +232,7 @@ export default function BodyInputs({
                 <span className="sr-only">Pounds</span>
                 <input
                   inputMode="decimal"
-                  className={valueClass}
+                  className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
                   value={pounds}
                   placeholder={String(kgToStonePounds(weightKg).pounds)}
                   aria-invalid={!weightValid}
@@ -223,8 +250,9 @@ export default function BodyInputs({
             role="alert"
             className="text-sm text-destructive-strong"
           >
-            Enter {WEIGHT_KG.min}–{WEIGHT_KG.max} kg, or the equivalent in
-            pounds.
+            {weightUnit === "st"
+              ? `Enter ${WEIGHT_KG.min}–${WEIGHT_KG.max} kg, or the equivalent in stone and pounds.`
+              : `Enter ${WEIGHT_KG.min}–${WEIGHT_KG.max} kg, or the equivalent in pounds.`}
           </p>
         )}
         <WeightScaleDial
@@ -279,7 +307,11 @@ export default function BodyInputs({
               <span className="sr-only">Height ({heightUnit})</span>
               <input
                 inputMode="decimal"
-                className={valueClass}
+                className={cn(
+                  "ds-input",
+                  valueBaseClass,
+                  heightUnit === "ft" ? "px-2 text-h1" : "text-display"
+                )}
                 value={height}
                 placeholder={heightText(heightCm, heightUnit)}
                 aria-invalid={!heightValid}
@@ -295,7 +327,7 @@ export default function BodyInputs({
                 <span className="sr-only">Inches</span>
                 <input
                   inputMode="decimal"
-                  className={valueClass}
+                  className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
                   value={inches}
                   placeholder={String(Math.round(heightCm / 2.54) % 12)}
                   aria-invalid={!heightValid}

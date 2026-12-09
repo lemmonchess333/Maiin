@@ -215,7 +215,8 @@ def source_targets():
         "createSegment": segment_paths,
         "deleteSegment": segment_paths,
         "getSegmentBoard": segment_paths + ["lib/identityResync.js", "lib/publicPhotoUrl.js"],
-        "onPrivacyZoneWritten": segment_paths + ["lib/triggerRetry.js"],
+        "onPrivacyZoneWritten": segment_paths + ["lib/triggerRetry.js", "lib/runCorrections.js",
+                                                 "lib/routeMapFiles.js"],
         # Run30 call 3: reading a lift's board, and the post trigger that
         # recomputes the entries of the workouts linked to a post.
         "getLiftBoard": lift_board_paths + ["lib/identityResync.js", "lib/publicPhotoUrl.js"],
@@ -236,7 +237,7 @@ def source_targets():
                                           "lib/deletionTransactionGuard.js",
                                           "lib/accountDeletionStatus.js", "lib/triggerRetry.js",
                                           "lib/accountDeletionLocks.js"],
-        "onRunUpdated": challenge_paths + league_lib,
+        "onRunUpdated": challenge_paths + league_lib + ["lib/runCorrections.js", "lib/routeMapFiles.js"],
         # The reversal is what a delete runs, and it fails the event when it
         # does not land so the retry can apply it.
         "onWorkoutDeleted": challenge_paths + ["lib/activityReversal.js", "lib/fastestEffortRebuild.js",
@@ -282,9 +283,9 @@ def source_targets():
         "claimPushDeviceToken": token_paths,
         "releasePushDeviceToken": token_paths,
         "sendTestPush": push_paths,
-        # App1 Q60's one push a day and Q62's quiet rule run in both sweeps.
+        # App1 Q60's one push a day runs in both sweeps.
         "hourlyStreakNudge": push_paths + ["lib/streakNudge.js", "lib/activeDates.js", "lib/badgeNudge.js",
-                                           "lib/pushBudget.js", "lib/reminderAttention.js"],
+                                           "lib/pushBudget.js"],
         # App1 Q18: pushes from people, and the props bundle.
         "onNotificationItemWritten": push_paths + ["lib/socialPush.js", "lib/notificationPreferences.js",
                                                    "lib/blockGuard.js", "lib/restriction.js",

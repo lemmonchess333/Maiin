@@ -1005,4 +1005,58 @@ describe("represcribeSwapped — a swapped-in lift takes its own role's numbers 
       represcribeSwapped(week, week, "hypertrophy", "intermediate")
     ).toEqual(week);
   });
+
+  /* Audit M28 (1 December 2026): an injury swap's lift is held at 8 to 12
+     (`injurySwapReps`), and its load was the one its role's 5 reps were
+     given, so on a low-rep focus it was prescribed about 8% heavy. */
+  describe("an injury swap held at 8 to 12", () => {
+    const deadlift = ex({
+      name: "Deadlift",
+      exerciseId: "deadlift",
+      movementCategory: "hip_dominant",
+      sets: 3,
+      baseSets: 3,
+      reps: 5,
+      baseReps: 5,
+      repRangeMax: undefined,
+      progressionType: "linear",
+      weight: 66,
+    });
+    const swapIn = (weight: number) => [
+      day([
+        {
+          ...deadlift,
+          name: "Hip Thrust",
+          exerciseId: "hip-thrust",
+          swappedFrom: { exerciseId: "deadlift" },
+          weight,
+        },
+      ]),
+    ];
+    const held = (weight: number, smallPlates?: boolean) =>
+      represcribeSwapped(
+        [day([deadlift])],
+        swapIn(weight),
+        "strength",
+        "intermediate",
+        "kg",
+        ["lower_back"],
+        smallPlates
+      )[0].exercises[0];
+
+    it("gets a weight for its 8 reps, on the kit", () => {
+      const out = held(100);
+      expect(out).toMatchObject({ reps: 8, repRangeMax: 12 });
+      expect(out.weight).toBe(
+        scaleLoadForReps(100, 5, 8, "kg", { exerciseId: "hip-thrust" })
+      );
+      expect(out.weight).toBeLessThan(100);
+    });
+
+    it("steps on small plates where the plan has them", () => {
+      // 66 kg for 5 is 60.8 kg for 8: 60 on 2.5 kg steps, 61.25 on 1.25.
+      expect(held(66).weight).toBe(60);
+      expect(held(66, true).weight).toBe(61.25);
+    });
+  });
 });

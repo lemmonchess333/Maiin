@@ -5,12 +5,16 @@
 import sprint from "@/assets/welcome/welcome-1-sprint.webp";
 import squat from "@/assets/welcome/welcome-2-squat.webp";
 import crew from "@/assets/welcome/welcome-3-crew.webp";
-import pullUp from "@/assets/welcome/welcome-4-pull-up.webp";
-import runner from "@/assets/welcome/welcome-5-runner.webp";
+import overhead from "@/assets/welcome/welcome-4-overhead.webp";
+import underpass from "@/assets/welcome/welcome-5-underpass.webp";
 
 /**
  * The welcome's photographs, in the order they play: running and lifting
  * in turn, women and men (owner, 2026-11-12; src/assets/welcome/README.md).
+ * Two were replaced on 30 November 2026 (owner), so the five read as one
+ * set: a barbell held overhead in a dark gym for a pull-up against a pale
+ * wall, and a man running under concrete beams for a runner against a
+ * saturated blue sky, which had three times the others' colour.
  *
  * `focus` is the photograph's `object-position`. Each file is 9:19.5, the
  * shape of a full-screen iPhone, so a tall phone shows all of it; a
@@ -22,8 +26,8 @@ export const WELCOME_PHOTOS: readonly { src: string; focus: string }[] = [
   { src: sprint, focus: "50% 15%" },
   { src: squat, focus: "50% 40%" },
   { src: crew, focus: "50% 45%" },
-  { src: pullUp, focus: "50% 30%" },
-  { src: runner, focus: "50% 45%" },
+  { src: overhead, focus: "50% 35%" },
+  { src: underpass, focus: "50% 25%" },
 ];
 
 /** How long each photograph holds before the next fades in. */

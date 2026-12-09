@@ -75,6 +75,19 @@ export function sessionExercise(
   };
 }
 
+/** A plan lift as a session's progression is judged against it: with any
+ *  older draft's provisional progression undone. */
+function progressionStart(
+  ex: ProgramExercise,
+  completionId: string
+): ProgramExercise {
+  return withoutSessionProgression(
+    ex.sessionProgression?.id === completionId
+      ? ex.sessionProgression.baseline
+      : ex
+  );
+}
+
 /**
  * What a session sets out to do, fixed as it starts (the workout screen
  * holds it from there): the day's lifts as `sessionExercise` sets them out,
@@ -90,12 +103,7 @@ export function sessionPrescription(
   /** The person's setup as the session starts (`bodyweightOnly`). */
   equipment?: string
 ): SessionPrescription {
-  const baseline = (ex: ProgramExercise) =>
-    withoutSessionProgression(
-      ex.sessionProgression?.id === completionId
-        ? ex.sessionProgression.baseline
-        : ex
-    );
+  const baseline = (ex: ProgramExercise) => progressionStart(ex, completionId);
   const supersets = plannedSupersets(day.exercises);
   return structuredClone({
     dayName: day.dayName,
@@ -112,6 +120,35 @@ export function sessionPrescription(
     ),
     ...(equipment === "no_equipment" ? { bodyweightOnly: true as const } : {}),
   });
+}
+
+/**
+ * A kept session's prescription, its progression judged against the plan's
+ * lifts as they are now (`lifts`, Train's `progressionBaseline`, matched by
+ * instance id): for a session opened again after its week rolled on
+ * untrained, which lands on the plan's week as it now is
+ * (`weekRolledOnSinceKept`). The rollover rewrites the lifts it carries
+ * into the new week (each stamped with its own sets), so judged against
+ * the copy from before it, every lift read as changed under the session
+ * and none stepped (audit H14). What the session runs stays as it was:
+ * its sets were done to it.
+ */
+export function rebasedPrescription(
+  prescription: SessionPrescription,
+  lifts: readonly ProgramExercise[] | undefined,
+  completionId: string
+): SessionPrescription {
+  if (!lifts) return prescription;
+  return {
+    ...prescription,
+    progressionBaseline: prescription.progressionBaseline.map((kept) => {
+      const now =
+        kept.instanceId === undefined
+          ? undefined
+          : lifts.find((lift) => lift.instanceId === kept.instanceId);
+      return now ? structuredClone(progressionStart(now, completionId)) : kept;
+    }),
+  };
 }
 
 /**
@@ -233,11 +270,16 @@ export function applySessionProgression(
               if (inputIndex < 0) return stored;
               // A swapped exercise's sets say nothing about the lift it
               // stood in for (Lift4 (11)): unless Finish kept it, the lift
-              // stays as it was.
+              // stays as it was. The same holds for temporary gym-profile
+              // substitutes that reuse the slot's instanceId without a swap.
               const swap = session.prescription.swaps?.find(
                 (entry) => entry.index === inputIndex
               );
               if (swap && swap.keep !== true) return stored;
+              const sessionEx = session.prescription.exercises[inputIndex];
+              if (!swap && sessionEx && sessionEx.exerciseId !== stored.exerciseId) {
+                return stored;
+              }
               // Old drafts may already have applied an incremental progression. Undo
               // that provisional result before evaluating their final completed work.
               const legacy =

@@ -201,6 +201,32 @@ function whatItDoes(plan: { lifts: boolean; runs: boolean }): string {
 }
 
 /**
+ * Whether an offer could stand this week, whatever the week's figures
+ * say. The plan alone answers it, so Train knows it before the figures
+ * are read (`lighterWeekOfferMemory`).
+ */
+export function lighterWeekOfferCanStand(input: {
+  /** `lighterWeekAllowed(programState)`: Train's menu offers one now. */
+  lighterWeekAllowed: boolean;
+  /** `programState.runPlan.currentWeek`; absent without a race plan. */
+  currentWeek: number | undefined;
+  /** `programState.runPlan.totalWeeks`; absent without a race plan. */
+  totalWeeks: number | undefined;
+  /** The race's distance; absent without a race plan. */
+  distance: RaceDistance | undefined;
+}): boolean {
+  // Only a lighter week that can be taken: the banner's button sends the
+  // menu's command, which the server refuses otherwise (Lift4 (9)).
+  if (!input.lighterWeekAllowed) return false;
+  // "Taper IS the deload; no double-deload" (P1d pin 2).
+  return !isCurrentWeekInRaceWindDown(
+    input.currentWeek,
+    input.totalWeeks,
+    input.distance
+  );
+}
+
+/**
  * The one lighter-week decision: an offer with its words, or null.
  */
 export function lighterWeekOffer(input: {
@@ -222,19 +248,7 @@ export function lighterWeekOffer(input: {
 }): LighterWeekOffer | null {
   const { week } = input;
   if (!week || !resolveDeloadRecommended(week)) return null;
-  // Only a lighter week that can be taken: the banner's button sends the
-  // menu's command, which the server refuses otherwise (Lift4 (9)).
-  if (!input.lighterWeekAllowed) return null;
-  // "Taper IS the deload; no double-deload" (P1d pin 2).
-  if (
-    isCurrentWeekInRaceWindDown(
-      input.currentWeek,
-      input.totalWeeks,
-      input.distance
-    )
-  ) {
-    return null;
-  }
+  if (!lighterWeekOfferCanStand(input)) return null;
   const trigger = lighterWeekTrigger(
     week,
     input.previous ?? null,

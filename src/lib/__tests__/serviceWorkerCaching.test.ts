@@ -333,4 +333,17 @@ describe("public/sw.js caching (executed)", () => {
   it("listens for no messages", () => {
     expect(worker().listeners.has("message")).toBe(false);
   });
+
+  it("caps runtime hashed asset caching at MAX_CACHE_ENTRIES without evicting the precached shell", async () => {
+    const sw = worker();
+    await sw.lifecycle("install");
+    for (let i = 0; i < 160; i++) {
+      await sw.get(`${BASE}assets/chunk-${i}.js`);
+    }
+    const [entries] = [...sw.store.values()];
+    expect(entries.size).toBeLessThanOrEqual(150);
+    // Precached shell must never be evicted by LRU trimming.
+    expect(entries.has(new URL(`${BASE}index.html`, ORIGIN).href)).toBe(true);
+    expect(entries.has(new URL(`${BASE}manifest.json`, ORIGIN).href)).toBe(true);
+  });
 });

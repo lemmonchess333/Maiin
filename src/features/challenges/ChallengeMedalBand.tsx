@@ -3,6 +3,15 @@ import { Clock } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { cn } from "@/lib/utils";
+import {
+  BAND,
+  BAND_MEDAL_SIZE,
+  BAND_META,
+  BAND_NAME,
+  BAND_ROW,
+  BAND_WORDS,
+} from "./challengeBoxes";
 import MedalArt from "./MedalArt";
 import { rowMedalFace } from "./rowMedal";
 import type { Challenge, ChallengeParticipant } from "./useChallenges";
@@ -19,12 +28,15 @@ import type { Challenge, ChallengeParticipant } from "./useChallenges";
  *
  * Returns null for a challenge that awards no medal (the community goal)
  * or sets no tiers, so the caller draws its own header for those.
+ *
+ * Its boxes are `challengeBoxes`' BAND ones, which its loading shape
+ * (`ChallengeMedalBandSkeleton`) is drawn in too.
  */
 export default function ChallengeMedalBand({
   challenge,
   progress,
   timeLeft,
-  medalSize = 72,
+  medalSize = BAND_MEDAL_SIZE,
   children,
   meta,
 }: {
@@ -47,18 +59,10 @@ export default function ChallengeMedalBand({
   const face = rowMedalFace(challenge, progress, liftUnit, distanceUnit);
   if (!face) return null;
   return (
-    <div
-      className="relative overflow-hidden border-b border-border/50"
-      data-challenge-medal-band=""
-    >
-      {/* The words keep 9em beside the medal, else they drop under it:
-          at large text on a narrow phone a column beside it held a word
-          a line. */}
-      <div
-        className={`relative flex flex-wrap items-center gap-x-[16px] gap-y-2 p-[16px] ${children ? "pr-[44px]" : ""}`}
-      >
+    <div className={BAND} data-challenge-medal-band="">
+      <div className={cn(BAND_ROW, children ? "pr-[44px]" : "")}>
         <MedalArt {...face} size={medalSize} className="shrink-0" />
-        <div className="min-w-[min(9em,100%)] flex-1">
+        <div className={BAND_WORDS}>
           {timeLeft && (
             <SectionLabel className="flex items-center gap-1">
               <Clock className="size-3" aria-hidden />
@@ -67,12 +71,15 @@ export default function ChallengeMedalBand({
           )}
           {/* Two lines before it gives way: at 320 px and 135% text one
               line cut "July Distance Club" to "July Distan…". */}
-          <p className="text-lg font-bold leading-tight line-clamp-2 break-words mt-0.5 text-foreground">
+          <p
+            className={cn(
+              BAND_NAME,
+              "line-clamp-2 break-words text-foreground"
+            )}
+          >
             {challenge.name}
           </p>
-          {meta && (
-            <div className="mt-1 text-xs text-muted-foreground">{meta}</div>
-          )}
+          {meta && <div className={BAND_META}>{meta}</div>}
         </div>
       </div>
       {children}

@@ -348,9 +348,10 @@ function ShareRow({
         // hide them.
         <Card
           as="section"
+          size="compact"
           tone="flat"
           aria-labelledby={headingId}
-          className="space-y-3"
+          className="space-y-2"
         >
           <div>
             <h3

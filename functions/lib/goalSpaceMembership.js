@@ -26,6 +26,11 @@
  * (nothing could replace one then), so its age is the Circle's: it
  * expires INVITE_CODE_TTL_DAYS after the Circle's createdAt. No
  * migration, and an old code cannot stay valid for good.
+ *
+ * An owner who leaves hands the Circle on (leaveGoalSpace): to the
+ * member still in it who joined earliest and can take it on, so a group
+ * of friends is not ended because the one who started it went. Only
+ * with nobody to take it does the Circle end.
  */
 
 const { isCalendarDate } = require("./dateUtils");
@@ -33,6 +38,7 @@ const { displayNameRefusal } = require("./objectionableText");
 const { isDocumentId } = require("./documentId");
 const { carriedName } = require("./identityResync");
 const { publicPhotoUrl } = require("./publicPhotoUrl");
+const { transactionAccountsLive } = require("./deletionTransactionGuard");
 
 const GOAL_SPACE_MAX_MEMBERS = 8;
 const GOAL_SPACE_TEXT_MAX = 200;
@@ -427,14 +433,58 @@ async function renewGoalSpaceInviteCode({
 }
 
 /**
- * Leave a Circle. Owner leaving deactivates the space (v1 policy —
- * explicit and simple; ownership transfer is a later feature).
+ * The members who could take a Circle on when `departingUid` (its owner)
+ * leaves, in the order they are offered it: who joined earliest, then by
+ * uid, so the same Circle always passes to the same person. A member with
+ * no join time comes after every one with one. Mirrored by the app's
+ * src/features/goalSpace/circleHeir.ts (circleHeir.cross.test.ts), which
+ * names the heir on the owner's Leave.
+ */
+function heirOrder(members, departingUid) {
+  const joined = (m) =>
+    typeof m.joinedAt === "number" && Number.isFinite(m.joinedAt)
+      ? m.joinedAt
+      : Infinity;
+  return members
+    .filter((m) => m && typeof m.uid === "string" && m.uid !== departingUid)
+    .sort((a, b) => {
+      const ja = joined(a);
+      const jb = joined(b);
+      if (ja !== jb) return ja < jb ? -1 : 1;
+      return a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0;
+    })
+    .map((m) => m.uid);
+}
+
+/**
+ * Whether a member can take a Circle on: not restricted (a restricted
+ * account reaches no one, and owning a Circle is handing out its way in)
+ * and not an account being deleted. Read in the leave's transaction.
+ */
+async function canTakeCircleOn({ tx, firestore, uid }) {
+  const restricted = await tx.get(firestore.doc(`globalRestrictedUids/${uid}`));
+  if (restricted.exists) return false;
+  return transactionAccountsLive({ firestore, tx, uids: [uid] });
+}
+
+/**
+ * Leave a Circle. When the owner leaves a live Circle it passes, in the
+ * same transaction, to the first member in `heirOrder` who can take it on
+ * (`canTakeCircleOn`): `ownerId` moves to them and their member row says
+ * owner, so everything only the owner may do (rename, remove a member, a
+ * new invite code, the finish line) is theirs at once. Its name and its
+ * invite code stay: the Circle goes on. With nobody to take it the Circle
+ * ends, and an ended Circle stays ended whoever leaves it.
+ *
+ * Returns { heirUid }: who the Circle passed to, or null when it did not
+ * pass (a member leaving, the Circle ending, or a leave already done), so
+ * the caller can tell them (circleHandOn.js).
  */
 async function leaveGoalSpace({ firestore, uid, spaceId }) {
   if (!isDocumentId(spaceId)) {
     throw new GoalSpaceError("invalid-argument", "spaceId required");
   }
-  await firestore.runTransaction(async (tx) => {
+  return firestore.runTransaction(async (tx) => {
     const spaceRef = firestore.doc(`goalSpaces/${spaceId}`);
     const spaceSnap = await tx.get(spaceRef);
     if (!spaceSnap.exists) {
@@ -442,18 +492,52 @@ async function leaveGoalSpace({ firestore, uid, spaceId }) {
     }
     const memberRef = firestore.doc(`goalSpaces/${spaceId}/members/${uid}`);
     const memberSnap = await tx.get(memberRef);
-    if (!memberSnap.exists) return; // idempotent
+    if (!memberSnap.exists) return { heirUid: null }; // idempotent
     const space = spaceSnap.data();
+    const owner = space.ownerId === uid;
+    let heirUid = null;
+    if (owner && space.active === true) {
+      const membersSnap = await tx.get(
+        firestore.collection(`goalSpaces/${spaceId}/members`)
+      );
+      const members = membersSnap.docs.map((d) => ({
+        ...(d.data() || {}),
+        uid: d.id,
+      }));
+      for (const candidate of heirOrder(members, uid)) {
+        if (await canTakeCircleOn({ tx, firestore, uid: candidate })) {
+          heirUid = candidate;
+          break;
+        }
+      }
+    }
     tx.delete(memberRef);
     tx.delete(firestore.doc(`users/${uid}/journeys/${spaceId}`));
     const update = { memberCount: Math.max(0, space.memberCount - 1) };
-    if (space.ownerId === uid) update.active = false;
+    if (heirUid) {
+      update.ownerId = heirUid;
+      tx.update(firestore.doc(`goalSpaces/${spaceId}/members/${heirUid}`), {
+        role: "owner",
+      });
+    } else if (owner) {
+      update.active = false;
+    }
     tx.update(spaceRef, update);
+    return { heirUid };
   });
 }
 
-/** Owner-only member removal. */
-async function removeGoalSpaceMember({ firestore, uid, spaceId, memberUid }) {
+/** Owner-only member removal. Rotates the Circle's invite code atomically
+ *  while the Circle is active so a removed member cannot immediately re-join
+ *  using the code they already hold. */
+async function removeGoalSpaceMember({
+  firestore,
+  uid,
+  spaceId,
+  memberUid,
+  now = Date.now(),
+  makeCode,
+}) {
   if (!isDocumentId(spaceId)) {
     throw new GoalSpaceError("invalid-argument", "spaceId required");
   }
@@ -475,9 +559,31 @@ async function removeGoalSpaceMember({ firestore, uid, spaceId, memberUid }) {
     );
     const memberSnap = await tx.get(memberRef);
     if (!memberSnap.exists) return; // idempotent
+    const update = { memberCount: Math.max(0, space.memberCount - 1) };
+    if (space.active === true && typeof makeCode === "function") {
+      let nextCode = null;
+      for (let i = 0; i < CODE_ATTEMPTS && nextCode === null; i++) {
+        const candidate = normalizeInviteCode(makeCode());
+        if (!candidate || candidate === space.inviteCode) continue;
+        const taken = await tx.get(
+          firestore.doc(`goalSpaceInvites/${candidate}`)
+        );
+        if (!taken.exists) nextCode = candidate;
+      }
+      if (nextCode !== null) {
+        const inviteCodeExpiresAt = now + INVITE_CODE_TTL_MS;
+        tx.set(firestore.doc(`goalSpaceInvites/${nextCode}`), {
+          spaceId,
+          createdAt: now,
+          expiresAt: inviteCodeExpiresAt,
+        });
+        update.inviteCode = nextCode;
+        update.inviteCodeExpiresAt = inviteCodeExpiresAt;
+      }
+    }
     tx.delete(memberRef);
     tx.delete(firestore.doc(`users/${memberUid}/journeys/${spaceId}`));
-    tx.update(spaceRef, { memberCount: Math.max(0, space.memberCount - 1) });
+    tx.update(spaceRef, update);
   });
 }
 
@@ -543,6 +649,7 @@ module.exports = {
   createGoalSpace,
   joinGoalSpace,
   renewGoalSpaceInviteCode,
+  heirOrder,
   leaveGoalSpace,
   removeGoalSpaceMember,
   renameGoalSpace,

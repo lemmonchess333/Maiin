@@ -717,6 +717,44 @@ describe("the next session beside the week", () => {
       )
     ).toBeNull();
   });
+
+  // A new lifter's first day: the hero offers Full Body A now, whatever
+  // the weekday, and the plan lays the same workout on tomorrow.
+  it("nothing while the hero offers that same first workout", () => {
+    const firstWorkout = day({
+      rest: {
+        kind: "first-workout",
+        workout: {
+          dayName: "Full Body A",
+          dayType: "full",
+          exercises: [],
+          completed: false,
+        },
+        index: 0,
+        dayTarget: "/program?day=0",
+        startTarget: "/program?day=0&start=1",
+        name: "Full Body A",
+      },
+    });
+    expect(
+      nextSessionLine(
+        {
+          label: "Full Body A",
+          target: "/program?day=0",
+          dateKey: "2026-09-28",
+          daysAhead: 1,
+        },
+        firstWorkout
+      )
+    ).toBeNull();
+    // A run ahead is another session, and is still named.
+    expect(
+      nextSessionLine(
+        { label: "Easy 5K", target: "", dateKey: "2026-09-28", daysAhead: 1 },
+        firstWorkout
+      )
+    ).toBe("Easy 5K tomorrow");
+  });
 });
 
 describe("a day with no session leads with the week (owner, 2026-11-28)", () => {

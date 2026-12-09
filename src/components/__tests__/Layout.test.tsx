@@ -30,7 +30,12 @@ vi.mock("@/lib/offlineQueue", () => ({
   flushQueue: vi.fn(),
 }));
 // The pending-sync badge counts THIS account's queued work (uid-scoped).
-vi.mock("@/lib/auth", () => ({ useUid: () => "u-test" }));
+/* The route's placeholder reads the profile for its shape
+   (`RoutePlaceholder`); this account has none to read. */
+vi.mock("@/lib/auth", () => ({
+  useUid: () => "u-test",
+  useAuth: () => ({ profile: null }),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/preloadTab", () => ({ preloadTab: vi.fn() }));
 /* reduced-motion ON keeps framer-motion deterministic under jsdom */

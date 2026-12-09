@@ -5,12 +5,20 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import LeaderboardRow from "@/components/social/LeaderboardRow";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { useAuth } from "@/lib/auth";
 import { PEOPLE_COUNT_MIN_VISIBLE, roomPeople } from "@/lib/fillingUp";
 import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { finalDayLine, inFinalDay } from "./challengeEditions";
+import {
+  WEEKLY_BODY,
+  WEEKLY_CARD,
+  WEEKLY_LINE_UNDER_BAND,
+  WEEKLY_WORDS_ROW,
+} from "./challengeBoxes";
 import ChallengeMedalBand from "./ChallengeMedalBand";
 import ChallengePeople from "./ChallengePeople";
 import { countMyWeekLifts } from "./myWeekLifts";
@@ -20,6 +28,8 @@ import {
   type Challenge,
   type ChallengeParticipant,
 } from "./useChallenges";
+import WeeklyChallengeCardSkeleton from "./WeeklyChallengeCardSkeleton";
+import { WEEKLY_CARD_HEIGHT } from "./WeekTop";
 import { getWeeklyAccountability } from "./weeklyAccountability";
 
 /** How many of the challenge's leaders the card shows. */
@@ -49,6 +59,17 @@ const TOP_SHOWN = 3;
  * has a Start a circle card, which takes that place (no Circle yet).
  *
  * With no challenge live it is one short line instead.
+ *
+ * `loading`: the challenges have not been read yet. The card then draws
+ * its own shape with nothing in it (`WeeklyChallengeCardSkeleton`, in the
+ * boxes this card is drawn in, `challengeBoxes`). It never says "No
+ * active challenges" then: only a finished read that found none can.
+ *
+ * The card remembers its height for the account, and its placeholder is
+ * that tall the next time. `boardPending`: the challenge's board is read
+ * after the card is drawn, and the leaders come with it. Until it is in,
+ * a card that will show leaders keeps the height it last had, so they land
+ * in room that is already there and nothing under the card moves.
  */
 export default function WeeklyChallengeCard({
   weekly,
@@ -56,6 +77,9 @@ export default function WeeklyChallengeCard({
   progress,
   leaderboard = [],
   hasChallenges,
+  listUnconfirmed = false,
+  loading = false,
+  boardPending = false,
   leads = true,
   onJoin,
   onLeave,
@@ -72,12 +96,27 @@ export default function WeeklyChallengeCard({
   /** Whether any challenge is live: with none the card gives way to the
    *  short "No active challenges" line. */
   hasChallenges: boolean;
+  /** None, but the server has not said so (`useChallenges`): the line
+   *  says the challenges could not be read, not that there are none. */
+  listUnconfirmed?: boolean;
+  /** The challenges are still being read: nothing is known of the week
+   *  yet, so the card says nothing and holds its place. */
+  loading?: boolean;
+  /** The boards have not been read yet, so `leaderboard` is still on its
+   *  way. */
+  boardPending?: boolean;
   leads?: boolean;
   onJoin: (challenge: Challenge) => Promise<void>;
   onLeave: (challenge: Challenge) => Promise<void>;
 }) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const uid = user?.uid ?? null;
+  const { isOnline: online } = useOnlineStatus();
+  const { measure, height: lastHeight } = useRememberedHeight(
+    uid ? WEEKLY_CARD_HEIGHT : null,
+    { keepFor: uid }
+  );
 
   /* The accountability line reads your own count from your own sessions,
      so it holds whether or not you have joined. Stamped with the account
@@ -118,9 +157,14 @@ export default function WeeklyChallengeCard({
     }
   }
 
+  if (loading) return <WeeklyChallengeCardSkeleton uid={uid} />;
+
   if (!hasChallenges) {
     return (
-      <div className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/40 dark:card-shadow dark:border-transparent">
+      <div
+        ref={measure}
+        className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent"
+      >
         <div
           className="size-8 rounded-lg flex items-center justify-center shrink-0"
           style={{ background: THEME.chrome.tint }}
@@ -128,17 +172,23 @@ export default function WeeklyChallengeCard({
           <Trophy size={16} style={{ color: THEME.chrome.text }} />
         </div>
         <p className="text-sm font-semibold text-foreground">
-          No active challenges
+          {!listUnconfirmed
+            ? "No active challenges"
+            : online
+              ? "Couldn’t load this week’s challenges"
+              : "Challenges show when you’re back online"}
         </p>
       </div>
     );
   }
 
   /* The challenge's leaders, for someone in it with a session counted. */
-  const leaders =
-    weekly && joined && (progress?.currentValue ?? 0) > 0
-      ? leaderboard.filter((p) => p.currentValue > 0).slice(0, TOP_SHOWN)
-      : [];
+  const showsLeaders = !!weekly && joined && (progress?.currentValue ?? 0) > 0;
+  const leaders = showsLeaders
+    ? leaderboard.filter((p) => p.currentValue > 0).slice(0, TOP_SHOWN)
+    : [];
+  /* The leaders are still to come: keep their room. */
+  const leadersHeld = showsLeaders && boardPending && lastHeight !== null;
   /* In the week's last day a person who has not joined is offered no
      Join: nobody can meet the week's goal in its final hours. The card
      says when the next one starts instead, in place of the countdown. */
@@ -171,7 +221,11 @@ export default function WeeklyChallengeCard({
       };
 
   return (
-    <div className="rounded-2xl bg-card surface-flat overflow-hidden">
+    <div
+      ref={measure}
+      className={WEEKLY_CARD}
+      style={leadersHeld ? { minHeight: lastHeight } : undefined}
+    >
       {medal && weekly && (
         <ChallengeMedalBand
           challenge={weekly}
@@ -184,12 +238,11 @@ export default function WeeklyChallengeCard({
           }
         />
       )}
-      <div className="p-4">
-        {/* The icon and its gap in px, so larger text keeps the room for
-            the words; the countdown drops under them once they would be
+      <div className={WEEKLY_BODY}>
+        {/* The countdown drops under the words once they would be
             narrower than 8em beside it, rather than running over the
             title at 320 px and double text. */}
-        <div className="flex items-start gap-[12px] mb-3">
+        <div className={WEEKLY_WORDS_ROW}>
           {!medal && (
             <div
               className="size-[36px] rounded-xl flex items-center justify-center shrink-0"
@@ -215,12 +268,11 @@ export default function WeeklyChallengeCard({
                 </h3>
               )}
               <p
-                className={cn(
-                  "leading-snug",
+                className={
                   showTitle
-                    ? "text-xs text-muted-foreground mt-0.5"
-                    : "text-sm text-foreground pt-2"
-                )}
+                    ? "leading-snug text-xs text-muted-foreground mt-0.5"
+                    : cn(WEEKLY_LINE_UNDER_BAND, "text-foreground")
+                }
               >
                 {sub}
               </p>

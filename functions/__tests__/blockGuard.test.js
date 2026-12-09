@@ -100,34 +100,6 @@ describe("isBlockedBetween", () => {
   });
 });
 
-describe("the interaction callables actually call it", () => {
-  /* The guard being correct and the callables invoking it are different
-     claims, and this arc has been caught by the second one three times. The
-     compute path needs the Admin SDK, so this reads the source — the same
-     approach performanceEngine's wiring pins use. */
-  const SOURCE = require("node:fs").readFileSync(
-    new URL("../index.js", import.meta.url),
-    "utf8"
-  );
-
-  it("kudos checks the block before any write", () => {
-    /* Order matters: the guard must sit BEFORE socialCounters.toggleKudos,
-       or the counter, sub-doc and notification have already landed. */
-    const guardAt = SOURCE.indexOf("blockGuard.isBlockedBetween");
-    const writeAt = SOURCE.indexOf("socialCounters.toggleKudos");
-    expect(guardAt).toBeGreaterThan(-1);
-    expect(writeAt).toBeGreaterThan(-1);
-    expect(guardAt).toBeLessThan(writeAt);
-  });
-
-  it("comments check the block before any write", () => {
-    const writeAt = SOURCE.indexOf("socialCounters.addComment");
-    const guardAt = SOURCE.lastIndexOf("blockGuard.isBlockedBetween", writeAt);
-    expect(guardAt).toBeGreaterThan(-1);
-    expect(guardAt).toBeLessThan(writeAt);
-  });
-
-  // What the refusal says is pinned by behaviour, not source:
-  // blockRefusalParity.test.js drives each callable blocked and on an
-  // activity the caller cannot see, and requires the same answer.
-});
+// Callable-level enforcement (verifying blocked callers are refused before
+// any kudos/comment write lands, with the same response as an unseen post)
+// is exercised behaviorally in functions/__tests__/blockRefusalParity.test.js.

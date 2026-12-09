@@ -201,19 +201,18 @@ async function sheetReady(page: Page, content: Locator) {
    phone. */
 async function leaveAfterOneSet(page: Page) {
   // A routine saved from someone's post carries no loads, and a loaded
-  // lift can't be ticked at 0 kg: give its empty sets one.
-  const weights = page.getByRole("spinbutton", { name: /weight$/ });
-  await weights.first().waitFor({ timeout: 20_000 });
-  for (const field of await weights.all())
-    if ((await field.getAttribute("placeholder")) === "–")
-      await field.fill("20");
+  // lift can't be logged at 0 kg: give its empty sets one.
   for (let i = 0; i < 4; i++) {
-    const next = page.getByRole("button", { name: /^Complete / }).first();
-    await next.waitFor({ timeout: 20_000 });
+    // The set in hand: give an empty loaded set a weight first.
+    const weight = page.getByRole("spinbutton", { name: /weight$/ });
+    await weight.waitFor({ timeout: 20_000 });
+    if ((await weight.getAttribute("placeholder")) === "–")
+      await weight.fill("20");
+    const next = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
     const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
     await next.click();
     await page.waitForTimeout(500);
-    if (name === "Complete set 1") break;
+    if (name?.startsWith("Log set 1 ")) break;
   }
   await page
     .getByRole("button", { name: "Close workout", exact: true })
@@ -279,8 +278,8 @@ test.describe("axe", () => {
     await open(page, "history?view=lifting", nav);
     await check(page, "history-lifting", found);
 
-    /* Together, asked for by name: Social opens on the Feed for anyone
-       who follows someone, as the seeded account does. The Community
+    /* Together, asked for by name, though Social opens on it (owner,
+       29 November 2026). The Community
        section, then (in `settle`) its skeletons gone: which Circles card
        it shows depends on what other specs on the shared account have
        done, so the marker names none of them. */

@@ -802,7 +802,7 @@ describe("small secondary text on a tint", () => {
       /text-micro text-muted-foreground/
     );
     expect(readFile("src/components/food/FoodHeroCard.tsx")).not.toMatch(
-      /transition-all text-muted-foreground"/
+      /transition(?:-all)? text-muted-foreground"/
     );
     expect(readFile("src/components/program/TrainingBlockCard.tsx")).toMatch(
       /focus === g\s*\?\s*"text-foreground"/
@@ -827,7 +827,7 @@ describe("small secondary text on a tint", () => {
       .filter((c) => c.includes("text-muted-foreground") && !/\bbg-/.test(c));
     expect(grey).toEqual([]);
     for (const m of src.matchAll(/<MetaLine\b[^>]*>/gs))
-      expect(m[0]).toMatch(/text-foreground/);
+      expect(m[0]).toMatch(/text-(?:stage-)?foreground/);
   });
 
   it.each([
@@ -977,5 +977,31 @@ describe("a chip's edge and a track cut into its card (DESIGN_GUIDE §14o)", () 
       expect(block![1], name).toMatch(/@apply [^;]*shadow-\[var\(--ds-shadow-/);
       expect(block![1], name).not.toMatch(/box-shadow\s*:/);
     }
+  });
+});
+
+/* Dark surface ladder: page #0E0E11 (6%) < card #1F1F24 (13%) < nested
+   tile/muted #28282E (17%). Keeps dark cards clearly lifted off the page
+   (1.17:1 + lit top rim, well above DS3's 1.08:1) while restoring real
+   separation (1.14:1) so nested tiles inside cards no longer fade into
+   them. */
+describe("a dark card stands off the page and separates from nested tiles", () => {
+  const dark = darkBlock();
+  const rgb = (name: string) => hslToRgb(...readHsl(dark, name));
+
+  it("the card is 1.15:1 to 1.35:1 off the page", () => {
+    const ratio = contrast(rgb("card"), rgb("background"));
+    expect(ratio).toBeGreaterThanOrEqual(1.15);
+    expect(ratio).toBeLessThanOrEqual(1.35);
+  });
+
+  it("a border inside a card keeps its step, and a tile stands visibly lighter than it", () => {
+    expect(contrast(rgb("border"), rgb("card"))).toBeGreaterThanOrEqual(1.2);
+    expect(readHsl(dark, "muted")[2]).toBeGreaterThan(readHsl(dark, "card")[2]);
+    expect(contrast(rgb("muted"), rgb("card"))).toBeGreaterThanOrEqual(1.1);
+  });
+
+  it("what frosts keeps the DS3 card, so the glass does not move", () => {
+    expect(readHsl(dark, "frost")).toEqual([240, 8, 9.8]);
   });
 });

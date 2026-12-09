@@ -44,6 +44,10 @@ vi.mock("@/lib/offlineQueue", () => ({
 }));
 vi.mock("@/features/program/commandOutbox", () => ({
   outboxLength: (uid: string) => state.outbox[uid] ?? 0,
+  subscribeCommandOutbox: (listener: () => void) => {
+    state.listeners.add(listener);
+    return () => state.listeners.delete(listener);
+  },
 }));
 vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof import("framer-motion")>()),
@@ -98,6 +102,8 @@ describe("Layout pending changes", () => {
     state.queue = { "account-a": 1, "account-b": 20 };
     state.outbox = { "account-a": 1, "account-b": 10 };
     render(<App />);
+    expect(banner()).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(2000));
     expect(banner()).toHaveTextContent(
       "2 changes saved on this phone · waiting to sync"
     );
@@ -122,11 +128,25 @@ describe("Layout pending changes", () => {
     );
   });
 
-  it("updates immediately when an online durable write enters and leaves the queue", () => {
+  it("says nothing about an online change that syncs within two seconds", () => {
     render(<App />);
-    expect(banner()).toBeEmptyDOMElement();
     state.queue["account-a"] = 1;
     notifyQueue();
+    expect(banner()).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(500));
+    state.queue["account-a"] = 0;
+    notifyQueue();
+    act(() => vi.advanceTimersByTime(5000));
+    expect(banner()).toBeEmptyDOMElement();
+  });
+
+  it("names an online change still waiting after two seconds, and clears when it syncs", () => {
+    render(<App />);
+    state.queue["account-a"] = 1;
+    notifyQueue();
+    act(() => vi.advanceTimersByTime(1999));
+    expect(banner()).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(1));
     expect(banner()).toHaveTextContent(
       "1 change saved on this phone · waiting to sync"
     );
@@ -135,13 +155,55 @@ describe("Layout pending changes", () => {
     expect(banner()).toBeEmptyDOMElement();
   });
 
-  it("keeps polling programme commands while online", () => {
+  it("starts the two seconds again for the next change", () => {
+    render(<App />);
+    state.queue["account-a"] = 1;
+    notifyQueue();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(banner()).toHaveTextContent("1 change saved on this phone");
+    state.queue["account-a"] = 0;
+    notifyQueue();
+    state.queue["account-a"] = 1;
+    notifyQueue();
+    expect(banner()).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(banner()).toHaveTextContent("1 change saved on this phone");
+  });
+
+  it("shows a waiting change at once when the phone goes offline, and keeps it on reconnect", () => {
+    render(<App />);
+    state.queue["account-a"] = 1;
+    notifyQueue();
+    expect(banner()).toBeEmptyDOMElement();
+    setNetwork(false);
+    expect(banner()).toHaveTextContent(
+      "You’re offline · 1 change saved on this phone · waiting to sync"
+    );
+    setNetwork(true);
+    expect(banner()).toHaveTextContent(
+      "1 change saved on this phone · waiting to sync"
+    );
+  });
+
+  it("shows a failed save at once, with no hold", () => {
+    render(<App />);
+    state.queue["account-a"] = 1;
+    state.failedMeals["account-a"] = 1;
+    notifyQueue();
+    expect(banner()).toHaveTextContent(
+      "1 meal needs attention · saved on this phone"
+    );
+  });
+
+  it("updates immediately when programme commands enter or leave the outbox while online", () => {
     render(<App />);
     state.outbox["account-a"] = 1;
-    act(() => vi.advanceTimersByTime(3000));
+    notifyQueue();
+    expect(banner()).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(2000));
     expect(banner()).toHaveTextContent("1 change saved on this phone");
     state.outbox["account-a"] = 0;
-    act(() => vi.advanceTimersByTime(3000));
+    notifyQueue();
     expect(banner()).toBeEmptyDOMElement();
   });
 

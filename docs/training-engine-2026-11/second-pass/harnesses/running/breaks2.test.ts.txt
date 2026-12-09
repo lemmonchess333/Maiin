@@ -1,0 +1,20 @@
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+it("long view after a break", () => {
+  for (const [key, freq, vdot, wm, rw] of [["reg", "regular", 44, 200, 150], ["occ", "occasional", 34, 60, 20], ["new", "new", 26, 0, 0]] as const)
+    for (const goal of ["build_10k", "keep_fit", "faster_5k", "race-10k"] as const)
+      for (const len of [3, 4]) {
+        const answers = goal.startsWith("race-") ? { runMode: "race_prep", raceDistance: goal.slice(5), raceTargetDate: at(30, 6) } : { runMode: "freeform", rollingGoal: goal };
+        const persona = { name: `b2-${key}-${goal}-${len}`, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: freq, weeklyRunDays: 4, experience: "beginner", ...answers } as never,
+          nutrition: "maintain", ...NO_LIFTING, breaks: Array.from({ length: len }, (_, i) => 10 + i), awayFromApp: false,
+          running: { runner: { vdot, weeklyMinutes: wm, runningWeeks: rw }, runShare: 1 } } as unknown as LiftPersona;
+        const season = simulateLiftSeason(persona, { weeks: 10 + len + 12, seed: 7 });
+        console.log(`${key} ${goal} ${len}w: ${season.runWeeks.slice(5).map((w) => `${w.week}:${Math.round(w.plannedMinutes)}m/${w.longKm}km${w.quality.length ? "*" : ""}`).join(" ")}`);
+        const ev = season.events.filter((e) => /layoff|return|welcome|detrain|eased|lighter/i.test(e)).slice(0, 4);
+        if (ev.length) console.log("    " + ev.join(" ; "));
+      }
+}, 1_800_000);

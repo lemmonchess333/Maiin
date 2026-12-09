@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import {
   Children,
   cloneElement,
@@ -141,7 +142,7 @@ export default function Tooltip({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.15, ease: "easeOut" }}
+                transition={{ duration: reduced ? 0 : 0.15, ease: EASE_OUT }}
                 {...getFloatingProps()}
               >
                 <div className="text-xs leading-snug text-foreground">

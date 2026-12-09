@@ -56,6 +56,18 @@ test("usual meals are visible and offline adds can be undone", async ({
     })
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // The food database answers here, not from the live site: its answer
+  // decided whether a "No matches found" list lay over the usual row's
+  // Log (30 November 2026), so the spec passed or failed on a third
+  // party's day.
+  await page.route("https://world.openfoodfacts.org/cgi/search.pl**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ count: 0, products: [] }),
+    })
+  );
   await signInAsTestUser(page, { email, password });
   await page.goto("food");
   await page.addStyleTag({

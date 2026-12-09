@@ -304,6 +304,56 @@ export function returnWeekKey(
   return null;
 }
 
+/**
+ * Eng3 call 5 (running 13): the Mondays of the weeks a runner came back in
+ * after a break, oldest first. A break is `LAYOFF_GAP_DAYS` or more between
+ * runs, the line the app's `gap` already draws, and under
+ * `LAYOFF_DETRAINED_DAYS`: a longer one is the return week's
+ * (`returnWeekKey`), and its plan holds no time trial until the runner has
+ * come back. The week of the first run after each break, and the week of
+ * `asOfKey` while the runner is away on one (they come back in it).
+ */
+export function breakReturnWeekKeys(
+  days: readonly string[],
+  asOfKey: string
+): string[] {
+  const dates = [...new Set(days.filter((d) => d <= asOfKey))].sort();
+  const isBreak = (from: string, to: string) => {
+    const away = wholeDaysTo(from, to);
+    return away >= LAYOFF_GAP_DAYS && away < LAYOFF_DETRAINED_DAYS;
+  };
+  const weeks: string[] = [];
+  for (let i = 1; i < dates.length; i++)
+    if (isBreak(dates[i - 1], dates[i]))
+      weeks.push(localWeekKey(parseLocalDate(dates[i])));
+  const last = dates[dates.length - 1];
+  if (last !== undefined && isBreak(last, asOfKey))
+    weeks.push(localWeekKey(parseLocalDate(asOfKey)));
+  return [...new Set(weeks)];
+}
+
+/** The break returns (`breakReturnWeekKeys`) of a runner's saved runs. */
+export function breakReturnWeeksFromRuns(
+  runs: readonly DatedRun[],
+  asOfKey: string
+): string[] {
+  return breakReturnWeekKeys(runSessionDays(runs), asOfKey);
+}
+
+/** Eng3 call 5: whether week `weekKey` (a Monday) is one of the first two
+ *  weeks of running after a break: the week the runner came back in, or
+ *  the week after it. */
+export function inFirstWeeksBack(
+  returnWeeks: readonly string[],
+  weekKey: string
+): boolean {
+  return returnWeeks.some(
+    (back) =>
+      weekKey === back ||
+      weekKey === localDateString(addLocalDays(parseLocalDate(back), 7))
+  );
+}
+
 /*
  * What the recent runs say was done, for a running starting point that
  * climbs from what was done rather than from the calendar

@@ -1,3 +1,4 @@
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { m, AnimatePresence } from "framer-motion";
 import type { EarnedBadge } from "./badges";
 import {
@@ -8,6 +9,8 @@ import {
 } from "./badges";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { BadgeHex } from "./BadgeHex";
+import InteractiveMedalStage from "./InteractiveMedalStage";
+import { formatEarnedDate } from "./medalDate";
 import { SealPrompt, SealStage } from "./SealCeremony";
 import { useSealBreak } from "./useSealBreak";
 import { Trophy } from "lucide-react";
@@ -78,7 +81,7 @@ export function BadgeEarnedContent({
         initial={{ scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.5, opacity: 0 }}
-        transition={{ type: "spring", damping: 16, stiffness: 280 }}
+        transition={SPRING_POP}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xs rounded-3xl p-8 text-center space-y-4 shadow-2xl relative overflow-hidden"
         style={{
@@ -115,13 +118,29 @@ export function BadgeEarnedContent({
 
         {/* Badge stage — sealed → cracked → broken open. */}
         <SealStage seal={seal} prize={`new ${badge.tier} badge`}>
-          <BadgeHex
-            Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-            tier={badge.tier}
-            earned
-            size={120}
-            imageSrc={BADGE_ART[badge.id]}
-          />
+          <InteractiveMedalStage
+            enabled={revealed && !reduce}
+            preload={seal.taps > 0 && !reduce}
+            width={120}
+            height={120}
+            surface="surface"
+            spec={{
+              shape: "hex",
+              tier: badge.tier,
+              title: badge.name,
+              subtitle: badgeDescription(badge, liftUnit),
+              earnedLabel: formatEarnedDate(badge.earnedAt) ?? undefined,
+              imageSrc: BADGE_ART[badge.id],
+            }}
+          >
+            <BadgeHex
+              Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+              tier={badge.tier}
+              earned
+              size={120}
+              imageSrc={BADGE_ART[badge.id]}
+            />
+          </InteractiveMedalStage>
         </SealStage>
 
         {/* The prompt sits over the words and Done, which are laid out
@@ -138,7 +157,11 @@ export function BadgeEarnedContent({
             aria-hidden={!revealed}
             initial={{ opacity: 0 }}
             animate={{ opacity: revealed ? 1 : 0 }}
-            transition={{ delay: reduce ? 0 : 0.3, duration: 0.3 }}
+            transition={{
+              delay: reduce ? 0 : 0.3,
+              duration: 0.3,
+              ease: EASE_OUT,
+            }}
           >
             <p className="text-xs font-semibold" style={{ color: tier }}>
               {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)} badge

@@ -63,6 +63,7 @@ export default function AnalyticsTrends({
                 <Sparkline
                   values={row.series}
                   color={row.color}
+                  entranceId={`trends-row-${row.key}`}
                   className="shrink-0 @max-[20em]:hidden"
                 />
               )}

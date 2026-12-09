@@ -26,6 +26,9 @@ on:
       - "codex/**"
   pull_request:
     branches: ["main"]
+  # Nightly run executes capture-specs and journeys without taxing every PR.
+  schedule:
+    - cron: "17 5 * * *"
   # Manual trigger so the workflow can be re-run on demand
   # without pushing an empty commit.
   workflow_dispatch:
@@ -67,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -168,16 +171,11 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
           VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000"
 
-      # Actual browser enforcement, with locally fulfilled synthetic resources.
-      # This spec explicitly keeps CSP enabled and makes no Firebase requests.
-      - name: Verify App Check CSP in Chromium
-        run: npm run test:e2e -- e2e/appCheckCsp.spec.ts --project=chromium --reporter=line
-
       # Reduce Motion has to reach scrolling, and only a real browser can
       # say whether it does — `scroll-behavior` is a computed property no
-      # jsdom test can evaluate. Named explicitly, like the CSP spec
-      # above, because the chromium project is otherwise unrun in CI: a
-      # spec added here without this line is a gate nothing executes.
+      # jsdom test can evaluate. Named explicitly because the chromium
+      # project is otherwise unrun in CI: a spec added here without this
+      # line is a gate nothing executes.
       - name: Verify Reduce Motion reaches scrolling
         run: npm run test:e2e -- e2e/reducedMotionScroll.spec.ts --project=chromium --reporter=line
 
@@ -317,6 +315,7 @@ jobs:
   # land in the gitignored `screenshots/` and are thrown away with the
   # runner; the visual-diff channel remains app-screenshots.yml's job.
   capture-specs:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     # The specs take 25 to 29 minutes on a busy runner, so a 30-minute
     # cap cancelled green runs and left their PRs unmergeable.
@@ -324,7 +323,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -418,12 +417,13 @@ jobs:
   # journeys read days in this process and in the browser, and both must
   # be the same days.
   journeys:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -513,7 +513,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"

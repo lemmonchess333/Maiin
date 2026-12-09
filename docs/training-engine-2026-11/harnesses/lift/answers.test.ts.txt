@@ -1,0 +1,46 @@
+import { it } from "vitest";
+import { build, type Draft } from "./checks";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { BASE, TODAY } from "./checks";
+const sig = (d: Draft, nutrition = "recomp") => {
+  const p = buildOnboardingPlan({ ...BASE, ...d } as never, nutrition as never, TODAY);
+  return JSON.stringify(p.programState.workouts.map((day) => [day.dayName, day.exercises.map((e) => [e.exerciseId, e.sets, e.reps, e.repRangeMax ?? 0, e.weight, e.progressionType])]));
+};
+const shape = (d: Draft) => JSON.stringify(build(d).programState.workouts.map((day) => [day.dayName, day.exercises.map((e) => [e.exerciseId, e.sets, e.reps, e.repRangeMax ?? 0])]));
+const lifts = (d: Draft) => JSON.stringify(build(d).programState.workouts.map((day) => [day.dayName, day.exercises.map((e) => e.exerciseId)]));
+it("which answers change the plan", () => {
+  const GOALS = ["hypertrophy", "strength", "fat_loss", "general", "running"];
+  const grid: Draft[] = [];
+  for (const daysPerWeek of [2, 3, 4, 5, 6]) for (const experience of ["beginner", "intermediate", "advanced"]) for (const sessionMinutes of [30, 45, 60, 75]) for (const equipment of ["full_gym", "home_gym"]) grid.push({ daysPerWeek, experience, sessionMinutes, equipment, pullUpBar: true });
+  const out: string[] = [];
+  for (let a = 0; a < GOALS.length; a++) for (let b = a + 1; b < GOALS.length; b++) {
+    let same = 0, sameShape = 0, sameLifts = 0;
+    for (const g of grid) {
+      if (sig({ ...g, primaryGoal: GOALS[a] }) === sig({ ...g, primaryGoal: GOALS[b] })) same++;
+      if (shape({ ...g, primaryGoal: GOALS[a] }) === shape({ ...g, primaryGoal: GOALS[b] })) sameShape++;
+      if (lifts({ ...g, primaryGoal: GOALS[a] }) === lifts({ ...g, primaryGoal: GOALS[b] })) sameLifts++;
+    }
+    out.push(`${GOALS[a]} vs ${GOALS[b]}: identical plan in ${same}/${grid.length}; same lifts+sets+reps ${sameShape}; same lifts ${sameLifts}`);
+  }
+  // nutrition phase
+  let nut = 0; for (const g of grid) if (sig({ ...g, primaryGoal: "general" }, "cut") === sig({ ...g, primaryGoal: "general" }, "lean bulk")) nut++;
+  out.push(`nutrition cut vs lean bulk (general): identical ${nut}/${grid.length}`);
+  let sexShape = 0; for (const g of grid) if (shape({ ...g, gender: "male" }) === shape({ ...g, gender: "female", weightKg: 62 })) sexShape++;
+  out.push(`male 80 vs female 62: same lifts+sets+reps ${sexShape}/${grid.length}`);
+  let exp = 0, expL = 0; for (const g of grid.filter((x) => x.experience === "intermediate")) { if (shape(g) === shape({ ...g, experience: "advanced" })) exp++; if (lifts(g) === lifts({ ...g, experience: "advanced" })) expL++; }
+  out.push(`intermediate vs advanced: same lifts+sets+reps ${exp}/${grid.length / 3}; same lifts ${expL}`);
+  let m6075 = 0, m4560 = 0, m3045 = 0; const g3 = grid.filter((x) => x.sessionMinutes === 60);
+  for (const g of g3) { if (shape(g) === shape({ ...g, sessionMinutes: 75 })) m6075++; if (shape(g) === shape({ ...g, sessionMinutes: 45 })) m4560++; if (shape({ ...g, sessionMinutes: 30 }) === shape({ ...g, sessionMinutes: 45 })) m3045++; }
+  out.push(`60 vs 75 min same plan ${m6075}/${g3.length}; 45 vs 60: ${m4560}; 30 vs 45: ${m3045}`);
+  let d56 = 0; for (const g of grid.filter((x) => x.daysPerWeek === 5)) if (lifts(g) === lifts({ ...g, daysPerWeek: 6 })) d56++;
+  out.push(`5 vs 6 days same lifts: ${d56}`);
+  let trim = 0; for (const g of g3) if (sig({ ...g, raceLegTrim: true }) === sig({ ...g, raceLegTrim: false })) trim++;
+  out.push(`raceLegTrim with no race: identical ${trim}/${g3.length}`);
+  let hm = 0; for (const g of g3) if (sig({ ...g, equipment: "home_gym", pullUpBar: true }) === sig({ ...g, equipment: "minimal", pullUpBar: true })) hm++;
+  out.push(`home_gym vs minimal (both with a bar): identical ${hm}/${g3.length}`);
+  let hm2 = 0; for (const g of g3) if (sig({ ...g, equipment: "home_gym", pullUpBar: false }) === sig({ ...g, equipment: "minimal", pullUpBar: false })) hm2++;
+  out.push(`home_gym vs minimal (neither a bar): identical ${hm2}/${g3.length}`);
+  let sp = 0; for (const g of g3) if (sig({ ...g, smallPlates: true }) === sig({ ...g, smallPlates: false })) sp++;
+  out.push(`small plates on vs off, first week: identical ${sp}/${g3.length}`);
+  console.log(out.join("\n"));
+});

@@ -16,6 +16,7 @@ export default function OutgrownDayNotice({
   dayName,
   minutes,
   length,
+  lengthChosen = true,
   rebuilding,
   onRebuild,
   onKeep,
@@ -25,6 +26,10 @@ export default function OutgrownDayNotice({
   minutes: number;
   /** The session length the plan is fitted to. */
   length: number;
+  /** Whether the person chose the length. A plan built before plans were
+   *  fitted to time has none, and is judged against an hour
+   *  (`judgedLength`). */
+  lengthChosen?: boolean;
   rebuilding: boolean;
   onRebuild: () => void;
   onKeep: () => void;
@@ -36,7 +41,11 @@ export default function OutgrownDayNotice({
         variant="warning"
         icon={<Clock className="size-5" />}
         title={`${dayName} takes about ${String(minutes)} min`}
-        description={`Your sessions are ${String(length)} min. Rebuild your plan to fit them, or keep this day as it is.`}
+        description={
+          lengthChosen
+            ? `Your sessions are ${String(length)} min. Rebuild your plan to fit them, or keep this day as it is.`
+            : `Your plan has no session length. Rebuild it for ${String(length)} min, or keep this day as it is.`
+        }
         action={
           <div className="flex flex-wrap gap-2">
             <Button

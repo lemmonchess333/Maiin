@@ -62,15 +62,9 @@ export default function SavedRoutinesSection() {
   }, [uid, attempt]);
 
   if (!uid) return null;
-  // Hide the section entirely when there's nothing saved AND we're not
-  // loading — empty-state chrome on a non-essential surface adds noise.
-  if (!loading && !loadFailed && routines.length === 0 && !editorState.open)
-    return null;
 
   // Undo writes the same document back under the same id, so the row and
-  // any /routine/:id link to it return exactly as they were. The section
-  // stays mounted (it renders null, not unmounts) while the list is
-  // empty, so an Undo on the last routine re-shows it.
+  // any /routine/:id link to it return exactly as they were.
   const restore = async (routine: SavedRoutine, index: number) => {
     if (!uid) return;
     try {
@@ -131,17 +125,20 @@ export default function SavedRoutinesSection() {
           />
           <SectionHeading>Saved routines</SectionHeading>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leftIcon={<Plus className="size-4" aria-hidden="true" />}
-          onClick={() => {
-            haptic("light");
-            setEditorState({ open: true, routine: null });
-          }}
-        >
-          New
-        </Button>
+        {(routines.length > 0 || loading || loadFailed) && (
+          <Button
+            variant="ghost"
+            size="md"
+            className="min-h-11 text-xs"
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={() => {
+              haptic("light");
+              setEditorState({ open: true, routine: null });
+            }}
+          >
+            New
+          </Button>
+        )}
       </div>
 
       {loadFailed && routines.length === 0 ? (
@@ -155,6 +152,29 @@ export default function SavedRoutinesSection() {
             },
           }}
         />
+      ) : !loading && routines.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-3 surface-flat">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">
+              Build a custom routine
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Save favourite workouts to run any time.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="md"
+            className="min-h-11 text-xs"
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={() => {
+              haptic("light");
+              setEditorState({ open: true, routine: null });
+            }}
+          >
+            Create routine
+          </Button>
+        </div>
       ) : null}
 
       <div className="space-y-2">
