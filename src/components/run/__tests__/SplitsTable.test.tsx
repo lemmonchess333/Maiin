@@ -4,10 +4,17 @@
  * whose length is the lap's speed against the fastest lap's. The fastest
  * lap is marked by weight and named in words, never by a colour.
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import SplitsTable from "../SplitsTable";
 import type { Split } from "@/lib/gps";
+import { THEME } from "@/lib/theme";
 
 afterEach(() => cleanup());
 
@@ -211,5 +218,144 @@ describe("SplitsTable — few laps", () => {
       <SplitsTable splits={[]} lapUnit="km" unit="km" />
     );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("SplitsTable — bars shaded as the route is", () => {
+  /** jsdom normalises inline colours to "rgb(r, g, b)". */
+  const rgb = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  };
+  const bars = () =>
+    bodyRows().map((row) => within(row).getByTestId("split-bar"));
+
+  it("shades each bar by its lap's pace against the run's average, in the route's coral", () => {
+    // A 5:00 /km average: a warm-up lap at 5:40, two at 5:00, one at 4:20.
+    render(
+      <SplitsTable
+        splits={[split(1, 340), split(2, 300), split(3, 300), split(4, 260)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={300}
+      />
+    );
+    expect(bars().map((bar) => bar.style.background)).toEqual([
+      rgb(THEME.routePace.slow),
+      rgb(THEME.running),
+      rgb(THEME.running),
+      rgb(THEME.routePace.fast),
+    ]);
+    // The shade is the only fill: the plain coral class is gone.
+    for (const bar of bars()) expect(bar).not.toHaveClass("bg-running");
+    // The length still says the lap's speed against the fastest.
+    expect(parseFloat(bars()[3].style.width)).toBe(100);
+  });
+
+  it("keeps the plain coral where the run's average is not given", () => {
+    render(<SplitsTable splits={FLAT} lapUnit="km" unit="km" />);
+    for (const bar of bars()) {
+      expect(bar).toHaveClass("bg-running");
+      expect(bar.style.background).toBe("");
+    }
+  });
+});
+
+describe("SplitsTable — half-run pacing insight", () => {
+  it("reports a negative split when the second half is faster", () => {
+    render(
+      <SplitsTable
+        splits={[split(1, 330), split(2, 324), split(3, 310), split(4, 304)]}
+        lapUnit="km"
+        unit="km"
+      />
+    );
+    expect(screen.getByText(/Negative split/)).toHaveTextContent(
+      "Negative split · first half 5:27 · second half 5:07 /km"
+    );
+  });
+
+  it("reports an even split when both halves are within 3 s/km", () => {
+    render(
+      <SplitsTable
+        splits={[split(1, 310), split(2, 312)]}
+        lapUnit="km"
+        unit="km"
+      />
+    );
+    expect(screen.getByText(/Even split/)).toHaveTextContent(
+      "Even split · first half 5:10 · second half 5:12 /km"
+    );
+  });
+
+  it("animates pace bars in and toggles signed delta vs run average when a split row is tapped", () => {
+    render(
+      <SplitsTable
+        splits={FLAT}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={360}
+      />
+    );
+    const rows = bodyRows();
+    expect(within(rows[0]).getByTestId("split-bar")).toHaveClass(
+      "ds-split-bar-in"
+    );
+    expect(screen.queryByTestId("split-delta-readout")).toBeNull();
+
+    // Tap fastest lap (352 s vs 360 s avg → −8 s vs avg)
+    fireEvent.click(rows[2]);
+    expect(screen.getByTestId("split-delta-readout")).toHaveTextContent(
+      /km 3 · 5:52 \/km.*−8 s vs avg/
+    );
+
+    // Tap slower lap (372 s vs 360 s avg → +12 s vs avg)
+    fireEvent.click(rows[0]);
+    expect(screen.getByTestId("split-delta-readout")).toHaveTextContent(
+      /km 1 · 6:12 \/km.*\+12 s vs avg/
+    );
+
+    // Tap same lap again to dismiss
+    fireEvent.click(rows[0]);
+    expect(screen.queryByTestId("split-delta-readout")).toBeNull();
+  });
+
+  it("emits onSelectSplit and exposes a Show on map action when wired to a route map", () => {
+    const onSelectSplit = vi.fn();
+    const onShowOnMap = vi.fn();
+    const { rerender } = render(
+      <SplitsTable
+        splits={[split(1, 372), split(2, 360), split(3, 352)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={360}
+        selectedSplit={null}
+        onSelectSplit={onSelectSplit}
+        onShowOnMap={onShowOnMap}
+      />
+    );
+
+    const rows = bodyRows();
+    fireEvent.click(rows[1]);
+    expect(onSelectSplit).toHaveBeenCalledWith(2);
+
+    rerender(
+      <SplitsTable
+        splits={[split(1, 372), split(2, 360), split(3, 352)]}
+        lapUnit="km"
+        unit="km"
+        averagePaceSeconds={360}
+        selectedSplit={2}
+        onSelectSplit={onSelectSplit}
+        onShowOnMap={onShowOnMap}
+      />
+    );
+
+    const jump = screen.getByRole("button", { name: "Show on map" });
+    fireEvent.click(jump);
+    expect(onShowOnMap).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(bodyRows()[1]);
+    expect(onSelectSplit).toHaveBeenLastCalledWith(null);
   });
 });

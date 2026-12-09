@@ -365,17 +365,6 @@ export function runSessionAbout(
         "Race pace won’t come today? Run the blocks easy. Finishing the distance matters more than the pace.",
     };
   }
-  if (template.type === "long" && racePace?.kind === "finish") {
-    return {
-      what:
-        racePace.source === "band"
-          ? "Your longest run of the week, finishing at marathon pace."
-          : "Your longest run of the week, finishing at your goal race pace.",
-      feel: "Easy until the final stretch, then strong and even at race pace.",
-      ifWrong:
-        "Race pace won’t come today? Run the rest easy. Finishing the distance matters more than the pace.",
-    };
-  }
   if (template.type === "long" && config.timeOnFeet) {
     // Run26 (2): an ultra's or a trail race's long run, by time on feet.
     return {

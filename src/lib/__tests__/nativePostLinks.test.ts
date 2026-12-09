@@ -43,6 +43,10 @@ describe("which links open a Space (Run27 call 11)", () => {
       "https://troposfit.com/space/runners?utm_source=messages",
       "/space/runners",
     ],
+    [
+      "https://troposfit.com/space/runners/post/p1",
+      "/space/runners/post/p1",
+    ],
   ])("opens %s", async (url, route) => {
     const { nativePostRoute } = await import("../nativePostLinks");
     expect(nativePostRoute(url)).toBe(route);
@@ -51,11 +55,35 @@ describe("which links open a Space (Run27 call 11)", () => {
   it.each([
     "https://troposfit.com/space/",
     "https://troposfit.com/space/Runners",
-    "https://troposfit.com/space/runners/post/p1",
+    "https://troposfit.com/space/runners/post/p1/extra",
     "https://troposfit.com/space/run%2F..%2Fsettings",
     "https://evil.example/space/runners",
     "http://troposfit.com/space/runners",
     `https://troposfit.com/space/${"a".repeat(65)}`,
+  ])("refuses %s", async (url) => {
+    const { nativePostRoute } = await import("../nativePostLinks");
+    expect(nativePostRoute(url)).toBeNull();
+  });
+});
+
+describe("which links an email opens (App1 Q55)", () => {
+  it.each([
+    ["https://troposfit.com/review?from=email", "/review"],
+    ["https://troposfit.com/?from=email", "/"],
+    ["https://troposfit.com/?utm_source=x&from=email", "/"],
+  ])("opens %s", async (url, route) => {
+    const { nativePostRoute } = await import("../nativePostLinks");
+    expect(nativePostRoute(url)).toBe(route);
+  });
+
+  it.each([
+    // Not an email's: an ordinary link to the review stays on the web.
+    "https://troposfit.com/review",
+    "https://troposfit.com/",
+    "https://troposfit.com/settings?from=email",
+    "https://troposfit.com/email/unsubscribe?u=abc&t=tok&from=email",
+    "https://evil.example/review?from=email",
+    "http://troposfit.com/review?from=email",
   ])("refuses %s", async (url) => {
     const { nativePostRoute } = await import("../nativePostLinks");
     expect(nativePostRoute(url)).toBeNull();

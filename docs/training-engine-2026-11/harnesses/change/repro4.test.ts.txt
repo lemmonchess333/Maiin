@@ -1,0 +1,74 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM, COUCH_TO_5K, BUILD_10K_NO_DATE } from "@/test/sim/runPersonas";
+import { check, day, openOn, runsLine, weekLine, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+import { runSave, type RunDraft } from "./runSave";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const at = (snaps: Snap[], date: string) => snaps.find((s) => s.date === date)!;
+const plan = (p: Person) => JSON.stringify({ mode: p.state.runPlan?.mode, phase: p.state.runPlan?.phase, tw: p.state.runPlan?.totalWeeks, cw: p.state.runPlan?.currentWeek, rec: (p.state.runPlan as { recoveryUntil?: string } | undefined)?.recoveryUntil, stage: p.state.runPlan?.stage, goal: p.state.runPlan?.rollingGoal, race: p.state.runPlan?.raceGoal?.targetDate, done: p.state.runPlan?.completedRaces });
+function tryEdit(s: Snap, label: string, d: RunDraft, later: number[] = [7]) {
+  const p = personFrom(s, label);
+  runSave(p, d, label);
+  P(`  -> ${label}: mode=${p.profile.runMode} raceGoal=${JSON.stringify(p.profile.raceGoal)} starter=${JSON.stringify(p.profile.starterGoal)} week=${weekLine(p.profile)}\n       plan ${plan(p)}\n       runs ${runsLine(p.state)}\n       ${[...check(p, "x"), ...p.issues].join("; ")}`);
+  p.issues.length = 0;
+  for (const l of later) { openOn(p, day(s.date, l)); P(`       +${l}d plan ${plan(p)} runs ${runsLine(p.state)} ${[...check(p, "x"), ...p.issues].join("; ")}`); p.issues.length = 0; }
+}
+it("after the race, and the starter goal", () => {
+  let snaps = capture(HALF_ON_3_DAYS, 20, "2026-03-09");
+  const race = snaps[0].profile.raceGoal!.targetDate;
+  for (const off of [1, 8, 15]) {
+    const s = at(snaps, day(race, off));
+    const p = personFrom(s, "");
+    P(`\nHALF race ${race}; ${s.date} (race +${off}): mode=${p.profile.runMode} raceGoal=${JSON.stringify(p.profile.raceGoal)} plan ${plan(p)}\n   runs ${runsLine(p.state)}`);
+    tryEdit(s, "new race 10k in 8 weeks", { runMode: "race_prep", raceDistance: "10k", raceTargetDate: day(s.date, 56) });
+    tryEdit(s, "new race marathon in 20 weeks", { runMode: "race_prep", raceDistance: "marathon", raceTargetDate: day(s.date, 140) });
+    tryEdit(s, "same race date moved +14d", { runMode: "race_prep", raceTargetDate: day(race, 14) });
+    tryEdit(s, "to rolling keep_fit", { runMode: "rolling", rollingGoal: "keep_fit" });
+    tryEdit(s, "to freeform", { runMode: "freeform" });
+    tryEdit(s, "to starter", { runMode: "starter" });
+    tryEdit(s, "run days 3->5 (same mode)", { runMode: (p.profile.runMode === "race_prep" ? "race_prep" : p.state.runPlan?.mode === "rolling" ? "rolling" : "freeform"), weeklyRunDays: 5 });
+  }
+  // mid-block: move the date, change the distance.
+  {
+    const s = at(snaps, "2026-04-15");
+    const p = personFrom(s, "");
+    P(`\nHALF mid-block ${s.date}: plan ${plan(p)}\n   runs ${runsLine(p.state)}`);
+    for (const d of [-56, -28, -7, 7, 28, 84]) tryEdit(s, `race date ${d > 0 ? "+" : ""}${d}d (${day(race, d)})`, { runMode: "race_prep", raceTargetDate: day(race, d) }, [7]);
+    for (const dist of ["5k", "10k", "marathon", "50k"] as const) tryEdit(s, `distance half->${dist}`, { runMode: "race_prep", raceDistance: dist }, [7]);
+    tryEdit(s, `race moved to this Sunday`, { runMode: "race_prep", raceTargetDate: "2026-04-19" }, [3, 7, 14]);
+    tryEdit(s, `race moved to today`, { runMode: "race_prep", raceTargetDate: s.date }, [1, 7]);
+    tryEdit(s, `race moved to yesterday (the UI refuses; engine only)`, { runMode: "race_prep", raceTargetDate: day(s.date, -1) }, [1, 7]);
+  }
+  // starter: each stage, switch away and back.
+  snaps = capture(COUCH_TO_5K, 15, "2026-03-09");
+  for (const date of ["2026-03-11", "2026-04-15", "2026-05-13"]) {
+    const s = at(snaps, date);
+    if (!s) continue;
+    const p = personFrom(s, "");
+    P(`\nSTARTER ${date}: mode=${p.profile.runMode} starter=${JSON.stringify(p.profile.starterGoal)} plan ${plan(p)} runs ${runsLine(p.state)} runFrequency=${p.profile.runFrequency}`);
+    tryEdit(s, "to race 5k in 10 weeks", { runMode: "race_prep", raceDistance: "5k", raceTargetDate: day(date, 70) });
+    tryEdit(s, "to race half in 16 weeks", { runMode: "race_prep", raceDistance: "half", raceTargetDate: day(date, 112) });
+    tryEdit(s, "to rolling build_5k", { runMode: "rolling", rollingGoal: "build_5k" });
+    tryEdit(s, "to freeform", { runMode: "freeform" });
+    tryEdit(s, "starter run days 2->3", { runMode: "starter", weeklyRunDays: 3 });
+    // away and back
+    const q = personFrom(s, "away-back");
+    runSave(q, { runMode: "freeform" }, "to freeform"); openOn(q, day(date, 14));
+    runSave(q, { runMode: "starter" }, "back to starter");
+    P(`  -> freeform, two weeks, then starter again: starter=${JSON.stringify(q.profile.starterGoal)} plan ${plan(q)} runs ${runsLine(q.state)} ${[...check(q, "x"), ...q.issues].join("; ")}`);
+  }
+  // rolling: goal switches mid-plan
+  snaps = capture(BUILD_10K_NO_DATE, 10, "2026-03-09");
+  {
+    const s = at(snaps, "2026-04-15"); const p = personFrom(s, "");
+    P(`\nROLLING ${s.date}: plan ${plan(p)} runs ${runsLine(p.state)} rw=${JSON.stringify(p.state.runPlan?.runWalk)}`);
+    for (const g of ["build_5k", "faster_5k", "keep_fit", "build_10k"] as const) tryEdit(s, `rolling -> ${g}`, { runMode: "rolling", rollingGoal: g });
+    tryEdit(s, "rolling run days ->2", { runMode: "rolling", weeklyRunDays: 2 });
+    tryEdit(s, "rolling run days ->6", { runMode: "rolling", weeklyRunDays: 6 });
+    tryEdit(s, "date set: 10k in 6 weeks (call 18)", { runMode: "race_prep", raceDistance: "10k", raceTargetDate: day(s.date, 42) });
+    tryEdit(s, "date set: 10k in 5 days", { runMode: "race_prep", raceDistance: "10k", raceTargetDate: day(s.date, 5) });
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro4.out", out.join("\n"));
+}, 600000);

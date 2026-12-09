@@ -87,6 +87,7 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
       );
       await setDoc(doc(ctx.firestore(), "goalSpaces", SPACE), {
         name: "Test space",
+        active: true,
       });
     });
   });
@@ -283,6 +284,15 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
       await assertFails(
         setDoc(eventRef(asOther()), validEvent({ uid: OTHER }))
       );
+    });
+
+    it("refuses an event once the Circle has ended (active: false)", async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await updateDoc(doc(ctx.firestore(), "goalSpaces", SPACE), {
+          active: false,
+        });
+      });
+      await assertFails(setDoc(eventRef(asMember()), validEvent()));
     });
 
     it("stops a member posting an event as somebody else", async () => {

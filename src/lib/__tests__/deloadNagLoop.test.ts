@@ -232,11 +232,12 @@ describe("deload trigger — steady progression is told once, not weekly", () =>
     ).toBe(true);
   });
 
-  it("leaves the other two branches alone", () => {
-    /* Only the sustained branch takes the transition guard. Poor recovery and
-       poor adherence are states worth repeating — an athlete who is still not
-       recovering has not stopped needing to hear it — so they are untouched
-       even with both prior readings in the band. */
+  it("leaves the recovery branch alone", () => {
+    /* Only the sustained branch takes the transition guard. Poor recovery is
+       a state worth repeating — an athlete who is still not recovering has
+       not stopped needing to hear it — so it is untouched even with both
+       prior readings in the band. (A third branch, poor adherence, was
+       removed on 28 November 2026: Eng1 call 7, LIFT-EV-09.) */
     /* Reaching the recovery branch needs PI >= 80 AND recovery < 45 at the
        same time, which takes a HIGH load alongside the poor recovery — a big
        weight swing, no meal logging, and a session count over the 8 that trips

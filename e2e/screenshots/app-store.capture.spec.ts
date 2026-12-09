@@ -790,28 +790,36 @@ test.describe("App Store screenshots", () => {
     await page.clock.setFixedTime(startedAt);
     await start.click();
 
-    const complete = page.getByRole("button", {
-      name: "Mark set complete",
-      exact: true,
-    });
-    await expect(complete.first()).toBeVisible({ timeout: 15_000 });
+    const log = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
+    await expect(log).toBeVisible({ timeout: 15_000 });
     // The warm-ups and two working sets, each rest ended as it starts.
     const endRest = page.getByRole("button", { name: "End rest", exact: true });
     const done = page.getByRole("button", { name: /^Edit completed / });
     const warmups = await page
-      .getByRole("button", { name: /^Warm-up \d+\. Change set type$/ })
+      .getByRole("button", { name: /^Warm-up \d+, / })
       .count();
     for (let set = 1; set <= warmups + 2; set++) {
-      await complete.first().click();
-      await expect(done).toHaveCount(set);
+      await log.click();
+      // Two or more warm-ups fold into one chip once all are done and the
+      // first working set is in hand.
+      const expectedVisibleDone =
+        warmups >= 2 && set >= warmups ? set - warmups : set;
+      await expect(done).toHaveCount(expectedVisibleDone);
       if (await endRest.isVisible()) await endRest.click();
     }
-    await expect(page.getByText(/^Set \d+ of \d+ · 2 done$/)).toBeVisible();
+    // The third working set in hand.
+    await expect(
+      page.getByRole("button", { name: /^Set 3\. Change set type$/ })
+    ).toBeVisible();
     // A set that beats last time's best is announced on the spot for a few
-    // seconds; the frame is the screen once that has gone.
+    // seconds, and Undo floats over the screen for a few more; the frame is
+    // the screen once both have gone.
     await expect(page.getByTestId("new-best-moment")).toHaveCount(0, {
       timeout: 15_000,
     });
+    await expect(
+      page.getByRole("button", { name: "Undo last set" })
+    ).toHaveCount(0, { timeout: 15_000 });
     await page.clock.setFixedTime(startedAt + (14 * 60 + 20) * 1000);
     // The header's time figure.
     await expect(page.getByText(/^14:2\d$/)).toBeVisible();

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { signInAsTestUser, TEST_USER } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
 import { settleImages } from "../helpers/settleImages";
+import { doneChip } from "../helpers/workoutScreen";
 
 const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
 const FIRESTORE = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
@@ -158,13 +159,10 @@ for (const budget of [null, 30] as const) {
     await page
       .getByRole("button", { name: "Start workout", exact: true })
       .click();
-    const warmups = await page
-      .getByRole("button", { name: /^Warm-up \d+\. Change set type$/ })
-      .count();
-    await page
-      .getByRole("button", { name: "Mark set complete", exact: true })
-      .nth(warmups)
-      .click();
+    // The first working set, chosen by its chip past the warm-ups, then
+    // logged.
+    await page.getByRole("button", { name: /^Set 1, / }).click();
+    await page.getByRole("button", { name: /^Log set 1\b/ }).click();
     const endRest = page.getByRole("button", { name: "End rest", exact: true });
     if (!capturePrefix) {
       // The rest that follows a working set, when the account rests
@@ -188,8 +186,8 @@ for (const budget of [null, 30] as const) {
     }
     if (await endRest.isVisible()) await endRest.click();
     if (!capturePrefix) {
-      // The workout screen itself, one working set in: a done row, the
-      // current row and the rows still to come.
+      // The workout screen itself, one working set in: its done chip, the
+      // set in hand and the sets still to come.
       await expect(
         page.getByRole("button", {
           name: "Edit completed set 1",
@@ -237,12 +235,7 @@ for (const budget of [null, 30] as const) {
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
     await expect(correction).toHaveCount(0);
-    await expect(
-      page.getByRole("spinbutton", {
-        name: "Set 1 reps",
-        exact: true,
-      })
-    ).toHaveValue("6");
+    await expect(doneChip(page, "Set 1")).toContainText("×6");
     await page
       .getByRole("button", { name: "Finish workout", exact: true })
       .click();

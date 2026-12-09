@@ -44,19 +44,9 @@ import { useAuth } from "./auth";
 // source of truth that ProModal, Upgrade.tsx, and AdaptiveSummary
 // all consume. This module owns tier / trial / access logic only.
 
-/**
- * F1b — daily AI scan limits, per action. Mirror of
- * `functions/lib/aiScanQuota.js DAILY_LIMITS`. Both must move
- * together if the lock is renegotiated — pinned by
- * `aiScanQuota.parity.cross.test.ts` (drift fails CI). AI is Pro-only
- * (free=0 for both: the App Store trial is the taste); the Scan
- * Meal CTA on the Food page reads `image_ai.limit === 0` to render an
- * upgrade prompt instead of the camera button for free users.
- */
-export const DAILY_AI_LIMITS = {
-  free: { text_ai: 0, image_ai: 0 },
-  pro: { text_ai: 100, image_ai: 100 },
-} as const;
+/** F1b's daily AI scan limits, kept in a module of their own so a page
+ *  with no Firebase (the website's Pro list) can read them. */
+export { DAILY_AI_LIMITS } from "./dailyAiLimits";
 
 /**
  * @deprecated Pre-F1b shared monthly counter. Retained only for
@@ -166,12 +156,14 @@ export function hasLapsedOnboardingTrial(
  */
 export function isCheckoutTrialEligible(
   profile:
-    | Pick<UserProfile, "hasUsedTrial" | "trialExpiresAt">
+    | Pick<UserProfile, "hasUsedTrial" | "trialExpiresAt" | "revenueCat">
     | null
     | undefined
 ): boolean {
   if (!profile) return true;
-  return !profile.hasUsedTrial && !profile.trialExpiresAt;
+  if (profile.hasUsedTrial || profile.trialExpiresAt) return false;
+  if (profile.revenueCat?.periodType === "trial") return false;
+  return true;
 }
 
 export function useSubscription(): SubscriptionInfo {

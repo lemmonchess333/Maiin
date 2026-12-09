@@ -97,11 +97,17 @@ const manifest = parsePlist(read("ios/App/App/PrivacyInfo.xcprivacy")) as Dict;
 
 const APP = "NSPrivacyCollectedDataTypePurposeAppFunctionality";
 const ANALYTICS = "NSPrivacyCollectedDataTypePurposeAnalytics";
+/** Apple's "Developer's Advertising or Marketing": the weekly review and the
+ *  emails after a break a person can choose (App1 Q55) are marketing in the
+ *  ICO's reading, sent to the address, and the emails after a break are
+ *  timed by when the person last logged. The weekly review's figures are the
+ *  person's own, sent to them at their request: app functionality. */
+const MARKETING = "NSPrivacyCollectedDataTypePurposeDeveloperAdvertising";
 
 /** The agreed declaration: type → purposes. */
 const DECLARED: Record<string, string[]> = {
   Name: [APP],
-  EmailAddress: [APP],
+  EmailAddress: [APP, MARKETING],
   // No health or fitness figure goes to analytics
   // (`analyticsHealthFigures.test.ts`).
   Health: [APP],
@@ -114,7 +120,7 @@ const DECLARED: Record<string, string[]> = {
   DeviceID: [ANALYTICS],
   PurchaseHistory: [APP],
   ProductInteraction: [APP, ANALYTICS],
-  OtherUsageData: [APP, ANALYTICS],
+  OtherUsageData: [APP, ANALYTICS, MARKETING],
   CrashData: [APP],
   PerformanceData: [ANALYTICS],
   OtherDiagnosticData: [APP],
@@ -228,13 +234,53 @@ describe("privacy manifest — required-reason APIs", () => {
     ])
   );
 
-  it("declares the app's own UserDefaults reason exactly while @capacitor/preferences is a dependency", () => {
-    // @capacitor/preferences writes UserDefaults.standard and ships no
-    // manifest of its own; nothing else in the app writes it. A reason
-    // declared for an API the app does not use is a question App Review
-    // asks, so the two move together.
+  it("declares CA92.1 exactly while the app or a dependency uses UserDefaults.standard", () => {
+    // @capacitor/preferences and native Swift plugins (HealthWorkoutStore,
+    // HeartRateSensorPlugin) store app-local state in UserDefaults.standard.
+    // Declaring CA92.1 only while at least one caller exists keeps the manifest
+    // accurate for App Review (ITMS-91053).
     const preferences = "@capacitor/preferences" in pkg.dependencies;
-    expect((reasons.UserDefaults ?? []).includes("CA92.1")).toBe(preferences);
+    const appDir = resolve(repoRoot, "ios/App/App");
+    const appUsesStandardDefaults = readdirSync(appDir)
+      .filter((name) => name.endsWith(".swift"))
+      .some((name) =>
+        readFileSync(join(appDir, name), "utf8").includes(
+          "UserDefaults.standard"
+        )
+      );
+    expect((reasons.UserDefaults ?? []).includes("CA92.1")).toBe(
+      preferences || appUsesStandardDefaults
+    );
+  });
+
+  it("ships a Watch privacy manifest declaring CA92.1 for TroposWatch UserDefaults.standard", () => {
+    const watchDir = resolve(repoRoot, "ios/App/TroposWatch");
+    const watchUsesStandardDefaults = readdirSync(watchDir)
+      .filter((name) => name.endsWith(".swift"))
+      .some((name) =>
+        readFileSync(join(watchDir, name), "utf8").includes(
+          "UserDefaults.standard"
+        )
+      );
+    expect(watchUsesStandardDefaults).toBe(true);
+    const watchManifest = parsePlist(
+      read("ios/App/TroposWatch/PrivacyInfo.xcprivacy")
+    ) as Dict;
+    expect(watchManifest.NSPrivacyTracking).toBe(false);
+    const watchReasons = Object.fromEntries(
+      (watchManifest.NSPrivacyAccessedAPITypes as Dict[]).map((entry) => [
+        String(entry.NSPrivacyAccessedAPIType).replace(
+          /^NSPrivacyAccessedAPICategory/,
+          ""
+        ),
+        entry.NSPrivacyAccessedAPITypeReasons as string[],
+      ])
+    );
+    expect(watchReasons.UserDefaults).toEqual(["CA92.1"]);
+    const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
+    expect(pbxproj).toContain(
+      "B1000000000000000000000B /* PrivacyInfo.xcprivacy in Resources */"
+    );
   });
 
   it("declares App Group defaults and file timestamps while Live Activities is a dependency", () => {

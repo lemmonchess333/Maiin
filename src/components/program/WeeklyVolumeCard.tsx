@@ -124,7 +124,7 @@ export default function WeeklyVolumeCard({
       : `${lowCount} ${lowCount === 1 ? "muscle" : "muscles"} below target`;
 
   return (
-    <Card className="space-y-3 mt-3">
+    <Card tone="flat" className="space-y-3 mt-3">
       <button
         type="button"
         aria-expanded={expanded}
@@ -176,7 +176,7 @@ export default function WeeklyVolumeCard({
                   {sets}
                 </span>
                 <span
-                  className="text-caption w-20 shrink-0 text-right"
+                  className="text-micro w-20 shrink-0 text-right"
                   style={{ color: STATUS_TEXT[status] }}
                 >
                   {STATUS_LABEL[status]}

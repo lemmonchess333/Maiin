@@ -114,6 +114,8 @@ const glyph = (size: number): LayoutElement => ({
   type: "image",
   properties: [
     { systemName: "dumbbell.fill" },
+    { resizable: true },
+    { contentMode: "fit" },
     { color: LIFT },
     { width: size },
     { height: size },
@@ -442,6 +444,15 @@ async function reconcile(): Promise<void> {
     }
     return;
   }
+  // ActivityKit rejects startActivity while the app is backgrounded
+  // (ActivityAuthorizationError.visibility). Keep the live card intact
+  // until the app wakes instead of tearing it down into nothing.
+  if (
+    typeof document !== "undefined" &&
+    document.visibilityState === "hidden"
+  ) {
+    return;
+  }
   await endShown();
   try {
     const plugin = (await loadLiveActivities())?.plugin;
@@ -474,6 +485,13 @@ function sync(): Promise<void> {
     listening = true;
     // The Settings switch: off ends the card, on brings it back mid-lift.
     onLiveActivitiesSetting(() => void sync());
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && session) {
+          void sync();
+        }
+      });
+    }
   }
   queue = queue.then(reconcile, reconcile);
   return queue;

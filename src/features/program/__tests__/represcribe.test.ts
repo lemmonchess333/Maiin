@@ -10,7 +10,8 @@ import {
   scaleLoadForReps,
 } from "../represcribe";
 import { advanceWeek, assignDayRoles, generateProgram } from "../programEngine";
-import { FOCUS_ORDER, isProgressionHeld } from "../trainingBlock";
+import * as blockModule from "../trainingBlock";
+import { FOCUS_ORDER } from "../trainingBlock";
 import type {
   ActiveTrainingBlock,
   Experience,
@@ -407,35 +408,13 @@ describe("represcribeWorkouts — a session keeps its role as the order carries 
   });
 });
 
-describe("isProgressionHeld", () => {
-  const block = (over: Partial<ActiveTrainingBlock> = {}) =>
-    ({
-      id: "x",
-      owned: true,
-      focus: "strength",
-      pace: "easing",
-      durationWeeks: 8,
-      startDate: "2026-08-01",
-      goalBefore: "hypertrophy",
-      weeklyLiftTarget: 4,
-      anchorExerciseIds: [],
-      why: "",
-      createdAt: 1,
-      schemaVersion: 1,
-      ...over,
-    }) as ActiveTrainingBlock;
-
-  it("holds for the first two weeks of an easing block only", () => {
-    expect(isProgressionHeld(block(), 1)).toBe(true);
-    expect(isProgressionHeld(block(), 2)).toBe(true);
-    expect(isProgressionHeld(block(), 3)).toBe(false);
-  });
-
-  it("never holds for other paces, no block, or an unknown week", () => {
-    expect(isProgressionHeld(block({ pace: "full" }), 1)).toBe(false);
-    expect(isProgressionHeld(block({ pace: "lighter" }), 1)).toBe(false);
-    expect(isProgressionHeld(undefined, 1)).toBe(false);
-    expect(isProgressionHeld(block(), null)).toBe(false);
+describe("an easing block holds nothing (Eng1 call 8)", () => {
+  it("has no progression hold to call", () => {
+    /* `isProgressionHeld` and `EASING_HOLD_WEEKS` held every weight in an
+       "Easing back in" block's first two weeks; coming back has one way
+       in now, Welcome back's Ease back in (Lift4 (11)). */
+    expect("isProgressionHeld" in blockModule).toBe(false);
+    expect("EASING_HOLD_WEEKS" in blockModule).toBe(false);
   });
 });
 
@@ -586,7 +565,7 @@ describe("blockConsequence — the copy that carries GsPb1", () => {
     expect(s).not.toMatch(/sets of/);
   });
 
-  it("mentions the two-week hold only for the easing pace", () => {
+  it("promises no weight hold for any pace (Eng1 call 8)", () => {
     const of = (pace: "full" | "lighter" | "easing") =>
       blockConsequence({
         focus: "hypertrophy",
@@ -596,24 +575,29 @@ describe("blockConsequence — the copy that carries GsPb1", () => {
         focusLabel: label,
         experience: "intermediate",
       });
-    expect(of("easing")).toMatch(/hold steady for the first two weeks/i);
-    expect(of("lighter")).not.toMatch(/hold steady/i);
-    expect(of("full")).not.toMatch(/hold steady/i);
+    for (const pace of ["full", "lighter", "easing"] as const) {
+      expect(of(pace), pace).not.toMatch(/hold/i);
+    }
+    // Easing back in says what Lighter says: the short session first.
+    expect(of("easing")).toBe(of("lighter"));
     expect(of("lighter")).toMatch(/short session/i);
   });
 
-  it("combines a focus change with an easing pace", () => {
-    const s = blockConsequence({
-      focus: "strength",
-      currentFocus: "hypertrophy",
-      pace: "easing",
-      durationWeeks: 12,
-      focusLabel: label,
-      experience: "intermediate",
-    });
+  it("combines a focus change with an easing pace, as with lighter", () => {
+    const of = (pace: "lighter" | "easing") =>
+      blockConsequence({
+        focus: "strength",
+        currentFocus: "hypertrophy",
+        pace,
+        durationWeeks: 12,
+        focusLabel: label,
+        experience: "intermediate",
+      });
+    const s = of("easing");
     expect(s).toContain("sets of 5");
     expect(s).toMatch(/short session/i);
-    expect(s).toMatch(/hold steady/i);
+    expect(s).not.toMatch(/hold/i);
+    expect(s).toBe(of("lighter"));
   });
 });
 
@@ -1020,5 +1004,59 @@ describe("represcribeSwapped — a swapped-in lift takes its own role's numbers 
     expect(
       represcribeSwapped(week, week, "hypertrophy", "intermediate")
     ).toEqual(week);
+  });
+
+  /* Audit M28 (1 December 2026): an injury swap's lift is held at 8 to 12
+     (`injurySwapReps`), and its load was the one its role's 5 reps were
+     given, so on a low-rep focus it was prescribed about 8% heavy. */
+  describe("an injury swap held at 8 to 12", () => {
+    const deadlift = ex({
+      name: "Deadlift",
+      exerciseId: "deadlift",
+      movementCategory: "hip_dominant",
+      sets: 3,
+      baseSets: 3,
+      reps: 5,
+      baseReps: 5,
+      repRangeMax: undefined,
+      progressionType: "linear",
+      weight: 66,
+    });
+    const swapIn = (weight: number) => [
+      day([
+        {
+          ...deadlift,
+          name: "Hip Thrust",
+          exerciseId: "hip-thrust",
+          swappedFrom: { exerciseId: "deadlift" },
+          weight,
+        },
+      ]),
+    ];
+    const held = (weight: number, smallPlates?: boolean) =>
+      represcribeSwapped(
+        [day([deadlift])],
+        swapIn(weight),
+        "strength",
+        "intermediate",
+        "kg",
+        ["lower_back"],
+        smallPlates
+      )[0].exercises[0];
+
+    it("gets a weight for its 8 reps, on the kit", () => {
+      const out = held(100);
+      expect(out).toMatchObject({ reps: 8, repRangeMax: 12 });
+      expect(out.weight).toBe(
+        scaleLoadForReps(100, 5, 8, "kg", { exerciseId: "hip-thrust" })
+      );
+      expect(out.weight).toBeLessThan(100);
+    });
+
+    it("steps on small plates where the plan has them", () => {
+      // 66 kg for 5 is 60.8 kg for 8: 60 on 2.5 kg steps, 61.25 on 1.25.
+      expect(held(66).weight).toBe(60);
+      expect(held(66, true).weight).toBe(61.25);
+    });
   });
 });

@@ -105,11 +105,14 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     // Named by the count it shows (WCAG 2.5.3).
     const btn = screen.getByRole("button", { name: "2 props, give props" });
     expect(btn).toHaveAttribute("aria-pressed", "false");
+    expect(btn.querySelector("[data-props-halo]")).toBeNull();
     fireEvent.click(btn);
     expect(onToggleLike).toHaveBeenCalledTimes(1);
+    expect(btn.querySelector("[data-props-halo]")).not.toBeNull();
+    expect(btn.querySelector(".ds-props-pop")).not.toBeNull();
   });
 
-  it("shows the stored count plus the optimistic delta", () => {
+  it("shows the stored count plus the optimistic delta in unified amber props tint", () => {
     render(
       <SpacePostCard
         spaceId="runners"
@@ -124,6 +127,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "3 props, remove yours" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(btn.textContent).toContain("3");
+    // Unified with ActivityCard's THEME.amberLight (#F59E0B), not running coral.
+    expect(btn.style.color).toBe("rgb(245, 158, 11)");
   });
 
   it("stays read-only without onToggleLike (no button, count still shows)", () => {
@@ -137,6 +142,23 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     );
     expect(screen.queryByRole("button", { name: /props/i })).toBeNull();
     expect(screen.getByText("4")).toBeInTheDocument();
+  });
+
+  it("does not trigger an Instagram double-tap burst when the card body is double-clicked", () => {
+    const onToggleLike = vi.fn();
+    render(
+      <SpacePostCard
+        spaceId="runners"
+        postId="p1"
+        post={makePost({ likeCount: 2 })}
+        onRemoved={() => {}}
+        liked={false}
+        onToggleLike={onToggleLike}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText("First 10K done this morning."));
+    expect(onToggleLike).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
   });
 });
 

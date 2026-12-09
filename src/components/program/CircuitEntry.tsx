@@ -22,11 +22,11 @@ export default function CircuitEntry() {
       <Link
         to={CIRCUIT_PATH}
         onClick={() => haptic("light")}
-        className="flex min-h-[44px] items-center gap-[12px] rounded-xl bg-card p-[12px] card-shadow transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-[44px] items-center gap-[12px] rounded-xl bg-card p-[12px] surface-flat transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span
           className="size-[36px] shrink-0 rounded-lg flex items-center justify-center"
-          style={{ background: `${THEME.brand}14` }}
+          style={{ background: `${THEME.lifting}14` }}
           aria-hidden="true"
         >
           <Timer className="size-[16px] text-lifting-strong" />
@@ -39,7 +39,7 @@ export default function CircuitEntry() {
             Circuit
           </span>{" "}
           <span className="block text-xs text-muted-foreground">
-            Work and rest on a clock, 10 to 30 min. Your plan stays as it is.
+            Work and rest on a clock, 10 to 30 min.
           </span>
         </span>
         <ChevronRight

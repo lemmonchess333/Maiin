@@ -1,5 +1,6 @@
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useId, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SEAL_ART, TIER_COLORS } from "./badges";
@@ -75,7 +76,7 @@ export function SealStage({
           Its pop is the spring's own overshoot from 0.6: a spring takes
           two keyframes, first and last, so the 1.3 once written between
           them was never drawn in a build and threw in development. */}
-      <motion.div
+      <m.div
         className="absolute"
         style={{
           top: "50%",
@@ -98,16 +99,12 @@ export function SealStage({
                 opacity: prizeHidden ? 0 : 0.35,
               }
         }
-        transition={{
-          duration: reduce ? 0.2 : 0.7,
-          type: "spring",
-          damping: 12,
-        }}
+        transition={reduce ? { duration: 0.2, ease: EASE_OUT } : SPRING_POP}
       >
         {children}
         {/* One-shot white bloom flash on the break. */}
         {revealed && !reduce && (
-          <motion.div
+          <m.div
             aria-hidden="true"
             className="absolute pointer-events-none"
             style={{
@@ -117,15 +114,15 @@ export function SealStage({
             }}
             initial={{ opacity: 0, scale: 0.4 }}
             animate={{ opacity: [0, 0.9, 0], scale: [0.4, 1.6] }}
-            transition={{ duration: 0.55, ease: "easeOut" }}
+            transition={{ duration: 0.55, ease: EASE_OUT }}
           />
         )}
-      </motion.div>
+      </m.div>
 
       {/* The seal — a frosted hexagon over the prize. Cracks accrue per tap,
           light builds behind the cracks, then it shatters into shards. */}
       {!revealed ? (
-        <motion.button
+        <m.button
           data-motion-driven
           ref={buttonRef}
           type="button"
@@ -141,13 +138,13 @@ export function SealStage({
           /* The tap had no press feedback at all — the single biggest
              "feels dead" factor. A firm compress makes each hit land. */
           whileTap={reduce ? undefined : { scale: 0.9 }}
-          transition={{ type: "spring", stiffness: 500, damping: 24 }}
+          transition={SPRING_POP}
         >
           {/* Inner jolt wrapper — keyed on taps so it re-fires per crack,
               while the button stays mounted (keyboard focus kept). The
               jolt is now an impact: recoil-compress + shake + a touch of
               rotation, not just a horizontal wiggle. */}
-          <motion.div
+          <m.div
             key={`shake-${taps}`}
             className="absolute inset-0"
             animate={
@@ -159,12 +156,13 @@ export function SealStage({
                     scale: [1, 0.965, 1.02, 1],
                   }
             }
-            transition={{ duration: 0.34 }}
+            /* A shake swings both ways, so each swing eases in and out. */
+            transition={{ duration: 0.34, ease: "easeInOut" }}
           >
             {/* Light leaking from inside, growing with each crack — and
                 SPIKING on the tap itself (keyed flash → settle) so every
                 hit visibly forces more light through the seal. */}
-            <motion.div
+            <m.div
               key={`glow-${taps}`}
               aria-hidden="true"
               className="absolute pointer-events-none"
@@ -185,7 +183,7 @@ export function SealStage({
                     ? glow
                     : [Math.min(1, glow + 0.35), glow],
               }}
-              transition={{ duration: 0.45, ease: "easeOut" }}
+              transition={{ duration: 0.45, ease: EASE_OUT }}
             />
             <svg
               viewBox="0 0 100 114"
@@ -241,7 +239,7 @@ export function SealStage({
                   aria-hidden="true"
                 >
                   {Array.from({ length: tapsNeeded }, (_, i) => (
-                    <motion.span
+                    <m.span
                       key={i}
                       className="size-1.5 rounded-full"
                       style={{ background: color }}
@@ -250,14 +248,14 @@ export function SealStage({
                         opacity: i < stage ? 1 : 0.25,
                         scale: i === stage - 1 ? [1.6, 1] : 1,
                       }}
-                      transition={{ duration: 0.3 }}
+                      transition={{ duration: 0.3, ease: EASE_OUT }}
                     />
                   ))}
                 </span>
               )}
             </span>
-          </motion.div>
-        </motion.button>
+          </m.div>
+        </m.button>
       ) : (
         // Shatter: the six shards fly outward + fade once on the break.
         !reduce && (
@@ -304,15 +302,15 @@ export function SealPrompt({
 }) {
   if (seal.revealed) return null;
   return (
-    <motion.p
+    <m.p
       key={`prompt-${seal.stage === 0 ? "start" : "more"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className={cn("relative z-10 text-sm font-semibold", className)}
       style={{ color: TIER_COLORS[seal.tier] }}
     >
       {seal.stage === 0 ? "Tap to break the seal" : "Keep tapping…"}
-    </motion.p>
+    </m.p>
   );
 }

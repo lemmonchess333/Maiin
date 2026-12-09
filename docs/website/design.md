@@ -188,7 +188,7 @@ with Reduce Motion on so the welcome's photographs hold still.
 
 - **Dark, as the signed-out app is** (§14p): the page `#0E0E11`, cards
   `#17171B` with their lit edge (`card-shadow`, §14o), the app's tokens and its
-  two faces, Plus Jakarta Sans for words and Archivo for the wordmark and the
+  two faces, Barlow for words and Archivo for the wordmark and the
   few figures.
 - **The lockup** in the header and footer: the mark at 26 px in brand purple
   beside "Tropos" in Archivo 800 (§14p, DS8 call 3).
@@ -269,7 +269,7 @@ Where each claim comes from:
 | Half marathon and longer are Pro after the first week; 5K and 10K free                                                                                                                                        | `FREE_KEEPS`, `PRO_INCLUDES`                                             |
 | Privacy zones; segments against the people you follow                                                                                                                                                         | `privacyZones.ts`; Run26 call 3                                          |
 | The calorie target's inputs; typing, search, barcode; usual breakfast in one tap; water and weight trend                                                                                                      | App Store listing, Food                                                  |
-| Photo logging, 100 scans a day; asked before sending; read by Google's Gemini; kept on the phone                                                                                                              | `PRO_INCLUDES`, `DAILY_AI_LIMITS`, Food9, `aiConsent.ts`, Privacy Policy |
+| Photo logging, 15 scans a day; asked before sending; read by Google's Gemini; kept on the phone                                                                                                              | `PRO_INCLUDES`, `DAILY_AI_LIMITS`, Food9, `aiConsent.ts`, Privacy Policy |
 | Circles of up to 8; meet-ups, weekly repeats, pace groups, the reminder about a day before                                                                                                                    | `GOAL_SPACE_MAX_MEMBERS`; Run26 call 4; Run27 call 10                    |
 | Weekly, monthly and seasonal challenges; medals and the trophy case                                                                                                                                           | App Store listing; Soc15                                                 |
 | The league: opt-in, about 20, points out of 100 for your plan, five tiers                                                                                                                                     | Soc15 call 3, `leagueRules.ts`                                           |

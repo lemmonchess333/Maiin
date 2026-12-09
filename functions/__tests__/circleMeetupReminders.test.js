@@ -278,8 +278,8 @@ describe("the reminder", () => {
     expect(row(firestore, "maya")).toMatchObject({
       type: "circle_meetup_reminder",
       message: "Group run on Thursday at 11:30. You and 1 other are in.",
-      fromUserId: "tropos-meetups",
     });
+    expect(row(firestore, "maya").fromUserId).toBeUndefined();
     // Sam reads it in New York.
     expect(row(firestore, "sam").message).toBe(
       "Group run on Thursday at 06:30. You and 1 other are in."

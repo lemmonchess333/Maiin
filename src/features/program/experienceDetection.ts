@@ -302,8 +302,11 @@ export function detectExperienceSuggestion(
   const assessments = [...byLift.values()];
   if (stored === "beginner") {
     // Promotion gates that sit ABOVE the per-lift evidence:
-    //  - programme maturity: at least one full mesocycle incl. its calendar
-    //    deload must have run. Unprovable (no weekNumber) fails safe.
+    //  - programme maturity: the plan must be in week `MIN_PROGRAM_WEEKS`
+    //    or later. (This said "one full mesocycle incl. its calendar
+    //    deload"; a beginner's plan has no calendar lighter week, Lift4
+    //    (9), so the week count is the gate.) Unprovable (no weekNumber)
+    //    fails safe.
     //  - deficit: a stall in a cut is expected physiology, not phase
     //    exhaustion — suppressed outright rather than caveated.
     if ((context.weekNumber ?? 0) < MIN_PROGRAM_WEEKS) return null;

@@ -49,12 +49,10 @@ export default function CircleRow({
           onClick={() => void onOpen(circle)}
           className="min-w-[min(10em,100%)] flex-1 min-h-[44px] flex items-center gap-[12px] text-left rounded-xl active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span
+          <Users
             aria-hidden
-            className="flex size-[40px] items-center justify-center rounded-xl bg-primary/10 shrink-0"
-          >
-            <Users className="size-5 text-primary-strong" />
-          </span>
+            className="size-4 shrink-0 text-muted-foreground"
+          />
           <span className="min-w-0 flex-1">
             <span
               id={titleId}

@@ -253,9 +253,10 @@ describe("TrainingBlockCard (Blk2) — the active block", () => {
     expect(screen.queryByText(/Main lifts at/)).not.toBeInTheDocument();
   });
 
-  it("says weights are holding during an easing block's first two weeks", () => {
+  it("says shorter sessions in an easing block, never that weights hold (Eng1 call 8)", () => {
     renderCard({ block: activeBlock({ pace: "easing" }) });
-    expect(screen.getByText(/Weights holding steady/)).toBeInTheDocument();
+    expect(screen.getByText("Shorter sessions for now.")).toBeInTheDocument();
+    expect(screen.queryByText(/holding steady/i)).not.toBeInTheDocument();
   });
 
   it("keeps the Circles hand-off, and leaks only type/title/date", async () => {

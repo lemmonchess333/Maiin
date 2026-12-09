@@ -359,8 +359,9 @@ export function streakMoment(
   return largest === undefined ? null : { kind: "streak", days: largest };
 }
 
-/** Where a lift sat in a plan with a set length (`liftPlanWeek`), and
- *  whether it finished its week. */
+/** Where a session sat in a plan with a set length (a lift's
+ *  `liftPlanWeek`, a run's `runPlanFacts`), and whether it finished its
+ *  week. */
 export interface PlanWeekFacts {
   week: number;
   weeks: number;
@@ -372,8 +373,8 @@ export interface PlanWeekFacts {
 }
 
 /**
- * Week N of M done, for the lift that finished the week's plan; and, for a
- * plan that ends, the programme complete with its last week's.
+ * Week N of M done, for the session that finished the week's plan; and,
+ * for a plan that ends, the programme complete with its last week's.
  */
 export function planMoment(
   plan: PlanWeekFacts | null | undefined
@@ -422,6 +423,12 @@ export interface RunMomentContext {
   history?: RunHistory | null;
   streak?: StreakChange | null;
   firstSession?: boolean | null;
+  /** The race plan's week the run finished (`runPlanFacts`), ranked as a
+   *  lift's is: the quietest moment. */
+  plan?: PlanWeekFacts | null;
+  /** The run finished its plan (`runPlanFinished`): the goal race, or the
+   *  starter goal reached. The plan complete, in its last week's place. */
+  planFinished?: boolean;
 }
 
 /** A run post's moments, from the run's distance and best efforts. */
@@ -440,6 +447,9 @@ export function runPostMoments(
     streakMoment(context.streak),
     ...fastestEffortMoments(run.bestEfforts, history),
     longestRunMoment(run.distance, history),
+    context.planFinished
+      ? ({ kind: "planComplete" } as const)
+      : planMoment(context.plan),
   ]);
 }
 

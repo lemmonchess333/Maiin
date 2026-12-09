@@ -118,6 +118,11 @@ suite("firestore.rules — community spaces", () => {
 
   beforeEach(async () => {
     await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `users/${MEMBER}/public/profile`), {
+        displayName: "Test",
+      });
+    });
   });
 
   const db = (uid: string, claims: Record<string, unknown> = VERIFIED) =>
@@ -233,6 +238,22 @@ suite("firestore.rules — community spaces", () => {
       );
     });
 
+    it("rejects non-timestamp joinedAt and displayName mismatched from public/profile", async () => {
+      await assertFails(
+        setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
+          joinedAt: "a".repeat(2000),
+          uid: MEMBER,
+        })
+      );
+      await assertFails(
+        setDoc(doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`), {
+          joinedAt: new Date(),
+          displayName: "Unscreened Alias",
+          uid: MEMBER,
+        })
+      );
+    });
+
     it("join with a Storage or OAuth avatar succeeds; any other origin fails", async () => {
       // The roster renders every member's photoURL to every signed-in
       // viewer; useSpaceMembership copies profile.photoURL and omits the
@@ -248,31 +269,12 @@ suite("firestore.rules — community spaces", () => {
       }
     }, 30_000);
 
-    it("a cosmetic update cannot repoint photoURL off the allowed origins", async () => {
+    it("denies direct client updates on membership docs (identityResync owns updates)", async () => {
       await seedMember(MEMBER);
       const ref = doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`);
+      await assertFails(updateDoc(ref, { displayName: "Renamed Directly" }));
+      await assertFails(updateDoc(ref, { photoURL: ALLOWED_PHOTO_URLS[1] }));
       await assertFails(updateDoc(ref, { photoURL: REJECTED_PHOTO_URLS[0] }));
-      await assertSucceeds(updateDoc(ref, { photoURL: ALLOWED_PHOTO_URLS[1] }));
-    });
-
-    it("a stored photo the gate refuses blocks no rename; a new one is checked", async () => {
-      await env.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(
-          doc(ctx.firestore(), `spaces/${SPACE}/members/${MEMBER}`),
-          {
-            joinedAt: new Date(),
-            displayName: "Test",
-            photoURL: "https://lh3.googleusercontent.com/old-avatar.png",
-          }
-        );
-      });
-      const ref = doc(db(MEMBER), `spaces/${SPACE}/members/${MEMBER}`);
-      await assertSucceeds(updateDoc(ref, { displayName: "Test Two" }));
-      await assertFails(
-        updateDoc(ref, {
-          photoURL: "https://lh3.googleusercontent.com/pw/AP1GczSynthetic=w600",
-        })
-      );
     });
   });
 
@@ -634,6 +636,12 @@ suite("firestore.rules — community spaces", () => {
 
     it("a member's name is capped at the display-name limit", async () => {
       const member = `spaces/${SPACE}/members/${MEMBER}`;
+      const maxName = "a".repeat(DISPLAY_NAME_MAX);
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), `users/${MEMBER}/public/profile`), {
+          displayName: maxName,
+        });
+      });
       await assertFails(
         setDoc(doc(db(MEMBER), member), {
           joinedAt: new Date(),
@@ -644,7 +652,7 @@ suite("firestore.rules — community spaces", () => {
       await assertSucceeds(
         setDoc(doc(db(MEMBER), member), {
           joinedAt: new Date(),
-          displayName: "a".repeat(DISPLAY_NAME_MAX),
+          displayName: maxName,
           uid: MEMBER,
         })
       );

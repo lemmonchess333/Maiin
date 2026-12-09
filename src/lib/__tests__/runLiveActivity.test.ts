@@ -204,6 +204,38 @@ describe("update throttle + dedup", () => {
     await updateRunActivity({ ...DATA, elapsed: "6:16" });
     expect(updateActivity).toHaveBeenCalledTimes(1);
   });
+
+  it("bypasses the 2s throttle window when pause state toggles", async () => {
+    await startRunActivity(DATA);
+
+    // 500ms later, pausing fires immediately so the lock-screen badge updates.
+    vi.advanceTimersByTime(500);
+    await updateRunActivity({
+      ...DATA,
+      elapsed: "6:14",
+      label: "Paused",
+      paused: true,
+    });
+    expect(updateActivity).toHaveBeenCalledTimes(1);
+    expect(
+      (updateActivity.mock.calls[0][0] as { data: Record<string, string> }).data
+        .kicker
+    ).toBe("PAUSED");
+
+    // 500ms later, resuming also bypasses the throttle.
+    vi.advanceTimersByTime(500);
+    await updateRunActivity({
+      ...DATA,
+      elapsed: "6:15",
+      label: "Easy 30",
+      paused: false,
+    });
+    expect(updateActivity).toHaveBeenCalledTimes(2);
+    expect(
+      (updateActivity.mock.calls[1][0] as { data: Record<string, string> }).data
+        .kicker
+    ).toBe("EASY 30");
+  });
 });
 
 describe("the drawing's pose", () => {

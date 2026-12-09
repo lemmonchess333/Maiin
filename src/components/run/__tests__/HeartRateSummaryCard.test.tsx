@@ -18,13 +18,25 @@ const complete: HeartRateSummary = {
 };
 
 describe("saved heart rate summary", () => {
-  it("shows actual zone durations when the Watch covered at least half the run", () => {
+  it("shows actual zone durations, shares, and proportional bars when the Watch covered at least half the run", () => {
     render(<HeartRateSummaryCard summary={complete} />);
     expect(screen.getByText("145")).toBeVisible();
     expect(screen.getByText("174")).toBeVisible();
-    expect(screen.getByText(/Watch covered 80%/)).toBeVisible();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          /Watch covered 80% of moving time/.test(el.textContent ?? "")
+      )
+    ).toBeVisible();
     expect(screen.getByText("Z3 · Steady")).toBeVisible();
     expect(screen.getByText("2:00")).toBeVisible();
+    expect(screen.getByText("50%")).toBeVisible();
+    expect(screen.getByTestId("hr-zone-bar-3")).toHaveStyle({ width: "100%" });
+    expect(screen.getByTestId("hr-zone-bar-4")).toHaveStyle({
+      width: "33.33333333333333%",
+    });
+    expect(screen.queryByTestId("hr-zone-bar-1")).toBeNull();
   });
 
   it("explains partial coverage without showing a time-in-zone breakdown", () => {
@@ -55,7 +67,13 @@ describe("saved heart rate summary", () => {
     render(
       <HeartRateSummaryCard summary={{ ...complete, source: "bluetooth" }} />
     );
-    expect(screen.getByText(/Sensor covered 80%/)).toBeVisible();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          /Sensor covered 80% of moving time/.test(el.textContent ?? "")
+      )
+    ).toBeVisible();
     expect(screen.getByText("Z3 · Steady")).toBeVisible();
   });
 
@@ -80,5 +98,79 @@ describe("saved heart rate summary", () => {
   it("does not show malformed or absent saved health data", () => {
     const { container } = render(<HeartRateSummaryCard summary={null} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows steady heart rate drift when decoupling is under 5%", () => {
+    render(
+      <HeartRateSummaryCard
+        summary={{
+          ...complete,
+          decoupling: {
+            pct: 2.4,
+            firstHalfAvgBpm: 144,
+            secondHalfAvgBpm: 147,
+            status: "steady",
+          },
+        }}
+      />
+    );
+    expect(screen.getByText("Heart rate drift")).toBeVisible();
+    expect(screen.getByText("2.4%")).toBeVisible();
+    expect(
+      screen.getByText(/Held steady across both halves \(144 to 147 bpm\)/)
+    ).toBeVisible();
+  });
+
+  it("shows mild and high drift notes cleanly and ignores malformed decoupling", () => {
+    const { unmount } = render(
+      <HeartRateSummaryCard
+        summary={{
+          ...complete,
+          decoupling: {
+            pct: 12.1,
+            firstHalfAvgBpm: 142,
+            secondHalfAvgBpm: 161,
+            status: "high_drift",
+          },
+        }}
+      />
+    );
+    expect(screen.getByText("12.1%")).toBeVisible();
+    expect(
+      screen.getByText(/Noticeable second-half drift \(142 to 161 bpm\)/)
+    ).toBeVisible();
+    unmount();
+
+    render(
+      <HeartRateSummaryCard
+        summary={{
+          ...complete,
+          decoupling: { pct: NaN, status: "unknown" },
+        }}
+      />
+    );
+    expect(screen.getByText("145")).toBeVisible();
+    expect(screen.queryByText("Heart rate drift")).not.toBeInTheDocument();
+  });
+
+  /* A tempo saved with "high_drift" before 28 November 2026: its second
+     half was meant to be harder, so the drift is not shown. */
+  it("shows no drift saved on a run that was not steady", () => {
+    const tempo = {
+      ...complete,
+      decoupling: {
+        pct: 16.4,
+        firstHalfAvgBpm: 153,
+        secondHalfAvgBpm: 168,
+        status: "high_drift" as const,
+      },
+    };
+    render(<HeartRateSummaryCard summary={tempo} steady={false} />);
+    expect(screen.getByText("145")).toBeVisible();
+    expect(screen.queryByText(/drift/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("16.4%")).not.toBeInTheDocument();
+    cleanup();
+    render(<HeartRateSummaryCard summary={tempo} />);
+    expect(screen.getByText(/Noticeable second-half drift/)).toBeVisible();
   });
 });

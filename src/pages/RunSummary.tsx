@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {
   useState,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -34,19 +35,41 @@ import { useAuth } from "../lib/auth";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { logger } from "../lib/logger";
 import { appErrorMessage } from "@/lib/callableErrors";
-import { detectBestEfforts, toGPX, estimateRunCalories } from "../lib/gps";
+import {
+  detectBestEfforts,
+  toGPX,
+  estimateRunCalories,
+  splitPointRange,
+} from "../lib/gps";
+import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { postedActivityId, type SessionShareAction } from "../lib/sessionPost";
 import type { GPSPoint, Split } from "../lib/gps";
 import type { RunConfig } from "../components/run/RunSetupModal";
 import RunMap from "../components/run/RunMapLazy";
+import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
 import { IconButton } from "@/components/ui/IconButton";
-import { finishKicker, finishRegister, rewardLine } from "@/lib/finishMoment";
+import {
+  finishKicker,
+  finishRegister,
+  rewardLine,
+  rewardSentence,
+  type RewardLineContext,
+} from "@/lib/finishMoment";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { formatClock } from "@/utils/formatters";
 import SegmentedControl from "../components/ui/SegmentedControl";
 import SplitsTable from "../components/run/SplitsTable";
 import BestEffortsCard from "../components/run/BestEffortsCard";
+import RunResultsCard from "../components/run/RunResultsCard";
+import { useRunSegmentEfforts } from "@/hooks/useRunSegmentEfforts";
+import { FINISH_SEGMENT_WAIT_MS, segmentPlacings } from "@/lib/segments";
+import {
+  runPlacings,
+  type PlacedRun,
+  type RunPlacing,
+} from "@/lib/runPlacings";
+import { holdPlacedRun } from "@/lib/runPlacingHistory";
 import ElevationProfile from "../components/analytics/ElevationProfile";
 import ShareCardSheet from "@/components/share/ShareCardSheet";
 import CircleShareSheet from "@/components/social/CircleShareSheet";
@@ -72,6 +95,7 @@ import { RUN_TEMPLATES } from "../lib/workoutTemplates";
 import { plannedRunVerdict, workPaceSeconds } from "../lib/plannedRunVerdict";
 import { pinnedWorkPace } from "../lib/runSegments";
 import type { WorkPortion } from "../hooks/useSessionPlayer";
+import type { RunLapSplit } from "@/lib/runLaps";
 import { paceMinSec, distanceLabel2, distanceValue } from "../lib/runLabels";
 import { splitsForDisplay } from "../lib/gps";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -91,6 +115,7 @@ import {
   completeRun,
   earlierRunHistory,
   runDay,
+  runStart,
   runPostRoute,
   type FinishedRun,
 } from "@/lib/runCompletion";
@@ -115,6 +140,15 @@ import {
 } from "@/lib/runName";
 import { racePaceWorkFor } from "@/lib/racePace";
 import { isPaceEligible, isVolumeEligible } from "../lib/runStatsEligibility";
+import {
+  runPlanFacts,
+  runPlanFinished,
+  type RunPlanFacts,
+} from "@/lib/runPlanFacts";
+import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { starterDoneKey } from "@/features/program/starterProgress";
+import { STARTER_STAGES } from "@/features/program/starterPlan";
+import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
 import { startDayKey } from "@/lib/startDay";
 import type { FinishedSession } from "@/lib/anniversaries";
 import AnniversaryGate from "@/components/workout/AnniversaryGate";
@@ -127,14 +161,15 @@ import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
 import {
   clearHeartRateSession,
+  getHeartRateSession,
   getRecoveredHeartRateSession,
 } from "@/lib/heartRateSession";
 import {
   heartRateCoverageBand,
-  maxHrFromAge,
   summarizeHeartRate,
+  type HeartRateSample,
 } from "@/lib/hrZones";
-import { profileAge } from "@/lib/age";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import { queueHealthWorkoutExport } from "@/lib/healthWorkoutExport";
 import { clearWatchRunSession } from "@/lib/watchRunBridge";
 import { queueWatchRunSyncStatus } from "@/lib/watchRunSyncStatus";
@@ -145,11 +180,12 @@ import {
   WifiOff,
   CheckCircle,
   Trophy,
-  ChevronLeft,
+  ArrowLeft,
   AlertCircle,
   Pencil,
   Share,
 } from "lucide-react";
+import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
   canExportGpx,
@@ -229,8 +265,21 @@ function RetryBanner({
 const WeekPulseView = lazyRetry(() => import("@/components/WeekPulseView"), {
   reloadOnChunkError: false,
 });
+/* A finished plan's weeks and the starter goal's next goals come with a
+   plan's reward only, a few times in a runner's life: loaded then. */
+const PlanWeeksBar = lazyRetry(() => import("@/components/run/PlanWeeksBar"), {
+  reloadOnChunkError: false,
+});
+const StarterNextGoals = lazyRetry(
+  () => import("@/components/run/StarterNextGoals"),
+  { reloadOnChunkError: false }
+);
 const SavedSessionKudos = lazyRetry(
   () => import("@/components/social/SavedSessionKudos"),
+  { reloadOnChunkError: false }
+);
+const RunFlyoverModal = lazyRetry(
+  () => import("@/components/run/RunFlyoverModal"),
   { reloadOnChunkError: false }
 );
 
@@ -306,9 +355,9 @@ function InvalidRunReview({
         : `We recorded ${formattedDuration} and ${formattedDistance}. This is below the minimum distance or duration for a normal summary.`;
 
   return (
-    <div className="mx-4 mt-3 mb-6 p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
+    <div className="mx-4 mt-3 mb-6 p-4 rounded-2xl bg-card space-y-3 surface-flat">
       {/* Announce the saved heading without repeating the pre-save warning. */}
-      <div className="space-y-1.5" aria-live="polite">
+      <div className="space-y-2" aria-live="polite">
         <p className="text-base font-semibold text-foreground">{heading}</p>
         {bodyCopy && (
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -329,18 +378,13 @@ function InvalidRunReview({
             <p className="text-xs text-muted-foreground text-center">
               {isOnline
                 ? "Saved on this phone · waiting to sync."
-                : "Saved locally — will sync when online."}
+                : "Saved on this phone. Syncs when you’re back online."}
             </p>
           )}
           <button
             type="button"
             onClick={onDone}
-            className="w-full py-3 rounded-xl font-medium text-sm transition-all active:scale-[0.97] flex items-center justify-center gap-2"
-            style={{
-              background: `${THEME.success}20`,
-              color: THEME.success,
-              border: `1px solid ${THEME.success}4d`,
-            }}
+            className="w-full py-3 rounded-xl font-medium text-sm transition active:scale-[0.97] flex items-center justify-center gap-2 bg-muted text-foreground chip-edge"
           >
             <CheckCircle size={16} aria-hidden="true" />
             Done
@@ -417,6 +461,8 @@ interface RunData {
   /** The time and distance in the session's work segments
    *  (`useSessionPlayer`), null for a run with none. */
   workPortion?: WorkPortion | null;
+  /** Per-interval or manual lap splits captured during the run. */
+  lapSplits?: RunLapSplit[];
 }
 
 export default function RunSummary() {
@@ -449,9 +495,12 @@ export default function RunSummary() {
       : (routeState ?? recoveredState);
   const [heartRatePreview, setHeartRatePreview] =
     useState<ReturnType<typeof summarizeHeartRate>>(null);
-  // The age the zones' estimate reads: from the year of birth, else an
-  // older account's age (App1, Q57).
-  const ageYears = profileAge(profile);
+  // The max the zones are drawn on: measured, else the age estimate
+  // (`profileMaxHr`, the one reading every zone in the app uses).
+  const { maxHr: profileMax } = profileMaxHr(profile);
+  // In-memory only (cleared automatically on unmount) so Export GPX can still
+  // emit Garmin gpxtpx:hr extensions after Save clears the session store.
+  const capturedHeartRateSamplesRef = useRef<HeartRateSample[]>([]);
   useEffect(() => {
     // Any run with a session: the Watch reads outdoor runs, and a paired
     // Bluetooth sensor any run, the treadmill's too. With no readings the
@@ -460,18 +509,31 @@ export default function RunSummary() {
       return;
     let active = true;
     void getRecoveredHeartRateSession(user.uid, state.identity.sessionId)
-      .then(({ samples, activeIntervals }) => {
+      .then(async ({ samples, activeIntervals }) => {
         if (!active) return;
-        const measuredMax = profile?.maxHeartRate ?? 0;
-        const maxHr =
-          measuredMax > 0 ? measuredMax : maxHrFromAge(ageYears ?? 0);
+        if (samples.length > 0) capturedHeartRateSamplesRef.current = samples;
+        const maxHr = profileMax;
         const summary = summarizeHeartRate(
           samples,
           activeIntervals,
           maxHr,
           state.elapsed
         );
-        if (summary) setHeartRatePreview(summary);
+        if (summary) {
+          const { computeAerobicDecoupling } =
+            await import("@/lib/aerobicDecoupling");
+          if (!active) return;
+          const decoupling = computeAerobicDecoupling({
+            samples,
+            activeIntervals,
+            points: state.points ?? [],
+            plan: state.runConfig,
+            movingSecondsOverride: state.elapsed,
+          });
+          setHeartRatePreview(
+            decoupling ? { ...summary, decoupling } : summary
+          );
+        }
       })
       .catch((error) =>
         logger.warn("[RunSummary] Heart rate unavailable", error)
@@ -483,8 +545,9 @@ export default function RunSummary() {
     user?.uid,
     state?.identity,
     state?.elapsed,
-    profile?.maxHeartRate,
-    ageYears,
+    state?.points,
+    state?.runConfig,
+    profileMax,
   ]);
   const unit = useDistanceUnit();
   // The basemap follows the theme on screen, not the profile field.
@@ -522,6 +585,12 @@ export default function RunSummary() {
     history: RunHistory | null;
     /** The account's first run though it has lifted before. */
     firstOfSport: boolean;
+    /** Where its 1K, 5K and 10K placed among the runner's own (Run29). */
+    placings: RunPlacing[];
+    /** The plan this run finished, as it stood at the save: its length,
+     *  for the reward's bar of weeks, and whether it was the starter goal,
+     *  whose next goals the reward offers. Null when it finished none. */
+    planFinish: { weeks: number; starter: boolean } | null;
   } | null>(null);
   const atFirstSave = useRef<{
     streak: StreakChange | null;
@@ -575,6 +644,10 @@ export default function RunSummary() {
       : null
   );
   const [updating, setUpdating] = useState(false);
+  const [selectedSplitKm, setSelectedSplitKm] = useState<number | null>(null);
+  const [scrubPoint, setScrubPoint] = useState<GPSPoint | null>(null);
+  const [flyoverOpen, setFlyoverOpen] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   /* The finish screen's share action. A chain resumed after a failure sets
      it again for the same run id, and sessionPost remembers a run's post
      by that id, so the run is never posted twice. */
@@ -755,6 +828,33 @@ export default function RunSummary() {
     () => (state ? applyPrivacyZones(state.points, privacyZones) : []),
     [state, privacyZones]
   );
+  /* The run's segment results (Run30 call 1). The server times a saved run
+     on its segments a few seconds after the run reaches it (onRunCreated),
+     so the finish listens for them, from the moment this screen's save is
+     on the server and the phone is online, for FINISH_SEGMENT_WAIT_MS, and
+     shows nothing until they arrive. A run saved offline is listened for
+     once it syncs; a run that never syncs while the screen is open shows
+     none. The first time the conditions hold is kept (React's adjust state
+     during render), so going offline after does not drop rows that came. */
+  const [segmentsFor, setSegmentsFor] = useState<string | null>(null);
+  if (
+    segmentsFor === null &&
+    finishFacts !== null &&
+    savedRunId !== null &&
+    saveStatus === "saved" &&
+    isOnline &&
+    !pendingSync &&
+    (state?.points.length ?? 0) > 1
+  )
+    setSegmentsFor(savedRunId);
+  const segmentEfforts = useRunSegmentEfforts(user?.uid, segmentsFor, {
+    listenMs: FINISH_SEGMENT_WAIT_MS,
+  });
+  const segmentResults = useMemo(
+    () => segmentPlacings(segmentEfforts.rows),
+    [segmentEfforts.rows]
+  );
+
   // Keep the run's clock independently of the coordinates privacy zones cut.
   const startedAt = state?.identity?.startedAt ?? state?.points[0]?.timestamp;
   /* The date the run goes out of the app under (the share card, a GPX's
@@ -791,8 +891,8 @@ export default function RunSummary() {
   }, [state, editedDistanceMeters, savedRunId, startedAt]);
   const weekPulse = useWeekPulse(0, pendingWeekRun);
   /* The goal race (`isGoalRaceRun`, the server's rule for a race run): on
-     its date, valid, and at least 95% of its distance, however it was
-     started. Only then is the prediction log read, to compare the race
+     its date, valid, not on a treadmill, and at least 95% of its distance,
+     however it was started. Only then is the prediction log read, to compare the race
      with what Tropos predicted and keep that on the saved run. */
   const goalRace =
     pendingWeekRun && profile
@@ -811,10 +911,19 @@ export default function RunSummary() {
       {
         ...pendingWeekRun,
         date: pendingWeekRun.date ?? localDateString(),
+        // A treadmill run is not the race (`isTreadmillRun`).
+        place: state?.runConfig?.place,
+        activityType: state?.runConfig?.activityType,
       },
       goalRace
     ) === true;
   const raceLog = useRacePredictionLog(user?.uid, isGoalRace);
+  /* The starter goal's Done, answered once for Home, Train and here: a
+     next goal taken on the finish of the run that reached it answers it. */
+  const starterDone = useDismissOnce(
+    starterDoneKey(profile?.starterGoal?.startedOn ?? "")
+  );
+  const nextId = useId();
 
   // Pace insight (Pro) — reuse the already-fetched history. The just-saved run
   // is the candidate that can cross the threshold; dedupe it out of the
@@ -921,6 +1030,37 @@ export default function RunSummary() {
     state.points,
     splits
   );
+  const selectedSplit =
+    selectedSplitKm !== null
+      ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
+      : null;
+  const splitHighlight = (() => {
+    if (!selectedSplit || points.length < 2) return null;
+    const fullRange = splitPointRange(state.points, selectedSplit.km, lapUnit);
+    if (!fullRange) return null;
+    if (points === state.points) return fullRange;
+    const fromTs = state.points[fullRange.from]?.timestamp;
+    const toTs = state.points[fullRange.to]?.timestamp;
+    if (typeof fromTs !== "number" || typeof toTs !== "number") {
+      return splitPointRange(points, selectedSplit.km, lapUnit);
+    }
+    let mappedFrom = -1;
+    let mappedTo = -1;
+    for (let i = 0; i < points.length; i++) {
+      const ts = points[i].timestamp;
+      if (mappedFrom === -1 && ts >= fromTs) mappedFrom = i;
+      if (ts <= toTs) mappedTo = i;
+    }
+    return mappedFrom !== -1 && mappedTo > mappedFrom
+      ? { from: mappedFrom, to: mappedTo }
+      : null;
+  })();
+  const flyoverPoints =
+    privacyZonesLoading || privacyZonesError || points.length < 2
+      ? []
+      : profile?.hideSharedRouteEnds === false
+        ? points
+        : clipRouteEnds(points, DEFAULT_CLIP_METERS);
   const calories = estimateRunCalories(distance, profile?.weightKg || 70);
   const avgPaceSeconds =
     elapsed > 0 && distance > 0 ? (elapsed / distance) * 1000 : 0;
@@ -1030,6 +1170,61 @@ export default function RunSummary() {
     const tmpl = RUN_TEMPLATES.find((t) => t.id === tmplId);
     return tmpl ? runTemplateName(tmpl.name, unit) : null;
   })();
+  /* What the run did to its plan (`runPlanFacts`): the planned day it
+     counted for, which the finish names ("Easy 30 done") whatever the run
+     was started as, from the runs read even offline; and the race plan's
+     week it finished, a moment on its post, only against the whole
+     history, as the post's firsts and bests are claimed. Worked out on
+     each render from what the screen holds: the plan's days and the runs
+     around them are few. */
+  const planFacts: RunPlanFacts = (() => {
+    if (!historyRead || historyRead.uid !== uid)
+      return { day: null, plan: null };
+    const facts = runPlanFacts({
+      run: {
+        id: savedRunId ?? receipt?.id ?? state.identity?.runId ?? "this-run",
+        day: pendingWeekRun?.date ?? localDateString(),
+        distance,
+        avgPace: avgPaceSeconds,
+        templateId: runTemplateIdOf(runConfig?.planMetadata),
+        activityType,
+        place: runConfig?.place ?? null,
+        scheduledRunId: runConfig?.planMetadata?.scheduledRunId ?? null,
+        counts: !(pendingWeekRun?.isInvalid ?? false),
+        atSeconds: Math.floor(openedAt / 1000),
+      },
+      earlierRuns: historyRead.runs,
+      programState,
+      raceGoal: goalRace,
+    });
+    return historyRead.known ? facts : { day: facts.day, plan: null };
+  })();
+  /* Whether this run finished its plan (`runPlanFinished`): the goal race,
+     or the run that reached the starter goal. Then the finish is the
+     plan's reward (rules 29-32), and the post says the plan complete. */
+  const planFinished = runPlanFinished({
+    goalRace: isGoalRace,
+    profile,
+    programState,
+    earlierRunDays:
+      historyRead && historyRead.uid === uid && historyRead.known
+        ? historyRead.runs
+            .filter((run) => run.id !== savedRunId)
+            .map((run) => run.day)
+        : null,
+    runDay: pendingWeekRun?.date ?? localDateString(),
+    counts: !(pendingWeekRun?.isInvalid ?? false),
+  });
+
+  /* The planned day this run counted for, by its session's name. */
+  const plannedDayName = (() => {
+    const day = planFacts.day;
+    if (!day) return null;
+    const tmpl = RUN_TEMPLATES.find(
+      (t) => t.id === (day.userOverride ?? day.templateId)
+    );
+    return tmpl ? runTemplateName(tmpl.name, unit) : null;
+  })();
   /* The name the run is given before the runner changes it: the planned
      session's, a race-pace finish included (Run21 (2)), else its type's,
      else the time of day it started. */
@@ -1055,20 +1250,52 @@ export default function RunSummary() {
     : null;
   const finishReward =
     finishRegistered?.register === "reward" ? finishRegistered : null;
+  /* A finished plan (rules 29-32): the reward opens on the drawn runner,
+     as the mockup the owner approved has it, with the plan's weeks under
+     its sentence; the route moves under the first screen. */
+  const finishPlan = finishReward?.moment.kind === "planComplete";
+  const planReward = finishPlan ? (finishFacts?.planFinish ?? null) : null;
+  const routeBand = points.length > 1 && !finishPlan;
+  /* Today's predicted 5K for the starter's next goals, from a confirmed
+     benchmark only, as the race predictions read it; none, and the 5K
+     keeps its line. */
+  const fitness = profile?.runFitness;
+  const fiveKToday =
+    planReward?.starter && fitness && !fitness.pendingConfirmation
+      ? (predictedRaceTimesFromFitness(fitness)?.["5k"] ?? null)
+      : null;
+  const finishLineContext: RewardLineContext = {
+    sport: "run",
+    distanceUnit: unit,
+    loadIn: (kg) => kg,
+    loadUnit: "kg",
+    fastestBefore:
+      finishReward?.moment.kind === "fastestEffort"
+        ? (finishFacts?.history?.fastestSeconds[finishReward.moment.meters] ??
+          null)
+        : null,
+  };
   const finishLine = finishReward
-    ? rewardLine(finishReward.moment, {
-        sport: "run",
-        distanceUnit: unit,
-        loadIn: (kg) => kg,
-        loadUnit: "kg",
-        fastestBefore:
-          finishReward.moment.kind === "fastestEffort"
-            ? (finishFacts?.history?.fastestSeconds[
-                finishReward.moment.meters
-              ] ?? null)
-            : null,
-      })
+    ? rewardLine(finishReward.moment, finishLineContext)
     : null;
+  /* A routine run that finished its race plan's week says so, as the
+     lift's finish does ("You finished week 3 of 10."), its figure in the
+     run's coral. Not a reward: a week of a plan comes every week. */
+  const weekMoment = finishReward
+    ? null
+    : finishFacts?.moments.find((moment) => moment.kind === "planWeek");
+  const weekLine = weekMoment
+    ? rewardLine(weekMoment, finishLineContext)
+    : null;
+  /* The share card's form of it, which names no one ("Ran 5K in …"). */
+  const finishCardLine = finishReward
+    ? rewardSentence(
+        rewardLine(finishReward.moment, {
+          ...finishLineContext,
+          voice: "card",
+        })
+      )
+    : undefined;
 
   const heroCopy = (() => {
     const sized = (distance || 0) > 200 && (elapsed || 0) > 60;
@@ -1080,6 +1307,10 @@ export default function RunSummary() {
     if (heroTemplateName && adherenceLabel === "Planned") {
       return `${heroTemplateName} done`;
     }
+    /* A run that counted for a planned day is that day's session, however
+       it was started (owner, 29 November 2026): a free run that filled
+       Tuesday's tempo is "Tempo 5K done". */
+    if (plannedDayName) return `${plannedDayName} done`;
     if (heroTemplateName && adherenceLabel === "Custom") {
       return `${heroTemplateName} · custom`;
     }
@@ -1300,16 +1531,31 @@ export default function RunSummary() {
             setSaveStatus("idle");
             return;
           }
-          const measuredMax = profile?.maxHeartRate ?? 0;
-          const maxHr =
-            measuredMax > 0 ? measuredMax : maxHrFromAge(ageYears ?? 0);
-          heartRate = summarizeHeartRate(
+          if (captured.samples.length > 0) {
+            capturedHeartRateSamplesRef.current = captured.samples;
+          }
+          const maxHr = profileMax;
+          const rawHeartRate = summarizeHeartRate(
             captured.samples,
             captured.activeIntervals,
             maxHr,
             elapsed
           );
-          if (heartRate) setHeartRatePreview(heartRate);
+          if (rawHeartRate) {
+            const { computeAerobicDecoupling } =
+              await import("@/lib/aerobicDecoupling");
+            const decoupling = computeAerobicDecoupling({
+              samples: captured.samples,
+              activeIntervals: captured.activeIntervals,
+              points: state.points ?? [],
+              plan: runConfig,
+              movingSecondsOverride: elapsed,
+            });
+            heartRate = decoupling
+              ? { ...rawHeartRate, decoupling }
+              : rawHeartRate;
+            setHeartRatePreview(heartRate);
+          }
         } catch (error) {
           logger.warn("[RunSave] Heart rate unavailable:", error);
         }
@@ -1363,6 +1609,7 @@ export default function RunSummary() {
         invalidReason: invalidReason ?? null,
         routeQuality: state.routeQuality ?? null,
         workPortion: state.workPortion ?? null,
+        lapSplits: state.lapSplits,
         shoeId: effectiveShoeId,
         bestEfforts,
         name: nameToSave,
@@ -1390,6 +1637,8 @@ export default function RunSummary() {
           historyRead && historyRead.uid === user.uid && historyRead.known
             ? earlierRunHistory(historyRead.runs, saveRunId)
             : null,
+        plan: planFacts.plan,
+        planFinished,
       };
       const completion = completeRun({
         uid: user.uid,
@@ -1487,7 +1736,7 @@ export default function RunSummary() {
               );
             } else if (alert === "warning") {
               toast.warning(
-                "Your shoes are at 85% of their recommended mileage. Start thinking about a replacement.",
+                "Your shoes are at 85% of their recommended mileage.",
                 { duration: 5000 }
               );
             }
@@ -1497,6 +1746,24 @@ export default function RunSummary() {
           );
       }
 
+      /* The run as the placings read it, ordered by when it started, as
+         its saved `startedAt` is. */
+      const placedRun: PlacedRun = {
+        id: saveRunId,
+        completedAt: new Date(),
+        startedAt: runStart(finishedRun),
+        distance,
+        duration: elapsed,
+        avgPace: avgPaceSeconds,
+        activityType: runConfig?.activityType || "freerun",
+        place: runConfig?.place ?? null,
+        isInvalid,
+        savedAnyway: isInvalid,
+        bestEfforts,
+      };
+      /* A run's page opened next ranks against the history with this run
+         in it, without reading it again. */
+      holdPlacedRun(user.uid, placedRun);
       setFinishFacts({
         moments: runPostMoments(
           { distance, bestEfforts },
@@ -1504,6 +1771,20 @@ export default function RunSummary() {
         ),
         history: finishedRun.moments?.history ?? null,
         firstOfSport: isFirstOfSport(earlierSessionRef.current, "run"),
+        /* Your top three (Run29), against the whole history only, as the
+           post's bests are claimed. */
+        placings:
+          historyRead && historyRead.uid === user.uid && historyRead.known
+            ? runPlacings(placedRun, historyRead.runs)
+            : [],
+        /* A race plan's length, or the starter goal's stages. */
+        planFinish: planFinished
+          ? isGoalRace
+            ? programState?.runPlan?.totalWeeks
+              ? { weeks: programState.runPlan.totalWeeks, starter: false }
+              : null
+            : { weeks: STARTER_STAGES, starter: true }
+          : null,
       });
       setAnniversaryRun({
         id: saveRunId,
@@ -1570,12 +1851,21 @@ export default function RunSummary() {
       toast.error("Couldn’t check your privacy settings. Try again");
       return;
     }
+    const hrSamples =
+      capturedHeartRateSamplesRef.current.length > 0
+        ? capturedHeartRateSamplesRef.current
+        : user?.uid && state?.identity
+          ? getHeartRateSession(user.uid, state.identity.sessionId).samples
+          : undefined;
     // Track name travels into other apps with the export — a stable
     // "22 Aug 2026", not whatever the device locale renders.
     // The raw fixes, cut by the privacy zones on those coordinates.
     const gpx = toGPX(
       exportTrace(state?.points ?? [], privacyZones),
-      `Tropos Run ${formatDayMonthYear(runDate)}`
+      `Tropos Run ${formatDayMonthYear(runDate)}`,
+      hrSamples && hrSamples.length > 0
+        ? { heartRateSamples: hrSamples }
+        : undefined
     );
     /* The share sheet on the iPhone, where a blob download is dropped
        without a word, and a download on the web; the same handover and
@@ -1649,6 +1939,40 @@ export default function RunSummary() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
+  const renderRouteMap = (edge: "band" | "card") => (
+    <>
+      <RunMap
+        points={points}
+        currentPoint={null}
+        interactive={true}
+        distanceMarkers={true}
+        markerUnit={unit}
+        height="h-full"
+        darkMode={darkTheme}
+        paceColored={avgPaceSeconds > 0}
+        avgPaceSecPerKm={avgPaceSeconds}
+        drawIn={edge === "band"}
+        highlight={splitHighlight}
+        highlightTone="running"
+        fitHighlight
+        focusPoint={scrubPoint}
+      />
+      <RunRouteMapOverlays
+        selectedSplit={splitHighlight ? selectedSplit : null}
+        lapUnit={lapUnit}
+        unit={unit}
+        onClearSplit={() => setSelectedSplitKm(null)}
+        splitPillTestId="run-summary-map-split-pill"
+        showFlyover={flyoverPoints.length > 1}
+        onOpenFlyover={() => {
+          setSelectedSplitKm(null);
+          setFlyoverOpen(true);
+        }}
+        inset={edge === "band" ? "band" : "edge"}
+      />
+    </>
+  );
+
   return (
     <div
       className="min-h-screen bg-background text-foreground"
@@ -1662,15 +1986,15 @@ export default function RunSummary() {
       <div
         className={cn(
           "px-4",
-          isInvalid || points.length < 2 ? "pt-4" : "absolute z-20 pt-3"
+          isInvalid || !routeBand ? "pt-4" : "absolute z-20 pt-3"
         )}
       >
         <IconButton
           aria-label="Back"
           variant="secondary"
-          className="bg-background/85 backdrop-blur-sm"
+          className="bg-background/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background!"
           onClick={() => navigate(-1)}
-          icon={<ChevronLeft className="size-5" aria-hidden="true" />}
+          icon={<ArrowLeft className="size-4" aria-hidden="true" />}
         />
       </div>
 
@@ -1709,7 +2033,9 @@ export default function RunSummary() {
               the date and time, the run done, the distance as the one
               display figure, and one line. A first, a new best or a streak
               milestone is the reward, in its own colour; any other run is
-              the calm summary. The route is the run's coral. Saved, the
+              the calm summary. The route is the run's coral, deeper where
+              it was faster and lighter where slower, and it draws itself
+              in as the screen opens (owner, 29 November 2026). Saved, the
               map's band grows to fill the screen above the footer (6rem)
               less 4.5rem, so the top of the stats card peeks above Share
               and Done as the cue that there is more. */}
@@ -1733,26 +2059,19 @@ export default function RunSummary() {
                 tone={finishReward?.tone ?? null}
                 confetti={finishReward?.confetti ?? false}
                 band={
-                  points.length > 1 ? (
+                  routeBand ? (
                     <div
+                      ref={mapContainerRef}
                       data-finish-band
                       className="absolute inset-y-0 -inset-x-4 overflow-hidden"
                     >
-                      <RunMap
-                        points={points}
-                        currentPoint={null}
-                        interactive={true}
-                        distanceMarkers={true}
-                        markerUnit={unit}
-                        height="h-full"
-                        darkMode={darkTheme}
-                      />
+                      {renderRouteMap("band")}
                     </div>
                   ) : undefined
                 }
                 picture={
-                  points.length > 1 ? undefined : (
-                    <img
+                  routeBand ? undefined : (
+                    <FinishFigure
                       src={runPoseUrl(
                         runPoseFor(
                           activityType === "tempo" ||
@@ -1762,11 +2081,9 @@ export default function RunSummary() {
                             : undefined
                         )
                       )}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      decoding="async"
-                      className="h-full max-h-80 w-[min(70%,17rem)] object-contain"
+                      // The plan's reward draws its runner at the mockup's
+                      // 220 px, so its weeks and next goals fit under it.
+                      className={finishPlan ? "max-h-[13.75rem]" : undefined}
                     />
                   )
                 }
@@ -1778,18 +2095,89 @@ export default function RunSummary() {
                 }}
                 caption={`${distanceUnitLabel(unit)} in ${formatClock(elapsed)}`}
                 line={
-                  finishLine ?? (paceVerdict?.speaks ? paceVerdict.line : null)
+                  finishLine ??
+                  weekLine ??
+                  (paceVerdict?.speaks ? paceVerdict.line : null)
                 }
+                lineTone={weekLine ? "running" : null}
+                compactObject={finishPlan}
                 lineIcon={
                   finishReward?.tone === "achievement" ? "trophy" : null
                 }
               />
+              {planReward && (
+                <div className="mt-5 min-h-8 w-full">
+                  <OptionalSummaryBoundary>
+                    <Suspense fallback={null}>
+                      <PlanWeeksBar
+                        weeks={planReward.weeks}
+                        unit={planReward.starter ? "stage" : "week"}
+                      />
+                    </Suspense>
+                  </OptionalSummaryBoundary>
+                </div>
+              )}
+              {/* The starter goal reached: what comes next, on the spot, the
+                  same goals Home's and Train's Done card offers (owner, 29
+                  November 2026). Taking one answers that card too; Done here
+                  does not, so the card still asks on Home. */}
+              {planReward?.starter && profile?.starterGoal?.startedOn && (
+                <section
+                  aria-labelledby={nextId}
+                  className="mt-6 w-full space-y-2 text-left"
+                >
+                  <SectionHeading id={nextId} size="compact" className="px-1">
+                    What’s next
+                  </SectionHeading>
+                  <OptionalSummaryBoundary>
+                    <Suspense fallback={null}>
+                      <StarterNextGoals
+                        labelledBy={nextId}
+                        fiveKSeconds={fiveKToday}
+                        onSelect={(path) => {
+                          starterDone.dismiss();
+                          navigate(path);
+                        }}
+                      />
+                    </Suspense>
+                  </OptionalSummaryBoundary>
+                </section>
+              )}
             </div>
           </div>
+
+          {/* The plan's reward stands on the runner, as a lift's reward on
+              its lift: the run's route comes under it. */}
+          {finishPlan && points.length > 1 && (
+            <div
+              ref={mapContainerRef}
+              className="relative mx-4 mt-6 h-56 overflow-hidden rounded-2xl"
+            >
+              {renderRouteMap("card")}
+            </div>
+          )}
 
           {/* Below the first screen: the week, the run's numbers, its
               splits and climb, and what the runner adds to it. */}
           <div className="h-6" aria-hidden="true" />
+
+          {/* Results, as Strava's: under the reward, the distances this
+              run placed 1st to 3rd at (Run29), then its segments that
+              placed (Run30 call 1), which join it when the server has
+              timed them. A new best at a distance is the reward above.
+              Under a reward's sentence it says none of its own. */}
+          {finishFacts &&
+            (finishFacts.placings.length > 0 || segmentResults.length > 0) && (
+              <div className="mx-4 mb-4">
+                <RunResultsCard
+                  placings={finishFacts.placings}
+                  segments={segmentResults}
+                  runId={savedRunId}
+                  unit={unit}
+                  rewardAbove={finishLine !== null}
+                />
+              </div>
+            )}
 
           {/* Offline notice */}
           {!isOnline && !saved && (
@@ -1894,8 +2282,9 @@ export default function RunSummary() {
                     </p>
                   </div>
                   <div className="grid grid-cols-1 gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="sport-tinted"
+                      fullWidth
                       disabled={reconciliationBusy}
                       onClick={async () => {
                         setReconciliationBusy(true);
@@ -1926,20 +2315,12 @@ export default function RunSummary() {
                           setReconciliationBusy(false);
                         }
                       }}
-                      className="w-full py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-                      /* --success-strong is the step tuned to clear
-                         4.5:1 on a tint of its own colour, which is
-                         exactly this button; the raw emerald it
-                         replaces was never contrast-checked. */
-                      style={{
-                        background: "hsl(var(--success) / 0.20)",
-                        color: "hsl(var(--success-strong))",
-                      }}
                     >
                       Mark scheduled run complete
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      fullWidth
                       disabled={reconciliationBusy}
                       onClick={async () => {
                         setReconciliationBusy(true);
@@ -1956,12 +2337,12 @@ export default function RunSummary() {
                           setReconciliationBusy(false);
                         }
                       }}
-                      className="w-full py-2.5 rounded-xl text-sm font-medium bg-muted text-foreground disabled:opacity-50"
                     >
                       Skip scheduled run
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      fullWidth
                       disabled={reconciliationBusy}
                       onClick={() => {
                         setReconciliation("dismissed");
@@ -1979,10 +2360,9 @@ export default function RunSummary() {
                           );
                         }
                       }}
-                      className="w-full py-2 text-xs text-muted-foreground disabled:opacity-50"
                     >
                       Leave open (decide later)
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -2014,7 +2394,7 @@ export default function RunSummary() {
               under the distance headline at the top of the page. Every
               other run goes from the headline to the stats card. */}
           {primaryStat && (
-            <div className="mx-4 mb-3 p-4 rounded-2xl text-center card-shadow bg-running/8">
+            <div className="mx-4 mb-3 p-4 rounded-2xl text-center surface-flat bg-running/8">
               <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running">
                 {primaryStat.value}
               </p>
@@ -2143,10 +2523,16 @@ export default function RunSummary() {
                       ? "bg-running/10 text-running-strong"
                       : adherenceLabel === "Custom"
                         ? "bg-muted text-muted-foreground"
-                        : "bg-success/10 text-success-strong"
+                        : "bg-muted text-foreground"
                   }`}
                   aria-label={`Plan adherence: ${adherenceLabel}`}
                 >
+                  {adherenceLabel === "Planned" && (
+                    <CheckCircle
+                      className="size-4 shrink-0 text-success-strong"
+                      aria-hidden="true"
+                    />
+                  )}
                   {adherenceLabel}
                 </span>
               )}
@@ -2156,7 +2542,7 @@ export default function RunSummary() {
           {/* A race plan's week. The week's runs against the plan's are
               the card's above: this row counted them a second time. */}
           {raceWeek && (
-            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs dark:card-shadow dark:border-transparent">
+            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs surface-flat dark:border-transparent">
               <span className="font-semibold text-foreground">
                 {racePlanWeekLabel(raceWeek, "long")}
               </span>
@@ -2174,12 +2560,24 @@ export default function RunSummary() {
           {/* Splits: one table, lap, pace and climb, with a bar per lap
               for its speed, and the only view of the laps here. A saved
               run shows the same table. */}
-          {displaySplits.length > 0 && (
+          {(displaySplits.length > 0 || (state.lapSplits?.length ?? 0) > 0) && (
             <div className="px-4 mb-4">
               <SplitsTable
                 splits={displaySplits}
                 lapUnit={lapUnit}
                 unit={unit}
+                lapSplits={state.lapSplits}
+                averagePaceSeconds={avgPaceSeconds}
+                selectedSplit={selectedSplitKm}
+                onSelectSplit={setSelectedSplitKm}
+                onShowOnMap={
+                  points.length > 1
+                    ? () =>
+                        mapContainerRef.current?.scrollIntoView({
+                          block: "start",
+                        })
+                    : undefined
+                }
               />
             </div>
           )}
@@ -2187,7 +2585,11 @@ export default function RunSummary() {
           {/* Elevation profile */}
           {points.length > 0 && (
             <div className="px-4 mb-4">
-              <ElevationProfile points={points} accentColor={THEME.running} />
+              <ElevationProfile
+                points={points}
+                accentColor={THEME.running}
+                onScrubPoint={setScrubPoint}
+              />
             </div>
           )}
 
@@ -2241,7 +2643,7 @@ export default function RunSummary() {
                 and saving without touching it is fine. The notes field
                 below keeps free text but no longer owns "how did it feel". */}
             {!isInvalid && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <SectionHeading size="compact" className="px-1">
                   How did it feel?
                 </SectionHeading>
@@ -2257,7 +2659,6 @@ export default function RunSummary() {
                     setRelativeEffort((cur) => (cur === v ? null : v))
                   }
                   ariaLabel="How did this run feel compared to what you expected?"
-                  tone="running"
                 />
               </div>
             )}
@@ -2329,7 +2730,7 @@ export default function RunSummary() {
                 if (!template) return null;
                 return (
                   <p className="text-sm text-muted-foreground">
-                    Next run: {runTemplateName(template.name, unit)} —{" "}
+                    Next run: {runTemplateName(template.name, unit)} ·{" "}
                     {new Date(`${next.date}T12:00:00`).toLocaleDateString(
                       "en-GB",
                       { weekday: "long" }
@@ -2384,7 +2785,7 @@ export default function RunSummary() {
             doneShown) && (
             <div
               data-testid="summary-footer"
-              className="sticky bottom-0 z-10 mt-4 bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              className="sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
             >
               {canShowRetrySave({ saveStatus }) ? (
                 /* A failed save keeps its answer where Save run was: the
@@ -2430,7 +2831,7 @@ export default function RunSummary() {
                     {pendingSync
                       ? isOnline
                         ? "Saved on this phone · waiting to sync"
-                        : "Saved locally — will sync when online"
+                        : "Saved on this phone. Syncs when you’re back online"
                       : "Run saved"}
                   </p>
                 </>
@@ -2472,8 +2873,22 @@ export default function RunSummary() {
               ? historyRead.runs
               : null
           }
-          held={shareOpen}
+          held={shareOpen || flyoverOpen}
         />
+      )}
+
+      {flyoverOpen && flyoverPoints.length > 1 && (
+        <Suspense fallback={null}>
+          <RunFlyoverModal
+            points={flyoverPoints}
+            title={runName}
+            durationSec={elapsed}
+            avgPaceSecPerKm={avgPaceSeconds}
+            unit={unit}
+            darkMode={darkTheme}
+            onClose={() => setFlyoverOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* S1 share-card system — customization sheet + new renderer */}
@@ -2486,11 +2901,11 @@ export default function RunSummary() {
           handle: profile?.displayName || "Athlete",
           // Posted to the feed: the card links to the post while public.
           postId: postedActivityId(shareAction),
+          // Saved: any other card's page goes with the run (Soc17).
+          runId: savedRunId ?? undefined,
           // The finish screen's words and colour, on the card (DS4).
           headline: heroCopy,
-          line: finishLine
-            ? `${finishLine.before}${finishLine.figure}${finishLine.after}`
-            : undefined,
+          line: finishCardLine,
           tone: finishReward?.tone,
           date: runDate.toLocaleDateString("en-GB", {
             day: "numeric",

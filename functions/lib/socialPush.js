@@ -77,8 +77,12 @@ const SOCIAL_PUSH_TYPES = Object.freeze([
 ]);
 
 /** Rows the server writes in its own name, with no sender: Monday's
- *  league result (Soc15 call 3). Every other kind is a person's act. */
-const SYSTEM_PUSH_TYPES = Object.freeze(["league_result"]);
+ *  league result (Soc15 call 3) and Circle meet-up reminders (Run27 call 10).
+ *  Every other kind is a person's act. */
+const SYSTEM_PUSH_TYPES = Object.freeze([
+  "league_result",
+  "circle_meetup_reminder",
+]);
 
 /** Rows gathered into the daily bundle. */
 const BUNDLED_PUSH_TYPE = "kudos";

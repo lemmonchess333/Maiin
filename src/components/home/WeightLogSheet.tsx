@@ -12,6 +12,8 @@ import {
   kgToStonePounds,
   stonePoundsToKg,
   formatWeightInUnit,
+  formatBodyWeightDelta,
+  type BodyWeightUnit,
 } from "@/lib/weightUnits";
 import { localDateString } from "@/lib/dateHelpers";
 import {
@@ -43,15 +45,21 @@ export default function WeightLogSheet({
   unit,
   initialKg,
   lastLoggedDate,
+  previousKg,
+  previousLoggedDate,
   onClose,
 }: {
   uid: string;
-  unit: "kg" | "lbs";
+  unit: BodyWeightUnit;
   initialKg?: number;
   lastLoggedDate?: string | null;
+  /** The most recent weigh-in before today, used as the comparison baseline
+   *  when editing today's entry so it does not compare against itself. */
+  previousKg?: number;
+  previousLoggedDate?: string | null;
   onClose: () => void;
 }) {
-  type DisplayUnit = "kg" | "lbs" | "st";
+  type DisplayUnit = BodyWeightUnit;
   const [selectedUnit, setSelectedUnit] = useState<DisplayUnit>(unit);
   const initial = initialKg
     ? selectedUnit === "st"
@@ -108,10 +116,15 @@ export default function WeightLogSheet({
   const parsedKg = () => {
     if (preciseKg !== null) return preciseKg;
     if (selectedUnit !== "st") return parseWeightEntry(value, selectedUnit);
-    if (!/^\d+$/.test(value) || !/^\d+(?:[.,]\d+)?$/.test(pounds)) return null;
-    const remaining = Number(pounds.replace(",", "."));
+    const trimmedStone = value.trim();
+    const trimmedPounds = pounds.trim();
+    if (!/^\d+$/.test(trimmedStone)) return null;
+    if (trimmedPounds !== "" && !/^\d+(?:[.,]\d+)?$/.test(trimmedPounds))
+      return null;
+    const remaining =
+      trimmedPounds === "" ? 0 : Number(trimmedPounds.replace(",", "."));
     if (remaining < 0 || remaining >= 14) return null;
-    const kg = stonePoundsToKg(Number(value), remaining);
+    const kg = stonePoundsToKg(Number(trimmedStone), remaining);
     return kg >= 20 && kg <= 350 ? kg : null;
   };
   const changeUnit = (next: DisplayUnit) => {
@@ -132,7 +145,8 @@ export default function WeightLogSheet({
   /* What changed since the last weigh-in. `initialKg` and
      `lastLoggedDate` describe the SAME entry, so the comparison is
      either well-formed or absent — never a value against another day's
-     date.
+     date. When editing today's entry, compare against `previousKg` (the
+     prior weigh-in) so the sheet never compares today's weight to itself.
 
      Deliberately UNCOLOURED. Down is good for a cutter and bad for a
      lean bulker, and this sheet never reads `program.goal`; a success or
@@ -147,16 +161,25 @@ export default function WeightLogSheet({
     if (initialKg === undefined) return "First weigh-in";
     const entered = parsedKg();
     if (entered === null) return null;
-    const shown =
-      selectedUnit === "kg" ? entered - initialKg : kgToLb(entered - initialKg);
-    const suffix = selectedUnit === "kg" ? "kg" : "lb";
+    const editingToday = editing && date === todayKey;
+    const baselineKg = editingToday ? previousKg : initialKg;
+    const baselineDate = editingToday ? previousLoggedDate : lastLoggedDate;
+    if (baselineKg === undefined) {
+      const diffToday = entered - initialKg;
+      const shownToday =
+        selectedUnit === "kg" ? diffToday : kgToLb(diffToday);
+      if (Math.abs(shownToday) < 0.05) return "Logged today";
+      return `${shownToday > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(diffToday, selectedUnit, 1)} vs earlier today`;
+    }
+    const deltaKg = entered - baselineKg;
+    const shown = selectedUnit === "kg" ? deltaKg : kgToLb(deltaKg);
     const when =
-      lastLoggedDate && lastLoggedDate !== todayKey
-        ? formatDayMonth(new Date(`${lastLoggedDate}T12:00:00`))
+      baselineDate && baselineDate !== todayKey
+        ? formatDayMonth(new Date(`${baselineDate}T12:00:00`))
         : "your last weigh-in";
     if (Math.abs(shown) < 0.05) return `Same as ${when}`;
     // U+2212, which VoiceOver announces as "minus" rather than "dash".
-    return `${shown > 0 ? "+" : "\u2212"}${Math.abs(shown).toFixed(1)} ${suffix} vs ${when}`;
+    return `${shown > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(deltaKg, selectedUnit, 1)} vs ${when}`;
   })();
   const changeDial = (amount: number) => {
     pickerRef.current = true;
@@ -174,7 +197,7 @@ export default function WeightLogSheet({
     const kg = parsedKg();
     if (kg === null || kg === undefined) {
       setError(
-        "Enter a valid weight between 20 and 350 kg, or the equivalent in pounds."
+        "Enter a valid weight between 20 and 350 kg, or the equivalent in pounds or stone."
       );
       return;
     }
@@ -221,6 +244,10 @@ export default function WeightLogSheet({
       );
     }
   };
+  const selectedUnitRef = useRef(selectedUnit);
+  useEffect(() => {
+    selectedUnitRef.current = selectedUnit;
+  }, [selectedUnit]);
   useEffect(() => {
     // A cleared native date input is editable state, not a document path.
     if (!validWeightDate(date)) return;
@@ -238,6 +265,7 @@ export default function WeightLogSheet({
     )
       .then((entry) => {
         if (cancelled) return;
+        const activeUnit = selectedUnitRef.current;
         if (
           entry &&
           !typedRef.current &&
@@ -246,9 +274,9 @@ export default function WeightLogSheet({
         ) {
           setPreciseKg(entry.kg);
           setValue(
-            selectedUnit === "st"
+            activeUnit === "st"
               ? String(kgToStonePounds(entry.kg).stone)
-              : formatWeightInUnit(entry.kg, selectedUnit)
+              : formatWeightInUnit(entry.kg, activeUnit)
           );
           setPounds(String(kgToStonePounds(entry.kg).pounds));
         }
@@ -264,7 +292,7 @@ export default function WeightLogSheet({
     return () => {
       cancelled = true;
     };
-  }, [uid, date, selectedUnit]);
+  }, [uid, date]);
   return (
     <BottomSheet
       open
@@ -403,8 +431,9 @@ export default function WeightLogSheet({
               disabled={saving}
               onChange={(event) => {
                 noteInteraction();
-                setDate(event.target.value);
-                setLoadingEntry(true);
+                const nextDate = event.target.value;
+                setDate(nextDate);
+                setLoadingEntry(validWeightDate(nextDate));
                 setCorrection(null);
                 setError("");
               }}

@@ -49,24 +49,26 @@ describe("route pace colours (RunMap)", () => {
   });
 
   it("colours a stretch by its pace against the run's average", () => {
-    expect(routePaceColor(0.85)).toBe(THEME.paceFast);
-    expect(routePaceColor(0.92)).toBe(THEME.warning);
-    expect(routePaceColor(1)).toBe(THEME.warning);
-    expect(routePaceColor(1.09)).toBe(THEME.warning);
-    expect(routePaceColor(1.1)).toBe(THEME.paceSlow);
-    expect(routePaceColor(Number.NaN)).toBe(THEME.paceSlow);
+    expect(routePaceColor(0.85)).toBe(THEME.routePace.fast);
+    expect(routePaceColor(0.92)).toBe(THEME.running);
+    expect(routePaceColor(1)).toBe(THEME.running);
+    expect(routePaceColor(1.09)).toBe(THEME.running);
+    expect(routePaceColor(1.1)).toBe(THEME.routePace.slow);
+    expect(routePaceColor(Number.NaN)).toBe(THEME.routePace.slow);
   });
 
-  it("is one scale from faster to slower, with no brand purple in it", () => {
+  it("is one scale from faster to slower, all of it the running coral", () => {
     /* The route's middle step was the brand purple, the lifting colour,
        and between green and amber it read as a fourth thing rather than
-       a step. The scale is green to amber to coral. */
+       a step. Then it was light yellow to amber to blue (DS10 call 2);
+       since 29 November 2026 (owner) it is the coral, deep to light. */
     expect(colorsTheMapDraws()).toEqual([
-      THEME.paceFast,
-      THEME.warning,
-      THEME.paceSlow,
+      THEME.routePace.fast,
+      THEME.running,
+      THEME.routePace.slow,
     ]);
     expect(colorsTheMapDraws()).not.toContain(THEME.brand);
+    expect(colorsTheMapDraws()).not.toContain(THEME.warning);
   });
 });
 

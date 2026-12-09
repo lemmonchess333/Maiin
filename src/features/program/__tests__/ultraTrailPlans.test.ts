@@ -267,6 +267,68 @@ describe("a plan in time keeps what its block has held", () => {
   });
 });
 
+/* Engine audit, 30 November 2026 (item 6): the ramp sizes the Saturday
+   run at 60% of the long run it plans, and a starting point's climb then
+   held the long run to what was done and left Saturday at the ramp's size:
+   90 minutes beside a 90-minute long run. */
+describe("a back-to-back run beside a long run the runs done held shorter", () => {
+  const baseline: RunningBaseline = {
+    version: 1,
+    experience: "returning",
+    weeklyMinutes: 150,
+    longestRunMinutes: 60,
+    confirmedAt: "2026-03-06",
+    source: "self_reported",
+  };
+  const first = plan("50k", 20, { runningBaseline: baseline });
+  /** Four weeks of runs before `day`: 45 minutes on Tuesday, Thursday and
+   *  Saturday, and Sunday's long run at `longMinutes`, at 6:30 /km. */
+  const runsBefore = (day: string, longMinutes: number) =>
+    Array.from({ length: 28 }, (_, k) =>
+      localDateString(addLocalDays(parseLocalDate(day), -(k + 1)))
+    ).flatMap((date) => {
+      const weekday = parseLocalDate(date).getDay();
+      const runMinutes =
+        weekday === 0 ? longMinutes : [2, 4, 6].includes(weekday) ? 45 : 0;
+      return runMinutes
+        ? [
+            {
+              date,
+              distance: ((runMinutes * 60) / 390) * 1000,
+              duration: runMinutes * 60,
+            },
+          ]
+        : [];
+    });
+
+  it.each([14, 15])(
+    "week %i: 60% of the long run it holds, an hour at least",
+    (w) => {
+      for (const longMinutes of [80, 100, 120]) {
+        const day = localDateString(addLocalDays(parseLocalDate(START), w * 7));
+        const out = plan("50k", 20, {
+          runningBaseline: baseline,
+          currentDate: day,
+          weekStart: day,
+          planTotalWeeks: first.totalWeeks,
+          blockInputs: first.blockInputs,
+          recentRuns: runsBefore(day, longMinutes),
+        });
+        const runs = out.weeks[0];
+        const b2b = runs.find(
+          (run) => template(run.templateId).config.backToBack
+        );
+        const long = runs.find((run) => run.type === "long");
+        expect(b2b, `week ${String(w)}`).toBeDefined();
+        expect(
+          minutes(b2b!.templateId),
+          `long ${String(longMinutes)}`
+        ).toBeLessThanOrEqual(Math.max(60, 0.6 * minutes(long!.templateId)));
+      }
+    }
+  );
+});
+
 describe("an ultra's back-to-back runs", () => {
   it("need a run day beside the long run", () => {
     const out = plan("50k", 20, {

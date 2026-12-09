@@ -10,7 +10,6 @@ import {
   afterStretchedLine,
   applySessionSets,
   liftedLoad,
-  PERFORMANCE_HISTORY_CAP,
   withoutAddLoadPrompt,
 } from "./programEngine";
 import { readSessionSets, recordedReps } from "./sessionSets";
@@ -20,7 +19,6 @@ import type { SessionSuperset } from "./superset";
 import { loadsTheLegs } from "./easierToday";
 import { plannedSupersets } from "./planSupersets";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
-import { blockWeekOf, isProgressionHeld } from "./trainingBlock";
 import { parseLocalDate } from "@/lib/dateHelpers";
 
 /** The session owns these facts even if the plan changes while it is open. */
@@ -77,6 +75,19 @@ export function sessionExercise(
   };
 }
 
+/** A plan lift as a session's progression is judged against it: with any
+ *  older draft's provisional progression undone. */
+function progressionStart(
+  ex: ProgramExercise,
+  completionId: string
+): ProgramExercise {
+  return withoutSessionProgression(
+    ex.sessionProgression?.id === completionId
+      ? ex.sessionProgression.baseline
+      : ex
+  );
+}
+
 /**
  * What a session sets out to do, fixed as it starts (the workout screen
  * holds it from there): the day's lifts as `sessionExercise` sets them out,
@@ -92,12 +103,7 @@ export function sessionPrescription(
   /** The person's setup as the session starts (`bodyweightOnly`). */
   equipment?: string
 ): SessionPrescription {
-  const baseline = (ex: ProgramExercise) =>
-    withoutSessionProgression(
-      ex.sessionProgression?.id === completionId
-        ? ex.sessionProgression.baseline
-        : ex
-    );
+  const baseline = (ex: ProgramExercise) => progressionStart(ex, completionId);
   const supersets = plannedSupersets(day.exercises);
   return structuredClone({
     dayName: day.dayName,
@@ -114,6 +120,35 @@ export function sessionPrescription(
     ),
     ...(equipment === "no_equipment" ? { bodyweightOnly: true as const } : {}),
   });
+}
+
+/**
+ * A kept session's prescription, its progression judged against the plan's
+ * lifts as they are now (`lifts`, Train's `progressionBaseline`, matched by
+ * instance id): for a session opened again after its week rolled on
+ * untrained, which lands on the plan's week as it now is
+ * (`weekRolledOnSinceKept`). The rollover rewrites the lifts it carries
+ * into the new week (each stamped with its own sets), so judged against
+ * the copy from before it, every lift read as changed under the session
+ * and none stepped (audit H14). What the session runs stays as it was:
+ * its sets were done to it.
+ */
+export function rebasedPrescription(
+  prescription: SessionPrescription,
+  lifts: readonly ProgramExercise[] | undefined,
+  completionId: string
+): SessionPrescription {
+  if (!lifts) return prescription;
+  return {
+    ...prescription,
+    progressionBaseline: prescription.progressionBaseline.map((kept) => {
+      const now =
+        kept.instanceId === undefined
+          ? undefined
+          : lifts.find((lift) => lift.instanceId === kept.instanceId);
+      return now ? structuredClone(progressionStart(now, completionId)) : kept;
+    }),
+  };
 }
 
 /**
@@ -220,10 +255,6 @@ export function applySessionProgression(
     ex: T
   ): T => (returning ? withoutMisses(ex) : ex);
   const settings = state.settings ?? DEFAULT_PROGRAM_SETTINGS;
-  const held = isProgressionHeld(
-    state.trainingBlock,
-    state.trainingBlock ? blockWeekOf(state.trainingBlock, session.date) : null
-  );
   return {
     ...state,
     workouts: state.workouts.map((day, index) =>
@@ -239,11 +270,16 @@ export function applySessionProgression(
               if (inputIndex < 0) return stored;
               // A swapped exercise's sets say nothing about the lift it
               // stood in for (Lift4 (11)): unless Finish kept it, the lift
-              // stays as it was.
+              // stays as it was. The same holds for temporary gym-profile
+              // substitutes that reuse the slot's instanceId without a swap.
               const swap = session.prescription.swaps?.find(
                 (entry) => entry.index === inputIndex
               );
               if (swap && swap.keep !== true) return stored;
+              const sessionEx = session.prescription.exercises[inputIndex];
+              if (!swap && sessionEx && sessionEx.exerciseId !== stored.exerciseId) {
+                return stored;
+              }
               // Old drafts may already have applied an incremental progression. Undo
               // that provisional result before evaluating their final completed work.
               const legacy =
@@ -292,7 +328,7 @@ export function applySessionProgression(
               const reps = recordedReps(read);
 
               let next: ProgramExercise;
-              if (!held && settings.autoProgression) {
+              if (settings.autoProgression) {
                 // A leg miss within a day after a long or hard run counts
                 // half (Lift4 (7)): the run explains some of it.
                 // A late/offline save belongs to the session's original
@@ -307,15 +343,14 @@ export function applySessionProgression(
                   session.prescription.bodyweightOnly === true
                 );
               } else {
-                // A held week keeps the prescription and records the
-                // session. With auto-progression off there is no step and no
-                // success or failure accounting, but the plan still carries
-                // the load lifted (`liftedLoad`): following the person's own
-                // load is not auto-progression. A bodyweight lift's load is
-                // the load added to it, none included (Pgm8 L6).
-                const lifted = held
-                  ? null
-                  : liftedLoad(start.exerciseId, read.weight);
+                // With auto-progression off there is no step and no success
+                // or failure accounting, but the plan still carries the load
+                // lifted (`liftedLoad`): following the person's own load is
+                // not auto-progression. A bodyweight lift's load is the load
+                // added to it, none included (Pgm8 L6). (An "Easing back in"
+                // block's first two weeks held the prescription here too,
+                // until Eng1 call 8 made Welcome back the one way back.)
+                const lifted = liftedLoad(start.exerciseId, read.weight);
                 next = {
                   ...start,
                   ...(lifted === null ? {} : { weight: lifted }),
@@ -326,19 +361,6 @@ export function applySessionProgression(
                     weight: read.weight,
                     completed: reps >= start.reps,
                   },
-                  ...(held
-                    ? {
-                        performanceHistory: [
-                          ...(start.performanceHistory ?? []),
-                          {
-                            date: session.date,
-                            weight: read.weight,
-                            repsCompleted: reps,
-                            repsTarget: start.reps,
-                          },
-                        ].slice(-PERFORMANCE_HISTORY_CAP),
-                      }
-                    : {}),
                 };
               }
               // Load added to a bodyweight lift answers the rep climb's

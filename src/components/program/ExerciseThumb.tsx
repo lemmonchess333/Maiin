@@ -2,7 +2,7 @@ import { Dumbbell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import { categoryFigureUri } from "@/lib/muscleFigureSvg";
-import { findCatalogueExercise } from "@/lib/exercises";
+import { findCatalogueExercise, getExerciseById } from "@/lib/exercises";
 
 const BOX = {
   sm: "size-10 rounded-lg",
@@ -34,7 +34,8 @@ export default function ExerciseThumb({
   size?: keyof typeof BOX;
   className?: string;
 }) {
-  const exercise = findCatalogueExercise(exerciseId);
+  const exercise =
+    findCatalogueExercise(exerciseId) ?? getExerciseById(exerciseId);
   const cutout = getFormArtCutout(exercise?.id ?? exerciseId);
   const figure = cutout ? null : categoryFigureUri(exercise?.category ?? "");
   return (
@@ -43,7 +44,7 @@ export default function ExerciseThumb({
       data-thumb={cutout ? "drawing" : figure ? "muscles" : "icon"}
       className={cn(
         BOX[size],
-        "shrink-0 overflow-hidden bg-muted flex items-center justify-center",
+        "shrink-0 overflow-hidden flex items-center justify-center",
         className
       )}
     >

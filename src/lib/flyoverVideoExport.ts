@@ -1,0 +1,377 @@
+import "@fontsource-variable/archivo/wght.css";
+import { burnBasemapCredit } from "@/lib/basemap";
+import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
+import { THEME } from "@/lib/theme";
+import { pickFlyoverVideoMimeType } from "@/lib/flyoverVideoSupport";
+export {
+  canRecordFlyoverVideo,
+  pickFlyoverVideoMimeType,
+  type FlyoverMimeChoice,
+} from "@/lib/flyoverVideoSupport";
+
+const ARCHIVO = "'Archivo Variable', ui-sans-serif, system-ui, sans-serif";
+const TEXT_FACE = "'Barlow', ui-sans-serif, system-ui, sans-serif";
+
+/** 9:16 portrait export resolution tuned for Stories, Messages, and smooth mobile encoding. */
+export const FLYOVER_VIDEO_WIDTH = 720;
+export const FLYOVER_VIDEO_HEIGHT = 1280;
+
+/** Build a filesystem-safe download/share filename for an exported flyover clip. */
+export function flyoverVideoFilename(
+  title: string,
+  ext: "mp4" | "webm"
+): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return slug ? `tropos-flyover-${slug}.${ext}` : `tropos-flyover.${ext}`;
+}
+
+/** Compute source-image cover-crop rect so any viewport aspect fills 9:16 with zero letterboxing. */
+export function computeCoverRect(
+  srcW: number,
+  srcH: number,
+  dstW: number,
+  dstH: number
+): { sx: number; sy: number; sw: number; sh: number } {
+  if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
+    return { sx: 0, sy: 0, sw: Math.max(0, srcW), sh: Math.max(0, srcH) };
+  }
+  const srcAspect = srcW / srcH;
+  const dstAspect = dstW / dstH;
+  if (srcAspect > dstAspect) {
+    const sw = srcH * dstAspect;
+    return { sx: (srcW - sw) / 2, sy: 0, sw, sh: srcH };
+  }
+  const sh = srcW / dstAspect;
+  return { sx: 0, sy: (srcH - sh) / 2, sw: srcW, sh };
+}
+
+export interface FlyoverHudFrame {
+  title: string;
+  distanceValue: string;
+  distanceUnit: string;
+  elapsedClock: string;
+  paceText: string;
+  elevationText?: string;
+  splitLabel?: string | null;
+  progress: number;
+  darkMode: boolean;
+  creditText?: string;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+function drawBrandWatermark(
+  ctx: CanvasRenderingContext2D,
+  rightX: number,
+  topY: number
+) {
+  ctx.save();
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.font = `800 18px ${TEXT_FACE}`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+  ctx.fillText("TROPOS", rightX, topY + 13);
+
+  if (typeof Path2D !== "undefined") {
+    const wordWidth = ctx.measureText("TROPOS").width;
+    const markHeight = 20;
+    const scale = markHeight / 518;
+    const markX = rightX - wordWidth - 18;
+    ctx.translate(markX, topY + 13);
+    ctx.scale(scale, scale);
+    ctx.translate(-512, -515);
+    ctx.fillStyle = THEME.running;
+    ctx.fill(new Path2D(MARK_BAR));
+    ctx.fill(new Path2D(MARK_STEM));
+  }
+  ctx.restore();
+}
+
+/**
+ * Composite one live MapLibre 3D WebGL frame + editorial Tropos HUD + basemap
+ * credit onto the offscreen 9:16 export canvas.
+ */
+export function drawFlyoverExportFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  mapCanvas: HTMLCanvasElement | null,
+  hud: FlyoverHudFrame
+): void {
+  // Base backdrop behind map tiles
+  ctx.fillStyle = hud.darkMode ? THEME.bg : THEME.neutral[100];
+  ctx.fillRect(0, 0, width, height);
+
+  // Cover-draw live MapLibre WebGL frame
+  if (mapCanvas && mapCanvas.width > 0 && mapCanvas.height > 0) {
+    const { sx, sy, sw, sh } = computeCoverRect(
+      mapCanvas.width,
+      mapCanvas.height,
+      width,
+      height
+    );
+    try {
+      ctx.drawImage(mapCanvas, sx, sy, sw, sh, 0, 0, width, height);
+    } catch {
+      // Transient WebGL readback hiccup: keep frame stream uninterrupted.
+    }
+  }
+
+  // Top & bottom legibility scrims (monochrome black, theme-independent over map)
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 240);
+  topScrim.addColorStop(0, "rgba(0, 0, 0, 0.78)");
+  topScrim.addColorStop(0.6, "rgba(0, 0, 0, 0.36)");
+  topScrim.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, width, 240);
+
+  const bottomScrim = ctx.createLinearGradient(0, height - 300, 0, height);
+  bottomScrim.addColorStop(0, "rgba(0, 0, 0, 0)");
+  bottomScrim.addColorStop(0.45, "rgba(0, 0, 0, 0.56)");
+  bottomScrim.addColorStop(1, "rgba(0, 0, 0, 0.88)");
+  ctx.fillStyle = bottomScrim;
+  ctx.fillRect(0, height - 300, width, 300);
+
+  const padX = 44;
+
+  // Top header: kicker + run title + Tropos watermark
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `700 18px ${TEXT_FACE}`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.68)";
+  ctx.fillText("3D FLYOVER", padX, 54);
+
+  ctx.font = `800 32px ${TEXT_FACE}`;
+  ctx.fillStyle = THEME.neutral[50];
+  const maxTitleWidth = width - padX * 2 - 150;
+  ctx.fillText(hud.title, padX, 82, maxTitleWidth);
+  ctx.restore();
+
+  drawBrandWatermark(ctx, width - padX, 56);
+
+  // Transient split milestone callout pill
+  if (hud.splitLabel) {
+    ctx.save();
+    ctx.font = `700 20px ${TEXT_FACE}`;
+    const labelW = ctx.measureText(hud.splitLabel).width;
+    const pillW = labelW + 32;
+    const pillH = 38;
+    const pillY = 136;
+
+    drawRoundedRect(ctx, padX, pillY, pillW, pillH, pillH / 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+    ctx.fill();
+    ctx.strokeStyle = THEME.running;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = THEME.neutral[50];
+    ctx.fillText(hud.splitLabel, padX + 16, pillY + pillH / 2 + 1);
+    ctx.restore();
+  }
+
+  // Bottom HUD: hero distance figure + secondary metrics + progress rail
+  const barY = height - 86;
+  const barW = width - padX * 2;
+  const clamped = Math.max(0, Math.min(1, hud.progress));
+
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `800 72px ${ARCHIVO}`;
+  ctx.fillStyle = THEME.neutral[50];
+  ctx.fillText(hud.distanceValue, padX, barY - 64);
+
+  const figW = ctx.measureText(hud.distanceValue).width;
+  ctx.font = `700 28px ${TEXT_FACE}`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.fillText(` ${hud.distanceUnit}`, padX + figW, barY - 64);
+
+  const metaParts = [
+    hud.elapsedClock,
+    hud.paceText,
+    hud.elevationText,
+  ].filter(Boolean);
+  ctx.font = `600 24px ${TEXT_FACE}`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+  ctx.fillText(metaParts.join("  ·  "), padX, barY - 24);
+
+  // Progress rail
+  drawRoundedRect(ctx, padX, barY, barW, 8, 4);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+  ctx.fill();
+
+  const fillW = Math.max(8, barW * clamped);
+  drawRoundedRect(ctx, padX, barY, fillW, 8, 4);
+  ctx.fillStyle = THEME.running;
+  ctx.fill();
+  ctx.restore();
+
+  // OpenFreeMap / OpenStreetMap attribution credit
+  if (hud.creditText) {
+    burnBasemapCredit(ctx, hud.creditText, {
+      width,
+      height: height - 12,
+      scale: 1.5,
+      dark: true,
+    });
+  }
+}
+
+export interface FlyoverVideoRecorder {
+  readonly mimeType: string;
+  readonly ext: "mp4" | "webm";
+  drawFrame(mapCanvas: HTMLCanvasElement | null, hud: FlyoverHudFrame): void;
+  stop(): Promise<File | null>;
+  cancel(): void;
+}
+
+/**
+ * Create an offscreen 9:16 MediaRecorder pipeline that composites each flyover
+ * frame and resolves with a shareable File (MP4 on Safari/WKWebView, WebM on
+ * Chrome/Firefox).
+ */
+export function createFlyoverVideoRecorder(
+  title: string,
+  fps = 30
+): FlyoverVideoRecorder | null {
+  const mime = pickFlyoverVideoMimeType();
+  if (!mime || typeof document === "undefined") return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = FLYOVER_VIDEO_WIDTH;
+  canvas.height = FLYOVER_VIDEO_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || typeof canvas.captureStream !== "function") return null;
+
+  let stream: MediaStream;
+  let recorder: MediaRecorder;
+  try {
+    stream = canvas.captureStream(fps);
+    try {
+      recorder = new MediaRecorder(stream, {
+        mimeType: mime.mimeType,
+        videoBitsPerSecond: 4_000_000,
+      });
+    } catch {
+      recorder = new MediaRecorder(stream, { mimeType: mime.mimeType });
+    }
+  } catch {
+    return null;
+  }
+
+  const chunks: Blob[] = [];
+  let cancelled = false;
+  let stopped = false;
+
+  const cleanupTracks = () => {
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch {
+        // Ignore already-stopped tracks.
+      }
+    });
+  };
+
+  recorder.ondataavailable = (event: BlobEvent) => {
+    if (event.data && event.data.size > 0) {
+      chunks.push(event.data);
+    }
+  };
+
+  const stopPromise = new Promise<File | null>((resolve) => {
+    recorder.onstop = () => {
+      cleanupTracks();
+      if (cancelled || chunks.length === 0) {
+        resolve(null);
+        return;
+      }
+      const blob = new Blob(chunks, { type: mime.mimeType });
+      if (blob.size === 0) {
+        resolve(null);
+        return;
+      }
+      resolve(
+        new File([blob], flyoverVideoFilename(title, mime.ext), {
+          type: mime.mimeType,
+        })
+      );
+    };
+    recorder.onerror = () => {
+      cleanupTracks();
+      resolve(null);
+    };
+  });
+
+  try {
+    recorder.start(250);
+  } catch {
+    cleanupTracks();
+    return null;
+  }
+
+  return {
+    mimeType: mime.mimeType,
+    ext: mime.ext,
+    drawFrame(mapCanvas, hud) {
+      if (cancelled || stopped) return;
+      drawFlyoverExportFrame(
+        ctx,
+        FLYOVER_VIDEO_WIDTH,
+        FLYOVER_VIDEO_HEIGHT,
+        mapCanvas,
+        hud
+      );
+    },
+    async stop() {
+      if (stopped) return stopPromise;
+      stopped = true;
+      try {
+        if (recorder.state !== "inactive") {
+          recorder.stop();
+        } else {
+          cleanupTracks();
+          return null;
+        }
+      } catch {
+        cleanupTracks();
+        return null;
+      }
+      return stopPromise;
+    },
+    cancel() {
+      cancelled = true;
+      stopped = true;
+      try {
+        if (recorder.state !== "inactive") {
+          recorder.stop();
+        }
+      } catch {
+        // Ignore stop errors during cancel.
+      }
+      cleanupTracks();
+    },
+  };
+}

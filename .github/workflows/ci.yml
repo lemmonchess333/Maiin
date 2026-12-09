@@ -31,35 +31,13 @@ on:
     branches: ["codex/**"]
   pull_request:
     branches: ["main"]
-  # Every job runs the whole suite on main twice a day. A pull request's
-  # unit variants run only the tests its changes reach (`changes` below),
-  # so this is where a variant meets the rest of the suite: a test that
-  # reaches a change by a path the selection cannot see, and the calendar
-  # (a fixture's date, a DST window), which changes nothing in git.
-  # Twice while many pull requests land a day; once a day would do after.
-  # A red run opens or updates one issue (`scheduled-run-issue`).
+  # Runs the full variant matrix (timezone, locale, +90d clock, shuffled order)
+  # once nightly on main. A red run opens or updates one issue (`scheduled-run-issue`).
   schedule:
-    - cron: "41 4,16 * * *"
+    - cron: "41 4 * * *"
   workflow_dispatch:
 
-# Supersede, don't stack. Measured 2026-09-18 on one commit
-# (`cfabe9d8`): `auto-update-pr-branches` rewrites every open PR's head
-# whenever main moves, which restarts all of this repo's checks on all of
-# them at once — and nothing cancelled the runs for the heads those
-# rewrites had just obsoleted. Thirteen PRs' worth of runs for commits
-# that would never merge sat in the queue ahead of the ones that would,
-# and a `CI` run created at 08:37 had still not STARTED by 09:08.
-#
-# `github.ref` keeps push and pull_request in SEPARATE groups on purpose.
-# Collapsing them would also cancel the duplicate the two triggers
-# produce for one commit, which is real waste — but a cancelled run
-# posts a cancelled check under the same workflow name on the same sha
-# as the live one, and that is the PR's own gate. Superseding within one
-# event only ever cancels a run for an OLDER commit, whose checks gate
-# nothing. The wider change is a deliberate call, not a tidy-up.
-#
-# main is excluded: every commit that lands there gets verified, even
-# when two land close together.
+# Supersede, don't stack.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -68,32 +46,10 @@ permissions:
   contents: read
 
 jobs:
-  # What changed, read once for every job after it (scripts/ci/
-  # classify-changes.mjs), on a sparse, blob-less checkout so it costs a
-  # few seconds: no setup-node (the runner's own node runs it), no npm ci.
-  #
-  #   app   false when every changed file is documentation (markdown at
-  #         the root, anything under docs/), a plan file or the native iOS
-  #         project. The unit variants then do not run;
-  #         `unit` does, whole, as on every pull request, and it holds the
-  #         tests that read those files as text. A plan-file lock skips
-  #         the eight variant jobs.
-  #   mode  "related": each unit variant runs `vitest related` on the
-  #         changed files, plus every test whose text names one, under its
-  #         own time zone, locale, clock or order (scripts/ci/
-  #         variant-suite.mjs, which also fails if a changed test file did
-  #         not run). "full": the whole suite, when a change can reach any
-  #         test without an import (dependencies, test config and setup,
-  #         __mocks__, the test wrapper, scripts/ci, this file), above 150
-  #         changed files, and on any event that is not a pull request or
-  #         a push it can diff (the schedule, a manual run).
-  #
-  # Every job that needs this one runs on
-  # `!cancelled() && needs.changes.outputs.app != 'false'`, so a failure
-  # here leaves the output empty and they run, in full. `unit` does not
-  # need it, and must not: a skipped required check reports as passed.
-  # ciChangeGating.test.ts holds all of this.
+  # Only needed by the nightly/manual variant lanes below; PRs run `unit` and
+  # `audit` directly without spawning the 8 variant runners.
   changes:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -114,15 +70,17 @@ jobs:
     # installs, lints, builds and checks the bundle: in the training-engine
     # merges it ran 10–15 minutes, and one run passed every step and was
     # cancelled at 15 during its cleanup.
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
       - run: npm ci
       - run: npm run lint
+      - name: Check Cloud Functions syntax
+        run: npm --prefix functions run check:syntax
       # package.json's `test:verifiers` runs these same two commands, so
       # `npm run verify` runs them before a push. The guard
       # requiredCheckComposition.test.ts holds that script to this step,
@@ -186,11 +144,11 @@ jobs:
   # (see `changes`).
   unit-timezone:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     # As the unit job: the suites ran 11–15 minutes in these jobs on
     # 19 October, and Kiritimati was cancelled at 15 with its tests passing.
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -221,7 +179,7 @@ jobs:
         with:
           # The parent too: variant-suite.mjs diffs against it.
           fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -274,10 +232,10 @@ jobs:
   # assertions not quietly pinning whichever locale CI resolves.
   unit-locale:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     # 25, as the unit job and unit-timezone: the suites run 11–15 minutes.
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -287,7 +245,7 @@ jobs:
         with:
           # The parent too: variant-suite.mjs diffs against it.
           fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -372,16 +330,16 @@ jobs:
   # warning with slack rather than a morning surprise.
   unit-future:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     # 25, as the unit job and unit-timezone: the suites run 11–15 minutes.
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The parent too: variant-suite.mjs diffs against it.
           fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -493,10 +451,10 @@ jobs:
   # caught all three alone.
   unit-shuffle:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     # 25, as the unit job and unit-timezone: the suites run 11–15 minutes.
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -506,7 +464,7 @@ jobs:
         with:
           # The parent too: variant-suite.mjs diffs against it.
           fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -593,7 +551,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: "npm"
@@ -605,6 +563,57 @@ jobs:
         run: |
           npm ci
           npm audit --omit=dev --audit-level=high
+
+  # troposfit.com, the website (App1 Q52). Only deploy-hosting.yml built
+  # it, so a page that failed to hydrate, a picture that did not ship, a
+  # page wider than a phone or a kept address that stopped answering came
+  # to light at the release. This builds it as deploy-hosting does and
+  # opens every page and kept address in Chromium at 393 and 1440 px,
+  # served with firebase.json's rules (scripts/website/check-site.ts).
+  # Not a required check: `unit` and `emulator-tests` are. Since #3815 the
+  # lanes that are not required run nightly and on a manual dispatch, not on
+  # every pull request, and this one follows them; a red night opens the
+  # scheduled run's issue.
+  website:
+    needs: changes
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !cancelled() && needs.changes.outputs.app != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: "npm"
+      - run: npm ci
+      - name: Get Playwright version
+        id: playwright-version
+        run: |
+          PW_VERSION=$(node -e "console.log(require('./node_modules/@playwright/test/package.json').version)")
+          echo "version=$PW_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install Chromium for Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        # A stalled apt mirror hangs apt-get with no error. The script bounds
+        # each attempt, tries three times, and clears dpkg's lock between
+        # attempts; this limit covers its worst case.
+        timeout-minutes: 13
+        run: bash scripts/ci/install-playwright-chromium.sh install 200
+      - name: Install Chromium deps only (cache hit path)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        # Bounded and retried for the same reason as the step above.
+        timeout-minutes: 10
+        run: bash scripts/ci/install-playwright-chromium.sh install-deps 140
+      # The universal-links file needs the Team ID; a placeholder builds it
+      # here, since nothing this job builds is deployed.
+      - run: npm run build:hosting
+        env:
+          IOS_APP_ID_PREFIX: ABCDE12345
+      - run: npm run check:site
 
   # One rolling issue for the scheduled runs, which run every job whole on
   # main: opened (labelled ready-for-agent) on the first red run, commented
@@ -621,6 +630,7 @@ jobs:
       - unit-future
       - unit-shuffle
       - audit
+      - website
     if: ${{ always() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

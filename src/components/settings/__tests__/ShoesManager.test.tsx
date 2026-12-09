@@ -1,5 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
@@ -113,4 +119,36 @@ it("writes one shoe for a double tap on Save", async () => {
   fireEvent.click(save);
   await waitFor(() => expect(addedShoes()).toHaveLength(1));
   expect(toast.error).not.toHaveBeenCalled();
+});
+
+it("requires confirmation before retiring and reports a rejected retireShoe write without an unhandled rejection", async () => {
+  seedFirestore({
+    "users/u1/shoes/a": {
+      name: "Pegasus 41",
+      isDefault: false,
+      totalKm: 120,
+      maxKm: 600,
+    },
+  });
+  render(<ShoesManager />);
+  await screen.findByText("Pegasus 41");
+  fireEvent.click(screen.getByTitle("Retire shoe"));
+  const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByText("Retire Pegasus 41?")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(readDoc("users/u1/shoes/a")).toMatchObject({ name: "Pegasus 41" });
+
+  failNextFirestore("updateDoc", { code: "unavailable" });
+  fireEvent.click(screen.getByTitle("Retire shoe"));
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Retire shoe",
+    })
+  );
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn’t retire the shoe. Try again."
+    )
+  );
+  expect(unfiredFailures()).toEqual([]);
 });

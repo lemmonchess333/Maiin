@@ -31,6 +31,7 @@ const pushTokenOwnership = require("./lib/pushTokenOwnership");
 const challengeParticipationCleanup = require("./lib/challengeParticipationCleanup");
 const leagues = require("./lib/leagues");
 const segments = require("./lib/segments");
+const liftBoards = require("./lib/liftBoards");
 
 /**
  * Every subcollection under users/{uid}.
@@ -114,6 +115,10 @@ const USER_SUBCOLLECTIONS = Object.freeze([
   // Server-owned, owner-read. Its board entries and the segments it made
   // go in the segments step below, which reads no subcollection of its own.
   "segmentEfforts",
+  // A workout's heaviest set of each barbell lift (lib/liftBoards.js,
+  // Run30 call 3). Server-only. Its board entries go in the lift boards
+  // step below.
+  "liftEfforts",
   "dailyNutrition",
   "checkins",
   "trainingBlocks",
@@ -165,11 +170,12 @@ const STORAGE_PREFIX_TEMPLATES = Object.freeze([
   "profile-photos/__UID__/",
   // Food diary photos — LEGACY ONLY as of Food9 (2026-08-18). Captures
   // are written to the DEVICE now (src/lib/foodPhotoStore.ts) and never
-  // reach Storage, so nothing new lands under this prefix. It stays
-  // because blobs uploaded before the swap are still there and still
-  // rendered by pre-Food9 meal docs; a deleting user must have them
-  // erased. Do not remove until that legacy sweep has run (tracked in
-  // the CLAUDE.md pre-launch backlog).
+  // reach Storage, so nothing new lands under this prefix, and the app no
+  // longer shows one. Every blob uploaded before the swap is deleted by
+  // functions/scripts/purgeLegacyFoodPhotos.js (owner, 2026-11-21); until
+  // that has run in production, a deleting user's are erased here. Once
+  // it has, the prefix is empty and this costs one list call. Remove it
+  // only after the purge's row in docs/qa/pre-launch-backlog.md is ticked.
   "food-photos/__UID__/",
   // Community Space post photos (Spc1 PR4, src/lib/spacePhotoUpload.ts).
   // The Firestore posts are deleted by the spaces cleanup step (3d);
@@ -466,6 +472,15 @@ async function deleteAccount({
     stage = "segments";
     await segments.removeSegmentTracesForUser(firestore, uid);
 
+    // 0g. Lift boards (Run30 call 3, inventory `liftBoardEntries`). The
+    // account's entry on each barbell lift's board, found by
+    // `lifters.uid` across every board; its efforts go with its tree
+    // (USER_SUBCOLLECTIONS). The workout sweep below fires
+    // onWorkoutDeleted for each workout, which the deletion guard turns
+    // into a no-op.
+    stage = "lift_boards";
+    await liftBoards.removeLiftBoardTracesForUser(firestore, uid);
+
     // 1. User's own subcollections
     stage = "user_subcollections";
     for (const sub of USER_SUBCOLLECTIONS) {
@@ -549,6 +564,21 @@ async function deleteAccount({
       );
     }
 
+    // 3b''. The account's shared cards (Soc17 call 1, lib/sharedCards.js):
+    // `sharedCards/{token}` carries the uid under a random token, so
+    // neither sweep reaches it. Deleted, so no card page outlives the
+    // account; the page also refuses an account being deleted.
+    const sharedCardsSnap = await firestore
+      .collection("sharedCards")
+      .where("ownerUid", "==", uid)
+      .get();
+    if (!sharedCardsSnap.empty) {
+      await deleteRefsInBatches(
+        firestore,
+        sharedCardsSnap.docs.map((d) => d.ref)
+      );
+    }
+
     // 3d. Community Spaces (Spc1 PR4) — memberships + authored posts,
     // swept per KNOWN space id (lib/spacesCleanup; bounded config, no
     // collectionGroup blast radius). Failures preserve Auth and the worker
@@ -581,14 +611,12 @@ async function deleteAccount({
           );
           // Sequential by design (tombstone must commit before its
           // binding delete); binding count per user is 1 in practice.
-          // eslint-disable-next-line no-await-in-loop
           await firestore.collection("deletedBillingIdentities").doc(hash).set({
             provider: "apple",
             reason: "account-deletion",
             createdAt: now,
             expiresAt: billingRetentionUntil,
           });
-          // eslint-disable-next-line no-await-in-loop
           await bindingDoc.ref.delete();
         } catch (e) {
           // A missing HMAC secret retains the protected provider binding,

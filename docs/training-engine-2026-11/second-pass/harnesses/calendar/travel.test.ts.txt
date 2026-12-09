@@ -1,0 +1,57 @@
+/**
+ * Calendar audit: the phone's time zone changes mid-plan. The same instant
+ * is a Monday in Auckland and a Sunday in Los Angeles.
+ */
+import { writeFileSync } from "node:fs";
+import { it, vi } from "vitest";
+import { localDateString } from "@/lib/dateHelpers";
+import { layOutWeek } from "@/lib/layOutWeek";
+import { todaySession } from "@/lib/todaySession";
+import { HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { openOn, setup } from "./lib";
+import { checkMorning, describe, line, plus, wk } from "./inv";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit-2/";
+
+function home(p: ReturnType<typeof setup>, date: string) {
+  try {
+    const week = layOutWeek({ weekKey: wk(date), today: date, profile: p.profile, programState: p.state, workouts: [], runs: [], claimMap: new Map() } as never);
+    const card = todaySession({ today: date, profile: p.profile, programState: p.state, claimMap: new Map(), workouts: [], week, createdAtMs: 0, nowMs: Date.now(), lifetimeRuns: 0, lifetimeMeals: 0 } as never);
+    const days = (week as unknown as { days?: { date: string; lift?: unknown; run?: { templateId?: string } | null }[] }).days;
+    return `card=${card.type}${card.run?.runDay ? `:${card.run.runDay.templateId}@${card.run.runDay.date}` : ""}${card.lift ? ` lift#${card.lift.index}` : ""} week=${JSON.stringify(days?.map((d) => [d.date.slice(5), d.run?.templateId ?? null]) ?? Object.keys(week as object))}`;
+  } catch (e) {
+    return `home threw ${(e as Error).message}`;
+  }
+}
+
+it("travel west across the week boundary, and east", () => {
+  const out: string[] = [];
+  for (const [from, to, label] of [["Pacific/Auckland", "America/Los_Angeles", "west"], ["America/Los_Angeles", "Pacific/Auckland", "east"]] as const) {
+    process.env.TZ = from;
+    const start = "2026-03-09";
+    const race = "2026-06-28";
+    const p = setup(`travel-${label}`, { ...HYBRID_3_4_TRIM.answers } as never, start);
+    for (let d = plus(start, 1); d <= "2026-04-19"; d = plus(d, 1)) openOn(p, d);
+    // Monday 20 April, 09:00 in `from`.
+    process.env.TZ = from;
+    vi.setSystemTime(new Date(2026, 3, 20, 9, 0));
+    const instant = Date.now();
+    openOn(p, localDateString(new Date(instant)));
+    out.push(`\n${label}: ${from} Mon 20 Apr 09:00 -> ${to}`);
+    out.push(`  in ${from}: ${line(describe(p.state, p.profile, "2026-04-20"))}`);
+    process.env.TZ = to;
+    vi.setSystemTime(instant + 2 * 3600 * 1000);
+    const there = localDateString(new Date());
+    // openOn pins noon of the date; call the rollover as the app would
+    p.today = there;
+    openOn(p, there);
+    out.push(`  landed, ${to} says ${there}: ${line(describe(p.state, p.profile, there))}\n    ${checkMorning(p.state, p.profile, there, null, { setupDate: start, raceDate: race }).join("; ") || "ok"}\n    Home: ${home(p, there)}`);
+    for (let i = 1; i <= 8; i++) {
+      const d = plus(there, i);
+      openOn(p, d);
+      out.push(`  ${d}: ${line(describe(p.state, p.profile, d))} ${checkMorning(p.state, p.profile, d, null, { setupDate: start, raceDate: race }).join("; ")}`);
+    }
+  }
+  process.env.TZ = "UTC";
+  writeFileSync(`${OUT}travel.out`, out.join("\n"));
+}, 300_000);

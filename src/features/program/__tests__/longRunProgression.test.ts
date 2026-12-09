@@ -49,6 +49,7 @@ import {
   RUN_TEMPLATES,
 } from "@/lib/workoutTemplates";
 import {
+  addLocalDays,
   localDateString,
   localWeekKey,
   parseLocalDate,
@@ -657,5 +658,155 @@ describe("degenerate plans stay safe", () => {
     expect(longRunKmForWeek({ ...args, weekIndex: -5 })).toBe(14);
     const beyond = longRunKmForWeek({ ...args, weekIndex: 99 });
     expect(beyond).toBeLessThanOrEqual(32);
+  });
+
+  it("caps a returning runner's long run at +2 km above their longest completed run of the 30 days before it, without perturbing steady runners", () => {
+    const returningCapped = generateRacePlanV2({
+      recentLayoff: "detrained",
+      weekSchedule: generateSchedule(2, 4),
+      raceGoal: { distance: "half", targetDate: targetDate(84) },
+      weeklyRunDays: 4,
+      currentDate: CURRENT,
+      weekStart: WEEK_START,
+      tuning: { volume: "standard", difficulty: "standard" },
+      // Came back two weeks ago, but only ran 4-5 km easy runs and skipped the
+      // opening long runs — calendar re-entry must not climb past the floor.
+      recentRuns: [
+        { date: "2026-04-05", distance: 12000, duration: 4200 },
+        { date: "2026-05-18", distance: 4000, duration: 1500 },
+        { date: "2026-05-24", distance: 5000, duration: 1850 },
+        { date: "2026-05-29", distance: 5000, duration: 1850 },
+      ],
+    });
+    const returningLong = returningCapped.weeks[0].find(
+      (r) => r.type === "long"
+    );
+    expect(LONG_KM_BY_ID.get(returningLong!.templateId)!).toBeLessThanOrEqual(
+      8
+    );
+
+    const steady = generateRacePlanV2({
+      recentLayoff: "none",
+      weekSchedule: generateSchedule(2, 4),
+      raceGoal: { distance: "marathon", targetDate: targetDate(112) },
+      weeklyRunDays: 4,
+      currentDate: CURRENT,
+      weekStart: WEEK_START,
+      tuning: { volume: "standard", difficulty: "standard" },
+      recentRuns: [
+        { date: "2026-05-24", distance: 8000, duration: 2880 },
+        { date: "2026-05-28", distance: 6000, duration: 2160 },
+      ],
+    });
+    const steadyLong = steady.weeks[0].find((r) => r.type === "long");
+    expect(LONG_KM_BY_ID.get(steadyLong!.templateId)!).toBeGreaterThanOrEqual(
+      14
+    );
+  });
+
+  /* Pgm9 STATUS (owner): the cap is one rule for the week given, the weeks
+     shown ahead and the first week back. */
+  describe("the long-run cap, the same in every week", () => {
+    const longKmOf = (week: readonly { type: string; templateId: string }[]) =>
+      LONG_KM_BY_ID.get(week.find((r) => r.type === "long")?.templateId ?? "");
+    const shift = (days: number) =>
+      localDateString(addLocalDays(parseLocalDate(CURRENT), days));
+
+    it("opens a first week back after 21 days or more at the return's rung", () => {
+      // Away 34 days, the race far enough out that the plan is in its
+      // rolling base, where the return's own ramp does not reach: the week
+      // back held the base's 10 km before, from no run at all.
+      const away = generateRacePlanV2({
+        recentLayoff: "detrained",
+        weekSchedule: generateSchedule(2, 4),
+        raceGoal: { distance: "half", targetDate: targetDate(141) },
+        weeklyRunDays: 4,
+        currentDate: CURRENT,
+        weekStart: WEEK_START,
+        tuning: { volume: "standard", difficulty: "standard" },
+        recentRuns: [
+          { date: shift(-61), distance: 16000, duration: 5760 },
+          { date: shift(-34), distance: 16000, duration: 5760 },
+        ],
+      });
+      expect(longKmOf(away.weeks[0])).toBe(8);
+      // A rung a week from there, as the weeks ahead are given.
+      expect(longKmOf(away.weeks[1])).toBe(10);
+    });
+
+    it("counts the 30 days before the long run, not the 21 before its Monday (Eng1 call 15)", () => {
+      // A 14 km run, then a gap and a 6 km run eight days ago. The week's
+      // long run is Saturday 6 June.
+      const plan = (fourteenOn: number) =>
+        generateRacePlanV2({
+          recentLayoff: "gap",
+          weekSchedule: generateSchedule(2, 4),
+          raceGoal: { distance: "marathon", targetDate: targetDate(64) },
+          weeklyRunDays: 4,
+          currentDate: CURRENT,
+          weekStart: WEEK_START,
+          tuning: { volume: "standard", difficulty: "standard" },
+          recentRuns: [
+            { date: shift(fourteenOn), distance: 14000, duration: 5040 },
+            { date: shift(-8), distance: 6000, duration: 2160 },
+          ],
+        });
+      // 25 days before the Monday is 30 before the Saturday: capped at one
+      // rung over the 14 km, the plan's own 14 km stands. The 21 days
+      // before the Monday read only the 6 km, and held it to the return's
+      // opening 12 km.
+      expect(longKmOf(plan(-25).weeks[0])).toBe(14);
+      // A day earlier is outside the month before the long run.
+      expect(longKmOf(plan(-26).weeks[0])).toBe(12);
+    });
+
+    it("shows a week ahead with the long run it will be given, when the plan is followed", () => {
+      // Back ten days ago: a 10 km long run eight days ago. The plan's own
+      // ramp is at 16 km next week; the cap holds this week to 12 km, and a
+      // week ahead to one rung over that, as if this week's were run.
+      const runs = [
+        { date: shift(-57), distance: 12000, duration: 4200 },
+        { date: shift(-10), distance: 6000, duration: 2160 },
+        { date: shift(-8), distance: 10000, duration: 3600 },
+        { date: shift(-4), distance: 6000, duration: 2160 },
+      ];
+      const base = {
+        weekSchedule: generateSchedule(2, 4),
+        raceGoal: { distance: "marathon" as const, targetDate: targetDate(64) },
+        weeklyRunDays: 4,
+        tuning: {
+          volume: "standard" as const,
+          difficulty: "standard" as const,
+        },
+      };
+      const now = generateRacePlanV2({
+        ...base,
+        recentLayoff: "detrained",
+        currentDate: CURRENT,
+        weekStart: WEEK_START,
+        recentRuns: runs,
+      });
+      expect(longKmOf(now.weeks[0])).toBe(12);
+      expect(longKmOf(now.weeks[1])).toBe(14);
+      // Next Monday, this week's runs done as planned: the week given.
+      const nextMonday = shift(7);
+      const done = now.weeks[0].map((run) => {
+        const t = RUN_TEMPLATES.find((x) => x.id === run.templateId)!;
+        return {
+          date: run.date!,
+          distance: (t.config.targetDistanceKm ?? 5) * 1000,
+          duration: t.estimatedDuration * 60,
+        };
+      });
+      const given = generateRacePlanV2({
+        ...base,
+        recentLayoff: "detrained",
+        currentDate: nextMonday,
+        weekStart: localWeekKey(parseLocalDate(nextMonday)),
+        recentRuns: [...done, ...runs],
+        planTotalWeeks: now.totalWeeks,
+      });
+      expect(longKmOf(given.weeks[0])).toBe(longKmOf(now.weeks[1]));
+    });
   });
 });

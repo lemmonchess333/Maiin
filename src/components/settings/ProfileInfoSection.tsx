@@ -2,9 +2,20 @@ import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { User } from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
 import { haptic } from "@/lib/haptic";
-import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
+import type {
+  UserProfile,
+  UpdateProfileOptions,
+  UpdateProfileResult,
+} from "@/lib/auth";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { kgToLb, lbToKg } from "@/lib/weightUnits";
+import {
+  kgToLb,
+  kgToStonePounds,
+  lbToKg,
+  resolveBodyWeightUnit,
+  stonePoundsToKg,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 import { HEIGHT_CM } from "@/lib/bodyMetrics";
 import { DISPLAY_NAME_MAX, validateDisplayName } from "@/lib/displayName";
 import { loadWordFilter } from "@/lib/wordFilter";
@@ -16,27 +27,25 @@ import {
   BIRTH_YEAR_MESSAGES,
   birthYearProblem,
   parseBirthYear,
+  profileAge,
 } from "@/lib/age";
+import { isSex, type Sex } from "@/lib/sex";
 
-type Sex = "male" | "female";
-
-/* The sex the calorie maths uses (`sex`), as setup asks it. This was a
-   Gender control writing `gender`, which nothing reads: a change here never
-   reached a target (App1's first settings fault, grill Q22). Gender as an
-   identity field is gone; an account set up before `sex` existed shows its
-   old answer until it picks one, and `gender` is never written. */
-const SEX_OPTIONS: { value: Sex; label: string }[] = [
+/* The sex the calorie maths uses (`sex`), as setup asks it (App1, grill
+   Q22). Choosing one writes setup's `gender` with it, so the two answers
+   never disagree. With no `sex` stored the maths take the midpoint of the
+   male and female figures (`src/lib/sex.ts`), so the control shows Not set,
+   whatever an older `gender` says. Not set is a choice too, as in Apple
+   Health (owner, 22 November 2026): it takes `sex` off and stores setup's
+   "Prefer not to say" in `gender`, so an answer can be taken back. */
+type SexChoice = Sex | "unset";
+const SEX_OPTIONS: { value: SexChoice; label: string }[] = [
   { value: "male", label: "Male" },
   { value: "female", label: "Female" },
+  { value: "unset", label: "Not set" },
 ];
-
-function sexShown(profile: UserProfile): Sex | undefined {
-  if (profile.sex) return profile.sex;
-  if (profile.gender === "male" || profile.gender === "female") {
-    return profile.gender;
-  }
-  return undefined;
-}
+/** Setup's `gender` for "Prefer not to say" (`DRAFT_GENDERS`). */
+const NO_ANSWER_GENDER = "unspecified";
 
 /* Body metrics are STORED in kg and cm and shown in the unit chosen under
    Units & appearance. These fields showed kg and cm whatever was chosen. */
@@ -49,7 +58,7 @@ function parseNumber(text: string): number {
 }
 
 /** A stored weight as the field shows it: one decimal at most. */
-function weightText(kg: number, unit: "kg" | "lbs"): string {
+function weightText(kg: number, unit: BodyWeightUnit): string {
   return String(Number((unit === "lbs" ? kgToLb(kg) : kg).toFixed(1)));
 }
 
@@ -62,7 +71,10 @@ interface ProfileInfoSectionProps {
   profile: UserProfile;
   name: string;
   setName: (v: string) => void;
-  updateProfile: (data: Partial<UserProfile>) => Promise<UpdateProfileResult>;
+  updateProfile: (
+    data: Partial<UserProfile>,
+    options?: UpdateProfileOptions
+  ) => Promise<UpdateProfileResult>;
   /** Re-reads the profile once a weight saved here has been written. */
   refreshProfile?: () => Promise<void>;
   /** Set1.2 — skip the AccordionSection shell when rendered inside a
@@ -105,7 +117,7 @@ export default function ProfileInfoSection({
     },
     []
   );
-  const weightUnit = profile.preferredWeightUnit === "lbs" ? "lbs" : "kg";
+  const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const heightUnit = profile.preferredHeightUnit === "ft" ? "ft" : "cm";
   /* The weight a change here last saved. The weigh-in queue writes the
      profile on the server, not the profile this screen was handed, so
@@ -124,6 +136,12 @@ export default function ProfileInfoSection({
   // What each field shows, in the chosen unit. Compared as text on blur, so
   // leaving a field untouched never writes back a rounded conversion.
   const [weight, setWeight] = useState(() => weightText(savedKg, weightUnit));
+  const [stone, setStone] = useState(() =>
+    String(kgToStonePounds(savedKg).stone)
+  );
+  const [stonePounds, setStonePounds] = useState(() =>
+    String(kgToStonePounds(savedKg).pounds)
+  );
   const [heightCmText, setHeightCmText] = useState(() =>
     String(Number(savedCm.toFixed(1)))
   );
@@ -132,26 +150,38 @@ export default function ProfileInfoSection({
     String(feetInches(savedCm).inches)
   );
 
+  const sexShown: SexChoice = isSex(profile.sex) ? profile.sex : "unset";
   /* A new sex changes the targets, which are stored, so they are worked
      out again with it through the recipe Settings → Nutrition saves
      (`buildGoalWeightPersistPayload`), as a change of age there does. An
      account with no goal weight keeps its targets until it sets one: the
      recipe would read it as maintaining and could undo a cut set up
      before goal weights existed. */
-  async function saveSex(next: Sex) {
-    if (next === profile.sex) return;
+  async function saveSex(next: SexChoice) {
+    if (next === sexShown) return;
+    const sex = next === "unset" ? undefined : next;
+    // One write: Not set takes `sex` off the profile as it sets `gender`.
+    const save = (patch: Partial<UserProfile>) =>
+      sex
+        ? updateProfile({ ...patch, sex, gender: sex })
+        : updateProfile(
+            { ...patch, gender: NO_ANSWER_GENDER },
+            {
+              remove: ["sex"],
+            }
+          );
     if (profile.goalWeightKg == null) {
-      await updateProfile({ sex: next });
+      await save({});
       return;
     }
     const currentKg = profile.weightKg || 70;
     const { payload } = buildGoalWeightPersistPayload({
-      profile: { ...profile, sex: next },
+      profile: { ...profile, sex },
       currentKg,
       targetKg: profile.goalWeightKg,
       rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
     });
-    await updateProfile({ ...payload, sex: next });
+    await save(payload);
   }
 
   /* The year of birth replaces the age range (App1, grill Q57; the owner
@@ -165,6 +195,7 @@ export default function ProfileInfoSection({
      year less 16. An account set up before the year was asked shows the
      field empty, and its old `age` is used until it adds one. */
   const savedYear = profile.birthYear != null ? String(profile.birthYear) : "";
+  const legacyAge = profileAge(profile);
   const [yearText, setYearText] = useState(savedYear);
   const [yearError, setYearError] = useState<string | null>(null);
 
@@ -236,6 +267,53 @@ export default function ProfileInfoSection({
     }
   }
 
+  function commitStonePounds(e: FocusEvent<HTMLDivElement>) {
+    // Moving between the stone and pounds boxes is still editing one weight.
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    const saved = kgToStonePounds(savedKg);
+    const restore = () => {
+      setStone(String(saved.stone));
+      setStonePounds(String(saved.pounds));
+    };
+    if (
+      stone.trim() === String(saved.stone) &&
+      stonePounds.trim() === String(saved.pounds)
+    ) {
+      return;
+    }
+    const st = parseNumber(stone);
+    const lb = stonePounds.trim() === "" ? 0 : parseNumber(stonePounds);
+    const valid = Number.isInteger(st) && Number.isFinite(lb) && lb >= 0 && lb < 14;
+    const kg = valid ? stonePoundsToKg(st, lb) : NaN;
+    if (!Number.isFinite(kg) || kg < 20 || kg > 350) {
+      restore();
+      return;
+    }
+    try {
+      queueWeightEntry(profile.uid, localDateString(), kg);
+      setSavedHereKg(kg);
+      if (stonePounds.trim() === "") setStonePounds("0");
+      if (refreshProfile)
+        void flushQueuedWeights(profile.uid).then(refreshProfile, () => {});
+    } catch (err) {
+      restore();
+      toast.error(
+        err instanceof Error ? err.message : "Couldn’t save your weight."
+      );
+    }
+  }
+
+  function heightPatch(nextCm: number): Partial<UserProfile> {
+    if (profile.goalWeightKg == null) return { heightCm: nextCm };
+    const { payload } = buildGoalWeightPersistPayload({
+      profile: { ...profile, heightCm: nextCm },
+      currentKg: profile.weightKg || 70,
+      targetKg: profile.goalWeightKg,
+      rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
+    });
+    return { ...payload, heightCm: nextCm };
+  }
+
   /** The bounds are profileSanitizer.js's heightCm range (bodyMetrics),
    *  so the client and the Cloud-Function write path agree on what's
    *  plausible. */
@@ -258,9 +336,8 @@ export default function ProfileInfoSection({
       restore();
       return;
     }
-    const result = await saveField("height", {
-      heightCm: unchanged ? savedCm : Number(next.toFixed(1)),
-    });
+    const roundedCm = unchanged ? savedCm : Number(next.toFixed(1));
+    const result = await saveField("height", heightPatch(roundedCm));
     if (!result.ok && heightRevision.current === submitted) restore();
   }
 
@@ -349,27 +426,61 @@ export default function ProfileInfoSection({
         )}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label
-            htmlFor="profile-weight"
-            className="text-xs text-muted-foreground"
-          >
-            Weight ({weightUnit === "lbs" ? "lb" : "kg"})
-          </label>
-          <input
-            id="profile-weight"
-            type="number"
-            inputMode="decimal"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            onBlur={() => void commitWeight()}
-            className="ds-input mt-1 text-sm font-mono tabular-nums"
-          />
-          <p className="text-xs text-muted-foreground mt-1">
-            Sets your calorie target. Log your weight on Home to keep it
-            current.
-          </p>
-        </div>
+        {weightUnit === "st" ? (
+          <div>
+            <label
+              htmlFor="profile-weight"
+              className="text-xs text-muted-foreground"
+            >
+              Weight (st, lb)
+            </label>
+            <div className="mt-1 flex gap-2" onBlur={commitStonePounds}>
+              <input
+                id="profile-weight"
+                type="number"
+                inputMode="numeric"
+                aria-label="Weight, stone"
+                value={stone}
+                onChange={(e) => setStone(e.target.value)}
+                className="ds-input min-w-0 text-sm font-mono tabular-nums"
+              />
+              <input
+                type="number"
+                inputMode="decimal"
+                aria-label="Weight, pounds"
+                value={stonePounds}
+                onChange={(e) => setStonePounds(e.target.value)}
+                className="ds-input min-w-0 text-sm font-mono tabular-nums"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Sets your calorie target. Log your weight on Home to keep it
+              current.
+            </p>
+          </div>
+        ) : (
+          <div>
+            <label
+              htmlFor="profile-weight"
+              className="text-xs text-muted-foreground"
+            >
+              Weight ({weightUnit === "lbs" ? "lb" : "kg"})
+            </label>
+            <input
+              id="profile-weight"
+              type="number"
+              inputMode="decimal"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              onBlur={() => void commitWeight()}
+              className="ds-input mt-1 text-sm font-mono tabular-nums"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Sets your calorie target. Log your weight on Home to keep it
+              current.
+            </p>
+          </div>
+        )}
         {heightUnit === "ft" ? (
           <div>
             <label
@@ -441,7 +552,7 @@ export default function ProfileInfoSection({
           ariaLabel="Sex for calorie calculation"
           layout="wrap"
           className="mt-1.5"
-          value={sexShown(profile)}
+          value={sexShown}
           onChange={(value) => {
             haptic("light");
             void saveSex(value);
@@ -449,7 +560,9 @@ export default function ProfileInfoSection({
           options={SEX_OPTIONS}
         />
         <p className="mt-1.5 text-xs text-muted-foreground text-pretty">
-          Your calorie and protein targets are worked out from it.
+          {sexShown === "unset"
+            ? "Not set. Your targets and first weights sit halfway between the two."
+            : "Your calorie and protein targets are worked out from it."}
         </p>
       </div>
 
@@ -498,11 +611,13 @@ export default function ProfileInfoSection({
         >
           Your calorie target and heart-rate zones are worked out from it. It’s
           never shown on your profile.
-          {!savedYear && profile.age != null && (
+          {/* The age they use (`profileAge`), never a stored number it
+              does not read as one: a 2 left by the old TDEE field. */}
+          {!savedYear && legacyAge !== undefined && (
             <>
               {" "}
               Until you add it, they use an age of{" "}
-              <span className="font-mono tabular-nums">{profile.age}</span>.
+              <span className="font-mono tabular-nums">{legacyAge}</span>.
             </>
           )}
         </p>

@@ -1,0 +1,74 @@
+{
+  "updatedOn": "2026-11-30",
+  "notes": "DS12 call 4 (owner, 2026-11-30): the race covers on the free Unsplash licence that showed recognisable people are replaced. The free licence does not cover a recognisable person (Unsplash's terms), and Unsplash+ carries model releases, but no Unsplash+ photograph of either city could be found (searched for each landmark, both licences), so each is a free photograph of the city's landmark with no one in it who could be recognised, as the other 60 landmark covers are. Trail Running keeps its cover: its runners are seen from behind, and the owner kept it on 2026-11-12. London 10,000 and the Big Half, supplied by the owner, are kept as the 2026-11-10 provenance section records.",
+  "images": [
+    {
+      "asset": "space-chester-marathon.webp",
+      "raceId": "chester-marathon",
+      "sourceUrl": "https://unsplash.com/photos/brown-and-white-clock-tower-under-blue-sky-during-daytime-wipLaVQ3yYU",
+      "downloadUrl": "https://images.unsplash.com/photo-1600184894865-27f3fdb000d1?ixlib=rb-4.1.0&q=85&fm=jpg&crop=entropy&cs=srgb",
+      "photographer": "Jonny Gios",
+      "license": "Unsplash License",
+      "licenseUrl": "https://unsplash.com/license",
+      "subject": "The Eastgate Clock on Chester's city walls, 1897, against a blue sky, the Grosvenor Hotel's roofs beside it.",
+      "locationEvidence": "Chester, UK: the Eastgate Clock itself, unmistakable; the photo was returned for 'Chester Eastgate clock'.",
+      "retrievedOn": "2026-11-30",
+      "downloadRegistered": "Unsplash download endpoint called via the Unsplash MCP download_asset tool before fetching.",
+      "sourceSha256": "da477f8db20dbcc54e22f3a67eff954bcd60b37420d22e6e9cb0ddf407005c00",
+      "sourceSize": {
+        "width": 6000,
+        "height": 3376
+      },
+      "crop": {
+        "left": 0,
+        "top": 357,
+        "width": 6000,
+        "height": 3000
+      },
+      "processing": "Crop, Lanczos resize to 1200 x 600, WebP (Pillow) method 6 at quality 78, the highest that fits 120,000 bytes from a start of 78. Original colour, no retouching.",
+      "people": "None. The clock's plaque is its own inscription, not a mark.",
+      "replaces": "A crowded Eastgate Street in the Rows: shoppers' faces at the front and shop names (Phase Eight, Timpson).",
+      "output": {
+        "width": 1200,
+        "height": 600,
+        "format": "WebP",
+        "bytes": 85908,
+        "sha256": "996c94653b3dada98fba2da36cbf2a084b569de1496ad98b528a62d38bd8762b"
+      }
+    },
+    {
+      "asset": "space-sheffield-half.webp",
+      "raceId": "sheffield-half",
+      "sourceUrl": "https://unsplash.com/photos/brown-and-gray-concrete-fountain-near-brown-concrete-building-during-daytime-y8bDgamkg1k",
+      "downloadUrl": "https://images.unsplash.com/photo-1604154315861-e1803bfcaf30?ixlib=rb-4.1.0&q=85&fm=jpg&crop=entropy&cs=srgb",
+      "photographer": "Raygar He",
+      "license": "Unsplash License",
+      "licenseUrl": "https://unsplash.com/license",
+      "subject": "Sheffield Town Hall's clock tower over the Peace Gardens' Goodwin fountain bowls, autumn trees either side.",
+      "locationEvidence": "Sheffield, UK: the Town Hall's tower and the Goodwin fountain in the Peace Gardens; returned for 'Sheffield'.",
+      "retrievedOn": "2026-11-30",
+      "downloadRegistered": "Unsplash download endpoint called via the Unsplash MCP download_asset tool before fetching.",
+      "sourceSha256": "51c10facf4a7e840f5e76c53ad836c19ed329951271bcf2eb04c37d1dc204903",
+      "sourceSize": {
+        "width": 7667,
+        "height": 5133
+      },
+      "crop": {
+        "left": 0,
+        "top": 393,
+        "width": 7667,
+        "height": 3834
+      },
+      "processing": "Crop, Lanczos resize to 1200 x 600, WebP (Pillow) method 6 at quality 66, the highest that fits 120,000 bytes from a start of 78. Original colour, no retouching.",
+      "people": "Distant walkers and one seated person at the foot of the source, about 10 px tall at 1200 px; the cut ends above most of them, and no one can be recognised.",
+      "replaces": "A street of Sheffield's old buildings with two passers-by near the camera and a hotel group's sign.",
+      "output": {
+        "width": 1200,
+        "height": 600,
+        "format": "WebP",
+        "bytes": 117482,
+        "sha256": "e27af51d2a463e583721563e3dbc2efca95ae3e624abe8094f28344285c91a5d"
+      }
+    }
+  ]
+}

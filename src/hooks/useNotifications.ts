@@ -71,6 +71,10 @@ export const TRAY_NOTIFICATION_TYPES = [
   // about 24 hours. From the meet-up, not a person: it names nobody, and
   // the row opens Together.
   "circle_meetup_reminder",
+  // A Circle's owner left and the Circle passed to the recipient, who
+  // joined earliest. From the Circle, not a person: it names nobody and no
+  // Circle, and the row opens Together.
+  "circle_handed_on",
   // SOC-P2g — Space-post engagement: props / a comment on the
   // recipient's space post. Rows open the post (the Space when the row
   // carries no post id), not the actor's profile.

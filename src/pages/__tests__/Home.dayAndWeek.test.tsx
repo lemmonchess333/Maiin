@@ -29,7 +29,7 @@ const h = vi.hoisted(() => ({
   streak: 0,
   profile: null as any,
   programState: null as any,
-  workouts: [] as Array<{ id: string; date: string }>,
+  workouts: [] as Array<{ id: string; date: string; exercises: unknown[] }>,
   meals: [] as Array<{ id: string; date: string; calories?: number }>,
   mealsLoading: false,
   mealsError: null as string | null,
@@ -42,11 +42,27 @@ const h = vi.hoisted(() => ({
   unclaimedByDate: new Map(),
   /* Every saved run, as the claim hook reads them. */
   runs: [] as Array<Record<string, unknown>>,
+  refreshProfile: vi.fn(async () => undefined),
+  refreshWorkouts: vi.fn(),
+  refreshMeals: vi.fn(),
+  retryWater: vi.fn(),
+  refreshClaimMap: vi.fn(),
+  refreshHomeData: vi.fn(),
+  refreshSteps: vi.fn(async () => undefined),
 }));
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock("framer-motion", () => {
+  const makeMotionValue = (initial: any) => {
+    let current = initial;
+    return {
+      get: () => current,
+      set: (next: any) => {
+        current = next;
+      },
+    };
+  };
   const strip = (props: any) => {
     const {
       initial: _i,
@@ -58,22 +74,50 @@ vi.mock("framer-motion", () => {
       whileHover: _wh,
       layout: _l,
       custom: _c,
+      style,
       ...rest
     } = props;
-    return rest;
+    if (!style) return rest;
+    const cleanStyle = Object.fromEntries(
+      Object.entries(style).flatMap(([k, v]) => {
+        if (k === "x" || k === "y" || k === "rotate") return [];
+        const val =
+          v && typeof v === "object" && "get" in (v as any)
+            ? (v as any).get()
+            : v;
+        return [[k, val]];
+      })
+    );
+    return { ...rest, style: cleanStyle };
   };
-  return {
-    motion: new Proxy(
-      {},
-      {
-        get: (_t: any, tag: string) => (props: any) => {
+  const tags = new Map<string, (props: any) => any>();
+  const motionProxy = new Proxy(
+    {},
+    {
+      get: (_t: any, tag: string) => {
+        if (!tags.has(tag)) {
           const Tag = tag as any;
-          return <Tag {...strip(props)} />;
-        },
-      }
-    ),
+          tags.set(tag, (props: any) => <Tag {...strip(props)} />);
+        }
+        return tags.get(tag);
+      },
+    }
+  );
+  return {
+    m: motionProxy,
+    motion: motionProxy,
+    LazyMotion: ({ children }: any) => children,
+    domAnimation: {},
+    domMax: {},
     AnimatePresence: ({ children }: any) => children,
     useReducedMotion: () => true,
+    useMotionValue: (v: any) => makeMotionValue(v),
+    useTransform: (mv: any, fn: (v: any) => any) =>
+      makeMotionValue(fn(typeof mv?.get === "function" ? mv.get() : mv)),
+    animate: (mv: any, to: any) => {
+      mv?.set?.(to);
+      return { stop: () => {} };
+    },
   };
 });
 
@@ -82,6 +126,7 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "u1", displayName: "Test" },
     profile: h.profile,
     updateProfile: vi.fn(),
+    refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
 }));
@@ -94,6 +139,7 @@ vi.mock("@/hooks/useWorkouts", () => ({
     workouts: h.workouts,
     getWorkoutsForDate: (date: string) =>
       h.workouts.filter((w) => w.date === date),
+    refresh: h.refreshWorkouts,
   }),
 }));
 vi.mock("@/hooks/useMeals", () => {
@@ -116,6 +162,7 @@ vi.mock("@/hooks/useMeals", () => {
       meals: h.meals,
       loading: h.mealsLoading,
       error: h.mealsError,
+      refresh: h.refreshMeals,
       getDailyTotals,
     }),
   };
@@ -131,10 +178,11 @@ vi.mock("@/hooks/useHomeData", () => ({
     weightAnnouncement: "",
     postWorkoutNudge: null,
     loading: false,
+    refresh: h.refreshHomeData,
   }),
 }));
 vi.mock("@/hooks/useLifetimeRunStats", () => ({
-  useLifetimeRunStats: () => ({ runCount: 0, loading: false }),
+  useLifetimeRunStats: () => ({ runCount: 0, loading: false, refresh: vi.fn() }),
 }));
 vi.mock("@/features/program/useHomeProgram", () => ({
   useHomeProgram: () => ({
@@ -160,6 +208,7 @@ vi.mock("@/hooks/useClaimMapForProgram", () => ({
     runs: h.runs,
     today: "",
     loading: false,
+    refresh: h.refreshClaimMap,
   }),
 }));
 vi.mock("@/features/streaks/useStreaks", () => ({
@@ -183,7 +232,7 @@ vi.mock("@/hooks/useWaterLog", () => ({
     removeDrink: vi.fn(),
     servingMl: 250,
     syncStatus: "idle",
-    retry: vi.fn(),
+    retry: h.retryWater,
   }),
 }));
 vi.mock("@/hooks/useEffectiveTargets", () => ({
@@ -206,7 +255,7 @@ vi.mock("@/hooks/useSteps", () => ({
     status: "unavailable",
     steps: null,
     connect: vi.fn(),
-    refresh: vi.fn(),
+    refresh: h.refreshSteps,
     primingShown: true,
     dismissPriming: vi.fn(),
   }),
@@ -375,11 +424,16 @@ function renderHome() {
   );
 }
 
-/** The week's count above the segments ("1 of 2 sessions this week"). A
- *  week with one discipline says its lifts or runs here and nowhere else
+/** The week's count ("1 of 2 sessions this week"): the line above the
+ *  segments, or on a day with no session the hero's, which leads with the
+ *  week (owner, 2026-11-28); the page says it once either way. A week
+ *  with one discipline says its lifts or runs here and nowhere else
  *  (Trim1 call 1). */
 function weekCount(): string {
-  const line = screen.getByText(/sessions? this\s+week/);
+  expect(screen.getAllByText(/sessions? this\s+week/)).toHaveLength(1);
+  const line =
+    document.querySelector("[data-hero-week-line]") ??
+    screen.getByText(/sessions? this\s+week/);
   return (line.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
@@ -390,13 +444,13 @@ function weekPart(key: "lifts" | "runs" | "food"): string | null {
   return part ? (part.textContent ?? "").replace(/\s+/g, " ").trim() : null;
 }
 
-/** The rest hero's next session, as "Pull A · Tomorrow": its name, then
- *  when. Null when it names none; its suggestion is there either way. */
+/** The rest hero's next session with its day, under the week it leads
+ *  with ("Pull A tomorrow"). Null when it names none; its suggestion is
+ *  there either way. */
 function restCardNext(): string | null {
   expect(screen.getByText("A walk or some mobility helps.")).toBeTruthy();
-  const when = screen.queryByText(/^(Tomorrow|Next session, .+)$/);
-  if (!when) return null;
-  return `${when.previousElementSibling?.textContent ?? ""} · ${when.textContent}`;
+  const next = document.querySelector("[data-hero-week-next]");
+  return next ? (next.textContent ?? "").replace(/\s+/g, " ").trim() : null;
 }
 
 /* 2026 dates, chosen for their weekday: 27 September is a Sunday and
@@ -500,7 +554,9 @@ describe("Home — the date follows the clock", () => {
     });
     const lateSunday = new Date(2026, 8, 27, 23, 59, 30);
     const thisMonday = addLocalDays(lateSunday, -6);
-    h.workouts = [{ id: "w1", date: localDateString(thisMonday) }];
+    h.workouts = [
+      { id: "w1", date: localDateString(thisMonday), exercises: [] },
+    ];
     pinClock(lateSunday);
     renderHome();
     expect(weekCount()).toBe("1 of 2 sessions this week");
@@ -557,7 +613,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
   });
 });
 
-describe("Home — the week's food days are days of 800 kcal or more", () => {
+describe("Home — the week counts every day with food logged", () => {
   beforeEach(() => {
     pinClock(WEDNESDAY);
   });
@@ -602,16 +658,19 @@ describe("Home — the week's food days are days of 800 kcal or more", () => {
     expect(weekPart("food")).toBeNull();
   });
 
-  it("counts a day once its meals reach 800 kcal, today included", () => {
+  /* The owner's call (29 November 2026): a day with any food logged is a
+     day with food logged. The recording's week said "Food logged 0 of 7
+     days" with 468 kcal logged on the Wednesday. */
+  it("counts any day with food logged, today included", () => {
     h.meals = [
       { id: "m1", date: monday(), calories: 2100 },
-      // A coffee and nothing else is not a day of eating.
+      // A coffee and nothing else is food logged.
       { id: "m2", date: tuesday(), calories: 150 },
-      { id: "m3", date: wednesday(), calories: 500 },
+      { id: "m3", date: wednesday(), calories: 168 },
       { id: "m4", date: wednesday(), calories: 300 },
     ];
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 2 of 7 days");
+    expect(weekPart("food")).toBe("Food logged 3 of 7 days");
   });
 });
 
@@ -628,7 +687,7 @@ describe("Home — the rest-day card names tomorrow", () => {
     renderHome();
 
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeTruthy();
-    expect(restCardNext()).toBe("Run · Tomorrow");
+    expect(restCardNext()).toBe("Run tomorrow");
     fireEvent.click(screen.getByRole("button", { name: "See tomorrow" }));
     // Runs are pinned to dates (ADR-0002), so the day opens by its date.
     expect(screen.getByTestId("location").textContent).toBe(
@@ -648,7 +707,7 @@ describe("Home — the rest-day card names tomorrow", () => {
     // Anchor: with the run still on Thursday, the card names it.
     h.programState = programStateWith({ runDays: [runDay(thursday)] });
     const kept = renderHome();
-    expect(restCardNext()).toBe("Easy 30 · Tomorrow");
+    expect(restCardNext()).toBe("Easy 30 tomorrow");
     kept.unmount();
 
     h.programState = programStateWith({
@@ -656,7 +715,8 @@ describe("Home — the rest-day card names tomorrow", () => {
     });
     renderHome();
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeTruthy();
-    expect(restCardNext()).toBeNull();
+    // Not Thursday's: the next session is the run on the day it moved to.
+    expect(restCardNext()).toBe("Easy 30 on Friday");
   });
 
   it("reads a run with no date or week as this week's, as the resolver does", () => {
@@ -676,13 +736,15 @@ describe("Home — the rest-day card names tomorrow", () => {
     // Anchor: the same plan with a Thursday run names it.
     h.programState = programStateWith({ runDays: [undated(1), undated(4)] });
     const withThursday = renderHome();
-    expect(restCardNext()).toBe("Easy 30 · Tomorrow");
+    expect(restCardNext()).toBe("Easy 30 tomorrow");
     withThursday.unmount();
 
     h.programState = programStateWith({ runDays: [undated(1)] });
     renderHome();
     expect(screen.getByRole("heading", { name: "Rest day" })).toBeTruthy();
-    expect(restCardNext()).toBeNull();
+    // Not Thursday's: the next is Monday's, a run day of next week whose
+    // runs are not yet written.
+    expect(restCardNext()).toBe("Run on Monday");
   });
 
   it("names a lift day as Train names it in its week", () => {
@@ -696,7 +758,7 @@ describe("Home — the rest-day card names tomorrow", () => {
       ],
     });
     renderHome();
-    expect(restCardNext()).toBe("Pull A · Tomorrow");
+    expect(restCardNext()).toBe("Pull A tomorrow");
   });
 });
 
@@ -747,5 +809,42 @@ describe("Home — the streak flame (Mob1 call 4)", () => {
     expect(
       within(sheet).getByRole("link", { name: "See your badges" })
     ).toHaveAttribute("href", "/user/u1?badges=all");
+  });
+});
+
+describe("Home — pull to refresh", () => {
+  it("pulls down to refresh workouts, meals, water, claim map, home data, profile, and steps", () => {
+    pinClock(WEDNESDAY);
+    h.refreshProfile.mockClear();
+    h.refreshWorkouts.mockClear();
+    h.refreshMeals.mockClear();
+    h.retryWater.mockClear();
+    h.refreshClaimMap.mockClear();
+    h.refreshHomeData.mockClear();
+    h.refreshSteps.mockClear();
+    Object.defineProperty(window, "scrollY", {
+      value: 0,
+      writable: true,
+      configurable: true,
+    });
+
+    const { container } = renderHome();
+    const indicator = container.querySelector("[data-pull-indicator]");
+    expect(indicator).not.toBeNull();
+    const shell = indicator!.parentElement!;
+
+    fireEvent.touchStart(shell, { touches: [{ clientX: 180, clientY: 100 }] });
+    fireEvent.touchMove(shell, { touches: [{ clientX: 180, clientY: 280 }] });
+    fireEvent.touchEnd(shell, {
+      changedTouches: [{ clientX: 180, clientY: 280 }],
+    });
+
+    expect(h.refreshWorkouts).toHaveBeenCalledTimes(1);
+    expect(h.refreshMeals).toHaveBeenCalledTimes(1);
+    expect(h.retryWater).toHaveBeenCalledTimes(1);
+    expect(h.refreshClaimMap).toHaveBeenCalledTimes(1);
+    expect(h.refreshHomeData).toHaveBeenCalledTimes(1);
+    expect(h.refreshProfile).toHaveBeenCalledTimes(1);
+    expect(h.refreshSteps).toHaveBeenCalledTimes(1);
   });
 });

@@ -70,7 +70,7 @@ describe("ExercisePicker row: see it vs add it", () => {
     fireEvent.click(box);
     expect(box).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByTestId("form-content")).toBeNull();
-    expect(screen.getByText(/1 exercise selected/)).toBeInTheDocument();
+    expect(screen.getByText(/Add 1 exercise/)).toBeInTheDocument();
   });
 
   it("the row body opens the detail sheet without touching the selection", async () => {
@@ -163,7 +163,7 @@ describe("ExercisePicker row: see it vs add it", () => {
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "Dips" }));
     const add = screen.getByRole("button", {
-      name: "1 exercise selected — Add to workout",
+      name: "Add 1 exercise",
     });
     fireEvent.click(add);
     expect(add).toHaveAttribute("aria-busy", "true");
@@ -184,7 +184,7 @@ describe("ExercisePicker row: see it vs add it", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "1 exercise selected — Add to workout",
+        name: "Add 1 exercise",
       })
     );
     await act(async () => resolveSave?.(true));
@@ -240,7 +240,7 @@ describe("ExercisePicker row: see it vs add it", () => {
     const discard = screen.getByRole("button", { name: "Discard" });
     fireEvent.click(
       screen.getByRole("button", {
-        name: "2 exercises selected — Add to workout",
+        name: "Add 2 exercises",
       })
     );
     fireEvent.click(discard);
@@ -275,13 +275,13 @@ describe("ExercisePicker row: see it vs add it", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Dips" }));
     fireEvent.click(
       screen.getByRole("button", {
-        name: "1 exercise selected — Add to workout",
+        name: "Add 1 exercise",
       })
     );
     rerender(picker(["dips"]));
     expect(
       screen.getByRole("button", {
-        name: "1 exercise selected — Add to workout",
+        name: "Add 1 exercise",
       })
     ).toHaveAttribute("aria-busy", "true");
     await act(async () => resolveSave?.(false));
@@ -308,7 +308,7 @@ describe("ExercisePicker row: see it vs add it", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Dips" }));
     fireEvent.click(
       screen.getByRole("button", {
-        name: "1 exercise selected — Add to workout",
+        name: "Add 1 exercise",
       })
     );
     await waitFor(() =>
@@ -531,20 +531,20 @@ describe("ExercisePicker row: see it vs add it", () => {
   });
 
   it("opens the sheet above the picker, not behind it", () => {
-    /* On a phone the sheet opened at its default z-50 under the picker's
-       9999: nothing showed, and the open sheet made everything else inert,
+    /* On a phone the sheet opened at its default z-50 under the picker:
+       nothing showed, and the open sheet made everything else inert,
        so the screen froze. */
     mount();
-    const picker = Array.from(document.body.querySelectorAll("div")).find(
-      (el) => el.style.zIndex === "9999"
-    );
-    expect(picker).toBeDefined();
+    const picker = screen.getByRole("dialog", { name: "Add exercise" });
+    const pickerZ = zClass(picker);
+    expect(pickerZ).toBeGreaterThanOrEqual(70);
+    expect(pickerZ).toBeLessThan(9999);
     fireEvent.click(screen.getByRole("button", { name: "Dips details" }));
     const sheet = screen.getByRole("dialog", { name: "Dips" });
-    expect(zClass(sheet)).toBeGreaterThan(9999);
+    expect(zClass(sheet)).toBeGreaterThan(pickerZ);
     expect(
       zClass(document.querySelector("[data-vaul-overlay]"))
-    ).toBeGreaterThan(9999);
+    ).toBeGreaterThan(pickerZ);
   });
 
   it("scrolls the form and keeps the action in reach under it", async () => {
@@ -567,6 +567,6 @@ describe("ExercisePicker row: see it vs add it", () => {
       key: "Escape",
     });
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByText(/1 exercise selected/)).toBeInTheDocument();
+    expect(screen.getByText(/Add 1 exercise/)).toBeInTheDocument();
   });
 });

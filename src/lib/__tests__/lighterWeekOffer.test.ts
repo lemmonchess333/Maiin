@@ -17,6 +17,7 @@
 import { describe, it, expect } from "vitest";
 import {
   lighterWeekOffer,
+  lighterWeekOfferCanStand,
   lighterWeekTrigger,
   type LighterWeekDoc,
 } from "../lighterWeekOffer";
@@ -43,7 +44,9 @@ function doc(
 ): LighterWeekDoc {
   const [liftSessions, liftTonnage] = overrides.lift ?? [3, 10000];
   const [runSessions, runKm] = overrides.run ?? [3, 20];
-  return {
+  /* Built as the writer stores it, adherence included, though the
+     decision no longer reads it (Eng1 call 7). */
+  const written = {
     performanceIndex: overrides.deloadIndex ?? 82,
     deloadIndex: overrides.deloadIndex ?? 82,
     deloadRecommended: overrides.deload ?? true,
@@ -56,6 +59,7 @@ function doc(
     aggregates: { liftSessions, liftTonnage, runSessions, runKm },
     baseline: { liftTonnage: 10000, runKm: 20, weeksUsed: 4 },
   };
+  return written;
 }
 
 function offer(
@@ -101,7 +105,6 @@ describe("one decision for both sports (Q11)", () => {
       const lifted = doc({
         recovery,
         deloadIndex: recovery === 40 ? 82 : 72,
-        adherence: recovery === 40 ? 80 : 40,
         lift: [4, 13000],
         run: [0, 0],
       });
@@ -132,12 +135,16 @@ describe("its words match the reason that fired", () => {
     );
   });
 
-  it("slipping: a high week while the plan's targets are missed", () => {
+  it("names no reason for missed targets: the engine has none (Eng1 call 7)", () => {
+    /* "Slipping" (70 or more while the plan's targets were missed) went
+       with the engine's branch, LIFT-EV-09. A stored week flagged before
+       then, at a reading only that branch could flag, says the week. */
     const week = doc({ deloadIndex: 74, adherence: 40, lift: [3, 12000] });
-    expect(lighterWeekTrigger(week, null, null)).toBe("slipping");
+    expect(lighterWeekTrigger(week, null, null)).toBeNull();
     expect(offer(week)!.reason).toBe(
-      "You lifted 20% more than your usual week while missing your plan’s targets. A lighter week halves your sets and shortens your runs."
+      "You lifted 20% more than your usual week. A lighter week halves your sets and shortens your runs."
     );
+    expect(offer(week)!.reason).not.toMatch(/target/);
   });
 
   it("follows the engine's order when more than one reason holds", () => {
@@ -160,13 +167,8 @@ describe("its words match the reason that fired", () => {
             const previous =
               prev === undefined ? null : doc({ deloadIndex: prev });
             const trigger = lighterWeekTrigger(week, previous, null);
-            const engine = shouldRecommendDeload(
-              idx,
-              recovery,
-              adherence,
-              prev,
-              undefined
-            );
+            // Adherence is swept to show it no longer moves either.
+            const engine = shouldRecommendDeload(idx, recovery, prev);
             expect(
               trigger !== null,
               `${idx}/${recovery}/${adherence}/${prev}`
@@ -200,7 +202,7 @@ describe("its words match the reason that fired", () => {
     const reasons = [
       offer(doc({ recovery: 40 })),
       offer(doc({ deloadIndex: 88 }), { previous: doc({ deloadIndex: 86 }) }),
-      offer(doc({ deloadIndex: 74, adherence: 40 })),
+      offer(doc({ deloadIndex: 74, lift: [3, 12000] })),
     ].map((o) => o!.reason);
     for (const reason of reasons) {
       expect(reason, reason).not.toMatch(/\b(load|volume|baseline|index)\b/i);
@@ -249,5 +251,34 @@ describe("only a lighter week that can be taken", () => {
         distance: "marathon",
       })
     ).not.toBeNull();
+  });
+
+  /* Train asks this of the plan alone, before the week's figures are
+     read, to know whether an offer it drew earlier in the week could
+     still be there (`lighterWeekOfferMemory`). It has to give the answer
+     the decision itself gives for a week the engine flagged. */
+  it("says from the plan alone whether an offer could stand", () => {
+    const plans = [
+      { lighterWeekAllowed: true, ...NO_RACE },
+      { lighterWeekAllowed: false, ...NO_RACE },
+      ...[0, 5, 11, 12, 13, 14, 15].map((currentWeek) => ({
+        lighterWeekAllowed: true,
+        currentWeek,
+        ...MARATHON,
+      })),
+      {
+        lighterWeekAllowed: true,
+        currentWeek: 13,
+        totalWeeks: undefined,
+        distance: "marathon" as const,
+      },
+    ];
+    for (const plan of plans) {
+      expect(lighterWeekOfferCanStand(plan), JSON.stringify(plan)).toBe(
+        offer(doc({ recovery: 40 }), plan) !== null
+      );
+    }
+    expect(lighterWeekOfferCanStand(plans[0])).toBe(true);
+    expect(lighterWeekOfferCanStand(plans[1])).toBe(false);
   });
 });

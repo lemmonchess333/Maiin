@@ -54,16 +54,20 @@ struct TodayWidgetView: View {
             TodayInline(day: day)
                 .accessoryCard(disc: false)
         case .accessoryRectangular:
-            TodayRectangular(day: day, week: entry.snapshot?.week)
-                .staleMark(entry.stale)
+            TodayRectangular(
+                day: day,
+                week: entry.snapshot?.week.flatMap { $0.index(of: entry.date) != nil ? $0 : nil },
+                stale: entry.stale && day != nil
+            )
+                .staleMark(entry.stale && day != nil)
                 .accessoryCard(disc: false)
         case .systemMedium:
             TodayMedium(entry: entry, day: day)
-                .staleMark(entry.stale)
+                .staleMark(entry.stale && day != nil)
                 .homeWidgetCard(light: light)
         default:
             TodaySmall(day: day)
-                .staleMark(entry.stale)
+                .staleMark(entry.stale && day != nil)
                 .homeWidgetCard(light: light)
         }
     }
@@ -90,13 +94,20 @@ extension WidgetDay {
         }
     }
 
-    /// The kicker's colour: green once done, else the sport's.
+    /// Skipped days travel as `state: .done` for backwards schema parity,
+    /// but render neutrally without a completion checkmark.
+    var isSkipped: Bool {
+        state == .done && kicker == "Skipped today"
+    }
+
+    /// The kicker's colour: green once completed, neutral if skipped, else the sport's.
     var kickerColor: Color {
-        state == .done ? Palette.done : WidgetPalette.sportText(sport)
+        if isSkipped { return .secondary }
+        return state == .done ? Palette.done : WidgetPalette.sportText(sport)
     }
 
     var kickerSymbol: String? {
-        state == .done ? WidgetGlyph.of(self) : nil
+        state == .done && !isSkipped ? WidgetGlyph.of(self) : nil
     }
 }
 
@@ -217,6 +228,7 @@ struct TodayMedium: View {
 struct TodayRectangular: View {
     let day: WidgetDay?
     let week: WidgetWeek?
+    var stale: Bool = false
 
     private func lines(_ day: WidgetDay) -> [String] {
         let detail = day.state == .planned ? day.detail : ""
@@ -241,6 +253,7 @@ struct TodayRectangular: View {
             }
         }
         .font(.caption)
+        .padding(.trailing, stale ? 14 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }

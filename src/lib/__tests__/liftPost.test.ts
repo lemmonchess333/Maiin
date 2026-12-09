@@ -8,6 +8,7 @@ import {
   postedExercises,
   type LiftForPost,
   liftPostLeadArt,
+  liftPostLead,
 } from "../liftPost";
 import type { WorkoutExercise } from "../savedWorkouts";
 import { group } from "@/test/localeGrouping";
@@ -486,5 +487,140 @@ describe("moments on a lift post (Soc15)", () => {
       expect(post).not.toHaveProperty("moments");
       expect(post).not.toHaveProperty("prCount");
     }
+  });
+});
+
+describe("liftPostLead: what a lift post's card leads with (owner, 2026-11-28)", () => {
+  const row = (
+    name: string,
+    setCount: number,
+    targetReps: number,
+    targetWeightKg: number,
+    exerciseId?: string
+  ) => ({
+    name,
+    ...(exerciseId ? { exerciseId } : {}),
+    summary: "",
+    setCount,
+    targetReps,
+    targetWeightKg,
+  });
+  const SQUAT = row("Barbell Squat", 4, 5, 100, "squat");
+  const CURL = row("Cable Curl", 3, 12, 20, "cable-curl");
+
+  it("is the strongest PR moment by estimated max, a squat over a curl", () => {
+    const squatPr = {
+      kind: "pr" as const,
+      exercise: "Barbell Squat",
+      weightKg: 105,
+      reps: 5,
+    };
+    const lead = liftPostLead({
+      exercises: [CURL, SQUAT],
+      moments: [
+        { kind: "streak", days: 30 },
+        { kind: "pr", exercise: "Cable Curl", weightKg: 25, reps: 12 },
+        squatPr,
+      ],
+    });
+    expect(lead).toEqual({
+      kind: "best",
+      exercise: "Barbell Squat",
+      exerciseId: "squat",
+      weightKg: 105,
+      reps: 5,
+      moment: squatPr,
+    });
+    // The very moment, so the card can leave it out of its rows.
+    expect(lead?.kind === "best" && lead.moment).toBe(squatPr);
+  });
+
+  it("finds a PR's lift by the catalogue when the post's rows do not name it", () => {
+    const lead = liftPostLead({
+      exercises: [],
+      moments: [{ kind: "pr", exercise: "Bench Press", weightKg: 90, reps: 3 }],
+    });
+    expect(lead).toMatchObject({ kind: "best", exerciseId: "bench-press" });
+  });
+
+  it("reads an older post's PR line, which stored the weight alone", () => {
+    expect(
+      liftPostLead({
+        exercises: [SQUAT],
+        moments: [],
+        prHit: true,
+        prExercise: "Barbell Squat",
+        prWeight: 102.5,
+      })
+    ).toEqual({
+      kind: "best",
+      exercise: "Barbell Squat",
+      exerciseId: "squat",
+      weightKg: 102.5,
+      reps: null,
+      moment: null,
+    });
+    // A PR line with no weight says nothing to lead with.
+    expect(
+      liftPostLead({
+        exercises: [SQUAT],
+        moments: [],
+        prHit: true,
+        prExercise: "Barbell Squat",
+      })
+    ).toMatchObject({ kind: "set", exercise: "Barbell Squat" });
+  });
+
+  it("is otherwise the lift its drawing is of, as the post lists its set", () => {
+    // A lift with no drawing first: the drawn one leads, as the picture does.
+    const own = row("My Own Press", 3, 10, 40);
+    expect(liftPostLead({ exercises: [own, SQUAT], moments: [] })).toEqual({
+      kind: "set",
+      exercise: "Barbell Squat",
+      exerciseId: "squat",
+      weightKg: 100,
+      reps: 5,
+      timed: false,
+      sets: 4,
+    });
+  });
+
+  it("takes the first loaded row when no lift is drawn, then the first with reps", () => {
+    const own = row("My Own Press", 3, 10, 40);
+    const ownBw = row("My Own Hang", 3, 6, 0);
+    expect(
+      liftPostLead({ exercises: [ownBw, own], moments: [] })
+    ).toMatchObject({ exercise: "My Own Press", weightKg: 40 });
+    expect(liftPostLead({ exercises: [ownBw], moments: [] })).toMatchObject({
+      exercise: "My Own Hang",
+      weightKg: 0,
+      reps: 6,
+    });
+  });
+
+  it("reads a hold in seconds", () => {
+    expect(
+      liftPostLead({
+        exercises: [row("Plank", 3, 60, 0, "plank")],
+        moments: [],
+      })
+    ).toMatchObject({ kind: "set", timed: true, reps: 60 });
+  });
+
+  it("is null for a post with no figures to lead with", () => {
+    expect(
+      liftPostLead({
+        exercises: [{ name: "Bench Press", summary: "3×8×60 kg" }],
+        moments: [],
+      })
+    ).toBeNull();
+    expect(liftPostLead({ exercises: undefined, moments: [] })).toBeNull();
+    // An exercise with no set done is passed over.
+    expect(
+      liftPostLead({
+        exercises: [row("Barbell Squat", 0, 5, 100, "squat")],
+        moments: [],
+      })
+    ).toBeNull();
   });
 });

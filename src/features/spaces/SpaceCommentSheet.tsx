@@ -3,6 +3,7 @@ import { MoreHorizontal, Trash2 } from "lucide-react";
 import { describeRejection } from "@/lib/callableErrors";
 import { IconButton } from "@/components/ui/IconButton";
 import Avatar from "@/components/Avatar";
+import ProfileLink from "@/components/social/ProfileLink";
 import CommentPanels, {
   type CommentPanel,
 } from "@/components/social/CommentPanels";
@@ -94,6 +95,7 @@ export default function SpaceCommentSheet({
     } catch (err) {
       // Said in the sheet, with Try again, not as "No comments yet".
       logger.error("[SpaceComments] load failed", err);
+      loadedForRef.current = null;
       setFailed(true);
     }
   }, [spaceId, postId]);
@@ -239,17 +241,28 @@ export default function SpaceCommentSheet({
         const isOwn = user?.uid === c.authorId;
         return (
           <div key={c.id} className="flex items-start gap-2.5">
-            <Avatar
-              photoURL={c.authorPhotoURL}
-              displayName={c.authorName || "Athlete"}
-              size="sm"
-            />
+            <ProfileLink
+              uid={c.authorId}
+              ariaLabel={`View ${c.authorName || "athlete"}’s profile`}
+              onClick={() => onOpenChange(false)}
+              className="shrink-0"
+            >
+              <Avatar
+                photoURL={c.authorPhotoURL}
+                displayName={c.authorName || "Athlete"}
+                size="sm"
+              />
+            </ProfileLink>
             <div className="flex-1 min-w-0">
-              <div className="flex items-baseline gap-2">
-                <p className="text-sm font-semibold text-foreground truncate">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <ProfileLink
+                  uid={c.authorId}
+                  onClick={() => onOpenChange(false)}
+                  className="block min-w-0 text-sm font-semibold text-foreground truncate hover:underline"
+                >
                   {c.authorName || "Athlete"}
-                </p>
-                <span className="text-caption text-muted-foreground shrink-0">
+                </ProfileLink>
+                <span className="text-micro text-muted-foreground shrink-0">
                   {c.createdAt?.toDate ? getTimeAgo(c.createdAt.toDate()) : ""}
                 </span>
               </div>

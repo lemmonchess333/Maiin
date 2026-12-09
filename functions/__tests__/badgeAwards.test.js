@@ -209,6 +209,66 @@ describe("awardBadges — the one transaction", () => {
     });
   });
 
+  it("awards early_bird when stored earlyLogDays already holds 5 days even on a later trigger", async () => {
+    const db = memoryFirestore({
+      [STREAKS]: {
+        badges: [],
+        earlyLogDays: [
+          "2026-05-01",
+          "2026-05-02",
+          "2026-05-03",
+          "2026-05-04",
+          "2026-05-05",
+        ],
+      },
+    });
+    const got = await awards.awardBadges(
+      db,
+      UID,
+      ["first_step"],
+      { kind: "workout", id: "w-late" },
+      { nowMs: NOW }
+    );
+    expect(got).toContain("early_bird");
+    expect(earned(db)).toContain("early_bird");
+  });
+
+  it("backfills historical 90-day early logs when an early workout lands", async () => {
+    const db = memoryFirestore({
+      [`users/${UID}`]: { timezone: "Europe/London" },
+      [STREAKS]: { badges: [] },
+      [`users/${UID}/meals/m1`]: {
+        date: "2026-05-01",
+        items: [{ name: "Oats" }],
+        createdAt: new Date("2026-05-01T05:15:00.000Z"),
+      },
+      [`users/${UID}/meals/m2`]: {
+        date: "2026-05-03",
+        items: [{ name: "Oats" }],
+        createdAt: new Date("2026-05-03T05:20:00.000Z"),
+      },
+      [`users/${UID}/workouts/w-old-1`]: {
+        date: "2026-05-08",
+        createdAt: new Date("2026-05-08T05:10:00.000Z"),
+      },
+      [`users/${UID}/runs/r-old-1`]: {
+        date: "2026-05-12",
+        distance: 5000,
+        duration: 1500,
+        completedAt: new Date("2026-05-12T05:30:00.000Z"),
+      },
+    });
+    await awards.awardForWorkout(
+      db,
+      UID,
+      "w-today",
+      { date: DAY, createdAt: new Date("2026-05-20T05:05:00.000Z") },
+      { nowMs: NOW }
+    );
+    expect(stored(db).earlyLogDays).toHaveLength(5);
+    expect(earned(db)).toContain("early_bird");
+  });
+
   it("writes nothing for an account being deleted", async () => {
     const db = memoryFirestore({
       [`accountDeletionRequests/${UID}`]: { uid: UID, status: "running" },

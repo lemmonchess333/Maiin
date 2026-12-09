@@ -1,10 +1,6 @@
 /** A lift day's state on Train's session card. */
 export type LiftDayStatus =
-  | "today"
-  | "upcoming"
-  | "completed"
-  | "skipped"
-  | "missed";
+  "today" | "upcoming" | "completed" | "skipped" | "missed";
 
 /**
  * A lift day's state on Train, from its flags and where it sits.
@@ -26,11 +22,14 @@ export function liftDayStatus(
   return where.cursor ? "today" : "upcoming";
 }
 
-/** The card's word for each state, beside the day's category. */
+/** The card's word for each state, beside the day's category. A missed
+ *  day says "Not done" (owner, 28 November 2026): the state stays, the
+ *  word stops blaming (DESIGN_GUIDE §14n (47)), and Your plan says the same
+ *  of its most recent undone session. */
 export const LIFT_DAY_STATUS_LABEL: Record<LiftDayStatus, string> = {
   today: "Up next",
   upcoming: "Upcoming",
   completed: "Completed",
   skipped: "Skipped",
-  missed: "Missed",
+  missed: "Not done",
 };

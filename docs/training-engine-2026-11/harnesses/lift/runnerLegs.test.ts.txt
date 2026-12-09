@@ -1,0 +1,24 @@
+import { it } from "vitest";
+import { BASE, build } from "./checks";
+import { primaryJudgementForExercise } from "@/features/program/volumeModel";
+const LEG = new Set(["Quads","Hamstrings","Glutes"]);
+const legSets = (d: { exercises: { exerciseId: string; sets: number }[] }) => d.exercises.reduce((s, e) => s + (LEG.has(String(primaryJudgementForExercise(e as never))) ? e.sets : 0), 0);
+
+it("weekly leg sets: Support my running against Get stronger, beside a run plan", () => {
+  const out: string[] = [];
+  for (const days of [2, 3, 4])
+    for (const minutes of [30, 45, 60, 75])
+      for (const exp of ["beginner", "intermediate"] as const) {
+        const cell: string[] = [];
+        for (const goal of ["running", "strength", "general", "hypertrophy"] as const) {
+          const p = build({ primaryGoal: goal, daysPerWeek: days, sessionMinutes: minutes, experience: exp, runFrequency: "regular", runMode: "freeform", weeklyRunDays: 3 } as never);
+          const w = p.programState!.workouts;
+          const legs = w.reduce((s, d) => s + legSets(d), 0);
+          const all = w.reduce((s, d) => s + d.exercises.reduce((t, e) => t + e.sets, 0), 0);
+          const main = w[0].exercises[0];
+          cell.push(`${goal} legs ${legs}/${all} main ${main.sets}x${main.repRange?.join("-") ?? main.reps}`);
+        }
+        out.push([days + "d", minutes + "m", exp, ...cell].join("\t"));
+      }
+  console.log(out.join("\n"));
+});
