@@ -97,16 +97,39 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
       let page = query.orderBy(FieldPath.documentId()).limit(PAGE_SIZE);
       if (cursor) page = page.startAfter(firestore.doc(cursor));
       const snap = await page.get();
+      let lastCommittedCursor = cursor;
       for (const doc of snap.docs) {
-        await checkpoint();
-        await visit(doc);
+        const result = await visit(doc);
         cursor = doc.ref.path;
-        // Advance only AFTER the effect commits. Replays remain idempotent.
-        await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
+        if (result !== false) {
+          // Mutated a matching record: verify lease and advance cursor right
+          // after the effect commits so replays remain idempotent without
+          // hammering the single work doc on every skipped document.
+          await checkpoint();
+          await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
+          lastCommittedCursor = cursor;
+        } else {
+          // Skipped record: run the in-memory timeout/lease check with zero
+          // Firestore writes, flushing the cursor once only if yielding mid-page.
+          try {
+            await checkpoint();
+          } catch (err) {
+            if (cursor && cursor !== lastCommittedCursor) {
+              await workRef.set(
+                { [name]: { cursor, done: false } },
+                { merge: true }
+              );
+            }
+            throw err;
+          }
+        }
       }
       if (snap.size < PAGE_SIZE) {
         await workRef.set({ [name]: { done: true } }, { merge: true });
         return;
+      }
+      if (cursor && cursor !== lastCommittedCursor) {
+        await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
       }
     }
   }
@@ -162,23 +185,27 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
   // not profile/content fields, and resume after the last committed edge.
   await scan("legacy_users", firestore.collectionGroup("users").select(), async (doc) => {
     const path = doc.ref.path.split("/");
-    if (path.length !== 4 || doc.id !== uid) return;
+    if (path.length !== 4 || doc.id !== uid) return false;
     if (path[0] === "kudos") {
       await removeCountedEdge({ firestore, ref: doc.ref, parent: firestore.doc(`activities/${path[1]}`), counter: "kudosCount" });
     } else if (["following", "followers", "blocks", "blockedBy", "followRequests"].includes(path[0])) {
       await doc.ref.delete();
+    } else {
+      return false;
     }
   });
   await scan("legacy_likes", firestore.collectionGroup("likes").select(), async (doc) => {
     if (doc.id === uid && is(doc, /^spaces\/[^/]+\/posts\/[^/]+\/likes\/[^/]+$/)) {
       await removeCountedEdge({ firestore, ref: doc.ref, parent: doc.ref.parent.parent, counter: "likeCount" });
+    } else {
+      return false;
     }
   });
   // Legacy crew, circle and challenge documents can outlive their parents.
   for (const collection of ["members", "participants"]) {
     await scan(`legacy_${collection}`, firestore.collectionGroup(collection).select(), async (doc) => {
       const parts = doc.ref.path.split("/");
-      if (parts.length !== 4 || doc.id !== uid) return;
+      if (parts.length !== 4 || doc.id !== uid) return false;
       if (collection === "members" && parts[0] === "goalSpaces") {
         await leaveGoalSpaceRow(doc);
       } else if (collection === "members" && parts[0] === "groups") {
@@ -188,6 +215,8 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
       } else if (collection === "participants" && parts[0] === "challenges") {
         // With its progress markers (challengeParticipationCleanup.js).
         await firestore.recursiveDelete(doc.ref);
+      } else {
+        return false;
       }
     });
   }

@@ -24,6 +24,7 @@ import ChartReading, {
   type ChartReadingLine,
 } from "@/components/analytics/ChartReading";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 
 /** What the bars can show: the three figures above them. */
 export type SummaryMetric = "sessions" | "volume" | "distance";
@@ -214,8 +215,10 @@ export default function PeriodSummaryCard({
         {/* The chart's figure against the range before, in a sentence,
             where "Compared with the 30 days before" stood: the sentence
             names the same range, with the number and which way it moved,
-            and the other figures' arrows read by it. Until the range
-            before is known, or for an account younger than the range, the
+            and the other figures' arrows read by it. While the range
+            before is being read the sentence's place is held
+            (`ChartReading`), so its landing moves nothing. Where that
+            read failed, or for an account younger than the range, the
             line it replaced stays, and the next one says when it
             compares. */}
         {comparedWith && reading && !reading.waiting ? (
@@ -288,6 +291,22 @@ export default function PeriodSummaryCard({
                       {f.change.direction === "up" ? "Up" : "Down"}{" "}
                       {f.change.text} on {comparedWith}
                     </span>
+                  </span>
+                )}
+                {/* The change comes with the sentence. While that is on
+                    its way (`reading.pending`) its line is held: with no
+                    lifting to compare, no figure has a change until the
+                    read lands, and the row grew a line under the chart's
+                    switch when it did. */}
+                {!f.change && f.reading?.pending && comparedWith && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="change-pending"
+                    className="block text-xs font-semibold"
+                  >
+                    <SkeletonText className="font-mono tabular-nums">
+                      {`↑ ${f.value}`}
+                    </SkeletonText>
                   </span>
                 )}
               </button>

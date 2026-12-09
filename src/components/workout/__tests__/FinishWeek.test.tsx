@@ -141,7 +141,7 @@ describe("FinishWeek", () => {
     expect(segments[0]).not.toHaveAttribute("data-arriving");
   });
 
-  it("holds its place unseen while the week is read", () => {
+  it("shows a quiet visible placeholder while the week is read", () => {
     const { container } = render(
       <FinishWeek
         read={{ status: "loading" }}
@@ -151,9 +151,10 @@ describe("FinishWeek", () => {
     );
     const block = container.querySelector("[data-finish-week]");
     expect(block).toHaveAttribute("data-finish-week", "loading");
-    expect(block).toHaveClass("invisible");
+    expect(block).not.toHaveClass("invisible");
     expect(block).toHaveAttribute("aria-hidden", "true");
     expect(container.querySelectorAll("li")).toHaveLength(7);
     expect(container.querySelector("[data-state]")).toBeNull();
+    expect(screen.getByText("Next: Push A")).toBeInTheDocument();
   });
 });

@@ -69,10 +69,17 @@ async function cleanupGoalSpacesForUser({ firestore, uid, logger = console }) {
         .where("supporterIds", "array-contains", uid)
         .get();
       for (const backedDoc of backedSnap.docs) {
-        const remaining = (backedDoc.data().supporterIds || []).filter(
-          (s) => s !== uid
-        );
-        await backedDoc.ref.update({ supporterIds: remaining });
+        await firestore.runTransaction(async (tx) => {
+          const fresh = await tx.get(backedDoc.ref);
+          if (!fresh.exists) return;
+          const current = Array.isArray(fresh.data().supporterIds)
+            ? fresh.data().supporterIds
+            : [];
+          if (!current.includes(uid)) return;
+          tx.update(backedDoc.ref, {
+            supporterIds: current.filter((s) => s !== uid),
+          });
+        });
       }
       // 1b. Leave — deletes member + journey, decrements memberCount,
       // and hands an owned Circle on (or ends it with nobody to take

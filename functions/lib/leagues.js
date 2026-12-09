@@ -451,7 +451,11 @@ async function settleWeek(db, weekKey, { now, notify }) {
  *  those who may be placed (not restricted, not discovery-hidden). */
 async function eligiblePeople(db, { now, isHidden }) {
   const cutoff = now - rules.ACTIVE_DAYS * DAY_MS;
-  const snap = await db.collection("users").where("leagueOptIn", "==", true).get();
+  const snap = await db
+    .collection("users")
+    .where("leagueOptIn", "==", true)
+    .where("lastActiveAt", ">=", new Date(cutoff))
+    .get();
   const active = snap.docs
     .filter((d) => rules.millis((d.data() || {}).lastActiveAt) >= cutoff)
     .map((d) => d.id);

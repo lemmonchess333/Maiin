@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -192,10 +193,10 @@ function DiaryRowShell({
 
 /* Opening and closing, so the strong ease-out at a section's 200 ms
    (`Collapse`); it opened on framer's default curve. */
-const PEEK_MOTION = { duration: 0.2, ease: [0.23, 1, 0.32, 1] } as const;
+const PEEK_MOTION = { duration: 0.2, ease: EASE_OUT } as const;
 const PEEK_OPEN = { opacity: 1, height: "auto" } as const;
 /** Another day's words come in quickly: the card is already there. */
-const DAY_FADE = { duration: 0.15, ease: [0.23, 1, 0.32, 1] } as const;
+const DAY_FADE = { duration: 0.15, ease: EASE_OUT } as const;
 
 export default function DayPeekCard({
   dateKey,
@@ -375,20 +376,16 @@ export default function DayPeekCard({
   // decision, not an assumption.
   const typeColor =
     shownType === "lift"
-      ? THEME.lifting
+      ? "hsl(var(--lifting-strong))"
       : shownType === "run"
-        ? THEME.running
-        : shownType === "both"
-          ? THEME.lifting
-          : "hsl(var(--muted-foreground))";
+        ? "hsl(var(--running-strong))"
+        : "hsl(var(--muted-foreground))";
   const typeBg =
     shownType === "lift"
-      ? THEME.lifting + "18"
+      ? "hsl(var(--lifting) / 0.12)"
       : shownType === "run"
-        ? THEME.running + "18"
-        : shownType === "both"
-          ? THEME.teal + "18"
-          : "hsl(var(--muted-foreground) / 0.09)";
+        ? "hsl(var(--running) / 0.12)"
+        : "hsl(var(--muted-foreground) / 0.10)";
   let tonnage = 0;
   let totalMinutes = 0;
   workouts.forEach(function (w) {
@@ -523,7 +520,7 @@ export default function DayPeekCard({
       <div className="pt-1">
         <div aria-hidden="true" className="relative h-1">
           <div
-            className="absolute bottom-0 left-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            className="absolute bottom-0 left-4 transition-transform duration-200 ease-out motion-reduce:transition-none"
             style={{
               width: "calc((100% - 2rem - 36px) / 7)",
               transform: `translateX(calc(${String(weekdayIndex)} * (100% + 6px)))`,
@@ -695,7 +692,7 @@ export default function DayPeekCard({
                   >
                     <ClipboardList
                       className="size-3.5 shrink-0"
-                      style={{ color: THEME.success }}
+                      style={{ color: THEME.semantic.nutrition }}
                     />
                     {/* The food diary's row, so its grams are the food
                       surface's, unspaced ("140g"), as Home's Food card
@@ -774,7 +771,9 @@ export default function DayPeekCard({
                         {runTemplate.config.targetDistanceKm
                           ? runDoseLine(
                               runTemplate,
-                              planningEasyPaceSPerKm(profile?.runFitness)
+                              planningEasyPaceSPerKm(profile?.runFitness),
+                              undefined,
+                              unit
                             )
                           : `${
                               runMinutesLine(

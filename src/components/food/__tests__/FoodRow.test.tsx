@@ -157,6 +157,21 @@ describe("FoodRow — inline actions (reduced-motion branch)", function () {
     expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a +1 repeat action when onRepeat is provided and invokes it on tap", function () {
+    const onRepeat = vi.fn();
+    render(
+      <FoodRow
+        group={baseGroup}
+        isOpen={false}
+        onOpenChange={noop}
+        onDelete={vi.fn()}
+        onRepeat={onRepeat}
+      />
+    );
+    fireEvent.click(screen.getByLabelText("Log another Chicken salad"));
+    expect(onRepeat).toHaveBeenCalledTimes(1);
+  });
+
   it("formats the quantity badge when count > 1 and portion sizes match", function () {
     const grouped: FoodRowGroup = {
       ...baseGroup,

@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { onSnapshot } from "firebase/firestore";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
@@ -18,6 +18,12 @@ import {
   type Workout,
   type WorkoutWindow,
 } from "@/lib/savedWorkouts";
+import {
+  runToTimelineSession,
+  sessionsForFoodDate,
+  workoutToTimelineSession,
+  type TrainingTimelineSession,
+} from "@/lib/foodTimelineSessions";
 import type { ProgramState } from "@/features/program/programTypes";
 
 // ── Subscription window ──────────────────────────────────────────────────
@@ -51,6 +57,7 @@ const EMPTY: TrainingFuelData = {
   workoutsLoaded: false,
   runsLoaded: false,
 };
+const EMPTY_SESSIONS: readonly TrainingTimelineSession[] = [];
 
 function runWindowFor(today: string): RunWindow {
   const start = parseLocalDate(today);
@@ -74,6 +81,16 @@ function liftRows(
   }));
 }
 
+function liftSessions(
+  uid: string,
+  savedWorkouts: readonly Workout[],
+  window: WorkoutWindow
+): TrainingTimelineSession[] {
+  return withQueuedWorkouts(uid, savedWorkouts, window).map(
+    workoutToTimelineSession
+  );
+}
+
 /**
  * The window's runs as the burn tiles count them: the server's, with this
  * phone's unsynced runs laid over them, and only runs that can count
@@ -90,8 +107,21 @@ function burnRows(
     .map((run) => ({ day: run.day, calories: run.calories }));
 }
 
+function runSessions(
+  uid: string,
+  savedRuns: readonly SavedRun[],
+  window: RunWindow
+): TrainingTimelineSession[] {
+  return withQueuedRuns(uid, savedRuns, window)
+    .filter(isVolumeEligible)
+    .map(runToTimelineSession);
+}
+
 interface Entry {
   value: TrainingFuelData;
+  liftSessions: TrainingTimelineSession[];
+  runSessions: TrainingTimelineSession[];
+  allSessions: TrainingTimelineSession[];
   listeners: Set<() => void>;
   stop: () => void;
 }
@@ -103,13 +133,35 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
   const key = `${uid}/${today}`;
   let entry = entries.get(key);
   if (!entry) {
-    entry = { value: EMPTY, listeners: new Set(), stop: () => {} };
+    entry = {
+      value: EMPTY,
+      liftSessions: [],
+      runSessions: [],
+      allSessions: [],
+      listeners: new Set(),
+      stop: () => {},
+    };
     entries.set(key, entry);
     const owner = entry;
     let active = true;
-    const publish = (patch: Partial<TrainingFuelData>) => {
+    const publish = (
+      patch: Partial<TrainingFuelData>,
+      sessionsPatch?: {
+        lifts?: TrainingTimelineSession[];
+        runs?: TrainingTimelineSession[];
+      }
+    ) => {
       if (!active) return;
       owner.value = { ...owner.value, ...patch };
+      if (sessionsPatch?.lifts !== undefined) {
+        owner.liftSessions = sessionsPatch.lifts;
+      }
+      if (sessionsPatch?.runs !== undefined) {
+        owner.runSessions = sessionsPatch.runs;
+      }
+      if (sessionsPatch) {
+        owner.allSessions = [...owner.liftSessions, ...owner.runSessions];
+      }
       owner.listeners.forEach((listener) => listener());
     };
     // Read-only: migrations and automatic programme transitions remain owned
@@ -133,10 +185,13 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
       savedWorkoutsQuery(uid, workoutWindow),
       (snap) => {
         savedWorkouts = parseSavedWorkoutDocs(snap.docs);
-        publish({
-          workouts: liftRows(uid, savedWorkouts, workoutWindow),
-          workoutsLoaded: true,
-        });
+        publish(
+          {
+            workouts: liftRows(uid, savedWorkouts, workoutWindow),
+            workoutsLoaded: true,
+          },
+          { lifts: liftSessions(uid, savedWorkouts, workoutWindow) }
+        );
       }
     );
 
@@ -156,17 +211,26 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
             )
           ).values(),
         ];
-        publish({
-          runs: burnRows(uid, savedRuns, runWindow),
-          runsLoaded: true,
-        });
+        publish(
+          {
+            runs: burnRows(uid, savedRuns, runWindow),
+            runsLoaded: true,
+          },
+          { runs: runSessions(uid, savedRuns, runWindow) }
+        );
       })
     );
     const unsubQueue = subscribeQueuedWrites(() =>
-      publish({
-        workouts: liftRows(uid, savedWorkouts, workoutWindow),
-        runs: burnRows(uid, savedRuns, runWindow),
-      })
+      publish(
+        {
+          workouts: liftRows(uid, savedWorkouts, workoutWindow),
+          runs: burnRows(uid, savedRuns, runWindow),
+        },
+        {
+          lifts: liftSessions(uid, savedWorkouts, workoutWindow),
+          runs: runSessions(uid, savedRuns, runWindow),
+        }
+      )
     );
 
     owner.stop = () => {
@@ -201,4 +265,35 @@ export function useTrainingFuelData(
     [uid, today]
   );
   return useSyncExternalStore(listen, snapshot, () => EMPTY);
+}
+
+/**
+ * Completed lifts and runs on `selectedDate`, read straight from the shared
+ * `useTrainingFuelData` subscription (zero extra Firestore reads).
+ */
+export function useTrainingTimelineSessions(
+  uid: string | null,
+  today: string,
+  selectedDate: string
+): TrainingTimelineSession[] {
+  const listen = useCallback(
+    (notify: () => void) => (uid ? subscribe(uid, today, notify) : () => {}),
+    [uid, today]
+  );
+  const snapshot = useCallback(
+    () =>
+      uid
+        ? (entries.get(`${uid}/${today}`)?.allSessions ?? EMPTY_SESSIONS)
+        : EMPTY_SESSIONS,
+    [uid, today]
+  );
+  const allSessions = useSyncExternalStore(
+    listen,
+    snapshot,
+    () => EMPTY_SESSIONS
+  );
+  return useMemo(
+    () => sessionsForFoodDate(allSessions, selectedDate),
+    [allSessions, selectedDate]
+  );
 }

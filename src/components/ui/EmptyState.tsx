@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
@@ -57,6 +58,10 @@ interface EmptyStateProps {
    *  smaller hexagon + tighter rhythm so the empty card doesn't dominate
    *  the screen. Defaults to the full page-level size. */
   compact?: boolean;
+  /** Draws the hexagon in on mount (the default). Off where the state
+   *  comes and goes as someone types, as a search's no results does:
+   *  motion a keystroke sets off only slows the typing down. */
+  drawIn?: boolean;
   className?: string;
 }
 
@@ -67,26 +72,27 @@ export function EmptyState({
   action,
   accent = THEME.chrome.muted,
   compact = false,
+  drawIn = true,
   className,
 }: EmptyStateProps) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || !drawIn;
   const size = compact ? 52 : 72;
 
   // Draw-in: hexagon strokes on once, inner content fades in after. Fully
-  // static under prefers-reduced-motion.
+  // static under prefers-reduced-motion, and where `drawIn` is off.
   const hexAnim = reduced
     ? {}
     : {
         initial: { pathLength: 0, opacity: 0 },
         animate: { pathLength: 1, opacity: 1 },
-        transition: { duration: 0.6, ease: "easeInOut" as const },
+        transition: { duration: 0.5, ease: EASE_OUT },
       };
   const innerAnim = reduced
     ? {}
     : {
-        initial: { opacity: 0, scale: 0.8 },
+        initial: { opacity: 0, scale: 0.95 },
         animate: { opacity: 1, scale: 1 },
-        transition: { duration: 0.3, delay: 0.45 },
+        transition: { duration: 0.25, delay: 0.35, ease: EASE_OUT },
       };
 
   // Side padding in px, as iOS keeps its margins: in rem, double text
@@ -146,7 +152,7 @@ export function EmptyState({
       <div className="space-y-2">
         {/* A word wider than the screen breaks rather than spilling past
             it; the margins above are what keep the words in use whole. */}
-        <p className="text-h3 font-bold text-foreground break-words">
+        <p className="text-h3 font-semibold text-foreground break-words text-balance">
           {headline}
         </p>
         {sub && (

@@ -802,7 +802,7 @@ describe("small secondary text on a tint", () => {
       /text-micro text-muted-foreground/
     );
     expect(readFile("src/components/food/FoodHeroCard.tsx")).not.toMatch(
-      /transition-all text-muted-foreground"/
+      /transition(?:-all)? text-muted-foreground"/
     );
     expect(readFile("src/components/program/TrainingBlockCard.tsx")).toMatch(
       /focus === g\s*\?\s*"text-foreground"/
@@ -827,7 +827,7 @@ describe("small secondary text on a tint", () => {
       .filter((c) => c.includes("text-muted-foreground") && !/\bbg-/.test(c));
     expect(grey).toEqual([]);
     for (const m of src.matchAll(/<MetaLine\b[^>]*>/gs))
-      expect(m[0]).toMatch(/text-foreground/);
+      expect(m[0]).toMatch(/text-(?:stage-)?foreground/);
   });
 
   it.each([

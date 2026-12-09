@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { formatClock } from "@/utils/formatters";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
 import { stepEyebrow, stepHeadline } from "@/lib/runSegments";
@@ -103,10 +104,12 @@ export default function IntervalStepShell({
           border: "1px solid rgba(255,255,255,0.12)",
         }}
       >
-        <p className="text-lg font-bold text-white">
-          <span style={{ color: THEME.success }} aria-hidden="true">
-            ✓{" "}
-          </span>
+        <p className="inline-flex items-center gap-1.5 text-lg font-bold text-white">
+          <Check
+            className="size-5 shrink-0"
+            style={{ color: THEME.success }}
+            aria-hidden="true"
+          />
           All steps complete
         </p>
         <p className="text-xs mt-1 text-white/70">
@@ -150,7 +153,9 @@ export default function IntervalStepShell({
               className={
                 reduce
                   ? "h-full w-full"
-                  : "h-full w-full transition-transform duration-1000"
+                  : /* Linear, as the clock is: on the house ease-out each
+                       one-second tick jumped most of its way, then stalled. */
+                    "h-full w-full transition-transform duration-1000 ease-linear"
               }
               style={{
                 background: TYPE_COLOR[s.type],
@@ -168,15 +173,17 @@ export default function IntervalStepShell({
       <div className="p-4 pt-3 space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           {flash ? (
-            <p className="text-micro font-bold text-white min-w-0 truncate">
-              <span className="text-success-strong" aria-hidden="true">
-                ✓
-              </span>{" "}
+            <p className="inline-flex items-center gap-1 text-micro font-bold text-white min-w-0 truncate">
+              <Check
+                className="size-3.5 shrink-0"
+                style={{ color: THEME.success }}
+                aria-hidden="true"
+              />
               {flash} done
             </p>
           ) : (
             <p
-              className="text-micro font-bold tracking-wider"
+              className="text-micro font-bold"
               style={{ color: TYPE_EYEBROW[current.type] }}
             >
               {stepEyebrow(current)}
@@ -185,45 +192,45 @@ export default function IntervalStepShell({
           <p
             className={`${manualDistance && isDistanceBased ? "text-lg" : "text-2xl"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
-            {isDistanceBased ? (
-              (() => {
-                if (manualDistance) {
+            {isDistanceBased
+              ? (() => {
+                  if (manualDistance) {
+                    return (
+                      <>
+                        {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                        <span className="font-sans text-sm font-medium">
+                          {`${distanceUnitLabel(unit)} target`}
+                        </span>
+                      </>
+                    );
+                  }
+                  const remainingMeters = Math.max(
+                    0,
+                    Math.round(targetValue - state.phaseDistanceCovered)
+                  );
+                  const useLargeUnit =
+                    unit === "mi"
+                      ? remainingMeters >= 400
+                      : remainingMeters >= 1000;
+                  const valueText = useLargeUnit
+                    ? distanceIn(remainingMeters, unit).toFixed(2)
+                    : String(
+                        Math.round(shortDistanceIn(remainingMeters, unit))
+                      );
+                  const unitText = useLargeUnit
+                    ? distanceUnitLabel(unit)
+                    : shortDistanceUnitLabel(unit);
                   return (
                     <>
-                      {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                      {valueText}{" "}
+                      {/* The unit is a word beside the figure: the text face. */}
                       <span className="font-sans text-sm font-medium">
-                        {`${distanceUnitLabel(unit)} target`}
+                        {unitText}
                       </span>
                     </>
                   );
-                }
-                const remainingMeters = Math.max(
-                  0,
-                  Math.round(targetValue - state.phaseDistanceCovered)
-                );
-                const useLargeUnit =
-                  unit === "mi"
-                    ? remainingMeters >= 400
-                    : remainingMeters >= 1000;
-                const valueText = useLargeUnit
-                  ? distanceIn(remainingMeters, unit).toFixed(2)
-                  : String(Math.round(shortDistanceIn(remainingMeters, unit)));
-                const unitText = useLargeUnit
-                  ? distanceUnitLabel(unit)
-                  : shortDistanceUnitLabel(unit);
-                return (
-                  <>
-                    {valueText}{" "}
-                    {/* The unit is a word beside the figure: the text face. */}
-                    <span className="font-sans text-sm font-medium">
-                      {unitText}
-                    </span>
-                  </>
-                );
-              })()
-            ) : (
-              countdownLabel(targetValue - state.phaseElapsed)
-            )}
+                })()
+              : countdownLabel(targetValue - state.phaseElapsed)}
           </p>
         </div>
 
@@ -231,6 +238,34 @@ export default function IntervalStepShell({
         <p className="text-lg font-bold leading-tight text-white">
           {headlineFor(current, unit, band)}
         </p>
+
+        {manualDistance &&
+          (() => {
+            const toBelt = (secPerKm: number) => {
+              const kmh = 3600 / secPerKm;
+              return unit === "mi" ? kmh / 1.609344 : kmh;
+            };
+            const beltUnit = unit === "mi" ? "mph" : "km/h";
+            if (band && band[0] > 0 && band[1] > 0) {
+              const slow = toBelt(band[1]).toFixed(1);
+              const fast = toBelt(band[0]).toFixed(1);
+              return (
+                <p className="text-xs font-mono tabular-nums text-white/75">
+                  Treadmill belt · {slow === fast ? fast : `${slow}–${fast}`}{" "}
+                  {beltUnit}
+                </p>
+              );
+            }
+            if (current.paceTarget && current.paceTarget > 0) {
+              return (
+                <p className="text-xs font-mono tabular-nums text-white/75">
+                  Treadmill belt · {toBelt(current.paceTarget).toFixed(1)}{" "}
+                  {beltUnit}
+                </p>
+              );
+            }
+            return null;
+          })()}
 
         {manualDistance && isDistanceBased && (
           <div className="space-y-3 pt-2">
@@ -240,11 +275,12 @@ export default function IntervalStepShell({
               finished.
             </p>
             <Button
-              variant="sport"
+              variant="secondary"
               fullWidth
               onClick={onSkip}
               disabled={paused}
               aria-label="Mark distance step complete"
+              className="border border-white/20 bg-white/10 text-white hover:bg-white/15"
             >
               Complete step
             </Button>

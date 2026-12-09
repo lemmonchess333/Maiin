@@ -70,6 +70,15 @@ describe("InviteNote", () => {
       screen.getByText("A friend invited you to Tropos")
     ).toBeInTheDocument();
   });
+
+  it("uses dark-stage tokens when rendered over Login's photographic scrim", () => {
+    savePendingInvite("K7P49M2H");
+    const { container } = render(<InviteNote onStage />);
+    expect(container.firstElementChild?.className).toContain("bg-stage-raised");
+    expect(
+      screen.getByText("A friend invited you to Tropos").className
+    ).toContain("text-stage-foreground");
+  });
 });
 
 describe("install fallback", () => {

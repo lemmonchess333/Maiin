@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { useTrainingFuelData } from "./useTrainingFuelData";
+import {
+  useTrainingFuelData,
+  useTrainingTimelineSessions,
+} from "./useTrainingFuelData";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { useAuth } from "@/lib/auth";
 import {
@@ -145,6 +148,9 @@ export interface EffectiveTargets {
   taperActive: boolean;
   /** Exact training-aware shift versus a same-calorie REST split. */
   trainingFuel: TrainingFuelAdjustment;
+  /** Completed lifts and runs for this date (shared from useTrainingFuelData,
+   *  zero extra Firestore reads). Optional for test fixtures. */
+  daySessions?: readonly import("@/lib/foodTimelineSessions").TrainingTimelineSession[];
 }
 
 interface PlannedTargets {
@@ -194,7 +200,8 @@ function computePlannedTargets(
 
   const dayType = getDayTypeForDate(date, schedule);
   const isRunDay = dayType === "run" || dayType === "both";
-  const baseTarget = profile?.targetCalories || 2200;
+  const baseTarget =
+    profile?.customCalorieTarget || profile?.targetCalories || 2200;
 
   if (!profile) {
     return {
@@ -265,6 +272,12 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
 
   const { program, workouts, runs, workoutsLoaded, runsLoaded } =
     useTrainingFuelData(user?.uid ?? null, today);
+  const selectedDayKey = date ? localDateString(date) : today;
+  const daySessions = useTrainingTimelineSessions(
+    user?.uid ?? null,
+    today,
+    selectedDayKey
+  );
 
   // ── Derive effective targets ──────────────────────────────────────────
   return useMemo<EffectiveTargets>(() => {
@@ -340,7 +353,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     ) {
       finalTarget = adaptiveValue;
       const m = getAdjustedTargets(
-        { ...profile, targetCalories: adaptiveValue },
+        {
+          ...profile,
+          customCalorieTarget: undefined,
+          targetCalories: adaptiveValue,
+        },
         planned.dayType,
         programForNutrition,
         macroIntensity
@@ -395,7 +412,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     if (hardCalorieOverride !== null && profile && isPro && !manualOverride) {
       finalTarget = hardCalorieOverride;
       const m = getAdjustedTargets(
-        { ...profile, targetCalories: finalTarget },
+        {
+          ...profile,
+          customCalorieTarget: undefined,
+          targetCalories: finalTarget,
+        },
         planned.dayType,
         programForNutrition,
         "HARD"
@@ -418,7 +439,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // also be eligible-but-not-applied (or fat→protein only).
     const restSplit = profile
       ? getAdjustedTargets(
-          { ...profile, targetCalories: finalTarget },
+          {
+            ...profile,
+            customCalorieTarget: undefined,
+            targetCalories: finalTarget,
+          },
           planned.dayType,
           programForNutrition,
           "REST"
@@ -484,6 +509,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       minFeasibleKcal,
       taperActive,
       trainingFuel,
+      daySessions,
     };
   }, [
     profile,
@@ -491,6 +517,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     runsLoaded,
     workouts,
     runs,
+    daySessions,
     date,
     today,
     adaptiveSource,

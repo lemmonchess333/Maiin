@@ -48,7 +48,7 @@ export default function ExerciseRestSheet({
           className={cn(
             "justify-between rounded-xl px-4 text-left text-sm",
             overrideSeconds === null
-              ? "border-primary/40 bg-primary/10 font-semibold text-foreground"
+              ? "border-primary ring-1 ring-primary font-semibold text-foreground"
               : "font-normal text-foreground"
           )}
         >
@@ -70,7 +70,7 @@ export default function ExerciseRestSheet({
                 className={cn(
                   "rounded-xl px-2 text-sm font-mono tabular-nums",
                   active
-                    ? "border-primary/40 bg-primary/10 font-semibold text-foreground"
+                    ? "border-primary ring-1 ring-primary font-semibold text-foreground"
                     : "font-normal text-foreground"
                 )}
               >

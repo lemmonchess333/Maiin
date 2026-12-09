@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pendingWeights, weightSyncFailed } from "@/lib/weightQueue";
 import {
   formatBodyWeightValue,
@@ -105,6 +105,11 @@ export function useHomeData(
   });
 
   const [weightVersion, setWeightVersion] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const prevRefreshTickRef = useRef(0);
+  const refresh = useCallback(() => {
+    setRefreshTick((v) => v + 1);
+  }, []);
   useEffect(() => {
     const refresh = () => {
       const latest = user?.uid
@@ -143,10 +148,13 @@ export function useHomeData(
       if (!user?.uid) return;
 
       let cancelled = false;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state before async fetch
-      setState(function (prev) {
-        return { ...prev, loading: true, error: null };
-      });
+      const isPullRefresh = refreshTick !== prevRefreshTickRef.current;
+      prevRefreshTickRef.current = refreshTick;
+      if (!isPullRefresh) {
+        setState(function (prev) {
+          return { ...prev, loading: true, error: null };
+        });
+      }
 
       const startOfToday = parseLocalDate(today.key);
 
@@ -300,7 +308,14 @@ export function useHomeData(
         cancelled = true;
       };
     },
-    [user?.uid, weightUnit, profile?.weightKg, weightVersion, today.key]
+    [
+      user?.uid,
+      weightUnit,
+      profile?.weightKg,
+      weightVersion,
+      refreshTick,
+      today.key,
+    ]
   );
 
   // Post-workout nudge — uses Date.now() so must be in useEffect, not useMemo
@@ -413,14 +428,34 @@ export function useHomeData(
   for (const [date, kg] of pendingByDate) {
     mergedWeightByDate.set(date, kg);
   }
-  const mergedSeries = [...mergedWeightByDate.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(-7)
-    .map(([, kg]) => kg);
+  const sortedWeights = [...mergedWeightByDate.entries()].sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  const recentEntries = sortedWeights.slice(-7);
+  const mergedSeries = recentEntries.map(([, kg]) => kg);
   const weightDeltaKg =
     mergedSeries.length >= 2
       ? mergedSeries[mergedSeries.length - 1] - mergedSeries[0]
       : null;
+  const weightDeltaPeriod = (() => {
+    if (recentEntries.length < 2) return null;
+    const firstMs = Date.parse(`${recentEntries[0][0]}T12:00:00Z`);
+    const lastMs = Date.parse(
+      `${recentEntries[recentEntries.length - 1][0]}T12:00:00Z`
+    );
+    if (!Number.isFinite(firstMs) || !Number.isFinite(lastMs)) return null;
+    const spanDays = Math.max(1, Math.round((lastMs - firstMs) / 86_400_000));
+    if (spanDays <= 14) return `${spanDays}d`;
+    if (spanDays <= 60) return `${Math.round(spanDays / 7)}w`;
+    return `${Math.round(spanDays / 30)}mo`;
+  })();
+  const latestDate = optimisticWeight?.rawDate ?? null;
+  const previousEntry = latestDate
+    ? [...sortedWeights].reverse().find(([d]) => d < latestDate) ?? null
+    : null;
+  const previousWeightInfo = previousEntry
+    ? { kg: previousEntry[1], rawDate: previousEntry[0] }
+    : null;
   const weightSyncStatus =
     queued.length > 0
       ? user?.uid && weightSyncFailed(user.uid)
@@ -432,6 +467,7 @@ export function useHomeData(
 
   return {
     lastWeightInfo: optimisticWeight,
+    previousWeightInfo,
     weightSyncStatus,
     weightAnnouncement:
       weightVersion > 0
@@ -442,8 +478,10 @@ export function useHomeData(
     weightTrend: state.weightTrend,
     weightSparkline: mergedSeries,
     weightDeltaKg,
+    weightDeltaPeriod,
     postWorkoutNudge,
     loading: state.loading,
     error: state.error,
+    refresh,
   };
 }

@@ -7,16 +7,47 @@
  * "≈ £0.77/wk" under whatever price the App Store returned.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import PlanPicker from "../PlanPicker";
 import { PRO_PLANS, localizePlans, type ProPlan } from "@/lib/proPlans";
 
 afterEach(cleanup);
 
-function renderPicker(plans: ProPlan[]) {
-  render(<PlanPicker plans={plans} selectedPlan="yearly" onSelect={vi.fn()} />);
+function renderPicker(plans: ProPlan[], onSelect = vi.fn()) {
+  render(<PlanPicker plans={plans} selectedPlan="yearly" onSelect={onSelect} />);
   return screen.getAllByRole("radio");
 }
+
+/* A tint of the text colour is a grey fill in light, beside a white
+   card: the chosen plan read as the one that could not be chosen. */
+describe("PlanPicker — the chosen plan", () => {
+  it("keeps the card's fill and takes the outline", () => {
+    const [monthly, yearly] = renderPicker(PRO_PLANS);
+    expect(yearly).toBeChecked();
+    expect(yearly).toHaveClass("bg-card", "border-primary", "ring-primary");
+    expect(monthly).toHaveClass("bg-card", "border-border");
+    expect(yearly.className).not.toMatch(/bg-primary\//);
+  });
+
+  it("supports roving tabIndex and arrow-key navigation across plans", () => {
+    const onSelect = vi.fn();
+    const [monthly, yearly] = renderPicker(PRO_PLANS, onSelect);
+    expect(yearly).toHaveAttribute("tabIndex", "0");
+    expect(monthly).toHaveAttribute("tabIndex", "-1");
+
+    yearly.focus();
+    fireEvent.keyDown(yearly, { key: "ArrowUp" });
+    expect(onSelect).toHaveBeenCalledWith("monthly");
+    expect(document.activeElement).toBe(monthly);
+  });
+
+  it("renders the Most popular badge inline without negative top overlap", () => {
+    renderPicker(PRO_PLANS);
+    const badge = screen.getByText("Most popular");
+    expect(badge.className).not.toContain("-top-");
+    expect(badge.className).not.toContain("absolute");
+  });
+});
 
 describe("PlanPicker — prices and per-week figures", () => {
   it("the pound plans: price, period and the per-week anchor", () => {

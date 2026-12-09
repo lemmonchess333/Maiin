@@ -35,8 +35,13 @@
  * legitimately sets its own.) Pages pass sections as children and nothing
  * else.
  */
-import { m, type HTMLMotionProps } from "framer-motion";
-import type { ReactNode } from "react";
+import { AnimatePresence, m, type HTMLMotionProps } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import Button from "@/components/ui/Button";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { haptic } from "@/lib/haptic";
+import { EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
 
@@ -76,10 +81,16 @@ export interface PageShellProps extends RootProps {
   subtitleBelow?: boolean;
   /** The right-hand action cluster: icon buttons, pills, a settings link. */
   actions?: ReactNode;
-  /** A small picture under the subtitle, before the controls row: Train's
-   *  plan strip. Part of the header, so a switching subtitle and the
-   *  controls under it keep their places around it. */
+  /** A small picture under the subtitle: Train's plan strip. Part of the
+   *  header, so a switching subtitle and the controls keep their places
+   *  around it. */
   summary?: ReactNode;
+  /** Put the controls row straight under the title, above the subtitle
+   *  and the summary: for a page whose controls switch what those two
+   *  describe (Train's Lift and Run). The line and the picture then
+   *  belong to the chosen part, and the control stays where it is when
+   *  they change. */
+  controlsAbove?: boolean;
   /** A controls row inside the header zone, beneath the title —
    *  Train's Lift/Run switch. */
   controls?: ReactNode;
@@ -102,11 +113,43 @@ export default function PageShell({
   actions,
   summary,
   controls,
+  controlsAbove = false,
   banner,
   children,
   className,
   ...rest
 }: PageShellProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (titleHidden || typeof IntersectionObserver === "undefined") return;
+    const node = titleRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const passedTop =
+          !entry.isIntersecting &&
+          entry.boundingClientRect.height > 0 &&
+          entry.boundingClientRect.bottom <= 0;
+        setScrolledPastTitle(passedTop);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [titleHidden]);
+
+  const showCompactHeader = !titleHidden && scrolledPastTitle;
+
+  const scrollToTop = () => {
+    haptic("light");
+    window.scrollTo({ top: 0 });
+  };
+
   const titleClass =
     "text-h1 leading-tight tracking-tight font-extrabold text-foreground";
 
@@ -135,6 +178,47 @@ export default function PageShell({
       </p>
     );
 
+  const compactBar =
+    typeof document !== "undefined"
+      ? createPortal(
+          <AnimatePresence>
+            {showCompactHeader && (
+              <m.div
+                key="compact-page-header"
+                data-testid="compact-page-header"
+                initial={
+                  prefersReducedMotion ? false : { opacity: 0, y: -6 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                exit={
+                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
+                }
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { duration: 0.16, ease: EASE_OUT }
+                }
+                className="fixed top-0 left-0 right-0 z-40 lg:left-56 border-b border-border/60 bg-background/85 backdrop-blur-xl transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
+                style={{ paddingTop: "var(--safe-top)" }}
+              >
+                <div className="mx-auto flex h-11 max-w-md items-center justify-center px-[16px] md:max-w-lg lg:max-w-2xl">
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    onClick={scrollToTop}
+                    aria-label="Scroll to top"
+                    className="max-w-full truncate px-3 text-base font-bold text-foreground"
+                  >
+                    {title}
+                  </Button>
+                </div>
+              </m.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
   return (
     <m.div
       {...rest}
@@ -143,6 +227,7 @@ export default function PageShell({
       animate="visible"
       variants={pageStaggerContainer}
     >
+      {compactBar}
       {banner}
       <m.header variants={pageItemVariant}>
         {/* The title's column is never narrower than its longest word,
@@ -164,7 +249,9 @@ export default function PageShell({
               </p>
             )}
             {lead !== undefined && <div>{lead}</div>}
-            <h1 className={titleHidden ? "sr-only" : titleClass}>{title}</h1>
+            <h1 ref={titleRef} className={titleHidden ? "sr-only" : titleClass}>
+              {title}
+            </h1>
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
@@ -173,9 +260,10 @@ export default function PageShell({
             </div>
           )}
         </div>
+        {controls && controlsAbove && <div className="pb-3">{controls}</div>}
         {subtitleBelow && subtitleLine}
         {summary && <div className="pt-1">{summary}</div>}
-        {controls && <div className="pt-2">{controls}</div>}
+        {controls && !controlsAbove && <div className="pt-2">{controls}</div>}
       </m.header>
       {children}
     </m.div>

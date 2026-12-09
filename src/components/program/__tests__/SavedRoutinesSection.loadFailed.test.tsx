@@ -48,12 +48,11 @@ describe("SavedRoutinesSection's load states", () => {
     expect(await screen.findByText("Bench day")).toBeInTheDocument();
   });
 
-  it("stays hidden when nothing is saved", async () => {
+  it("offers to create a routine when nothing is saved", async () => {
     renderSection();
-    // The section shows while loading; it goes once the empty list lands.
-    await vi.waitFor(() =>
-      expect(screen.queryByLabelText("Saved routines")).toBeNull()
-    );
+    expect(
+      await screen.findByRole("button", { name: "Create routine" })
+    ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

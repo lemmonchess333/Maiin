@@ -10,6 +10,7 @@ import {
 import { formatClock } from "@/utils/formatters";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
+import RollingNumber from "@/components/ui/RollingNumber";
 import { Link } from "react-router-dom";
 import InlineFollow from "@/components/social/InlineFollow";
 import { useAuth } from "../../lib/auth";
@@ -47,6 +48,10 @@ import ReportModal from "./ReportModal";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { FeedItem } from "../../hooks/useSocialFeed";
 import { THEME } from "../../lib/theme";
+import { doc } from "firebase/firestore";
+import { db } from "../../lib/firebase";
+import { deleteDocGuarded } from "@/lib/firestoreWrite";
+import ProfileLink from "./ProfileLink";
 import Avatar from "../Avatar";
 import BlockAwareAvatar from "./BlockAwareAvatar";
 import {
@@ -70,6 +75,8 @@ import {
   Ban,
   BookmarkPlus,
   Medal,
+  ChevronRight,
+  Trash2,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
 
@@ -143,6 +150,8 @@ interface ActivityCardProps {
   /** Comments added or deleted outside the card, which its count adds,
    *  as it adds those from its own sheet. */
   commentDelta?: number;
+  /** Called after the post author deletes their own activity post. */
+  onDeleted?: (activityId: string) => void;
 }
 
 function ActivityCard({
@@ -154,6 +163,7 @@ function ActivityCard({
   linkToPost = true,
   onComment,
   commentDelta: outsideDelta = 0,
+  onDeleted,
 }: ActivityCardProps) {
   const { user, profile } = useAuth();
   /* The VIEWER's unit, not the poster's — a feed reads in the units of
@@ -169,12 +179,28 @@ function ActivityCard({
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [liked, setLiked] = useState(feedItem.liked ?? false);
   const [kudosCount, setKudosCount] = useState(feedItem.kudosCount ?? 0);
+  const [prevPropLiked, setPrevPropLiked] = useState(feedItem.liked);
+  const [prevPropKudosCount, setPrevPropKudosCount] = useState(
+    feedItem.kudosCount
+  );
+  if (
+    feedItem.liked !== prevPropLiked ||
+    feedItem.kudosCount !== prevPropKudosCount
+  ) {
+    setPrevPropLiked(feedItem.liked);
+    setPrevPropKudosCount(feedItem.kudosCount);
+    if (feedItem.liked !== undefined) setLiked(feedItem.liked);
+    if (feedItem.kudosCount !== undefined) setKudosCount(feedItem.kudosCount);
+  }
   const [showCommentSheet, setShowCommentSheet] = useState(openComments);
   /* Comments added or deleted from this card's sheet. The post's own
      count is written by the server and reaches the card only on the next
      feed read, so the card adds what it saw happen. */
   const [commentDelta, setCommentDelta] = useState(0);
   const [flameAnimating, setFlameAnimating] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const [kudosError, setKudosError] = useState(false);
   // The flame's pulse ends on a timer; a card that goes away first clears
   // it, so it never sets state on an unmounted card.
   const flameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -220,12 +246,13 @@ function ActivityCard({
     Array.isArray(rawExercises) &&
     rawExercises.length > 0 &&
     typeof (rawExercises[0] as { setCount?: unknown }).setCount === "number";
-  const canSaveRoutine = feedItem.type === "workout" && hasStructuredExercises;
   /* The exercises the card draws: one with no set done is left out of
      the routine as it is left off the card. */
-  const routineExercises: SavedRoutineExercise[] = canSaveRoutine
-    ? activityExercisesToRoutine(rawExercises.filter(liftPostRowDone))
-    : [];
+  const routineExercises: SavedRoutineExercise[] =
+    feedItem.type === "workout" && hasStructuredExercises
+      ? activityExercisesToRoutine(rawExercises.filter(liftPostRowDone))
+      : [];
+  const canSaveRoutine = routineExercises.length > 0;
 
   const rawTitle = (activity?.activityTitle ||
     activity?.workoutName ||
@@ -258,7 +285,7 @@ function ActivityCard({
     // Animate
     setFlameAnimating(true);
     if (flameTimer.current) clearTimeout(flameTimer.current);
-    flameTimer.current = setTimeout(() => setFlameAnimating(false), 200);
+    flameTimer.current = setTimeout(() => setFlameAnimating(false), 400);
     haptic("light");
 
     try {
@@ -267,9 +294,13 @@ function ActivityCard({
       // client no longer makes a separate /notifications/* write.
       // The `fromName` sent here is ignored: the callable names the
       // sender from their public profile, server-side.
-      await giveHighFive(feedItem.activityId, user.uid, {
+      const serverLiked = await giveHighFive(feedItem.activityId, user.uid, {
         fromName: profile?.displayName || "Someone",
       });
+      if (serverLiked === false) {
+        setLiked(false);
+        setKudosCount((c) => Math.max(0, c - 2));
+      }
     } catch (err) {
       // Network / auth failure — revert the optimistic flip so the
       // UI reflects the server truth. Error haptic signals the bounce.
@@ -300,14 +331,15 @@ function ActivityCard({
     }
     setShowKudosList(true);
     setKudosLoading(true);
+    setKudosError(false);
     try {
       const users = await getKudosList(feedItem.activityId);
       setKudosUsers(users);
     } catch {
-      // Fetch failed — render an empty list and clear loading so the
-      // popup doesn't hang on a spinner forever. Popup can be
-      // re-opened to retry.
+      // Fetch failed — mark error explicitly so an empty list isn't misread
+      // as a network failure and popup can be re-opened to retry.
       setKudosUsers([]);
+      setKudosError(true);
     } finally {
       setKudosLoading(false);
     }
@@ -864,7 +896,7 @@ function ActivityCard({
                       ...structured,
                     })
                   }
-                  className="w-full flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-left -mx-1 px-1 py-0.5 rounded-md hover:bg-muted/40 transition-colors"
+                  className="w-full min-h-[44px] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-left -mx-1 px-1 py-1 rounded-md hover:bg-muted/40 transition-colors"
                 >
                   {/* Named by its words, the exercise first, then what a
                       tap does, unseen (WCAG 2.5.3, Label in Name). The
@@ -879,6 +911,10 @@ function ActivityCard({
                     </>
                   )}
                   <span className={summaryClass}>{displaySummary}</span>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <span className="sr-only">, compare with yours</span>
                 </button>
               );
@@ -981,7 +1017,7 @@ function ActivityCard({
             <div className="min-w-0">
               <div className="flex items-center gap-1">
                 <Star className="size-4 text-achievement fill-achievement shrink-0" />
-                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement whitespace-nowrap">
+                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement-strong whitespace-nowrap">
                   {prCount}
                 </p>
               </div>
@@ -1006,12 +1042,14 @@ function ActivityCard({
 
   const liftLead = isLift ? renderLiftLead() : null;
 
+  if (removed) return null;
+
   return (
     /* A query container: the rows inside lay themselves out by the
        card's width in em, so they follow the text size as well as the
        screen. At double text a 393px phone's card is 11em wide, and rows
        sized for 22em squeezed the author's name to nothing. */
-    <div className="@container bg-card rounded-2xl overflow-hidden surface-flat">
+    <div className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation">
       {/* Hybrid card: map on top (shorter), then divider, then workout
           content. Its height in rem, as the run card's: the numeral under
           the route grows with the text, and a fixed 120px left the route
@@ -1228,23 +1266,33 @@ function ActivityCard({
                  The negative margin pulls the button back into the
                  row's spacing so the inflated tap zone is invisible
                  to layout. Same pattern applied to all action buttons
-                 in this row. */
-              /* Class-based pop (visual audit W3): the flame was the one
-                 action styling itself via inline transform/transition while
-                 its siblings use classes — and it ignored reduced motion.
-                 motion-safe: guards the scale so the pop is opt-in. */
-              className={`p-3 -m-3 transition-transform duration-200 ease-out ${
-                flameAnimating ? "motion-safe:scale-125" : ""
-              }`}
+                 in this row. Not `relative`: a positioned button paints
+                 over its unpositioned siblings, and this one's tap zone
+                 overlaps the count beside it, so a tap on "5" gave props
+                 instead of opening the list. The halo is placed by the
+                 span inside. */
+              className="p-3 -m-3 active:scale-90 transition-transform"
             >
-              <Flame
-                className={`size-5 ${liked ? "fill-current" : ""}`}
-                style={{
-                  color: liked
-                    ? THEME.amberLight
-                    : "var(--color-muted-foreground)",
-                }}
-              />
+              <span className="relative inline-flex items-center justify-center">
+                {flameAnimating && (
+                  <span
+                    aria-hidden="true"
+                    data-props-halo=""
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
+                    style={{ borderColor: THEME.amberLight }}
+                  />
+                )}
+                <Flame
+                  className={`size-5 ${liked ? "fill-current" : ""} ${
+                    flameAnimating ? "ds-props-pop" : ""
+                  }`}
+                  style={{
+                    color: liked
+                      ? THEME.amberLight
+                      : "var(--color-muted-foreground)",
+                  }}
+                />
+              </span>
             </button>
             {kudosCount > 0 && (
               /* Same p-3/-m-3 hit-area pattern as the sibling actions —
@@ -1256,7 +1304,7 @@ function ActivityCard({
                 aria-label={`${kudosCount.toLocaleString()} props, show list`}
                 className="p-3 -m-3 text-xs font-medium font-mono tabular-nums text-muted-foreground hover:text-foreground transition-colors"
               >
-                {kudosCount.toLocaleString()}
+                <RollingNumber value={kudosCount} />
               </button>
             )}
           </div>
@@ -1339,18 +1387,6 @@ function ActivityCard({
           </button>
         )}
 
-        {/* Nobody's given props yet, on someone else's session: one quiet
-            line, as the running apps say "Be the first to like this", so
-            a new post doesn't read as ignored. */}
-        {!givenBy &&
-          kudosCount === 0 &&
-          !liked &&
-          feedItem.authorId !== user?.uid && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Be the first to give props
-            </p>
-          )}
-
         {/* Kudos list popup */}
         {showKudosList && (
           <div className="mt-2 p-3 rounded-xl bg-muted space-y-2 chip-edge">
@@ -1359,9 +1395,14 @@ function ActivityCard({
               <div className="flex items-center justify-center py-2">
                 <Spinner size="sm" variant="primary" label="Loading props" />
               </div>
-            ) : kudosUsers.length === 0 ? (
+            ) : kudosError ? (
               <p className="text-xs text-muted-foreground py-1">
                 Couldn’t load props right now. Try again.
+              </p>
+            ) : kudosUsers.filter((u) => !blocked.has(u.userId)).length ===
+              0 ? (
+              <p className="text-xs text-muted-foreground py-1">
+                No props yet.
               </p>
             ) : (
               /* Nobody either side of a block with you, as in the
@@ -1369,7 +1410,11 @@ function ActivityCard({
               kudosUsers
                 .filter((u) => !blocked.has(u.userId))
                 .map((u) => (
-                  <div key={u.userId} className="flex items-center gap-2">
+                  <ProfileLink
+                    key={u.userId}
+                    uid={u.userId}
+                    className="flex min-h-[44px] items-center gap-2 hover:underline"
+                  >
                     <BlockAwareAvatar
                       uid={u.userId}
                       photoURL={u.photoURL}
@@ -1382,7 +1427,7 @@ function ActivityCard({
                     >
                       {u.userName}
                     </span>
-                  </div>
+                  </ProfileLink>
                 ))
             )}
           </div>
@@ -1450,6 +1495,29 @@ function ActivityCard({
           onClose={() => setShowReport(false)}
         />
       )}
+
+      {/* Delete Own Post Confirm */}
+      <ConfirmDialog
+        open={showDeleteConfirm}
+        title="Remove this post?"
+        description="This removes the shared post from Social. Your saved session in History stays untouched."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={async () => {
+          setShowDeleteConfirm(false);
+          if (!user || feedItem.authorId !== user.uid) return;
+          haptic("medium");
+          try {
+            await deleteDocGuarded(doc(db, "activities", feedItem.activityId));
+            setRemoved(true);
+            toast.success("Post removed");
+            onDeleted?.(feedItem.activityId);
+          } catch {
+            toast.error("Couldn’t remove the post. Try again.");
+          }
+        }}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
 
       {/* Block Confirm */}
       <ConfirmDialog
@@ -1534,7 +1602,8 @@ function ActivityCard({
   }
 
   function renderMenuButton() {
-    if (!user || activity?.authorId === user.uid) return null;
+    if (!user) return null;
+    const isOwnPost = (activity?.authorId ?? feedItem.authorId) === user.uid;
     return (
       <div className="relative">
         <IconButton
@@ -1551,8 +1620,13 @@ function ActivityCard({
               aria-hidden="true"
               onClick={() => setShowMenu(false)}
             />
+            {/* The menu grows from the ⋯ above its right edge, so it reads
+                as that button's, over 150 ms on the arriving curve; it
+                closes at once, as it was asked to. Under Reduce Motion
+                the transition is taken out (animations.css) and it is
+                simply there. */}
             <div
-              className="absolute right-0 top-8 z-20 bg-card border border-border rounded-xl shadow-lg py-1 w-44"
+              className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
               role="menu"
               tabIndex={-1}
               ref={(el) => el?.focus()}
@@ -1562,30 +1636,47 @@ function ActivityCard({
                 }
               }}
             >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setShowMenu(false);
-                  setShowReport(true);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <Flag className="size-4 text-muted-foreground" />
-                Report activity
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setShowMenu(false);
-                  setShowBlockConfirm(true);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
-              >
-                <Ban className="size-4" />
-                Block user
-              </button>
+              {isOwnPost ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowDeleteConfirm(true);
+                  }}
+                  className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                >
+                  <Trash2 className="size-4" />
+                  Remove post
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setShowReport(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Flag className="size-4 text-muted-foreground" />
+                    Report activity
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setShowBlockConfirm(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                  >
+                    <Ban className="size-4" />
+                    Block user
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

@@ -76,6 +76,8 @@ const DEVICE_SCOPED: Record<string, string> = {
   "tropos.program.commandOutbox": "same uid-tagged-entries shape",
   "tropos-guide-under-automation":
     "a capture spec's switch that turns the first-visit guide on in an automated browser, planted before the account it films exists; the app only reads it",
+  "tropos-count-in-under-automation":
+    "a capture spec's switch that lets the 3-2-1 before a session's first set count in an automated browser, planted before the account it films exists; the app only reads it",
   "tropos-step-details":
     "a developer's switch that shows the iPhone-only step list (StepDetails) on the web preview too; a device's setting for the preview loop, about no account, and the app only reads it",
   "tropos.onboarding.draft.signedOut":
@@ -84,8 +86,6 @@ const DEVICE_SCOPED: Record<string, string> = {
     "that a sign-in began from Save your plan (A6), written while signed out so the account it makes can take the answers; it lasts an hour, and only a sign-in from that screen sets it, so an account signed in any other way never takes another person's answers",
   "tropos.pendingInvite":
     "an invite link's code, kept from the signed-out welcome screen through sign-up and setup, before there is an account to scope it to; it expires after the 14 days an account may use one and is cleared once used or refused",
-  "tropos.reminderFires.v1":
-    "the reminders this phone has handed to the system and when they fired (App1 Q62): they are the phone's alarms, which belong to whoever is signed in on it, and sign-out cancels them and clears this record with them (cancelAllNotifications)",
 };
 
 /**

@@ -15,7 +15,9 @@
  */
 import {
   ArrowLeft,
+  ChevronRight,
   Footprints,
+  HelpCircle,
   PersonStanding,
   RotateCcw,
   Zap,
@@ -108,13 +110,20 @@ export default function RunTilePicker({
         <h1 className="ml-1 text-h1 leading-tight tracking-tight font-extrabold">
           Start a run
         </h1>
-        {gpsSignal && <div className="ml-auto">{gpsSignal}</div>}
+        {(gpsSignal || onHelp) && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 max-w-full">
+            {gpsSignal}
+            {onHelp && (
+              <IconButton
+                aria-label="How runs work"
+                variant="ghost"
+                icon={<HelpCircle className="size-5" />}
+                onClick={onHelp}
+              />
+            )}
+          </div>
+        )}
       </header>
-      {onHelp && (
-        <Button variant="ghost" onClick={onHelp}>
-          How runs work
-        </Button>
-      )}
 
       {/* From the top, under the heading: centred, the tiles left a blank
           third of the screen above them on a tall phone. */}
@@ -123,24 +132,25 @@ export default function RunTilePicker({
           /* RUN-04: recognition row for the user's recurring type. Same
              onPickType gesture path as the tiles (audio primes, config via
              buildTileConfig at the call site) — a visible choice, never an
-             auto-start. Slightly stronger tint than the tiles so it reads
-             as "your usual", not a fifth equal option. */
+             auto-start. Crisp running-accented border on bg-card instead of
+             a full-row pink wash. */
           <button
             type="button"
             onClick={() => {
               haptic();
               onPickType(repeatOpt.type);
             }}
-            className="flex items-center gap-3 rounded-2xl bg-running/12 px-4 py-3 min-h-[56px] text-left active:scale-[0.97] transition-transform"
+            className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-running/40 bg-card px-4 py-3 text-left surface-flat active:scale-[0.97] transition-transform"
           >
-            <div className="size-9 shrink-0 rounded-lg flex items-center justify-center bg-running/9">
-              <RotateCcw className="size-5 text-running" aria-hidden="true" />
-            </div>
+            <RotateCcw
+              className="size-5 shrink-0 text-running"
+              aria-hidden="true"
+            />
             <div className="flex-1 min-w-0">
-              <span className="block text-sm font-bold">
+              <span className="block text-sm font-bold text-foreground">
                 Repeat {repeatOpt.name.toLowerCase()}
               </span>
-              <span className="text-micro text-foreground">
+              <span className="text-xs text-muted-foreground">
                 {repeatBand ? (
                   <span className="font-mono tabular-nums">{repeatBand}</span>
                 ) : (
@@ -148,6 +158,10 @@ export default function RunTilePicker({
                 )}
               </span>
             </div>
+            <ChevronRight
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </button>
         )}
         <div className="grid grid-cols-2 gap-2" data-guide-anchor="first-run">
@@ -162,19 +176,21 @@ export default function RunTilePicker({
                   haptic();
                   onPickType(opt.type);
                 }}
-                className="flex flex-col items-start gap-1 rounded-2xl bg-running/8 p-4 text-left min-h-[96px] active:scale-[0.97] transition-transform"
+                className="flex min-h-[96px] flex-col items-start justify-between gap-2 rounded-2xl border border-border/50 bg-card p-4 text-left surface-flat dark:border-transparent active:scale-[0.97] transition-transform"
               >
-                <div className="size-9 rounded-lg flex items-center justify-center bg-running/9">
-                  <Icon className="size-5 text-running" />
+                <Icon className="size-5 text-running" aria-hidden="true" />
+                <div>
+                  <span className="block text-base font-bold text-foreground">
+                    {opt.name}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {band ? (
+                      <span className="font-mono tabular-nums">{band}</span>
+                    ) : (
+                      opt.cardDescription
+                    )}
+                  </span>
                 </div>
-                <span className="text-base font-bold mt-1">{opt.name}</span>
-                <span className="text-micro text-foreground">
-                  {band ? (
-                    <span className="font-mono tabular-nums">{band}</span>
-                  ) : (
-                    opt.cardDescription
-                  )}
-                </span>
               </button>
             );
           })}

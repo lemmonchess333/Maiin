@@ -109,7 +109,12 @@ vi.mock("@/components/social/PostPhotosSheet", () => ({
           onClick={() =>
             onPhotosChange([
               ...photos,
-              { id: "Added00001", url: "https://x/y.jpg", w: 10, h: 10 },
+              {
+                id: "Added00001",
+                url: "https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/post-photos%2Fviewer%2Fa1%2FAdded00001.jpg?alt=media",
+                w: 10,
+                h: 10,
+              },
             ])
           }
         >
@@ -270,7 +275,7 @@ describe("the post a notice opens", () => {
 describe("photos on your own post (Soc15 call 2)", () => {
   const PHOTO = {
     id: "Photo00001",
-    url: "https://firebasestorage.googleapis.com/v0/b/b/o/post-photos%2Fviewer%2Fa1%2FPhoto00001.jpg",
+    url: "https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/post-photos%2Fviewer%2Fa1%2FPhoto00001.jpg?alt=media",
     w: 1600,
     h: 1200,
   };

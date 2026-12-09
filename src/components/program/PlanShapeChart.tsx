@@ -21,6 +21,7 @@ import type {
   PlanShapeOutline,
 } from "@/features/program/planShapeLayout";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { weekRoleNote } from "@/lib/hybridTrainingPath";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { haptic } from "@/lib/haptic";
 import { formatDuration } from "@/utils/formatters";
@@ -32,7 +33,7 @@ import {
 } from "./planShapeView";
 
 /** The chart's bars, px. */
-const CHART_HEIGHT = 88;
+const CHART_HEIGHT = 104;
 
 export default function PlanShapeChart({
   outline,
@@ -73,6 +74,7 @@ export default function PlanShapeChart({
   };
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     dragging.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     pick(weekAt(e.clientX));
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -106,11 +108,18 @@ export default function PlanShapeChart({
       lighter: false,
     }
   );
-  const total = week
-    ? formatDuration((week.liftMinutes + week.runMinutes) * 60)
-    : null;
+  const totalMinutes = week ? week.liftMinutes + week.runMinutes : 0;
+  const total = week ? formatDuration(totalMinutes * 60) : null;
   const lifting = week ? planWeekLifting(week) : null;
   const running = week ? planWeekRunning(week, outline.distance, unit) : null;
+  const roleNote = week ? weekRoleNote(outline, week) : null;
+  const isNowWeek = outline.now !== null && index === outline.now;
+  const showHybridBar = Boolean(
+    week && week.liftMinutes > 0 && week.runMinutes > 0 && totalMinutes > 0
+  );
+  const liftSharePct = showHybridBar
+    ? Math.round((week!.liftMinutes / totalMinutes) * 100)
+    : 0;
 
   return (
     <div data-testid="plan-shape-chart" className="space-y-3">
@@ -137,50 +146,81 @@ export default function PlanShapeChart({
           height={CHART_HEIGHT}
           selected={index}
           showLighter
+          showContour
+          activePhase={week?.phase ?? slot?.phase ?? null}
         />
       </div>
-      <ul
-        className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
         aria-hidden="true"
       >
-        {lifts && (
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-lifting" />
-            Lifting
-          </li>
-        )}
-        {runs && (
-          <li className="flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-running" />
-            Running
-          </li>
-        )}
-        {lighter && (
-          <li className="flex items-center gap-1.5">
-            <span className="size-[6px] rounded-full border-[1.5px] border-lifting-strong" />
-            Lighter week
-          </li>
-        )}
-      </ul>
-      <div className="border-t border-border pt-3">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {lifts && (
+            <li className="flex items-center gap-1.5">
+              <span className="size-2 rounded-[2px] bg-lifting" />
+              Lifting
+            </li>
+          )}
+          {runs && (
+            <li className="flex items-center gap-1.5">
+              <span className="size-2 rounded-[2px] bg-running" />
+              Running
+            </li>
+          )}
+          {lighter && (
+            <li className="flex items-center gap-1.5">
+              <span className="size-[6px] rounded-full border-[1.5px] border-lifting-strong" />
+              Lighter week
+            </li>
+          )}
+        </ul>
+        <span className="text-micro text-muted-foreground">Drag to scrub</span>
+      </div>
+      <div
+        data-testid="plan-week-inspector"
+        className="rounded-xl border border-border/50 bg-muted/50 p-3 space-y-2"
+      >
         {/* Wraps at large text: the total drops under the week's name
             rather than squeezing it past its box. */}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className="min-w-0 break-words text-base font-bold">{title}</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 break-words text-base font-bold">{title}</p>
+            {isNowWeek && (
+              <span className="rounded-full bg-foreground px-1.5 py-0.5 text-micro font-bold leading-none text-background">
+                Now
+              </span>
+            )}
+          </div>
           {total && (
-            <p className="shrink-0 font-mono text-sm tabular-nums text-muted-foreground">
+            <p className="shrink-0 font-mono text-sm font-semibold tabular-nums text-foreground">
               {total}
             </p>
           )}
         </div>
+        {showHybridBar && (
+          <div
+            data-testid="plan-week-hybrid-bar"
+            aria-hidden="true"
+            className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-border/50"
+          >
+            <span
+              className="h-full rounded-l-full bg-lifting"
+              style={{ width: `${liftSharePct}%` }}
+            />
+            <span
+              className="h-full rounded-r-full bg-running"
+              style={{ width: `${100 - liftSharePct}%` }}
+            />
+          </div>
+        )}
         {!week ? (
           // The two lines' places while the weeks are worked out.
-          <div className="mt-1 space-y-2">
+          <div className="space-y-2">
             <Skeleton className="h-[1lh] w-48 text-sm" />
             <Skeleton className="h-[1lh] w-56 text-sm" />
           </div>
         ) : (
-          <dl className="mt-1 space-y-1 text-sm">
+          <dl className="space-y-1 text-sm">
             {lifting && (
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
@@ -210,6 +250,11 @@ export default function PlanShapeChart({
               </div>
             )}
           </dl>
+        )}
+        {roleNote && (
+          <p className="text-xs leading-snug text-muted-foreground">
+            {roleNote}
+          </p>
         )}
       </div>
       {rule && (

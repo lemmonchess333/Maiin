@@ -41,14 +41,14 @@
   font-size: var(--ds-text-hero);
   line-height: 1.08;
   letter-spacing: -0.02em;
-  font-weight: 800;
+  font-weight: 700;
   text-wrap: balance;
 }
 .site-h2 {
   font-size: var(--ds-text-h1);
   line-height: 1.12;
   letter-spacing: -0.015em;
-  font-weight: 800;
+  font-weight: 700;
   text-wrap: balance;
 }
 .site-lede {
@@ -147,23 +147,6 @@
   box-shadow:
     0 0 0 1px hsl(0 0% 100% / 0.08),
     0 16px 40px hsl(0 0% 0% / 0.5);
-}
-
-/* The light behind a drawing or a screen takes its sport's colour from
-   `data-light` (lifting, running, nutrition, primary). "primary" is the
-   brand's light, the purple of the mark: the app's `--primary` is its
-   neutral chrome, so the website names the purple itself. */
-[data-light="lifting"] {
-  --art-light: var(--lifting);
-}
-[data-light="running"] {
-  --art-light: var(--running);
-}
-[data-light="nutrition"] {
-  --art-light: var(--nutrition);
-}
-[data-light="primary"] {
-  --art-light: var(--lifting);
 }
 
 /* ─── Home's hero: the welcome's photographs ──────────────────
@@ -272,10 +255,10 @@
   }
 }
 
-/* ─── A page's hero: our own drawing in one light ─────────────
+/* ─── A page's hero: our own drawing on the calm dark canvas ──
    Lifting, Running and Food open on the app's own drawing of the sport,
-   standing in one soft light of its colour (DESIGN_GUIDE §14o), not a
-   photograph. `--art-light` is the sport's token. */
+   standing cleanly on the page without a radial glow behind it
+   (DESIGN_GUIDE §14o). */
 .art-hero-picture {
   position: relative;
   display: grid;
@@ -285,18 +268,6 @@
   width: 100%;
   margin-inline: auto;
 }
-.art-hero-picture::before {
-  content: "";
-  position: absolute;
-  inset: 4%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    hsl(var(--art-light) / 0.32),
-    hsl(var(--art-light) / 0.1) 55%,
-    transparent
-  );
-}
 .art-hero-picture img {
   position: absolute;
   inset: 7%;
@@ -305,23 +276,12 @@
   object-fit: contain;
 }
 
-/* The same light behind an app screen or a photograph in a hero. */
+/* An app screen or photograph in a hero, framed cleanly without a glow. */
 .art-hero-frame {
   position: relative;
   display: grid;
   place-items: center;
   padding-block: 16px;
-}
-.art-hero-frame::before {
-  content: "";
-  position: absolute;
-  inset: -6% -10%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    hsl(var(--art-light) / 0.26),
-    transparent
-  );
 }
 .art-hero-frame > * {
   position: relative;
@@ -366,45 +326,30 @@
   height: auto;
 }
 
-/* A sport card on Home: its drawing in its light at the top. */
-.sport-card-art {
-  position: relative;
+/* A sport row on Home: its drawing standing cleanly beside its copy. */
+.sport-row-art {
   display: grid;
   place-items: center;
-  height: 12rem;
+  height: 6.5rem;
+  width: 9rem;
+  flex-shrink: 0;
 }
-.sport-card-art::before {
-  content: "";
-  position: absolute;
-  inset: 0 12%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    hsl(var(--art-light) / 0.3),
-    transparent
-  );
-}
-.sport-card-art {
-  overflow: hidden;
-}
-.sport-card-art img {
-  position: relative;
-  height: 11rem;
+.sport-row-art img {
+  height: 6rem;
   width: auto;
   max-width: 100%;
   object-fit: contain;
 }
-/* Food's drawings are 192 px squares, so three stand together at 88 px
+/* Food's drawings are 192 px squares, so three stand together cleanly
    rather than one blown up past its own size. */
-.sport-card-art-trio {
-  position: relative;
+.sport-row-art-trio {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
-.sport-card-art-trio img {
-  height: 88px;
-  width: 88px;
+.sport-row-art-trio img {
+  height: 52px;
+  width: 52px;
 }
 
 /* The QR code beside the badge: shown from 1024px, where the visitor is

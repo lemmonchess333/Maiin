@@ -35,7 +35,7 @@ struct StreakWidgetView: View {
                     .accessoryCard(disc: true)
             } else {
                 StreakSmall(days: days)
-                    .staleMark(entry.stale)
+                    .staleMark(entry.stale && days != nil)
                     .homeWidgetCard()
             }
         }
@@ -53,10 +53,14 @@ struct StreakSmall: View {
     @Environment(\.widgetRenderingMode) private var mode
 
     /// The flame in the brand purple, its base deeper than its tip, as the
-    /// app's flame is; the track's grey before a streak has begun.
+    /// app's flame is; the track's grey before a streak has begun. In tinted
+    /// or vibrant modes, dim the flame fill so the count over it stays legible.
     private var flame: AnyShapeStyle {
-        guard mode == .fullColor else { return AnyShapeStyle(Color.primary) }
-        guard let days, days > 0 else { return AnyShapeStyle(WidgetPalette.track) }
+        let active = (days ?? 0) > 0
+        guard mode == .fullColor else {
+            return AnyShapeStyle(Color.primary.opacity(active ? 0.25 : 0.12))
+        }
+        guard active else { return AnyShapeStyle(WidgetPalette.track) }
         return AnyShapeStyle(
             LinearGradient(colors: [Palette.flameBase, Palette.flameTip], startPoint: .bottom, endPoint: .top)
         )
@@ -72,7 +76,11 @@ struct StreakSmall: View {
                         .widgetAccentable()
                     Text("\(days)")
                         .font(.system(size: 32, weight: .heavy, design: .rounded).monospacedDigit())
-                        .foregroundStyle(days > 0 && mode == .fullColor ? Color.white : Color.secondary)
+                        .foregroundStyle(
+                            mode == .fullColor
+                                ? (days > 0 ? Color.white : Color.secondary)
+                                : (days > 0 ? Color.primary : Color.secondary)
+                        )
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: 58)

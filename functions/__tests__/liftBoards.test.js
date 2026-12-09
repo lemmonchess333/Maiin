@@ -426,6 +426,16 @@ describe("who sees a board", () => {
     expect((await board()).entries.map((e) => e.uid)).toEqual([LIFTER]);
   });
 
+  it("hides an entry whose post is flagged for moderation", async () => {
+    seed("activities/post-w2", {
+      authorId: OTHER,
+      type: "workout",
+      visibility: "public",
+      flagged: true,
+    });
+    expect((await board()).entries.map((e) => e.uid)).toEqual([LIFTER]);
+  });
+
   it("is null for a lift with no board", async () => {
     expect(await board(VIEWER, "dumbbell-press")).toBeNull();
     expect(await board(VIEWER, "__proto__")).toBeNull();

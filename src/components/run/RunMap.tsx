@@ -104,10 +104,21 @@ interface RunMapProps {
   onMapTap?: (at: { lat: number; lon: number }) => void;
   /**
    * A stretch of `points`, by index, both ends included, drawn over the
-   * route: the segment being made from this run (Run26 call 3). Null or
-   * absent draws nothing.
+   * route: either the segment being made from this run (Run26 call 3) or a
+   * split selected from the splits table. Null or absent draws nothing.
    */
   highlight?: { from: number; to: number } | null;
+  /**
+   * Colour treatment for `highlight`: `"chrome"` (default) uses neutral ink
+   * for the segment creator; `"running"` draws the highlighted split in
+   * running coral and gently dims the unselected portion of the route.
+   */
+  highlightTone?: "chrome" | "running";
+  /**
+   * When true, smoothly frames the camera onto `highlight` while active and
+   * eases back out to the full route when `highlight` clears.
+   */
+  fitHighlight?: boolean;
   /** The start and finish dots on a finished route. Off for a route whose
    *  ends were cut off (a public post's page), where the line's ends are
    *  not where the run started or finished. On by default. */
@@ -124,6 +135,9 @@ interface RunMapProps {
    * once. Off by default.
    */
   drawIn?: boolean;
+  /** Live scrubbed GPS point (e.g. while dragging across `ElevationProfile`),
+   *  drawn as a coral position marker without redrawing the route line. */
+  focusPoint?: GPSPoint | null;
 }
 
 export default function RunMap({
@@ -144,7 +158,10 @@ export default function RunMap({
   targetRoute,
   endMarkers = true,
   highlight = null,
+  highlightTone = "chrome",
+  fitHighlight = false,
   drawIn = false,
+  focusPoint = null,
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   /* The draw-in (`drawIn`): the route as an SVG over the map while it
@@ -190,6 +207,7 @@ export default function RunMap({
   const coneRef = useRef<HTMLDivElement | null>(null);
   const startMarkerRef = useRef<maplibregl.Marker | null>(null);
   const endMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const focusMarkerRef = useRef<maplibregl.Marker | null>(null);
   // Numbered km waypoints, indexed by km-1 (kmMarkersRef[0] = the 1km mark).
   // Append-only: distance only grows live, and static routes compute once.
   const kmMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -434,6 +452,7 @@ export default function RunMap({
       coneRef.current = null;
       startMarkerRef.current = null;
       endMarkerRef.current = null;
+      focusMarkerRef.current = null;
       // km markers belonged to the removed map; drop the refs so a re-init
       // (theme/mode change) rebuilds them instead of touching dead markers.
       kmMarkersRef.current = [];
@@ -850,19 +869,23 @@ export default function RunMap({
     };
   }, [targetRoute]);
 
-  // The stretch being made a segment, redrawn as its ends move. A map
-  // that never had one is left alone: the line is drawn only once asked.
+  // The stretch being made a segment or inspected from the splits table,
+  // redrawn as its ends move. A map that never had one is left alone: the
+  // line is drawn only once asked.
   const highlightFrom = highlight?.from ?? -1;
   const highlightTo = highlight?.to ?? -1;
   const highlightDrawnRef = useRef(false);
+  const highlightFittedRef = useRef(false);
   useEffect(() => {
     const map = mapRef.current;
     const wanted = highlightFrom >= 0 && highlightTo > highlightFrom;
     if (!map || (!wanted && !highlightDrawnRef.current)) return;
     highlightDrawnRef.current = wanted;
     const apply = () => {
+      if (wanted) finishDrawRef.current(true);
       const src = map.getSource("segment-pick") as
-        maplibregl.GeoJSONSource | undefined;
+        | maplibregl.GeoJSONSource
+        | undefined;
       const stretch = wanted
         ? points.slice(highlightFrom, highlightTo + 1)
         : [];
@@ -879,6 +902,75 @@ export default function RunMap({
             properties: {},
           })),
       });
+
+      // Match the highlight stroke to its meaning: neutral ink for the
+      // segment creator, running coral for a tapped split.
+      if (
+        typeof map.getLayer === "function" &&
+        typeof map.setPaintProperty === "function"
+      ) {
+        if (map.getLayer("segment-pick-line")) {
+          map.setPaintProperty(
+            "segment-pick-line",
+            "line-color",
+            highlightTone === "running"
+              ? THEME.running
+              : darkMode
+                ? THEME.chrome.line.dark
+                : THEME.chrome.line.light
+          );
+        }
+
+        // Gently dim the unselected rest of the route while a split is focused
+        // so the chosen km/mile reads immediately at a glance.
+        const baseOpacity = wanted && highlightTone === "running" ? 0.26 : 0.95;
+        if (map.getLayer("pace-segments-line")) {
+          map.setPaintProperty(
+            "pace-segments-line",
+            "line-opacity",
+            baseOpacity
+          );
+        }
+        if (map.getLayer("route-line")) {
+          map.setPaintProperty("route-line", "line-opacity", baseOpacity);
+        }
+      }
+
+      if (fitHighlight && typeof map.fitBounds === "function") {
+        const target = wanted ? stretch : points;
+        if (target.length > 1 && (wanted || highlightFittedRef.current)) {
+          const lngs = target.map((p) => p.lon);
+          const lats = target.map((p) => p.lat);
+          const minLng = Math.min(...lngs);
+          const maxLng = Math.max(...lngs);
+          const minLat = Math.min(...lats);
+          const maxLat = Math.max(...lats);
+          if (
+            Number.isFinite(minLng) &&
+            Number.isFinite(maxLng) &&
+            Number.isFinite(minLat) &&
+            Number.isFinite(maxLat)
+          ) {
+            map.fitBounds(
+              [
+                [minLng, minLat],
+                [maxLng, maxLat],
+              ],
+              wanted
+                ? {
+                    padding: 56,
+                    maxZoom: 16.5,
+                    duration: reduceMotionRef.current ? 0 : 450,
+                  }
+                : {
+                    padding: 40,
+                    duration: reduceMotionRef.current ? 0 : 400,
+                  }
+            );
+            highlightFittedRef.current = wanted;
+          }
+        }
+      }
     };
     if (map.loaded()) {
       apply();
@@ -893,9 +985,38 @@ export default function RunMap({
     pointsVersion,
     highlightFrom,
     highlightTo,
+    highlightTone,
+    fitHighlight,
     darkMode,
     paceColored,
   ]);
+
+  // Live scrubbed position marker (e.g. while dragging across ElevationProfile).
+  // Updates coordinates in place on the existing MapLibre marker for 60fps
+  // scrubbing without redrawing any route GeoJSON source.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focusPoint) {
+      focusMarkerRef.current?.remove();
+      focusMarkerRef.current = null;
+      return;
+    }
+    const lngLat: [number, number] = [focusPoint.lon, focusPoint.lat];
+    if (focusMarkerRef.current) {
+      focusMarkerRef.current.setLngLat(lngLat);
+      return;
+    }
+    const el = markerElement(
+      `width:16px;height:16px;border-radius:50%;background:${THEME.running};border:3px solid white;box-shadow:0 0 0 4px ${THEME.running}40;`,
+      null,
+      null
+    );
+    el.dataset.testid = "run-map-focus-marker";
+    el.style.zIndex = "3";
+    focusMarkerRef.current = new maplibregl.Marker({ element: el })
+      .setLngLat(lngLat)
+      .addTo(map);
+  }, [focusPoint, interactive, paceColored, darkMode, liveControls]);
 
   const recenter = () => {
     followingRef.current = true;

@@ -98,7 +98,7 @@ export default function VerifyEmailBanner() {
       action={
         <div className="flex flex-wrap gap-2">
           <Button
-            size="sm"
+            size="md"
             variant="outline"
             loading={sending}
             onClick={resend}
@@ -106,7 +106,7 @@ export default function VerifyEmailBanner() {
             {unsent ? "Send link" : "Resend link"}
           </Button>
           <Button
-            size="sm"
+            size="md"
             variant="ghost"
             loading={checking}
             onClick={confirm}

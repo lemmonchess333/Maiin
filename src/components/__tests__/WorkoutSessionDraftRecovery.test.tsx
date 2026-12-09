@@ -102,6 +102,13 @@ import {
   getQueueLength,
   getFailedWorkoutCompletionCount,
 } from "@/lib/offlineQueue";
+import {
+  doneChip,
+  logButton,
+  logNamedSet,
+  logOutstandingSet,
+  setField,
+} from "@/test/workoutScreen";
 
 const day: ComponentProps<typeof WorkoutSession>["day"] = {
   dayName: "Audit strength",
@@ -166,11 +173,17 @@ function draft() {
   );
   return key ? JSON.parse(localStorage.getItem(key)!) : null;
 }
+/** Logs every set still to do, one at a time by the screen's button,
+ *  until the finish screen is up. */
+function logRemainingSets() {
+  for (let guard = 0; guard < 10; guard++) {
+    if (screen.queryByRole("button", { name: "Save workout" })) break;
+    if (!screen.queryByRole("button", { name: /^Log (set|warm-up)\b/ })) break;
+    fireEvent.click(logButton());
+  }
+}
 async function finishRemaining() {
-  for (const button of screen.queryAllByRole("button", {
-    name: "Mark set complete",
-  }))
-    fireEvent.click(button);
+  logRemainingSets();
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()
   );
@@ -231,10 +244,7 @@ it("can retry a failed online empty workout after leaving its finish screen", as
   });
   expect(navigator.onLine).toBe(true);
   failNextFirestore("commit", { code: "unavailable" });
-  for (let i = 0; i < 3; i++)
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+  for (let i = 0; i < 3; i++) logOutstandingSet(0);
   const save = await screen.findByRole("button", { name: "Save workout" });
   await act(async () => {
     fireEvent.click(save);
@@ -270,7 +280,7 @@ it("can retry a failed online empty workout after leaving its finish screen", as
 
 it("requires an explicit recovery choice and safely leaves the workout on modal dismissal", async () => {
   const session = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
   await waitFor(() => expect(draft()?.setLogs[0][0].completed).toBe(true));
   session.unmount();
   const preserved = draft();
@@ -323,7 +333,7 @@ async function settle() {
   });
 }
 async function doFirstSet() {
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
   await waitFor(() => expect(draft()?.setLogs[0][0].completed).toBe(true));
 }
 
@@ -518,7 +528,7 @@ describe("every way out of a kept workout says so, once", () => {
 
 it("opened from Resume, carries on with the draft without asking", async () => {
   const session = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
   await waitFor(() => expect(draft()?.setLogs[0][0].completed).toBe(true));
   session.unmount();
   await open({ resumeDraft: true });
@@ -532,7 +542,7 @@ it("opened from Resume, carries on with the draft without asking", async () => {
 
 it("control: a corrected completed set survives real remount and reaches the actual saved workout", async () => {
   const session = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
   await waitFor(() => expect(draft()?.setLogs[0][0].completed).toBe(true));
   fireEvent.click(screen.getByRole("button", { name: "Edit completed set 1" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Reps" }), {
@@ -543,8 +553,7 @@ it("control: a corrected completed set survives real remount and reaches the act
   session.unmount();
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toBeDisabled();
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(6);
+  expect(doneChip("Set 1")).toHaveTextContent(/^6$/);
   const saved = await finishRemaining();
   expect(
     saved.exercises[0].sets.map((set: { reps: number }) => set.reps)
@@ -554,25 +563,17 @@ it("control: a corrected completed set survives real remount and reaches the act
 
 it("undoing the only completed set must not resurrect that unperformed set in the saved workout after interruption", async () => {
   const session = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
   await waitFor(() => expect(draft()?.setLogs[0][0].completed).toBe(true));
   fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toBeEnabled();
+  expect(setField("Set 1", "reps")).toBeEnabled();
   session.unmount();
   await open();
   const resumed = screen.queryByRole("button", { name: "Resume" });
   if (resumed) fireEvent.click(resumed);
   // Perform only sets 2 and 3: set 1 was explicitly undone and never done.
-  for (const index of [1, 2]) {
-    const row = document.querySelector<HTMLElement>(
-      `[data-set-row="${index}"]`
-    )!;
-    fireEvent.click(
-      within(row).getByRole("button", {
-        name: "Mark set complete",
-      })
-    );
-  }
+  logNamedSet("Set 2");
+  logNamedSet("Set 3");
   const finish = screen.queryByRole("button", {
     name: "Finish workout",
   });
@@ -583,8 +584,8 @@ it("undoing the only completed set must not resurrect that unperformed set in th
 
 it("counter-control: Undo persists correctly while a different completed set remains", async () => {
   const session = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 2" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 2\b/ }));
   await waitFor(() =>
     expect(
       draft()?.setLogs[0].filter((set: { completed: boolean }) => set.completed)
@@ -599,26 +600,24 @@ it("counter-control: Undo persists correctly while a different completed set rem
   session.unmount();
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toBeDisabled();
-  expect(screen.getByRole("spinbutton", { name: "Set 2 reps" })).toBeEnabled();
+  expect(doneChip("Set 1")).toBeInTheDocument();
+  expect(setField("Set 2", "reps")).toBeEnabled();
 });
 
 it("keeps entered values before completing the first set", async () => {
   const session = await open();
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "12.5" },
   });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 reps" }), {
+  fireEvent.change(setField("Set 1", "reps"), {
     target: { value: "6" },
   });
   await waitFor(() => expect(draft()?.setLogs[0][0].weight).toBe(12.5));
   expect(draft().setLogs[0][0]).toMatchObject({ reps: 6, completed: false });
   session.unmount();
   await open({ resumeDraft: true });
-  expect(screen.getByRole("spinbutton", { name: "Set 1 weight" })).toHaveValue(
-    12.5
-  );
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(6);
+  expect(setField("Set 1", "weight")).toHaveValue(12.5);
+  expect(setField("Set 1", "reps")).toHaveValue(6);
   expect(screen.queryByRole("dialog", { name: "Resume workout?" })).toBeNull();
 });
 
@@ -677,18 +676,18 @@ it("keeps an added set before completing any set", async () => {
   await waitFor(() => expect(draft()?.setLogs[0]).toHaveLength(4));
   session.unmount();
   await open({ resumeDraft: true });
-  expect(screen.getByRole("spinbutton", { name: "Set 4 reps" })).toHaveValue(8);
+  expect(setField("Set 4", "reps")).toHaveValue(8);
 });
 
 it("keeps entered values after undoing the last completion, and Start fresh still retires that draft", async () => {
   const session = await open();
-  fireEvent.click(screen.getByRole("button", { name: "Complete set 1" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
   await waitFor(() => expect(draft()?.setLogs[0][0].completed).toBe(true));
   fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "12.5" },
   });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 reps" }), {
+  fireEvent.change(setField("Set 1", "reps"), {
     target: { value: "6" },
   });
   fireEvent.change(screen.getByRole("textbox", { name: "Exercise notes" }), {
@@ -697,11 +696,9 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   session.unmount();
   const resumed = await open();
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toBeEnabled();
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(6);
-  expect(screen.getByRole("spinbutton", { name: "Set 1 weight" })).toHaveValue(
-    12.5
-  );
+  expect(setField("Set 1", "reps")).toBeEnabled();
+  expect(setField("Set 1", "reps")).toHaveValue(6);
+  expect(setField("Set 1", "weight")).toHaveValue(12.5);
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     "Machine pin 4"
   );
@@ -709,17 +706,13 @@ it("keeps entered values after undoing the last completion, and Start fresh stil
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
   expect(draft()).toBeNull();
-  expect(screen.getByRole("spinbutton", { name: "Set 1 weight" })).toHaveValue(
-    null
-  );
-  expect(
-    screen.getByRole("spinbutton", { name: "Set 1 weight" })
-  ).toHaveAttribute("placeholder", "0");
-  expect(screen.getByRole("spinbutton", { name: "Set 1 reps" })).toHaveValue(8);
+  expect(setField("Set 1", "weight")).toHaveValue(null);
+  expect(setField("Set 1", "weight")).toHaveAttribute("placeholder", "0");
+  expect(setField("Set 1", "reps")).toHaveValue(8);
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     ""
   );
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 reps" }), {
+  fireEvent.change(setField("Set 1", "reps"), {
     target: { value: "7" },
   });
   await waitFor(() => expect(draft()?.setLogs[0][0].reps).toBe(7));
@@ -929,10 +922,7 @@ describe("a lift kept before the week rolled on untrained", () => {
   }
 
   async function saveEverySet() {
-    for (const button of screen.queryAllByRole("button", {
-      name: "Mark set complete",
-    }))
-      fireEvent.click(button);
+    logRemainingSets();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()
     );
@@ -1052,10 +1042,10 @@ it("started afresh, keeps no best from the draft it set aside", async () => {
   });
   // A 70 x 5 done, then the app closed.
   const first = await open({ day: fiveRep, onCompleteDay: write });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 weight" }), {
+  fireEvent.change(setField("Set 1", "weight"), {
     target: { value: "70" },
   });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Set 1 reps" }), {
+  fireEvent.change(setField("Set 1", "reps"), {
     target: { value: "5" },
   });
   await doFirstSet();
@@ -1068,19 +1058,14 @@ it("started afresh, keeps no best from the draft it set aside", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
   for (const set of [1, 2]) {
-    fireEvent.change(
-      screen.getByRole("spinbutton", { name: `Set ${set} weight` }),
-      { target: { value: "50" } }
-    );
-    fireEvent.change(
-      screen.getByRole("spinbutton", { name: `Set ${set} reps` }),
-      { target: { value: "5" } }
-    );
+    fireEvent.change(setField(`Set ${set}`, "weight"), {
+      target: { value: "50" },
+    });
+    fireEvent.change(setField(`Set ${set}`, "reps"), {
+      target: { value: "5" },
+    });
   }
-  for (const button of screen.queryAllByRole("button", {
-    name: "Mark set complete",
-  }))
-    fireEvent.click(button);
+  logRemainingSets();
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()
   );

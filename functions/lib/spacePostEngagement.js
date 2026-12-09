@@ -195,6 +195,11 @@ async function deleteSpacePostComment({
     if (!data || data.authorId !== uid) {
       throw new Error("deleteSpacePostComment: not authorized");
     }
+    await assertTransactionAccountsLive({
+      firestore,
+      tx: txn,
+      uids: [uid, postSnap.data().authorId],
+    });
     txn.delete(commentRef);
     txn.update(postRef, { commentCount: increment(-1) });
   });

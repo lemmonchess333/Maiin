@@ -7,12 +7,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { restoreRealTimers } from "@/test/fakeTimers";
 import { START_COUNTDOWN_MS, useStartCountdown } from "../useStartCountdown";
+import { haptic } from "@/lib/haptic";
+
+vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 const T0 = Date.parse("2026-11-15T08:00:00Z");
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(T0);
+  vi.mocked(haptic).mockClear();
 });
 afterEach(() => restoreRealTimers());
 
@@ -45,6 +49,22 @@ describe("useStartCountdown", () => {
     expect(hook.result.current.seconds).toBeNull();
     wait(10_000);
     expect(onGo).toHaveBeenCalledOnce();
+  });
+
+  it("ticks as each of 3, 2 and 1 shows, and leaves Go's knock to the caller", () => {
+    const { onGo, hook } = countdown();
+    act(() => hook.result.current.begin());
+    expect(vi.mocked(haptic).mock.calls).toEqual([["tick"]]);
+    wait(1000);
+    wait(1000);
+    expect(vi.mocked(haptic).mock.calls).toEqual([
+      ["tick"],
+      ["tick"],
+      ["tick"],
+    ]);
+    wait(1000);
+    expect(onGo).toHaveBeenCalledOnce();
+    expect(haptic).toHaveBeenCalledTimes(3);
   });
 
   it("goes at the tap that skips it, and not again when its time runs out", () => {

@@ -19,13 +19,15 @@ import { Link } from "react-router-dom";
  * from main and could never merge; the component itself was unchanged.
  */
 export function PaywallLegalLinks() {
+  const linkClass =
+    "inline-flex items-center min-h-[44px] px-1 underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
   return (
-    <p className="text-micro text-muted-foreground text-center">
-      <Link to="/terms" className="underline underline-offset-2">
+    <p className="flex flex-wrap items-center justify-center gap-x-1 text-micro text-muted-foreground text-center">
+      <Link to="/terms" className={linkClass}>
         Terms of Service
       </Link>
-      <span aria-hidden="true"> · </span>
-      <Link to="/privacy" className="underline underline-offset-2">
+      <span aria-hidden="true">·</span>
+      <Link to="/privacy" className={linkClass}>
         Privacy Policy
       </Link>
     </p>

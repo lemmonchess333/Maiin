@@ -393,31 +393,23 @@ describe("The Spaces source", () => {
   });
 });
 
-describe("The live pulse (Soc15)", () => {
+describe("No live pulse banner", () => {
   const pad = (n: number) => String(n).padStart(2, "0");
-  /** The viewer's local today, from the clock. */
   const todayKey = () => {
     const d = new Date();
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
   const pulseLine = () => screen.queryByText(/sessions on Tropos$/);
 
-  it("the Feed says how many sessions Tropos saw today, and Together does not", async () => {
+  it("keeps both Feed and Together free of vanity session-count pulse banners", async () => {
     seedFirestore({
       [`pulse/${todayKey()}`]: { sessions: 14, updatedAt: minutesAgo(1) },
     });
     renderSocial("/social?tab=feed&feed=explore");
-    await waitFor(() =>
-      expect(pulseLine()?.closest("p")).toHaveTextContent(
-        "Today: 14 sessions on Tropos"
-      )
-    );
-    // In the Feed's own section, under its source control.
-    const feed = screen.getByRole("region", { name: "Activity feed" });
-    expect(feed).toContainElement(pulseLine());
+    await waitFor(() => expect(followLinks()).toHaveLength(2));
+    expect(pulseLine()).toBeNull();
     cleanup();
 
-    // Anchored on Together having drawn: its tab is the one selected.
     renderSocial("/social?tab=together");
     await waitFor(() =>
       expect(screen.getByRole("radio", { name: "Together" })).toBeChecked()

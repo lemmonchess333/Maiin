@@ -39,7 +39,7 @@ import ProfileUnavailable from "@/components/ProfileUnavailable";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
-import { PageContentSkeleton } from "@/components/LoadingSkeleton";
+import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -293,6 +293,13 @@ const FinishLab =
     ? lazyRetry(() => import("@/pages/dev/FinishLab"))
     : null;
 
+// Dev-only launch lab: the mark forming from dots, for the owner to judge
+// before it goes near the real launch. Same build-time stripping.
+const LaunchDotsLab =
+  import.meta.env.MODE !== "production"
+    ? lazyRetry(() => import("@/pages/dev/LaunchDotsLab"))
+    : null;
+
 // The ambient-emission bake-off (#1252) shipped a single brand-purple
 // glow behind every signed-in page as <AmbientGlow>. DS3 (2026-09-27)
 // retired it: the page is a plain canvas and colour belongs to content.
@@ -309,7 +316,7 @@ function PageLoader() {
   const { pathname } = useLocation();
   return (
     <div className="max-w-md mx-auto px-4 py-6 sm:py-7">
-      <PageContentSkeleton pathname={pathname} />
+      <RoutePlaceholder pathname={pathname} />
     </div>
   );
 }
@@ -618,7 +625,7 @@ function SignedInRoutes({
               </RouteErrorBoundary>
             }
           />
-          <Route path="*" element={<Onboarding />} />
+          <Route path="*" element={<Onboarding key={user.uid} />} />
         </Routes>
       </Suspense>
     );
@@ -1178,6 +1185,16 @@ function SignedInRoutes({
                           }
                         />
                       )}
+                      {LaunchDotsLab && (
+                        <Route
+                          path="/dev/launch-dots"
+                          element={
+                            <RouteErrorBoundary>
+                              <LaunchDotsLab />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                      )}
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </EducationLaneProvider>
@@ -1206,7 +1223,7 @@ export function SignedInRootOverlays() {
   return (
     <>
       <Suspense fallback={null}>
-        <ShareComposerSheet />
+        <ShareComposerSheet key={uid} />
       </Suspense>
       <Suspense fallback={null}>
         <OneTimeMaintenance />

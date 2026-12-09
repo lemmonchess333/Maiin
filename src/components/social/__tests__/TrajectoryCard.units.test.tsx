@@ -49,10 +49,11 @@ describe("TrajectoryCard's week", () => {
 
   it("wraps the count's row, so at large text the change goes under it", () => {
     renderIn("kg");
-    // A row that cannot wrap ran the +1 off a 320px screen at 200% text.
-    expect(screen.getByText("sessions").parentElement?.className).toContain(
-      "flex-wrap"
-    );
+    // The count and unit stay grouped together while the row wraps so at
+    // 200% text the +1 chip drops cleanly under the pair.
+    const unitGroup = screen.getByText("sessions").parentElement;
+    expect(unitGroup?.className).toContain("inline-flex");
+    expect(unitGroup?.parentElement?.className).toContain("flex-wrap");
   });
 
   it("one session is one session, and a level week says so", () => {

@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
-import { Play } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { unlockSpeech } from "@/lib/speechUnlock";
@@ -22,6 +22,7 @@ import {
 import InProgressStrip from "@/components/session/InProgressStrip";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
 import SessionHero from "@/components/home/SessionHero";
+import type { CoverPhoto } from "@/lib/planPhotos";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import { useEffect } from "react";
@@ -58,6 +59,7 @@ export default function RunCTACard({
   variant = "hero",
   readiness = null,
   week = null,
+  coverPhoto = null,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -95,6 +97,8 @@ export default function RunCTACard({
   /** A free run's hero leads with the week (`heroWeek`, owner 28 November
    *  2026): no run is planned, so the week is what the day can say. */
   week?: HeroWeek | null;
+  /** Editorial session cover photograph for Home's primary hero. */
+  coverPhoto?: CoverPhoto | null;
 }) {
   const tmpl = todayRun
     ? RUN_TEMPLATES.find(function (t) {
@@ -183,6 +187,7 @@ export default function RunCTACard({
               onEasier={
                 readiness.easierTarget
                   ? function () {
+                      unlockSpeech();
                       trackHomeEvent("home_card_tapped", {
                         card: "today_run",
                         action: "start",
@@ -217,8 +222,23 @@ export default function RunCTACard({
         </Button>
       )
     ) : (
-      <p className="pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground">
-        {statusLabel}
+      <p
+        className={
+          isCompleted
+            ? "pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent"
+            : "pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground"
+        }
+      >
+        {isCompleted && (
+          <Check className="size-4 shrink-0" aria-hidden="true" />
+        )}
+        <span>{statusLabel}</span>
+        {isCompleted && (
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </p>
     );
 
@@ -228,9 +248,12 @@ export default function RunCTACard({
       variant={variant}
       title={runLabel}
       meta={meta}
+      coverPhoto={coverPhoto}
       picture={{
         src: runPoseUrl(pose),
         motion: heroMotionFor(RUN_POSE_CUTOUTS[pose].src),
+        width: RUN_POSE_CUTOUTS[pose].width,
+        height: RUN_POSE_CUTOUTS[pose].height,
       }}
       line={line}
       action={action}

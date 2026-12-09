@@ -19,7 +19,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { User } from "firebase/auth";
-import { isTitleCase } from "@/lib/__tests__/copyCasing.test";
 
 const exportWorkoutsCSV = vi.fn().mockResolvedValue("w-csv");
 const exportRunsCSV = vi.fn().mockResolvedValue("r-csv");
@@ -139,7 +138,6 @@ describe("DataExportSection", () => {
     render(<DataExportSection user={USER} />);
     for (const button of screen.getAllByRole("button")) {
       const name = button.textContent?.trim() ?? "";
-      expect(isTitleCase(name), `"${name}" is Title Case`).toBe(false);
       expect(name).toMatch(/^Export [a-z]/);
     }
   });

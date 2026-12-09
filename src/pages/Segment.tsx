@@ -1,6 +1,12 @@
 import { useId, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, Flag, MoreHorizontal, Spline } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  MoreHorizontal,
+  Spline,
+} from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -18,9 +24,17 @@ import { useMenuButton } from "@/hooks/useMenuButton";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
-import { finishTimeLabel, nearDistanceLabel } from "@/lib/runLabels";
+import {
+  finishTimeLabel,
+  nearDistanceLabel,
+  paceLabel,
+} from "@/lib/runLabels";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { formatDayMonthYear } from "@/utils/formatters";
+import {
+  formatClock,
+  formatDayMonthYear,
+  withSign,
+} from "@/utils/formatters";
 import { boardRows, removeSegment, segmentRejection } from "@/lib/segments";
 import type { GPSPoint } from "@/lib/gps";
 import { toast } from "@/lib/toast";
@@ -155,7 +169,7 @@ export default function Segment() {
                 />
                 <div
                   {...menu.menuProps}
-                  className="absolute right-0 top-full mt-1 z-20 w-44 bg-card rounded-xl border border-border/50 shadow-xl overflow-hidden"
+                  className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card shadow-xl transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                 >
                   <button
                     type="button"
@@ -192,6 +206,17 @@ export default function Segment() {
               {finishTimeLabel(best.elapsedSeconds)}
             </p>
             <p className="text-sm text-muted-foreground">
+              {segment.lengthMeters > 0 && (
+                <>
+                  <span className="font-mono tabular-nums font-medium text-foreground">
+                    {paceLabel(
+                      best.elapsedSeconds / (segment.lengthMeters / 1000),
+                      unit
+                    )}
+                  </span>
+                  {" · "}
+                </>
+              )}
               {dayLabel(best.day)}
               {page.efforts.length > 1
                 ? ` · fastest of ${page.efforts.length} runs`
@@ -215,25 +240,58 @@ export default function Segment() {
           <SectionHeading id={yoursId} size="compact">
             Your efforts
           </SectionHeading>
-          <ol>
-            {page.efforts.map((effort, i) => (
-              <li key={effort.id}>
-                <Link
-                  to={`/run/${effort.runId}`}
-                  className="-mx-2 flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center text-sm font-bold font-mono tabular-nums text-muted-foreground">
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm text-foreground">
-                    {dayLabel(effort.day)}
-                  </span>
-                  <span className="shrink-0 text-base font-bold font-mono tabular-nums text-foreground">
-                    {finishTimeLabel(effort.elapsedSeconds)}
-                  </span>
-                </Link>
-              </li>
-            ))}
+          <ol className="divide-y divide-border/40">
+            {page.efforts.map((effort, i) => {
+              const gapSeconds = best
+                ? effort.elapsedSeconds - best.elapsedSeconds
+                : 0;
+              return (
+                <li key={effort.id}>
+                  <Link
+                    to={`/run/${effort.runId}`}
+                    className="-mx-2 flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center text-sm font-bold font-mono tabular-nums text-muted-foreground">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-foreground">
+                        {dayLabel(effort.day)}
+                      </span>
+                      {segment.lengthMeters > 0 && (
+                        <span className="block text-xs font-mono tabular-nums text-muted-foreground">
+                          {paceLabel(
+                            effort.elapsedSeconds /
+                              (segment.lengthMeters / 1000),
+                            unit
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-base font-bold font-mono tabular-nums text-foreground">
+                        {finishTimeLabel(effort.elapsedSeconds)}
+                      </span>
+                      {page.efforts.length > 1 &&
+                        best &&
+                        (gapSeconds <= 0 ? (
+                          <span className="block text-micro font-semibold text-achievement-strong">
+                            Best
+                          </span>
+                        ) : (
+                          <span className="block text-xs font-mono tabular-nums text-muted-foreground">
+                            {withSign(gapSeconds, formatClock(gapSeconds))}
+                          </span>
+                        ))}
+                    </span>
+                    <ChevronRight
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              );
+            })}
           </ol>
         </Card>
       )}

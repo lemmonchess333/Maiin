@@ -86,6 +86,7 @@ export default function WeightTile({
   weightTrend = null,
   sparklinePoints,
   deltaKg = null,
+  deltaPeriod = null,
   loading = false,
 }: {
   lastWeight: string | null;
@@ -105,6 +106,8 @@ export default function WeightTile({
   sparklinePoints?: readonly number[];
   /** Net kg change across the sparkline window (latest minus oldest). */
   deltaKg?: number | null;
+  /** Compact span label for deltaKg, e.g. "7d", "3w", "2mo". */
+  deltaPeriod?: string | null;
   /* True while the home data that carries the last weight is still
      loading. The tile then shows a skeleton, not the "not yet logged"
      empty state — every new user sees this window, and an empty state
@@ -149,12 +152,14 @@ export default function WeightTile({
     !!lastWeight &&
     !!sparklinePoints &&
     sparklinePoints.length >= 2;
-  const deltaText =
+  const baseDelta =
     showSparkline && deltaKg !== null && Number.isFinite(deltaKg)
       ? Math.abs(deltaKg) < 0.05
         ? "Steady"
         : `${deltaKg > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(deltaKg, resolvedUnit, 1)}`
       : null;
+  const deltaText =
+    baseDelta && deltaPeriod ? `${baseDelta} · ${deltaPeriod}` : baseDelta;
 
   /* Each label starts with the tile's words in the order they are drawn
      ("Weight 75.4 kg, Logged today"): Voice Control is spoken to with
@@ -190,20 +195,21 @@ export default function WeightTile({
           onLogWeight();
         }}
         aria-label={weightAriaLabel}
-        className="p-3 rounded-xl text-left transition-transform motion-safe:active:scale-[0.97] bg-card surface-flat h-full flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="relative p-3 rounded-xl text-left transition-transform motion-safe:active:scale-[0.97] bg-card surface-flat h-full flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <div className="flex items-center gap-2 mb-1.5">
+        <span
+          aria-hidden="true"
+          className="absolute top-3 right-3 @max-[9em]:hidden size-8 rounded-full bg-muted text-foreground chip-edge dark:border-transparent inline-flex items-center justify-center shrink-0"
+        >
+          <Plus className="size-4" />
+        </span>
+        <div className="flex items-center gap-2 mb-1.5 pr-10 @max-[9em]:pr-0">
           <Scale
             className="size-3.5 shrink-0 @max-[9em]:hidden"
             style={{ color: THEME.chrome.text }}
             aria-hidden="true"
           />
           <SectionLabel>Weight</SectionLabel>
-          <Plus
-            className="size-3.5 shrink-0 ml-auto"
-            style={{ color: THEME.chrome.text }}
-            aria-hidden="true"
-          />
         </div>
         {/* Spaces in the text between the tile's words, so they read as
             words, as the name does; the flex boxes draw nothing for
@@ -221,13 +227,13 @@ export default function WeightTile({
                 style={{ color: THEME.chrome.text }}
                 aria-hidden="true"
               />
-              <p className="text-lg font-bold leading-none text-foreground">
+              <p className="text-lg font-bold leading-snug text-foreground">
                 {trendPhrase}
               </p>
             </div>
           ) : stoneParts ? (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
-              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
                 {stoneParts.stone}
               </span>{" "}
               <span
@@ -236,7 +242,7 @@ export default function WeightTile({
               >
                 st
               </span>{" "}
-              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
                 {stoneParts.pounds}
               </span>{" "}
               <span
@@ -248,7 +254,7 @@ export default function WeightTile({
             </div>
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
-              <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
+              <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
                 {lastWeight ? lastWeight : "\u2014"}
               </p>{" "}
               {lastWeight && (
@@ -274,8 +280,10 @@ export default function WeightTile({
             </p>
           )}
           {showSparkline && (
-            <div className="mt-auto pt-2 flex items-center justify-between gap-2">
-              <WeightSparkline points={sparklinePoints} />
+            <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="@max-[10em]:hidden">
+                <WeightSparkline points={sparklinePoints} />
+              </span>
               {deltaText && (
                 <span
                   className="text-caption font-mono tabular-nums text-muted-foreground whitespace-nowrap"

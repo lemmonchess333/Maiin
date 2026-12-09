@@ -86,6 +86,7 @@ const checkoutTrial = require("./lib/checkoutTrial");
 const subscriptionReconciliation = require("./lib/subscriptionReconciliation");
 const {
   shouldIgnoreSubscriptionDeleted,
+  shouldIgnoreSubscriptionUpdated,
 } = require("./lib/stripeSubscriptionDeleted");
 const aiScanQuota = require("./lib/aiScanQuota");
 const socialCounters = require("./lib/socialCounters");
@@ -121,10 +122,8 @@ const {
 const pushTokenOwnership = require("./lib/pushTokenOwnership");
 const challengeAnnouncements = require("./lib/challengeAnnouncements");
 const { pushableBadgeIds } = require("./lib/badgeNudge");
-// App1 Q60 and Q62: one budget for every push not from a person, and a
-// reminder nobody answers goes quiet.
+// App1 Q60: one budget for every push not from a person.
 const pushBudget = require("./lib/pushBudget");
-const reminderAttention = require("./lib/reminderAttention");
 // App1 Q18: pushes from people, and props once a day.
 const socialPush = require("./lib/socialPush");
 const { wantsNotification } = require("./lib/notificationPreferences");
@@ -254,6 +253,7 @@ const {
   foodModelUrl,
   foodGenerationConfig,
   foodResponseText,
+  sanitizeFoodAnalysisResponse,
 } = require("./lib/foodModel");
 
 // Module-load self-check: in deployed (non-emulator) functions,
@@ -1861,7 +1861,14 @@ exports.analyzeFood = functions
           nutrition = JSON.parse(braced[0]);
         }
 
-        res.status(200).json(nutrition);
+        const sanitized = sanitizeFoodAnalysisResponse(nutrition);
+        if (!sanitized) {
+          console.error("Invalid food image analysis payload shape");
+          await failScan();
+          return;
+        }
+
+        res.status(200).json(sanitized);
       } catch (error) {
         console.error("Error analyzing food:", error);
         // An answer that would not parse is the service's failure too.
@@ -2075,7 +2082,14 @@ exports.analyzeFoodText = functions
           nutrition = JSON.parse(braced[0]);
         }
 
-        res.status(200).json(nutrition);
+        const sanitized = sanitizeFoodAnalysisResponse(nutrition);
+        if (!sanitized) {
+          console.error("Invalid food text analysis payload shape");
+          await failScan();
+          return;
+        }
+
+        res.status(200).json(sanitized);
       } catch (error) {
         console.error("Error analyzing food text:", error);
         if (charge) await failScan();
@@ -2110,7 +2124,11 @@ exports.createCheckoutSession = functions
   // STRIPE_SECRET_KEY: creates the Stripe Checkout session.
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [STRIPE_SECRET_KEY] })
   .https.onRequest((req, res) => {
-    corsForPayments(req, res, async () => {
+    corsForPayments(req, res, async (corsError) => {
+      if (corsError) {
+        res.status(403).json({ error: "Origin not allowed." });
+        return;
+      }
       try {
         if (req.method !== "POST") {
           res.status(405).json({ error: "Method not allowed" });
@@ -2221,7 +2239,11 @@ exports.createCheckoutSession = functions
         // PR D: price allowlist. Mode is derived from the allowlist entry,
         // not from substring-matching the client-supplied price ID.
         const allowlist = _getStripePriceAllowlist();
-        const priceConfig = allowlist[priceId];
+        const priceConfig =
+          typeof priceId === "string" &&
+          Object.prototype.hasOwnProperty.call(allowlist, priceId)
+            ? allowlist[priceId]
+            : null;
         if (!priceConfig) {
           functions.logger.warn("createCheckoutSession.rejected_price", {
             uid: authUser.uid,
@@ -2654,29 +2676,6 @@ exports.stripeWebhook = functions
             break;
           }
 
-          const userData = userDoc.data();
-
-          // PR D: out-of-order guard. If a newer event has already
-          // updated this user, ignore the stale one. Compare against
-          // subscriptionUpdatedAt (Unix seconds, written by previous
-          // webhooks).
-          const lastUpdate = Number(userData.subscriptionUpdatedAt) || 0;
-          if (event.created && event.created <= lastUpdate) {
-            console.log(
-              `stripeWebhook: ignoring stale subscription.updated for ${userDoc.id} (event=${event.created}, last=${lastUpdate})`
-            );
-            break;
-          }
-
-          // PR D: lifetime entitlement protection. A subscription
-          // event must NEVER downgrade a lifetime purchase.
-          if (userData.planKind === "lifetime") {
-            console.log(
-              `stripeWebhook: skipping subscription.updated for ${userDoc.id} — lifetime entitlement`
-            );
-            break;
-          }
-
           const status = subscription.status;
 
           // Sub1a P1: status→tier mapping lives in lib/checkoutTrial.js
@@ -2686,16 +2685,54 @@ exports.stripeWebhook = functions
           // invisible to the user.
           const tier = checkoutTrial.mapSubscriptionStatusToTier(status);
 
-          // Sub1 P2 — write both tier + source atomically. Helper
-          // detects cross-platform overlap (Pro/stripe overwriting
-          // Pro/ios_iap) and surfaces a forensic alert.
-          const updateDecision =
-            subscriptionReconciliation.resolveSubscriptionUpdate({
-              currentTier: userData.subscriptionTier,
-              currentSource: userData.subscriptionSource,
+          // Transactionally re-read the user doc, apply staleness / lifetime /
+          // F3 source-ownership + sub-id-mismatch downgrade guards, and merge
+          // the update so a concurrent Apple IAP grant cannot be clobbered.
+          const updatedResult = await dbRef.runTransaction(async (tx) => {
+            const freshSnap = await tx.get(userDoc.ref);
+            const freshData = freshSnap.exists ? freshSnap.data() : null;
+            const guard = shouldIgnoreSubscriptionUpdated({
+              userData: freshData,
+              subscriptionId: subscription.id,
+              eventCreated: event.created,
               incomingTier: tier,
-              incomingSource: subscriptionReconciliation.SOURCE_STRIPE,
             });
+            if (guard.ignore) {
+              return { ignored: true, reason: guard.reason };
+            }
+
+            // Sub1 P2 — write both tier + source atomically. Helper
+            // detects cross-platform overlap (Pro/stripe overwriting
+            // Pro/ios_iap) and surfaces a forensic alert.
+            const updateDecision =
+              subscriptionReconciliation.resolveSubscriptionUpdate({
+                currentTier: freshData.subscriptionTier,
+                currentSource: freshData.subscriptionSource,
+                incomingTier: tier,
+                incomingSource: subscriptionReconciliation.SOURCE_STRIPE,
+              });
+            tx.set(
+              userDoc.ref,
+              {
+                subscriptionTier: updateDecision.writeTier,
+                subscriptionSource: updateDecision.writeSource,
+                stripeSubscriptionId: subscription.id,
+                subscriptionUpdatedAt:
+                  event.created || Math.floor(Date.now() / 1000),
+              },
+              { merge: true }
+            );
+            return { ignored: false, updateDecision };
+          });
+
+          if (updatedResult.ignored) {
+            console.log(
+              `stripeWebhook: ignoring subscription.updated for ${userDoc.id} — ${updatedResult.reason}`
+            );
+            break;
+          }
+
+          const { updateDecision } = updatedResult;
           if (updateDecision.conflict) {
             functions.logger.warn(
               "stripeWebhook.customer.subscription.updated.cross_platform_conflict",
@@ -2707,16 +2744,6 @@ exports.stripeWebhook = functions
             );
           }
 
-          await userDoc.ref.set(
-            {
-              subscriptionTier: updateDecision.writeTier,
-              subscriptionSource: updateDecision.writeSource,
-              stripeSubscriptionId: subscription.id,
-              subscriptionUpdatedAt:
-                event.created || Math.floor(Date.now() / 1000),
-            },
-            { merge: true }
-          );
           if (
             event.livemode === true &&
             !updateDecision.conflict &&
@@ -2812,8 +2839,6 @@ exports.stripeWebhook = functions
             break;
           }
 
-          const userData = userDoc.data();
-
           // Reasons to IGNORE a `deleted` event (no downgrade):
           //   (a) lifetime entitlement — never downgraded by sub events.
           //   (b) source-ownership (audit F3) — the live entitlement is owned
@@ -2825,10 +2850,30 @@ exports.stripeWebhook = functions
           //   (d) staleness — a newer update already happened.
           // Extracted to lib/stripeSubscriptionDeleted.js so the guard set is
           // unit-testable and the F3 fix is pinned.
-          const del = shouldIgnoreSubscriptionDeleted({
-            userData,
-            subscriptionId: subscription.id,
-            eventCreated: event.created,
+          const del = await dbRef.runTransaction(async (tx) => {
+            const freshSnap = await tx.get(userDoc.ref);
+            const freshData = freshSnap.exists ? freshSnap.data() : null;
+            const check = shouldIgnoreSubscriptionDeleted({
+              userData: freshData,
+              subscriptionId: subscription.id,
+              eventCreated: event.created,
+            });
+            if (check.ignore) return check;
+            // Sub1 P2 — downgrade nulls the source field per the
+            // reconciliation contract. Helper returns conflict=false
+            // unconditionally for free writes.
+            tx.set(
+              userDoc.ref,
+              {
+                subscriptionTier: "free",
+                subscriptionSource: null,
+                stripeSubscriptionId: admin.firestore.FieldValue.delete(),
+                subscriptionUpdatedAt:
+                  event.created || Math.floor(Date.now() / 1000),
+              },
+              { merge: true }
+            );
+            return check;
           });
           if (del.ignore) {
             console.log(
@@ -2836,20 +2881,6 @@ exports.stripeWebhook = functions
             );
             break;
           }
-
-          // Sub1 P2 — downgrade nulls the source field per the
-          // reconciliation contract. Helper returns conflict=false
-          // unconditionally for free writes.
-          await userDoc.ref.set(
-            {
-              subscriptionTier: "free",
-              subscriptionSource: null,
-              stripeSubscriptionId: admin.firestore.FieldValue.delete(),
-              subscriptionUpdatedAt:
-                event.created || Math.floor(Date.now() / 1000),
-            },
-            { merge: true }
-          );
 
           console.log(`stripeWebhook: deactivated pro for ${userDoc.id}`);
           break;
@@ -3608,54 +3639,7 @@ async function releaseTodaysPush(uid, claimId) {
   await pushBudget.releasePushBudget(db, uid, claimId).catch(() => {});
 }
 
-// --- App1 Q62: a reminder ignored three times running goes quiet ----------
-
-function remindersRef(uid) {
-  return db.doc(
-    `users/${uid}/settings/${reminderChoices.REMINDERS_SETTINGS_DOC}`
-  );
-}
-
-/**
- * Settles the last push of a reminder (lib/reminderAttention.js) before
- * the next goes. When it was the third ignored running, the reminder is
- * turned off with the mark Home reads, and null is returned: send nothing.
- */
-async function settleReminderBeforeSend(
-  uid,
-  kind,
-  now,
-  timezone,
-  actedDayKeys
-) {
-  const reminders = (await remindersRef(uid).get()).data() || {};
-  const settle = reminderAttention.settleReminderPush(kind, reminders, {
-    actedDayKeys,
-    sentDayKey: (ms) => localDateKeyInTz(new Date(ms), timezone),
-  });
-  if (settle.quiet) {
-    await remindersRef(uid).set(
-      reminderAttention.quietPatch(
-        kind,
-        admin.firestore.Timestamp.fromDate(now)
-      ),
-      { merge: true }
-    );
-    return null;
-  }
-  return settle;
-}
-
-/** Records how the settle came out, and the push now waiting, if one went. */
-async function recordReminderPush(uid, kind, settle, sentAt) {
-  if (!settle || (!settle.settled && !sentAt)) return;
-  await remindersRef(uid).set(
-    reminderAttention.settledPatch(kind, settle.ignored, sentAt),
-    { merge: true }
-  );
-}
-
-async function maybeSendStreakNudge(uid, now, profile) {
+async function maybeSendStreakNudge(uid, now, profile, sharedPushConsent) {
   // The sweep passes the user's document it already read; the hour is
   // checked from it before anything else is.
   const timezone =
@@ -3666,11 +3650,15 @@ async function maybeSendStreakNudge(uid, now, profile) {
   // The person's evening reminder: on, carried by push (the account takes
   // push), and this is its local hour. Off, or on the phone, the server
   // sends nothing (App1 Q26: one switch, one time, one channel).
-  const consentSnap = await db.doc(`users/${uid}/settings/push`).get();
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
   const hour = await reminderChoices.streakReminderPushHour(
     db,
     uid,
-    consentSnap.data() || null
+    pushConsent
   );
   if (hour === null || !isLocalSendHour(now, timezone, hour)) return false;
 
@@ -3750,35 +3738,15 @@ async function maybeSendStreakNudge(uid, now, profile) {
   const firstWeek = !eligible && shouldSendFirstWeekNudge(decisionInput, now);
   if (!eligible && !firstWeek) return false;
 
-  // Q62: the last evening reminder is settled first (answered if the app
-  // was opened after it that day, or anything was logged that day). After
-  // three ignored running it goes quiet instead. The once-ever first-week
-  // return is not a repeating reminder and is not counted.
-  let settle = null;
-  if (eligible) {
-    settle = await settleReminderBeforeSend(
-      uid,
-      "streak",
-      now,
-      timezone,
-      activeDateKeys
-    );
-    if (!settle) return false;
-  }
-
   // Q60: the day's one push. The evening reminder is first in the order,
   // so it waits for nothing; the day or the seven days may be used up.
   const claim = await claimTodaysPush(uid, "streak", now, timezone);
-  if (!claim) {
-    await recordReminderPush(uid, "streak", settle, null);
-    return false;
-  }
+  if (!claim) return false;
 
   const registrations = await leaseClaimedPushRegistrations(uid);
   const tokens = registrations.map((r) => r.token);
   if (tokens.length === 0) {
     await releaseTodaysPush(uid, claim);
-    await recordReminderPush(uid, "streak", settle, null);
     return false;
   }
 
@@ -3802,17 +3770,8 @@ async function maybeSendStreakNudge(uid, now, profile) {
   // Prune dead tokens (Q4 prune-on-send-error) via server-owned release.
   await pruneDeadPushTokens(uid, registrations, batch);
 
-  // A push that reached no device gives the day back. The one that went
-  // is the evening reminder now waiting to be answered (from `now`, the
-  // sweep's start, so an open straight after it counts).
-  const delivered = batch.successCount > 0;
-  if (!delivered) await releaseTodaysPush(uid, claim);
-  await recordReminderPush(
-    uid,
-    "streak",
-    settle,
-    delivered && settle ? admin.firestore.Timestamp.fromDate(now) : null
-  );
+  // A push that reached no device gives the day back.
+  if (batch.successCount === 0) await releaseTodaysPush(uid, claim);
 
   // ≤1/day idempotency marker (local day); the first-week nudge additionally
   // records its once-EVER marker.
@@ -3837,7 +3796,7 @@ async function maybeSendStreakNudge(uid, now, profile) {
 // Last in the day's order (App1 Q60, lib/pushBudget.js): it starts at 10:00,
 // after the 09:00 pushes, gives way to an evening reminder still to come,
 // and waits for a later hour or day when today's push has gone.
-async function maybeSendBadgeNudge(uid, now, profile) {
+async function maybeSendBadgeNudge(uid, now, profile, sharedPushConsent) {
   const timezone =
     (profile || (await db.doc(`users/${uid}`).get()).data() || {}).timezone ||
     null;
@@ -3852,14 +3811,18 @@ async function maybeSendBadgeNudge(uid, now, profile) {
   )
     return false;
 
-  const [streakSnap, consentSnap, stateSnap] = await Promise.all([
+  // Check consent BEFORE fetching streaks/data and settings/pushState so
+  // opted-out or badge-muted users incur zero extra subcollection reads.
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!mayTargetUserConsent(pushConsent, "badge")) return false;
+
+  const [streakSnap, stateSnap] = await Promise.all([
     db.doc(`users/${uid}/streaks/data`).get(),
-    db.doc(`users/${uid}/settings/push`).get(),
     db.doc(`users/${uid}/settings/pushState`).get(),
   ]);
-
-  // Consent: badge push must be opted in.
-  if (!mayTargetUserConsent(consentSnap.data() || null, "badge")) return false;
 
   const state = stateSnap.data() || {};
   // ≤1/day idempotency (local day).
@@ -3927,8 +3890,8 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 // way to an evening reminder still to come that day, which protects a streak
 // and cannot wait, where the review waits on Home all week. That reverses
 // #967's recap > streak, which wrote `lastStreakNudgeDateKey` to silence the
-// evening's reminder; the budget now keeps the day to one push. Ignored three
-// Mondays running, it goes quiet (App1 Q62, lib/reminderAttention.js).
+// evening's reminder; the budget now keeps the day to one push. It stays on
+// until the person turns it off (App1 Q62 reversed, 9 December 2026).
 // ≤1 recap/day via `lastRecapDateKey`. Runs inside the existing hourly sweep
 // (no second active-user pass).
 //
@@ -3939,7 +3902,7 @@ async function maybeSendBadgeNudge(uid, now, profile) {
 const RECAP_LOCAL_HOUR = reminderChoices.REVIEW_REMINDER_HOUR;
 const RECAP_LOCAL_WEEKDAY = 1; // Monday (0=Sun..6=Sat)
 
-async function maybeSendWeeklyRecap(uid, now, profile) {
+async function maybeSendWeeklyRecap(uid, now, profile, sharedPushConsent) {
   // Cheap gate first: the tz (from the sweep's read, or one profile read),
   // then the local Monday-09:00 check (skips the heavier reads on the other
   // 167 hours of the week).
@@ -3952,20 +3915,17 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
 
   const todayKey = localDateKeyInTz(now, timezone);
 
-  const [consentSnap, stateSnap] = await Promise.all([
-    db.doc(`users/${uid}/settings/push`).get(),
-    db.doc(`users/${uid}/settings/pushState`).get(),
-  ]);
+  const pushConsent =
+    sharedPushConsent !== undefined
+      ? sharedPushConsent
+      : (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+  if (!pushConsent || !pushConsent.enabled) return false;
+
+  const stateSnap = await db.doc(`users/${uid}/settings/pushState`).get();
 
   // The person's Monday review reminder: on, and carried by push. Off, or
   // on the phone, the server sends nothing (App1 Q26).
-  if (
-    !(await reminderChoices.reviewReminderByPush(
-      db,
-      uid,
-      consentSnap.data() || null
-    ))
-  )
+  if (!(await reminderChoices.reviewReminderByPush(db, uid, pushConsent)))
     return false;
 
   const state = stateSnap.data() || {};
@@ -4006,24 +3966,14 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
   if (!behind && !(await weeklyRecap.reviewWaits(db, uid, range.weekEnd)))
     return false;
 
-  // Q62: last Monday's review push, settled: answered if the app was
-  // opened after it that day, or the review was read. After three ignored
-  // running it goes quiet instead.
-  const settle = await settleReminderBeforeSend(uid, "review", now, timezone);
-  if (!settle) return false;
-
   // Q60: the day's one push, unless the evening reminder may still go.
   const claim = await claimTodaysPush(uid, "recap", now, timezone);
-  if (!claim) {
-    await recordReminderPush(uid, "review", settle, null);
-    return false;
-  }
+  if (!claim) return false;
 
   const registrations = await leaseClaimedPushRegistrations(uid);
   const tokens = registrations.map((r) => r.token);
   if (tokens.length === 0) {
     await releaseTodaysPush(uid, claim);
-    await recordReminderPush(uid, "review", settle, null);
     return false;
   }
 
@@ -4046,12 +3996,6 @@ async function maybeSendWeeklyRecap(uid, now, profile) {
   await pruneDeadPushTokens(uid, registrations, batch);
   const delivered = batch.successCount > 0;
   if (!delivered) await releaseTodaysPush(uid, claim);
-  await recordReminderPush(
-    uid,
-    "review",
-    settle,
-    delivered ? admin.firestore.Timestamp.fromDate(now) : null
-  );
 
   // Behind → ensure the deep-link target exists. Write the fell-behind flag
   // (same shape weeklyFellBehindCheck writes) if it isn't already present for
@@ -4118,6 +4062,15 @@ exports.hourlyStreakNudge = functions
             if (!timezone || withinQuietHours(localHourInTz(now, timezone))) {
               return;
             }
+            // All three senders (recap, streak, badge) require global push
+            // opt-in. Reading `settings/push` once here short-circuits every
+            // non-push user before deletion-lock, reminders, streaks, and
+            // pushState reads (~6-8 Firestore reads saved per user per hour).
+            const pushConsent =
+              (await db.doc(`users/${uid}/settings/push`).get()).data() || null;
+            if (!pushConsent || !pushConsent.enabled) {
+              return;
+            }
             if (
               !(await accountDeletionLocks.shouldSystemWriteProceed(
                 db,
@@ -4132,7 +4085,8 @@ exports.hourlyStreakNudge = functions
             // skip the others. All three share the day's one push (App1 Q60,
             // lib/pushBudget.js), whose order decides between them.
             try {
-              if (await maybeSendWeeklyRecap(uid, now, profile)) recapSent++;
+              if (await maybeSendWeeklyRecap(uid, now, profile, pushConsent))
+                recapSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: recap send failed", {
                 uid,
@@ -4140,7 +4094,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendStreakNudge(uid, now, profile)) sent++;
+              if (await maybeSendStreakNudge(uid, now, profile, pushConsent))
+                sent++;
             } catch (e) {
               console.error("hourlyStreakNudge: streak send failed", {
                 uid,
@@ -4148,7 +4103,8 @@ exports.hourlyStreakNudge = functions
               });
             }
             try {
-              if (await maybeSendBadgeNudge(uid, now, profile)) badgeSent++;
+              if (await maybeSendBadgeNudge(uid, now, profile, pushConsent))
+                badgeSent++;
             } catch (e) {
               console.error("hourlyStreakNudge: badge send failed", {
                 uid,
@@ -4245,6 +4201,10 @@ exports.hourlyChallengeAnnouncements = functions
             )
           )
             return;
+          const wantAnnouncement = challengeAnnouncements.isSweepWindow(now);
+          const wantReminder =
+            challengeAnnouncements.isReminderSweepWindow(now);
+          if (!wantAnnouncement && !wantReminder) return;
           if (
             await accountDeletionLocks.shouldSystemWriteProceed(
               db,
@@ -4252,9 +4212,9 @@ exports.hourlyChallengeAnnouncements = functions
               "hourlyChallengeAnnouncements"
             )
           ) {
-            if (challengeAnnouncements.isSweepWindow(now))
+            if (wantAnnouncement)
               await maybeSendChallengeAnnouncement(uid, now, profile);
-            if (challengeAnnouncements.isReminderSweepWindow(now))
+            if (wantReminder)
               await maybeSendChallengeReminder(uid, now, profile);
           }
         },
@@ -5685,6 +5645,7 @@ async function backfillChallengeProgressForParticipant(
       `backfillChallengeProgress: error for ${uid}/${challengeId}:`,
       err.message
     );
+    throw err;
   }
 }
 
@@ -7869,6 +7830,14 @@ exports.onSpacePostWritten = functions
         getBucket: () => admin.storage().bucket(),
         logger: functions.logger,
       });
+      // A deleted post leaves its likes and comments subcollections behind.
+      if (
+        !after &&
+        change.before.ref &&
+        typeof change.before.ref.listCollections === "function"
+      ) {
+        await admin.firestore().recursiveDelete(change.before.ref);
+      }
     } catch (err) {
       functions.logger.error("onSpacePostWritten.error", {
         spaceId,
@@ -7941,6 +7910,10 @@ exports.screenPhoto = functions
         "Sign-in required."
       );
     }
+    await accountDeletionLocks.assertCallableActorNotDeleting(
+      admin.firestore(),
+      context.auth.uid
+    );
     const path = data && typeof data === "object" ? data.path : undefined;
     if (photoScreen.screenedOwner(path) !== context.auth.uid) {
       throw new functions.https.HttpsError(
@@ -10110,6 +10083,8 @@ exports.removeGoalSpaceMember = functions
         uid,
         spaceId,
         memberUid: data?.memberUid,
+        now: Date.now(),
+        makeCode: goalSpaceInviteCode,
       });
     } catch (err) {
       throw mapGoalSpaceError(err);

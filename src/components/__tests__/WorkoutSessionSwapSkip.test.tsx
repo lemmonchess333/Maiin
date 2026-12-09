@@ -11,7 +11,13 @@ import {
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
@@ -90,6 +96,13 @@ import WorkoutSession from "../WorkoutSession";
 import { LiftUnitContext } from "@/hooks/useLiftUnit";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { lbToKg } from "@/lib/weightUnits";
+import { WORKOUT } from "@/test/journeyScreens";
+import {
+  logButton,
+  logOutstandingSet,
+  outstandingChips,
+  setField,
+} from "@/test/workoutScreen";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -108,7 +121,7 @@ const lift = (over: Partial<ProgramExercise>) =>
   ({
     sets: 2,
     reps: 8,
-    // Both lifts here are loaded, and a loaded lift can't be ticked at 0 kg.
+    // Both lifts here are loaded, and a loaded lift can't be logged at 0 kg.
     weight: 15,
     restSeconds: 0,
     ...over,
@@ -163,21 +176,26 @@ const choose = async (label: RegExp) => {
   fireEvent.click(screen.getByRole("button", { name: label }));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 };
+/** The exercise and the set in hand, as the screen names them. */
+const inHand = () =>
+  `${screen
+    .queryAllByRole("heading", { level: 2 })
+    .map((h2) => h2.textContent)
+    .join()} · ${
+    screen.queryByRole("button", { name: WORKOUT.logSet })?.textContent
+  }`;
 /** Every set the current exercise has left. */
 function completeCurrent() {
   for (;;) {
-    const open = screen.queryAllByRole("button", {
-      name: "Mark set complete",
-    });
-    const enabled = open.filter((b) => !(b as HTMLButtonElement).disabled);
-    if (enabled.length === 0) return;
-    fireEvent.click(enabled[0]);
-    // A tick the validator refuses leaves the box: fail rather than spin.
-    if (
-      enabled[0].isConnected &&
-      enabled[0].getAttribute("aria-label") === "Mark set complete"
-    )
-      throw new Error("A set did not complete");
+    const open = screen.queryByRole("list", { name: "Sets" })
+      ? outstandingChips()
+      : [];
+    if (open.length === 0) return;
+    fireEvent.click(open[0]);
+    const before = inHand();
+    fireEvent.click(logButton());
+    // A set the validator refuses stays in hand: fail rather than spin.
+    if (inHand() === before) throw new Error("A set did not complete");
   }
 }
 
@@ -233,9 +251,7 @@ describe("Skip", () => {
     await menu("Bench Press");
     await choose(/^Don’t skip/);
     expect(screen.queryByText("Skipped today")).toBeNull();
-    expect(
-      screen.getAllByRole("button", { name: "Mark set complete" })
-    ).toHaveLength(2);
+    expect(outstandingChips()).toHaveLength(2);
   });
 });
 
@@ -258,11 +274,14 @@ describe("Swap for today", () => {
 
   async function finish(complete: ReturnType<typeof openSession>) {
     // This profile has no bodyweight to seed the swapped-in lift from, so
-    // it starts with no weight, and a loaded lift needs one to be ticked.
-    for (const field of screen.getAllByRole("spinbutton", {
-      name: /weight$/,
-    }) as HTMLInputElement[])
+    // it starts with no weight, and a loaded lift needs one to be logged.
+    for (const chip of outstandingChips()) {
+      fireEvent.click(chip);
+      const field = screen.getByRole("spinbutton", {
+        name: /weight$/,
+      }) as HTMLInputElement;
       if (!field.value) fireEvent.change(field, { target: { value: "20" } });
+    }
     completeCurrent();
     completeCurrent();
     fireEvent.click(
@@ -361,13 +380,13 @@ describe("Swap for today", () => {
       });
       openSession(own);
       await vi.waitFor(() =>
-        expect(screen.getByLabelText("Set 2 weight")).toHaveValue(own - 5)
+        expect(setField("Set 2", "weight")).toHaveValue(own - 5)
       );
       await swapBench();
       await menu("Dumbbell Bench Press");
       await choose(/^Back to Bench Press/);
-      expect(screen.getByLabelText("Set 2 weight")).toHaveValue(own - 5);
-      expect(screen.getByLabelText("Set 2 reps")).toHaveValue(8);
+      expect(setField("Set 2", "weight")).toHaveValue(own - 5);
+      expect(setField("Set 2", "reps")).toHaveValue(8);
     }
   );
 
@@ -391,17 +410,15 @@ describe("Swap for today", () => {
       },
     });
     openSession(40);
-    await vi.waitFor(() =>
-      expect(screen.getByLabelText("Set 2 weight")).toHaveValue(35)
-    );
+    await vi.waitFor(() => expect(setField("Set 2", "weight")).toHaveValue(35));
     const before = readsAt("users/read-once/workouts").length;
     expect(before).toBeGreaterThan(0);
 
     await swapBench();
     await menu("Dumbbell Bench Press");
     await choose(/^Back to Bench Press/);
-    // Back on the planned lift, its rows still start from last time.
-    expect(screen.getByLabelText("Set 2 weight")).toHaveValue(35);
+    // Back on the planned lift, its sets still start from last time.
+    expect(setField("Set 2", "weight")).toHaveValue(35);
     expect(readsAt("users/read-once/workouts")).toHaveLength(before);
   });
 
@@ -429,10 +446,14 @@ describe("Swap for today", () => {
       });
       openSession(60);
     }
+    /** The set in hand's line, counted within its kind: "Warm-up 1 of 2". */
     const setLine = () =>
-      screen.getByText(
+      within(
+        screen.getByRole("button", { name: /\. Change set type$/ })
+      ).getByText(
         (_, el) =>
-          el?.tagName === "P" && /^(Warm-up|Set) \d/.test(el.textContent ?? "")
+          el?.tagName === "SPAN" &&
+          /^(Warm-up|Set) \d/.test(el.textContent ?? "")
       ).textContent;
     async function swap(name: string) {
       await vi.waitFor(() =>
@@ -486,14 +507,12 @@ describe("Swap for today", () => {
       expect(readsAt("users/lb-user/workouts").length).toBeGreaterThan(0)
     );
     await swapBench();
-    expect(screen.getByLabelText("Set 1 weight")).toHaveValue(35);
+    expect(setField("Set 1", "weight")).toHaveValue(35);
   });
 
   it("is offered only before a set of the exercise is done", async () => {
     openSession();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Mark set complete" })[0]
-    );
+    logOutstandingSet(0);
     await menu("Bench Press");
     expect(
       screen.queryByRole("button", { name: /^Swap for today/ })

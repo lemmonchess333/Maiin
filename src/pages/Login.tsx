@@ -16,6 +16,9 @@ import AuthLockup from "@/components/auth/AuthLockup";
 import WelcomePhotos from "@/components/auth/WelcomePhotos";
 import SignInFigure from "@/components/auth/SignInFigure";
 import AccountForm from "@/components/auth/AccountForm";
+import AccountFormLead, {
+  type AccountFormMessage,
+} from "@/components/auth/AccountFormLead";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { trackWelcomeViewed } from "@/lib/firstRunEvents";
 
@@ -73,6 +76,10 @@ export default function Login() {
   // Whether this device has had an account, read once: the welcome opens
   // for both, and the funnel's first rung tells them apart.
   const [returningDevice] = useState(hasSignedInOnThisDevice);
+  /* The form's message, drawn in the line under the heading. */
+  const [formMessage, setFormMessage] = useState<AccountFormMessage | null>(
+    null
+  );
   // The first rungs of the funnel: who sees the welcome screen, and who
   // goes on to sign in (lifecycleAnalytics' header has the order).
   useEffect(() => {
@@ -110,13 +117,22 @@ export default function Login() {
               </p>
             </div>
             {/* Soc15: arrived from a friend's invite link. */}
-            <InviteNote />
-            {/* The brand's filled button, as Create account, Sign In and
-                setup's Continue are: one colour for the way in, from here
-                to the plan. Under it, one quiet way back in for an
-                account, as Strava's and Nike's welcomes have. */}
+            <InviteNote onStage />
+            {/* The filled button, as Create account, Sign In and setup's
+                Continue are: one way in, from here to the plan. Under it,
+                one quiet way back in for an account, as Strava's and
+                Nike's welcomes have. It is filled in the stage's own
+                colours, light on the dark photograph in either theme: the
+                theme's fill is near-black in light, and was a dark button
+                on a dark photograph for everyone whose phone is in light
+                mode (DESIGN_GUIDE §14v, 6 December 2026). */}
             <div className="flex flex-col items-center gap-1">
-              <Button fullWidth size="md" onClick={startSetup}>
+              <Button
+                fullWidth
+                size="md"
+                className="bg-stage-foreground text-stage hover:bg-stage-foreground/90 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
+                onClick={startSetup}
+              >
                 Get started
               </Button>
               <Button
@@ -163,9 +179,11 @@ export default function Login() {
               Welcome back
             </h1>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Track food, lifting, running, and progress in one place.
-          </p>
+          <AccountFormLead
+            className="mt-2 text-sm text-muted-foreground"
+            lead="Sign in to your Tropos account."
+            message={formMessage}
+          />
         </div>
 
         <AccountForm
@@ -191,6 +209,7 @@ export default function Login() {
             )
           }
           onLegalLink={keepForm}
+          onMessage={setFormMessage}
           // A sign-in from here is not Save your plan's, so a mark left by
           // one that never came back must not hand its answers to this
           // account.

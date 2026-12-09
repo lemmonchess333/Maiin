@@ -20,3 +20,19 @@ export function swipeSettlesOpen(
   if (velocity > FLICK) return false;
   return position + velocity * 0.15 < openThreshold;
 }
+
+/**
+ * Whether a rightward swipe on a closed food row commits "+1" (repeat
+ * serving). Fires once dragged past `commitThreshold` or on a brisk
+ * intentional rightward flick past half the threshold. Never runs while a
+ * row's Delete panel was open at drag start (closing Delete stays a close).
+ */
+export function swipeCommitsRepeat(
+  position: number,
+  velocity: number,
+  commitThreshold: number
+): boolean {
+  const FLICK = 500;
+  if (position >= commitThreshold) return true;
+  return position >= commitThreshold * 0.5 && velocity > FLICK;
+}

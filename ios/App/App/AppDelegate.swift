@@ -9,7 +9,8 @@ private final class TroposAppCheckProviderFactory: NSObject, AppCheckProviderFac
     }
 }
 
-@UIApplicationMain
+// `@main`: `@UIApplicationMain` is deprecated from Swift 5.10.
+@main
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?

@@ -41,7 +41,12 @@
 
 import type { GPSPoint, Split } from "./gps";
 import type { RouteQuality } from "./routeQuality";
-import { parseRunLapSplits, type RunLapSplit } from "./runLaps";
+import {
+  parseLapAnchors,
+  parseRunLapSplits,
+  type LapAnchor,
+  type RunLapSplit,
+} from "./runLaps";
 import {
   parseRunSessionIdentity,
   type RunSessionIdentity,
@@ -158,6 +163,8 @@ export interface StoredRun {
   playerCheckpoint?: SessionPlayerCheckpoint | null;
   /** Optional raw manual/treadmill input, in the unit the runner typed. */
   manualDistanceDraft?: ManualDistanceDraft;
+  /** Manual lap button presses recorded before crash/leave so laps survive resume. */
+  manualLapAnchors?: LapAnchor[];
 }
 
 /** The small record stored at the META key — everything in StoredRun
@@ -178,6 +185,7 @@ interface StoredMeta {
   chunkCount: number;
   playerCheckpoint?: unknown;
   manualDistanceDraft?: unknown;
+  manualLapAnchors?: unknown;
 }
 
 function chunkCountFor(pointCount: number): number {
@@ -278,6 +286,9 @@ export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
       : {}),
     ...(snapshot.manualDistanceDraft !== undefined
       ? { manualDistanceDraft: snapshot.manualDistanceDraft }
+      : {}),
+    ...(snapshot.manualLapAnchors && snapshot.manualLapAnchors.length > 0
+      ? { manualLapAnchors: snapshot.manualLapAnchors }
       : {}),
   };
   return writeJson(runResumeKey(uid), meta);
@@ -393,6 +404,7 @@ export function readStoredRun(
   const manualDistanceDraft = parseManualDistanceDraft(
     parsed.manualDistanceDraft
   );
+  const manualLapAnchors = parseLapAnchors(parsed.manualLapAnchors);
 
   return {
     v: parsed.v,
@@ -419,6 +431,7 @@ export function readStoredRun(
         }
       : {}),
     ...(manualDistanceDraft ? { manualDistanceDraft } : {}),
+    ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
   };
 }
 

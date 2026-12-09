@@ -29,6 +29,7 @@ export default function RecapStory({
   eyebrow,
   slides,
   onClose,
+  onSlideChange,
   title = "Weekly Review",
   label = "Weekly recap",
 }: {
@@ -36,6 +37,8 @@ export default function RecapStory({
   eyebrow: string;
   slides: readonly RecapSlide[];
   onClose: () => void;
+  /** Called whenever the active slide index changes (0-based). */
+  onSlideChange?: (index: number) => void;
   /** The page's heading, for screen readers. The year recap is "Your year". */
   title?: string;
   /** What the cards are called, for screen readers. */
@@ -50,12 +53,14 @@ export default function RecapStory({
 
   const goTo = useCallback(
     (target: number) => {
-      if (!track) return;
       const i = Math.max(0, Math.min(slides.length - 1, target));
+      setIndex(i);
+      onSlideChange?.(i);
+      if (!track) return;
       // Optional only because jsdom has no element scrolling.
       track.scrollTo?.({ left: i * track.clientWidth });
     },
-    [track, slides.length]
+    [track, slides.length, onSlideChange]
   );
 
   useEffect(() => {
@@ -83,20 +88,31 @@ export default function RecapStory({
     >
       <h1 className="sr-only">{title}</h1>
       <div className="mx-auto w-full max-w-lg space-y-2 px-4 pt-3 pb-1">
-        {slides.length > 1 && (
-          <div className="flex gap-1.5" aria-hidden="true">
-            {slides.map((slide, i) => (
-              <span
+        {/* The bars' row is there with one card too, empty, so the header
+            and the card stay where they are when the review's cards arrive
+            after its one loading card. Drawn only from two, the row came in
+            and pushed both down 11 px. */}
+        <nav
+          data-story-bars
+          aria-label={slides.length > 1 ? "Review steps" : undefined}
+          className="flex h-[3px] gap-1.5"
+        >
+          {slides.length > 1 &&
+            slides.map((slide, i) => (
+              <button
                 key={slide.key}
+                type="button"
                 data-seen={i <= index ? "" : undefined}
+                aria-label={`Jump to ${slide.label} (${i + 1} of ${slides.length})`}
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => goTo(i)}
                 className={cn(
-                  "h-[3px] flex-1 rounded-full transition-colors duration-200",
+                  "relative h-[3px] flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:content-[''] after:absolute after:-inset-y-[20px] after:inset-x-0",
                   i <= index ? "bg-foreground" : "bg-muted-foreground/25"
                 )}
               />
             ))}
-          </div>
-        )}
+        </nav>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
             <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">
@@ -127,7 +143,9 @@ export default function RecapStory({
         onScroll={(event) => {
           const el = event.currentTarget;
           if (el.clientWidth > 0) {
-            setIndex(Math.round(el.scrollLeft / el.clientWidth));
+            const nextIndex = Math.round(el.scrollLeft / el.clientWidth);
+            setIndex(nextIndex);
+            onSlideChange?.(nextIndex);
           }
         }}
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

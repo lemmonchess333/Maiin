@@ -43,7 +43,34 @@ index 8d2aad6..010503d 100644
  
  #if canImport(ActivityKit)
  import ActivityKit
-@@ -135,14 +136,12 @@ import ActivityKit
+@@ -84,18 +85,14 @@
+         alertConfig: [String: Any]?,
+         behavior: [String: Any]?
+     ) async throws {
+-        guard let activity = activities[activityId] else {
+-            // If not found, try to retrieve from the system
+-            await syncExistingActivities()
+-            
+-            // Tentar novamente
+-            guard activities[activityId] != nil else {
+-                Logger.viewCycle.error("❌ Activity not found: \(activityId)")
+-                Logger.viewCycle.error("📊 Available activities: \(self.activities.keys)")
+-                throw LiveActivitiesError.activityNotFound
+-            }
+-            
+-            return
++        if activities[activityId] == nil {
++            // An activity from an earlier launch: find it, then update it.
++            await syncExistingActivities()
++        }
++        guard let activity = activities[activityId] else {
++            Logger.viewCycle.error("❌ Activity not found: \(activityId)")
++            Logger.viewCycle.error("📊 Available activities: \(self.activities.keys)")
++            throw LiveActivitiesError.activityNotFound
+         }
+         
+         if let sharedDefaults = UserDefaults(suiteName: "group.\(Bundle.main.bundleIdentifier ?? "").LiveActivities") {
+@@ -135,14 +132,12 @@ import ActivityKit
          finalData: [String: Any]?,
          behavior: [String: Any]?
      ) async throws {
@@ -63,7 +90,7 @@ index 8d2aad6..010503d 100644
          }
          
          // Limpar dados do App Group
-@@ -162,9 +161,15 @@ import ActivityKit
+@@ -162,9 +157,15 @@ import ActivityKit
              ActivityContent(state: $0, staleDate: nil)
          }
          

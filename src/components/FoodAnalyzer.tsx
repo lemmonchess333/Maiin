@@ -13,8 +13,17 @@ import {
   useFoodFavourites,
   type FoodFavourite,
 } from "@/hooks/useFoodFavourites";
-import { RotateCcw, Check, Plus, Minus, Download, X } from "lucide-react";
+import {
+  AlertTriangle,
+  RotateCcw,
+  Check,
+  Plus,
+  Minus,
+  Download,
+  X,
+} from "lucide-react";
 import { m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { Drawer } from "vaul";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
@@ -119,11 +128,19 @@ type MealResult = {
     protein: number;
     carbs: number;
     fat: number;
+    fiber?: number;
+    sugar?: number;
+    sodium?: number;
+    micros?: import("@/hooks/useMeals").MealMicros;
   }>;
   totalCalories: number;
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
+  totalFiber?: number;
+  totalSugar?: number;
+  totalSodium?: number;
+  totalMicros?: import("@/hooks/useMeals").MealMicros;
   confidence: "high" | "medium" | "low" | "barcode" | "database" | "manual";
   imageUrl?: string;
   barcode?: string;
@@ -161,7 +178,8 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
   // One converter for OFF data, shared with the Food search results —
   // see src/lib/offNutrition.ts for the per-100 g → per-serving contract.
   const portion = offProductToPortion(data.product, "Barcode item");
-  const { name, brand, calories, protein, carbs, fat } = portion;
+  const { name, brand, calories, protein, carbs, fat, fiber, sugar, sodium, micros } =
+    portion;
 
   return {
     foodName: name,
@@ -176,12 +194,20 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
         protein,
         carbs,
         fat,
+        ...(fiber !== undefined ? { fiber } : {}),
+        ...(sugar !== undefined ? { sugar } : {}),
+        ...(sodium !== undefined ? { sodium } : {}),
+        ...(micros ? { micros } : {}),
       },
     ],
     totalCalories: calories,
     totalProtein: protein,
     totalCarbs: carbs,
     totalFat: fat,
+    ...(fiber !== undefined ? { totalFiber: fiber } : {}),
+    ...(sugar !== undefined ? { totalSugar: sugar } : {}),
+    ...(sodium !== undefined ? { totalSodium: sodium } : {}),
+    ...(micros ? { totalMicros: micros } : {}),
     confidence: "barcode",
     unitConfidence: portion.unitConfidence,
   };
@@ -652,6 +678,35 @@ export default function FoodAnalyzer({
         ? meal.foodName
         : buildFoodNameFromItems(persistedItems, meal.foodName);
 
+      const scaleMicros = (
+        bag: import("@/hooks/useMeals").MealMicros | undefined,
+        factor: number
+      ): import("@/hooks/useMeals").MealMicros | undefined => {
+        if (!bag) return undefined;
+        const out: import("@/hooks/useMeals").MealMicros = {};
+        for (const [k, v] of Object.entries(bag)) {
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+          }
+        }
+        return Object.keys(out).length > 0 ? out : undefined;
+      };
+      const scaledFiber =
+        !isMultiItem && meal.totalFiber != null
+          ? Math.round(meal.totalFiber * s * 10) / 10
+          : undefined;
+      const scaledSugar =
+        !isMultiItem && meal.totalSugar != null
+          ? Math.round(meal.totalSugar * s * 10) / 10
+          : undefined;
+      const scaledSodium =
+        !isMultiItem && meal.totalSodium != null
+          ? Math.round(meal.totalSodium * s)
+          : undefined;
+      const scaledMicros = !isMultiItem
+        ? scaleMicros(meal.totalMicros, s)
+        : undefined;
+
       const mealRef = await createMealEntry(uid, {
         date,
         foodName: derivedFoodName,
@@ -660,6 +715,10 @@ export default function FoodAnalyzer({
         totalProtein: Math.round(displayTotals.protein),
         totalCarbs: Math.round(displayTotals.carbs),
         totalFat: Math.round(displayTotals.fat),
+        ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
+        ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
+        ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
+        ...(scaledMicros ? { totalMicros: scaledMicros } : {}),
         confidence: meal.confidence,
         barcode: meal.barcode || null,
         brand: meal.brand || null,
@@ -1174,7 +1233,10 @@ export default function FoodAnalyzer({
                   className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning-bg text-warning-strong flex items-start gap-2"
                   role="status"
                 >
-                  <span aria-hidden="true">⚠</span>
+                  <AlertTriangle
+                    className="size-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
                   <div className="text-xs leading-relaxed">
                     <span className="font-semibold">
                       AI estimate. Review carefully.
@@ -1298,7 +1360,7 @@ export default function FoodAnalyzer({
                           key={`${item.name}-${i}-removed`}
                           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.25 }}
+                          transition={{ duration: 0.25, ease: EASE_OUT }}
                           /* An item row's height, so Restore's tap area
                              reaches past this row by the 4px the item
                              controls reach past theirs: the areas meet
@@ -1329,6 +1391,7 @@ export default function FoodAnalyzer({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{
                           duration: 0.25,
+                          ease: EASE_OUT,
                           delay: Math.min(i, 6) * 0.05,
                         }}
                         className="flex items-center gap-2"
@@ -1389,7 +1452,7 @@ export default function FoodAnalyzer({
                                16px gap lets the two reaches meet rather
                                than overlap, where this one, drawn later,
                                would take every tap. */
-                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition-all shrink-0"
+                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition shrink-0"
                           >
                             <X className="size-3.5" />
                           </button>

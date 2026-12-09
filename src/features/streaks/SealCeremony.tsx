@@ -1,3 +1,4 @@
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useId, type ReactNode } from "react";
 import { m } from "framer-motion";
 import { Lock } from "lucide-react";
@@ -98,11 +99,7 @@ export function SealStage({
                 opacity: prizeHidden ? 0 : 0.35,
               }
         }
-        transition={{
-          duration: reduce ? 0.2 : 0.7,
-          type: "spring",
-          damping: 12,
-        }}
+        transition={reduce ? { duration: 0.2, ease: EASE_OUT } : SPRING_POP}
       >
         {children}
         {/* One-shot white bloom flash on the break. */}
@@ -117,7 +114,7 @@ export function SealStage({
             }}
             initial={{ opacity: 0, scale: 0.4 }}
             animate={{ opacity: [0, 0.9, 0], scale: [0.4, 1.6] }}
-            transition={{ duration: 0.55, ease: "easeOut" }}
+            transition={{ duration: 0.55, ease: EASE_OUT }}
           />
         )}
       </m.div>
@@ -141,7 +138,7 @@ export function SealStage({
           /* The tap had no press feedback at all — the single biggest
              "feels dead" factor. A firm compress makes each hit land. */
           whileTap={reduce ? undefined : { scale: 0.9 }}
-          transition={{ type: "spring", stiffness: 500, damping: 24 }}
+          transition={SPRING_POP}
         >
           {/* Inner jolt wrapper — keyed on taps so it re-fires per crack,
               while the button stays mounted (keyboard focus kept). The
@@ -159,7 +156,8 @@ export function SealStage({
                     scale: [1, 0.965, 1.02, 1],
                   }
             }
-            transition={{ duration: 0.34 }}
+            /* A shake swings both ways, so each swing eases in and out. */
+            transition={{ duration: 0.34, ease: "easeInOut" }}
           >
             {/* Light leaking from inside, growing with each crack — and
                 SPIKING on the tap itself (keyed flash → settle) so every
@@ -185,7 +183,7 @@ export function SealStage({
                     ? glow
                     : [Math.min(1, glow + 0.35), glow],
               }}
-              transition={{ duration: 0.45, ease: "easeOut" }}
+              transition={{ duration: 0.45, ease: EASE_OUT }}
             />
             <svg
               viewBox="0 0 100 114"
@@ -250,7 +248,7 @@ export function SealStage({
                         opacity: i < stage ? 1 : 0.25,
                         scale: i === stage - 1 ? [1.6, 1] : 1,
                       }}
-                      transition={{ duration: 0.3 }}
+                      transition={{ duration: 0.3, ease: EASE_OUT }}
                     />
                   ))}
                 </span>
@@ -308,7 +306,7 @@ export function SealPrompt({
       key={`prompt-${seal.stage === 0 ? "start" : "more"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className={cn("relative z-10 text-sm font-semibold", className)}
       style={{ color: TIER_COLORS[seal.tier] }}
     >

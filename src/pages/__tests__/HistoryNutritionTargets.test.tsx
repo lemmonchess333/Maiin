@@ -68,10 +68,12 @@ describe("How the days went", () => {
     /* The card says "Before today", and every other row counts finished
        days (`foodDaysReading`). `nutrition.avgProtein` is the range's
        average with today in it, so the row moved through the day. */
-    const proteinPerKg = history.slice(
-      history.indexOf("const proteinPerKg ="),
-      history.indexOf("const foodDaysSettled")
+    const from = history.indexOf("const proteinPerKg =");
+    expect(from, "History no longer works out proteinPerKg").toBeGreaterThan(
+      -1
     );
+    // The statement itself, to its closing semicolon.
+    const proteinPerKg = history.slice(from, history.indexOf(";", from));
     expect(proteinPerKg).not.toMatch(/nutrition\.avgProtein/);
     expect(proteinPerKg).toMatch(/foodDays\.averageProtein/);
   });

@@ -1,10 +1,11 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /* Moving on the screen, so the strong ease-out at a section's 200ms
    (`Collapse`), a little longer for the larger steps a day's card makes. */
-const FOLLOW = { duration: 0.24, ease: [0.23, 1, 0.32, 1] } as const;
+const FOLLOW = { duration: 0.24, ease: EASE_OUT } as const;
 
 /**
  * A box whose content changes in place, a day's card for another day's,

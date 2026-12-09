@@ -116,11 +116,23 @@ struct WatchRunView: View {
         }
     }
 
-    /// The phone's figure for what is left: a countdown for a timed step,
-    /// metres for a measured one, as the phone's step shell writes them.
+    /// The phone's figure for what is left: a countdown for a timed step, or
+    /// distance in the runner's own units matching IntervalStepShell.tsx.
     private func remaining(_ step: WatchRunStep) -> String? {
         if let seconds = step.remainingSeconds { return duration(seconds) }
-        if let meters = step.remainingMeters { return "\(Int(meters.rounded())) m" }
+        if let meters = step.remainingMeters {
+            let m = max(0, meters)
+            if model.usesMiles {
+                if m >= 400 {
+                    return String(format: "%.2f mi", m / 1609.344)
+                }
+                return "\(Int((m * 1.0936133).rounded())) yd"
+            }
+            if m >= 1000 {
+                return String(format: "%.2f km", m / 1000)
+            }
+            return "\(Int(m.rounded())) m"
+        }
         return nil
     }
 
@@ -133,7 +145,13 @@ struct WatchRunView: View {
 
     private func duration(_ seconds: Double) -> String {
         let total = max(0, Int(seconds))
-        return String(format: "%d:%02d", total / 60, total % 60)
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        }
+        return String(format: "%d:%02d", minutes, secs)
     }
 
     private func heartRate(at date: Date) -> String {

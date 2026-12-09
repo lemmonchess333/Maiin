@@ -53,7 +53,7 @@ const TYPE_ICON: Record<
   follow: { Icon: UserPlus, color: THEME.chrome.text },
   follow_request: { Icon: UserPlus, color: THEME.chrome.text },
   follow_accepted: { Icon: UserCheck, color: THEME.chrome.text },
-  challenge_milestone: { Icon: Trophy, color: THEME.semantic.nutrition },
+  challenge_milestone: { Icon: Trophy, color: THEME.chrome.text },
   circle_focus_backed: { Icon: Users, color: THEME.chrome.text },
   circle_milestone: { Icon: Trophy, color: THEME.chrome.text },
   circle_needs_support: { Icon: HeartHandshake, color: THEME.chrome.text },
@@ -167,7 +167,7 @@ export default function NotificationsSheet({
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Notifications">
-      <div className="px-4 pb-6">
+      <div className="overflow-y-auto min-h-0 px-4 pb-6">
         {loading ? (
           <div className="flex justify-center py-10">
             <Spinner />
@@ -195,7 +195,10 @@ export default function NotificationsSheet({
         ) : (
           <ul className="divide-y divide-border/40">
             {items.map((n) => {
-              const { Icon, color } = TYPE_ICON[n.type];
+              const { Icon, color } = TYPE_ICON[n.type] ?? {
+                Icon: Bell,
+                color: THEME.chrome.muted,
+              };
               const asker = n.type === "follow_request" ? n.fromUserId : "";
               const said = asker ? answered[asker] : undefined;
               return (

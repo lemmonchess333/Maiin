@@ -13,7 +13,7 @@ import {
 
 const photo = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
-  url: `https://firebasestorage.googleapis.com/v0/b/b/o/post-photos%2Fu%2Fp%2F${id}.jpg`,
+  url: `https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/post-photos%2Fu%2Fp%2F${id}.jpg?alt=media&token=t`,
   w: 1600,
   h: 1200,
   ...extra,
@@ -36,6 +36,19 @@ describe("postPhotosOf", () => {
     ["a short id", { id: "abc" }],
     ["an id with a slash", { id: "abcd/efgh" }],
     ["a plain-http url", { url: "http://example.com/a.jpg" }],
+    ["an external origin url", { url: "https://evil.example/tracker.jpg" }],
+    [
+      "another Firebase bucket url",
+      {
+        url: "https://firebasestorage.googleapis.com/v0/b/attacker.appspot.com/o/post-photos%2Fu%2Fp%2FBbbbbbbb2.jpg",
+      },
+    ],
+    [
+      "a path-traversal url",
+      {
+        url: "https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.appspot.com/o/post-photos%2Fu%2F..%2FBbbbbbbb2.jpg",
+      },
+    ],
     ["no url", { url: undefined }],
     ["a fractional width", { w: 10.5 }],
     ["a zero height", { h: 0 }],

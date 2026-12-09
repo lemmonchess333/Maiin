@@ -1,5 +1,7 @@
+import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { Button } from "@/components/ui/Button";
 import { m } from "framer-motion";
 import { useStreaks } from "./useStreaks";
 import {
@@ -9,10 +11,12 @@ import {
   TIER_COLORS,
   badgeDescription,
   type BadgeDef,
+  type EarnedBadge,
 } from "./badges";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { BadgeHex } from "./BadgeHex";
+import BadgeSheet from "./BadgeSheet";
 import { ProgressRing } from "./BadgeProgressRing";
 import { badgeProgress, nearestBadge } from "./badgeProgress";
 import { Trophy } from "lucide-react";
@@ -91,6 +95,7 @@ export function BadgeGrid() {
     retryLoad,
   } = useStreaks();
   const liftUnit = useLiftUnit();
+  const [inspecting, setInspecting] = useState<EarnedBadge | null>(null);
 
   // A failed read leaves streak 0 and every badge locked, which is not
   // this person's record.
@@ -203,57 +208,8 @@ export function BadgeGrid() {
                   ? null
                   : badgeProgress(badge, badgeProgressCtx);
 
-                return (
-                  <m.div
-                    key={badge.id}
-                    /* The grid arrives together: a 40 ms step per badge,
-                       restarting in each category, trickled thirty tiles
-                       in over ~0.7 s on every visit, and the fades still
-                       played under Reduce Motion. The first three lead
-                       by a step; the rest land with them. */
-                    initial={reduce ? false : { opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: Math.min(i, 2) * 0.03 }}
-                    whileHover={
-                      earned
-                        ? { rotateY: 6, rotateX: -4, scale: 1.04, y: -2 }
-                        : { scale: 1.02 }
-                    }
-                    /* Hover only. A badge tile is not a control — nothing
-                       in this file binds a click — and `whileTap` made
-                       each one a focusable stop with no name via
-                       framer-motion's press gesture, which is thirty of
-                       them on a full grid. `whileHover` uses the hover
-                       gesture and adds no tabindex, so the 3D tilt above
-                       is unaffected. */
-                    /* `flex flex-col` + `flex-1` on the name block below.
-                       The grid already equalises card HEIGHT, but the card
-                       was a plain block, so its contents top-flowed: a
-                       two-line badge name pushed its own footer down while a
-                       one-line neighbour left a gap, landing the status line
-                       — the row's most scannable element — at three
-                       different heights across peers. Growing the name block
-                       instead pins every footer to the same baseline. */
-                    className="relative p-3 rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent"
-                    /* No card-level tier wash. It used to paint
-                       `radial-gradient(circle at 50% 18%, <tier>1a, transparent 65%)`
-                       on every earned card, from when the medals were pale
-                       tier-tinted enamel and the wash read as part of them.
-                       The 2026-09-14 regeneration made the medals near-black,
-                       and the wash became the brightest thing in the tile —
-                       and a BOXY one: a circle reaching 65% of a ~110px card
-                       is clipped flat by both card edges, so it renders as a
-                       lit rectangle behind a dark object rather than a bloom.
-                       Owner reported it off a device screenshot ("weird
-                       background issue"). Isolated by rendering the card CSS
-                       four ways against the real asset: dropping the filter
-                       keeps the box, dropping the wash removes it.
-                       Earned still reads as earned three other ways: the
-                       art in its full metal (locked art is greyed), the
-                       foreground name colour, and the date in place of a
-                       progress bar. */
-                    style={{ transformStyle: "preserve-3d" }}
-                  >
+                const cardBody = (
+                  <>
                     <div className="flex items-center justify-center py-1 mb-2">
                       <BadgeHex
                         Icon={Icon}
@@ -287,16 +243,61 @@ export function BadgeGrid() {
                           year: "numeric",
                         })}
                       </p>
-                    ) : progress && progress.pct > 0 ? (
+                    ) : progress && progress.pct > 0 && progress.pct < 1 ? (
                       <ProgressBar
                         pct={progress.pct}
                         label={progress.label}
                         color={tierColor}
                       />
+                    ) : progress && progress.pct >= 1 ? (
+                      <p className="text-micro text-muted-foreground mt-1 leading-snug">
+                        Unlocks on next sync
+                      </p>
                     ) : (
-                      <p className="text-micro text-muted-foreground mt-1 line-clamp-2">
+                      <p className="text-micro text-muted-foreground mt-1 leading-snug line-clamp-3">
                         {badgeDescription(badge, liftUnit)}
                       </p>
+                    )}
+                  </>
+                );
+
+                return (
+                  <m.div
+                    key={badge.id}
+                    /* The grid arrives together: a 40 ms step per badge,
+                       restarting in each category, trickled thirty tiles
+                       in over ~0.7 s on every visit, and the fades still
+                       played under Reduce Motion. The first three lead
+                       by a step; the rest land with them. */
+                    initial={reduce ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(i, 2) * 0.03 }}
+                    whileHover={
+                      earned
+                        ? { rotateY: 6, rotateX: -4, scale: 1.04, y: -2 }
+                        : { scale: 1.02 }
+                    }
+                    className={cn(
+                      "relative rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent",
+                      !earned && "p-3"
+                    )}
+                    style={{ transformStyle: "preserve-3d" }}
+                  >
+                    {earned ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() =>
+                          setInspecting({
+                            ...badge,
+                            earnedAt: badge.earnedAt!,
+                          })
+                        }
+                        className="h-full w-full flex-col items-stretch justify-start rounded-xl p-3 text-center font-normal"
+                      >
+                        {cardBody}
+                      </Button>
+                    ) : (
+                      cardBody
                     )}
                   </m.div>
                 );
@@ -305,6 +306,7 @@ export function BadgeGrid() {
           </div>
         );
       })}
+      <BadgeSheet badge={inspecting} onClose={() => setInspecting(null)} />
     </div>
   );
 }

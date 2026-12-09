@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -33,11 +34,15 @@ import {
   failNextFirestore,
   resetFirestore,
   seedFirestore,
+  setSnapshotMetadata,
   unfiredFailures,
 } from "@/test/firestoreHarness";
 import { savedRunDoc, savedWorkoutDoc } from "@/test/sessionFixtures";
 import { queueDurableWrite } from "@/lib/offlineQueue";
+import { SAVED_RUNS } from "@/lib/savedRuns";
+import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
 import * as savedSessions from "@/hooks/useSavedSessions";
+import * as stallWatch from "@/hooks/useStallWatch";
 
 function Detail() {
   const navigate = useNavigate();
@@ -276,6 +281,8 @@ describe("Training history", () => {
     expect(screen.queryByText("0 sessions shown")).not.toBeInTheDocument();
   });
   it("does not treat an empty local-cache answer as proof of no saved sessions", async () => {
+    // Offline, when this phone's copy is all there will be for a while.
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     vi.spyOn(savedSessions, "useSavedSessions").mockReturnValue({
       items: [],
       loading: false,
@@ -380,6 +387,8 @@ describe("Training history", () => {
   });
 
   it("shows an unsynced invalid run without calling its local queue a complete history", async () => {
+    // Offline, as a run that is waiting to sync was saved.
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     queueDurableWrite(
       "history-owner",
       "users/history-owner/runs",
@@ -387,7 +396,7 @@ describe("Training history", () => {
       savedRunDoc("2026-10-29", { activityType: "long", savedAnyway: true })
     );
     open("?sport=runs");
-    await screen.findByText("Saved on this phone · Waiting to sync");
+    await screen.findByText("Saved on this device · Waiting to sync");
     expect(screen.getByText("Saved · Not counted")).toBeInTheDocument();
     await screen.findByText("2 runs shown");
     expect(
@@ -403,6 +412,15 @@ describe("Training history", () => {
     expect(router.state.location.search).toBe(
       "?from=2026-10-20&to=2026-10-29&sport=lifts"
     );
+  });
+
+  it("offers Search all time when a narrowed search has no matches and widens the date range", async () => {
+    const router = open("?from=2026-10-20&to=2026-10-29&sport=lifts&q=missing");
+    await screen.findByText("No matching sessions");
+    fireEvent.click(screen.getByRole("button", { name: "Search all time" }));
+    expect(router.state.location.search).toContain("from=2021-10-30");
+    expect(router.state.location.search).toContain("to=2026-10-29");
+    expect(router.state.location.search).toContain("q=missing");
   });
 
   it("cancels date changes and prevents a reversed range from being applied", async () => {
@@ -469,5 +487,210 @@ describe("Training history", () => {
       "?from=2026-08-01&to=2026-08-30&sport=runs"
     );
     expect(screen.queryByText("Long run")).not.toBeInTheDocument();
+  });
+});
+
+/* What the page draws between asking and the server's answer. The sync
+   notice came and went on every open with a connection (the phone's copy
+   answers a moment before the server), "Updating this period…" added a
+   line and took it away, and one source's rows were drawn before the
+   other's and then pushed apart by them. */
+describe("Training history while its reads are out", () => {
+  const WORKOUTS = "users/history-owner/workouts";
+  const RUNS = "users/history-owner/runs";
+  const notice = () => screen.queryByText(/This period may be incomplete/);
+  const readingLine = () => screen.getByTestId("sessions-reading");
+  const fromThisPhone = (fromCache: boolean) => {
+    setSnapshotMetadata(WORKOUTS, { fromCache });
+    setSnapshotMetadata(RUNS, { fromCache });
+  };
+
+  type Read = ReturnType<typeof savedSessions.useSavedSessions>;
+  const read = (items: unknown[], answered: boolean): Read => ({
+    items,
+    loading: !answered,
+    answered,
+    failed: false,
+    readFailed: false,
+    evidenceReady: answered,
+    refresh: vi.fn(),
+  });
+  const NOT_ASKED = read([], false);
+  /** The page's two period reads, each answering in its own time. The
+   *  page draws again when one does, as it does for the real hook. */
+  function readsOf(reads: { lifts: Read; runs: Read }, query = "") {
+    const redraw = new Set<() => void>();
+    let answers = 0;
+    vi.spyOn(savedSessions, "useSavedSessions").mockImplementation(((
+      source: unknown,
+      _uid: unknown,
+      window: unknown
+    ) => {
+      useSyncExternalStore(
+        (draw) => {
+          redraw.add(draw);
+          return () => redraw.delete(draw);
+        },
+        () => answers
+      );
+      return window === null || "latest" in (window as object)
+        ? NOT_ASKED
+        : source === SAVED_WORKOUTS
+          ? reads.lifts
+          : reads.runs;
+    }) as unknown as typeof savedSessions.useSavedSessions);
+    open(query);
+    return {
+      answer(next: Partial<typeof reads>) {
+        Object.assign(reads, next);
+        answers += 1;
+        act(() => redraw.forEach((draw) => draw()));
+      },
+    };
+  }
+  const lift = (id: string, day: string) =>
+    SAVED_WORKOUTS.parseDocs([{ id, data: () => savedWorkoutDoc(day) }]);
+  const run = (id: string, day: string) =>
+    SAVED_RUNS.parseDocs([{ id, data: () => savedRunDoc(day) }]);
+
+  it("does not call the period incomplete while the server is about to answer", async () => {
+    fromThisPhone(true);
+    open();
+    await screen.findByText("2 sessions shown");
+    expect(notice()).toBeNull();
+    fromThisPhone(false);
+    await screen.findByText("2 sessions");
+    expect(notice()).toBeNull();
+  });
+
+  it("says the period may be incomplete at once when the phone is offline", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fromThisPhone(true);
+    open();
+    await screen.findByText("2 sessions shown");
+    expect(notice()).not.toBeNull();
+  });
+
+  it("says it with a connection only once the server has been silent for the stall watch's own wait", async () => {
+    let silent = false;
+    const watch = vi
+      .spyOn(stallWatch, "useStallWatch")
+      .mockImplementation((sources) =>
+        silent ? Object.keys(sources).filter((name) => sources[name]) : []
+      );
+    fromThisPhone(true);
+    open();
+    await screen.findByText("2 sessions shown");
+    expect(notice()).toBeNull();
+    // One argument: the wait is the watch's, not a second number here.
+    expect(watch).toHaveBeenLastCalledWith({ trainingHistoryServer: true });
+    silent = true;
+    // Any redraw: the watch's own timer makes one when it trips.
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "full" },
+    });
+    await waitFor(() => expect(notice()).not.toBeNull());
+    // The server's answer ends the wait and the notice.
+    silent = false;
+    fromThisPhone(false);
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(watch).toHaveBeenLastCalledWith({ trainingHistoryServer: false });
+  });
+
+  it("keeps the placeholder for a period this phone holds nothing for until the server answers", async () => {
+    resetFirestore();
+    fromThisPhone(true);
+    open();
+    // The phone's empty copy has answered: neither empty state can be said.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("region", { name: "Saved sessions" })
+      ).toHaveAttribute("aria-busy", "true")
+    );
+    await act(async () => {});
+    expect(screen.getByText("Loading sessions…")).toBeInTheDocument();
+    expect(screen.queryByText("This period isn’t fully loaded")).toBeNull();
+    expect(screen.queryByText("No saved sessions in this period")).toBeNull();
+    expect(notice()).toBeNull();
+    fromThisPhone(false);
+    await screen.findByText("No saved sessions in this period");
+    expect(screen.queryByText("Loading sessions…")).toBeNull();
+  });
+
+  it("returns to All from a filter without the notice or a second load", async () => {
+    open();
+    await screen.findByText("2 sessions");
+    fireEvent.click(screen.getByRole("radio", { name: "Lifts" }));
+    await screen.findByText("1 lift");
+    // The runs are asked for again, and this phone's copy answers first.
+    setSnapshotMetadata(RUNS, { fromCache: true });
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(sessionLinks()).toHaveLength(2);
+    expect(screen.queryByText("Loading sessions…")).toBeNull();
+    await screen.findByText("2 sessions shown");
+    expect(notice()).toBeNull();
+    expect(sessionLinks()).toHaveLength(2);
+    setSnapshotMetadata(RUNS, { fromCache: false });
+    await screen.findByText("2 sessions");
+    expect(notice()).toBeNull();
+  });
+
+  it("keeps the placeholder until every source on show has answered", () => {
+    const reads = readsOf({
+      lifts: read(lift("lift", "2026-10-28"), true),
+      runs: read([], false),
+    });
+    // The lifts have answered alone: drawn now, the run would push them apart.
+    expect(sessionLinks()).toHaveLength(0);
+    expect(screen.getByText("Loading sessions…")).toBeInTheDocument();
+    expect(readingLine()).toHaveTextContent("Loading saved lifts and runs…");
+    reads.answer({ runs: read(run("run", "2026-10-29"), true) });
+    expect(sessionLinks().map((row) => row.getAttribute("href"))).toEqual([
+      "/run/run",
+      "/workout/lift",
+    ]);
+    expect(screen.getByText("2 sessions")).toBeInTheDocument();
+  });
+
+  it("keeps the rows it had while a new question is out, and says so in the line under the count", () => {
+    const lifts = lift("lift", "2026-10-28");
+    const runs = run("run", "2026-10-27");
+    const reads = readsOf({ lifts: read(lifts, true), runs: read(runs, true) });
+    expect(sessionLinks()).toHaveLength(2);
+    // The line is there at rest, empty: its words move nothing when they come.
+    expect(readingLine()).toBeEmptyDOMElement();
+    expect(readingLine().className).toContain("min-h-4");
+
+    // Asked again (Try again, a filter, Show more): the lifts answer first.
+    const moreLifts = [...lift("newer", "2026-10-29"), ...lifts];
+    reads.answer({ lifts: read(moreLifts, true), runs: read(runs, false) });
+    expect(sessionLinks().map((row) => row.getAttribute("href"))).toEqual([
+      "/workout/lift",
+      "/run/run",
+    ]);
+    expect(readingLine()).toHaveTextContent("Updating this period…");
+    expect(screen.getByText("2 sessions shown")).toBeInTheDocument();
+
+    reads.answer({ runs: read(runs, true) });
+    expect(sessionLinks().map((row) => row.getAttribute("href"))).toEqual([
+      "/workout/newer",
+      "/workout/lift",
+      "/run/run",
+    ]);
+    expect(readingLine()).toBeEmptyDOMElement();
+  });
+
+  it("does not draw one sport's rows alone when a view adds the other", () => {
+    const reads = readsOf(
+      { lifts: read(lift("lift", "2026-10-28"), true), runs: read([], false) },
+      "?sport=lifts"
+    );
+    expect(sessionLinks()).toHaveLength(1);
+    // All: the runs have never been read on this visit.
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(sessionLinks()).toHaveLength(0);
+    expect(screen.getByText("Loading sessions…")).toBeInTheDocument();
+    reads.answer({ runs: read(run("run", "2026-10-29"), true) });
+    expect(sessionLinks()).toHaveLength(2);
   });
 });

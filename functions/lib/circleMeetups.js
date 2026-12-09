@@ -449,6 +449,22 @@ async function cancelMeetup({ firestore, uid, spaceId, meetupId, now }) {
   });
 }
 
+async function deleteDocsBatched(firestore, docs) {
+  if (!docs || docs.length === 0) return;
+  const firstBatch =
+    typeof firestore.batch === "function" ? firestore.batch() : null;
+  if (firstBatch && typeof firstBatch.delete === "function") {
+    const LIMIT = 450;
+    for (let i = 0; i < docs.length; i += LIMIT) {
+      const batch = i === 0 ? firstBatch : firestore.batch();
+      for (const d of docs.slice(i, i + LIMIT)) batch.delete(d.ref);
+      await batch.commit();
+    }
+    return;
+  }
+  await Promise.all(docs.map((d) => d.ref.delete()));
+}
+
 /**
  * A member's part in a Circle's meet-ups goes when they leave it, are
  * removed or delete their account: the ones they planned, and their place
@@ -460,19 +476,24 @@ async function sweepMemberMeetups({ firestore, spaceId, uid }) {
     meetups.where("organiserUid", "==", uid).get(),
     meetups.where("going", "array-contains", uid).get(),
   ]);
-  for (const d of planned.docs) await d.ref.delete();
+  await deleteDocsBatched(firestore, planned.docs);
   const plannedIds = new Set(planned.docs.map((d) => d.id));
   for (const d of joined.docs) {
     if (plannedIds.has(d.id)) continue;
-    const going = (d.data().going || []).filter((s) => s !== uid);
-    await d.ref.update({ going });
+    await firestore.runTransaction(async (tx) => {
+      const fresh = await tx.get(d.ref);
+      if (!fresh.exists) return;
+      const current = Array.isArray(fresh.data().going) ? fresh.data().going : [];
+      if (!current.includes(uid)) return;
+      tx.update(d.ref, { going: current.filter((s) => s !== uid) });
+    });
   }
 }
 
 /** Every meet-up in a Circle that has ended. */
 async function deleteCircleMeetups({ firestore, spaceId }) {
   const snap = await meetupsCollection(firestore, spaceId).get();
-  for (const d of snap.docs) await d.ref.delete();
+  await deleteDocsBatched(firestore, snap.docs);
 }
 
 /**
@@ -585,6 +606,7 @@ function meetupReminderNotifier({ firestore, createNotification, serverTimestamp
     createNotification({
       firestore,
       fromUid: MEETUP_SENDER,
+      anonymous: true,
       toUid,
       notificationId,
       keepExisting: true,
@@ -646,6 +668,7 @@ async function remindMeetup({ firestore, ref, now, notify, deleteField }) {
     where.meetupId
   );
   let sent = 0;
+  const eligible = [];
   for (const uid of going) {
     if (
       uid !== meetup.organiserUid &&
@@ -653,9 +676,23 @@ async function remindMeetup({ firestore, ref, now, notify, deleteField }) {
     ) {
       continue;
     }
-    const profile = await firestore.doc(`users/${uid}`).get();
+    eligible.push(uid);
+  }
+  const profileSnaps =
+    eligible.length === 0
+      ? []
+      : typeof firestore.getAll === "function"
+        ? await firestore.getAll(
+            ...eligible.map((uid) => firestore.doc(`users/${uid}`))
+          )
+        : await Promise.all(
+            eligible.map((uid) => firestore.doc(`users/${uid}`).get())
+          );
+  for (let i = 0; i < eligible.length; i += 1) {
+    const uid = eligible[i];
+    const profile = profileSnaps[i];
     const timeZone = readerTimeZone(
-      profile.exists ? (profile.data() || {}).timezone : null,
+      profile && profile.exists ? (profile.data() || {}).timezone : null,
       meetup.timeZone
     );
     await notify(uid, {

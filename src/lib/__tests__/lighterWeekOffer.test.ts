@@ -17,6 +17,7 @@
 import { describe, it, expect } from "vitest";
 import {
   lighterWeekOffer,
+  lighterWeekOfferCanStand,
   lighterWeekTrigger,
   type LighterWeekDoc,
 } from "../lighterWeekOffer";
@@ -250,5 +251,34 @@ describe("only a lighter week that can be taken", () => {
         distance: "marathon",
       })
     ).not.toBeNull();
+  });
+
+  /* Train asks this of the plan alone, before the week's figures are
+     read, to know whether an offer it drew earlier in the week could
+     still be there (`lighterWeekOfferMemory`). It has to give the answer
+     the decision itself gives for a week the engine flagged. */
+  it("says from the plan alone whether an offer could stand", () => {
+    const plans = [
+      { lighterWeekAllowed: true, ...NO_RACE },
+      { lighterWeekAllowed: false, ...NO_RACE },
+      ...[0, 5, 11, 12, 13, 14, 15].map((currentWeek) => ({
+        lighterWeekAllowed: true,
+        currentWeek,
+        ...MARATHON,
+      })),
+      {
+        lighterWeekAllowed: true,
+        currentWeek: 13,
+        totalWeeks: undefined,
+        distance: "marathon" as const,
+      },
+    ];
+    for (const plan of plans) {
+      expect(lighterWeekOfferCanStand(plan), JSON.stringify(plan)).toBe(
+        offer(doc({ recovery: 40 }), plan) !== null
+      );
+    }
+    expect(lighterWeekOfferCanStand(plans[0])).toBe(true);
+    expect(lighterWeekOfferCanStand(plans[1])).toBe(false);
   });
 });

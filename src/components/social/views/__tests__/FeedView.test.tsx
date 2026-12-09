@@ -43,16 +43,28 @@ const joinedSpacePost = (authorId = "member-1") => ({
   },
 });
 
+/** Whether each source's read was switched on, render by render. */
+const reads = vi.hoisted(() => ({
+  following: [] as boolean[],
+  explore: [] as boolean[],
+  spaces: [] as boolean[],
+}));
 vi.mock("@/hooks/useSocialFeed", () => ({
-  useSocialFeed: () => ({
-    ...emptyFeed,
-    ...feedFlags,
-    items: feedItems,
-    error: followingError,
-  }),
+  useSocialFeed: (_filter: boolean, _blocked: unknown, enabled: boolean) => {
+    reads.following.push(enabled);
+    return {
+      ...emptyFeed,
+      ...feedFlags,
+      items: feedItems,
+      error: followingError,
+    };
+  },
 }));
 vi.mock("@/hooks/useDiscoverFeed", () => ({
-  useDiscoverFeed: () => ({ ...emptyFeed, ...feedFlags, items: feedItems }),
+  useDiscoverFeed: (enabled: boolean) => {
+    reads.explore.push(enabled);
+    return { ...emptyFeed, ...feedFlags, items: feedItems };
+  },
 }));
 vi.mock("@/hooks/useFeedSubTabFreshness", () => ({
   useFeedSubTabFreshness: () => ({
@@ -83,7 +95,10 @@ vi.mock("@/features/spaces/useSpacesDirectory", () => ({
 }));
 vi.mock("@/features/spaces/useCommunitiesFeed", () => ({
   MAX_SPACES_IN_FEED: 6,
-  useCommunitiesFeed: () => mockCommunitiesFeed(),
+  useCommunitiesFeed: (enabled: boolean) => {
+    reads.spaces.push(enabled);
+    return mockCommunitiesFeed();
+  },
 }));
 vi.mock("@/features/spaces/useSpacePostLikes", () => ({
   useSpacePostLikes: () => ({
@@ -186,6 +201,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   feedItems = [];
   feedFlags = {};
+  reads.following = [];
+  reads.explore = [];
+  reads.spaces = [];
   directory.entries = JOINED_RUNNERS;
   social.restricted = false;
   social.people = [];
@@ -240,7 +258,14 @@ function setup(overrides: FeedViewProps = {}) {
   const view = render(element());
   /** Re-render with the same props plus `more`. */
   const rerender = (more: FeedViewProps) => view.rerender(element(more));
-  return { selectFeedSubTab, openTogether, rerender, refreshRef };
+  return {
+    selectFeedSubTab,
+    openTogether,
+    rerender,
+    refreshRef,
+    container: view.container,
+    unmount: view.unmount,
+  };
 }
 
 describe("FeedView — a source keeps what it read", () => {
@@ -331,6 +356,138 @@ describe("FeedView — a source keeps what it read", () => {
   });
 });
 
+/* With no source in the address, the visit opens on Following for someone
+   who follows anyone and on Explore for someone who does not, and that is
+   not known until the follow count is read. A source drawn before then is
+   one the person may be moved off, with the lines that come with the
+   choice landing over its posts. So until the page has chosen, the view
+   draws no source at all. */
+describe("FeedView — before the visit's source is chosen", () => {
+  const placeholder = () => screen.queryByLabelText("Loading feed");
+  const pending = (more: FeedViewProps = {}) =>
+    setup({
+      sourcePending: true,
+      feedSubTab: "explore",
+      followingCount: null,
+      followingFeedUnlocked: false,
+      ...more,
+    });
+
+  /* The line above the feed comes with the follow count. With the count
+     the phone last read, its place is held while the source is pending,
+     so it does not push the placeholder down when it lands. */
+  describe("the line above the feed, held from the last count", () => {
+    it("holds the thin-graph line's place, unseen and not a control", () => {
+      const { container } = pending({ expectedFollowingCount: 2 });
+      const held = container.querySelector('p [aria-hidden="true"] .invisible');
+      expect(held).toHaveTextContent("You follow 2 people");
+      // Its button is in the unseen copy: not offered to anyone.
+      expect(screen.queryByRole("button", { name: "Find people" })).toBeNull();
+    });
+
+    it("draws the line itself in the same paragraph once the count is read", () => {
+      const { container, rerender } = pending({ expectedFollowingCount: 2 });
+      const heldClasses = container.querySelector("p.mt-1")!.className;
+      rerender({
+        sourcePending: false,
+        feedSubTab: "following",
+        followingCount: 2,
+        expectedFollowingCount: 2,
+        followingFeedUnlocked: false,
+      });
+      expect(
+        screen.getByRole("button", { name: "Find people" })
+      ).toBeInTheDocument();
+      expect(container.querySelector("p.mt-1")!.className).toBe(heldClasses);
+      expect(container.querySelector("p.mt-1 .invisible")).toBeNull();
+    });
+
+    it("holds Explore's line for someone who followed nobody", () => {
+      const { container } = pending({ expectedFollowingCount: 0 });
+      expect(
+        container.querySelector('p.mb-3 [aria-hidden="true"] .invisible')
+      ).toHaveTextContent("Sessions shared publicly.");
+    });
+
+    it("holds nothing with no count kept, or one past the thin graph", () => {
+      const first = pending({ expectedFollowingCount: null });
+      expect(first.container.querySelector("p .invisible")).toBeNull();
+      first.unmount();
+      const { container } = pending({ expectedFollowingCount: 3 });
+      expect(container.querySelector("p .invisible")).toBeNull();
+    });
+
+    it("says nothing from the kept count once the source is chosen", () => {
+      // Kept says 2, the listener says nobody: Explore's own line shows.
+      setup({
+        sourcePending: false,
+        feedSubTab: "explore",
+        followingCount: 0,
+        expectedFollowingCount: 2,
+        followingFeedUnlocked: false,
+      });
+      expect(screen.queryByText(/You follow/)).toBeNull();
+      expect(screen.getByText(/Sessions shared publicly/)).toBeInTheDocument();
+    });
+  });
+
+  it("holds the feed's placeholder, even over posts a source has kept", () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    pending();
+    expect(placeholder()).toBeInTheDocument();
+    expect(feedOrder()).toEqual([]);
+    expect(screen.queryByText("Tropos is quiet right now")).toBeNull();
+  });
+
+  it("marks no source, and all three can still be picked", () => {
+    const { selectFeedSubTab } = pending();
+    for (const radio of screen.getAllByRole("radio"))
+      expect(radio).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText("new content")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Explore" }));
+    expect(selectFeedSubTab).toHaveBeenCalledWith("explore");
+  });
+
+  it("reads no source", () => {
+    pending();
+    expect(reads.following).not.toContain(true);
+    expect(reads.explore).not.toContain(true);
+    expect(reads.spaces).not.toContain(true);
+  });
+
+  it("says none of the lines that belong to a source", () => {
+    // What the source would be for someone following nobody.
+    pending({ followingCount: 0 });
+    expect(screen.queryByText(/sessions shared publicly/i)).toBeNull();
+    expect(screen.queryByText(/^You follow/)).toBeNull();
+    expect(screen.queryByText("Nothing from people you follow yet")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
+    expect(screen.queryByTestId("points")).toBeNull();
+  });
+
+  it("draws the source once it is chosen, with what the source kept", async () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    const { rerender } = pending();
+    rerender({
+      sourcePending: false,
+      feedSubTab: "following",
+      followingCount: 3,
+      followingFeedUnlocked: true,
+    });
+    expect(screen.getByRole("radio", { name: "Following" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    expect(feedOrder()).toEqual(["a", "b"]);
+    expect(placeholder()).toBeNull();
+    // Following was read, and Explore never was.
+    expect(reads.following).toContain(true);
+    expect(reads.explore).not.toContain(true);
+  });
+});
+
 describe("FeedView — a failed Following feed", () => {
   afterEach(() => {
     followingError = null;
@@ -407,23 +564,15 @@ describe("FeedView — explore empty state routes somewhere useful", () => {
     expect(openTogether).toHaveBeenCalled();
   });
 
-  it("shows no pulse over it, which would say the opposite", () => {
-    // "Today: 14 sessions on Tropos" above "Tropos is quiet right now".
-    setup();
-    expect(screen.getByText("Tropos is quiet right now")).toBeInTheDocument();
-    expect(screen.queryByTestId("pulse-line")).toBeNull();
-  });
-
-  it("shows the pulse over Explore once it has posts", () => {
+  it("never shows the live pulse counter on Explore", () => {
     feedItems = ["a", "b"].map(post);
     setup();
     expect(screen.queryByText("Tropos is quiet right now")).toBeNull();
-    expect(screen.getByTestId("pulse-line")).toBeInTheDocument();
+    expect(screen.queryByTestId("pulse-line")).toBeNull();
   });
 });
 
-/** The feed's children in document order: posts by id, the points
- *  card as "points". */
+/** The feed's children in document order: posts by id. */
 function feedOrder(): string[] {
   return Array.from(
     document.querySelectorAll(
@@ -457,108 +606,29 @@ describe("FeedView — who you follow could not be read", () => {
   });
 });
 
-describe("FeedView — posts first (2026-10-01)", () => {
-  /* The points card arms on Following for anyone who follows someone.
-     A thin graph (under three follows) also gets the people row. */
+describe("FeedView — chronological posts without spliced cards", () => {
   const thinGraph = {
     feedSubTab: "following" as const,
     followingCount: 1,
     followingFeedUnlocked: false,
   };
 
-  it("nothing sits above the posts: no recap, no Spaces row, no points card", async () => {
+  it("renders Following posts cleanly with no spliced trajectory or people cards", () => {
     feedItems = ["a", "b", "c", "d"].map(post);
     setup(thinGraph);
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["a", "b", "c", "points", "d"]);
+    expect(feedOrder()).toEqual(["a", "b", "c", "d"]);
+    expect(screen.queryByTestId("points")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
     expect(screen.queryByText(/build recap/i)).toBeNull();
     expect(screen.queryByText(/spaces for you/i)).toBeNull();
   });
 
-  it("on a shorter list the points card follows the last post", async () => {
-    feedItems = ["a", "b"].map(post);
-    setup(thinGraph);
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["a", "b", "points"]);
-  });
-
-  it("an empty week shows no points card at all", async () => {
-    mockGetPersonalTrajectory.mockResolvedValue(trajectory(0));
-    feedItems = ["a", "b", "c", "d"].map(post);
-    setup(thinGraph);
-    // Anchor on the read having landed, then on the absence.
-    await vi.waitFor(() =>
-      expect(mockGetPersonalTrajectory).toHaveBeenCalledTimes(1)
-    );
-    await screen.findByRole("article", { name: "Post d" });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(feedOrder()).toEqual(["a", "b", "c", "d"]);
-  });
-
-  it("with two follows or more the slot is still the person's own week", async () => {
-    /* Until 11 November 2026 the friends' board took the slot from the
-       second follow and the person's own week was never read (Trim1 call
-       3(a)). */
-    feedItems = ["a", "b", "c", "d"].map(post);
-    setup({ feedSubTab: "following", followingCount: 3 });
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["a", "b", "c", "points", "d"]);
-    expect(mockGetPersonalTrajectory).toHaveBeenCalledTimes(1);
-  });
-
-  it("with nothing posted yet, the row and the points card follow the empty state", async () => {
-    social.people = [
-      { uid: "priya", displayName: "Priya", reason: "recent_post" },
-    ];
-    setup(thinGraph);
-    const empty = screen.getByText("Nothing from people you follow yet");
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["people", "points"]);
-    expect(
-      empty.compareDocumentPosition(screen.getByTestId("people-row")) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-  });
-
-  it("with three follows and nothing posted, the week card stays", async () => {
-    setup({ feedSubTab: "following", followingCount: 3 });
-    expect(
-      screen.getByText("Nothing from people you follow yet")
-    ).toBeInTheDocument();
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["points"]);
-  });
-
-  it("Explore has no points card", () => {
+  it("Explore stays pure posts without spliced cards", () => {
     feedItems = ["a", "b", "c", "d"].map(post);
     setup({ feedSubTab: "explore", followingCount: 1 });
     expect(feedOrder()).toEqual(["a", "b", "c", "d"]);
-  });
-
-  it("a returning slot reads as loading until its new read lands — never as the last read", async () => {
-    /* The slot re-reads every time it turns back on. Until that read
-       lands, the previous answer must not decide the slot. */
-    mockGetPersonalTrajectory
-      .mockResolvedValueOnce(trajectory(2))
-      .mockReturnValueOnce(new Promise(() => {}));
-    feedItems = ["a"].map(post);
-    const { rerender } = setup(thinGraph);
-    // POSITIVE anchor: the first read settled.
-    await vi.waitFor(() =>
-      expect(screen.getByTestId("points")).toHaveAttribute(
-        "data-loading",
-        "false"
-      )
-    );
-
-    rerender({ active: false });
-    rerender({ active: true });
-
-    expect(mockGetPersonalTrajectory).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId("points")).toHaveAttribute(
-      "data-loading",
-      "true"
-    );
+    expect(screen.queryByTestId("points")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
   });
 });
 
@@ -801,8 +871,6 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
 });
 
 describe("FeedView — following from the feed (2026-10-01)", () => {
-  const someone = { uid: "priya", displayName: "Priya", reason: "recent_post" };
-
   it("offers Follow on Explore's posts, not on Following's", () => {
     feedItems = ["a"].map(post);
     const { rerender } = setup({ feedSubTab: "explore", followingCount: 3 });
@@ -817,28 +885,20 @@ describe("FeedView — following from the feed (2026-10-01)", () => {
     );
   });
 
-  it("puts People to follow after the second post while the graph is thin", () => {
-    social.people = [someone];
+  it("never splices a People-to-follow carousel into the feed stream", () => {
+    social.people = [{ uid: "priya", displayName: "Priya", reason: "recent_post" }];
     feedItems = ["a", "b", "c"].map(post);
     setup({
       feedSubTab: "explore",
       followingCount: 1,
       followingFeedUnlocked: false,
     });
-    expect(feedOrder()).toEqual(["a", "b", "people", "c"]);
-  });
-
-  it("asks for no suggestions once three people are followed", () => {
-    social.people = [someone];
-    feedItems = ["a", "b", "c"].map(post);
-    setup({ feedSubTab: "explore", followingCount: 3 });
     expect(feedOrder()).toEqual(["a", "b", "c"]);
-    expect(social.suggestionsActive.every((a) => a === false)).toBe(true);
+    expect(screen.queryByTestId("people-row")).toBeNull();
   });
 
-  it("a restricted account gets neither Follow links nor the row", () => {
+  it("a restricted account gets no Follow links on Explore", () => {
     social.restricted = true;
-    social.people = [someone];
     feedItems = ["a", "b", "c"].map(post);
     setup({
       feedSubTab: "explore",

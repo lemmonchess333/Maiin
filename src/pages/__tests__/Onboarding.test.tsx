@@ -39,6 +39,7 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
+import { EQUIPMENT_PHOTOS } from "@/lib/planPhotos";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -1797,19 +1798,17 @@ describe("choices with drawings", () => {
     ).toHaveAccessibleDescription("Lifts only. Add runs any time");
   });
 
-  it("draws the kit each setup means, and experience as a level", () => {
+  it("draws each equipment setup as a photograph card, and experience as a level", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(artOf(/Full gym/).img).toMatch(/chest-press-machine\.webp$/);
-    // The approved incline press still pictures dumbbells and a bench
-    // while the flat bench illustration is withheld.
-    expect(artOf(/Home gym/).img).toMatch(/incline-db-press\.webp$/);
-    expect(artOf(/Minimal/).img).toMatch(/goblet-squat\.webp$/);
-    expect(artOf(/No equipment/).img).toMatch(/bodyweight-squat\.webp$/);
+    expect(artOf(/Full gym/).img).toBe(EQUIPMENT_PHOTOS.full_gym);
+    expect(artOf(/Home gym/).img).toBe(EQUIPMENT_PHOTOS.home_gym);
+    expect(artOf(/Minimal/).img).toBe(EQUIPMENT_PHOTOS.minimal);
+    expect(artOf(/No equipment/).img).toBe(EQUIPMENT_PHOTOS.no_equipment);
     for (const [name, solid] of [
       [/New to lifting/, 1],
       [/Some experience/, 2],
@@ -2432,6 +2431,11 @@ describe("body answers through interruptions", () => {
 describe("the agreement to store health details", () => {
   const healthStep = () =>
     screen.getByRole("heading", { name: SETUP.healthDetails });
+  /** The chapter the bar marks as this one. */
+  const chapterNow = () =>
+    within(screen.getByRole("list", { name: "Setup chapters" }))
+      .getAllByRole("listitem")
+      .find((item) => item.getAttribute("aria-current") === "step")!;
   const toAgreement = () => {
     // A lifter: the sport, aim, week, kit, then the agreement.
     open();
@@ -2461,8 +2465,10 @@ describe("the agreement to store health details", () => {
     toAgreement();
     expect(healthStep()).toHaveFocus();
     // About you opens on it: the agreement, the limitations, the numbers.
-    expect(screen.getByText("About you ·", { exact: false })).toBeVisible();
-    expect(screen.getByText("1 of 3 in this chapter")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("banner")).getByText("About you")
+    ).toBeVisible();
+    expect(chapterNow()).toHaveAccessibleName("About you, step 1 of 3");
     for (const line of [
       HEALTH_CONSENT_COPY.stored,
       HEALTH_CONSENT_COPY.use,
@@ -2483,7 +2489,7 @@ describe("the agreement to store health details", () => {
     expect(
       screen.getByRole("heading", { name: "Anything to work around?" })
     ).toBeInTheDocument();
-    expect(screen.getByText("2 of 3 in this chapter")).toBeInTheDocument();
+    expect(chapterNow()).toHaveAccessibleName("About you, step 2 of 3");
     expect(
       loadOnboardingDraft("setup-test", ONBOARDING_MAX_STEP)
     ).toMatchObject({
@@ -2557,6 +2563,44 @@ describe("the agreement to store health details", () => {
     localStorage.setItem("tropos.usageAnalytics.off", "1");
     toAgreement();
     expect(screen.getByText(USAGE_ANALYTICS_OFF_NOTICE)).toBeInTheDocument();
+  });
+
+  it("says where you are once: the bar, its chapter filling a step at a time", () => {
+    toAgreement();
+    const fillOf = (item: HTMLElement) =>
+      item.querySelector<HTMLElement>("[data-chapter-fill]")!.style.transform;
+    const items = within(
+      screen.getByRole("list", { name: "Setup chapters" })
+    ).getAllByRole("listitem");
+    const now = items.indexOf(chapterNow());
+    // The chapters before are full, this one a third (step 1 of 3), the
+    // rest empty.
+    expect(items.slice(0, now).map(fillOf)).toEqual(
+      items.slice(0, now).map(() => "scaleX(1)")
+    );
+    expect(fillOf(items[now])).toMatch(/^scaleX\(0\.3333/);
+    expect(items.slice(now + 1).map(fillOf)).toEqual(
+      items.slice(now + 1).map(() => "scaleX(0)")
+    );
+    // No count beside the chapter's name, and no line over the question.
+    expect(screen.queryByText(/\d+ ?\/ ?\d+/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/in this chapter/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: SETUP.agreeHealth }));
+    expect(fillOf(chapterNow())).toMatch(/^scaleX\(0\.6666/);
+  });
+
+  it("puts Not now at the foot, under I agree", () => {
+    toAgreement();
+    const agree = screen.getByRole("button", { name: SETUP.agreeHealth });
+    const decline = screen.getByRole("button", {
+      name: HEALTH_CONSENT_COPY.decline,
+    });
+    // In the footer with the yes, not among the agreement's words.
+    expect(decline.closest("footer")).toBe(agree.closest("footer"));
+    expect(decline.closest("footer")).not.toBeNull();
+    expect(
+      agree.compareDocumentPosition(decline) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("says why on Not now, and offers going back, deleting the account and signing out", async () => {

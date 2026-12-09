@@ -66,18 +66,17 @@ export default function About() {
       </section>
 
       <section className="site-section" aria-labelledby="about-promises">
-        <div className="site-container">
-          <h2 id="about-promises" className="site-h2">
-            How Tropos treats you
-          </h2>
-          <ul className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="site-container grid gap-8 md:grid-cols-[1fr_1.6fr] md:gap-12">
+          <div>
+            <h2 id="about-promises" className="site-h2">
+              How Tropos treats you
+            </h2>
+          </div>
+          <ul className="border-t border-border/60 divide-y divide-border/60">
             {PROMISES.map((promise) => (
-              <li
-                key={promise.title}
-                className="rounded-[24px] bg-card card-shadow p-6"
-              >
+              <li key={promise.title} className="py-6 first:pt-4">
                 <h3 className="text-lg font-bold">{promise.title}</h3>
-                <p className="mt-2 text-base text-muted-foreground">
+                <p className="mt-2 text-base text-muted-foreground max-w-[38rem]">
                   {promise.body}
                 </p>
               </li>

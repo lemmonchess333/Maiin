@@ -19,6 +19,11 @@ import {
 } from "@/lib/goalWeightPlan";
 import { HEIGHT_CM, WEIGHT_KG, formatHeight } from "@/lib/bodyMetrics";
 import { logger } from "@/lib/logger";
+import {
+  readSessionJson,
+  removeSessionKey,
+  writeSessionJson,
+} from "@/lib/sessionStore";
 import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
@@ -32,12 +37,17 @@ import {
   ACTIVITY_PHOTOS,
   GOAL_PHOTO_FOCUS,
   GOAL_PHOTOS,
+  resolvePlanRevealCover,
 } from "@/lib/planPhotos";
+import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import AccountFormLead, {
+  type AccountFormMessage,
+} from "@/components/auth/AccountFormLead";
 import BodyInputs from "@/components/onboarding/BodyInputs";
 import WeekPreview from "@/components/onboarding/WeekPreview";
 import FirstLiftPreview from "@/components/onboarding/FirstLiftPreview";
@@ -328,6 +338,7 @@ const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
     label: "Running first",
     fact: "Runs only. Add lifting any time",
     photo: ACTIVITY_PHOTOS.running,
+    focus: ACTIVITY_PHOTO_FOCUS.running,
     tone: "running",
   },
   {
@@ -371,8 +382,32 @@ export default function Onboarding() {
       agreementAskedAgain: true,
     };
   });
+  /* Keep Save your plan open (with its mode and typed email) across a
+     trip to Terms or Privacy Policy — same read-once pattern Login uses. */
+  const [returningSaveForm] = useState(() => {
+    if (user) return null;
+    const saved = readSessionJson<{ mode?: unknown; email?: unknown }>(
+      "tropos.setupSave.form"
+    );
+    removeSessionKey("tropos.setupSave.form");
+    if (!saved) return null;
+    const mode: "signUp" | "signIn" =
+      saved.mode === "signIn" ? "signIn" : "signUp";
+    return {
+      mode,
+      email: typeof saved.email === "string" ? saved.email : "",
+    };
+  });
   /* Signed out, the review's button opens Save your plan in its place. */
-  const [saveView, setSaveView] = useState(false);
+  const [saveView, setSaveView] = useState(() => returningSaveForm !== null);
+  const [saveMode, setSaveMode] = useState<"signUp" | "signIn">(
+    () => returningSaveForm?.mode ?? "signUp"
+  );
+  const [saveEmail] = useState(() => returningSaveForm?.email ?? "");
+  /* Save your plan's form message, drawn in place of its lead line. */
+  const [saveMessage, setSaveMessage] = useState<AccountFormMessage | null>(
+    null
+  );
   /* Not now at the agreement, then Leave setup: the answers are forgotten,
      and nothing writes them again on the way out. */
   const draftClosedRef = useRef(false);
@@ -1195,14 +1230,18 @@ export default function Onboarding() {
     ? CHAPTERS
     : CHAPTERS.filter((name) => name !== "Your setup");
   const chapter = chapters.indexOf(CHAPTERS[CHAPTER_FOR_STEP[step]]);
-  /* Where this step sits in its chapter, for a chapter of more than one
-     step in this flow. */
+  /* Where this step sits in its chapter. The bar is the one place setup
+     says where you are (owner, 6 December 2026, DESIGN_GUIDE §14w): a
+     chapter of several steps fills its segment a step at a time, and a
+     screen reader hears the same from the segment's name. */
   const chapterSteps = flow.filter(
     (id) => CHAPTER_FOR_STEP[id] === CHAPTER_FOR_STEP[step]
   );
+  const chapterStep = Math.max(1, chapterSteps.indexOf(step) + 1);
+  const chapterFill = chapterStep / Math.max(1, chapterSteps.length);
   const chapterPosition =
     chapterSteps.length > 1
-      ? `${chapterSteps.indexOf(step) + 1} of ${chapterSteps.length} in this chapter`
+      ? `step ${chapterStep} of ${chapterSteps.length}`
       : null;
   const declinedHere = step === HEALTH_CONSENT_STEP && consentDeclined;
   /* A step's heading and questions are new elements on each step (keyed
@@ -1212,7 +1251,7 @@ export default function Onboarding() {
      moves; the old one goes at once, so Continue never waits. */
   const stepEnters = cn(
     stepMove !== 0 &&
-      "transition-[opacity,transform] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0",
+      "transition-[opacity,transform] duration-[220ms] ease-out starting:opacity-0",
     stepMove > 0 && "starting:[transform:translateX(16px)]",
     stepMove < 0 && "starting:[transform:translateX(-16px)]"
   );
@@ -1558,37 +1597,10 @@ export default function Onboarding() {
       onboardingCompletedRef.current = true;
       clearOnboardingDraft(user.uid);
 
-      /* Where setup ends: the trial offer, or Home for an account that
-         cannot take a trial (Biz1 call 3, A6). Before the profile is read
-         again, so the signed-in app opens there and never draws Home on
-         the way. */
-      navigate(pathAfterSetup(profile), { replace: true });
-
-      // Data is saved server-side (the CF flipped onboardingComplete=true
-      // and wrote the chosen experience/plan fields via the Admin SDK).
-      // Re-read that authoritative profile so App.tsx switches route sets
-      // without a reload AND the first session sees the chosen experience.
-      try {
-        await refreshProfile();
-      } catch (localUpdateErr) {
-        logger.warn(
-          "Onboarding: local profile update failed; reloading to pick up server state",
-          localUpdateErr
-        );
-        toast.success("Setting up your programme…");
-        // Brief delay so the toast renders before the reload swallows it.
-        await new Promise((r) => setTimeout(r, 600));
-        // Re-read the completed profile on Home. The server-stamped journey
-        // marker selects the same first visit after this recovery reload.
-        // Preserve the hosting basename.
-        window.location.assign(import.meta.env.BASE_URL || "/");
-        return;
-      }
-
-      // Seed the cross-user-readable public profile doc. Best-effort: if this
-      // fails (e.g. offline), the next streak mutation or the backfill script
-      // will populate it lazily. Not in the same batch as the server-side
-      // profile write because that path is admin-SDK.
+      // Seed the cross-user-readable public profile doc BEFORE refreshProfile
+      // switches the route tree and unmounts Onboarding. Best-effort: if this
+      // fails (e.g. offline), the next streak mutation or backfill script
+      // populates it lazily.
       try {
         await setDocGuarded(
           doc(db, "users", user.uid, "public", "profile"),
@@ -1614,9 +1626,56 @@ export default function Onboarding() {
         );
       }
 
-      // Soc15: a friend's invite, used now the plan is made and the public
-      // name is there for the inviter's notification. Not awaited: its
-      // toast lands on Home, and a refusal cannot undo the plan.
+      // Save succeeded — close the top of the activation funnel before
+      // leaving. Non-PII dimensions only (goal enum, days/week, run mode).
+      // first_plan_generated marks the first plan ever (onboarding runs once),
+      // distinct from onboarding_completed; both fire on full save success.
+      trackLifecycle("first_plan_generated", {
+        primaryGoal,
+        daysPerWeek,
+        runMode: effectiveRunMode,
+      });
+      trackLifecycle("onboarding_completed", {
+        primaryGoal,
+        daysPerWeek,
+        runMode: effectiveRunMode,
+      });
+
+      /* Where setup ends: the trial offer, or Home for an account that
+         cannot take a trial (Biz1 call 3, A6). Before the profile is read
+         again, so the signed-in app opens there and never draws Home on
+         the way. Pass the merged saved profile fields so pathAfterSetup
+         sees the freshly saved state rather than stale pre-save fields. */
+      const nextProfile = profile
+        ? { ...profile, ...profileData, onboardingComplete: true }
+        : profile;
+      navigate(pathAfterSetup(nextProfile), { replace: true });
+
+      // Data is saved server-side (the CF flipped onboardingComplete=true
+      // and wrote the chosen experience/plan fields via the Admin SDK).
+      // Re-read that authoritative profile so App.tsx switches route sets
+      // without a reload AND the first session sees the chosen experience.
+      try {
+        await refreshProfile();
+      } catch (localUpdateErr) {
+        logger.warn(
+          "Onboarding: local profile update failed; reloading to pick up server state",
+          localUpdateErr
+        );
+        toast.success("Setting up your programme…");
+        // Brief delay so the toast renders before the reload swallows it.
+        await new Promise((r) => setTimeout(r, 600));
+        // Re-read the completed profile on Home. The server-stamped journey
+        // marker selects the same first visit after this recovery reload.
+        // Preserve the hosting basename.
+        window.location.assign(import.meta.env.BASE_URL || "/");
+        return;
+      }
+
+      // Soc15: a friend's invite, used now the plan is made, the public name
+      // is seeded, and profile refresh has settled (so a link opened while
+      // refresh is in flight is preserved for explicit confirmation). Not
+      // awaited: its toast lands on Home, and a refusal cannot undo the plan.
       const invite = normaliseInviteCode(inviteCode);
       if (!pendingInviteUnchanged(pendingInviteAtFinish)) {
         // A link opened while the plan was saving was not the code on
@@ -1636,21 +1695,6 @@ export default function Onboarding() {
           );
         }
       }
-
-      // Save succeeded — close the top of the activation funnel before
-      // leaving. Non-PII dimensions only (goal enum, days/week, run mode).
-      // first_plan_generated marks the first plan ever (onboarding runs once),
-      // distinct from onboarding_completed; both fire on full save success.
-      trackLifecycle("first_plan_generated", {
-        primaryGoal,
-        daysPerWeek,
-        runMode: effectiveRunMode,
-      });
-      trackLifecycle("onboarding_completed", {
-        primaryGoal,
-        daysPerWeek,
-        runMode: effectiveRunMode,
-      });
     } catch (err) {
       logger.error("Onboarding save failed:", err);
       const code = (err as { code?: string })?.code?.replace("functions/", "");
@@ -1778,7 +1822,7 @@ export default function Onboarding() {
     askRunningNow && runningStart ? (
       <div className="space-y-2">
         <p className="text-sm">Your running now</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
           {(
             [
               {
@@ -1845,30 +1889,33 @@ export default function Onboarding() {
               icon={<X aria-hidden="true" />}
             />
           )}
-          <span className="text-muted-foreground">
-            {chapters[chapter]} ·{" "}
-            <span className="font-mono tabular-nums">
-              {chapter + 1} / {chapters.length}
-            </span>
-          </span>
+          {/* The chapter's name; the bar under it says which of them it
+              is and how far through. */}
+          <span className="text-muted-foreground">{chapters[chapter]}</span>
         </div>
         <ol className="flex gap-2" aria-label="Setup chapters">
           {chapters.map((name, index) => (
             <li
               key={name}
               aria-current={chapter === index ? "step" : undefined}
-              aria-label={`${name}${index < chapter ? ", completed" : ""}`}
+              aria-label={`${name}${index < chapter ? ", completed" : ""}${
+                index === chapter && chapterPosition
+                  ? `, ${chapterPosition}`
+                  : ""
+              }`}
               className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
             >
               {/* A chapter reached fills from the left, the way setup
-                  reads; going back empties it the same way. */}
+                  reads, a step at a time; going back empties it the same
+                  way. */}
               <span
-                className={cn(
-                  "block h-full origin-left bg-primary transition-transform duration-[250ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
-                  index <= chapter
-                    ? "[transform:scaleX(1)]"
-                    : "[transform:scaleX(0)]"
-                )}
+                data-chapter-fill=""
+                className="block h-full origin-left bg-primary transition-transform duration-[250ms] ease-out"
+                style={{
+                  transform: `scaleX(${
+                    index < chapter ? 1 : index === chapter ? chapterFill : 0
+                  })`,
+                }}
               />
             </li>
           ))}
@@ -1878,46 +1925,114 @@ export default function Onboarding() {
         ref={scrollRef}
         className="flex-1 overflow-y-auto min-h-0 pt-5 pb-12 space-y-6"
       >
-        <div
-          key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
-          className={cn("space-y-3", stepEnters)}
-        >
-          {chapterPosition && (
-            <p className="text-micro text-muted-foreground">
-              {chapterPosition}
-            </p>
-          )}
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-h1 leading-tight tracking-tight font-extrabold focus:outline-none"
-          >
-            {saveView
-              ? SAVE_PLAN_COPY.title
-              : declinedHere
-                ? HEALTH_CONSENT_DECLINED_COPY.title
-                : step === 7
-                  ? reveal.title
-                  : STEP_META[step][0]}
-          </h1>
-          <p className="text-base text-muted-foreground">
-            {saveView
-              ? SAVE_PLAN_COPY.lead
-              : declinedHere
-                ? user
-                  ? HEALTH_CONSENT_DECLINED_COPY.body
-                  : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
-                : step === 5 && !hasLifting
-                  ? "Check these starting values. They help estimate your nutrition targets."
-                  : step === 7
-                    ? reveal.detail
-                    : STEP_META[step][1]}
-          </p>
-        </div>
+        {(() => {
+          // Save your plan keeps the review's photograph: the plan the
+          // person has just read is what the account saves, so the screen
+          // that asks for the account still shows it.
+          const revealCover =
+            step === 7
+              ? resolvePlanRevealCover({
+                  activity: trainingActivity,
+                  primaryGoal,
+                  runMode: effectiveRunMode,
+                  rollingGoal: savedRollingGoal,
+                  raceDistance,
+                  raceSpacePhoto: raceEventSpaceId
+                    ? spaceEditorialImage(raceEventSpaceId)
+                    : null,
+                })
+              : null;
+          return (
+            <div
+              key={`heading-${step}${declinedHere ? "-declined" : ""}${saveView ? "-save" : ""}`}
+              className={cn(
+                revealCover
+                  ? "relative isolate flex min-h-[172px] flex-col justify-end gap-1.5 overflow-hidden rounded-2xl bg-stage p-4 pt-12 text-stage-foreground surface-flat"
+                  : "space-y-3",
+                stepEnters
+              )}
+            >
+              {revealCover && (
+                <>
+                  <img
+                    src={revealCover.src}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    draggable={false}
+                    className="absolute inset-0 -z-10 size-full object-cover"
+                    style={{ objectPosition: revealCover.focus ?? "center" }}
+                  />
+                  <span aria-hidden="true" className="photo-hero-scrim -z-10" />
+                </>
+              )}
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className={cn(
+                  "text-h1 leading-tight tracking-tight font-extrabold focus:outline-none",
+                  revealCover && "text-stage-foreground"
+                )}
+              >
+                {saveView
+                  ? SAVE_PLAN_COPY.title
+                  : declinedHere
+                    ? HEALTH_CONSENT_DECLINED_COPY.title
+                    : step === 7
+                      ? reveal.title
+                      : STEP_META[step][0]}
+              </h1>
+              {saveView ? (
+                /* The account form's message takes this line's place, so
+                   the first one moves no way in (AccountFormLead). */
+                <AccountFormLead
+                  className={cn(
+                    "text-base",
+                    revealCover
+                      ? "font-medium text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                  onDark={!!revealCover}
+                  lead={
+                    saveMode === "signIn"
+                      ? SAVE_PLAN_COPY.signInLead
+                      : SAVE_PLAN_COPY.lead
+                  }
+                  message={saveMessage}
+                />
+              ) : (
+                <p
+                  className={cn(
+                    "text-base",
+                    revealCover
+                      ? "font-medium text-stage-foreground/85"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {declinedHere
+                    ? user
+                      ? HEALTH_CONSENT_DECLINED_COPY.body
+                      : HEALTH_CONSENT_DECLINED_SIGNED_OUT_COPY.body
+                    : step === 5 && !hasLifting
+                      ? "Check these starting values. They help estimate your nutrition targets."
+                      : step === 7
+                        ? reveal.detail
+                        : STEP_META[step][1]}
+                </p>
+              )}
+            </div>
+          );
+        })()}
         {saveView && (
           <div key="save-your-plan" className={stepEnters}>
             <Suspense fallback={null}>
               <SaveYourPlan
+                initialMode={saveMode}
+                initialEmail={saveEmail}
+                onModeChange={setSaveMode}
+                onLegalLink={(state) =>
+                  writeSessionJson("tropos.setupSave.form", state)
+                }
                 onStart={() =>
                   startSetupSave({
                     emailOptIn: askEmail && emailOptIn,
@@ -1925,6 +2040,7 @@ export default function Onboarding() {
                   })
                 }
                 onStopped={cancelSetupSave}
+                onMessage={setSaveMessage}
               />
             </Suspense>
           </div>
@@ -1983,7 +2099,6 @@ export default function Onboarding() {
             <div className="space-y-3">
               <PhotoChoiceCards<PrimaryGoal>
                 ariaLabel="Training goal"
-                tall
                 tone="lifting"
                 options={GOALS}
                 value={goalConfirmed ? primaryGoal : null}
@@ -2289,19 +2404,18 @@ export default function Onboarding() {
                       {hasLifting &&
                         legTrimCut > 0 &&
                         racePreview.status !== "empty" && (
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-sm text-foreground">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1 basis-40">
+                              <p className="text-sm text-foreground break-words">
                                 Lighten leg sessions while your runs build
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-muted-foreground break-words">
                                 {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
                               </p>
                             </div>
                             <Toggle
                               checked={raceLegTrim ?? true}
                               label="Lighten leg sessions while your runs build"
-                              className="ml-3"
                               onChange={() =>
                                 setRaceLegTrim(!(raceLegTrim ?? true))
                               }
@@ -2502,18 +2616,6 @@ export default function Onboarding() {
                   off={analyticsOff}
                   onTurnOff={turnOffAnalytics}
                 />
-                {/* No to a question already answered yes takes the yes
-                    back: the plan is saved only with an agreement. */}
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  onClick={() => {
-                    setHealthConsentVersion(undefined);
-                    setConsentDeclined(true);
-                  }}
-                >
-                  {HEALTH_CONSENT_COPY.decline}
-                </Button>
               </div>
             ))}
           {step === 4 && (
@@ -2761,7 +2863,7 @@ export default function Onboarding() {
                   <p className="text-sm text-muted-foreground">
                     <InlineNumerals>
                       {firstRunTemplate
-                        ? `${runDoseLine(firstRunTemplate, easyPaceSPerKm, intervalPaceSPerKm)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
+                        ? `${runDoseLine(firstRunTemplate, easyPaceSPerKm, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
                         : effectiveRunMode === "race_prep" || savedRollingGoal
                           ? `${effectiveRunDays} runs per week · see your upcoming week in Train.`
                           : "Choose your route and pace. No scheduled runs or weekly quota."}
@@ -2816,7 +2918,10 @@ export default function Onboarding() {
                 )}
 
               {validBody && <DailyTarget {...dailyTarget} />}
-              <details className="rounded-2xl bg-card surface-flat px-4">
+              <details
+                open={!answersValid || undefined}
+                className="rounded-2xl bg-card surface-flat px-4"
+              >
                 <summary className="min-h-11 py-3 cursor-pointer text-base font-semibold">
                   Your answers
                 </summary>
@@ -2828,6 +2933,7 @@ export default function Onboarding() {
                         ACTIVITIES.find((a) => a.value === trainingActivity)
                           ?.label ?? "",
                       target: SPORT_STEP,
+                      invalid: !activityConfirmed,
                     },
                     {
                       label: "Training focus",
@@ -2835,6 +2941,7 @@ export default function Onboarding() {
                         ? goalLabel(primaryGoal)
                         : "Choose your goal",
                       target: 0,
+                      invalid: !goalConfirmed,
                     },
                     {
                       label: "Lift sessions",
@@ -2842,16 +2949,19 @@ export default function Onboarding() {
                         ? `${daysPerWeek} per week`
                         : "No lifting planned",
                       target: hasLifting ? 1 : SPORT_STEP,
+                      invalid: !usualDaysOnRunStep && !usualDaysHold,
                     },
                     {
                       label: "Running",
                       value: runSummary,
                       target: trainingActivity === "lifting" ? SPORT_STEP : 3,
+                      invalid: !validRun || (usualDaysOnRunStep && !usualDaysHold),
                     },
                     {
                       label: "Setup",
                       value: `${equipmentLabel(equipment)} · ${experienceLabel(experience)}`,
                       target: 2,
+                      invalid: false,
                     },
                     {
                       label: "Limitations",
@@ -2863,11 +2973,13 @@ export default function Onboarding() {
                             .join(", ")
                         : "Choose limitations or None",
                       target: 4,
+                      invalid: injuries.length === 0,
                     },
                     {
                       label: "About you",
                       value: `${weightDisplayUnit === "st" ? formatStonePounds(weightKg) : `${formatWeightInUnit(weightKg, weightUnit)} ${weightUnit === "lbs" ? "lb" : "kg"}`} · ${formatHeight(heightCm, heightUnit)} · ${birthYear !== null ? `born ${birthYear}` : "add your year of birth"}`,
                       target: 5,
+                      invalid: !validBody,
                     },
                   ]
                     /* Running first has no lifting goal, kit or limits to
@@ -2892,7 +3004,14 @@ export default function Onboarding() {
                           <p className="text-sm text-muted-foreground">
                             {row.label}
                           </p>
-                          <p className="text-sm font-semibold">{row.value}</p>
+                          <p
+                            className={cn(
+                              "text-sm font-semibold",
+                              row.invalid && "text-destructive-strong"
+                            )}
+                          >
+                            {row.value}
+                          </p>
                         </div>
                         <Button
                           variant="ghost"
@@ -3015,6 +3134,20 @@ export default function Onboarding() {
       ) : (
         !declinedHere && (
           <footer className="@container shrink-0 border-t border-border pt-4 space-y-2">
+            {step === 5 && buttonDisabled && (() => {
+              const missing: string[] = [];
+              if (!bodyAnswered || !metricsValid) missing.push("weight and height");
+              if (birthYear === null || birthYearIssue !== null)
+                missing.push("year of birth");
+              if (goalWeightMissing || goalWeightInvalid || goalWeightNotBelow)
+                missing.push("goal weight");
+              if (missing.length === 0) return null;
+              return (
+                <p className="text-xs text-muted-foreground">
+                  Enter your {missing.join(", ")} to continue.
+                </p>
+              );
+            })()}
             {step === 7 && !user && (
               <p className="text-sm text-muted-foreground">
                 Next, save your plan to an account.
@@ -3071,6 +3204,25 @@ export default function Onboarding() {
                         : "Continue"}
               </Button>
             </div>
+            {/* The agreement's no stands under its yes, at the foot, as on
+                the agreement's own screen (`HealthConsentGate`), and not
+                among the words above, where it belongs to neither them
+                nor the buttons (owner, 6 December 2026, DESIGN_GUIDE
+                §14w). No to a question already answered yes takes the
+                yes back: the plan is saved only with an agreement. */}
+            {step === HEALTH_CONSENT_STEP && (
+              <Button
+                variant="ghost"
+                fullWidth
+                disabled={saving}
+                onClick={() => {
+                  setHealthConsentVersion(undefined);
+                  setConsentDeclined(true);
+                }}
+              >
+                {HEALTH_CONSENT_COPY.decline}
+              </Button>
+            )}
           </footer>
         )
       )}

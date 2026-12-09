@@ -1,6 +1,5 @@
 import { Trophy, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { THEME } from "@/lib/theme";
 import PlaceDisc from "@/components/run/PlaceDisc";
 import { placeLabel } from "@/lib/runPlacings";
 
@@ -58,21 +57,11 @@ export default function PRCard({
   title,
   subtitle,
   prs,
-  accentColor = THEME.tier.gold,
 }: PRCardProps) {
   if (prs.length === 0) return null;
 
   return (
-    <div
-      className="rounded-2xl bg-card overflow-hidden surface-flat"
-      style={{
-        /* The tint over the card's own fill: `background` would reset
-           the colour `bg-card` sets, and the card drew as the page with
-           the lit edge round nothing (DS6). Radius and shadow are the
-           personal-records table's beside it (PRsTab). */
-        backgroundImage: `linear-gradient(135deg, ${accentColor}08 0%, transparent 60%)`,
-      }}
-    >
+    <div className="rounded-2xl bg-card overflow-hidden surface-flat">
       <div className="px-4 pt-4 pb-3 flex items-center gap-2 border-b border-border/30">
         <Trophy className="size-4 text-achievement" />
         <div className="flex-1 min-w-0">
@@ -123,7 +112,7 @@ export default function PRCard({
               key={pr.label}
               to={`/run/${pr.runId}`}
               aria-label={`${pr.label}, ${pr.value}, ${pr.date}. View this run.`}
-              className={`${rowClass} active:bg-muted/40 transition-colors`}
+              className={`${rowClass} hover:bg-muted/40 active:bg-muted transition-colors`}
             >
               {content}
             </Link>
@@ -141,7 +130,7 @@ export default function PRCard({
                   key={up.place}
                   to={`/run/${up.runId}`}
                   aria-label={`${up.label}, ${placeLabel(up.place)}, ${up.value}, ${up.date}. View this run.`}
-                  className="flex min-h-[44px] items-center justify-between py-2 pl-6 pr-4 active:bg-muted/40 transition-colors"
+                  className="flex min-h-[44px] items-center justify-between py-2 pl-6 pr-4 hover:bg-muted/40 active:bg-muted transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <PlaceDisc place={up.place} decorative />

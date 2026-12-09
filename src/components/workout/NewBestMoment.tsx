@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { AnimatePresence, m } from "framer-motion";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -64,6 +65,7 @@ function spoken({ exerciseName, result }: NewBest, unit: LiftUnit): string {
 export default function NewBestMoment({
   moment,
   onUndo,
+  compact = false,
   className,
 }: {
   moment: NewBest | null;
@@ -71,6 +73,9 @@ export default function NewBestMoment({
    *  Docked over the bottom of the list, the card hides the list's own
    *  Undo, which is where a mistyped best would be taken back. */
   onUndo?: () => void;
+  /** Slim banner layout when stacked directly above the rest timer so the
+   *  dock leaves set rows visible behind it. */
+  compact?: boolean;
   /** Placement for the card: its margins where it is docked. */
   className?: string;
 }) {
@@ -94,58 +99,111 @@ export default function NewBestMoment({
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
             className={cardClasses({
+              ...(compact ? { size: "compact" } : {}),
               className: cn(
-                "flex shrink-0 items-center gap-3 ring-1 ring-achievement/40",
+                "flex shrink-0 items-center ring-1 ring-achievement/40",
+                compact ? "gap-2.5 px-3 py-2" : "gap-3",
                 className
               ),
             })}
           >
-            <ExerciseThumb exerciseId={moment.exerciseId} />
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center rounded-full bg-achievement/15 px-2 py-0.5 text-xs font-semibold text-achievement-strong">
-                New best
-              </span>
-              <p className="mt-1 truncate text-sm font-semibold text-foreground">
-                {moment.exerciseName}
-              </p>
-              <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
-                {formatLoad(moment.result.weight, liftUnit)} ×{" "}
-                {moment.result.reps}
-              </p>
-              {previous && (
-                <p className="text-xs text-muted-foreground">
-                  {/* The finish screen's word for it, and short enough
-                      to hold one line beside the Undo. */}
-                  Was{" "}
-                  <span className="whitespace-nowrap font-mono tabular-nums">
-                    {formatLoad(previous.weight, liftUnit)} × {previous.reps}
-                  </span>
-                  {when && (
-                    <>
-                      , <span className="whitespace-nowrap">{when}</span>
-                    </>
+            {compact ? (
+              <>
+                <Trophy
+                  className="size-4 shrink-0 text-achievement-strong"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span className="inline-flex items-center rounded-full bg-achievement/15 px-1.5 py-0.5 text-xs font-semibold text-achievement-strong">
+                      New best
+                    </span>
+                    <span className="truncate text-sm font-semibold text-foreground">
+                      {moment.exerciseName}
+                    </span>
+                    <span className="whitespace-nowrap text-sm font-bold font-mono tabular-nums text-achievement-strong">
+                      {formatLoad(moment.result.weight, liftUnit)} ×{" "}
+                      {moment.result.reps}
+                    </span>
+                  </div>
+                  {previous && (
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      Was{" "}
+                      <span className="whitespace-nowrap font-mono tabular-nums">
+                        {formatLoad(previous.weight, liftUnit)} ×{" "}
+                        {previous.reps}
+                      </span>
+                      {when && (
+                        <>
+                          , <span className="whitespace-nowrap">{when}</span>
+                        </>
+                      )}
+                    </p>
                   )}
-                </p>
-              )}
-            </div>
-            <div className="flex shrink-0 flex-col items-end justify-between gap-2 self-stretch">
-              <Trophy
-                className="size-5 text-achievement-strong"
-                aria-hidden="true"
-              />
-              {onUndo && (
-                <Button
-                  variant="secondary"
-                  aria-label="Undo this set"
-                  onClick={onUndo}
-                  leftIcon={<RotateCcw className="size-3.5" />}
-                >
-                  Undo
-                </Button>
-              )}
-            </div>
+                </div>
+                {onUndo && (
+                  <Button
+                    variant="secondary"
+                    aria-label="Undo this set"
+                    onClick={onUndo}
+                    className="shrink-0 px-3"
+                    leftIcon={<RotateCcw className="size-3.5" />}
+                  >
+                    Undo
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <ExerciseThumb exerciseId={moment.exerciseId} />
+                <div className="min-w-0 flex-1">
+                  <span className="inline-flex items-center rounded-full bg-achievement/15 px-2 py-0.5 text-xs font-semibold text-achievement-strong">
+                    New best
+                  </span>
+                  <p className="mt-1 truncate text-sm font-semibold text-foreground">
+                    {moment.exerciseName}
+                  </p>
+                  <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
+                    {formatLoad(moment.result.weight, liftUnit)} ×{" "}
+                    {moment.result.reps}
+                  </p>
+                  {previous && (
+                    <p className="text-xs text-muted-foreground">
+                      {/* The finish screen's word for it, and short enough
+                          to hold one line beside the Undo. */}
+                      Was{" "}
+                      <span className="whitespace-nowrap font-mono tabular-nums">
+                        {formatLoad(previous.weight, liftUnit)} ×{" "}
+                        {previous.reps}
+                      </span>
+                      {when && (
+                        <>
+                          , <span className="whitespace-nowrap">{when}</span>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-col items-end justify-between gap-2 self-stretch">
+                  <Trophy
+                    className="size-5 text-achievement-strong"
+                    aria-hidden="true"
+                  />
+                  {onUndo && (
+                    <Button
+                      variant="secondary"
+                      aria-label="Undo this set"
+                      onClick={onUndo}
+                      leftIcon={<RotateCcw className="size-3.5" />}
+                    >
+                      Undo
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
           </m.div>
         )}
       </AnimatePresence>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -9,8 +10,11 @@ import { useBackDismiss } from "@/lib/backDismiss";
 import { generateShareImage, shareImageFile } from "@/lib/shareCardGenerator";
 import { THEME } from "@/lib/theme";
 import { toast } from "@/lib/toast";
+import InteractiveMedalStage from "@/features/streaks/InteractiveMedalStage";
+import { formatEarnedDate } from "@/features/streaks/medalDate";
 import { SealPrompt, SealStage } from "@/features/streaks/SealCeremony";
 import { useSealBreak } from "@/features/streaks/useSealBreak";
+import { SPORT_ACCENT } from "./challengeSport";
 import MedalArt from "./MedalArt";
 import MedalShareCard from "./MedalShareCard";
 import {
@@ -130,7 +134,7 @@ export default function MedalReveal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground"
       data-testid="medal-reveal"
       // Until it breaks, a tap anywhere is a tap on the seal, as on the
@@ -189,10 +193,37 @@ export default function MedalReveal({
           prizeHeight={MEDAL_H}
           prizeHidden
         >
-          <MedalArt
-            {...medalFace(medal, liftUnit, distanceUnit)}
-            size={MEDAL_W}
-          />
+          {(() => {
+            const face = medalFace(medal, liftUnit, distanceUnit);
+            const valueLabel = value.unit
+              ? `${value.figure} ${value.unit}`
+              : value.figure;
+            return (
+              <InteractiveMedalStage
+                enabled={revealed && !reduce}
+                preload={seal.taps > 0 && !reduce}
+                width={MEDAL_W}
+                height={MEDAL_H}
+                surface="stage"
+                spec={{
+                  shape: "round",
+                  tier: medal.tier,
+                  title: medal.name,
+                  subtitle: valueLabel,
+                  earnedLabel:
+                    formatEarnedDate(medal.earnedAt) ??
+                    medalEditionDates(medal),
+                  figure: face.figure,
+                  unit: face.unit,
+                  edition: face.edition,
+                  accentColor: SPORT_ACCENT[face.sport],
+                  imageSrc: face.imageSrc,
+                }}
+              >
+                <MedalArt {...face} size={MEDAL_W} />
+              </InteractiveMedalStage>
+            );
+          })()}
         </SealStage>
 
         <div className="relative w-full">
@@ -209,7 +240,11 @@ export default function MedalReveal({
               className="w-full min-w-0 space-y-1"
               initial={{ opacity: 0 }}
               animate={{ opacity: revealed ? 1 : 0 }}
-              transition={{ delay: reduce ? 0 : 0.45, duration: 0.3 }}
+              transition={{
+                delay: reduce ? 0 : 0.45,
+                duration: 0.3,
+                ease: EASE_OUT,
+              }}
             >
               <h2
                 ref={titleRef}
