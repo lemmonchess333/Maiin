@@ -12,6 +12,7 @@ import Card from "@/components/ui/Card";
 import {
   buildConsistencyCalendar,
   CONSISTENCY_WEEKS,
+  monthLabelColumns,
   type ConsistencyDayCell,
 } from "@/lib/consistencyCalendar";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -109,7 +110,10 @@ export default function ConsistencyCalendarCard({
     if (rect.width <= 0 || rect.height <= 0) return null;
     const col = Math.min(
       CONSISTENCY_WEEKS - 1,
-      Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * CONSISTENCY_WEEKS))
+      Math.max(
+        0,
+        Math.floor(((clientX - rect.left) / rect.width) * CONSISTENCY_WEEKS)
+      )
     );
     const row = Math.min(
       ROWS - 1,
@@ -209,8 +213,7 @@ export default function ConsistencyCalendarCard({
           <span className="font-mono tabular-nums font-semibold text-foreground">
             {model.activeWeeks}
           </span>{" "}
-          of{" "}
-          <span className="font-mono tabular-nums">{model.totalWeeks}</span>{" "}
+          of <span className="font-mono tabular-nums">{model.totalWeeks}</span>{" "}
           weeks
         </p>
       </div>
@@ -221,13 +224,31 @@ export default function ConsistencyCalendarCard({
           className="grid grid-cols-12 text-xs text-muted-foreground"
           aria-hidden="true"
         >
-          {model.monthLabels.map((m) => (
+          {/* Each month's name has its month's weeks as its box
+              (monthLabelColumns). Larger text on a narrow phone can still
+              make a name wider than its box, for a month with a week or
+              two in the window: then it hides, keeping the row's height,
+              rather than run over the next name or past the card. The
+              test is in em, so it follows the text size. Two weeks was
+              every name's box, and "Sept" ran 23 px past it at double text
+              on 320 px. */}
+          {monthLabelColumns(model.monthLabels).map((m) => (
             <span
               key={`${m.weekIndex}-${m.label}`}
-              className="whitespace-nowrap leading-none"
-              style={{ gridColumn: `${m.weekIndex + 1} / span 2` }}
+              className="@container min-w-0"
+              style={{ gridColumn: `${m.start + 1} / ${m.end + 1}` }}
             >
-              {m.label}
+              <span
+                className={cn(
+                  "block whitespace-nowrap leading-none",
+                  m.alignEnd && "text-right",
+                  m.label.length > 3
+                    ? "@max-[2.4em]:invisible"
+                    : "@max-[2em]:invisible"
+                )}
+              >
+                {m.label}
+              </span>
             </span>
           ))}
         </div>
@@ -453,7 +474,9 @@ export default function ConsistencyCalendarCard({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <div className="flex items-center gap-3">
+        {/* The key wraps: at double text on a 320 px phone the three
+            names ran 7 px past the card. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
