@@ -347,7 +347,7 @@ export default function CalorieRing({
                     className={cn(
                       "font-medium text-muted-foreground",
                       hero
-                        ? "mt-2 max-w-[72cqw] text-center text-balance text-[clamp(0.875rem,7.5cqw,1.25rem)] leading-tight font-mono tabular-nums"
+                        ? "mt-2 max-w-[72cqw] text-center text-balance text-sm leading-tight font-mono tabular-nums"
                         : "mt-1 max-w-[78cqw] text-center text-[clamp(0.6875rem,11.5cqw,0.875rem)] leading-tight"
                     )}
                   >

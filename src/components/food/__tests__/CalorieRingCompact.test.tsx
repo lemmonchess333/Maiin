@@ -43,7 +43,7 @@ describe("CalorieRing — the two sizes", () => {
     expect(hero.ring).toContain("w-[264px]");
     expect(hero.ring).toContain("max-w-full");
     expect(hero.number).toContain("var(--text-display)");
-    expect(hero.label).toContain("7.5cqw");
+    expect(hero.label).toContain("text-sm");
   });
 
   it("draws Home's ring in fixed px with container-clamped text so 2x text never overflows", () => {

@@ -2270,7 +2270,7 @@ export default function Run() {
       sessionId,
       revision: watchRevisionRef.current,
       phase,
-      elapsedSeconds: clockSeconds(),
+      elapsedSeconds: timer.elapsed,
       distanceMeters: gps.distance,
       paceSecondsPerKm: currentRollingPaceSec,
       recordedAtMs: Date.now(),
