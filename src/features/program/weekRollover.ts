@@ -29,9 +29,24 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import {
+  recoveryHoldsWeek,
+  recoveryRaceOf,
+  waitsOnRecovery,
+} from "./rollingAfterRecovery";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
-import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { profileNewRunnerUntil } from "./newRunner";
+import {
+  layoffFromRuns,
+  returnWeekKey,
+  type DatedRun,
+  type LayoffClass,
+} from "./layoffDetection";
+import {
+  cameThroughStarter,
+  planNewRunnerUntil,
+  profileNewRunnerUntil,
+} from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   isStarterPlanRunning,
@@ -41,23 +56,34 @@ import {
   weekRolloverAnchor,
 } from "./programMaintenance";
 import { advanceWeek } from "./programEngine";
-import type {
-  RaceDistance,
-  ManualCompletion,
-  ProgramState,
-  RaceBlockInputs,
-  RunPlan,
-  ScheduledRunDay,
+import { withoutPassedReductions } from "./reductionWeek";
+import {
+  RUN_WEEKS_KEPT,
+  type RaceDistance,
+  type ManualCompletion,
+  type ProgramState,
+  type RaceBlockInputs,
+  type RunPlan,
+  type RunWeekSnapshot,
+  type ScheduledRunDay,
 } from "./programTypes";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
-import { clampPlanWeek } from "./runPlanTiming";
+import {
+  clampPlanWeek,
+  getPhaseForWeek,
+  isRollingStepBack,
+  isRunStepBackWeek,
+  weekendHoldsBackToBacks,
+} from "./runPlanTiming";
+import { plannedQualityRunDays } from "./runPlacement";
 import {
   generateRacePlanV2,
   runTuningFromProfile,
   scheduleRecoveryWeekV2,
   scheduleStarterWeek,
   type RunTuning,
+  heldOverPlannedWeek,
 } from "./runScheduler";
 import {
   clampStarterStage,
@@ -243,6 +269,9 @@ export function regenerateRacePlan({
   /** Re-keyed map — present only when `prior` was supplied; callers that pass
    *  `prior` must persist this in place of the stale programState map. */
   manualCompletions?: Record<string, ManualCompletion>;
+  /** The week the runs are planned in: `weekStart`, or the week after it
+   *  when none of its run days is left (`raceWeekFromToday`). */
+  runWeekStart: string;
 } {
   const generate = (from: RaceWeekStart) =>
     generateRacePlanV2({
@@ -257,6 +286,7 @@ export function regenerateRacePlan({
       runningBaseline: profile.runningBaseline ?? null,
       runTimeLimits: profile.runTimeLimits ?? null,
       newRunnerUntil: profileNewRunnerUntil(profile),
+      cameThroughStarter: cameThroughStarter(profile),
       // The block's original length, so the generator emits the week for
       // where the runner actually IS rather than week 0 of a fresh block.
       // Without it `weeks[0]` — the only week any caller persists — is
@@ -275,10 +305,17 @@ export function regenerateRacePlan({
   let v2: ReturnType<typeof generate>;
   let runDays: ScheduledRunDay[];
   let carriedManualCompletions: Record<string, ManualCompletion> | undefined;
+  /** The week the runs are planned in: next week's when none of this
+   *  week's run days is left (`raceWeekFromToday`). */
+  let runWeekStart = weekStart;
   if (plannedFrom) {
     // Run19: the week from today, over its own days, or next week's runs
     // when none of its run days is left (`raceWeekFromToday`).
-    ({ plan: v2, runDays } = raceWeekFromToday(
+    ({
+      plan: v2,
+      runDays,
+      weekStart: runWeekStart,
+    } = raceWeekFromToday(
       generate,
       { currentDate, weekStart },
       plannedFrom,
@@ -305,8 +342,21 @@ export function regenerateRacePlan({
       carriedManualCompletions = carried.manualCompletions;
     }
   }
-  const runPlan = makeRunPlanRecord(v2, raceGoal, carry);
-  if (runDays.length === 0) runPlan.emptyRunWeekKey = weekStart;
+  // Runs planned in next week put the plan's count in next week too, as a
+  // save made that day counts it (`buildPlan`). Kept at this week's, the
+  // count fell a week behind the race date for good, and every lifting week
+  // read from the block (lighter weeks, the leg trim, taper, race week, the
+  // week after) came a week late (calendar audit, 30 November 2026, K1). A
+  // plan with no count carried is a fresh one, whose first week this is.
+  const movedOn = runWeekStart !== weekStart;
+  const runPlan = makeRunPlanRecord(
+    v2,
+    raceGoal,
+    movedOn && typeof carry?.currentWeek === "number"
+      ? { ...carry, currentWeek: carry.currentWeek + 1 }
+      : carry
+  );
+  if (runDays.length === 0) runPlan.emptyRunWeekKey = runWeekStart;
   if (carry?.completedRaces) {
     runPlan.completedRaces = carry.completedRaces;
   }
@@ -331,7 +381,88 @@ export function regenerateRacePlan({
       runPlan.totalWeeks
     );
   }
-  return { runDays, runPlan, manualCompletions: carriedManualCompletions };
+  return {
+    runDays,
+    runPlan,
+    manualCompletions: carriedManualCompletions,
+    runWeekStart,
+  };
+}
+
+/**
+ * The week moved into held to last week as it was planned (Run24 (6), Eng1
+ * call 13): 15% over its minutes and a rung over its long run at most
+ * (`heldOverPlannedWeek`). The plan's own hold compares a week with the one
+ * before as it works it out now, at today's layoff, so the week the 21-day
+ * re-entry ended (`LAYOFF_REENTRY_DAYS`) came back at the plan's full level:
+ * 32 to 61% over the re-entry week, a rolling plan's long run 6 km to 10
+ * (engine audit, 30 November 2026, R2). Held to the week stored, each week
+ * is the next one's reference, so a return climbs back a step a week. Only
+ * around a return, while the runs read show one or last week was planned
+ * in its re-entry: a plan with no break keeps its own climb. Not after a
+ * step-back, a taper or race week, whose
+ * following week climbs from the week before them (Run24 (6)'s "last week
+ * that was not a cutback") unless the runner was still re-entering then,
+ * and not when the runs stored aren't last week's.
+ */
+function heldToLastWeek(
+  week: ScheduledRunDay[],
+  current: ProgramState,
+  profile: UserProfile,
+  next: { weekStart: string },
+  /** The recent saved runs (`nextRunWeek`'s). */
+  recentRuns: readonly DatedRun[] | null,
+  /** The day they were read, when before `next`'s week (`nextRunWeek`'s). */
+  recentRunsAsOf?: string
+): ScheduledRunDay[] {
+  const lastWeek = localWeekKey(
+    addLocalDays(parseLocalDate(next.weekStart), -7)
+  );
+  const previous = (current.runDays ?? []).filter(
+    (run) => run.weekKey === lastWeek
+  );
+  if (previous.length === 0 || !recentRuns) return week;
+  // Only around a return: while the runs read show one, or last week was
+  // planned in its re-entry. A plan with no break keeps its own climb.
+  // A week after the day the runs were read is one the weeks ahead take
+  // as followed (`raceWeeksAhead`): the runner was back by then.
+  const followed =
+    !!recentRunsAsOf && lastWeek > localWeekKey(parseLocalDate(recentRunsAsOf));
+  const reentering =
+    !followed && layoffFromRuns(recentRuns, lastWeek) === "detrained";
+  if (!reentering && returnWeekKey(recentRuns, next.weekStart) === null)
+    return week;
+  // A step-back by the calendar while the runner was still re-entering
+  // eased nothing: the re-entry held those weeks level. The week after it
+  // climbs from it, as from any other.
+  if (lastWeekEasedOff(current) && !reentering) return week;
+  return heldOverPlannedWeek(
+    week,
+    previous,
+    planningEasyPaceSPerKm(profile.runFitness)
+  );
+}
+
+/** Whether the run plan's week just ended was a step-back, a taper or race
+ *  week, or a week it can't place: one whose next week climbs from the
+ *  week before it, not from it. */
+function lastWeekEasedOff(current: ProgramState): boolean {
+  const plan = current.runPlan;
+  if (!plan) return true;
+  if (plan.mode === "rolling")
+    return isRollingStepBack(Math.max(0, plan.currentWeek ?? 0));
+  const block = raceBlockWeek(plan);
+  if (!block) return true;
+  const phase = getPhaseForWeek(
+    block.weekIndex,
+    block.totalWeeks,
+    block.distance,
+    block.shortBase
+  );
+  return (
+    (phase !== "base" && phase !== "build") ||
+    isRunStepBackWeek(block.weekIndex, block.totalWeeks, block.distance)
+  );
 }
 
 /** The run side of the week moved into (`nextRunWeek`). */
@@ -396,9 +527,16 @@ function nextStarterWeek(
   return { ...week, raceBlock: null };
 }
 
-/** The days the recent runs fall on, which a starter week is weighed by. */
+/** The days the recent runs that count fall on, which a starter week is
+ *  weighed by. A run saved anyway, flagged invalid or too short counts
+ *  nowhere (`isVolumeEligible`), so it moves no stage on: two 20-second
+ *  mis-starts moved couch-to-5K's first stage on while Home said 0 of 3
+ *  (engine audit, 30 November 2026, C8). */
 function runDaysOf(runs: readonly DatedRun[]): string[] {
-  return runs.map((run) => run.date).filter((day): day is string => !!day);
+  return runs
+    .filter((run) => isVolumeEligible(run))
+    .map((run) => run.date)
+    .filter((day): day is string => !!day);
 }
 
 /**
@@ -417,11 +555,12 @@ export function withRecoveryWeekKey(
 }
 
 /**
- * The run side of moving the programme into the next week, shared by the
- * Monday rollover and "Start next week". `current` is the programme in the
- * week being left, of which only the run plan and its days are read; `next`
- * is the week moved into. Worked out before the lift side moves on, which
- * reads the result to place a race plan's lighter weeks.
+ * The run side of moving the programme into the next week: what the Monday
+ * rollover writes, and what "Start next week" reads for the lifts alone
+ * (H21: it writes none of it, so the runs move on Monday). `current` is the
+ * programme in the week being left, of which only the run plan and its days
+ * are read; `next` is the week moved into. Worked out before the lift side
+ * moves on, which reads the result to place a race plan's lighter weeks.
  *
  * `next.plannedFrom` is today when the week moved into is the one the
  * person is standing in, part gone: its race runs are planned from today,
@@ -452,14 +591,39 @@ export function nextRunWeek(
       recentRuns ? runDaysOf(recentRuns) : null
     );
   }
+  // Eng3 call 3 (L1): a goal with no race date chosen during a race's
+  // recovery waits for it. Its weeks until the Monday after the recovery
+  // ends are the recovery's, graded from the race, as a race plan's are
+  // below; the plan keeps its goal and moves its week on with them.
+  if (runPlan && recoveryHoldsWeek(runPlan, next.weekStart)) {
+    const recoveryDays = scheduleRecoveryWeekV2({
+      weekSchedule,
+      weekStart: next.weekStart,
+      newRunnerUntil: planNewRunnerUntil(profile, runPlan),
+      race: recoveryRaceOf(runPlan),
+    }).filter(
+      (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom
+    );
+    return {
+      runDays: recoveryDays,
+      runPlan: {
+        ...withRecoveryWeekKey(runPlan, recoveryDays, next.weekStart),
+        rollingWeekKey: next.weekStart,
+      },
+      raceBlock: raceBlockWeek(runPlan),
+    };
+  }
   // Run24 (3): a plan with no race date moves on a week, every week, and
-  // keeps going: it has no last week.
+  // keeps going: it has no last week. One that waited on a recovery starts
+  // at its opening.
   const rollingGoal = rollingGoalOf(current, profile);
   if (rollingGoal) {
     const week = regenerateRollingPlan({
       runner: rollingRunnerOf(profile),
       goal: rollingGoal,
-      planWeek: (runPlan?.currentWeek ?? 0) + 1,
+      runWalk: runPlan?.runWalk,
+      qualityFrom: runPlan?.qualityFrom,
+      planWeek: waitsOnRecovery(runPlan) ? 0 : (runPlan?.currentWeek ?? 0) + 1,
       // As the weeks ahead read it (`rollingWeeksFrom`).
       ...rollingLayoutOf(profile),
       currentDate: next.date,
@@ -469,7 +633,18 @@ export function nextRunWeek(
       recentRunsAsOf,
       ...(next.plannedFrom ? { plannedFrom: next.plannedFrom } : {}),
     });
-    return { runDays: week.runDays, runPlan: week.runPlan, raceBlock: null };
+    return {
+      runDays: heldToLastWeek(
+        week.runDays,
+        current,
+        profile,
+        next,
+        recentRuns,
+        recentRunsAsOf
+      ),
+      runPlan: week.runPlan,
+      raceBlock: null,
+    };
   }
   // Asked about NEXT week's date, not today: the question is whether the
   // week being rolled into is still inside the recovery window.
@@ -480,12 +655,17 @@ export function nextRunWeek(
     // makeRunPlanRecord). Mirrors refreshRunSchedule's recovery branch;
     // recovery exit is a deliberate decision (resolveRecoveryExit), not a
     // rollover side effect.
+    // Reached partway through, the week plans no run before today, as a
+    // race or rolling week does (Run19): runs on the days gone read as
+    // missed (engine audit, 30 November 2026, K3).
     const recoveryDays = scheduleRecoveryWeekV2({
       weekSchedule,
       weekStart: next.weekStart,
-      newRunnerUntil: profileNewRunnerUntil(profile),
+      newRunnerUntil: planNewRunnerUntil(profile, runPlan),
       race: runPlan.raceGoal,
-    });
+    }).filter(
+      (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom
+    );
     return {
       runDays: recoveryDays,
       runPlan: withRecoveryWeekKey(runPlan, recoveryDays, next.weekStart),
@@ -534,9 +714,28 @@ export function nextRunWeek(
       },
     });
     return {
-      runDays: regenerated.runDays,
+      // Runs planned in the week after (K1) are held to the last week
+      // stored as well: a week with none between them gives no more room.
+      runDays: heldToLastWeek(
+        regenerated.runDays,
+        current,
+        profile,
+        next,
+        recentRuns,
+        recentRunsAsOf
+      ),
       runPlan: regenerated.runPlan,
-      raceBlock: raceBlockWeek(regenerated.runPlan),
+      // The lift side rolls into this week, which is a week before the
+      // count when the runs were planned in next week.
+      raceBlock: raceBlockWeek(
+        regenerated.runWeekStart !== next.weekStart &&
+          typeof regenerated.runPlan.currentWeek === "number"
+          ? {
+              ...regenerated.runPlan,
+              currentWeek: regenerated.runPlan.currentWeek - 1,
+            }
+          : regenerated.runPlan
+      ),
     };
   }
   if (raceAwaitsItsEnding(runPlan, profile, next.date)) {
@@ -589,6 +788,128 @@ export interface RolledOver {
 }
 
 /**
+ * One week of the rollover for a plan that follows its runs
+ * (`rollRunWeeks`), from the plan in its runs' week into `next`, the week
+ * after: the run plan moves first (`nextRunWeek`), so the lift side knows
+ * whether the week it moves into is the run plan's step-back week, where a
+ * race plan puts the lighter week, then the lifts (`advanceLiftWeek`). A
+ * lift anchor already at or past that week (the long first week of a plan
+ * made late in its week, or a manual "next week") holds the lift side
+ * still; the runs, which are date-pinned (ADR-0002), roll on. The plan's
+ * shape walks the same step through its weeks (`planShape`).
+ */
+export function rollRunWeek(
+  rolling: ProgramState,
+  profile: UserProfile,
+  next: { weekStart: string; date: string; plannedFrom?: string },
+  recentLayoff: LayoffClass,
+  /** The recent saved runs (`regenerateRacePlan`'s `recentRuns`). */
+  recentRuns: readonly DatedRun[] | null = null,
+  /** The day they were read, when before `next`'s week
+   *  (`nextRunWeek`'s `recentRunsAsOf`). */
+  recentRunsAsOf?: string
+): { state: ProgramState; starterFinishedOn?: string } {
+  // Advance lift side (workouts, weekNumber, weekHistory).
+  // Backlog #8: the deload recipe follows training age (Helms H4).
+  // Backlog #9: plus the joint plateau x recovery adjustment rule.
+  // 4th arg (D1): keep the lift anchor moving in lockstep on this path
+  // too, so a user who later switches to freeform doesn't inherit a stale
+  // `liftWeekKey` and trigger a spurious catch-up.
+  const liftsAhead =
+    !!rolling.liftWeekKey && rolling.liftWeekKey >= next.weekStart;
+
+  // Advance run side: one week step from the current runDay week key.
+  // First, so the lift side knows whether the week rolled into is the
+  // run plan's step-back week, where a race plan puts the lighter week.
+  const runs = nextRunWeek(
+    rolling,
+    next,
+    profile,
+    recentLayoff,
+    recentRuns,
+    recentRunsAsOf
+  );
+  const advanced = liftsAhead
+    ? { ...rolling }
+    : advanceLiftWeek(rolling, profile, next.weekStart, runs);
+  const kept = runWeeksKept(rolling);
+  if (kept) advanced.runWeekHistory = kept;
+  advanced.runDays = runs.runDays;
+  advanced.runPlan = runs.runPlan;
+  return {
+    // The week left behind takes its easier week with it, and its lighter
+    // week unless the lifts are already in the week reached
+    // (`reductionWeek.ts`).
+    state: withoutPassedReductions(advanced, next.weekStart),
+    ...(runs.starterFinishedOn && {
+      starterFinishedOn: runs.starterFinishedOn,
+    }),
+  };
+}
+
+/**
+ * The plan's run weeks as they ended, with the week the rollover is about
+ * to leave (engine audit, 30 November 2026, C6): its run days, and the
+ * ones marked done by hand, before the next week's take their place. The
+ * weekly review counts last week from here on Monday, so it says what Home
+ * said on Sunday. A week with no run days keeps nothing; the last
+ * `RUN_WEEKS_KEPT` are kept. Undefined when there is nothing to keep and
+ * nothing kept.
+ */
+export function runWeeksKept(
+  state: Pick<
+    ProgramState,
+    "runDays" | "runPlan" | "manualCompletions" | "runWeekHistory"
+  >
+): RunWeekSnapshot[] | undefined {
+  const weekKey = runWeekKeyOf(state);
+  const runDays = state.runDays ?? [];
+  if (!weekKey || runDays.length === 0) return state.runWeekHistory;
+  const ids = new Set(runDays.flatMap((run) => (run.id ? [run.id] : [])));
+  const marks = Object.entries(state.manualCompletions ?? {}).filter(([id]) =>
+    ids.has(id)
+  );
+  return [
+    ...(state.runWeekHistory ?? []).filter((week) => week.weekKey !== weekKey),
+    {
+      weekKey,
+      runDays,
+      ...(marks.length > 0
+        ? { manualCompletions: Object.fromEntries(marks) }
+        : {}),
+    },
+  ].slice(-RUN_WEEKS_KEPT);
+}
+
+/**
+ * The lift side of a week's rollover (`advanceWeek`), with what the
+ * profile and the week's runs tell it: where a race plan's block lands
+ * (`runs.raceBlock`) and the quality runs the week holds (Pgm9 STATUS).
+ * `runs` is null for a plan that follows its lifts (`rollLiftWeeks`).
+ */
+export function advanceLiftWeek(
+  state: ProgramState,
+  profile: UserProfile,
+  nextLiftWeekKey: string,
+  runs: NextRunWeek | null
+): ProgramState {
+  return advanceWeek(
+    state,
+    profile.experience,
+    nextLiftWeekKey,
+    runs ? runs.raceBlock : undefined,
+    {
+      ...(runs && { raceLegTrim: profile.raceLegTrim === true }),
+      primaryGoal: profile.primaryGoal,
+      weekSchedule: profile.weekSchedule,
+      backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+      // The quality runs the week rolled into holds (Pgm9 STATUS).
+      ...(runs && { qualityRunDays: plannedQualityRunDays(runs.runDays) }),
+    }
+  );
+}
+
+/**
  * The rollover for a plan that follows its runs: each week the run side is
  * behind the week of `today`, the run plan moves first (`nextRunWeek`), so
  * the lift side knows whether the week it moves into is the run plan's
@@ -596,12 +917,13 @@ export interface RolledOver {
  * week key moves with the runs, so a plan that later goes freeform doesn't
  * inherit a stale one (D1).
  *
- * The week left behind is not kept on the plan: its run days give way to
- * the next week's, and `advanceWeek` archives its lifts into `weekHistory`
- * only if something in it was done. The week reached, when it is today's,
- * plans no run before today: a plan caught up on a Thursday had Tuesday's
- * and Wednesday's runs, shown pending and graded missed on Monday. A week
- * key passed as `today` reads as its first day.
+ * The week left behind gives its run days to the next week's and is kept
+ * as it ended in `runWeekHistory` (`runWeeksKept`), and `advanceWeek`
+ * archives its lifts into `weekHistory` only if something in it was done.
+ * The week reached, when it is today's, plans no run before today: a plan
+ * caught up on a Thursday had Tuesday's and Wednesday's runs, shown
+ * pending and graded missed on Monday. A week key passed as `today` reads
+ * as its first day.
  */
 export function rollRunWeeks(
   state: ProgramState,
@@ -634,53 +956,40 @@ export function rollRunWeeks(
     )
       break;
 
-    // Advance lift side (workouts, weekNumber, weekHistory).
-    // Backlog #8: the deload recipe follows training age (Helms H4).
-    // Backlog #9: plus the joint plateau x recovery adjustment rule.
-    // 4th arg (D1): keep the lift anchor moving in lockstep on this path
-    // too, so a user who later switches to freeform doesn't inherit a stale
-    // `liftWeekKey` and trigger a spurious catch-up.
-    const nextLiftWeekKey = localWeekKey(
-      addLocalDays(parseLocalDate(currentRunWeekKey), 7)
-    );
-    // A lift anchor already at or past that week (a Thursday-to-Sunday
-    // start's long first week, or a manual "next week") holds the lift
-    // side still; the runs, which are date-pinned (ADR-0002), roll on.
-    const liftsAhead =
-      !!rolling.liftWeekKey && rolling.liftWeekKey >= nextLiftWeekKey;
-
-    // Advance run side: one week step from the current runDay week key.
-    // First, so the lift side knows whether the week rolled into is the
-    // run plan's step-back week, where a race plan puts the lighter week.
     const weekStart = localWeekKey(nextRunDate);
-    const runs = nextRunWeek(
+    const moved = rollRunWeek(
       rolling,
+      profile,
       {
         weekStart,
         date: localDateString(nextRunDate),
         ...(weekStart === todayWeekKey && { plannedFrom: today }),
       },
-      profile,
       recentLayoff,
       recentRuns
     );
-    starterFinishedOn ??= runs.starterFinishedOn;
-    const advanced = liftsAhead
-      ? { ...rolling }
-      : advanceWeek(
-          rolling,
-          profile.experience,
-          nextLiftWeekKey,
-          runs.raceBlock,
-          {
-            raceLegTrim: profile.raceLegTrim === true,
-            primaryGoal: profile.primaryGoal,
-          }
-        );
-    advanced.runDays = runs.runDays;
-    advanced.runPlan = runs.runPlan;
-
-    rolling = advanced;
+    starterFinishedOn ??= moved.starterFinishedOn;
+    rolling = moved.state;
+    weeks++;
+  }
+  // A week caught up after its last run day plans next week's runs
+  // (`raceWeekFromToday`), and Run19's STATUS moves the lifts "with the
+  // runs, from the Monday after". On that Monday the runs are already in
+  // the week, so the loop above has nothing to roll, and the lifts stayed
+  // a week behind all week (calendar audit, 30 November 2026, K1). They
+  // move into the runs' week here, with what the week holds.
+  const runWeek = runWeekKeyOf(rolling);
+  if (
+    rolling.liftWeekKey &&
+    rolling.liftWeekKey < todayWeekKey &&
+    runWeek &&
+    runWeek >= todayWeekKey
+  ) {
+    rolling = advanceLiftWeek(rolling, profile, todayWeekKey, {
+      runDays: rolling.runDays ?? [],
+      runPlan: rolling.runPlan,
+      raceBlock: raceBlockWeek(rolling.runPlan),
+    });
     weeks++;
   }
   return {
@@ -711,9 +1020,12 @@ export function rollLiftWeeks(
     const current = rolling.liftWeekKey;
     if (!current || current >= todayWeekKey) break;
     const nextKey = localWeekKey(addLocalDays(parseLocalDate(current), 7));
-    rolling = advanceWeek(rolling, profile.experience, nextKey, undefined, {
-      primaryGoal: profile.primaryGoal,
-    });
+    // An easier week on runs this plan no longer moves (a race plan
+    // waiting for its ending) goes with the week too (`reductionWeek.ts`).
+    rolling = withoutPassedReductions(
+      advanceLiftWeek(rolling, profile, nextKey, null),
+      nextKey
+    );
     weeks++;
   }
   return { state: rolling, weeks };

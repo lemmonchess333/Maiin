@@ -1,14 +1,14 @@
 import type { DistanceUnit } from "./distanceUnits";
-import {
-  intervalRestSeconds,
-  plannedIntervalPaceSPerKm,
-  plannedRepeatPace,
-} from "./intervalRest";
+import { plannedIntervalPaceSPerKm } from "./intervalRest";
 import { distanceLabel } from "./runLabels";
 import { planningEasyPaceSPerKm, type RunFitnessInput } from "./runPaces";
-import type { RunTemplate } from "./workoutTemplates";
+import {
+  intervalMinutes,
+  timeTrialMinutes,
+  type DoseTemplate,
+} from "./sessionMinutes";
 
-type DoseTemplate = Pick<RunTemplate, "type" | "estimatedDuration" | "config">;
+export { plannedSessionMinutes } from "./sessionMinutes";
 
 /**
  * A planned run's minutes, as the app states them (Run21 (5)), or null when
@@ -33,52 +33,14 @@ export function runMinutesLine(
   intervalPaceSPerKm?: number | null
 ): string | null {
   const km = template.config.targetDistanceKm;
-  const ownIntervals = intervalMinutes(template, intervalPaceSPerKm);
+  const ownIntervals =
+    intervalMinutes(template, intervalPaceSPerKm) ??
+    timeTrialMinutes(template, intervalPaceSPerKm);
   if (ownIntervals !== null) return `about ${ownIntervals} min`;
   if (!km) return `${template.estimatedDuration} min`;
   if (template.type !== "long" || !easyPaceSPerKm || !(easyPaceSPerKm > 0))
     return null;
   return `about ${Math.round((km * easyPaceSPerKm) / 60 / 5) * 5} min`;
-}
-
-/**
- * The minutes a session with no distance takes, as its cards state them
- * (`runMinutesLine`): an interval session's at the runner's own interval
- * pace when a confirmed benchmark gives one, otherwise the template's.
- * What a hot day's swap offers as an easy run (heatAdjustment.ts), so the
- * easy run lasts as long as the session the card named.
- */
-export function plannedSessionMinutes(
-  template: DoseTemplate,
-  intervalPaceSPerKm?: number | null
-): number {
-  return (
-    intervalMinutes(template, intervalPaceSPerKm) ?? template.estimatedDuration
-  );
-}
-
-/** An interval session's minutes at the runner's interval pace, its
- *  repeats at their own pace (`plannedRepeatPace`, Run24 (5)), rounded to
- *  5; null without intervals or a pace, and for repeats run by feel, whose
- *  minutes are the template's. */
-function intervalMinutes(
-  template: DoseTemplate,
-  intervalPaceSPerKm: number | null | undefined
-): number | null {
-  const iv = template.config.intervals;
-  const paceSPerKm = plannedRepeatPace(template, intervalPaceSPerKm);
-  if (!iv || !paceSPerKm || !(paceSPerKm > 0)) return null;
-  const rep =
-    iv.workDuration ??
-    (iv.workDistance ? (iv.workDistance / 1000) * paceSPerKm : null);
-  if (!rep) return null;
-  const seconds =
-    (iv.warmupDuration ?? 0) +
-    (iv.cooldownDuration ?? 0) +
-    iv.reps * rep +
-    Math.max(0, iv.reps - 1) *
-      intervalRestSeconds(iv, paceSPerKm, template.config.repeatsAt);
-  return Math.round(seconds / 60 / 5) * 5;
 }
 
 /**
@@ -93,7 +55,9 @@ export function runDoseLine(
 ): string {
   const km = template.config.targetDistanceKm;
   const minutes = runMinutesLine(template, easyPaceSPerKm, intervalPaceSPerKm);
-  return km ? [`${km} km`, minutes].filter(Boolean).join(" · ") : minutes!;
+  return km
+    ? [`${km} km`, minutes].filter(Boolean).join(" · ")
+    : (minutes ?? "");
 }
 
 /**

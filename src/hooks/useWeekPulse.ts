@@ -1,6 +1,8 @@
 /**
- * Data layer for the WeekPulseCard (Rev1 PR2) — the CURRENT week's
- * training progress, fetched once on mount of a completion screen.
+ * Data layer for "Your week so far" (Rev1 PR2, `WeekPulseView`) — the
+ * CURRENT week's training progress, fetched once on mount of the run's
+ * completion screen. The lift's finish draws Home's week instead
+ * (`useSessionWeek`, 29 November 2026).
  * Returns null while loading (the card simply doesn't render —
  * completion screens must never jank).
  *

@@ -6,6 +6,8 @@ import {
   type RunTemplate,
 } from "@/lib/workoutTemplates";
 import { shorteningRank } from "@/lib/planDeloadWeek";
+import { plannedSessionMinutes } from "@/lib/sessionMinutes";
+import { intervalPaceFromEasyPace } from "@/lib/runPaces";
 import type { ScheduledRunDay } from "./programTypes";
 
 /** Recurring availability, chosen by the runner. Null means no extra limit. */
@@ -52,6 +54,28 @@ export function plannedRunMinutes(
     : template.estimatedDuration;
 }
 
+/**
+ * The minutes a session takes for a time limit (Eng1 call 10): a long run
+ * at the easy pace (`plannedRunMinutes`), an interval session or a time
+ * trial at the interval pace that easy pace gives (`intervalPaceFromEasyPace`)
+ * as its card states them (`plannedSessionMinutes`), and anything else at
+ * its template's minutes. Without a pace, the template's (call 19). A limit
+ * read only a long run at the runner's pace, so a runner of 26 with a
+ * 45-minute limit kept a "5 x 1 km" whose own card said about 65 minutes
+ * (engine audit, 30 November 2026, running 4).
+ */
+export function limitMinutes(
+  template: RunTemplate,
+  easyPaceSPerKm?: number | null
+): number {
+  if (template.type === "long")
+    return plannedRunMinutes(template, easyPaceSPerKm);
+  return plannedSessionMinutes(
+    template,
+    intervalPaceFromEasyPace(easyPaceSPerKm)
+  );
+}
+
 /** Shape only newly generated prescriptions. Saved completions, moves and
  * explicit swaps are carried separately by the existing regeneration path. */
 export function fitRunToTimeLimit(
@@ -73,7 +97,7 @@ export function fitRunToTimeLimit(
   if (!original || original.type === "race") return run;
   const limit =
     original.type === "long" ? limits.longRunMinutes : limits.sessionMinutes;
-  if (limit === null || plannedRunMinutes(original, easyPaceSPerKm) <= limit)
+  if (limit === null || limitMinutes(original, easyPaceSPerKm) <= limit)
     return run;
   // A run-walk session is a new runner's (Run20 (5)), never a shorter run.
   // A tempo or interval session is cut to the same kind of work, its own
@@ -93,14 +117,13 @@ export function fitRunToTimeLimit(
       Boolean(template.config?.strides) === Boolean(original.config?.strides) &&
       // Run24 (8): pick-ups stay pick-ups, as strides stay strides.
       Boolean(template.config?.pickUps) === Boolean(original.config?.pickUps) &&
-      plannedRunMinutes(template, easyPaceSPerKm) <= limit &&
-      plannedRunMinutes(template, easyPaceSPerKm) <
-        plannedRunMinutes(original, easyPaceSPerKm)
+      limitMinutes(template, easyPaceSPerKm) <= limit &&
+      limitMinutes(template, easyPaceSPerKm) <
+        limitMinutes(original, easyPaceSPerKm)
   ).sort(
     (a, b) =>
       shorteningRank(original, b)! - shorteningRank(original, a)! ||
-      plannedRunMinutes(b, easyPaceSPerKm) -
-        plannedRunMinutes(a, easyPaceSPerKm)
+      limitMinutes(b, easyPaceSPerKm) - limitMinutes(a, easyPaceSPerKm)
   );
   // The catalogue's shortest long tier can still exceed a slow runner's
   // availability. Keep the date and offer an easy timed session honestly.

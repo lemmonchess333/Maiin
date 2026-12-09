@@ -102,9 +102,10 @@ exports.sendViaResend = sendViaResend;
  */
 exports.sendPasswordResetLinkCallable = functions
   .runWith({ ...DEFAULT_HTTP_CAP, secrets: [RESEND_API_KEY] })
-  .https.onCall(async (data) => {
+  .https.onCall(async (data, context) => {
     const reply = await requestPasswordReset({
       data,
+      callerIp: context && context.rawRequest && context.rawRequest.ip,
       firestore: admin.firestore(),
       generateLink: (e) => admin.auth().generatePasswordResetLink(e),
       sendEmail: sendViaResend,

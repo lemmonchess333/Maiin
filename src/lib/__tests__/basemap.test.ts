@@ -57,7 +57,9 @@ import {
   BASEMAP_CREDIT,
   BASEMAP_ORIGIN,
   BASEMAP_STYLES,
+  TERRAIN_DEM_SOURCE_ID,
   addBasemapCredit,
+  applyFlyoverTerrain,
   basemapCreditText,
   basemapStyle,
   burnBasemapCredit,
@@ -96,9 +98,74 @@ describe("the basemap's origin and the CSP", () => {
     expect(directives.get("img-src")).toContain(BASEMAP_ORIGIN);
   });
 
+  it("allows the AWS Open Data Terrarium elevation DEM origin for 3D flyover terrain", () => {
+    expect(directives.get("connect-src")).toContain("https://s3.amazonaws.com");
+    expect(directives.get("img-src")).toContain(
+      "https://s3.amazonaws.com/elevation-tiles-prod/"
+    );
+  });
+
   it("no longer allows CARTO anywhere in the policy", () => {
     expect(policy).toContain("connect-src");
     expect(policy).not.toMatch(/carto/i);
+  });
+});
+
+describe("applyFlyoverTerrain", () => {
+  it("adds Terrarium raster-dem source, subtle hillshade under route, and enables 3D terrain", () => {
+    const sources = new Map<string, unknown>();
+    const layers = new Map<string, unknown>([["flyover-ghost-line", {}]]);
+    const map = {
+      getSource: vi.fn((id: string) => sources.get(id)),
+      addSource: vi.fn((id: string, def: unknown) => sources.set(id, def)),
+      getLayer: vi.fn((id: string) => layers.get(id)),
+      addLayer: vi.fn((def: { id: string }) => layers.set(def.id, def)),
+      setLayoutProperty: vi.fn(),
+      setTerrain: vi.fn(),
+    };
+
+    const ok = applyFlyoverTerrain(map as never, {
+      enabled: true,
+      darkMode: true,
+      beforeLayerId: "flyover-ghost-line",
+    });
+
+    expect(ok).toBe(true);
+    expect(map.addSource).toHaveBeenCalledWith(
+      TERRAIN_DEM_SOURCE_ID,
+      expect.objectContaining({
+        type: "raster-dem",
+        encoding: "terrarium",
+        tiles: [
+          "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+        ],
+      })
+    );
+    expect(map.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "hillshade",
+        source: TERRAIN_DEM_SOURCE_ID,
+      }),
+      "flyover-ghost-line"
+    );
+    expect(map.setTerrain).toHaveBeenCalledWith({
+      source: TERRAIN_DEM_SOURCE_ID,
+      exaggeration: 1.35,
+    });
+
+    applyFlyoverTerrain(map as never, { enabled: false, darkMode: true });
+    expect(map.setTerrain).toHaveBeenLastCalledWith(null);
+    expect(map.setLayoutProperty).toHaveBeenLastCalledWith(
+      "tropos-terrain-hillshade",
+      "visibility",
+      "none"
+    );
+  });
+
+  it("degrades silently to flat when MapLibre terrain APIs are unavailable", () => {
+    expect(
+      applyFlyoverTerrain({} as never, { enabled: true, darkMode: false })
+    ).toBe(false);
   });
 });
 
@@ -126,6 +193,7 @@ describe("every map carries the credit", () => {
       builders.map((f) => relative(repoRoot, f).replaceAll("\\", "/")).sort()
     ).toEqual([
       "src/components/run/RoutePlannerSheet.tsx",
+      "src/components/run/RunFlyoverModal.tsx",
       "src/components/run/RunMap.tsx",
       "src/lib/routeMapImage.ts",
     ]);

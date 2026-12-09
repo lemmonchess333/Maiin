@@ -1,0 +1,40 @@
+/** Research harness (running evidence): seasons on the real plan code, recording what each week and run holds. */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/runev-measure.json";
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+const RUNNERS = [
+  { key: "new", freq: "new", vdot: 26, weeklyMinutes: 0, runningWeeks: 0 },
+  { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+  { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+] as const;
+
+it("measures", () => {
+  const out: unknown[] = [];
+  const run = (name: string, meta: Record<string, unknown>, answers: Record<string, unknown>, r: (typeof RUNNERS)[number], weeks: number) => {
+    const persona = { name, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, experience: "beginner", ...answers } as never,
+      nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1 } } as unknown as LiftPersona;
+    try {
+      const s = simulateLiftSeason(persona, { weeks, seed: 7 });
+      out.push({ name, meta,
+        weeks: s.runWeeks.map((w) => ({ w: w.week, ph: w.phase, pw: w.planWeek, tw: w.totalWeeks, lead: w.leadIn, p: w.planned, min: Math.round(w.plannedMinutes), pm: Math.round(w.planMinutes), lk: w.longKm, lm: Math.round(w.longMinutes), q: w.quality })),
+        runs: s.runs.map((x) => ({ d: x.date, t: x.templateId, ty: x.type, m: Math.round(x.done.minutes * 10) / 10, qm: Math.round(x.done.qualityMinutes * 10) / 10, km: Math.round(x.done.km * 100) / 100, lb: Math.round(x.longestBefore * 100) / 100, inj: x.done.injury, pe: x.prescribedEasy, oe: x.ownEasy.map((v) => Math.round(v)), v: x.verdict })),
+        events: s.events });
+    } catch (e) { out.push({ name, meta, threw: String(e).slice(0, 300) }); }
+  };
+  for (const dist of ["5k", "10k", "half", "marathon", "50k", "50mi", "100k"] as const)
+    for (const r of RUNNERS) for (const days of [2, 3, 4, 5, 6, 7]) for (const wo of [4, 8, 12, 16, 20, 30])
+      run(`race-${dist}-${wo}w-${r.key}-${days}d`, { part: "race", dist, wo, runner: r.key, days }, { runMode: "race_prep", weeklyRunDays: days, raceDistance: dist, raceTargetDate: at(wo, 6) }, r, wo + 6);
+  for (const goal of ["keep_fit", "build_5k", "build_10k", "faster_5k"] as const)
+    for (const r of RUNNERS) for (const days of [2, 3, 4, 5, 6, 7])
+      run(`roll-${goal}-${r.key}-${days}d`, { part: "rolling", goal, runner: r.key, days }, { runMode: "freeform", rollingGoal: goal, weeklyRunDays: days }, r, 40);
+  for (const r of RUNNERS) for (const days of [2, 3])
+    run(`starter-${r.key}-${days}d`, { part: "starter", runner: r.key, days }, { runMode: "starter", weeklyRunDays: days }, r, 14);
+  writeFileSync(OUT, JSON.stringify(out));
+  console.log("seasons", out.length);
+}, 3_600_000);

@@ -1,6 +1,8 @@
 /**
- * A lift post leads with its lead lift's drawing (owner, 2026-10-16: "Why
- * is it just the muscle groups worked? It looks silly").
+ * A lift post's picture is its lead lift's drawing (owner, 2026-10-16: "Why
+ * is it just the muscle groups worked? It looks silly"), smaller beside
+ * what the person did, which leads the card (owner, 2026-11-28: the large
+ * drawing on every post read as the same picture down the feed).
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -100,7 +102,7 @@ describe("a lift post's hero", () => {
     ).toBeInTheDocument();
   });
 
-  it("carries the volume and the PRs over the drawing, once", () => {
+  it("leads a post with no figures to lead with by its volume, said once", () => {
     const card = renderCard(
       liftPost(
         [
@@ -114,8 +116,107 @@ describe("a lift post's hero", () => {
       )
     );
     expect(card.querySelector("img[data-lead-drawing]")).not.toBeNull();
-    expect(screen.getAllByText("2 bests")).toHaveLength(1);
+    expect(card.querySelector("[data-lead-figure]")?.textContent).toMatch(
+      /kg volume$/
+    );
     expect(screen.getAllByText(/kg volume/)).toHaveLength(1);
+    // Neither best is named, so the count of them stays under the rows.
+    expect(screen.getAllByText("Bests")).toHaveLength(1);
+  });
+});
+
+const SQUAT = {
+  name: "Barbell Squat",
+  exerciseId: "squat",
+  summary: "4×5×100 kg",
+  setCount: 4,
+  targetReps: 5,
+  targetWeightKg: 100,
+};
+const CURL = {
+  name: "Cable Curl",
+  exerciseId: "cable-curl",
+  summary: "3×12×20 kg",
+  setCount: 3,
+  targetReps: 12,
+  targetWeightKg: 20,
+};
+
+describe("what a lift post leads with (owner, 2026-11-28)", () => {
+  const figure = (card: HTMLElement) =>
+    card
+      .querySelector("[data-lead-figure]")
+      ?.textContent?.replace(/\u00A0/g, " ");
+
+  it("is the lead lift's set, large, with its drawing beside it and no volume above the rows", () => {
+    const card = renderCard(liftPost([SQUAT, CURL]));
+    expect(figure(card)).toBe("100 kg × 5");
+    expect(card.querySelector("[data-lift-lead]")).toHaveTextContent(
+      "Barbell Squat · 4 sets"
+    );
+    // The drawing of the lift the figure is of.
+    expect(
+      card.querySelector("img[data-lead-drawing]")?.getAttribute("src")
+    ).toMatch(/form-art\/squat\.webp$/);
+    // The volume is one of the figures under the rows, a step down.
+    const volume = screen.getByText(/kg volume/).previousElementSibling;
+    expect(volume).toHaveClass("text-xl", "text-foreground");
+    expect(volume).not.toHaveClass("text-lifting");
+  });
+
+  it("is a new best, in gold, with the drawing of the lift that set it", () => {
+    const card = renderCard(
+      liftPost([SQUAT, CURL], {
+        prCount: 1,
+        moments: [
+          { kind: "pr", exercise: "Cable Curl", weightKg: 22.5, reps: 12 },
+        ],
+      })
+    );
+    expect(figure(card)).toBe("22.5 kg × 12");
+    expect(card.querySelector("[data-lead-figure]")).toHaveClass(
+      "text-achievement-strong"
+    );
+    expect(card.querySelector("[data-lift-lead]")).toHaveTextContent(
+      "New best"
+    );
+    expect(
+      card.querySelector("img[data-lead-drawing]")?.getAttribute("src")
+    ).toMatch(/form-art\/cable-curl\.webp$/);
+    // The one best is named, so no count of bests repeats it.
+    expect(screen.queryByText("Bests")).toBeNull();
+  });
+
+  it("never draws another lift beside a best whose lift has no drawing", () => {
+    const card = renderCard(
+      liftPost(
+        [SQUAT, { ...CURL, name: "My Own Curl", exerciseId: undefined }],
+        {
+          moments: [
+            { kind: "pr", exercise: "My Own Curl", weightKg: 22.5, reps: 12 },
+          ],
+        }
+      )
+    );
+    expect(figure(card)).toBe("22.5 kg × 12");
+    expect(card.querySelector("img[data-lead-drawing]")).toBeNull();
+    // The muscles the session trained stand in its place.
+    expect(
+      screen.getByRole("img", { name: "Muscles trained this session" })
+    ).toBeInTheDocument();
+  });
+
+  it("reads a bodyweight set by its reps and a hold by its seconds", () => {
+    const pullUps = {
+      name: "Pull-Ups",
+      exerciseId: "pull-ups",
+      summary: "4×8 BW",
+      setCount: 4,
+      targetReps: 8,
+      targetWeightKg: 0,
+    };
+    const card = renderCard(liftPost([pullUps]));
+    expect(figure(card)).toBe("8 reps");
   });
 });
 

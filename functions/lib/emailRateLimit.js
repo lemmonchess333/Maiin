@@ -20,6 +20,18 @@ function passwordResetKey(email) {
 }
 
 /**
+ * Per-caller IP key for unauthenticated password-reset throttling. Hashes the
+ * normalized IP so raw client IPs are never stored in Firestore. Returns null
+ * when no IP string is present (e.g. direct unit calls without an HTTP layer).
+ */
+function passwordResetIpKey(ip) {
+  const clean = typeof ip === "string" ? ip.trim().toLowerCase() : "";
+  if (!clean) return null;
+  const hash = crypto.createHash("sha256").update(clean).digest("hex");
+  return `pwresetip_${hash.slice(0, 32)}`;
+}
+
+/**
  * Small named adapter for the account-email callables.
  *
  * The shared limiter's first argument is ALWAYS the Firestore handle
@@ -65,7 +77,7 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 const PASSWORD_RESET_LIMITS = Object.freeze([
   {
     action: "passwordReset",
-    maxCalls: 5,
+    maxCalls: 2,
     windowMs: 5 * MINUTE_MS,
     message: "Too many reset requests. Try again in a few minutes.",
   },
@@ -75,6 +87,27 @@ const PASSWORD_RESET_LIMITS = Object.freeze([
     windowMs: DAY_MS,
     message:
       "Too many reset requests for this address today. Try again tomorrow.",
+  },
+]);
+
+/**
+ * Per-IP limits on the unauthenticated password-reset callable, preventing
+ * cost amplification, shared Resend quota exhaustion, and high-rate timing
+ * enumeration across arbitrary email addresses while leaving room for shared
+ * household/office NATs.
+ */
+const PASSWORD_RESET_IP_LIMITS = Object.freeze([
+  {
+    action: "passwordResetIp",
+    maxCalls: 10,
+    windowMs: 5 * MINUTE_MS,
+    message: "Too many reset requests. Try again in a few minutes.",
+  },
+  {
+    action: "passwordResetIpDay",
+    maxCalls: 30,
+    windowMs: DAY_MS,
+    message: "Too many reset requests today. Try again tomorrow.",
   },
 ]);
 
@@ -118,7 +151,9 @@ module.exports = {
   isEmailRateLimited,
   firstEmailLimitHit,
   passwordResetKey,
+  passwordResetIpKey,
   PASSWORD_RESET_LIMITS,
+  PASSWORD_RESET_IP_LIMITS,
   VERIFICATION_EMAIL_LIMITS,
   DAY_MS,
 };

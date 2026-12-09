@@ -25,7 +25,7 @@ export default function GetTheApp({
   return (
     <section className="site-section">
       <div className="site-container">
-        <div className="rounded-[28px] bg-card card-shadow p-6 md:p-10 lg:p-12 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="border-t border-border/60 pt-10 md:pt-14 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
             <h2 className="site-h2">{title}</h2>
             <p className="site-lede mt-3 text-muted-foreground max-w-[36rem]">

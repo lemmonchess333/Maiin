@@ -39,35 +39,30 @@ tests — `package.json` has the exact chain) before you hand work back.
 
 ## Design work — READ THIS
 
-Anything visual must follow the Tropos design system. The full spec is
-**[`DESIGN_GUIDE.md`](./DESIGN_GUIDE.md)** — read it before touching UI. The
-non-negotiables, inline so you can't miss them:
+Anything visual follows the Tropos design system, so the app keeps one
+style. The full spec is **[`DESIGN_GUIDE.md`](./DESIGN_GUIDE.md)**: read it
+before touching UI, starting with "How this guide works" (owner, 5 December
+2026). In short:
 
-1. **No new colours, gradients, or decorative elements.** The palette is closed.
-2. **Purple = lifting/brand. Coral = running.** Never cross the sport-coding.
-3. **A figure that stands on its own = Archivo (`font-figure`); a number inside
-   a line of text = Plus Jakarta Sans at the words' weight (`font-mono`); both
-   `tabular-nums`. Everything else = Plus Jakarta Sans.** Two fonts, no third
-   — ever (DESIGN_GUIDE §4).
-4. **44px minimum touch target** (iOS shell).
-5. **Use the primitives** (`Button`, `IconButton`, `Banner`, `BottomSheet`,
-   `Dialog`, `Card`, `.ds-input`) — don't hand-roll a button from a `div`.
-6. **Colours come from tokens, never hardcoded hex** — Tailwind classes
-   (`bg-primary`, `text-muted-foreground`, `bg-primary-strong` for filled CTAs,
-   `text-running` and a `bg-running/12` wash for coral), or the `THEME` object
-   from `@/lib/theme` where a class can't reach (charts, SVG).
-7. **Light AND dark mode must both work.** Verify both.
-8. **WCAG AA contrast** + **reduced-motion** respected.
-9. **Calm over flashy, breathing room over density.** When in doubt, do less.
-10. **Design for 1000+ users, not "the one current user"** — cold-start, empty,
-    and sparse-data states get the same care as the happy path.
+- **The floors are fixed:** 44px touch targets, WCAG AA contrast, readable
+  text, a still version under Reduce Motion, light AND dark both working,
+  and a design that holds for 1000+ users (cold-start, empty and sparse
+  states get the same care as the happy path).
+- **The rest is the house style as it stands:** the five colours with one
+  meaning each (purple lifting, coral running), two fonts (Archivo for a
+  figure that stands on its own, Barlow for everything else, both
+  `tabular-nums` for numbers), the primitives (`Button`, `IconButton`,
+  `Banner`, `BottomSheet`, `Dialog`, `Card`, `.ds-input`) and tokens rather
+  than hex (Tailwind classes, or `THEME` from `@/lib/theme` for charts and
+  SVG). Follow it by default.
+- **To do something new, change the style, not one screen.** Better motion,
+  3D, video or haptics are welcome. Write the new rule into `DESIGN_GUIDE.md`
+  in the same change, update the test that pins the old one, and say where
+  else it applies. A one-off look on one screen is the thing to avoid.
 
 Source of truth for tokens: `src/styles/tokens.css`, `src/index.css`,
 `src/lib/theme.ts`, `src/styles/components.css`, `src/styles/animations.css`,
 `src/components/ui/`.
-
-> When this file or `DESIGN_GUIDE.md` disagrees with generic UI instincts, the
-> docs win. When something genuinely isn't covered, ask before inventing.
 
 ## Never report a failure as pre-existing without measuring the baseline
 

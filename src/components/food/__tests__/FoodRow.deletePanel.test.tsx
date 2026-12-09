@@ -65,4 +65,37 @@ describe("FoodRow — the Delete panel under the row", () => {
       screen.getByRole("button", { name: "Delete Chicken salad" })
     ).toBeInTheDocument();
   });
+
+  it("keeps the +1 repeat panel invisible at rest and while swiped left to Delete", async () => {
+    const { container, rerender } = render(
+      <FoodRow
+        group={group}
+        isOpen={false}
+        onOpenChange={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={vi.fn()}
+        onRepeat={vi.fn()}
+      />
+    );
+    const repeatPanel = container.querySelector("[data-repeat-panel]");
+    expect(repeatPanel).not.toBeNull();
+    expect(repeatPanel).toHaveStyle({ opacity: "0" });
+
+    rerender(
+      <FoodRow
+        group={group}
+        isOpen={true}
+        onOpenChange={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={vi.fn()}
+        onRepeat={vi.fn()}
+      />
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Delete Chicken salad")).toHaveStyle({
+        opacity: "1",
+      })
+    );
+    expect(repeatPanel).toHaveStyle({ opacity: "0" });
+  });
 });

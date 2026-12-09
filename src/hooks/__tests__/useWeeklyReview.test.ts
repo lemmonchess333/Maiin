@@ -525,3 +525,62 @@ describe("performance docs are keyed by COMPUTE date, and read by range", () => 
     );
   });
 });
+
+/* The recap's picture and "2 more than the week before" (owner, 29
+   November 2026): the reviewed week day by day, and the week before
+   counted by the same rules, Monday to Sunday in local time. */
+describe("useWeeklyReview — the week's days and the week before", () => {
+  it("hands the days of the reviewed week and how many more it had", async () => {
+    seedFirestore({
+      // The week before: Monday 29 June to Sunday 5 July.
+      "users/u1/workouts/b1": {
+        ...lift("2026-06-29", 100, 5),
+        durationMinutes: 50,
+      },
+      "users/u1/runs/b2": savedRunDoc("2026-07-05"),
+      // Saved anyway: it counts nowhere, so not in the week before either.
+      "users/u1/runs/b3": savedRunDoc("2026-07-02", { savedAnyway: true }),
+      // The reviewed week.
+      "users/u1/workouts/w1": {
+        ...lift("2026-07-06", 100, 5),
+        durationMinutes: 60,
+      },
+      "users/u1/workouts/w2": {
+        ...lift("2026-07-08", 105, 5),
+        durationMinutes: 30,
+      },
+      "users/u1/runs/r1": savedRunDoc("2026-07-08", { duration: 1800 }),
+      "users/u1/runs/r2": savedRunDoc("2026-07-12", {
+        distance: 12000,
+        duration: 3600,
+      }),
+    });
+
+    const { result } = renderHook(() => useWeeklyReview());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const training = result.current.review!.training!;
+    expect(training.days.map((d) => d.day)).toEqual([
+      "2026-07-06",
+      "2026-07-07",
+      "2026-07-08",
+      "2026-07-09",
+      "2026-07-10",
+      "2026-07-11",
+      "2026-07-12",
+    ]);
+    // Monday's hour-long lift, Wednesday's half-hour lift and run, and
+    // Sunday's hour-long run are the week's longest days.
+    expect(training.days.map((d) => [d.lift, d.run])).toEqual([
+      [1, null],
+      [null, null],
+      [0.5, 0.5],
+      [null, null],
+      [null, null],
+      [null, null],
+      [null, 1],
+    ]);
+    // Four sessions against the week before's two.
+    expect(training.moreThanWeekBefore).toBe(2);
+  });
+});

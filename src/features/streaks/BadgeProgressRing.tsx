@@ -45,7 +45,7 @@ export function ProgressRing({
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeDasharray={`${circ * Math.min(pct, 1)} ${circ}`}
-        style={{ transition: "stroke-dasharray 0.6s ease" }}
+        style={{ transition: "stroke-dasharray 0.6s var(--ease-out)" }}
       />
     </svg>
   );

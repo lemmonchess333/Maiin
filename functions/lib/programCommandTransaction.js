@@ -32,11 +32,13 @@ const {
 /**
  * The ONLY profile fields a command reducer may write. Deliberately tiny: the
  * programme boundary owns programState, and reaching into the user document
- * at all is an exception made for one materialization invariant (runMode must
- * agree with runPlan.phase). Anything outside this list is dropped and logged
- * rather than written.
+ * at all is an exception made for two invariants: runMode must agree with
+ * runPlan.phase (skipRecoveryEarly), and a block's focus kept at its end is
+ * the person's standing focus (endTrainingBlockKeepingFocus, H22), which a
+ * Lift plan save builds from. Anything outside this list is dropped and
+ * logged rather than written.
  */
-const PROFILE_EFFECT_KEYS = ["runMode", "raceGoal"];
+const { PROFILE_EFFECT_KEYS } = programCommands;
 
 /**
  * @param {object} args
@@ -172,7 +174,8 @@ async function runProgramCommandTransaction({ firestore, uid, command, now }) {
         createdAt: admin.firestore.Timestamp.now(),
       });
     }
-    // skipRecoveryEarly's effect: the run-mode materialization patch. Written
+    // skipRecoveryEarly's effect: the run-mode materialization patch, and
+    // endTrainingBlockKeepingFocus's: the kept focus (H22). Written
     // in the SAME transaction as the programState change, which is the whole
     // reason that writer moved here — as two separate client writes, either
     // could land alone and leave profile.runMode disagreeing with
@@ -214,4 +217,4 @@ async function runProgramCommandTransaction({ firestore, uid, command, now }) {
   return { duplicate, committedUpdatedAt };
 }
 
-module.exports = { runProgramCommandTransaction };
+module.exports = { runProgramCommandTransaction, PROFILE_EFFECT_KEYS };

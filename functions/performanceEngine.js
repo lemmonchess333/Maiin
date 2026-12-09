@@ -44,6 +44,7 @@ const { getNutritionPhase } = require("./lib/nutritionPhase");
 // targetCalories deliberately never moves.
 const {
   resolveScoringCalorieTarget,
+  taperedScoringTarget,
 } = require("./lib/calorieTargetResolution");
 const { computeEffectiveTier } = require("./helpers");
 const { isCalendarDate, utcDateString } = require("./lib/dateUtils");
@@ -370,6 +371,32 @@ function isCircuitWorkout(w) {
 }
 
 /**
+ * The window's food days: each date in [start, end) whose meals reach
+ * FULL_FOOD_DAY_KCAL, with its calories and protein summed. A coffee-only
+ * rest day averaged in read a cutter eating 2,000 a day as 1,471, and the
+ * calorie factor as 47. The averages (`aggregateWindow`) and the taper's
+ * scoring target (`taperedScoringTarget`) read the same days.
+ *
+ * @returns {Map<string, { cal: number, prot: number }>} by "YYYY-MM-DD"
+ */
+function fullFoodDays(meals, start, end) {
+  const totals = new Map();
+  meals.forEach((m) => {
+    const d = new Date((m.date || "") + "T00:00:00Z");
+    if (d < start || d >= end) return;
+    const day = totals.get(m.date) || { cal: 0, prot: 0 };
+    day.cal += m.totalCalories || 0;
+    day.prot += m.totalProtein || 0;
+    totals.set(m.date, day);
+  });
+  const full = new Map();
+  totals.forEach((day, date) => {
+    if (day.cal >= perfScoring.FULL_FOOD_DAY_KCAL) full.set(date, day);
+  });
+  return full;
+}
+
+/**
  * Aggregate raw data within an arbitrary date window [start, end).
  * Returns same shape as the legacy weekly aggregate, plus the
  * inclusive day-count for downstream baseline normalisation.
@@ -466,22 +493,11 @@ function aggregateWindow(
 
   // ── Meals ──
   // Summed per day first: a day counts, and enters the averages, only once
-  // its food reaches FULL_FOOD_DAY_KCAL. A coffee-only rest day averaged in
-  // read a cutter eating 2,000 a day as 1,471, and the calorie factor as 47.
-  const mealDayTotals = new Map();
-  meals.forEach((m) => {
-    const d = new Date((m.date || "") + "T00:00:00Z");
-    if (d < start || d >= end) return;
-    const day = mealDayTotals.get(m.date) || { cal: 0, prot: 0 };
-    day.cal += m.totalCalories || 0;
-    day.prot += m.totalProtein || 0;
-    mealDayTotals.set(m.date, day);
-  });
+  // its food reaches FULL_FOOD_DAY_KCAL (`fullFoodDays`).
   let mealDaysLogged = 0;
   let totalCal = 0;
   let totalProt = 0;
-  mealDayTotals.forEach((day) => {
-    if (day.cal < perfScoring.FULL_FOOD_DAY_KCAL) return;
+  fullFoodDays(meals, start, end).forEach((day) => {
     mealDaysLogged++;
     totalCal += day.cal;
     totalProt += day.prot;
@@ -778,21 +794,13 @@ async function computeAndWritePerformanceForUser(
     let weekBeforePreviousPI = null;
     try {
       const prevKey = dateKeyMinusN(computeKey, WINDOW_DAYS);
-      const prevDoc = await db
-        .collection("users")
-        .doc(uid)
-        .collection("performance")
-        .doc(prevKey)
-        .get();
-      if (prevDoc.exists) previousComputePI = priorDeloadIndex(prevDoc.data());
-
       const prev2Key = dateKeyMinusN(computeKey, WINDOW_DAYS * 2);
-      const prev2Doc = await db
-        .collection("users")
-        .doc(uid)
-        .collection("performance")
-        .doc(prev2Key)
-        .get();
+      const perfCol = db.collection("users").doc(uid).collection("performance");
+      const [prevDoc, prev2Doc] = await Promise.all([
+        perfCol.doc(prevKey).get(),
+        perfCol.doc(prev2Key).get(),
+      ]);
+      if (prevDoc.exists) previousComputePI = priorDeloadIndex(prevDoc.data());
       if (prev2Doc.exists) {
         weekBeforePreviousPI = priorDeloadIndex(prev2Doc.data());
       }
@@ -806,11 +814,18 @@ async function computeAndWritePerformanceForUser(
        when the profile carries no target at all, which computeAdherenceScore
        already reads as "drop the calorie factor" rather than scoring against
        a guess. */
-    const resolvedTarget = resolveScoringCalorieTarget(
+    const tier = computeEffectiveTier(profile);
+    const resolvedTarget = resolveScoringCalorieTarget(profile, tier);
+    /* Nutr4: in a race taper the app tells a Pro account
+       a different number each day (a cutter's from maintenance, and a carb
+       load before a half marathon or longer), so the week is scored
+       against what it was told on the days it logged. */
+    const scoringCalories = taperedScoringTarget(
+      resolvedTarget,
       profile,
-      computeEffectiveTier(profile)
+      tier,
+      [...fullFoodDays(meals, cStart, cEnd).keys()]
     );
-    const scoringCalories = resolvedTarget ? resolvedTarget.value : null;
 
     // Score — delegate to the shared, goal-aware post-baseline scorer (the
     // parity seam, pinned to the client copy). The goal drives five
@@ -926,8 +941,8 @@ async function computeAndWritePerformanceForUser(
 // ── Cooldown lock ────────────────────────────
 
 /**
- * Check and acquire a cooldown lock. Returns true if compute should proceed.
- * Simple timestamp check — no transactions needed at this scale.
+ * Check and acquire a cooldown lock atomically via a transaction. Returns true
+ * if compute should proceed.
  */
 async function acquireCooldownLock(uid) {
   try {
@@ -936,31 +951,34 @@ async function acquireCooldownLock(uid) {
       .doc(uid)
       .collection("_engine")
       .doc("performanceLock");
-    const lockSnap = await lockRef.get();
 
-    if (lockSnap.exists) {
-      const data = lockSnap.data();
-      const nextAllowed =
-        data.nextAllowedAt && data.nextAllowedAt.toDate
-          ? data.nextAllowedAt.toDate()
-          : new Date(0);
-      if (new Date() < nextAllowed) {
-        return false;
+    return await db.runTransaction(async (tx) => {
+      const lockSnap = await tx.get(lockRef);
+      const now = Date.now();
+      if (lockSnap.exists) {
+        const data = lockSnap.data() || {};
+        const nextAllowed =
+          data.nextAllowedAt && data.nextAllowedAt.toDate
+            ? data.nextAllowedAt.toDate()
+            : new Date(0);
+        if (now < nextAllowed.getTime()) {
+          return false;
+        }
       }
-    }
 
-    await lockRef.set(
-      {
-        inProgress: true,
-        nextAllowedAt: admin.firestore.Timestamp.fromDate(
-          new Date(Date.now() + COOLDOWN_MS)
-        ),
-        lastRunAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
-
-    return true;
+      tx.set(
+        lockRef,
+        {
+          inProgress: true,
+          nextAllowedAt: admin.firestore.Timestamp.fromDate(
+            new Date(now + COOLDOWN_MS)
+          ),
+          lastRunAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      return true;
+    });
   } catch (error) {
     console.error("acquireCooldownLock error:", {
       uid,
@@ -977,14 +995,16 @@ async function releaseLock(uid, ok, error) {
     .doc(uid)
     .collection("_engine")
     .doc("performanceLock");
-  await lockRef.set(
-    {
-      inProgress: false,
-      lastRunOk: ok,
-      lastError: error || null,
-    },
-    { merge: true }
-  );
+  const update = {
+    inProgress: false,
+    lastRunOk: ok,
+    lastError: error || null,
+  };
+  // Clear cooldown on failure so a transient error doesn't block retries for 10 min.
+  if (!ok) {
+    update.nextAllowedAt = admin.firestore.Timestamp.fromMillis(0);
+  }
+  await lockRef.set(update, { merge: true });
 }
 
 // ── Exports ──────────────────────────────────
@@ -1010,6 +1030,7 @@ module.exports = {
     currentWindow,
     baselineWindow,
     aggregateWindow,
+    fullFoodDays,
     isCircuitWorkout,
     computeBaselineFromAgg,
     computeConfidence,

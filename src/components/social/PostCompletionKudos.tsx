@@ -1,11 +1,12 @@
-import { ThumbsUp, Check } from "lucide-react";
+import { Flame, Check } from "lucide-react";
 import { THEME } from "@/lib/theme";
+import { Button } from "@/components/ui/Button";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import type { KudosCandidate } from "@/lib/postCompletionKudos";
 
 /**
  * Phase 2 — post-completion props prompt. Calm, optional, shown only AFTER a
- * session completes when someone the user follows also trained today. Pure
+ * session completes when someone the user follows also trained recently. Pure
  * presentational; all logic + rate-limiting lives in usePostCompletionKudos.
  */
 export default function PostCompletionKudos({
@@ -23,9 +24,16 @@ export default function PostCompletionKudos({
 }) {
   if (!candidate) return null;
   const verb = candidate.type === "run" ? "ran" : "trained";
+  const when = candidate.when ?? "today";
+  const headline =
+    when === "today"
+      ? `${candidate.authorName} also ${verb} today`
+      : when === "yesterday"
+        ? `${candidate.authorName} ${verb} yesterday`
+        : `${candidate.authorName} ${verb} recently`;
 
   return (
-    <div className="rounded-2xl bg-card card-shadow p-4">
+    <div className="rounded-2xl bg-card border border-border/60 dark:border-transparent surface-flat p-4">
       <div className="flex items-center gap-3">
         <BlockAwareAvatar
           uid={candidate.authorId}
@@ -35,7 +43,7 @@ export default function PostCompletionKudos({
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground leading-snug">
-            {candidate.authorName} also {verb} today
+            {headline}
           </p>
           <p className="text-xs text-muted-foreground leading-snug">
             Give them props?
@@ -56,22 +64,23 @@ export default function PostCompletionKudos({
         </div>
       ) : (
         <div className="flex items-center gap-2 mt-3">
-          <button
+          <Button
             type="button"
+            variant="primary"
+            className="flex-1"
+            loading={sending}
+            leftIcon={<Flame className="size-4" aria-hidden="true" />}
             onClick={onSend}
-            disabled={sending}
-            className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-semibold text-primary-foreground motion-safe:active:scale-[0.99] transition-transform disabled:opacity-60"
           >
-            <ThumbsUp size={16} />
             {sending ? "Sending…" : "Give props"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="secondary"
             onClick={onDismiss}
-            className="min-h-[44px] px-4 rounded-xl text-sm font-medium text-muted-foreground bg-muted/60 motion-safe:active:scale-[0.99] transition-transform"
           >
             Not now
-          </button>
+          </Button>
         </div>
       )}
     </div>

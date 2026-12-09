@@ -53,7 +53,7 @@ test("a new runner repeats a week, moves on, and finishes the 30-minute goal", a
     account = await signUp(page, "new-runner-starter");
     await setUpPlan(page, {
       aim: "Support my running",
-      activity: "Running",
+      activity: "Running first",
       runner: "New to running",
       weightKg: 64,
       heightCm: 168,

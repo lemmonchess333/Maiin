@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef } from "react";
 import {
   useMotionValue,
@@ -60,7 +61,7 @@ export function useCountUp(
     hasAnimated.current = true;
     const controls = animate(motionValue, target, {
       duration,
-      ease: [0.25, 0.1, 0.25, 1],
+      ease: EASE_OUT,
     });
 
     return () => controls.stop();

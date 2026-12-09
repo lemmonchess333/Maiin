@@ -1,4 +1,5 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
+import { m, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { haptic } from "@/lib/haptic";
@@ -79,7 +80,7 @@ export default function ContextualTipBanner({
   return (
     <AnimatePresence>
       {shouldRender && (
-        <motion.div
+        <m.div
           initial={
             prefersReducedMotion ? false : { opacity: 0, y: -6, height: 0 }
           }
@@ -92,7 +93,7 @@ export default function ContextualTipBanner({
           transition={
             prefersReducedMotion
               ? { duration: 0 }
-              : { duration: 0.25, ease: "easeOut" }
+              : { duration: 0.25, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >
@@ -117,12 +118,12 @@ export default function ContextualTipBanner({
               type="button"
               onClick={handleDismiss}
               aria-label={`Dismiss tip: ${title}`}
-              className="size-11 -m-2 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition-all shrink-0"
+              className="size-11 -m-2 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition shrink-0"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

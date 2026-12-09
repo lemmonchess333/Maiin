@@ -5,11 +5,15 @@ import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { readString, writeString } from "@/lib/localStore";
 import { track } from "@/lib/paywallAnalytics";
+import { canSellInThisBuild } from "@/lib/purchaseProvider";
 import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 
 /**
- * FoodProHint — one quiet line under the composer that says photo
- * logging is part of Pro, and where Pro is.
+ * FoodProHint — one quiet line that says photo logging is part of Pro,
+ * and where Pro is. It sat under the composer; since 28 November 2026 it
+ * is Food's one Pro offer at the foot of the page when the personal
+ * target card is not due (`FoodProOffer`; owner: one Pro prompt a
+ * screen, below the main content).
  *
  * This replaces FoodProStrip: a muted card with a filled purple button,
  * rendered ABOVE the composer for every post-trial free user, saying
@@ -42,7 +46,8 @@ interface Props {
 
 export default function FoodProHint({ limit, isUnlimited, loading }: Props) {
   const navigate = useNavigate();
-  const ctaLabel = useProCtaLabel();
+  const rawCtaLabel = useProCtaLabel();
+  const ctaLabel = canSellInThisBuild() ? rawCtaLabel : "See Pro";
   const [dismissed, setDismissed] = useState(
     () => readString(DISMISSED_KEY) === "1"
   );

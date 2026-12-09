@@ -18,6 +18,18 @@ function renderPicker(plans: ProPlan[]) {
   return screen.getAllByRole("radio");
 }
 
+/* A tint of the text colour is a grey fill in light, beside a white
+   card: the chosen plan read as the one that could not be chosen. */
+describe("PlanPicker — the chosen plan", () => {
+  it("keeps the card's fill and takes the outline", () => {
+    const [monthly, yearly] = renderPicker(PRO_PLANS);
+    expect(yearly).toBeChecked();
+    expect(yearly).toHaveClass("bg-card", "border-primary", "ring-primary");
+    expect(monthly).toHaveClass("bg-card", "border-border");
+    expect(yearly.className).not.toMatch(/bg-primary\//);
+  });
+});
+
 describe("PlanPicker — prices and per-week figures", () => {
   it("the pound plans: price, period and the per-week anchor", () => {
     const [monthly, yearly] = renderPicker(PRO_PLANS);

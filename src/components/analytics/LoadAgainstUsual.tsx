@@ -1,5 +1,6 @@
 import type { WeekMeasure } from "@/lib/performanceWeekBreakdown";
 import { cn } from "@/lib/utils";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 
 /** Headroom past the larger of the two, so neither end sits on the edge. */
 const SCALE_HEADROOM = 1.15;
@@ -32,11 +33,13 @@ function AgainstUsual({ measure }: { measure: WeekMeasure }) {
           DOT[measure.key]
         )}
         style={{ width: `${valuePct}%` }}
+        data-chart-fill=""
       />
       <div
         className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
         style={{ left: `${usualPct}%` }}
         data-usual-tick=""
+        data-chart-marker=""
       />
     </div>
   );
@@ -54,11 +57,21 @@ export default function LoadAgainstUsual({
 }: {
   measures: WeekMeasure[];
 }) {
+  /* The page's first chart: the bars fill from their start, then the
+     usual week lands on each (the mock's 150 ms in). */
+  const entrance = useChartEntrance<HTMLUListElement>("load-against-usual", {
+    ready: measures.length > 0,
+    delay: 150,
+  });
   if (measures.length === 0) return null;
   return (
-    <ul className="space-y-4" aria-label="Against your usual week">
+    <ul
+      ref={entrance}
+      className="space-y-4"
+      aria-label="Against your usual week"
+    >
       {measures.map((m) => (
-        <li key={m.key} className="space-y-1.5">
+        <li key={m.key} className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
               <span

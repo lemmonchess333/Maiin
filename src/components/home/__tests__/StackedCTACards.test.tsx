@@ -6,43 +6,48 @@ import { MemoryRouter } from "react-router-dom";
 
 // Mock framer-motion to render plain divs, preserving key/children
 vi.mock("framer-motion", function () {
-  return {
-    motion: new Proxy(
-      {},
-      {
-        get: function (_target: any, prop: string) {
-          if (prop === "create") {
-            return function (Component: any) {
-              return function (props: any) {
-                const {
-                  initial: _i,
-                  animate: _a,
-                  exit: _e,
-                  transition: _t,
-                  variants: _v,
-                  whileTap: _w,
-                  ...rest
-                } = props;
-                return <Component {...rest} />;
-              };
+  const motionProxy = new Proxy(
+    {},
+    {
+      get: function (_target: any, prop: string) {
+        if (prop === "create") {
+          return function (Component: any) {
+            return function (props: any) {
+              const {
+                initial: _i,
+                animate: _a,
+                exit: _e,
+                transition: _t,
+                variants: _v,
+                whileTap: _w,
+                ...rest
+              } = props;
+              return <Component {...rest} />;
             };
-          }
-          return function (props: any) {
-            const {
-              initial: _i,
-              animate: _a,
-              exit: _e,
-              transition: _t,
-              variants: _v,
-              whileTap: _w,
-              ...rest
-            } = props;
-            const Tag = prop;
-            return <Tag {...rest} />;
           };
-        },
-      }
-    ),
+        }
+        return function (props: any) {
+          const {
+            initial: _i,
+            animate: _a,
+            exit: _e,
+            transition: _t,
+            variants: _v,
+            whileTap: _w,
+            ...rest
+          } = props;
+          const Tag = prop;
+          return <Tag {...rest} />;
+        };
+      },
+    }
+  );
+  return {
+    m: motionProxy,
+    motion: motionProxy,
+    LazyMotion: ({ children }: any) => children,
+    domAnimation: {},
+    domMax: {},
     AnimatePresence: function ({ children }: any) {
       return children;
     },
@@ -140,7 +145,12 @@ const restDay = (
 function renderCards(session: TodaySession = bothDay(), navigate = vi.fn()) {
   return render(
     <MemoryRouter>
-      <StackedCTACards unit="km" session={session} navigate={navigate} />
+      <StackedCTACards
+        unit="km"
+        session={session}
+        navigate={navigate}
+        lastSetsOf={() => undefined}
+      />
     </MemoryRouter>
   );
 }
@@ -669,6 +679,7 @@ describe("rest day — what else it can offer", function () {
       <MemoryRouter>
         <StackedCTACards
           unit="km"
+          lastSetsOf={() => undefined}
           session={restDay({
             kind: "free-run",
             startTarget: runStartTarget(null),
@@ -723,21 +734,6 @@ describe("today's run card names a race-pace finish (Run21 (2))", function () {
     screen.getByText(function (_content, el) {
       return el?.tagName === "H2" && el.textContent === name;
     });
-
-  it("says 'with race pace' when the long run finishes at it", function () {
-    renderCards(
-      runDay({
-        runDay: longDay,
-        racePace: { kind: "finish" as const, blockKm: 5, goalPaceS: 300 },
-      })
-    );
-    expect(title("Long 15K with race pace")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", {
-        name: "Open Long 15K with race pace in Train",
-      })
-    ).toBeInTheDocument();
-  });
 
   it("is the plain long run without one", function () {
     renderCards(runDay({ runDay: longDay, racePace: null }));

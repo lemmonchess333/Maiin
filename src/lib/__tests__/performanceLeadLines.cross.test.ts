@@ -6,10 +6,11 @@
  * changed"):
  *
  *   - Backing off said "You trained more than your usual week" whenever
- *     recovery wasn't weak. The deload flag also fires on adherence
- *     (`shouldRecommendDeload`: 70 or more with adherence under 50), so
- *     a week at exactly the usual one with food far off target is flagged
- *     and read "more".
+ *     recovery wasn't weak. The deload flag also fired on adherence
+ *     (`shouldRecommendDeload`: 70 or more with adherence under 50, a
+ *     branch removed by Eng1 call 7 on 28 November 2026), so a week at
+ *     exactly the usual one with food far off target was flagged and read
+ *     "more".
  *   - Steady said "Fewer sessions than usual" whenever adherence was weak.
  *     Adherence is the sessions against the plan and the food against its
  *     targets, averaged (`computeAdherenceScore`); the usual week's session
@@ -302,16 +303,19 @@ function expectTrueOfItsWeek(
 }
 
 describe("Backing off says what happened, not more than usual", () => {
-  it("at the usual week with food far off target: the deload flag is adherence's, and the line says so", () => {
+  it("at the usual week with food far off target: no lighter week, and the line says the food", () => {
     // 1,200 kcal and 40 g of protein a day against 2,500 and 160.
     const { doc, state, line } = lead({ calories: 1200, protein: 40 });
-    // The week is real: high, flagged by adherence, recovery fine.
+    /* The week is real: high, adherence weak, recovery fine. Until
+       28 November 2026 the engine's adherence branch flagged it for a
+       lighter week (Backing off); Eng1 call 7 removed that branch, so it
+       is a high week, and its line still says the food. */
     expect(doc.loadBand).toBe("high");
-    expect(doc.deloadRecommended).toBe(true);
+    expect(doc.deloadRecommended).toBe(false);
     expect(doc.signals.recoveryWeak).toBe(false);
     expect(doc.signals.adherenceWeak).toBe(true);
     expect(trainedMoreThanUsual(doc)).toBe(false);
-    expect(state).toBe("backing-off");
+    expect(state).toBe("sharpening");
 
     expect(line).toBe(
       "You did 5 of 5 planned sessions in these 7 days. Food was well off your targets"

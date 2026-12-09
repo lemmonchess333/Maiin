@@ -123,8 +123,8 @@ test.describe("app screenshots", () => {
       ["food", "food"],
       ["history", "history"],
       ["program", "program"],
-      // Together, by name: Social opens on the Feed for anyone who
-      // follows someone, as the seeded account does.
+      // Together, by name, though Social opens on it (owner, 29
+      // November 2026).
       ["social?tab=together", "social"],
       // Explore feed with the seeded public activities — the ActivityCard
       // hero panels (route scene / muscle figure) live here. Deep-linked
@@ -287,7 +287,7 @@ test.describe("app screenshots", () => {
     await expect(
       page.getByRole("button", { name: "Show fewer" })
     ).toHaveAttribute("aria-expanded", "true", { timeout: 10000 });
-    await expect(page.getByText("Badges earned")).toBeVisible({
+    await expect(page.getByText("Badges earned", { exact: true })).toBeVisible({
       timeout: 10000,
     });
     await page.waitForTimeout(1600);

@@ -11,7 +11,7 @@ w2 2026-03-16  base, plan week 2 of 14  counted 3/3  plan 141 min, long 10.0 km,
   ran     Wed hills_6x30s 5.1 km/30 min 5:52 · Fri easy_50_strides 8.4 km/50 min 5:57 [on target] · Sun long_10k 10.0 km/60 min 6:02 [on target]
   week    140 min · 23.5 km · easy 97% · longest ×1.00 the month's
   runner  VDOT 41.77 · fitness 167 min · easy own 5:48–6:31, prescribed 5:45–6:28
-w3 2026-03-23  base, plan week 3 of 14  counted 3/3  plan 154 min, long 12.0 km, quality 1
+w3 2026-03-23  base, plan week 3 of 14  counted 3/3  plan 153 min, long 12.0 km, quality 1
   planned Wed:fartlek_30 · Fri:easy_50_strides · Sun:long_12k
   ran     Wed fartlek_30 5.2 km/30 min 5:46 · Fri easy_50_strides 8.4 km/50 min 5:58 [on target] · Sun long_12k 12.0 km/73 min 6:04 [on target]
   week    153 min · 25.6 km · easy 95% · longest ×1.20 the month's
@@ -21,7 +21,7 @@ w4 2026-03-30  build, plan week 4 of 14  counted 3/3  plan 145 min, long 10.0 km
   ran     Wed 4x1k 8.0 km/42 min 5:16 · Fri easy_50 8.1 km/50 min 6:10 [on target] · Sun long_10k 10.0 km/60 min 6:02 [on target]
   week    152 min · 26.1 km · easy 88% · longest ×0.83 the month's
   runner  VDOT 41.72 · fitness 165 min · easy own 5:48–6:32, prescribed 5:45–6:28
-w5 2026-04-06  build, plan week 5 of 14  counted 2/3  plan 177 min, long 14.0 km, quality 1
+w5 2026-04-06  build, plan week 5 of 14  counted 2/3  plan 176 min, long 14.0 km, quality 1
   planned Wed:tempo_20 · Fri:easy_60 · Sun:long_14k
   ran     Wed tempo_20 5.7 km/30 min 5:17 [on target] · Fri easy_60 9.8 km/60 min 6:09 [on target]
   week    90 min · 15.4 km · easy 78% · longest ×0.81 the month's
@@ -37,14 +37,14 @@ w7 2026-04-20  build, plan week 7 of 14  counted 3/3  plan 203 min, long 16.0 km
   ran     Wed time_trial_5k 9.1 km/48 min 5:15 · Fri easy_60 9.9 km/60 min 6:04 [on target] · Sun long_16k 16.0 km/98 min 6:06 [on target]
   week    205 min · 35.0 km · easy 89% · longest ×1.14 the month's
   runner  VDOT 41.85 · fitness 170 min · easy own 5:48–6:32, prescribed 5:45–6:28
-w8 2026-04-27  build, plan week 8 of 14  counted 0/3  plan 161 min, long 12.0 km, quality 1
+w8 2026-04-27  build, plan week 8 of 14  counted 0/3  plan 159 min, long 12.0 km, quality 1
   planned Wed:hills_6x60s · Fri:easy_50 · Sun:long_12k
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
   runner  VDOT 41.05 · fitness 144 min
   · 2026-04-29: skipped the hills_6x60s
   · 2026-05-01: skipped the easy_50
   · 2026-05-03: skipped the long_12k
-w9 2026-05-04  build, plan week 9 of 14  counted 2/3  plan 207 min, long 16.0 km, quality 1
+w9 2026-05-04  build, plan week 9 of 14  counted 2/3  plan 206 min, long 16.0 km, quality 1
   planned Wed:cruise_3x10 · Fri:easy_60 · Sun:long_16k
   ran     Fri easy_60 9.7 km/60 min 6:10 [on target] · Sun long_16k 16.0 km/98 min 6:06 [on target]
   week    158 min · 25.7 km · easy 100% · longest ×1.00 the month's
@@ -52,18 +52,18 @@ w9 2026-05-04  build, plan week 9 of 14  counted 2/3  plan 207 min, long 16.0 km
   · 2026-05-04: said not now to falling behind
   · 2026-05-04: server flagged the week of 2026-04-27 as fallen behind
   · 2026-05-06: skipped the cruise_3x10
-w10 2026-05-11  build, plan week 10 of 14  counted 3/3  plan 217 min, long 18.0 km, quality 1
+w10 2026-05-11  build, plan week 10 of 14  counted 3/3  plan 216 min, long 18.0 km, quality 1
   planned Wed:6x1k · Fri:easy_60 · Sun:long_18k
   ran     Wed 6x1k 10.9 km/57 min 5:14 · Fri easy_60 9.6 km/60 min 6:14 [on target] · Sun long_18k 18.0 km/111 min 6:12 [on target]
   week    228 min · 38.5 km · easy 88% · longest ×1.13 the month's
   runner  VDOT 41.62 · fitness 162 min · easy own 5:51–6:35, prescribed 5:45–6:28
-w11 2026-05-18  build, plan week 11 of 14  counted 2/3  plan 243 min, long 20.0 km, quality 1
+w11 2026-05-18  build, plan week 11 of 14  counted 2/3  plan 242 min, long 20.0 km, quality 1
   planned Wed:progression_60 · Fri:easy_60 · Sun:long_20k
   ran     Wed progression_60 10.6 km/60 min 5:41 [on target] · Sun long_20k 20.0 km/124 min 6:12 [on target]
   week    184 min · 30.6 km · easy 89% · longest ×1.11 the month's
   runner  VDOT 41.78 · fitness 168 min · easy own 5:50–6:34, prescribed 5:45–6:28
   · 2026-05-22: skipped the easy_60
-w12 2026-05-25  taper, plan week 12 of 14  counted 3/3  plan 141 min, long 12.0 km, quality 1
+w12 2026-05-25  taper, plan week 12 of 14  counted 3/3  plan 140 min, long 12.0 km, quality 1
   planned Wed:sharpener_half · Fri:easy_30 · Sun:long_12k
   ran     Wed sharpener_half 6.7 km/37 min 5:31 [on target] (target too fast) · Fri easy_30 4.6 km/30 min 6:28 [on target] · Sun long_12k 12.0 km/75 min 6:15 [on target]
   week    142 min · 23.3 km · easy 86% · longest ×0.60 the month's
@@ -73,7 +73,7 @@ w13 2026-06-01  taper, plan week 13 of 14  counted 3/3  plan 97 min, long 0.0 km
   ran     Wed sharpener_half 6.8 km/37 min 5:24 [on target] · Fri easy_30 4.9 km/30 min 6:11 [on target] · Sun easy_30 4.9 km/30 min 6:10 [on target]
   week    97 min · 16.6 km · easy 79% · longest ×0.34 the month's
   runner  VDOT 41.43 · fitness 156 min · easy own 5:49–6:33, prescribed 5:45–6:28
-w14 2026-06-08  recovery, plan week 14 of 14  counted 3/3  plan 170 min, long 0.0 km, quality 0
+w14 2026-06-08  recovery, plan week 14 of 14  counted 3/3  plan 169 min, long 0.0 km, quality 0
   planned Wed:easy_20 · Fri:easy_20 · Sun:half_race
   ran     Wed easy_20 3.3 km/20 min 6:09 [on target] · Fri easy_20 3.3 km/20 min 6:09 [on target] · Sun half_race 21.1 km/106 min 5:02 [on target] INJURY short finish 1:46:04
   week    146 min · 27.6 km · easy 27% · longest ×1.05 the month's

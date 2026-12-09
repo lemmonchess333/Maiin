@@ -62,7 +62,7 @@ const DEVICE_SCOPED: Record<string, string> = {
   "tropos.food.calorieRingMode":
     "FoodHeroCard display preference (left vs eaten) — a device choice, not a fact about an account",
   "tropos.food.proHintDismissed":
-    "FoodProHint's dismiss: the line under the composer that says photo logging is part of Pro. A device choice like the ring mode — the gate itself is re-read from the account's tier on every render, so a second account on the phone loses one line of text, not the gate",
+    "FoodProHint's dismiss: the line that says photo logging is part of Pro, Food's Pro offer when no personal target is due. A device choice like the ring mode — the gate itself is re-read from the account's tier on every render, so a second account on the phone loses one line of text, not the gate",
   tropos_fcm_device_tokens: "the push token IS the device identity",
   "tropos.liveActivities.off":
     "the Live Activities switch (Wid2 call 6): the Lock Screen and the Dynamic Island are this phone's, as iOS's own switch for the app is, so a second account on the phone keeps the phone's choice",
@@ -76,16 +76,14 @@ const DEVICE_SCOPED: Record<string, string> = {
   "tropos.program.commandOutbox": "same uid-tagged-entries shape",
   "tropos-guide-under-automation":
     "a capture spec's switch that turns the first-visit guide on in an automated browser, planted before the account it films exists; the app only reads it",
+  "tropos-count-in-under-automation":
+    "a capture spec's switch that lets the 3-2-1 before a session's first set count in an automated browser, planted before the account it films exists; the app only reads it",
   "tropos-step-details":
     "a developer's switch that shows the iPhone-only step list (StepDetails) on the web preview too; a device's setting for the preview loop, about no account, and the app only reads it",
   "tropos.onboarding.draft.signedOut":
     "setup's answers given before there is an account (A6): Save your plan makes the account at setup's end, so they belong to no uid until then; they move to the new account's own key the moment it exists, and are dropped when the account already has a plan, when any other account appears, on sign-out, and after two days (signedOutDraft.ts)",
   "tropos.setupSave":
     "that a sign-in began from Save your plan (A6), written while signed out so the account it makes can take the answers; it lasts an hour, and only a sign-in from that screen sets it, so an account signed in any other way never takes another person's answers",
-  "tropos.firstRun.welcomeViewed":
-    "the first-run event that the welcome was seen (A6), sent once a phone because no account exists on the welcome",
-  "tropos.firstRun.setupStarted":
-    "the first-run event that setup was opened (A6), sent once a phone because setup now starts before any account",
   "tropos.pendingInvite":
     "an invite link's code, kept from the signed-out welcome screen through sign-up and setup, before there is an account to scope it to; it expires after the 14 days an account may use one and is cleared once used or refused",
   "tropos.reminderFires.v1":

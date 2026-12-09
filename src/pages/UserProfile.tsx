@@ -32,23 +32,33 @@ import {
   Ban,
   Flag,
   ChevronLeft,
+  Star,
   UserX,
   Users,
   WifiOff,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+import { THEME } from "@/lib/theme";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import Avatar from "../components/Avatar";
 import ReportModal from "../components/social/ReportModal";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Spinner } from "../components/ui/Spinner";
-import { distanceValue } from "@/lib/runLabels";
-import { distanceUnitLabel } from "@/lib/distanceUnits";
+import { distanceValue, paceMinSec } from "@/lib/runLabels";
+import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { useUserProfileData } from "@/hooks/useUserProfileData";
 import { useMenuButton } from "@/hooks/useMenuButton";
 import { profileWeek } from "@/lib/profileWeek";
+import {
+  profileHybridWeekSplit,
+  profileSharedDotMatrix,
+  profileSharedHighlights,
+  profileSportIdentity,
+} from "@/lib/profileDossier";
 
 /**
  * /user/:uid — a person's profile.
@@ -72,6 +82,85 @@ export default function UserProfile() {
 
 function plural(n: number, one: string, many: string) {
   return n === 1 ? one : many;
+}
+
+/**
+ * A follow count in its line, or its place while it is being read.
+ *
+ * The line is drawn from the start, links and words, with only its two
+ * figures still to come, so the count arriving changes a number and moves
+ * nothing. A bar in the line's place cannot do that: your own line is
+ * 44 px tall (each count is a link to its list) and anyone else's is one
+ * line of text, and a bar the wrong height grows the header when the
+ * counts land and drops everything under it.
+ *
+ * The place is two figure spaces in the figure's own type: as wide as a
+ * two-digit count and as tall as the line, at any text size, with nothing
+ * in it for a reader or a search of the page to take for a number.
+ */
+function FollowFigure({ value }: { value: number | null }) {
+  if (value === null)
+    return (
+      <span
+        aria-hidden="true"
+        className="ds-skeleton rounded bg-muted font-mono font-semibold tabular-nums dark:bg-muted/60"
+      >
+        {"\u2007\u2007"}
+      </span>
+    );
+  return (
+    <span className="font-mono tabular-nums font-semibold text-foreground">
+      {value.toLocaleString()}
+    </span>
+  );
+}
+
+/** The week card's three figures, side by side, and one under the other
+ *  on a card too narrow for three. */
+const WEEK_FIGURES =
+  "mt-3 grid grid-cols-3 divide-x divide-border/60 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-y-3 @max-[18rem]:divide-x-0";
+
+/**
+ * The week card's words when it has no figures to show: nothing shared
+ * yet, or a week that could not be read.
+ *
+ * The card is as tall with words as with figures. Its placeholder is the
+ * figures' shape, so a card that shrinks to one line of words when the
+ * sessions are read pulls the badges and posts under it up the page.
+ * The words stand over the figures' own box, drawn with nothing in it:
+ * the same grid and the same two lines of type, so it is the figures'
+ * height at any width and text size.
+ */
+function WeekWords({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid">
+      <p className="col-start-1 row-start-1 mt-2 text-small text-muted-foreground">
+        {children}
+      </p>
+      <WeekFiguresBox />
+    </div>
+  );
+}
+
+/** The figures' box with nothing in it, for what stands in their place
+ *  to share a grid cell with: unseen, unread, and exactly their height. */
+function WeekFiguresBox() {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(WEEK_FIGURES, "invisible col-start-1 row-start-1")}
+    >
+      {[0, 1, 2].map((i) => (
+        <StatFigure key={i} value={"\u00a0"} unit={"\u00a0"} />
+      ))}
+    </div>
+  );
+}
+
+/** "follower" for one, "followers" for any other count and while the
+ *  count is not known yet. */
+function followersWord(n: number | null) {
+  return n === null ? "followers" : plural(n, "follower", "followers");
 }
 
 /* The same words for a profile that is gone and one whose owner blocked
@@ -173,6 +262,19 @@ function ProfileContent({
     adjustFollowing,
   } = useUserProfileData(uid, viewerUid);
   const week = useMemo(() => profileWeek(posts), [posts]);
+  const sportIdentity = useMemo(() => profileSportIdentity(posts), [posts]);
+  const weekSplit = useMemo(() => profileHybridWeekSplit(posts), [posts]);
+  const dotMatrix = useMemo(() => profileSharedDotMatrix(posts), [posts]);
+  const highlights = useMemo(() => profileSharedHighlights(posts), [posts]);
+  const [sessionFilter, setSessionFilter] = useState<"all" | "lifts" | "runs">(
+    "all"
+  );
+  const filteredPosts = useMemo(() => {
+    if (sessionFilter === "all") return posts;
+    return posts.filter((item) =>
+      sessionFilter === "lifts" ? item.type === "workout" : item.type === "run"
+    );
+  }, [posts, sessionFilter]);
   /* `?badges=all`: your own profile with the whole badge collection
      open. In the address so the streak sheet's "See your badges" and a
      saved link to the old Analytics tab land on it, and a refresh keeps
@@ -239,6 +341,7 @@ function ProfileContent({
   }
 
   const name = identity.displayName;
+  const countsLoading = followers === null || followingCount === null;
 
   const handleBlock = async () => {
     if (!viewerUid) return;
@@ -265,181 +368,200 @@ function ProfileContent({
     }
   };
 
+  const showHybridRing = !youBlockedThem && !postsLoading && !postsFailed;
+  const avatarRingStyle =
+    showHybridRing && sportIdentity === "hybrid"
+      ? {
+          backgroundImage: `conic-gradient(from 180deg, ${THEME.lifting} 0deg 180deg, ${THEME.running} 180deg 360deg)`,
+        }
+      : showHybridRing && sportIdentity === "lifting"
+        ? { backgroundColor: THEME.lifting }
+        : showHybridRing && sportIdentity === "running"
+          ? { backgroundColor: THEME.running }
+          : undefined;
+
   return (
     <div className="space-y-4">
       {back}
 
-      <div className="flex items-center gap-4">
-        {/* No photo for someone you blocked, as BlockAwareAvatar does
-            everywhere else. */}
-        <Avatar
-          photoURL={youBlockedThem ? null : identity.photoURL}
-          displayName={name}
-          size="xl"
-          className="size-16 text-2xl"
-        />
-        <div className="min-w-0 flex-1">
-          {/* Two lines, then an ellipsis: the name is how a reader knows
-              whose profile this is, and one line cut a long one to
-              "Christopher Ale…" at 320px. */}
-          <h1
-            dir="auto"
-            className="text-left text-h2 font-extrabold leading-tight tracking-tight line-clamp-2 break-words"
-          >
-            {name}
-          </h1>
-          {countsFailed ? (
-            <p className="mt-1 text-small text-muted-foreground">
-              Couldn’t load follower counts.
-            </p>
-          ) : followers === null || followingCount === null ? (
-            <Skeleton className="mt-1.5 h-4 w-36 rounded" />
-          ) : isOwnProfile ? (
-            /* Your own counts open your lists (Mob2 call 7). Anyone
-               else's stay plain text: their lists are theirs. */
-            <p className="mt-1 flex flex-wrap items-center gap-x-1 text-small text-muted-foreground">
-              <Link
-                to="/followers"
-                className="inline-flex min-h-[44px] items-center hover:text-foreground"
-              >
-                <span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {followers.toLocaleString()}
-                  </span>{" "}
-                  {plural(followers, "follower", "followers")}
-                </span>
-              </Link>
-              <span aria-hidden="true"> · </span>
-              <Link
-                to="/following"
-                className="inline-flex min-h-[44px] items-center hover:text-foreground"
-              >
-                <span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {followingCount.toLocaleString()}
-                  </span>{" "}
-                  following
-                </span>
-              </Link>
-            </p>
-          ) : (
-            <p className="mt-1 text-small text-muted-foreground">
-              <span className="font-mono tabular-nums font-semibold text-foreground">
-                {followers.toLocaleString()}
-              </span>{" "}
-              {plural(followers, "follower", "followers")}
-              <span aria-hidden="true"> · </span>
-              <span className="font-mono tabular-nums font-semibold text-foreground">
-                {followingCount.toLocaleString()}
-              </span>{" "}
-              following
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* The race chip under the header row, across the page. Beside the
-          avatar it had the name's column, a third of a 320px screen at
-          large text, and the race's name broke inside its words. Hidden
-          while empty: the chip shows nothing for a race that has passed. */}
-      {trainingForSpaceId && !youBlockedThem && (
-        <div className="empty:hidden">
-          <TrainingForChip spaceId={trainingForSpaceId} />
-        </div>
-      )}
-
-      {isOwnProfile ? (
-        <div className="space-y-2">
-          <p className="text-small text-muted-foreground">
-            This is how your profile looks to other people.
-          </p>
-          <Link
-            to="/settings/profile"
-            className={buttonClasses({ variant: "secondary", fullWidth: true })}
-          >
-            Edit profile
-          </Link>
-        </div>
-      ) : (
-        <>
-          <FollowRequestBanner
-            requesterUid={uid}
-            name={name}
-            onAccepted={() => adjustFollowing(1)}
-          />
-          <div className="flex items-center gap-2">
-            {youBlockedThem ? (
-              <Button
-                variant="secondary"
-                className="flex-1 text-sm"
-                onClick={() => void handleUnblock()}
-              >
-                Unblock
-              </Button>
-            ) : (
-              <FollowButton
-                targetUid={uid}
-                className="flex-1 text-sm"
-                onFollowChange={(now, before) => {
-                  // A request is not a follower yet.
-                  if (now === "following") adjustFollowers(1);
-                  else if (before === "following") adjustFollowers(-1);
-                }}
-              />
+      {/* Editorial Athlete Hero Card */}
+      <Card tone="flat" className="space-y-3" data-testid="profile-hero-card">
+        <div className="flex items-center gap-4">
+          {/* No photo or sport ring for someone you blocked. */}
+          <div
+            data-testid="profile-avatar-ring"
+            data-sport-identity={showHybridRing ? sportIdentity : "none"}
+            className={cn(
+              "shrink-0 rounded-full p-[2.5px]",
+              !avatarRingStyle && "border border-border/60 p-0"
             )}
-            <div className="relative">
-              {/* A menu button (`useMenuButton`): it says it opens a menu,
-                  the menu takes focus and arrow keys, and Escape puts
-                  focus back here. A tap outside closes it, on a backdrop
-                  that is not a control of its own, since a screen-sized
-                  "Close menu" button would be a stop for every reader
-                  and every Tab. */}
-              <IconButton
-                aria-label="More options"
-                {...menuButtonProps}
-                icon={<MoreHorizontal />}
-                className="bg-muted hover:bg-muted/80 text-muted-foreground"
+            style={avatarRingStyle}
+          >
+            <div className="rounded-full bg-card p-[2px]">
+              <Avatar
+                photoURL={youBlockedThem ? null : identity.photoURL}
+                displayName={name}
+                size="xl"
+                className="size-[68px] text-2xl"
               />
-              {menuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    aria-hidden="true"
-                    onClick={closeMenu}
-                  />
-                  <div
-                    {...menuProps}
-                    className="absolute right-0 top-full mt-1 z-20 w-44 bg-card rounded-xl border border-border/50 shadow-xl overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      {...menuItemProps}
-                      onClick={chooseFromMenu(() => setShowReport(true))}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+            </div>
+          </div>
+          <div className="min-w-0 flex-1">
+            {/* Two lines, then an ellipsis: the name is how a reader knows
+                whose profile this is, and one line cut a long one to
+                "Christopher Ale…" at 320px. */}
+            <h1
+              dir="auto"
+              className="text-left text-h2 font-extrabold leading-tight tracking-tight line-clamp-2 break-words"
+            >
+              {name}
+            </h1>
+            {countsFailed ? (
+              <p className="mt-1 text-small text-muted-foreground">
+                Couldn’t load follower counts.
+              </p>
+            ) : isOwnProfile ? (
+              /* Your own counts open your lists (Mob2 call 7). Anyone
+                 else's stay plain text: their lists are theirs. While the
+                 counts are read the line is already here, with a place
+                 for each figure (`FollowFigure`). */
+              <p
+                aria-busy={countsLoading || undefined}
+                className="mt-1 flex flex-wrap items-center gap-x-1 text-small text-muted-foreground"
+              >
+                <Link
+                  to="/followers"
+                  className="inline-flex min-h-[44px] items-center hover:text-foreground"
+                >
+                  <span>
+                    <FollowFigure value={followers} />{" "}
+                    {followersWord(followers)}
+                  </span>
+                </Link>
+                <span aria-hidden="true"> · </span>
+                <Link
+                  to="/following"
+                  className="inline-flex min-h-[44px] items-center hover:text-foreground"
+                >
+                  <span>
+                    <FollowFigure value={followingCount} /> following
+                  </span>
+                </Link>
+              </p>
+            ) : (
+              <p
+                aria-busy={countsLoading || undefined}
+                className="mt-1 text-small text-muted-foreground"
+              >
+                <FollowFigure value={followers} /> {followersWord(followers)}
+                <span aria-hidden="true"> · </span>
+                <FollowFigure value={followingCount} /> following
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* The race chip under the header row, across the card. Hidden while
+            empty: the chip shows nothing for a race that has passed. */}
+        {trainingForSpaceId && !youBlockedThem && (
+          <div className="empty:hidden">
+            <TrainingForChip spaceId={trainingForSpaceId} />
+          </div>
+        )}
+
+        {isOwnProfile ? (
+          <div className="space-y-2">
+            <Link
+              to="/settings/profile"
+              className={buttonClasses({
+                variant: "secondary",
+                fullWidth: true,
+              })}
+            >
+              Edit profile
+            </Link>
+          </div>
+        ) : (
+          <>
+            <FollowRequestBanner
+              requesterUid={uid}
+              name={name}
+              onAccepted={() => adjustFollowing(1)}
+            />
+            <div className="flex items-center gap-2">
+              {youBlockedThem ? (
+                <Button
+                  variant="secondary"
+                  className="flex-1 text-sm"
+                  onClick={() => void handleUnblock()}
+                >
+                  Unblock
+                </Button>
+              ) : (
+                <FollowButton
+                  targetUid={uid}
+                  className="flex-1 text-sm"
+                  onFollowChange={(now, before) => {
+                    // A request is not a follower yet.
+                    if (now === "following") adjustFollowers(1);
+                    else if (before === "following") adjustFollowers(-1);
+                  }}
+                />
+              )}
+              <div className="relative">
+                {/* A menu button (`useMenuButton`): it says it opens a menu,
+                    the menu takes focus and arrow keys, and Escape puts
+                    focus back here. A tap outside closes it, on a backdrop
+                    that is not a control of its own, since a screen-sized
+                    "Close menu" button would be a stop for every reader
+                    and every Tab. */}
+                <IconButton
+                  aria-label="More options"
+                  {...menuButtonProps}
+                  icon={<MoreHorizontal />}
+                  className="bg-muted hover:bg-muted/80 text-muted-foreground"
+                />
+                {menuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      aria-hidden="true"
+                      onClick={closeMenu}
+                    />
+                    <div
+                      {...menuProps}
+                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card shadow-xl transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                     >
-                      <Flag className="size-4" />
-                      Report user
-                    </button>
-                    {!youBlockedThem && (
                       <button
                         type="button"
                         {...menuItemProps}
-                        onClick={chooseFromMenu(() =>
-                          setShowBlockConfirm(true)
-                        )}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
+                        onClick={chooseFromMenu(() => setShowReport(true))}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
                       >
-                        <Ban className="size-4" />
-                        Block user
+                        <Flag className="size-4" />
+                        Report user
                       </button>
-                    )}
-                  </div>
-                </>
-              )}
+                      {!youBlockedThem && (
+                        <button
+                          type="button"
+                          {...menuItemProps}
+                          onClick={chooseFromMenu(() =>
+                            setShowBlockConfirm(true)
+                          )}
+                          className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
+                        >
+                          <Ban className="size-4" />
+                          Block user
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </Card>
 
       {/* Someone you blocked: the name and the way back, and nothing
           they have shared, so the promise in the Block dialog holds. */}
@@ -454,8 +576,8 @@ function ProfileContent({
           {/* This week, from what they shared: all a profile can read, and
           the label says so. Replaced two lifetime-looking pills that
           summed the last ten shared posts. */}
-          <Card>
-            <div className="flex items-center justify-between gap-3">
+          <Card tone="flat" className="@container">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <SectionLabel>Shared this week</SectionLabel>
               {streak > 0 && (
                 <p className="flex items-center gap-1 text-xs font-semibold text-foreground">
@@ -468,32 +590,147 @@ function ProfileContent({
               )}
             </div>
             {postsLoading ? (
-              <Skeleton className="mt-3 h-12 w-full rounded-lg" />
-            ) : postsFailed ? (
-              <p className="mt-2 text-small text-muted-foreground">
-                Couldn’t load this week’s sessions.
-              </p>
-            ) : week.sessions > 0 ? (
-              <div className="mt-3 grid grid-cols-3 divide-x divide-border">
-                <StatFigure
-                  value={String(week.sessions)}
-                  unit={plural(week.sessions, "session", "sessions")}
-                />
-                <StatFigure
-                  value={distanceValue(week.distanceM, unit, 1)}
-                  unit={`${distanceUnitLabel(unit)} run`}
-                />
-                <StatFigure
-                  value={Math.round(
-                    liftVolumeIn(week.volumeKg, liftUnit)
-                  ).toLocaleString()}
-                  unit={`${liftUnitLabel(liftUnit)} lifted`}
-                />
+              /* The placeholder's tiles over the figures' own box, so it
+                 is their height at any text size and not a pixel off. */
+              <div
+                role="status"
+                aria-label="Loading this week’s shared sessions"
+                className="grid"
+              >
+                <WeekFiguresBox />
+                <div className={cn(WEEK_FIGURES, "col-start-1 row-start-1")}>
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="flex flex-col items-center gap-1.5 px-2 py-0.5"
+                    >
+                      <Skeleton className="h-6 w-10 rounded" stagger={i} />
+                      <Skeleton className="h-3 w-14 rounded" stagger={i} />
+                    </div>
+                  ))}
+                </div>
               </div>
+            ) : postsFailed ? (
+              <WeekWords>Couldn’t load this week’s sessions.</WeekWords>
+            ) : week.sessions > 0 ? (
+              <>
+                <div className={WEEK_FIGURES}>
+                  <StatFigure
+                    value={String(week.sessions)}
+                    unit={plural(week.sessions, "session", "sessions")}
+                  />
+                  <StatFigure
+                    value={distanceValue(week.distanceM, unit, 1)}
+                    unit={`${distanceUnitLabel(unit)} run`}
+                  />
+                  <StatFigure
+                    value={Math.round(
+                      liftVolumeIn(week.volumeKg, liftUnit)
+                    ).toLocaleString()}
+                    unit={`${liftUnitLabel(liftUnit)} lifted`}
+                  />
+                </div>
+                {(weekSplit.liftCount > 0 || weekSplit.runCount > 0) && (
+                  <div
+                    data-testid="profile-week-split"
+                    className="mt-3 space-y-1"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full track-cut"
+                    >
+                      {weekSplit.liftPct > 0 && (
+                        <div
+                          className="h-full bg-lifting"
+                          style={{ width: `${weekSplit.liftPct}%` }}
+                        />
+                      )}
+                      {weekSplit.runPct > 0 && (
+                        <div
+                          className="h-full bg-running"
+                          style={{ width: `${weekSplit.runPct}%` }}
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-micro text-muted-foreground font-mono tabular-nums">
+                      <span>
+                        {weekSplit.liftCount > 0
+                          ? `${weekSplit.liftCount} ${plural(weekSplit.liftCount, "lift", "lifts")}`
+                          : "No lifts"}
+                      </span>
+                      <span>
+                        {weekSplit.runCount > 0
+                          ? `${weekSplit.runCount} ${plural(weekSplit.runCount, "run", "runs")}`
+                          : "No runs"}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
-              <p className="mt-2 text-small text-muted-foreground">
-                Nothing yet.
-              </p>
+              <WeekWords>Nothing yet.</WeekWords>
+            )}
+
+            {/* Compact 12-week shared hybrid dot matrix (strictly from shared
+                posts, never private sessions). */}
+            {!postsLoading && !postsFailed && dotMatrix.activeDays > 0 && (
+              <div
+                data-testid="profile-hybrid-matrix"
+                className="mt-3.5 border-t border-border/60 pt-3 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-muted-foreground">
+                  <span className="font-semibold">Shared · last 12 weeks</span>
+                  <span className="inline-flex items-center gap-2.5">
+                    {dotMatrix.hasLift && (
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-lifting"
+                        />
+                        Lift
+                      </span>
+                    )}
+                    {dotMatrix.hasRun && (
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-running"
+                        />
+                        Run
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <div
+                  role="img"
+                  aria-label={`${dotMatrix.activeDays} shared active ${plural(dotMatrix.activeDays, "day", "days")} in the last 12 weeks`}
+                  className="grid grid-cols-12 gap-1"
+                >
+                  {dotMatrix.weeks.map((col, wIdx) => (
+                    <div key={wIdx} className="flex flex-col gap-1">
+                      {col.map((cell) => (
+                        <span
+                          key={cell.dateKey}
+                          className={cn(
+                            "block h-2 rounded-[2.5px]",
+                            cell.inFuture && "opacity-25 bg-muted",
+                            !cell.inFuture && cell.kind === "none" && "bg-muted",
+                            cell.kind === "lift" && "bg-lifting",
+                            cell.kind === "run" && "bg-running"
+                          )}
+                          style={
+                            cell.kind === "both"
+                              ? {
+                                  backgroundImage: `linear-gradient(135deg, ${THEME.lifting} 50%, ${THEME.running} 50%)`,
+                                }
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </Card>
 
@@ -516,10 +753,136 @@ function ProfileContent({
               profile has been read; a read that failed draws nothing. */}
           {medals && <TrophyCase medals={medals} isOwn={isOwnProfile} />}
 
+          {/* Standout shared highlights (2-up sport cards). */}
+          {!postsLoading &&
+            !postsFailed &&
+            (highlights.run || highlights.lift) && (
+              <section
+                aria-labelledby="profile-highlights"
+                data-testid="profile-highlights"
+                className="space-y-2"
+              >
+                <SectionHeading id="profile-highlights">
+                  Shared highlights
+                </SectionHeading>
+                <div
+                  className={cn(
+                    "grid gap-2.5",
+                    highlights.run && highlights.lift
+                      ? "grid-cols-2 @max-[16rem]:grid-cols-1"
+                      : "grid-cols-1"
+                  )}
+                >
+                  {highlights.run && (
+                    <Link
+                      to={`/post/${highlights.run.postId}`}
+                      className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full bg-running"
+                          />
+                          Longest run
+                        </span>
+                        {highlights.run.hasPr && (
+                          <Star
+                            className="size-3.5 shrink-0 fill-achievement text-achievement"
+                            aria-label="Personal best"
+                          />
+                        )}
+                      </div>
+                      <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
+                        {distanceValue(highlights.run.distanceM, unit, 1)}{" "}
+                        <span className="font-sans text-sm font-medium text-muted-foreground">
+                          {distanceUnitLabel(unit)}
+                        </span>
+                      </p>
+                      {highlights.run.avgPaceSecPerKm && (
+                        <p className="text-xs text-muted-foreground font-mono tabular-nums">
+                          {paceMinSec(highlights.run.avgPaceSecPerKm, unit)}{" "}
+                          {paceUnitLabel(unit)}
+                        </p>
+                      )}
+                    </Link>
+                  )}
+                  {highlights.lift && (
+                    <Link
+                      to={`/post/${highlights.lift.postId}`}
+                      className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full bg-lifting"
+                          />
+                          Top lift
+                        </span>
+                        {highlights.lift.prCount > 0 && (
+                          <Star
+                            className="size-3.5 shrink-0 fill-achievement text-achievement"
+                            aria-label="Personal best"
+                          />
+                        )}
+                      </div>
+                      {(() => {
+                        const vol = liftVolumeIn(
+                          highlights.lift.volumeKg,
+                          liftUnit
+                        );
+                        const [val, u] =
+                          liftUnit === "lbs"
+                            ? vol >= 1000
+                              ? [`${(vol / 1000).toFixed(1)}k`, "lb"]
+                              : [String(Math.round(vol)), "lb"]
+                            : highlights.lift.volumeKg >= 1000
+                              ? [(highlights.lift.volumeKg / 1000).toFixed(1), "t"]
+                              : [String(Math.round(highlights.lift.volumeKg)), "kg"];
+                        return (
+                          <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
+                            {val}{" "}
+                            <span className="font-sans text-sm font-medium text-muted-foreground">
+                              {u}
+                            </span>
+                          </p>
+                        );
+                      })()}
+                      {highlights.lift.title && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {highlights.lift.title}
+                        </p>
+                      )}
+                    </Link>
+                  )}
+                </div>
+              </section>
+            )}
+
           <section className="space-y-2" aria-labelledby="profile-sessions">
-            <SectionHeading id="profile-sessions">
-              Recent sessions
-            </SectionHeading>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SectionHeading id="profile-sessions">
+                Recent sessions
+              </SectionHeading>
+              {!postsLoading &&
+                !postsFailed &&
+                sportIdentity === "hybrid" && (
+                  <SegmentedControl
+                    ariaLabel="Filter recent sessions"
+                    size="sm"
+                    value={sessionFilter}
+                    onChange={(v) =>
+                      setSessionFilter(v as "all" | "lifts" | "runs")
+                    }
+                    options={[
+                      { value: "all", label: "All" },
+                      { value: "lifts", label: "Lifts" },
+                      { value: "runs", label: "Runs" },
+                    ]}
+                  />
+                )}
+            </div>
             {postsLoading ? (
               <>
                 <ActivityCardSkeleton />
@@ -531,15 +894,15 @@ function ProfileContent({
                 description="Check your connection and try again."
                 retry={{ onClick: retry }}
               />
-            ) : posts.length > 0 ? (
-              posts.map((item) => (
-                <ActivityCard key={item.id} feedItem={item} />
+            ) : filteredPosts.length > 0 ? (
+              filteredPosts.map((item) => (
+                <ActivityCard key={item.id} feedItem={item} onDeleted={retry} />
               ))
             ) : isOwnProfile ? (
               <EmptyState
                 icon={Users}
                 headline="Nothing shared yet"
-                sub="Sessions you share show here and in your followers’ feeds."
+                sub="Share a session and it shows here."
                 action={{ label: "Start a workout", href: "/program" }}
               />
             ) : (

@@ -34,7 +34,9 @@ export type FoodEvent =
   | "food_log_start"
   | "food_log_saved"
   | "food_log_undo"
-  | "meal_deleted";
+  | "meal_deleted"
+  | "food_custom_saved"
+  | "food_recipe_saved";
 
 /**
  * How a meal reached the diary. `usual` is the standing row, `copy` is
@@ -92,6 +94,9 @@ export interface FoodEventMetadata {
    *  Separates a wrong-tap correction (seconds) from a change of mind
    *  (hours) — the two want different fixes. */
   ageSeconds?: number;
+  /** food_recipe_saved: number of ingredients in the saved recipe
+   *  (count only, never ingredient names or macros). */
+  ingredients?: number;
 }
 
 export function track(

@@ -1,9 +1,12 @@
 import { IconButton } from "@/components/ui/IconButton";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
+import MotionMaxRoot from "@/components/MotionMaxRoot";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import type { CommentReaction } from "@/lib/socialApi";
 import { getTimeAgo } from "@/lib/timeAgo";
 import BlockAwareAvatar from "./BlockAwareAvatar";
+import ProfileLink from "./ProfileLink";
 import type { ActivityComments } from "@/hooks/useActivityComments";
 
 const REACTION_EMOJI: Record<CommentReaction, string> = {
@@ -24,7 +27,7 @@ export default function ActivityCommentRows({
 }) {
   const { comments, viewerUid, deletingId, setPanel, react } = thread;
   return (
-    <>
+    <MotionMaxRoot>
       {/* initial={false}: the thread opens settled; a comment added or
           deleted while it is open still animates. */}
       <AnimatePresence initial={false}>
@@ -35,39 +38,48 @@ export default function ActivityCommentRows({
           const isOwn = viewerUid === c.authorId;
 
           return (
-            <motion.div
+            <m.div
               key={c.id}
-              layout
+              /* Position only: a row whose height changes (its reactions
+                 wrapping) is redrawn at its size, not stretched to it. */
+              layout="position"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, x: -100, height: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
               className="flex gap-2 group"
             >
-              <BlockAwareAvatar
+              <ProfileLink
                 uid={c.authorId}
-                photoURL={c.authorPhotoURL}
-                displayName={c.authorName}
-                size="sm"
-              />
+                ariaLabel={`View ${c.authorName}’s profile`}
+                className="shrink-0"
+              >
+                <BlockAwareAvatar
+                  uid={c.authorId}
+                  photoURL={c.authorPhotoURL}
+                  displayName={c.authorName}
+                  size="sm"
+                />
+              </ProfileLink>
               {/* Phase-6 hierarchy fix (visual audit W9): the message is
               the primary content — it reads at text-sm in foreground,
               with author (semibold) and timestamp (caption) as the
               supporting metadata. */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm leading-snug break-words">
-                  <span className="text-xs font-semibold text-foreground">
+                  <ProfileLink
+                    uid={c.authorId}
+                    className="text-xs font-semibold text-foreground hover:underline"
+                  >
                     {c.authorName}
-                  </span>{" "}
+                  </ProfileLink>{" "}
                   <span className="text-foreground/90">{c.text}</span>
                 </p>
                 {/* The time and the reactions wrap under each other when
                     the column is too narrow for both (large text on a
                     small phone) rather than running past the edge. */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                  <p className="text-caption text-muted-foreground">
-                    {timeAgo}
-                  </p>
+                  <p className="text-micro text-muted-foreground">{timeAgo}</p>
                   {/* One-tap reactions. p-2.5/-m-1.5 inflates each chip's
                   hit area toward the 44px floor without bloating the
                   row visually (the sibling flame's -m trick). */}
@@ -140,7 +152,7 @@ export default function ActivityCommentRows({
                   className="size-[44px] text-muted-foreground"
                 />
               ) : null}
-            </motion.div>
+            </m.div>
           );
         })}
       </AnimatePresence>
@@ -154,6 +166,6 @@ export default function ActivityCommentRows({
           Load more comments
         </button>
       )}
-    </>
+    </MotionMaxRoot>
   );
 }

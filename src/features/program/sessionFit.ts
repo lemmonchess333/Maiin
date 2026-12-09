@@ -37,6 +37,7 @@ import {
 } from "./startingLoads";
 import { MAX_SETS_PER_SESSION } from "./volumeModel";
 import type { Experience, ProgramExercise, WorkoutDay } from "./programTypes";
+import type { LiftUnit } from "@/lib/liftLoad";
 
 /** The lengths the days step offers; 75 reads "75+". */
 export const SESSION_MINUTES_OPTIONS = [30, 45, 60, 75] as const;
@@ -128,13 +129,18 @@ function pricedWarmupLoad(ex: ProgramExercise): number {
 function plannedSeconds(
   exercises: readonly ProgramExercise[],
   minutes: number,
-  warmupLoad: (ex: ProgramExercise) => number = pricedWarmupLoad
+  warmupLoad: (ex: ProgramExercise) => number = pricedWarmupLoad,
+  unit: LiftUnit = "kg"
 ): number {
   return estimateSessionSeconds(
     exercises.map((ex) =>
       ex.weight > 0 ? { ...ex, weight: warmupLoad(ex) } : ex
     ),
-    { sessionMinutes: minutes }
+    // On the plan's own kit: an lb plan's ramps start from the 45 lb bar
+    // and step by its plates, as its sessions build them (`warmupSetCounts`,
+    // Lift18). Priced in kg, a lift at the bar priced a warm-up the session
+    // never gives (engine audit, 30 November 2026, S11).
+    { sessionMinutes: minutes, loadUnit: unit }
   );
 }
 
@@ -156,12 +162,13 @@ export function maxSessionSets(minutes: number): number {
 function fitsPriced(
   exercises: readonly ProgramExercise[],
   minutes: number,
-  warmupLoad?: (ex: ProgramExercise) => number
+  warmupLoad: ((ex: ProgramExercise) => number) | undefined,
+  unit: LiftUnit
 ): boolean {
   const sets = exercises.reduce((n, e) => n + (e.sets ?? 0), 0);
   return (
     sets <= maxSessionSets(minutes) &&
-    plannedSeconds(exercises, minutes, warmupLoad) <=
+    plannedSeconds(exercises, minutes, warmupLoad, unit) <=
       minutes * 60 * (1 + FIT_TOLERANCE)
   );
 }
@@ -170,9 +177,11 @@ function fitsPriced(
  *  last lifts are done tired rather than well. */
 export function sessionFits(
   exercises: readonly ProgramExercise[],
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): boolean {
-  return fitsPriced(exercises, minutes);
+  return fitsPriced(exercises, minutes, undefined, unit);
 }
 
 /**
@@ -185,11 +194,12 @@ export function sessionFits(
  */
 export function warmupsOutgrewFit(
   exercises: readonly ProgramExercise[],
-  minutes: number
+  minutes: number,
+  unit: LiftUnit = "kg"
 ): boolean {
   return (
-    !sessionFits(exercises, minutes) &&
-    fitsPriced(exercises, minutes, establishedLoad)
+    !sessionFits(exercises, minutes, unit) &&
+    fitsPriced(exercises, minutes, establishedLoad, unit)
   );
 }
 
@@ -206,9 +216,9 @@ function kindOf(ex: ProgramExercise): Kind {
  * Cut one day's sets to its time, in the header's order. No lift goes: the
  * plan is the person's, and their lifts and history stay.
  */
-function fitDay(day: WorkoutDay, minutes: number): WorkoutDay {
+function fitDay(day: WorkoutDay, minutes: number, unit: LiftUnit): WorkoutDay {
   const exercises = day.exercises.map((e) => ({ ...e }));
-  const fits = () => sessionFits(exercises, minutes);
+  const fits = () => sessionFits(exercises, minutes, unit);
 
   const cutSet = (kind: Kind): boolean => {
     const pick = exercises
@@ -275,7 +285,11 @@ const PULL_PATTERNS: ReadonlySet<string> = new Set([
  * A floor deadlift keeps its row's 3 sets at most. Timed holds keep their
  * sets.
  */
-function setsByPlace(minutes: number, experience: Experience | undefined) {
+function setsByPlace(
+  minutes: number,
+  experience: Experience | undefined,
+  unit: LiftUnit = "kg"
+) {
   const beginner = toExperience(experience) === "beginner";
   const short = minutes <= SHORT_SESSION_MINUTES;
   const mainSets = beginner || short ? 3 : minutes >= 60 ? 4 : 3;
@@ -319,7 +333,8 @@ function setsByPlace(minutes: number, experience: Experience | undefined) {
         if (timed(ex) || ex.sets >= most(ex)) return false;
         if (total() >= maxSessionSets(minutes)) return false;
         ex.sets += 1;
-        if (plannedSeconds(exercises, minutes) <= minutes * 60) return true;
+        if (plannedSeconds(exercises, minutes, undefined, unit) <= minutes * 60)
+          return true;
         ex.sets -= 1;
         return false;
       };
@@ -345,9 +360,11 @@ function setsByPlace(minutes: number, experience: Experience | undefined) {
 export function sizeSessionsToTime(
   workouts: WorkoutDay[],
   minutes: number,
-  experience: Experience | undefined
+  experience: Experience | undefined,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
-  const sets = setsByPlace(minutes, experience);
+  const sets = setsByPlace(minutes, experience, unit);
   const short = minutes <= SHORT_SESSION_MINUTES;
   // Lift22: a 30 or 45 minute plan pairs its days' last lifts, and each
   // list the fit weighs is priced with the pairs it would write, so the
@@ -373,7 +390,7 @@ export function sizeSessionsToTime(
     const gone = new Set<number>();
     const kept = () => shape(placed.filter((_, i) => !gone.has(i)));
     for (const i of order) {
-      if (sessionFits(kept(), minutes)) break;
+      if (sessionFits(kept(), minutes, unit)) break;
       if (placed.length - gone.size <= fewest) break;
       gone.add(i);
     }
@@ -383,10 +400,11 @@ export function sizeSessionsToTime(
     for (const i of [...order].reverse()) {
       if (!gone.has(i)) continue;
       const short =
-        plannedSeconds(kept(), minutes) < minutes * 60 * FILLED_SHARE;
+        plannedSeconds(kept(), minutes, undefined, unit) <
+        minutes * 60 * FILLED_SHARE;
       if (rank(placed[i], i) > MUST_HOLD_RANKS && !short) continue;
       gone.delete(i);
-      if (!sessionFits(kept(), minutes)) gone.add(i);
+      if (!sessionFits(kept(), minutes, unit)) gone.add(i);
     }
     const exercises = kept();
     sets.deepen(exercises);
@@ -405,9 +423,11 @@ export function sizeSessionsToTime(
 export function refitSessionsToTime(
   workouts: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
-  const sets = setsByPlace(minutes, experience);
+  const sets = setsByPlace(minutes, experience, unit);
   // A plan's pairs go when its sessions grow past the length that pairs
   // lifts (Lift22 call 1); a shorter one keeps those it has.
   const pairs = plansPairs(minutes, experience);
@@ -415,7 +435,8 @@ export function refitSessionsToTime(
     const placed = sets.place(day.exercises);
     const fitted = fitDay(
       { ...day, exercises: pairs ? placed : withoutPairs(placed) },
-      minutes
+      minutes,
+      unit
     );
     sets.deepen(fitted.exercises);
     return {
@@ -423,4 +444,89 @@ export function refitSessionsToTime(
       exercises: fitted.exercises.map((ex) => ({ ...ex, baseSets: ex.sets })),
     };
   });
+}
+
+const LEVEL_ORDER: readonly Experience[] = [
+  "beginner",
+  "intermediate",
+  "advanced",
+];
+
+/**
+ * Moving up a level, once: the supporting lifts' sets for the new level
+ * (Eng1 call 6, 28 November 2026; deep dive decision 8). A plan built for a
+ * beginner gives its supporting lifts two sets (`setsByPlace`), and a level
+ * change re-aims only the main lifts (Lift4 (12)), so a beginner who moves
+ * up kept two-set supporting lifts for good. The lift plan editor offers
+ * this when the level goes up; the person says yes or keeps the sets.
+ *
+ * Sets only, never a rebuild: each supporting lift (`isAccessory`) under the
+ * new level's sets for its place takes them, its volume anchor (`baseSets`)
+ * with it, and nothing else moves (lifts, reps, weights, history, main
+ * lifts, timed holds). A day keeps a raised set only while it fits its
+ * length: the last lift raised gives its sets back first, so no day ends
+ * longer than its session. Null when moving down or across, or when nothing
+ * would change.
+ */
+export function supportingSetsForLevel(
+  workouts: readonly WorkoutDay[],
+  from: Experience | undefined,
+  to: Experience | undefined,
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
+): { workouts: WorkoutDay[]; raised: number; sets: number } | null {
+  if (
+    LEVEL_ORDER.indexOf(toExperience(to)) <=
+    LEVEL_ORDER.indexOf(toExperience(from))
+  ) {
+    return null;
+  }
+  const sets = setsByPlace(minutes, to, unit);
+  let raised = 0;
+  const counts = new Map<number, number>();
+  const next = workouts.map((day) => {
+    const placed = sets.place(day.exercises);
+    const exercises = day.exercises.map((ex) => ({ ...ex }));
+    const fitsBefore = sessionFits(exercises, minutes, unit);
+    // No supporting lift goes deeper than the day's main lift as it stands
+    // (a level change leaves the main lifts' sets alone), as `deepen` holds;
+    // a floor deadlift holds nothing back.
+    const main = exercises.find((ex) => ex.isAccessory !== true);
+    const deepest =
+      main && !isFloorDeadlift(main.exerciseId) ? main.sets : Infinity;
+    const up: number[] = [];
+    exercises.forEach((ex, i) => {
+      if (ex.isAccessory !== true || ex.repUnit === "seconds") return;
+      const target = Math.min(placed[i].sets, Math.max(deepest, ex.sets));
+      if (ex.sets < target) {
+        up.push(i);
+        ex.sets = target;
+      }
+    });
+    // A raised set is kept only while the day fits its length; a day that
+    // ran over before takes none.
+    for (const i of [...up].reverse()) {
+      while (
+        (!fitsBefore || !sessionFits(exercises, minutes, unit)) &&
+        exercises[i].sets > day.exercises[i].sets
+      ) {
+        exercises[i].sets -= 1;
+      }
+    }
+    exercises.forEach((ex, i) => {
+      if (ex.sets === day.exercises[i].sets) return;
+      raised += 1;
+      counts.set(ex.sets, (counts.get(ex.sets) ?? 0) + 1);
+      // The anchor each week starts from, or the next advance reverts it.
+      ex.baseSets = ex.sets;
+    });
+    return { ...day, exercises };
+  });
+  if (raised === 0) return null;
+  // The sets most raised lifts now have, for the editor's sentence.
+  const most = [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || b[0] - a[0]
+  )[0][0];
+  return { workouts: next, raised, sets: most };
 }

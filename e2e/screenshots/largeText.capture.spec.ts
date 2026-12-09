@@ -430,8 +430,7 @@ test.describe("large text", () => {
       await ready(page, start);
       await start.click();
       await page
-        .getByRole("button", { name: /^Complete / })
-        .first()
+        .getByRole("button", { name: /^Log (set|warm-up)\b/ })
         .waitFor({ timeout: 20_000 });
       await page.waitForTimeout(1500);
       await measure(page, "workout", width, found);
@@ -492,10 +491,14 @@ test.describe("large text", () => {
       await page.goto("/");
       await openSetup(page);
       const email = `e2e-large-text-${width}-${Date.now()}@tropos.test`;
-      await measure(page, "setup-goal", width, found);
-      await page.getByRole("button", { name: /build muscle/i }).click();
+      await measure(page, "setup-sport", width, found);
+      await page
+        .getByRole("radio", { name: "Run + strength", exact: true })
+        .click();
       await next();
-      await page.getByRole("radio", { name: "Both", exact: true }).click();
+      await measure(page, "setup-goal", width, found);
+      await page.getByRole("radio", { name: /build muscle/i }).click();
+      await next();
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
@@ -654,9 +657,9 @@ test.describe("large text", () => {
       await ready(page, page.getByRole("button", { name: "Join the league" }));
       await measure(page, "league", width, found);
 
-      /* The Feed on Following, where Social opens for anyone who follows
-         someone: its posts or its empty state, then the week card under
-         them past its spinner. */
+      /* The Feed on Following, the feed's own default for anyone who
+         follows someone: its posts or its empty state, then the week card
+         under them past its spinner. */
       await page.goto("social?tab=feed&feed=following");
       await ready(
         page,
@@ -886,7 +889,7 @@ test.describe("large text", () => {
       const dialog = page.getByRole("dialog").first();
 
       await page.goto("activity/rich-feed-push");
-      const props = page.getByRole("button", { name: /props — show list$/ });
+      const props = page.getByRole("button", { name: /props, show list$/ });
       await ready(page, props);
       await props.click();
       await page.getByText("Jordan Reyes").waitFor({ timeout: 20_000 });
@@ -1198,23 +1201,20 @@ test.describe("large text", () => {
       // strip counts.
       const leaveAfterOneSet = async () => {
         // A routine saved from someone's post carries no loads, and a
-        // loaded lift can't be ticked at 0 kg: give its empty sets one.
-        await page
-          .getByRole("spinbutton", { name: /weight$/ })
-          .first()
-          .waitFor({ timeout: 20_000 });
-        for (const field of await page
-          .getByRole("spinbutton", { name: /weight$/ })
-          .all())
-          if ((await field.getAttribute("placeholder")) === "–")
-            await field.fill("20");
+        // loaded lift can't be logged at 0 kg: give its empty sets one.
         for (let i = 0; i < 4; i++) {
-          const next = page.getByRole("button", { name: /^Complete / }).first();
-          await next.waitFor({ timeout: 20_000 });
+          // The set in hand: give an empty loaded set a weight first.
+          const weight = page.getByRole("spinbutton", { name: /weight$/ });
+          await weight.waitFor({ timeout: 20_000 });
+          if ((await weight.getAttribute("placeholder")) === "–")
+            await weight.fill("20");
+          const next = page.getByRole("button", {
+            name: /^Log (set|warm-up)\b/,
+          });
           const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
           await next.click();
           await page.waitForTimeout(500);
-          if (name === "Complete set 1") break;
+          if (name?.startsWith("Log set 1 ")) break;
         }
         await page
           .getByRole("button", { name: "Close workout", exact: true })
@@ -1275,14 +1275,14 @@ test.describe("large text", () => {
         .getByRole("checkbox", { name: "Push-Ups", exact: true })
         .first()
         .click();
-      await page.getByRole("button", { name: /Add to workout$/ }).click();
+      await page.getByRole("button", { name: /^Add \d+ exercises?$/ }).click();
       for (let i = 0; i < 4; i++) {
-        const next = page.getByRole("button", { name: /^Complete / }).first();
+        const next = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
         await next.waitFor({ timeout: 20_000 });
         const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
         await next.click();
         await page.waitForTimeout(500);
-        if (name === "Complete set 1") break;
+        if (name?.startsWith("Log set 1 ")) break;
       }
       await page
         .getByRole("button", { name: "Finish workout", exact: true })

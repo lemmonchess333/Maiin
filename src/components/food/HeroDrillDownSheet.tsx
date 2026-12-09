@@ -1,5 +1,6 @@
 import { Suspense, useState } from "react";
 import type { CalorieRingMode } from "./CalorieRing";
+import { overshootFill, ringFill } from "@/lib/calorieRingFill";
 import { useCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { CalendarDays, Lock } from "lucide-react";
@@ -23,6 +24,8 @@ import { resolveMicroTargets, type MicroKind } from "@/lib/microTargets";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
+import type { FoodWeekDay } from "@/lib/foodWeek";
+import { computeWeeklyCalorieBank } from "@/lib/weeklyCalorieBank";
 
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
 
@@ -37,12 +40,13 @@ interface DailyTotals {
 }
 
 // Micro reference colours (tokens only): fiber = positive green (a goal to
-// reach), sugar = carb gold (sugar is a carbohydrate), sodium = hydration
-// teal (a distinct calm mineral tone). Over-limit switches to the amber
-// warning register in MicroRow.
-const MICRO_COLORS: Record<"fiber" | "sugar" | "sodium", string> = {
+// reach), sugar = the carbs colour (sugar is a carbohydrate), sodium =
+// hydration teal (a distinct calm mineral tone). Over-limit switches to
+// the amber warning register in MicroRow. Sugar takes the palette's
+// carbs, which follows the theme, so it is given where the sheet reads
+// the palette.
+const MICRO_COLORS: Record<"fiber" | "sodium", string> = {
   fiber: THEME.semantic.positive,
-  sugar: THEME.macros.carbs,
   sodium: THEME.semantic.hydration,
 };
 
@@ -53,6 +57,9 @@ interface HeroDrillDownSheetProps {
   isToday: boolean;
   dailyTotals: DailyTotals;
   dailyTargets: EffectiveTargets;
+  /** Calendar week holding the selected day (FoodWeekStrip's data), used to
+   *  surface a calm 7-day calorie bank across logged days. */
+  weekDays?: readonly FoodWeekDay[];
   /** Opens the week on Analytics' Food page. The page owns the
    *  navigation and closes the sheet before it goes. Without it the row
    *  is not drawn. */
@@ -68,20 +75,20 @@ interface MacroRowProps {
 }
 
 function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
-  const pct = clampPct(consumed, target);
-  const remaining = Math.max(0, Math.round(target - consumed));
   /* Lockstep with the macro that opened this sheet: the bar and its
-     percentage are what is logged, in both modes, as the macro's own bar
-     and the calorie wheel are (Food11 call 5; `loggedFill` has the rule
-     and what happens when the two disagree). */
-  /* The headline follows the switch, as the macro's figure does: what
-     is left in left mode, what is logged in logged mode (Food10 (1)).
-     In left mode the line under the bar carries the grams logged, and
-     the percentage sits beside them. */
+     percentage follow the switch, as the macro's own bar and the calorie
+     wheel do (`ringFill` has the rule, and what happened when two of
+     them disagreed): what is left in left mode, what is logged in logged
+     mode. */
+  const pct = Math.round(ringFill(consumed, target, mode) * 100);
+  const remaining = Math.max(0, Math.round(target - consumed));
+  /* The headline follows the switch too, as the macro's figure does
+     (Food10 (1)). In left mode the line under the bar carries the grams
+     logged, and the bar's percentage sits beside them. */
   const over = consumed > target && target > 0;
   const leftMode = mode === "left";
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex items-baseline justify-between">
         <SectionLabel as="span">{label}</SectionLabel>
         <span className="font-mono tabular-nums text-sm">
@@ -99,7 +106,7 @@ function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
       </div>
       <div className="h-1.5 rounded-full overflow-hidden bg-muted">
         <div
-          className="h-full rounded-full transition-all"
+          className="h-full rounded-full transition-[width]"
           style={{ width: `${pct}%`, background: color }}
         />
       </div>
@@ -153,16 +160,16 @@ function MicroRow({
       ? `Goal reached · ${amount(consumed)}`
       : `${amount(remaining)} to goal · ${pct}%`;
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <SectionLabel as="span">
-          {label}
+        <span className="inline-flex items-baseline gap-1">
+          <SectionLabel as="span">{label}</SectionLabel>
           {isLimit && (
-            <span className="ml-1.5 normal-case tracking-normal text-muted-foreground">
-              limit
+            <span className="text-micro font-medium text-muted-foreground">
+              (limit)
             </span>
           )}
-        </SectionLabel>
+        </span>
         <span className="font-mono tabular-nums text-sm">
           <span
             className={cn(
@@ -180,7 +187,7 @@ function MicroRow({
       </div>
       <div className="h-1.5 rounded-full overflow-hidden bg-muted">
         <div
-          className="h-full rounded-full transition-all"
+          className="h-full rounded-full transition-[width]"
           style={{ width: `${pct}%`, background: barColor }}
         />
       </div>
@@ -211,6 +218,7 @@ export default function HeroDrillDownSheet({
   isToday,
   dailyTotals,
   dailyTargets,
+  weekDays,
   onOpenWeek,
 }: HeroDrillDownSheetProps) {
   /* The same mode the hero tile is showing. Read from the shared store
@@ -221,8 +229,16 @@ export default function HeroDrillDownSheet({
   const { accent: macroAccent } = useMacroPalette();
   const target = dailyTargets.finalTarget;
   const remaining = target - dailyTotals.calories;
-  const consumedPct = clampPct(dailyTotals.calories, target);
+  /* The calorie bar is drawn as the wheel is (`ringFill`): what is left
+     in left mode, what is logged in logged mode. Past the target the
+     left view's first lap is empty, so the bar shows what is over, in
+     the wheel's deeper second-lap orange. The percentage is the bar's. */
+  const calorieBarPct =
+    mode === "left" && remaining < 0
+      ? Math.round(overshootFill(dailyTotals.calories, target) * 100)
+      : Math.round(ringFill(dailyTotals.calories, target, mode) * 100);
   const showBurnBreakdown = dailyTargets.actualBurn > 0;
+  const weeklyBank = weekDays ? computeWeeklyCalorieBank(weekDays) : null;
 
   const { isPro } = useSubscription();
   const { profile } = useAuth();
@@ -263,8 +279,8 @@ export default function HeroDrillDownSheet({
             <div className="flex items-baseline justify-between">
               <div className="flex items-baseline gap-1.5">
                 {/* The figure follows the switch, as each macro row's
-                    does (Food10 (1)); the bar and the percentage are
-                    what is logged in both modes (Food11 call 5). */}
+                    does (Food10 (1)), and so do the bar and the
+                    percentage (`calorieBarPct`). */}
                 <span className="font-figure tabular-nums text-2xl font-extrabold text-foreground">
                   {formatCalories(
                     mode === "left" ? Math.abs(remaining) : dailyTotals.calories
@@ -277,14 +293,14 @@ export default function HeroDrillDownSheet({
                 </span>
               </div>
               <span className="font-mono tabular-nums text-xs text-muted-foreground">
-                {consumedPct}%
+                {calorieBarPct}%
               </span>
             </div>
             <div className="h-2 rounded-full overflow-hidden bg-muted">
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full rounded-full transition-[width]"
                 style={{
-                  width: `${consumedPct}%`,
+                  width: `${calorieBarPct}%`,
                   /* The calorie ring's colours: orange, and its deeper
                      overshoot orange once the day is over its target. */
                   background:
@@ -303,8 +319,98 @@ export default function HeroDrillDownSheet({
             </p>
           </section>
 
+          {/* Weekly calorie bank across logged days — reframes single-day
+              noise into the week's real pacing (MacroFactor / Copilot pattern). */}
+          {weeklyBank && (
+            <section
+              aria-label="Week pace"
+              data-testid="weekly-calorie-bank"
+              className="rounded-xl bg-muted/50 p-3 space-y-2"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <SectionLabel as="span">Week pace</SectionLabel>
+                <span
+                  className={cn(
+                    "font-mono tabular-nums text-xs font-semibold",
+                    weeklyBank.status === "on-track"
+                      ? "text-success-strong"
+                      : weeklyBank.status === "over"
+                        ? "text-warning-strong"
+                        : "text-nutrition-strong"
+                  )}
+                >
+                  {weeklyBank.status === "on-track"
+                    ? "On track"
+                    : weeklyBank.delta > 0
+                      ? `${formatCalories(weeklyBank.delta)} ${CALORIE_UNIT} over`
+                      : `${formatCalories(Math.abs(weeklyBank.delta))} ${CALORIE_UNIT} under`}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden bg-muted">
+                <div
+                  className="h-full rounded-full transition-[width]"
+                  style={{
+                    width: `${Math.round(weeklyBank.fillRatio * 100)}%`,
+                    background:
+                      weeklyBank.status === "over"
+                        ? THEME.calorieRing.deep
+                        : THEME.semantic.nutrition,
+                  }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  {formatCalories(weeklyBank.eatenTotal)} /{" "}
+                  {formatCalories(weeklyBank.targetTotal)} {CALORIE_UNIT}
+                </span>{" "}
+                across{" "}
+                <span className="font-mono tabular-nums">
+                  {weeklyBank.loggedDays}
+                </span>{" "}
+                logged days
+                {weeklyBank.dailyAvgDelta !== 0 && (
+                  <>
+                    {" ("}
+                    <span className="font-mono tabular-nums">
+                      {weeklyBank.dailyAvgDelta > 0 ? "+" : "-"}
+                      {formatCalories(Math.abs(weeklyBank.dailyAvgDelta))}
+                    </span>
+                    {"/day)"}
+                  </>
+                )}
+              </p>
+            </section>
+          )}
+
+          {/* Macros */}
+          <section className="space-y-4">
+            <SectionLabel tier="section">Macros</SectionLabel>
+            <MacroRow
+              label="Protein"
+              consumed={dailyTotals.protein}
+              target={dailyTargets.protein}
+              color={macroAccent.protein}
+              mode={mode}
+            />
+            <MacroRow
+              label="Carbs"
+              consumed={dailyTotals.carbs}
+              target={dailyTargets.carbs}
+              color={macroAccent.carbs}
+              mode={mode}
+            />
+            <MacroRow
+              label="Fat"
+              consumed={dailyTotals.fat}
+              target={dailyTargets.fat}
+              color={macroAccent.fat}
+              mode={mode}
+            />
+          </section>
+
           {/* Training-aware fuel — explains WHY today's grams differ. Only when
-            a real training/taper context exists. Pro shows the exact applied
+            a real training/taper context exists. Placed after Macros so the
+            user's own numbers lead the sheet. Pro shows the exact applied
             delta at steady calories; free gets an honest capability gate that
             never claims an unapplied change. */}
           {fuel.eligible && (
@@ -317,7 +423,7 @@ export default function HeroDrillDownSheet({
                   Fuel for today’s training
                 </p>
                 {!isPro && (
-                  <span className="inline-flex items-center gap-1 text-caption font-semibold text-foreground">
+                  <span className="inline-flex items-center gap-1 text-micro font-semibold text-foreground">
                     <Lock className="size-3.5" aria-hidden="true" />
                     Pro
                   </span>
@@ -382,7 +488,6 @@ export default function HeroDrillDownSheet({
                   <Button
                     variant="ghost"
                     fullWidth
-                    leftIcon={<Lock className="size-4" aria-hidden="true" />}
                     onClick={() => {
                       setMacroPaywallQueued(true);
                       onOpenChange(false);
@@ -394,32 +499,6 @@ export default function HeroDrillDownSheet({
               )}
             </section>
           )}
-
-          {/* Macros */}
-          <section className="space-y-4">
-            <SectionLabel tier="section">Macros</SectionLabel>
-            <MacroRow
-              label="Protein"
-              consumed={dailyTotals.protein}
-              target={dailyTargets.protein}
-              color={macroAccent.protein}
-              mode={mode}
-            />
-            <MacroRow
-              label="Carbs"
-              consumed={dailyTotals.carbs}
-              target={dailyTargets.carbs}
-              color={macroAccent.carbs}
-              mode={mode}
-            />
-            <MacroRow
-              label="Fat"
-              consumed={dailyTotals.fat}
-              target={dailyTargets.fat}
-              color={macroAccent.fat}
-              mode={mode}
-            />
-          </section>
 
           {/* Other nutrients — fiber (a goal), sugar + sodium (limits).
               Totals are already aggregated per-meal by mealTotals; the
@@ -435,7 +514,9 @@ export default function HeroDrillDownSheet({
                 target={m.target}
                 unit={m.unit}
                 kind={m.kind}
-                color={MICRO_COLORS[m.key]}
+                color={
+                  m.key === "sugar" ? macroAccent.carbs : MICRO_COLORS[m.key]
+                }
               />
             ))}
           </section>
@@ -447,11 +528,18 @@ export default function HeroDrillDownSheet({
           {showBurnBreakdown && (
             <section className="space-y-2">
               <SectionLabel tier="section">Activity today</SectionLabel>
-              <div className="space-y-1.5 text-sm">
+              <div className="space-y-2 text-sm">
                 {dailyTargets.actualLiftBurn > 0 && (
                   <div className="flex justify-between">
                     <span className="text-foreground">Lifting</span>
-                    <span className="font-mono tabular-nums text-muted-foreground">
+                    <span
+                      className={cn(
+                        "font-mono tabular-nums",
+                        dailyTargets.actualRunBurn > 0
+                          ? "text-muted-foreground"
+                          : "font-semibold text-foreground"
+                      )}
+                    >
                       {formatCalories(dailyTargets.actualLiftBurn)}{" "}
                       {CALORIE_UNIT}
                     </span>
@@ -460,20 +548,41 @@ export default function HeroDrillDownSheet({
                 {dailyTargets.actualRunBurn > 0 && (
                   <div className="flex justify-between">
                     <span className="text-foreground">Running</span>
-                    <span className="font-mono tabular-nums text-muted-foreground">
+                    <span
+                      className={cn(
+                        "font-mono tabular-nums",
+                        dailyTargets.actualLiftBurn > 0
+                          ? "text-muted-foreground"
+                          : "font-semibold text-foreground"
+                      )}
+                    >
                       {formatCalories(dailyTargets.actualRunBurn)}{" "}
                       {CALORIE_UNIT}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between pt-1.5 border-t border-border/40">
-                  <span className="font-semibold text-foreground">Burned</span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {formatCalories(dailyTargets.actualBurn)} {CALORIE_UNIT}
-                  </span>
-                </div>
+                {((dailyTargets.actualLiftBurn > 0 &&
+                  dailyTargets.actualRunBurn > 0) ||
+                  (dailyTargets.actualLiftBurn === 0 &&
+                    dailyTargets.actualRunBurn === 0)) && (
+                  <div
+                    className={cn(
+                      "flex justify-between",
+                      dailyTargets.actualLiftBurn > 0 &&
+                        dailyTargets.actualRunBurn > 0 &&
+                        "pt-1.5 border-t border-border/40"
+                    )}
+                  >
+                    <span className="font-semibold text-foreground">
+                      Burned
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-foreground">
+                      {formatCalories(dailyTargets.actualBurn)} {CALORIE_UNIT}
+                    </span>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground leading-relaxed pt-1">
-                  Already counted in your target — no need to eat it back.
+                  Already counted in your target. No need to eat it back.
                 </p>
               </div>
             </section>

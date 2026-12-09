@@ -45,6 +45,7 @@ export default function StreakStandingBand({
         aria-label={`${sentence}.`}
         className={cardClasses({
           size: "compact",
+          tone: "flat",
           className:
             "flex min-w-0 items-center gap-3 @max-[12em]:flex-col @max-[12em]:items-start",
         })}
@@ -83,7 +84,7 @@ export default function StreakStandingBand({
           </p>
           {next && (
             <div
-              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+              className="mt-1.5 h-1.5 overflow-hidden rounded-full track-cut"
               data-streak-bar
             >
               <div
@@ -92,17 +93,16 @@ export default function StreakStandingBand({
               />
             </div>
           )}
-          <div className="mt-1 text-xs text-muted-foreground">
-            {lines.progress && (
-              <p className="font-mono tabular-nums break-words">
-                {lines.progress}
+          {(() => {
+            const meta = [lines.progress, lines.held, lines.best].filter(
+              Boolean
+            );
+            return meta.length > 0 ? (
+              <p className="mt-1.5 text-xs font-mono tabular-nums text-muted-foreground break-words">
+                {meta.join(" · ")}
               </p>
-            )}
-            {lines.held && <p className="break-words">{lines.held}</p>}
-            {lines.best && (
-              <p className="font-mono tabular-nums break-words">{lines.best}</p>
-            )}
-          </div>
+            ) : null;
+          })()}
         </div>
       </div>
     </div>

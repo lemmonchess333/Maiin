@@ -37,15 +37,8 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
   const [busy, setBusy] = useState<"uploading" | "removing" | null>(null);
 
   const hasPhoto = !!profile.photoURL;
-  const name = profile.displayName || "";
-  const initials = name
-    ? name
-        .split(" ")
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
-    : "";
+  const trimmed = (profile.displayName || "").trim();
+  const initials = trimmed ? Array.from(trimmed)[0].toUpperCase() : "";
 
   const handlePick = useCallback(() => {
     fileRef.current?.click();
@@ -88,9 +81,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
           logger.error("uploadProfilePhoto failed:", err);
           const code = (err as { code?: string } | null)?.code;
           if (code === "storage/unauthorized" || code === "permission-denied") {
-            toast.error(
-              "Upload not permitted. Try again in a minute — the server may need to update."
-            );
+            toast.error("Upload not permitted. Try again in a minute.");
           } else if (code === "storage/canceled") {
             toast.error("Upload cancelled.");
           } else if (code === "storage/retry-limit-exceeded") {
@@ -145,7 +136,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
         {hasPhoto ? (
           <Avatar
             photoURL={profile.photoURL}
-            displayName={name || "You"}
+            displayName={trimmed || "You"}
             fallbackInitial={initials || undefined}
             size="xl"
             className="size-14"

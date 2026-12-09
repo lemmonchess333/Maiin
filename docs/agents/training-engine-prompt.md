@@ -76,7 +76,7 @@ GROUND YOURSELF
   PubMed is blocked, tell the owner the fix (the environment's Network access
   setting) and run Phase 0 in flag mode.
 - The emulator rig works in this container: firebase-tools through npx,
-  PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome, builds and
+  PW_CHROMIUM=/opt/pw-browsers/chromium, builds and
   Playwright output written outside the repo, firestore-debug.log deleted
   afterwards, orphaned `vite preview` children killed.
   test-infrastructure-audit.md §3 has the exact commands.

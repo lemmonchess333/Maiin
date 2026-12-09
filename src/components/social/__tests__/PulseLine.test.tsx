@@ -15,12 +15,14 @@ import { fileURLToPath } from "node:url";
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
-vi.mock("@/lib/auth", () => ({ useUid: () => "viewer" }));
+const who = vi.hoisted(() => ({ uid: "viewer" }));
+vi.mock("@/lib/auth", () => ({ useUid: () => who.uid }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), log: vi.fn(), info: vi.fn() },
 }));
 
 import PulseLine from "../PulseLine";
+import { __resetKeptPulseForTests } from "../pulseKept";
 import { logger } from "@/lib/logger";
 import {
   failNextFirestore,
@@ -47,6 +49,8 @@ const line = () => screen.queryByText(/sessions on Tropos$/)?.closest("p");
 const realMatchMedia = window.matchMedia;
 beforeEach(() => {
   resetFirestore();
+  __resetKeptPulseForTests();
+  who.uid = "viewer";
   vi.mocked(logger.warn).mockClear();
 });
 afterEach(() => {
@@ -117,6 +121,45 @@ describe("PulseLine", () => {
       )
     );
     expect(unfiredFailures()).toEqual([]);
+    expect(line()).toBeFalsy();
+  });
+});
+
+/* The Feed takes the line down when the person leaves it, and a return
+   starts a new listener. The fake answers a listener as it subscribes, so
+   a listener with no answer stands in for one whose answer is still on
+   its way: the line has only what it kept to draw. */
+describe("PulseLine on a return to the Feed", () => {
+  const leaveAfterReading = async (sessions: number) => {
+    seedFirestore({ [today()]: day(sessions) });
+    const first = render(<PulseLine />);
+    await waitFor(() => expect(line()).toBeTruthy());
+    first.unmount();
+  };
+  const returnBeforeTheAnswer = () => {
+    failNextFirestore("onSnapshot", { path: today(), code: "unavailable" });
+    render(<PulseLine />);
+  };
+
+  it("is drawn from the first frame with the count it last read", async () => {
+    await leaveAfterReading(12);
+    returnBeforeTheAnswer();
+    expect(line()).toHaveTextContent("Today: 12 sessions on Tropos");
+  });
+
+  it("gives way to the live figure when the listener answers", async () => {
+    await leaveAfterReading(12);
+    seedFirestore({ [today()]: day(31) });
+    render(<PulseLine />);
+    await waitFor(() =>
+      expect(line()).toHaveTextContent("Today: 31 sessions on Tropos")
+    );
+  });
+
+  it("keeps a count for the account that read it, and no other", async () => {
+    await leaveAfterReading(12);
+    who.uid = "someone-else";
+    returnBeforeTheAnswer();
     expect(line()).toBeFalsy();
   });
 });

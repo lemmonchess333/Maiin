@@ -1,5 +1,3 @@
-import { useId } from "react";
-import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -8,76 +6,7 @@ import {
   STARTER_GOAL_NAME,
   starterDoneKey,
 } from "@/features/program/starterProgress";
-import {
-  ROLLING_GOAL_LINES,
-  ROLLING_GOAL_NAMES,
-} from "@/features/program/rollingPlan";
-
-/**
- * What comes after the starter goal, each a tap into Run plan with it
- * chosen, as the recovery banner's Choose a plan opens it (Run24 (3), deep
- * dive D7): two plans with no race date, which keep going and are free on
- * every account, and the 5K Run9 call 6 offered, at a race or on the
- * runner's own date.
- */
-const NEXT_GOALS: ReadonlyArray<{ name: string; line: string; path: string }> =
-  [
-    {
-      name: ROLLING_GOAL_NAMES.build_5k,
-      line: ROLLING_GOAL_LINES.build_5k,
-      path: "/settings/run-plan?goal=build_5k",
-    },
-    {
-      name: ROLLING_GOAL_NAMES.keep_fit,
-      line: ROLLING_GOAL_LINES.keep_fit,
-      path: "/settings/run-plan?goal=keep_fit",
-    },
-    {
-      name: "Train for a 5K",
-      line: "At a race or on your own, on a date you pick.",
-      path: "/settings/run-plan?goal=5k",
-    },
-  ];
-
-/** One next goal: its name, what it holds, and a chevron, a row a goal
- *  as a list of places to go is drawn. The name is the row's name; the
- *  line describes it. */
-function NextGoalRow({
-  name,
-  line,
-  onSelect,
-}: {
-  name: string;
-  line: string;
-  onSelect: () => void;
-}) {
-  const id = useId();
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-labelledby={`${id}-name`}
-      aria-describedby={`${id}-line`}
-      className="w-full min-h-14 flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5 text-left active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    >
-      <span className="min-w-0">
-        <span
-          id={`${id}-name`}
-          className="block text-sm font-semibold text-foreground"
-        >
-          {name}
-        </span>
-        <span id={`${id}-line`} className="block text-xs text-muted-foreground">
-          {line}
-        </span>
-      </span>
-      <ChevronRight
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden
-      />
-    </button>
-  );
-}
+import StarterNextGoals from "./StarterNextGoals";
 
 /**
  * Run9's reopening (call 6): the starter goal reached. A plain Done, and
@@ -107,7 +36,7 @@ export default function StarterDoneCard({
   const { dismissed, dismiss } = answer ?? own;
   if (dismissed) return null;
   return (
-    <Card className="space-y-3 rounded-xl">
+    <Card tone="flat" className="space-y-3 rounded-xl">
       <div>
         <p className="text-sm font-bold text-running-strong">Done</p>
         <p className="text-base font-bold text-foreground">
@@ -117,20 +46,12 @@ export default function StarterDoneCard({
           Next, if you like: a plan with no race date, or a 5K.
         </p>
       </div>
-      <div role="group" aria-label="What’s next" className="space-y-2">
-        {NEXT_GOALS.map((goal) => (
-          <NextGoalRow
-            key={goal.path}
-            name={goal.name}
-            line={goal.line}
-            onSelect={() => {
-              haptic();
-              dismiss();
-              navigate(goal.path);
-            }}
-          />
-        ))}
-      </div>
+      <StarterNextGoals
+        onSelect={(path) => {
+          dismiss();
+          navigate(path);
+        }}
+      />
       <Button
         variant="ghost"
         fullWidth

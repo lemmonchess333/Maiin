@@ -9,6 +9,7 @@ import type {
 import { localWeekKey } from "../src/lib/dateHelpers";
 import { signInAsTestUser, TEST_USER } from "./helpers/auth";
 import { emulatorActive } from "./helpers/emulator";
+import { setsToDo } from "./helpers/workoutScreen";
 
 /**
  * Home's Today card has two actions (DS3): Start begins the session, and
@@ -164,9 +165,7 @@ test.describe("Home's Today card", () => {
       // had opened.
       await expect(close.locator("../..")).toContainText("Session 1");
       // The full session: a warm-up set, then the bench's 3 planned sets.
-      await expect(
-        page.getByRole("button", { name: "Mark set complete" })
-      ).toHaveCount(4);
+      await expect(setsToDo(page)).toHaveCount(4);
       // The link is consumed, so a refresh or Back lands on the day.
       await expect(page).toHaveURL(/\/program\?day=0$/);
 
@@ -211,10 +210,8 @@ test.describe("Home's Today card", () => {
       await expect(close).toBeVisible({ timeout: 15_000 });
       await expect(close.locator("../..")).toContainText("Session 1");
       // Easier: the bench's 3 planned work sets are 2, after its warm-up
-      // set (the full session above has 4 rows).
-      await expect(
-        page.getByRole("button", { name: "Mark set complete" })
-      ).toHaveCount(3);
+      // set (the full session above has 4 sets).
+      await expect(setsToDo(page)).toHaveCount(3);
       // Both parts of the link are consumed.
       await expect(page).toHaveURL(/\/program\?day=0$/);
     } finally {

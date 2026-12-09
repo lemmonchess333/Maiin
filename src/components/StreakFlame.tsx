@@ -1,5 +1,6 @@
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useId } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   flamePaletteFor,
@@ -108,20 +109,19 @@ export function StreakFlame({
   const palette = flamePaletteFor(streak);
 
   return (
-    <motion.div
+    <m.div
       key={streak}
       initial={bounce ? { scale: 1.15 } : undefined}
       animate={celebrate ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={
-        celebrate
-          ? { duration: 0.3, ease: "easeOut" }
-          : { type: "spring", stiffness: 300 }
-      }
+      transition={celebrate ? { duration: 0.3, ease: EASE_OUT } : SPRING_POP}
       // A neutral edge, with no tier colour in it, so the only warm thing
       // on the chip is the flame. Light: a soft drop and a faint outline.
       // Dark: the chip's fill is 1.06:1 against the page it sits on and a
-      // dark shadow cannot show there, so it takes the lit edge.
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-card shadow-[0_1px_3px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)] dark:chip-edge"
+      // dark shadow cannot show there, so it takes the lit edge. Its fill
+      // is the DS3 card's (`--frost`), not the lighter card of 29 November
+      // 2026: Home's header stays as it was, and the long streaks' flames
+      // hold their 3:1 on it.
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[hsl(var(--frost))] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.04)] dark:chip-edge"
     >
       <span style={{ display: "inline-flex" }}>
         <FlameSvg palette={palette} size={18} />
@@ -133,6 +133,6 @@ export function StreakFlame({
       >
         {display ?? streak}
       </span>
-    </motion.div>
+    </m.div>
   );
 }

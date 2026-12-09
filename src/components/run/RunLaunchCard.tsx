@@ -21,7 +21,7 @@ import HeatPanel, {
  * an effect would be silent. "Customize" swaps to the full modal for the rare
  * case that needs it. See scratchpad spec `spec-run-fast-launch.md` §4.
  */
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, HelpCircle, Play } from "lucide-react";
 import RunTemplateIcon from "./RunTemplateIcon";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
@@ -72,6 +72,16 @@ interface RunLaunchCardProps {
   /** The work pace as a range, in place of the one pace, once the run is
    *  adjusted for heat. */
   paceRange?: string | null;
+  /** Readiness step-down offer on a hard run (e.g. leg day yesterday, low
+   *  readiness feel, or Apple Health sleep/HR signal): offers a calm one-tap
+   *  swap to an easy run while keeping Start as the primary button. */
+  readiness?: {
+    word: string;
+    line: string | null;
+    swapLabel: string;
+    swapSummary: string;
+    onSwap: () => void;
+  } | null;
 }
 
 /** Compact interval summary, e.g. "5 × 1K" or "6 × 3 min". */
@@ -104,6 +114,7 @@ export default function RunLaunchCard({
   gpsSignal,
   heat = null,
   paceRange = null,
+  readiness = null,
 }: RunLaunchCardProps) {
   const unit = useDistanceUnit();
   const name = runSessionName(workout, racePace, unit);
@@ -134,18 +145,13 @@ export default function RunLaunchCard({
       .replace(/\.0$/, "")} ${distanceUnitLabel(unit)}`;
   const blocks = workout.config.racePaceBlocks;
   const racePaceLine =
-    racePace?.kind === "finish"
-      ? `Last ${compactDistance(racePace.blockKm)} at ${paceMinSec(
+    racePace?.kind === "blocks" && blocks
+      ? /* Run24 (5): the long run's blocks at race pace. */
+        `${blocks.reps} \u00d7 ${compactDistance(blocks.blockKm)} at ${paceMinSec(
           Math.round(racePace.goalPaceS),
           unit
         )} ${paceUnitLabel(unit)}`
-      : racePace?.kind === "blocks" && blocks
-        ? /* Run24 (5): the long run's blocks at race pace. */
-          `${blocks.reps} \u00d7 ${compactDistance(blocks.blockKm)} at ${paceMinSec(
-            Math.round(racePace.goalPaceS),
-            unit
-          )} ${paceUnitLabel(unit)}`
-        : null;
+      : null;
 
   const eyebrow = isExtra
     ? "Extra run"
@@ -155,48 +161,54 @@ export default function RunLaunchCard({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-background text-foreground px-4">
-      <header className="flex items-center h-14 shrink-0">
+      <header className="flex flex-wrap items-center gap-x-2 min-h-14 py-1.5 shrink-0">
         <IconButton
           aria-label="Back"
           variant="ghost"
           icon={<ArrowLeft className="size-5" />}
           onClick={onBack}
         />
-        {gpsSignal && <div className="ml-auto">{gpsSignal}</div>}
-      </header>
-      {onHelp && (
-        <Button variant="ghost" onClick={onHelp}>
-          How runs work
-        </Button>
-      )}
-
-      <div className="flex-1 flex flex-col justify-center gap-4 min-h-0 overflow-y-auto">
-        <div className="rounded-2xl bg-running/8 p-5">
-          <div className="flex items-center gap-3">
-            <div className="size-12 rounded-xl flex items-center justify-center bg-running/9 shrink-0">
-              <RunTemplateIcon
-                icon={workout.icon}
-                className="size-6 text-running"
+        {(gpsSignal || onHelp) && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 max-w-full">
+            {gpsSignal}
+            {onHelp && (
+              <IconButton
+                aria-label="How runs work"
+                variant="ghost"
+                icon={<HelpCircle className="size-5" />}
+                onClick={onHelp}
               />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-running-strong">
-                {eyebrow}
-              </p>
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <h1 className="text-2xl font-bold truncate">{name}</h1>
-                {distanceKm != null && (
-                  <span className="text-xl font-bold font-mono tabular-nums text-running">
-                    {distanceKm} km
-                  </span>
-                )}
-                {distanceKm == null && timeMin != null && (
-                  <span className="text-xl font-bold font-mono tabular-nums text-running">
-                    {timeMin} min
-                  </span>
-                )}
-              </div>
-            </div>
+            )}
+          </div>
+        )}
+      </header>
+
+      <div className="flex-1 flex flex-col gap-4 min-h-0 overflow-y-auto pt-2">
+        <div className="rounded-2xl border border-border/50 bg-card p-4 surface-flat dark:border-transparent">
+          <div className="flex items-center gap-2">
+            <RunTemplateIcon
+              icon={workout.icon}
+              className="size-4 shrink-0 text-running"
+            />
+            <p className="text-xs font-semibold text-running-strong">
+              {eyebrow}
+            </p>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h1 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+              {name}
+            </h1>
+            {distanceKm != null && (
+              <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-running">
+                {compactDistance(distanceKm)}
+              </span>
+            )}
+            {distanceKm == null && timeMin != null && (
+              <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-running">
+                {timeMin} min
+              </span>
+            )}
           </div>
 
           {(paceLabel || intervals || racePaceLine) && (
@@ -233,6 +245,27 @@ export default function RunLaunchCard({
             adjust={heat.adjust}
             swap={heat.swap}
           />
+        )}
+
+        {readiness && (
+          <div
+            role="note"
+            aria-label="Readiness"
+            className="rounded-2xl border border-border/50 bg-card px-4 py-3.5 space-y-2 surface-flat dark:border-transparent"
+          >
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-foreground">
+                {readiness.word}
+                {readiness.line ? ` · ${readiness.line}` : ""}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {readiness.swapSummary}
+              </p>
+            </div>
+            <Button variant="outline" fullWidth onClick={readiness.onSwap}>
+              {readiness.swapLabel}
+            </Button>
+          </div>
         )}
 
         <ShoeSelector selectedShoeId={selectedShoeId} onSelect={onSelectShoe} />

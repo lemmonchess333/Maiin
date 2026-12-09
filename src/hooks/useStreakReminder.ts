@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { doc, getDoc, runTransaction } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { auth, db } from "@/lib/firebase";
@@ -581,18 +581,23 @@ export function useStreakReminderInternal(
     save,
   ]);
 
-  return {
-    prefs,
-    loading,
-    updatePrefs,
-    /** How it goes now: off, on the phone, or by push; null until known. */
-    delivery:
-      push === null ? null : reminderDelivery("streak", prefs.enabled, push),
-    // Stable module-level function — no useCallback wrapper needed.
-    requestPermission: requestNotificationPermission,
-    // Exposed so the priming modal trigger can read the same values without
-    // re-subscribing to Firestore.
-    currentStreak,
-    hasLoggedToday,
-  };
+  const delivery =
+    push === null ? null : reminderDelivery("streak", prefs.enabled, push);
+
+  return useMemo(
+    () => ({
+      prefs,
+      loading,
+      updatePrefs,
+      /** How it goes now: off, on the phone, or by push; null until known. */
+      delivery,
+      // Stable module-level function — no useCallback wrapper needed.
+      requestPermission: requestNotificationPermission,
+      // Exposed so the priming modal trigger can read the same values without
+      // re-subscribing to Firestore.
+      currentStreak,
+      hasLoggedToday,
+    }),
+    [prefs, loading, updatePrefs, delivery, currentStreak, hasLoggedToday]
+  );
 }

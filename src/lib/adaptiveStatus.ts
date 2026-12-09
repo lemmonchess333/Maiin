@@ -7,6 +7,15 @@
  * TDEE engine's own marker: a real (non-epoch) `adaptiveCapState.lastAppliedAt`
  * means the learned target has been applied at least once. A manual
  * `customCalorieTarget` always wins (the user pinned it).
+ *
+ * Only Pro (or a trial) has a learned target APPLIED (Nutr2 Q4), so a Free
+ * account reads as formula whatever cap state it carries. A trial that
+ * cleared the gate leaves a real `lastAppliedAt` behind, and without this a
+ * Free account read "Updated 40d ago … today's target is X" under the
+ * formula figure Home and Food show it, and lost the target-drift notice,
+ * which this status suppresses while "adapting". Nutr2's STATUS on held values
+ * says such an account never sees the held value. `isPro` is required so a
+ * new caller has to say.
  */
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 const EPOCH = "1970-01-01T00:00:00.000Z";
@@ -23,9 +32,12 @@ interface AdaptiveStatusProfile {
 
 export function adaptiveCalorieStatus(
   profile: AdaptiveStatusProfile | null | undefined,
+  /** Pro or in a trial, as `useSubscription` says. */
+  isPro: boolean,
   now: number = Date.now()
 ): AdaptiveCalorieStatus {
   if (profile?.customCalorieTarget) return { kind: "manual" };
+  if (!isPro) return { kind: "formula" };
   const at = profile?.adaptiveCapState?.lastAppliedAt;
   if (typeof at === "string" && at !== EPOCH) {
     const parsed = Date.parse(at);
@@ -70,11 +82,11 @@ export function adaptiveCalorieStatusLabel(
 ): string {
   switch (s.kind) {
     case "manual":
-      return "Manual target — you set this; adaptive learning is paused.";
+      return "Manual target. Tropos won’t adjust it while you set it.";
     case "adapting": {
       const when =
         s.retunedDaysAgo === 0 ? "today" : `${s.retunedDaysAgo}d ago`;
-      const base = `Adapting — retuned ${when} from your real intake + weight.`;
+      const base = `Updated ${when} from your meals and weigh-ins.`;
       return typeof appliedTarget === "number" && Number.isFinite(appliedTarget)
         ? `${base} This is your baseline; today’s target is ${Math.round(
             appliedTarget
@@ -83,7 +95,7 @@ export function adaptiveCalorieStatusLabel(
     }
     case "formula":
       return isPro
-        ? "Formula estimate — adapts to your real expenditure once you track for a while."
+        ? "Formula estimate: adapts to your real expenditure once you track for a while."
         : "Formula estimate. After about two weeks of meals and weigh-ins, Food shows your personal target, and Pro uses it.";
   }
 }
