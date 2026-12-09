@@ -33,7 +33,6 @@ import { resolveRunPlan } from "../lib/runPlanResolver";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import { useAuth } from "../lib/auth";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
-import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import { logger } from "../lib/logger";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
@@ -42,6 +41,7 @@ import {
   estimateRunCalories,
   splitPointRange,
 } from "../lib/gps";
+import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { postedActivityId, type SessionShareAction } from "../lib/sessionPost";
 import type { GPSPoint, Split } from "../lib/gps";
 import type { RunConfig } from "../components/run/RunSetupModal";
@@ -1034,12 +1034,33 @@ export default function RunSummary() {
     selectedSplitKm !== null
       ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
       : null;
-  const splitHighlight =
-    selectedSplit && points.length > 1
-      ? splitPointRange(points, selectedSplit.km, lapUnit)
+  const splitHighlight = (() => {
+    if (!selectedSplit || points.length < 2) return null;
+    const fullRange = splitPointRange(state.points, selectedSplit.km, lapUnit);
+    if (!fullRange) return null;
+    if (points === state.points) return fullRange;
+    const fromTs = state.points[fullRange.from]?.timestamp;
+    const toTs = state.points[fullRange.to]?.timestamp;
+    if (typeof fromTs !== "number" || typeof toTs !== "number") {
+      return splitPointRange(points, selectedSplit.km, lapUnit);
+    }
+    let mappedFrom = -1;
+    let mappedTo = -1;
+    for (let i = 0; i < points.length; i++) {
+      const ts = points[i].timestamp;
+      if (mappedFrom === -1 && ts >= fromTs) mappedFrom = i;
+      if (ts <= toTs) mappedTo = i;
+    }
+    return mappedFrom !== -1 && mappedTo > mappedFrom
+      ? { from: mappedFrom, to: mappedTo }
       : null;
+  })();
   const flyoverPoints =
-    privacyZonesLoading || privacyZonesError ? [] : points;
+    privacyZonesLoading || privacyZonesError || points.length < 2
+      ? []
+      : profile?.hideSharedRouteEnds === false
+        ? points
+        : clipRouteEnds(points, DEFAULT_CLIP_METERS);
   const calories = estimateRunCalories(distance, profile?.weightKg || 70);
   const avgPaceSeconds =
     elapsed > 0 && distance > 0 ? (elapsed / distance) * 1000 : 0;
@@ -2455,23 +2476,6 @@ export default function RunSummary() {
               </Suspense>
             </OptionalSummaryBoundary>
           </div>
-
-          {/* The league line (Run30 call 2), under the week as on the lift:
-              it lands seconds after the save, so it goes below the run's
-              figures and pushes none of them down, and it reserves no space
-              when it has nothing to say. Mounted before the save, so it
-              reads the group first; drawn only when the saved run raised
-              your place. */}
-          <LeagueRiseLine
-            className="mx-4 mb-4"
-            stage={
-              saveStatus === "idle" && savedRunId === null
-                ? "before"
-                : saved && savedRunId !== null && !pendingSync
-                  ? "onServer"
-                  : "saving"
-            }
-          />
 
           {/* Pace Trend Badge + Run8-Vocab Adherence chip.
               Adherence chip surfaces "Planned" / "Custom" / "Extra"

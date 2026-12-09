@@ -4,6 +4,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ShoppingBag,
   SlidersHorizontal,
 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -18,6 +19,7 @@ import {
   formatCalories,
   formatMacro,
 } from "@/utils/formatNutrition";
+import { readGroceryList } from "@/lib/groceryList";
 import type { FoodFavourite } from "@/hooks/useFoodFavourites";
 
 export interface MyFoodsSheetProps {
@@ -29,6 +31,12 @@ export interface MyFoodsSheetProps {
   onCreateCustomFood: () => void;
   onCreateRecipe: () => void;
   onEdit: (food: FoodFavourite) => void;
+  /** Optional account uid used to read local grocery count inside the lazy sheet. */
+  uid?: string | null;
+  /** Optional recipe-to-grocery list entry point. Omitted in legacy callers. */
+  onOpenGroceryList?: () => void;
+  /** Explicit unchecked grocery item count (overrides uid local lookup when set). */
+  groceryCount?: number;
 }
 
 export default function MyFoodsSheet({
@@ -40,9 +48,18 @@ export default function MyFoodsSheet({
   onCreateCustomFood,
   onCreateRecipe,
   onEdit,
+  uid,
+  onOpenGroceryList,
+  groceryCount,
 }: MyFoodsSheetProps) {
   const [filter, setFilter] = useState("");
   const [loggingId, setLoggingId] = useState<string | null>(null);
+  const resolvedGroceryCount = useMemo(() => {
+    if (!open) return groceryCount ?? 0;
+    if (groceryCount !== undefined) return groceryCount;
+    if (!onOpenGroceryList || !uid) return 0;
+    return readGroceryList(uid).filter((item) => !item.checked).length;
+  }, [open, groceryCount, onOpenGroceryList, uid]);
 
   const keptFoods = useMemo(
     () =>
@@ -110,6 +127,32 @@ export default function MyFoodsSheet({
             New recipe
           </Button>
         </div>
+
+        {onOpenGroceryList && (
+          <Button
+            variant="ghost"
+            fullWidth
+            disabled={loggingId !== null}
+            onClick={() => {
+              haptic("light");
+              onOpenGroceryList();
+            }}
+            className="justify-between rounded-xl bg-muted/50 px-3"
+          >
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+              <ShoppingBag
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              Grocery list
+            </span>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+              {resolvedGroceryCount > 0
+                ? `${resolvedGroceryCount} to buy`
+                : "Build from recipes"}
+            </span>
+          </Button>
+        )}
 
         {keptFoods.length >= 4 && (
           <div className="relative">

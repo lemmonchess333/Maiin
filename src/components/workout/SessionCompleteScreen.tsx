@@ -1,10 +1,16 @@
 import { EASE_OVERSHOOT } from "@/lib/motion";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
 import { startLabel } from "@/features/program/sessionStart";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
-import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import CompletionExtras from "@/components/workout/CompletionExtras";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
@@ -17,8 +23,8 @@ import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
-import { CATEGORY_DISPLAY } from "@/components/analytics/muscleGroupTaxonomy";
-import { movementCategoryLabel } from "@/lib/exerciseMovementCategory";
+import SessionMuscleMapCard from "@/components/workout/SessionMuscleMapCard";
+import { buildSessionMuscleMap } from "@/lib/sessionMuscleMap";
 import { liftDayLine } from "@/lib/liftDayLabel";
 import { liftSessionDay } from "@/lib/liftCompletion";
 import { sessionWork, setsFigure, workFigure } from "@/lib/liftFigures";
@@ -268,6 +274,10 @@ export default function SessionCompleteScreen({
   const bests = prRows.filter(({ result }) => result.kind === "best");
   const firsts = prRows.filter(({ result }) => result.kind !== "best");
 
+  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState<string | null>(
+    null
+  );
+
   /* Muscles worked: working sets per movement category, most first. The
      figure tints the same categories, from the front or the back as the
      session leans. */
@@ -284,6 +294,37 @@ export default function SessionCompleteScreen({
   });
   const muscleRows = [...setsByCategory.entries()].sort((a, b) => b[1] - a[1]);
   const muscleCategories = muscleRows.map(([category]) => category);
+
+  const muscleModel = useMemo(() => {
+    const bestNames = new Set<string>();
+    for (const [key, result] of prResults ?? []) {
+      if (result.kind === "best") {
+        bestNames.add(key.slice(0, key.lastIndexOf(":")));
+      }
+    }
+    return buildSessionMuscleMap(
+      exercises.map((ex, exIdx) => ({
+        name: ex.name,
+        exerciseId: ex.exerciseId,
+        movementCategory: ex.movementCategory,
+        repUnit: ex.repUnit,
+        sets: (setLogs[exIdx] ?? [])
+          .filter((s) => s.completed)
+          .map((s) => ({
+            reps: s.reps,
+            weightKg: s.weight,
+            type: s.type,
+          })),
+        hasBest: bestNames.has(ex.name),
+      }))
+    );
+  }, [exercises, setLogs, prResults]);
+  const activeMuscleGroup =
+    selectedMuscleGroup &&
+    muscleModel.groups.some((g) => g.group === selectedMuscleGroup)
+      ? selectedMuscleGroup
+      : null;
+
   /* The card's picture is the session's main lift, drawn, as Train and
      Home picture the day: the first exercise with a drawing that got a
      working set. The muscle figure stands in when none has one. */
@@ -318,6 +359,7 @@ export default function SessionCompleteScreen({
         totalSets: ex.sets,
         bestWeight: bestSet?.weight || 0,
         bestReps: bestSet?.reps || 0,
+        muscleGroup: muscleModel.exerciseGroupByIndex[exIdx] ?? null,
       };
     })
     .filter((e) => e.setsCompleted > 0);
@@ -720,56 +762,16 @@ export default function SessionCompleteScreen({
             {saved && variantNote && (
               <p className="text-sm text-muted-foreground">{variantNote}</p>
             )}
-            {/* The league line (Run30 call 2): mounted from the review, so it
-              reads the group before the save, and drawn only when the
-              saved session raised your place. */}
-            <LeagueRiseLine
-              stage={
-                saved
-                  ? saveStatus === "synced"
-                    ? "onServer"
-                    : "saving"
-                  : completing || saveStatus !== undefined
-                    ? "saving"
-                    : "before"
-              }
-            />
-            {hasMuscleFigure(muscleCategories) && (
-              <Card tone="flat" className="@container">
-                {/* The session's drawing is the first screen's, so the
-                  muscles figure stands here, unless it already stands up
-                  there. At larger text sizes it goes above the list, so it
-                  cannot squeeze the names or set counts out. */}
-                <div className="flex items-center gap-4 @max-[16em]:flex-col @max-[16em]:items-stretch">
-                  {object && (
-                    <MiniMuscleFigure
-                      categories={muscleCategories}
-                      className="h-32 w-auto shrink-0 self-center"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <SectionHeading size="compact" as="h3">
-                      Muscles worked
-                    </SectionHeading>
-                    <ul className="mt-2 space-y-1">
-                      {muscleRows.slice(0, 4).map(([category, count]) => (
-                        <li
-                          key={category}
-                          className="flex items-baseline justify-between gap-3 text-sm"
-                        >
-                          <span className="min-w-0 break-words text-foreground">
-                            {CATEGORY_DISPLAY[category] ??
-                              movementCategoryLabel(category)}
-                          </span>
-                          <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                            {count} {count === 1 ? "set" : "sets"}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </Card>
+            {muscleModel.groups.length > 0 && (
+              <SessionMuscleMapCard
+                model={muscleModel}
+                selectedGroup={activeMuscleGroup}
+                showFigure={Boolean(object)}
+                onSelectGroup={(group) => {
+                  setSelectedMuscleGroup(group);
+                  if (group && !detailsOpen) setDetailsToggled(true);
+                }}
+              />
             )}
 
             <details open={detailsOpen} className="group space-y-3">
@@ -792,7 +794,11 @@ export default function SessionCompleteScreen({
               <div className="rounded-2xl bg-card overflow-hidden surface-flat">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-2">
                   <div className="flex items-baseline gap-2.5">
-                    <SectionHeading size="compact">Exercises</SectionHeading>
+                    <SectionHeading size="compact">
+                      {activeMuscleGroup
+                        ? `${activeMuscleGroup} exercises`
+                        : "Exercises"}
+                    </SectionHeading>
                     {/* Working sets only, as every set count here. */}
                     <span
                       data-session-sets
@@ -801,38 +807,59 @@ export default function SessionCompleteScreen({
                       {sets.format(sets.to)} {sets.unit}
                     </span>
                   </div>
-                  {saved && onViewWorkout && (
-                    <Button
-                      variant="ghost"
-                      className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                      onClick={onViewWorkout}
-                    >
-                      View workout
-                      <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </Button>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {activeMuscleGroup && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-my-2 px-2 text-xs font-semibold text-foreground"
+                        onClick={() => setSelectedMuscleGroup(null)}
+                      >
+                        Show all
+                      </Button>
+                    )}
+                    {saved && onViewWorkout && (
+                      <Button
+                        variant="ghost"
+                        className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                        onClick={onViewWorkout}
+                      >
+                        View workout
+                        <ChevronRight className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <div className="divide-y divide-border/30">
-                  {exerciseSummary.map((ex) => (
-                    <div
-                      key={ex.name}
-                      className="flex items-center justify-between px-4 py-3"
-                    >
-                      <p className="min-w-0 flex-1 text-sm text-foreground break-words">
-                        {ex.name}
-                      </p>
-                      <div className="text-right shrink-0 ml-3">
-                        <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
-                          {ex.bestWeight > 0
-                            ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
-                            : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
+                  {exerciseSummary
+                    .filter(
+                      (ex) =>
+                        !activeMuscleGroup ||
+                        ex.muscleGroup === activeMuscleGroup
+                    )
+                    .map((ex) => (
+                      <div
+                        key={ex.name}
+                        className={cn(
+                          "flex items-center justify-between px-4 py-3",
+                          activeMuscleGroup && "bg-lifting/5"
+                        )}
+                      >
+                        <p className="min-w-0 flex-1 text-sm text-foreground break-words">
+                          {ex.name}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {ex.setsCompleted}/{ex.totalSets} sets
-                        </p>
+                        <div className="text-right shrink-0 ml-3">
+                          <p className="text-sm font-mono tabular-nums font-semibold text-lifting-strong">
+                            {ex.bestWeight > 0
+                              ? `${formatKitLoad(ex.bestWeight, liftUnit, ex.exerciseId)} × ${ex.bestReps}${ex.repUnit === "seconds" ? " s" : ""}`
+                              : `${ex.bestReps} ${ex.repUnit === "seconds" ? "s" : "reps"}`}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ex.setsCompleted}/{ex.totalSets} sets
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               </div>
             </details>

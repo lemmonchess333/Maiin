@@ -1285,10 +1285,6 @@ describe("form controls share the field primitive", () => {
       count: 1,
       why: "a search bar: filled, borderless, with its magnifier",
     },
-    "src/components/social/views/PeopleView.tsx": {
-      count: 1,
-      why: "a search bar: filled, borderless, with its magnifier",
-    },
     "src/components/run/TreadmillMode.tsx": {
       count: 1,
       why: "the run screen's dark stage, white on translucent white",

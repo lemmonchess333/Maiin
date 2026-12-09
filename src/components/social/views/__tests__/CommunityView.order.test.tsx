@@ -202,7 +202,7 @@ const filledButtons = () =>
     .map((b) => b.getAttribute("aria-label") ?? b.textContent);
 
 describe("the Together page's order", () => {
-  it("is This week, then Circles, then Discover", async () => {
+  it("is Circles, then This week, then Discover", async () => {
     circlesHook.circles = [circle("c1", "Sunday long runs", 3)];
     seedFirestore({
       [`challenges/${MONTH_ID}/participants/me`]: {
@@ -222,7 +222,7 @@ describe("the Together page's order", () => {
     await openTogether();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)
-    ).toEqual(["This week", "Circles", "Discover"]);
+    ).toEqual(["Circles", "This week", "Discover"]);
 
     const week = screen.getByRole("region", { name: "This week" });
     const weekly = within(week).getByRole("button", {
@@ -412,20 +412,15 @@ describe("on a new Tropos (App1 Q6)", () => {
     await openTogether();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)
-    ).toEqual(["This week", "Circles", "Discover"]);
+    ).toEqual(["Circles", "This week", "Discover"]);
     // The weekly challenge, no one in it yet: under its name.
     const band = document.querySelector(
       "[data-challenge-medal-band]"
     ) as HTMLElement;
     expect(within(band).getByText("Weekly Warrior")).toBeInTheDocument();
     expect(within(band).getByText("Filling up")).toBeInTheDocument();
-    // The league, which the server has not counted anyone for.
-    expect(
-      await screen.findByText("The league starts once 10 people have joined.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Join the league" })
-    ).toBeInTheDocument();
+    // Weekly league is pruned from Together's everyday flow.
+    expect(screen.queryByRole("button", { name: "Join the league" })).toBeNull();
     // A Space with no members yet.
     expect(
       screen.getByRole("link", { name: /^Runners\b/ }).textContent

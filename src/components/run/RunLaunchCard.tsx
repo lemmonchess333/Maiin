@@ -268,7 +268,11 @@ export default function RunLaunchCard({
           </div>
         )}
 
-        <ShoeSelector selectedShoeId={selectedShoeId} onSelect={onSelectShoe} />
+        <ShoeSelector
+          selectedShoeId={selectedShoeId}
+          onSelect={onSelectShoe}
+          activityType={workout.type}
+        />
       </div>
 
       <div className="safe-area-pb pb-5 pt-3 space-y-2 shrink-0">

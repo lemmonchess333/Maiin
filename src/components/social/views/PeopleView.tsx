@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { EmptyState as HexEmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import InviteFriendCard from "@/components/social/InviteFriendCard";
 import InviteCodeEntry from "@/components/social/InviteCodeEntry";
@@ -70,6 +71,7 @@ export default function PeopleView({
   const {
     people: suggestedPeople,
     loading: suggestedLoading,
+    error: suggestedError,
     refresh: refreshSuggestions,
     remove: removeSuggestion,
   } = useSuggestedPeople(
@@ -247,7 +249,7 @@ export default function PeopleView({
                   : "Search people"
               }
               disabled={isRestricted}
-              className="w-full h-12 pl-10 pr-11 rounded-xl bg-muted border border-border/50 text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+              className="ds-input h-12 pl-10 pr-11 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             />
             {searching ? (
               <div
@@ -346,14 +348,15 @@ export default function PeopleView({
           <div className="flex items-center justify-between">
             <SectionHeading>Suggested people</SectionHeading>
             {suggestedPeople.length > 0 && !suggestionsPending && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={refreshSuggestions}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground"
                 aria-label="Refresh suggestions"
               >
                 Refresh
-              </button>
+              </Button>
             )}
           </div>
           {suggestionsPending && suggestedPeople.length === 0 ? (
@@ -376,6 +379,12 @@ export default function PeopleView({
                 </div>
               ))}
             </div>
+          ) : suggestedError && suggestedPeople.length === 0 ? (
+            <ErrorState
+              title="Couldn’t load suggestions"
+              description="Check your connection and try again."
+              retry={{ label: "Retry", onClick: refreshSuggestions }}
+            />
           ) : suggestedPeople.length === 0 ? (
             /* Wave3 F — designed hexagon empty state, complementing
                (not replacing) the "Invite a training partner" card

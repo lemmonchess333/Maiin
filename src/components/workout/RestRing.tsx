@@ -142,7 +142,7 @@ export default function RestRing({
               key={preset.seconds}
               variant="secondary"
               size="sm"
-              className="px-3 font-mono tabular-nums"
+              className="min-h-11 px-3 font-mono tabular-nums"
               onClick={() => {
                 onExtend(preset.seconds - (target - seconds));
                 setPresetsOpen(false);
@@ -161,7 +161,7 @@ export default function RestRing({
             <Button
               variant="secondary"
               size="sm"
-              className="whitespace-nowrap px-3"
+              className="min-h-11 whitespace-nowrap px-3"
               aria-label="Remove 15 seconds of rest"
               onClick={() => onExtend(-15)}
             >
@@ -173,7 +173,7 @@ export default function RestRing({
           <Button
             variant="secondary"
             size="sm"
-            className="whitespace-nowrap px-3"
+            className="min-h-11 whitespace-nowrap px-3"
             aria-label="Add 15 seconds of rest"
             onClick={() => onExtend(15)}
           >
@@ -185,7 +185,7 @@ export default function RestRing({
           <Button
             variant="ghost"
             size="sm"
-            className="whitespace-nowrap px-3"
+            className="min-h-11 whitespace-nowrap px-3"
             onClick={onStop}
           >
             End rest

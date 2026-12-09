@@ -98,7 +98,6 @@ import {
 import { sessionCompleteCue } from "../lib/runCueCopy";
 import IntervalStepShell from "../components/run/IntervalStepShell";
 import TreadmillMode from "../components/run/TreadmillMode";
-import PaceZoneBar from "../components/run/PaceZoneBar";
 import RunBottomSheet from "../components/run/RunBottomSheet";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import BackToStartChip from "../components/run/BackToStartChip";
@@ -1578,6 +1577,7 @@ export default function Run() {
         ...(requiresManualDistance(runConfig) && manualDistanceDraftRef.current
           ? { manualDistanceDraft: manualDistanceDraftRef.current }
           : {}),
+        ...(manualLapAnchors.length > 0 ? { manualLapAnchors } : {}),
       };
       const saved = writeStoredRun(uid, snapshot);
       // A boolean state bails out on repeated failures/successes. Updating a
@@ -1585,7 +1585,15 @@ export default function Run() {
       setSnapshotWriteFailed(!saved);
       return saved;
     },
-    [runConfig, phase, timer, gps, profile?.uid, player.checkpoint]
+    [
+      runConfig,
+      phase,
+      timer,
+      gps,
+      profile?.uid,
+      player.checkpoint,
+      manualLapAnchors,
+    ]
   );
 
   /* The run's config as it finishes. A run started on this visit before
@@ -1686,6 +1694,7 @@ export default function Run() {
         ? (resumePrompt.manualDistanceDraft ?? null)
         : null
     );
+    setManualLapAnchors(resumePrompt.manualLapAnchors ?? []);
     const coachingRestored = !!(
       resumeCoaching?.checkpoint &&
       resumeCoaching.segments &&
@@ -2411,7 +2420,7 @@ export default function Run() {
       : player.lapSplits(clockAtFinish, gps.distance);
     const manualLapSplits = buildManualLapSplits(
       manualLapAnchors,
-      moving.seconds,
+      clockAtFinish,
       finalDistance
     );
     const lapSplits =
@@ -2719,6 +2728,14 @@ export default function Run() {
     timer.start(at);
     haptic("go");
   }, [gps, timer, replaceManualDistanceDraft, stampRunStart]);
+
+  const handleCancelAcquiring = useCallback(() => {
+    gps.stop();
+    if (profile?.uid) discardStoredSession(profile.uid, identityRef.current);
+    // Back to the run's own card, where Customise is.
+    setArrival("done");
+    dispatch({ type: "CANCEL_ACQUIRING" });
+  }, [gps, profile]);
 
   if (locked && (phase === "active" || phase === "paused")) {
     return (
@@ -3216,19 +3233,14 @@ export default function Run() {
                   >
                     On a treadmill
                   </Button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      gps.stop();
-                      // Back to the run's own card, where Customise is.
-                      setArrival("done");
-                      dispatch({ type: "CANCEL_ACQUIRING" });
-                    }}
-                    className="text-sm"
-                    style={{ color: "rgba(255,255,255,0.7)" }}
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    onClick={handleCancelAcquiring}
+                    className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             );
@@ -3312,21 +3324,6 @@ export default function Run() {
                   signalQuality={gps.signalQuality}
                 />
               </div>
-
-              {(runConfig?.activityType === "tempo" ||
-                runConfig?.activityType === "intervals") &&
-                judgingPace &&
-                barPace !== null && (
-                  <div className="absolute top-[calc(var(--safe-top)+2.5rem)] left-4 right-4 z-50">
-                    <PaceZoneBar
-                      /* The last 30 seconds, as the alerts read it: the whole
-                     run's average carries the warm-up into every reading. */
-                      currentPace={clockHeld ? 0 : (currentRollingPaceSec ?? 0)}
-                      targetPace={barPace}
-                      tolerance={15}
-                    />
-                  </div>
-                )}
 
               <RunMap
                 points={gps.points}
@@ -3518,8 +3515,23 @@ export default function Run() {
                   ) : undefined
                 }
                 weightKg={profile?.weightKg || 70}
+                uid={user?.uid}
                 bpm={hr.bpm}
                 hrZone={hr.zone}
+                paceZone={
+                  (runConfig?.activityType === "tempo" ||
+                    runConfig?.activityType === "intervals") &&
+                  judgingPace &&
+                  barPace !== null
+                    ? {
+                        currentPace: clockHeld
+                          ? 0
+                          : (currentRollingPaceSec ?? 0),
+                        targetPace: barPace,
+                        tolerance: 15,
+                      }
+                    : null
+                }
               />
             </div>
           )}
@@ -3578,6 +3590,12 @@ export default function Run() {
           confirmLabel="Leave"
           onConfirm={() => {
             setShowLeaveConfirm(false);
+            if (timer.isRunning) timer.pause();
+            if (isOutdoorGpsRun(runConfig)) gps.stop();
+            writeSnapshot("paused", {
+              accumulatedSeconds: timer.getAccumulatedSeconds(),
+              isRunning: false,
+            });
             navigate("/");
           }}
           onCancel={() => setShowLeaveConfirm(false)}
