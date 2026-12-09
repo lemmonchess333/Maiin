@@ -580,7 +580,7 @@ describe("the composer's placeholder", () => {
     act(() => {
       vi.advanceTimersByTime(2 * 2800);
     });
-    expect(input).toHaveAttribute("placeholder", "Eggs");
+    expect(input).toHaveAttribute("placeholder", "Try “eggs on toast”");
     fireEvent.focus(input);
     expect(input).toHaveAttribute("placeholder", "Search a food");
   });
@@ -611,6 +611,45 @@ describe("a typed meal, kept and recovered", () => {
     expect(screen.getByLabelText("What did you eat")).toHaveValue(
       "2 eggs and toast"
     );
+  });
+
+  /* The list under the box is the focused field's. A kept meal used to
+     search the food database as the page opened, and a "No matches
+     found" list covered the page (the usual row's Log among it) before
+     the person had touched anything. */
+  it("searches for it only once the box is focused again", async () => {
+    const fetchMock = vi.fn(async (_url: string) => ({
+      ok: true,
+      json: async () => ({ products: [] }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const first = render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    const typed = screen.getByLabelText("What did you eat");
+    fireEvent.focus(typed);
+    fireEvent.change(typed, { target: { value: "Oatmeal & Banana" } });
+    await screen.findByText("No matches found");
+    first.unmount();
+    fetchMock.mockClear();
+
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    // Past the search's 400 ms wait: nothing asked, nothing drawn.
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    const searched = () =>
+      fetchMock.mock.calls.some(([url]) => url.includes("openfoodfacts"));
+    expect(searched()).toBe(false);
+    expect(screen.queryByText("No matches found")).not.toBeInTheDocument();
+
+    fireEvent.focus(screen.getByLabelText("What did you eat"));
+    expect(await screen.findByText("No matches found")).toBeInTheDocument();
+    expect(searched()).toBe(true);
   });
 
   it("offers to log it manually when a food can't be read", async () => {

@@ -9,6 +9,8 @@ import { preloadTab } from "@/lib/preloadTab";
 interface BottomNavigationProps {
   tabs: readonly { to: string; icon: TabIcon; label: string }[];
   pathname: string;
+  search?: string;
+  from?: string | null;
   /** The notification tray holds something unread: someone's props, a
    *  comment, a follow request (App1 Q34). A dot on Social, and the tab's
    *  name says so. It clears when the tray is opened, not on this tab. */
@@ -26,9 +28,11 @@ export const SOCIAL_NEW_ACTIVITY = "new activity";
 export default function BottomNavigation({
   tabs,
   pathname,
+  search,
+  from,
   socialNewActivity,
 }: BottomNavigationProps) {
-  const activeTab = activeTabForPath(pathname);
+  const activeTab = activeTabForPath(pathname, { search, from });
   const prefersReducedMotion = useReducedMotion();
 
   return (
@@ -104,7 +108,7 @@ export default function BottomNavigation({
                   // doesn't push siblings off-screen. Active state comes
                   // from activeTabForPath; Link also preserves aria-current
                   // on owned routes such as /user/:uid outside /social.
-                  "bottom-nav-link relative flex-1 min-w-0 min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-full py-1.5 motion-safe:transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:min-h-[44px] lg:rounded-xl lg:px-3.5 lg:py-2.5",
+                  "bottom-nav-link relative flex-1 min-w-0 min-h-[54px] flex flex-col items-center justify-center gap-[4px] rounded-full py-[6px] motion-safe:transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:min-h-[44px] lg:rounded-xl lg:px-3.5 lg:py-2.5",
                   isActive
                     ? "bottom-nav-link--active"
                     : "text-foreground hover:bg-muted/45"

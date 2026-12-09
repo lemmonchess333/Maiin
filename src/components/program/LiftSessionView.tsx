@@ -1,8 +1,11 @@
+import { EASE_OUT } from "@/lib/motion";
+import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
 import { liftInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import {
+  Suspense,
   useState,
   useMemo,
   useRef,
@@ -10,6 +13,8 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { useCustomExercises } from "@/lib/customExercises";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useLongPress } from "@/hooks/useLongPress";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -20,6 +25,10 @@ import {
 } from "@/features/program/liftDayStatus";
 import { changeStands } from "@/features/program/programOutcome";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
+
+const GymProfileSheet = lazyRetry(
+  () => import("@/components/program/GymProfileSheet")
+);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import {
@@ -29,6 +38,7 @@ import {
   liftWeekDayNames,
 } from "@/lib/liftDayLabel";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
+import { resolveLiftCoverPhoto } from "@/lib/planPhotos";
 import LiftPurpose from "@/components/program/LiftPurpose";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
 import {
@@ -195,6 +205,7 @@ export default function LiftSessionView({
     restoreRemovedExercise,
   } = program;
   const { user, profile, refreshProfile } = useAuth();
+  useCustomExercises(user?.uid);
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
   const todayKey = useLocalDateKey();
@@ -223,6 +234,9 @@ export default function LiftSessionView({
   // Skip confirmation
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
   const [skipTargetDay, setSkipTargetDay] = useState<number | null>(null);
+
+  // Switchable gym & travel equipment profile sheet
+  const [showGymProfileSheet, setShowGymProfileSheet] = useState(false);
 
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [addPickerDayIndex, setAddPickerDayIndex] = useState<number | null>(
@@ -614,13 +628,18 @@ export default function LiftSessionView({
     initial:
       direction === 0 ? false : motionSafe({ opacity: 0, x: direction * 16 }),
     animate: { opacity: 1, x: 0 },
-    transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const },
+    transition: { duration: 0.18, ease: EASE_OUT },
   };
 
   return (
     <>
       <div className="space-y-3" {...pagerProps}>
-        <m.div key={idx} {...dayEntrance}>
+        {/* Each block's key is its own: two siblings keyed `idx` both, and
+            React never took the first one away, so every day tapped left
+            the last day's card above the new one (the owner's recording,
+            1 December 2026: Pull A's card stayed on top while Push A, Pull
+            B and Legs B were picked). */}
+        <m.div key={`card-${idx}`} {...dayEntrance}>
           {selectedWorkout && (
             <div className="space-y-3">
               {/* ── Session hero — shared command-card chrome
@@ -632,6 +651,11 @@ export default function LiftSessionView({
                     editable exercise list stays its own body below. */}
               <SessionCommandCard
                 sport="lift"
+                coverPhoto={resolveLiftCoverPhoto(
+                  programState?.trainingBlock?.focus ??
+                    programState?.primaryGoal ??
+                    profile?.primaryGoal
+                )}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -766,8 +790,10 @@ export default function LiftSessionView({
               {/* Gives way to the week-level notice, as the level
                   suggestion does (`programNotices`): one notice under the
                   day at a time. */}
+              {/* As wide as the card above it: a notice is a card, not a
+                  line of the card's text, which the rows below indent. */}
               {showOutgrown && liftAdvice !== "deload" && (
-                <div className="px-3">
+                <div>
                   <OutgrownDayNotice
                     dayName={weekDayNames[idx] ?? selectedWorkout.dayName}
                     minutes={estimatedMinutes}
@@ -800,7 +826,7 @@ export default function LiftSessionView({
             within 260pt). Outside the day's animation, so they hold still
             while the days are swiped, and are counted once. */}
         {between}
-        <m.div key={idx} {...dayEntrance}>
+        <m.div key={`rows-${idx}`} {...dayEntrance}>
           {selectedWorkout && (
             <div className="space-y-3">
               {/* PROGRAM-ADAPT-01, post-de-interception home: the
@@ -869,7 +895,7 @@ export default function LiftSessionView({
                           >
                             <div
                               data-swipe-card="true"
-                              className="p-3 rounded-xl bg-card dark:card-shadow"
+                              className="p-3 rounded-xl bg-card surface-flat"
                             >
                               <ExerciseRowSummary
                                 exercise={ex}
@@ -890,7 +916,7 @@ export default function LiftSessionView({
                      row still opens the exercise's page on its Form tab,
                      still swipes and long-presses to its manage menu, and
                      still has the "…" that opens that menu visibly. */
-                  <div className="rounded-xl bg-card surface-flat overflow-hidden divide-y divide-border">
+                  <div className="rounded-xl bg-card surface-flat overflow-hidden divide-y divide-border/60">
                     {pairRuns(selectedWorkout.exercises).map((run) => {
                       const row = (ex: ProgramExercise, i: number) => (
                         <div key={rowId(ex, idx, i)} data-swipe-card="true">
@@ -932,7 +958,7 @@ export default function LiftSessionView({
                                     state: { initialTab: "form" },
                                   });
                                 }}
-                                className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors active:bg-muted"
+                                className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors hover:bg-muted/40 active:bg-muted"
                                 onTouchStart={(e) => {
                                   if (reorderMode) return;
                                   exercisePress.start(e, {
@@ -1012,7 +1038,7 @@ export default function LiftSessionView({
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition-all flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm dark:card-shadow"
+                    className="w-full py-3 text-center active:scale-[0.97] transition flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
                   >
                     <Plus className="size-4" /> Add exercise
                   </button>
@@ -1035,7 +1061,7 @@ export default function LiftSessionView({
                   History weeks are records, not prescriptions. */}
               {(status === "today" || status === "upcoming") &&
                 !isViewingHistory && (
-                  <div className="flex items-center justify-center">
+                  <div className="flex flex-wrap items-center justify-center gap-x-1">
                     {/* The chooser is a menu you ASK for, not an
                         interception. Only on the startable day — express
                         variants execute today's session. */}
@@ -1055,6 +1081,19 @@ export default function LiftSessionView({
                         Short on time?
                       </Button>
                     )}
+                    {status === "today" &&
+                      !selectedWorkout.completed &&
+                      session.startWithGymProfile && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            haptic("light");
+                            setShowGymProfileSheet(true);
+                          }}
+                        >
+                          Switch gym
+                        </Button>
+                      )}
                     {/* Ghost, like its neighbour, and a Button rather than
                         a hand-rolled one: a muted-foreground span reads as
                         disabled and gives a keyboard user no focus ring.
@@ -1087,7 +1126,7 @@ export default function LiftSessionView({
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 dark:card-shadow dark:border-transparent">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
                       ? "Your recorded sets and actual totals are ready to view."
@@ -1119,6 +1158,9 @@ export default function LiftSessionView({
       <AnimatePresence>
         {contextMenu && (
           <>
+            {/* Placed by the press (a long press's point, the ⋯ button's
+                foot), clamped to the screen; it grows from that point, so
+                it reads as the row's, not as a box from nowhere. */}
             <m.div
               initial={motionSafe({ opacity: 0 })}
               animate={{ opacity: 1 }}
@@ -1136,14 +1178,18 @@ export default function LiftSessionView({
               }`}
               initial={motionSafe({ opacity: 0, scale: 0.95 })}
               animate={{ opacity: 1, scale: 1 }}
-              exit={motionSafe({ opacity: 0, scale: 0.95 })}
-              transition={{ duration: 0.15 }}
+              /* Closing answers a tap, so it is quicker than opening. */
+              exit={motionSafe({
+                opacity: 0,
+                scale: 0.95,
+                transition: { duration: 0.1, ease: EASE_OUT },
+              })}
+              transition={{ duration: 0.15, ease: EASE_OUT }}
               className="fixed z-[201] bg-card rounded-xl shadow-lg border border-border/50 overflow-hidden"
-              style={{
-                top: Math.min(contextMenu.y, window.innerHeight - 220),
-                left: Math.min(contextMenu.x - 80, window.innerWidth - 200),
-                width: 200,
-              }}
+              style={menuAtPoint(contextMenu, {
+                width: window.innerWidth,
+                height: window.innerHeight,
+              })}
             >
               <button
                 type="button"
@@ -1262,6 +1308,7 @@ export default function LiftSessionView({
       {/* Exercise Picker — Add mode (scoped to addPickerDayIndex) */}
       <ExercisePicker
         open={showAddPicker}
+        allowCustom={false}
         headerTitle="Add exercise"
         existingExerciseIds={
           programState.workouts[addPickerDayIndex ?? idx]?.exercises.map(
@@ -1285,6 +1332,7 @@ export default function LiftSessionView({
       {replaceTarget !== null && (
         <ExercisePicker
           open={true}
+          allowCustom={false}
           headerTitle={`Replace ${programState.workouts[replaceTarget.dayIndex]?.exercises[replaceTarget.exIndex]?.name || "Exercise"}`}
           pickAction="Replace"
           currentExerciseId={
@@ -1297,6 +1345,32 @@ export default function LiftSessionView({
           }
           onClose={() => setReplaceTarget(null)}
         />
+      )}
+
+      {/* Switchable Gym & Travel Profile Sheet (non-destructive today override) */}
+      {showGymProfileSheet && selectedWorkout && (
+        <Suspense fallback={null}>
+          <GymProfileSheet
+            open
+            onClose={() => setShowGymProfileSheet(false)}
+            uid={user?.uid}
+            day={selectedWorkout}
+            defaultEquipment={profile?.equipment}
+            defaultBarbellAtHome={profile?.barbellAtHome}
+            defaultPullUpBar={profile?.pullUpBar}
+            injuries={profile?.injuries}
+            experience={profile?.experience}
+            onStartWithProfile={(adaptedDay, gymProfile) =>
+              session.startWithGymProfile?.(
+                idx,
+                adaptedDay,
+                gymProfile.id,
+                gymProfile.equipment
+              )
+            }
+            onOpenSettings={() => navigate("/settings/lift-plan")}
+          />
+        </Suspense>
       )}
     </>
   );

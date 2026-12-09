@@ -1,10 +1,12 @@
 import { IconButton } from "@/components/ui/IconButton";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import MotionMaxRoot from "@/components/MotionMaxRoot";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import type { CommentReaction } from "@/lib/socialApi";
 import { getTimeAgo } from "@/lib/timeAgo";
 import BlockAwareAvatar from "./BlockAwareAvatar";
+import ProfileLink from "./ProfileLink";
 import type { ActivityComments } from "@/hooks/useActivityComments";
 
 const REACTION_EMOJI: Record<CommentReaction, string> = {
@@ -38,28 +40,39 @@ export default function ActivityCommentRows({
           return (
             <m.div
               key={c.id}
-              layout
+              /* Position only: a row whose height changes (its reactions
+                 wrapping) is redrawn at its size, not stretched to it. */
+              layout="position"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, x: -100, height: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
               className="flex gap-2 group"
             >
-              <BlockAwareAvatar
+              <ProfileLink
                 uid={c.authorId}
-                photoURL={c.authorPhotoURL}
-                displayName={c.authorName}
-                size="sm"
-              />
+                ariaLabel={`View ${c.authorName}’s profile`}
+                className="shrink-0"
+              >
+                <BlockAwareAvatar
+                  uid={c.authorId}
+                  photoURL={c.authorPhotoURL}
+                  displayName={c.authorName}
+                  size="sm"
+                />
+              </ProfileLink>
               {/* Phase-6 hierarchy fix (visual audit W9): the message is
               the primary content — it reads at text-sm in foreground,
               with author (semibold) and timestamp (caption) as the
               supporting metadata. */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm leading-snug break-words">
-                  <span className="text-xs font-semibold text-foreground">
+                  <ProfileLink
+                    uid={c.authorId}
+                    className="text-xs font-semibold text-foreground hover:underline"
+                  >
                     {c.authorName}
-                  </span>{" "}
+                  </ProfileLink>{" "}
                   <span className="text-foreground/90">{c.text}</span>
                 </p>
                 {/* The time and the reactions wrap under each other when

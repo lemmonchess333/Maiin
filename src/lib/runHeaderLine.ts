@@ -32,6 +32,7 @@ import type { RaceGoal } from "@/features/program/runModeResolution";
 import type { UserProfile } from "@/lib/auth";
 import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";
 import { STARTER_STAGES } from "@/features/program/starterPlan";
+import { rollingStartAfterRecovery } from "@/features/program/rollingAfterRecovery";
 import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
@@ -79,6 +80,15 @@ export function runHeaderLine({
   // Run24 (3): a plan with no race date, on free running, by its goal and
   // its week. It has no last week, so no "of N".
   if (rollingGoal && runMode === "freeform") {
+    // Eng3 call 3 (L1): chosen during a race's recovery, it waits for it,
+    // and says when it starts, as a race plan's lead-in does.
+    if (phase === "recovery" && recoveryEndDate) {
+      const start = rollingStartAfterRecovery(recoveryEndDate);
+      if (todayKey < start)
+        return `${ROLLING_GOAL_NAMES[rollingGoal]} · Starts ${formatShortWeekdayDayMonth(
+          parseLocalDate(start)
+        )}`;
+    }
     return `${ROLLING_GOAL_NAMES[rollingGoal]} · Week ${(currentWeek ?? 0) + 1}`;
   }
   if (runMode === "starter") {

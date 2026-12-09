@@ -28,6 +28,8 @@ import {
   type HybridFormStatus,
   type HybridLoadPoint,
 } from "@/lib/hybridTrainingLoad";
+import { useUidForStorageKey } from "@/lib/auth";
+import { useCrossTrainingSessions } from "@/lib/crossTraining";
 
 const STATUS_LABELS: Record<
   Exclude<HybridFormStatus, "insufficient">,
@@ -127,8 +129,10 @@ function PmcTooltip({
         <p>Fitness: {row.fitness.toFixed(1)}</p>
         <p>Fatigue: {row.fatigue.toFixed(1)}</p>
         <p>Form: {formatSigned(row.form)}</p>
-        {row.liftLoad > 0 && <p>Lift load: {row.liftLoad.toFixed(0)} AU</p>}
-        {row.runLoad > 0 && <p>Run load: {row.runLoad.toFixed(0)} AU</p>}
+        {row.liftLoad > 0 && <p>Lifting: {row.liftLoad.toFixed(0)}</p>}
+        {row.runLoad > 0 && (
+          <p>Running &amp; cardio: {row.runLoad.toFixed(0)}</p>
+        )}
       </div>
     </div>
   );
@@ -137,13 +141,24 @@ function PmcTooltip({
 export default function HybridLoadCard({
   workouts,
   runs,
+  crossTraining,
   todayKey,
   programState,
 }: ComputeHybridTrainingLoadInput) {
+  const storageUid = useUidForStorageKey();
+  const { sessions: storedCrossTraining } = useCrossTrainingSessions(storageUid);
+  const activeCrossTraining = crossTraining ?? storedCrossTraining;
   const [showProjection, setShowProjection] = useState(true);
   const load = useMemo(
-    () => computeHybridTrainingLoad({ workouts, runs, todayKey, programState }),
-    [workouts, runs, todayKey, programState]
+    () =>
+      computeHybridTrainingLoad({
+        workouts,
+        runs,
+        crossTraining: activeCrossTraining,
+        todayKey,
+        programState,
+      }),
+    [workouts, runs, activeCrossTraining, todayKey, programState]
   );
   /* The days' loads rise, then fitness and fatigue draw across them; the
      forecast's dashed lines fade in as they draw. Recharts' own entrance
@@ -190,10 +205,10 @@ export default function HybridLoadCard({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="md"
               onClick={() => setShowProjection((v) => !v)}
               aria-pressed={showProjection}
-              className="-my-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="-my-2 min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               {showProjection ? "Hide forecast" : "Show forecast"}
             </Button>
@@ -329,7 +344,7 @@ export default function HybridLoadCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="inline-block h-0.5 w-3 rounded-full bg-primary"
+                className="inline-block h-0.5 w-3 rounded-full bg-lifting"
                 aria-hidden="true"
               />
               Fitness
@@ -345,7 +360,7 @@ export default function HybridLoadCard({
               <>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block size-2 rounded-sm bg-primary/35"
+                    className="inline-block size-2 rounded-sm bg-lifting/35"
                     aria-hidden="true"
                   />
                   Lift

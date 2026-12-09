@@ -38,13 +38,21 @@ describe("streakStanding", () => {
     expect(streakStanding(400, 400, none).next).toBeNull();
   });
 
-  it("follows the current streak, and says when its badge is already held", () => {
-    // Longest 40, five days into a new one: two days from 7 days in a row,
-    // held since the long one, not 55 days from the next badge to earn.
+  it("targets the next unearned tier ahead of the current streak, falling back only when all higher tiers are held", () => {
     const held = new Set(["three_day", "week_warrior", "two_week"]);
     const s = streakStanding(5, 40, held);
-    expect(s.next).toMatchObject({ days: 7, toGo: 2, earned: true });
-    expect(streakStanding(5, 40, none).next?.earned).toBe(false);
+    expect(s.next).toMatchObject({ days: 30, toGo: 25, earned: false });
+    expect(streakStanding(5, 40, none).next).toMatchObject({
+      days: 7,
+      toGo: 2,
+      earned: false,
+    });
+    const allHeld = new Set(STREAK_TIERS.map((t) => t.id));
+    expect(streakStanding(5, 400, allHeld).next).toMatchObject({
+      days: 7,
+      toGo: 2,
+      earned: true,
+    });
   });
 
   it("keeps the longest at least as long as the current streak", () => {
@@ -85,24 +93,39 @@ describe("the band's words", () => {
       title: "2 days to a 14-day streak",
       progress: "12 of 14 days",
       held: null,
-      best: "Longest 21 days, 10 days to pass it",
+      best: "Longest 21 days",
     });
   });
 
   it("says one day, never one days", () => {
     expect(words(13, 13).title).toBe("1 day to a 14-day streak");
-    expect(words(20, 21).best).toBe("Longest 21 days, 2 days to pass it");
+    expect(words(20, 21).best).toBe("Longest 21 days");
     expect(words(20, 20, []).best).toBe("This is your longest");
     expect(words(2, 2).title).toBe("1 day to a 3-day streak");
-    expect(words(0, 1).best).toBe("Longest 1 day, 2 days to pass it");
+    expect(words(0, 1).best).toBe("Longest 1 day");
   });
 
-  it("for a badge already held, points at the length and says it is held", () => {
-    expect(words(5, 40, ["three_day", "week_warrior"])).toEqual({
+  it("skips already-earned milestones to point at the next unearned streak goal", () => {
+    expect(words(1, 4, ["three_day"])).toEqual({
+      title: "6 days to a 7-day streak",
+      progress: "1 of 7 days",
+      held: null,
+      best: "Longest 4 days",
+    });
+  });
+
+  it("falls back to the next length and says it is held only when every higher tier is already earned", () => {
+    expect(
+      words(
+        5,
+        400,
+        STREAK_TIERS.map((t) => t.id)
+      )
+    ).toEqual({
       title: "2 days to a 7-day streak",
       progress: "5 of 7 days",
       held: "7 days in a row already earned",
-      best: "Longest 40 days, 36 days to pass it",
+      best: "Longest 400 days",
     });
   });
 
@@ -118,7 +141,7 @@ describe("the band's words", () => {
       title: "Year of Tropos",
       progress: null,
       held: null,
-      best: "Longest 500 days, 136 days to pass it",
+      best: "Longest 500 days",
     });
   });
 

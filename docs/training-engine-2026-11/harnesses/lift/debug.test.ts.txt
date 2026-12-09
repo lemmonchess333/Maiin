@@ -1,0 +1,29 @@
+import { it } from "vitest";
+import { simulateLiftSeason } from "@/test/sim/liftSeason";
+import { person } from "./seasonSweep.test";
+it("debug", () => {
+  const targets: Array<[number, string]> = JSON.parse(process.env.TARGETS ?? "[]");
+  for (const [i, id] of targets) {
+    const { persona, start, weeks } = person(i);
+    const log: string[] = [];
+    let last = new Map<string, string>();
+    const season = simulateLiftSeason(persona, {
+      weeks, seed: i, start,
+      progressionVariant: { name: "watch", start: () => (lift) => {
+        if (lift.before.exerciseId === id || lift.after.exerciseId === id)
+          log.push(`${lift.date} FINISH ${id}: plan ${lift.before.weight}x${lift.before.reps}${lift.before.repRangeMax ? "-" + lift.before.repRangeMax : ""} sets ${lift.before.sets} | lifted ${lift.lifted} x [${lift.reps.join(",")}]${lift.lighter ? " (lighter)" : ""} -> ${lift.after.weight}x${lift.after.reps} fails ${lift.after.consecutiveFailures} lastOK ${lift.after.lastSuccessfulWeight}`);
+        return lift.after;
+      } },
+      observeDay: (day) => {
+        const now = new Map<string, string>();
+        for (const d of day.state.workouts) for (const ex of d.exercises) if (ex.exerciseId === id) now.set(d.dayName, `${ex.weight}x${ex.reps} s${ex.sets}`);
+        for (const [k, v] of now) if (last.get(k) !== v) log.push(`${day.date} ${day.moment} PLAN ${k}: ${last.get(k) ?? "-"} => ${v}  [phase ${day.state.currentPhase} wk ${day.state.weekNumber}${day.state.easingBack ? " easingBack " + JSON.stringify(day.state.easingBack) : ""}${day.state.raceWeek ? " raceWeek " + day.state.raceWeek : ""}]`);
+        last = now;
+      },
+    });
+    console.log(`#### gen-${i} ${id} ${JSON.stringify({ start, ...persona.answers, breaks: persona.breaks, away: persona.awayFromApp, eases: persona.easesBackIn, share: persona.sessionShare, rir: persona.lifter.seedRir, cal: persona.calibrates, picks: persona.picksUpHeavier, actions: persona.actions })}`);
+    console.log(log.slice(0, Number(process.env.LINES ?? 40)).join("\n"));
+    console.log("EVENTS: " + season.events.filter((e) => /back|lighter|ease|Ease|deload|level/i.test(e)).slice(0, 8).join(" | "));
+    console.log("FAIL: " + season.failures.filter((f) => f.detail.includes(id)).slice(0, 3).map((f) => `${f.rule} ${f.at} ${f.detail}`).join(" | "));
+  }
+});

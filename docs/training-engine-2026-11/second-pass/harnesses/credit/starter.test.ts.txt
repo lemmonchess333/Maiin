@@ -1,0 +1,66 @@
+/**
+ * A starter week weighed by its runs: which runs move the stage on? Home
+ * fills a planned run only with a run that counts (`claimableRuns`:
+ * `isVolumeEligible`); the rollover weighs the week by the days of every
+ * recent saved run (`runDaysOf`), a run saved anyway included.
+ *
+ * Couch-to-5K's Sunday evening in its first stage, with the week's own runs
+ * replaced by: (1) two runs saved anyway (20 seconds each, a mis-start the
+ * finish screen called invalid), (2) two 1-minute runs.
+ */
+import { describe, it } from "vitest";
+import { DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { nextRunWeek } from "@/features/program/weekRollover";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { claimableRuns, claimMapFor } from "@/lib/runClaims";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { capture, day, mondayOf, savedRun } from "./capture";
+
+describe("starter stage", () => {
+  it("moves on for runs Home does not count", () => {
+    const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+    const persona = { name: "starter", start: DEFAULT_START, answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "new", experience: "beginner", runMode: "starter", weeklyRunDays: 3 } as never,
+      nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot: 26, weeklyMinutes: 0, runningWeeks: 0 }, runShare: 1 } } as unknown as LiftPersona;
+    const snaps = capture(persona, 4);
+    const sun = snaps.find(
+      (s) => s.moment === "evening" && new Date(s.date + "T12:00").getDay() === 0 && s.state.runPlan?.mode === "starter"
+    )!;
+    const wk = mondayOf(sun.date);
+    const keep = sun.runs.filter((r) => r.day < wk);
+    const tue = day(wk, 1);
+    const thu = day(wk, 3);
+    const cases = {
+      "as run": sun.runs,
+      "two runs saved anyway (20 s)": [
+        ...keep,
+        savedRun("a1", tue, 0.03, 20 / 60, { isInvalid: true, savedAnyway: true }),
+        savedRun("a2", thu, 0.03, 20 / 60, { isInvalid: true, savedAnyway: true }),
+      ],
+      "two 1-minute runs": [...keep, savedRun("b1", tue, 0.15, 1), savedRun("b2", thu, 0.15, 1)],
+      "nothing": keep,
+    };
+    for (const [name, runs] of Object.entries(cases)) {
+      const map = claimMapFor(sun.state.runDays ?? [], claimableRuns(runs), sun.state.manualCompletions ?? {}, sun.date);
+      const filled = (sun.state.runDays ?? []).filter((r) => r.id && map.get(r.id)?.claimedSavedRunId).length;
+      const count = trainingWeek({
+        weekKey: wk,
+        profile: sun.profile,
+        programState: sun.state,
+        workouts: sun.workouts,
+        runs,
+        now: new Date(sun.date + "T21:00"),
+      }).runs;
+      const next = nextRunWeek(
+        sun.state,
+        { weekStart: day(wk, 7), date: day(wk, 7) },
+        sun.profile,
+        "none",
+        datedRuns([...runs].sort((a, b) => b.completedAt.getTime() - a.completedAt.getTime()))
+      );
+      console.log(
+        `${name}: Home ${count.done} of ${count.planned}, ${filled} planned runs filled; stage ${sun.state.runPlan?.stage} -> ${next.runPlan?.stage}${next.starterFinishedOn ? " (finished)" : ""}; next week ${(next.runDays ?? []).map((r) => r.templateId).join(", ")}`
+      );
+    }
+  }, 300_000);
+});

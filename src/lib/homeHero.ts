@@ -154,6 +154,11 @@ export function heroLeadExercise<T extends HeroExercise>(
  *  min". One string, so the two places that name the same session use
  *  the same words. */
 export function aboutMinutes(minutes: number): string {
+  if (minutes >= 120) {
+    const hours = Math.floor(minutes / 60);
+    const rem = minutes % 60;
+    return rem > 0 ? `about ${hours} h ${rem} min` : `about ${hours} h`;
+  }
   return `about ${minutes} min`;
 }
 
@@ -459,8 +464,12 @@ function nextSessionWords(next: NextSession): string {
 
 /**
  * The next session, beside the week's count: "Long run tomorrow", "Lower A
- * on Monday". Null on a rest day whose hero already names it, and with no
- * session in the days ahead.
+ * on Monday". Null on a rest day whose hero already names it, with no
+ * session in the days ahead, and while the hero offers a new lifter's
+ * first workout and the plan's next day is that same workout: "Full Body
+ * A tomorrow" under a card that says Start Full Body A reads as two
+ * sessions, and lifts follow the rotation, so doing it today moves
+ * tomorrow on.
  */
 export function nextSessionLine(
   next: NextSession | null | undefined,
@@ -468,6 +477,11 @@ export function nextSessionLine(
 ): string | null {
   if (!next) return null;
   if (session.rest?.kind === "rest" && session.rest.tomorrow) return null;
+  if (
+    session.rest?.kind === "first-workout" &&
+    next.label === (session.rest.name ?? session.rest.workout.dayName)
+  )
+    return null;
   return nextSessionWords(next);
 }
 

@@ -123,7 +123,7 @@ test.describe("water total never travels backwards mid-tap", () => {
     await page.waitForLoadState("networkidle");
     await newAccountAtSetup(page, email, "test-password-123");
     await page
-      .getByRole("button", { name: /build muscle/i })
+      .getByRole("radio", { name: /strength first/i })
       .waitFor({ state: "visible", timeout: 30_000 });
 
     const res = await fetch(

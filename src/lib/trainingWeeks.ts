@@ -54,6 +54,7 @@ export function totalTimeLabel(seconds: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (h >= 100) return `${h}h`;
+  // eslint-disable-next-line tropos/unit-treatment -- a compact figure for a third of a phone's width, documented above, as formatVolume's "1.5k" is
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 

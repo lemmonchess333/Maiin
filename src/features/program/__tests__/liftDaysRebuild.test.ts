@@ -127,6 +127,62 @@ describe("Rebuild for the length", () => {
   });
 });
 
+/** A four-day plan on a Thursday with `done` of its days done, each
+ *  with the session it was saved as. */
+function weekUnderWay(done: number): ProgramState {
+  const state = structuredClone(buildPlan(makeInput()).programState);
+  state.workouts = state.workouts.map((day, i) =>
+    i < done
+      ? { ...day, completed: true, completedWorkoutId: `saved-${String(i)}` }
+      : day
+  );
+  return state;
+}
+
+describe("A new number of lift days mid-week (engine audit F5)", () => {
+  const saveWith = (existingState: ProgramState, liftDays: number) =>
+    buildPlan(
+      makeInput({
+        existingState,
+        preserveHistory: true,
+        liftDays,
+        preferredSplit: undefined,
+      })
+    ).programState.workouts;
+
+  it("keeps the sessions done this week, each with its saved session", () => {
+    const days = saveWith(weekUnderWay(3), 3);
+    expect(days).toHaveLength(3);
+    expect(days.every((d) => d.completed)).toBe(true);
+    expect(days.map((d) => d.completedWorkoutId).sort()).toEqual([
+      "saved-0",
+      "saved-1",
+      "saved-2",
+    ]);
+  });
+
+  it("leaves the days beyond them to do, and keeps a skipped day skipped", () => {
+    const existingState = weekUnderWay(2);
+    existingState.workouts[2] = { ...existingState.workouts[2], skipped: true };
+    const days = saveWith(existingState, 5);
+    expect(days).toHaveLength(5);
+    expect(days.filter((d) => d.completed)).toHaveLength(2);
+    expect(days.filter((d) => d.skipped === true)).toHaveLength(1);
+    expect(days.filter((d) => !d.completed && !d.skipped)).toHaveLength(2);
+  });
+
+  it("fills every day of a shorter week when more were done", () => {
+    const days = saveWith(weekUnderWay(3), 2);
+    expect(days).toHaveLength(2);
+    expect(days.every((d) => d.completed)).toBe(true);
+  });
+
+  it("marks nothing on a week with nothing done", () => {
+    const days = saveWith(weekUnderWay(0), 3);
+    expect(days.some((d) => d.completed || d.skipped)).toBe(false);
+  });
+});
+
 describe("keepWeekProgress", () => {
   const day = (dayName: string, extra: Partial<WorkoutDay> = {}): WorkoutDay =>
     ({

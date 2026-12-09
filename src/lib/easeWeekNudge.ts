@@ -93,6 +93,10 @@ export interface EaseWeekNudgeRun {
   /** A6: the persisted pace verdict tone; null/absent when the session
    *  had no judgeable target (freeform, custom, pre-A6 runs). */
   paceVerdictTone?: PaceVerdictTone | null;
+  /** The work was run at a pace the plan pinned, a goal-pace tempo's race
+   *  goal (`SavedRun.workPacePinned`): its verdict says how the goal
+   *  compares with the runner, not how fresh the runner is. */
+  workPacePinned?: boolean;
 }
 
 export interface EaseWeekNudgeInput {
@@ -196,9 +200,16 @@ function recentRuns(runs: EaseWeekNudgeRun[]): EaseWeekNudgeRun[] {
     });
 }
 
+/** A tempo whose verdict says something about fatigue: judged against the
+ *  pace window the runner's own fitness sets. A goal-pace tempo is judged
+ *  against the goal pace its blocks pinned, so one run slower than the
+ *  goal is no sign the runner needs an easier week, and none of its
+ *  verdicts says the quality came back (engine audit 2026-11, running 5;
+ *  the card's words are "slower than their pace window"). */
 function judgeableTempo(run: EaseWeekNudgeRun): boolean {
   return (
     run.activityType === "tempo" &&
+    run.workPacePinned !== true &&
     ["on", "slow", "fast"].includes(run.paceVerdictTone ?? "") &&
     run.routeQuality !== "poor" &&
     run.routeQuality !== "patchy"

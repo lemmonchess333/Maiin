@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { db } from "@/lib/firebase";
@@ -155,7 +155,6 @@ export function useReviewReminderInternal(
         ...REVIEW_NOTIFICATION,
         scheduleAt: fireAt,
         route: REVIEW_ROUTE,
-        kind: "review",
       });
     };
     chain.current = chain.current.then(reschedule, reschedule);
@@ -172,14 +171,20 @@ export function useReviewReminderInternal(
     activityKey,
   ]);
 
-  return {
-    prefs,
-    loading: !ready,
-    updatePrefs,
-    /** How it goes now: off, on the phone, or by push; null until known. */
-    delivery:
-      push === null ? null : reminderDelivery("review", prefs.enabled, push),
-  };
+  const delivery =
+    push === null ? null : reminderDelivery("review", prefs.enabled, push);
+  const loading = !ready;
+
+  return useMemo(
+    () => ({
+      prefs,
+      loading,
+      updatePrefs,
+      /** How it goes now: off, on the phone, or by push; null until known. */
+      delivery,
+    }),
+    [prefs, loading, updatePrefs, delivery]
+  );
 }
 
 /**

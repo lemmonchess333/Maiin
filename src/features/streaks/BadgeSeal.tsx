@@ -1,3 +1,4 @@
+import { EASE_OUT } from "@/lib/motion";
 import { m } from "framer-motion";
 import type { BadgeTier } from "./badges";
 import { TIER_PALETTES } from "./tierPalettes";
@@ -213,7 +214,7 @@ export function SealFace({
             filter={`url(#${idBase}-leak)`}
             initial={{ pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
           />
           <m.path
             d={d}
@@ -224,7 +225,7 @@ export function SealFace({
             strokeOpacity={0.9}
             initial={{ pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
           />
         </g>
       ))}
@@ -268,7 +269,7 @@ export function SealShards({ tier, idBase, size, imageSrc }: SealShardsProps) {
             }}
             transition={{
               duration: 0.6,
-              ease: [0.2, 0.8, 0.3, 1],
+              ease: EASE_OUT,
               delay: i * 0.015,
             }}
           >
@@ -329,7 +330,7 @@ export function SealSweep({ boxUnitsTall, dy }: SealSweepProps) {
         }}
         initial={{ x: "-120%" }}
         animate={{ x: "260%" }}
-        transition={{ duration: 0.55, ease: "easeOut" }}
+        transition={{ duration: 0.55, ease: EASE_OUT }}
       />
     </m.div>
   );
@@ -360,7 +361,7 @@ export function SealDust({ tier }: { tier: BadgeTier }) {
           animate={{ x: d.dx, y: d.dy, opacity: 0, scale: 0.4 }}
           transition={{
             duration: 0.55 + (i % 3) * 0.08,
-            ease: [0.2, 0.8, 0.3, 1],
+            ease: EASE_OUT,
             delay: 0.02 * (i % 4),
           }}
         />

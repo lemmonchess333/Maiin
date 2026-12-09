@@ -177,9 +177,13 @@ describe("WeeklyReview — a review that could not be read", () => {
     expect(mockDismiss).not.toHaveBeenCalled();
   });
 
-  it("a review that was read retires Home's entry", () => {
-    mockReview = normal();
+  it("retires Home's entry once the user reaches the final slide, not on slide 1 mount", () => {
+    mockReview = normal({
+      training: { ...normal().training, prsHit: null, best: null },
+    });
     renderRecap();
+    expect(mockDismiss).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "The week ahead" }));
     expect(mockDismiss).toHaveBeenCalledTimes(1);
   });
 });
@@ -549,7 +553,7 @@ describe("WeeklyReview — the week's seven days lead", () => {
     renderRecap();
     const next = screen.getByRole("button", { name: "Your best moment" });
     const foot = next.closest("[data-slide-foot]");
-    expect(foot).toHaveClass("sticky", "-bottom-4", "bg-background");
+    expect(foot).toHaveClass("sticky", "-bottom-4", "border-t", "bg-background/95");
     expect(foot).toHaveTextContent("You trained more than your usual week.");
     // Under the counts, so they scroll beneath it.
     const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");

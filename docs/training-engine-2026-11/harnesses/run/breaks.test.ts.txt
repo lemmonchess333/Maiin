@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import { runCoachingFindings } from "@/test/sim/runCoaching";
+import type { LifterSetup } from "@/test/sim/lifter";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+
+it("breaks in a marathon build", () => {
+  const out: string[] = [];
+  for (const [label, breaks] of [["none", []], ["1 wk at wk 6", [6]], ["2 wk at wk 6-7", [6, 7]], ["4 wk at wk 6-9", [6, 7, 8, 9]], ["3 wk at peak wk 11-13", [11, 12, 13]], ["2 wk into taper wk 14-15", [14, 15]], ["6 wk at wk 4-9", [4, 5, 6, 7, 8, 9]]] as const)
+    for (const away of [false, true]) {
+      const persona = {
+        name: `brk-${label}-${String(away)}`, start: at(0, 0),
+        answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "regular", runMode: "race_prep", experience: "beginner", weeklyRunDays: 4, raceDistance: "marathon", raceTargetDate: at(16, 6) } as never,
+        nutrition: "maintain", ...NO_LIFTING, breaks, awayFromApp: away,
+        running: { runner: { vdot: 44, weeklyMinutes: 200, runningWeeks: 150 }, runShare: 1 },
+      } as unknown as LiftPersona;
+      const season = simulateLiftSeason(persona, { weeks: 18, seed: 7 });
+      out.push(`== ${label} | away from app: ${String(away)} | failures ${JSON.stringify([...new Set(season.failures.map((f) => f.rule))])} | coaching ${JSON.stringify(runCoachingFindings(season, persona))}`);
+      out.push("   long km by week: " + season.runWeeks.map((w) => `${breaks.includes(w.week as never) ? "*" : ""}${w.longKm || (w.planned.some((p) => p.includes("race")) ? "RACE" : "-")}`).join(" "));
+      out.push("   week minutes:    " + season.runWeeks.map((w) => `${Math.round(w.plannedMinutes)}`).join(" "));
+      out.push("   events: " + season.events.filter((e) => !e.includes("derived") && !e.includes("injury")).slice(0, 8).join(" | "));
+    }
+  console.log(out.join("\n"));
+}, 600000);

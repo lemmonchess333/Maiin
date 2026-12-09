@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import {
   arrow,
   autoUpdate,
@@ -246,7 +247,7 @@ export default function GuideHint({
       <m.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: 0.2, ease: EASE_OUT }}
       >
         <div className="rounded-2xl border border-border bg-card p-4 pb-2 shadow-lg">
           <div className="flex items-center gap-2">

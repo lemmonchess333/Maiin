@@ -10,9 +10,16 @@
  * Pure XML scanning (no DOMParser / external parser): works identically in
  * Node and browser without executing DTDs or XML entities.
  */
+import { collection, getDocsFromServer } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { flushQueue, queueDurableWrite } from "@/lib/offlineQueue";
-import { localDateString } from "@/lib/dateHelpers";
+import { applyPrivacyZones, type PrivacyZone } from "@/lib/privacyZones";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
 import {
   calculateSplits,
   detectBestEfforts,
@@ -46,7 +53,11 @@ export type GpxImportErrorCode =
   /** The file names a sport that is not running (`importedSport`). */
   | "GPX_NOT_A_RUN"
   /** It moves faster than anyone runs for a minute or more. */
-  | "GPX_TOO_FAST";
+  | "GPX_TOO_FAST"
+  /** A run already saved covers the same time (`sameRunSaved`). */
+  | "GPX_ALREADY_SAVED"
+  /** Privacy zones could not be verified from the server (fail closed). */
+  | "GPX_PRIVACY_ZONES_UNAVAILABLE";
 
 export class GpxImportError extends Error {
   readonly code: GpxImportErrorCode;
@@ -203,13 +214,13 @@ function decodeXmlEntities(raw: string): string {
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_m, dec: string) => {
       const code = Number(dec);
-      return Number.isFinite(code) && code > 0
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
         ? String.fromCodePoint(code)
         : "";
     })
     .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
       const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
         ? String.fromCodePoint(code)
         : "";
     });
@@ -482,6 +493,12 @@ export function parseGpxRun(
   xml: string,
   options: ParseGpxOptions = {}
 ): ParsedGpxRun {
+  if (xml && xml.length > MAX_GPX_FILE_BYTES) {
+    throw new GpxImportError(
+      "GPX_INVALID_XML",
+      "This GPX file is too large to import (max 15 MB)."
+    );
+  }
   if (!xml || !/<gpx\b/i.test(xml)) {
     throw new GpxImportError(
       "GPX_INVALID_XML",
@@ -585,6 +602,12 @@ export function parseTcxRun(
   xml: string,
   options: ParseGpxOptions = {}
 ): ParsedGpxRun {
+  if (xml && xml.length > MAX_GPX_FILE_BYTES) {
+    throw new GpxImportError(
+      "GPX_INVALID_XML",
+      "This TCX file is too large to import (max 15 MB)."
+    );
+  }
   if (!xml || !/<(?:[\w-]+:)?TrainingCenterDatabase\b/i.test(xml)) {
     throw new GpxImportError(
       "GPX_INVALID_XML",
@@ -861,12 +884,85 @@ export function parseRunFile(
   );
 }
 
+/**
+ * A saved run this file is the same run as: one whose time overlaps it by
+ * more than half the shorter of the two, other than this file's own import
+ * (importing the same file again stays idempotent). A run recorded on the
+ * phone and then imported from the watch was saved twice and counted twice
+ * everywhere: the week, the league, a challenge's distance (engine audit,
+ * 30 November 2026, C10). Strava turns such a file away as a duplicate.
+ * Null when there is none, and when the saved runs can't be read: the
+ * import then goes ahead, as it always did.
+ */
+async function sameRunSaved(
+  uid: string,
+  parsed: ParsedGpxRun
+): Promise<SavedRun | null> {
+  const day = (offset: number) =>
+    localDateString(addLocalDays(parseLocalDate(parsed.date), offset));
+  let saved: SavedRun[];
+  try {
+    saved = await fetchSavedRuns(uid, { since: day(-1), until: day(1) });
+  } catch {
+    return null;
+  }
+  const fileSpan = parsed.finishedAt - parsed.startedAt;
+  for (const run of saved) {
+    if (run.id === parsed.importId) continue;
+    const end = run.completedAt.getTime();
+    const start = run.startedAt?.getTime() ?? end - run.duration * 1000;
+    const shorter = Math.min(end - start, fileSpan);
+    const overlap =
+      Math.min(end, parsed.finishedAt) - Math.max(start, parsed.startedAt);
+    if (shorter > 0 && overlap > shorter / 2) return run;
+  }
+  return null;
+}
+
+async function fetchPrivacyZonesForImport(uid: string): Promise<PrivacyZone[]> {
+  try {
+    const snap = await getDocsFromServer(
+      collection(db, "users", uid, "privacyZones")
+    );
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: typeof data.name === "string" && data.name ? data.name : "Zone",
+        lat: Number(data.lat),
+        lon: Number(data.lon),
+        radiusMeters:
+          typeof data.radiusMeters === "number" && data.radiusMeters > 0
+            ? data.radiusMeters
+            : 500,
+      };
+    });
+  } catch {
+    throw new GpxImportError(
+      "GPX_PRIVACY_ZONES_UNAVAILABLE",
+      "Couldn’t verify your privacy zones before importing this GPS route. Check your connection and try again."
+    );
+  }
+}
+
 async function persistParsedRun(
   uid: string,
   parsed: ParsedGpxRun
 ): Promise<ImportedGpxRunSummary> {
+  if (await sameRunSaved(uid, parsed))
+    throw new GpxImportError(
+      "GPX_ALREADY_SAVED",
+      "This run is already in your history."
+    );
+  const storedPoints =
+    parsed.points.length > 0
+      ? applyPrivacyZones(
+          parsed.points,
+          await fetchPrivacyZonesForImport(uid)
+        )
+      : parsed.points;
   const finishedRun: FinishedRun = {
-    points: parsed.points,
+    points: storedPoints,
     startedAt: parsed.startedAt,
     recordingStartedAt: parsed.startedAt,
     finishedAt: parsed.finishedAt,

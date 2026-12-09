@@ -17,9 +17,13 @@ import {
 } from "@/lib/liveActivitySetting";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
+import { isNativePlatform } from "@/lib/platform";
 
 export default function LiveActivitiesGroup() {
   const [on, setOn] = useState(liveActivitiesOn);
+
+  // Lock Screen / Dynamic Island Live Activities only exist in the native app.
+  if (!isNativePlatform()) return null;
 
   function flip() {
     const next = !on;

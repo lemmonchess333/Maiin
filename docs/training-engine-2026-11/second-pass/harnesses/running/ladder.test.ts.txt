@@ -1,0 +1,36 @@
+/** The run-walk ladder and the starter goal when each session is cut short:
+ *  does a stage move on runs that did a fraction of it? */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { VirtualRunner, type RunSegment } from "@/test/sim/runner";
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+let share = 1;
+const original = VirtualRunner.prototype.run;
+VirtualRunner.prototype.run = function (segments: readonly RunSegment[], options?: { afterHeavyLegs?: boolean }) {
+  // Cut the session short: keep only the first `share` of its minutes.
+  let left = segments.reduce((n, s) => n + (s.minutes ?? (s.km ?? 0) * 7), 0) * share;
+  const segs: RunSegment[] = [];
+  for (const s of segments) {
+    const m = s.minutes ?? (s.km ?? 0) * 7;
+    if (left <= 0) break;
+    if (m <= left) { segs.push(s); left -= m; } else { segs.push({ ...s, minutes: left, km: undefined }); left = 0; }
+  }
+  return original.call(this, segs, options);
+};
+it("ladder on short sessions", () => {
+  for (const mode of ["starter", "race-5k", "build_5k"] as const)
+    for (const s of [1, 0.4, 0.2]) {
+      share = s;
+      const answers = mode === "starter" ? { runMode: "starter" } : mode === "race-5k" ? { runMode: "race_prep", raceDistance: "5k", raceTargetDate: at(14, 6) } : { runMode: "freeform", rollingGoal: "build_5k" };
+      const persona = { name: `lad-${mode}-${s}`, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: "new", weeklyRunDays: 3, experience: "beginner", ...answers } as never,
+        nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot: 26, weeklyMinutes: 0, runningWeeks: 0 }, runShare: 1 } } as unknown as LiftPersona;
+      const season = simulateLiftSeason(persona, { weeks: 12, seed: 7 });
+      const weeks = season.runWeeks.map((w) => (w.planned[0] ?? "-").split(":").pop()!.replace("run_walk_", "rw").replace("run_nonstop_", "ns")).join(" ");
+      const durs = season.runs.slice(0, 40).filter((_, i) => i % 3 === 0).map((r) => Math.round(r.done.minutes)).join(",");
+      console.log(`${mode} sessions cut to ${s * 100}%: first session of each week ${weeks} | minutes run (every 3rd run) ${durs} | counted ${season.runWeeks.reduce((n, w) => n + w.counted, 0)}/${season.runWeeks.reduce((n, w) => n + w.offered, 0)}`);
+    }
+  share = 1;
+}, 1_800_000);

@@ -85,3 +85,34 @@ describe("typed run distance", () => {
     }
   );
 });
+
+it("keeps one coral-filled action on screen at a time when paused (§14x)", () => {
+  h.unit = "km";
+  render(
+    <Entry
+      elapsed={600}
+      formatTime={formatClock}
+      onSave={vi.fn()}
+      onDiscard={vi.fn()}
+      isPaused
+      onPause={vi.fn()}
+      onResume={vi.fn()}
+    />
+  );
+
+  const resume = screen.getByRole("button", { name: "Resume run" });
+  const save = screen.getByRole("button", { name: "Save treadmill run" });
+  const input = screen.getByRole("textbox", {
+    name: "Distance from treadmill",
+  });
+
+  // Before a distance is typed, Save is disabled and Resume carries the coral fill.
+  expect(save).toBeDisabled();
+  expect(resume.style.border).toBe("");
+
+  // Once a valid distance is entered, Save takes the coral fill and Resume
+  // steps back to the neutral translucent puck so two filled buttons never compete.
+  fireEvent.change(input, { target: { value: "5.0" } });
+  expect(save).toBeEnabled();
+  expect(resume.style.border).toContain("solid");
+});

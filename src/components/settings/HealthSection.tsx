@@ -260,6 +260,7 @@ export default function HealthSection({
     setBusy("export");
     try {
       if (next && !(await requestWorkoutWritePermission())) {
+        await refresh();
         toast.error("Allow Tropos to add workouts in Apple Health settings.");
         return;
       }
@@ -452,13 +453,16 @@ export default function HealthSection({
                       Not available here
                     </p>
                   )}
-                  {writeAvailable === true && prefs.saveWorkoutsToHealth && (
-                    <p className="text-xs font-medium text-foreground mt-1">
-                      {writeAuthorization === "authorized"
-                        ? "Ready to save synced runs"
-                        : "Apple Health access needs attention"}
-                    </p>
-                  )}
+                  {writeAvailable === true &&
+                    prefs.saveWorkoutsToHealth &&
+                    !!uid &&
+                    !isWorkoutExportLocallyDisabled(uid) && (
+                      <p className="text-xs font-medium text-foreground mt-1">
+                        {writeAuthorization === "authorized"
+                          ? "Ready to save synced runs"
+                          : "Apple Health access needs attention"}
+                      </p>
+                    )}
                 </div>
                 <Toggle
                   className="ml-auto"
@@ -475,6 +479,8 @@ export default function HealthSection({
               </div>
               {writeAvailable === true &&
                 prefs.saveWorkoutsToHealth &&
+                !!uid &&
+                !isWorkoutExportLocallyDisabled(uid) &&
                 writeAuthorization !== "authorized" &&
                 writeAuthorization !== null && (
                   <Banner
@@ -492,7 +498,13 @@ export default function HealthSection({
                         variant="secondary"
                         onClick={async () => {
                           if (writeAuthorization === "notDetermined") {
-                            await requestWorkoutWritePermission();
+                            const granted =
+                              await requestWorkoutWritePermission();
+                            if (granted && uid && isNativePlatform()) {
+                              const { reconcilePendingHealthExports } =
+                                await import("@/lib/healthWorkoutExport");
+                              await reconcilePendingHealthExports(uid);
+                            }
                             await refresh();
                           } else {
                             await openHealthSettings();

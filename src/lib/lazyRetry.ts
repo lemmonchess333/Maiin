@@ -23,12 +23,21 @@ export function lazyRetry<T extends { default: ComponentType<any> }>(
         message.includes("Loading chunk") ||
         message.includes("Loading CSS chunk");
 
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+
       // Optional in-session surfaces use their local error boundary instead
-      // of reloading the page and interrupting an active recorder.
-      if (isChunkError && options.reloadOnChunkError !== false) {
-        // Clear SW caches so the next reload fetches fresh assets
+      // of reloading the page and interrupting an active recorder. When the
+      // device is offline, clearing SW caches and reloading would brick the
+      // cached shell into a browser offline screen, so rethrow locally instead.
+      if (isChunkError && options.reloadOnChunkError !== false && !isOffline) {
+        // Clear SW app caches (preserving form-art) so reload fetches fresh HTML
         if ("caches" in window) {
-          caches.keys().then((names) => names.forEach((n) => caches.delete(n)));
+          caches.keys().then((names) =>
+            names
+              .filter((n) => !n.includes("-form-art-"))
+              .forEach((n) => caches.delete(n))
+          );
         }
         // Only auto-reload once per session to avoid infinite loops
         const key = "chunk-retry";

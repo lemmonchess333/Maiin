@@ -1,6 +1,9 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pendingWeights, weightSyncFailed } from "@/lib/weightQueue";
-import { formatWeightInUnit } from "@/lib/weightUnits";
+import {
+  formatBodyWeightValue,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 import { collection, query, getDocs, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { formatDayMonth } from "@/utils/formatters";
@@ -40,6 +43,8 @@ interface HomeDataState {
      below for why a run cannot be recognised from `workouts`. */
   lastRunAtMs: number | null;
   lastWeightInfo: WeightInfo | null;
+  /** Up to the last 7 unique dated weigh-ins (ascending) for WeightTile's sparkline. */
+  recentWeights: { date: string; kg: number }[];
   /* #984 — direction derived from the logged weight history (7-day
      avg vs latest), used by the home tile when "Hide the number" is
      on. null when we can't call a direction (profile-fallback / one
@@ -60,7 +65,7 @@ export function useHomeData(
   user: { uid: string } | null,
   profile: UserProfile | null,
   workouts: Workout[],
-  weightUnit: "kg" | "lbs",
+  weightUnit: BodyWeightUnit,
   /**
    * The DAY's protein target — `useEffectiveTargets().protein`, the number
    * the macro rings on this same screen show. Passed in rather than read
@@ -93,12 +98,18 @@ export function useHomeData(
   const [state, setState] = useState<HomeDataState>({
     lastRunAtMs: null,
     lastWeightInfo: null,
+    recentWeights: [],
     weightTrend: null,
     loading: true,
     error: null,
   });
 
   const [weightVersion, setWeightVersion] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const prevRefreshTickRef = useRef(0);
+  const refresh = useCallback(() => {
+    setRefreshTick((v) => v + 1);
+  }, []);
   useEffect(() => {
     const refresh = () => {
       const latest = user?.uid
@@ -119,7 +130,7 @@ export function useHomeData(
             ...prev,
             lastWeightInfo: {
               kg: latest.kg,
-              weight: formatWeightInUnit(latest.kg, weightUnit),
+              weight: formatBodyWeightValue(latest.kg, weightUnit),
               date: formatDayMonth(new Date(`${latest.date}T12:00:00`)),
               rawDate: latest.date,
             },
@@ -137,10 +148,13 @@ export function useHomeData(
       if (!user?.uid) return;
 
       let cancelled = false;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state before async fetch
-      setState(function (prev) {
-        return { ...prev, loading: true, error: null };
-      });
+      const isPullRefresh = refreshTick !== prevRefreshTickRef.current;
+      prevRefreshTickRef.current = refreshTick;
+      if (!isPullRefresh) {
+        setState(function (prev) {
+          return { ...prev, loading: true, error: null };
+        });
+      }
 
       const startOfToday = parseLocalDate(today.key);
 
@@ -170,6 +184,7 @@ export function useHomeData(
         const errors: string[] = [];
         let lastRunAtMs: number | null = null;
         let weightInfo: WeightInfo | null = null;
+        let recentWeights: { date: string; kg: number }[] = [];
         let weightTrend: WeightTrendDirection = null;
 
         // Runs — read for the newest countable finish, which is the
@@ -193,7 +208,7 @@ export function useHomeData(
           const snap = results[1].value;
           if (snap.empty) {
             if (profile?.weightKg) {
-              const w = formatWeightInUnit(profile.weightKg, weightUnit);
+              const w = formatBodyWeightValue(profile.weightKg, weightUnit);
               weightInfo = {
                 kg: profile.weightKg,
                 weight: w,
@@ -238,13 +253,17 @@ export function useHomeData(
                 return a.date.localeCompare(b.date);
               });
               const latest = sorted[sorted.length - 1];
-              const w = formatWeightInUnit(latest.weight, weightUnit);
+              const w = formatBodyWeightValue(latest.weight, weightUnit);
               weightInfo = {
                 kg: latest.weight,
                 weight: w,
                 date: formatDayMonth(new Date(latest.date + "T12:00:00")),
                 rawDate: latest.date,
               };
+              recentWeights = sorted.slice(-7).map((entry) => ({
+                date: entry.date,
+                kg: entry.weight,
+              }));
               // #984 — derive direction from the logged history via
               // the shared calcWeightTrend util (7-day avg vs latest;
               // unit-agnostic, so we feed the raw kg values). Needs
@@ -265,7 +284,7 @@ export function useHomeData(
           errors.push("Couldn’t load your weight");
           // Fallback to profile weight
           if (profile?.weightKg) {
-            const w = formatWeightInUnit(profile.weightKg, weightUnit);
+            const w = formatBodyWeightValue(profile.weightKg, weightUnit);
             weightInfo = {
               kg: profile.weightKg,
               weight: w,
@@ -278,6 +297,7 @@ export function useHomeData(
         setState({
           lastRunAtMs,
           lastWeightInfo: weightInfo,
+          recentWeights,
           weightTrend,
           loading: false,
           error: errors.length > 0 ? errors.join("; ") : null,
@@ -288,7 +308,14 @@ export function useHomeData(
         cancelled = true;
       };
     },
-    [user?.uid, weightUnit, profile?.weightKg, weightVersion, today.key]
+    [
+      user?.uid,
+      weightUnit,
+      profile?.weightKg,
+      weightVersion,
+      refreshTick,
+      today.key,
+    ]
   );
 
   // Post-workout nudge — uses Date.now() so must be in useEffect, not useMemo
@@ -389,11 +416,46 @@ export function useHomeData(
       latestPending[0] >= state.lastWeightInfo.rawDate)
       ? {
           kg: latestPending[1],
-          weight: formatWeightInUnit(latestPending[1], weightUnit),
+          weight: formatBodyWeightValue(latestPending[1], weightUnit),
           date: formatDayMonth(new Date(`${latestPending[0]}T12:00:00`)),
           rawDate: latestPending[0],
         }
       : state.lastWeightInfo;
+  const mergedWeightByDate = new Map<string, number>();
+  for (const item of state.recentWeights) {
+    mergedWeightByDate.set(item.date, item.kg);
+  }
+  for (const [date, kg] of pendingByDate) {
+    mergedWeightByDate.set(date, kg);
+  }
+  const sortedWeights = [...mergedWeightByDate.entries()].sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  const recentEntries = sortedWeights.slice(-7);
+  const mergedSeries = recentEntries.map(([, kg]) => kg);
+  const weightDeltaKg =
+    mergedSeries.length >= 2
+      ? mergedSeries[mergedSeries.length - 1] - mergedSeries[0]
+      : null;
+  const weightDeltaPeriod = (() => {
+    if (recentEntries.length < 2) return null;
+    const firstMs = Date.parse(`${recentEntries[0][0]}T12:00:00Z`);
+    const lastMs = Date.parse(
+      `${recentEntries[recentEntries.length - 1][0]}T12:00:00Z`
+    );
+    if (!Number.isFinite(firstMs) || !Number.isFinite(lastMs)) return null;
+    const spanDays = Math.max(1, Math.round((lastMs - firstMs) / 86_400_000));
+    if (spanDays <= 14) return `${spanDays}d`;
+    if (spanDays <= 60) return `${Math.round(spanDays / 7)}w`;
+    return `${Math.round(spanDays / 30)}mo`;
+  })();
+  const latestDate = optimisticWeight?.rawDate ?? null;
+  const previousEntry = latestDate
+    ? [...sortedWeights].reverse().find(([d]) => d < latestDate) ?? null
+    : null;
+  const previousWeightInfo = previousEntry
+    ? { kg: previousEntry[1], rawDate: previousEntry[0] }
+    : null;
   const weightSyncStatus =
     queued.length > 0
       ? user?.uid && weightSyncFailed(user.uid)
@@ -405,6 +467,7 @@ export function useHomeData(
 
   return {
     lastWeightInfo: optimisticWeight,
+    previousWeightInfo,
     weightSyncStatus,
     weightAnnouncement:
       weightVersion > 0
@@ -413,8 +476,12 @@ export function useHomeData(
           : "Weight saved"
         : "",
     weightTrend: state.weightTrend,
+    weightSparkline: mergedSeries,
+    weightDeltaKg,
+    weightDeltaPeriod,
     postWorkoutNudge,
     loading: state.loading,
     error: state.error,
+    refresh,
   };
 }

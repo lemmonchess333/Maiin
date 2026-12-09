@@ -1,11 +1,20 @@
 /** SettingsUnitsAppearance — Units & appearance nested page (Set1.2). */
+import { useState } from "react";
 import { useAuth } from "@/lib/auth";
+import {
+  readThemePreference,
+  systemPrefersDark,
+  type ThemePreference,
+} from "@/lib/themePreference";
 import { writeString } from "@/lib/localStore";
 import SettingsSection from "@/components/settings/SettingsSection";
 import UnitsAppearanceSection from "@/components/settings/UnitsAppearanceSection";
 
 export default function SettingsUnitsAppearance() {
   const { profile, updateProfile } = useAuth();
+  const [themeMode, setThemeMode] = useState<ThemePreference>(() =>
+    readThemePreference(profile?.darkMode ?? true)
+  );
 
   async function toggleUnit(
     key:
@@ -13,11 +22,18 @@ export default function SettingsUnitsAppearance() {
       | "liftingWeightUnit"
       | "preferredHeightUnit"
       | "preferredDistanceUnit",
-    current: string
+    current: string,
+    next?: string
   ): Promise<void> {
     if (key === "preferredWeightUnit") {
+      const target =
+        next === "kg" || next === "lbs" || next === "st"
+          ? next
+          : current === "kg"
+            ? "lbs"
+            : "kg";
       await updateProfile({
-        preferredWeightUnit: current === "kg" ? "lbs" : "kg",
+        preferredWeightUnit: target,
       });
     } else if (key === "liftingWeightUnit") {
       /* Display, like its siblings: every load stays stored in kg. What
@@ -43,18 +59,31 @@ export default function SettingsUnitsAppearance() {
     }
   }
 
-  async function toggleDark(): Promise<void> {
-    const prev = !!profile?.darkMode;
-    const next = !prev;
-    // Optimistic DOM + stored-theme swap so the visual change is
-    // instant; revert both if the Firestore write fails.
-    document.documentElement.classList.toggle("dark", next);
-    writeString("tropos-dark-mode", String(next));
-    const result = await updateProfile({ darkMode: next });
+  async function selectTheme(next: ThemePreference): Promise<void> {
+    const prevMode = themeMode;
+    const prevDark = !!profile?.darkMode;
+    const nextDark = next === "system" ? systemPrefersDark() : next === "dark";
+    setThemeMode(next);
+    document.documentElement.classList.toggle("dark", nextDark);
+    writeString(
+      "tropos-dark-mode",
+      next === "system" ? "system" : String(nextDark)
+    );
+    const result = await updateProfile({ darkMode: nextDark });
     if (!result.ok) {
-      document.documentElement.classList.toggle("dark", prev);
-      writeString("tropos-dark-mode", String(prev));
+      const rollbackDark =
+        prevMode === "system" ? systemPrefersDark() : prevDark;
+      setThemeMode(prevMode);
+      document.documentElement.classList.toggle("dark", rollbackDark);
+      writeString(
+        "tropos-dark-mode",
+        prevMode === "system" ? "system" : String(prevDark)
+      );
     }
+  }
+
+  async function toggleDark(): Promise<void> {
+    await selectTheme(profile?.darkMode ? "light" : "dark");
   }
 
   // #984 "Hide the number" anti-anxiety mode. Mirrors toggleDark's
@@ -76,6 +105,8 @@ export default function SettingsUnitsAppearance() {
         profile={profile}
         toggleUnit={toggleUnit}
         toggleDark={toggleDark}
+        themeMode={themeMode}
+        selectTheme={selectTheme}
         toggleHideWeightNumber={toggleHideWeightNumber}
       />
     </SettingsSection>

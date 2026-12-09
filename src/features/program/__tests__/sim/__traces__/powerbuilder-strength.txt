@@ -137,14 +137,14 @@ w16 2026-06-22  plan week 16 deload  4/4 sessions  40–45 min
   squat           plan 147.5 × 5 × 2  1RM 162.7 logged 172.1  147.5×[5,5] hold
   bench-press     plan 100 × 5 × 2  1RM 117.5 logged 116.7  100×[5,5] hold
   deadlift        plan 172.5 × 5 × 2  1RM 205.7 logged 201.3  172.5×[5,5] hold
-  overhead-press  plan 60 × 5 × 2  1RM 69.6 logged 72.8  57.5×[8,6] hold | 57.5×[5] 60×[5] own
+  overhead-press  plan 57.5 × 8 × 2  1RM 69.6 logged 72.8  57.5×[8,6] hold | 57.5×[5,5] hold
   sets/days: Chest 8/2 · FrontDelts 8/2 · SideDelts 2/1 · RearDelts 6/2 · Triceps 8/2 · Lats 6/2 · UpperBack 8/4 · LowerBack 4/2 · Biceps 8/2 · Quads 6/2 · Hamstrings 10/2 · Glutes 10/2 · Calves 8/2 · Abs 2/1
 
 w17 2026-06-29  plan week 17 progression  3/4 sessions  59–61 min
   squat           plan 147.5 × 5 × 4  1RM 163.0 logged 172.1  147.5×[5,1] 127.5×[5,5] miss
   bench-press     plan 100 × 5 × 4  1RM 117.8 logged 116.7  100×[5,5,5,4] miss
   deadlift        plan 172.5 × 5 × 3  1RM 206.1 logged -
-  overhead-press  plan 62.5 × 5 × 4  1RM 69.7 logged 72.8  57.5×[8,8,6] hold | 57.5×[5] 60×[5,5,5] step
+  overhead-press  plan 60 × 5 × 4  1RM 69.7 logged 72.8  57.5×[8,8,6] hold | 57.5×[5,5,5,5] step
   sets/days: Chest 14/2 · FrontDelts 14/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 14/2 · Lats 11/2 · UpperBack 10/3 · LowerBack 3/1 · Biceps 14/2 · Quads 7/1 · Hamstrings 10/1 · Glutes 10/1 · Calves 6/1
   · 2026-06-30: took squat down to 127.5 kg (plan 147.5 × 5)
 
@@ -152,7 +152,7 @@ w18 2026-07-06  plan week 18 progression  4/4 sessions  59–61 min
   squat           plan 150 × 5 × 4  1RM 163.4 logged 172.1  147.5×[5,5] 127.5×[5,5] step
   bench-press     plan 90 × 5 × 4  1RM 118.1 logged 116.7  100×[5,5,5,4] LOWERED
   deadlift        plan 175 × 5 × 3  1RM 206.6 logged 201.3  172.5×[5,5,5] step
-  overhead-press  plan 65 × 5 × 4  1RM 69.9 logged 72.9  57.5×[8,8,6] hold | 57.5×[5] 62.5×[5,5,5] step
+  overhead-press  plan 62.5 × 5 × 4  1RM 69.9 logged 72.8  57.5×[8,8,6] hold | 60×[5,5,5,5] step
   sets/days: Chest 14/2 · FrontDelts 14/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 14/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 10/2 · Hamstrings 17/2 · Glutes 16/2 · Calves 13/2 · Abs 3/1
   · 2026-07-06: took seated-leg-curl down to 27.5 kg (plan 35 × 11)
 
@@ -160,30 +160,30 @@ w19 2026-07-13  plan week 19 progression  4/4 sessions  59–61 min
   squat           plan 150 × 5 × 4  1RM 163.8 logged 175.0  150×[5,2] 132.5×[5,5] miss
   bench-press     plan 92.5 × 5 × 4  1RM 118.3 logged 105.0  90×[5,5,5,5] step
   deadlift        plan 177.5 × 5 × 3  1RM 207.1 logged 204.2  175×[5,5,5] step
-  overhead-press  plan 65 × 5 × 4  1RM 70.0 logged 75.8  57.5×[8,8,8] reps | 57.5×[5] 65×[5,5,3] miss
+  overhead-press  plan 65 × 5 × 4  1RM 70.0 logged 72.9  57.5×[8,8,8] reps | 62.5×[5,5,5,5] step
   sets/days: Chest 14/2 · FrontDelts 14/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 14/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 10/2 · Hamstrings 17/2 · Glutes 16/2 · Calves 13/2 · Abs 3/1
 
 w20 2026-07-20  plan week 20 deload  4/4 sessions  40–45 min
   squat           plan 150 × 5 × 2  1RM 164.1 logged 160.0  150×[2] 130×[5] hold
   bench-press     plan 92.5 × 5 × 2  1RM 118.5 logged 107.9  92.5×[5,5] hold
   deadlift        plan 177.5 × 5 × 2  1RM 207.5 logged 207.1  177.5×[5,5] hold
-  overhead-press  plan 65 × 5 × 2  1RM 70.1 logged 75.8  57.5×[9,9] hold | 57.5×[5] 65×[5] hold
+  overhead-press  plan 65 × 5 × 2  1RM 70.1 logged 75.8  57.5×[9,9] hold | 65×[5,3] hold
   sets/days: Chest 8/2 · FrontDelts 8/2 · SideDelts 2/1 · RearDelts 6/2 · Triceps 8/2 · Lats 6/2 · UpperBack 8/4 · LowerBack 4/2 · Biceps 8/2 · Quads 6/2 · Hamstrings 10/2 · Glutes 10/2 · Calves 8/2 · Abs 2/1
   · 2026-07-22: took squat down to 130 kg (plan 150 × 5)
 
-w21 2026-07-27  plan week 21 progression  4/4 sessions  59–62 min
+w21 2026-07-27  plan week 21 progression  4/4 sessions  59–61 min
   squat           plan 150 × 5 × 4  1RM 164.5 logged 175.0  150×[5] 130×[5] 150×[2] 130×[5] miss
   bench-press     plan 95 × 5 × 4  1RM 118.7 logged 107.9  92.5×[5,5,5,5] step
   deadlift        plan 180 × 5 × 3  1RM 208.0 logged 207.1  177.5×[5,5,5] step
-  overhead-press  plan 65 × 5 × 4  1RM 70.3 logged 75.8  57.5×[9,9,9] reps | 57.5×[5] 65×[5,5,3] miss
-  sets/days: Chest 14/2 · FrontDelts 14/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 14/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 10/2 · Hamstrings 17/2 · Glutes 16/2 · Calves 13/2 · Abs 3/1
+  overhead-press  plan 65 × 5 × 4  1RM 70.3 logged 75.8  57.5×[9,9,9] reps | 65×[5,5,3,0] miss
+  sets/days: Chest 13/2 · FrontDelts 13/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 13/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 10/2 · Hamstrings 17/2 · Glutes 16/2 · Calves 13/2 · Abs 3/1
   · 2026-07-29: took squat down to 130 kg (plan 150 × 5)
 
 w22 2026-08-03  plan week 22 progression  4/4 sessions  59–62 min
   squat           plan 135 × 5 × 4  1RM 164.8 logged 175.0  150×[5] 130×[5] 150×[2] 130×[5] LOWERED
   bench-press     plan 97.5 × 5 × 4  1RM 118.9 logged 110.8  95×[5,5,5,5] step
   deadlift        plan 182.5 × 5 × 3  1RM 208.4 logged 210.0  180×[5,5,5] step
-  overhead-press  plan 57.5 × 10 × 3  1RM 70.4 logged 72.8  57.5×[8,6,5] hold | 57.5×[5] 65×[1] 55×[5,5] own
+  overhead-press  plan 57.5 × 10 × 3  1RM 70.4 logged 72.8  57.5×[8,6,5] hold | 65×[1] 55×[5,5,5] own
   sets/days: Chest 14/2 · FrontDelts 14/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 14/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 10/2 · Hamstrings 17/2 · Glutes 16/2 · Calves 13/2 · Abs 3/1
   · 2026-08-07: took overhead-press down to 55 kg (plan 65 × 5)
   · 2026-08-07: took db-bench down to 22.5 kg (plan 27.5 × 6)
@@ -199,23 +199,24 @@ w24 2026-08-17  plan week 24 deload  3/4 sessions  40–45 min
   squat           plan 137.5 × 5 × 2  1RM 165.2 logged -
   bench-press     plan 100 × 5 × 2  1RM 119.2 logged 116.7  100×[5,5] hold
   deadlift        plan 185 × 5 × 2  1RM 209.0 logged 215.8  185×[5,5] hold
-  overhead-press  plan 65 × 5 × 2  1RM 70.5 logged 76.7  57.5×[5] 65×[1] own | 57.5×[10,10] hold
+  overhead-press  plan 65 × 5 × 2  1RM 70.5 logged 76.7  65×[1] 57.5×[5] own | 57.5×[10,10] hold
   sets/days: Chest 8/2 · FrontDelts 8/2 · SideDelts 2/1 · RearDelts 6/2 · Triceps 8/2 · Lats 6/2 · UpperBack 6/3 · LowerBack 2/1 · Biceps 8/2 · Quads 2/1 · Hamstrings 4/1 · Glutes 4/1 · Calves 4/1 · Abs 2/1
 
 w25 2026-08-24  plan week 25 progression  3/4 sessions  59–62 min
   squat           plan 140 × 5 × 4  1RM 165.5 logged 160.4  137.5×[5] 130×[5] 137.5×[5] 130×[5] step
   bench-press     plan 100 × 5 × 4  1RM 119.3 logged -
   deadlift        plan 185 × 5 × 3  1RM 209.3 logged 203.5  185×[3,0] 157.5×[5] miss
-  overhead-press  plan 67.5 × 5 × 4  1RM 70.6 logged 75.8  57.5×[5] 65×[5,5,5] step
+  overhead-press  plan 67.5 × 5 × 4  1RM 70.6 logged 75.8  65×[5] 57.5×[5] 65×[5,5] step
   sets/days: Chest 7/1 · FrontDelts 7/1 · SideDelts 3/1 · RearDelts 4/1 · Triceps 7/1 · Lats 4/1 · UpperBack 8/3 · LowerBack 5/2 · Biceps 7/1 · Quads 10/2 · Hamstrings 16/2 · Glutes 15/2 · Calves 13/2 · Abs 3/1
   · 2026-08-28: took deadlift down to 157.5 kg (plan 185 × 5)
   · 2026-08-28: took seated-leg-curl down to 27.5 kg (plan 35 × 12)
+  · 2026-08-28: took cable-crunch down to 40 kg (plan 50 × 11)
 
-w26 2026-08-31  plan week 26 progression  4/4 sessions  59–63 min
+w26 2026-08-31  plan week 26 progression  4/4 sessions  59–61 min
   squat           plan 142.5 × 5 × 4  1RM 165.7 logged 163.3  140×[5] 130×[5] 140×[5] 130×[5] step
   bench-press     plan 102.5 × 5 × 4  1RM 119.5 logged 116.7  100×[5,5,5,5] step
   deadlift        plan 187.5 × 5 × 3  1RM 209.6 logged 215.8  185×[5] 157.5×[5] 185×[5] step
-  overhead-press  plan 67.5 × 5 × 4  1RM 70.7 logged 76.7  57.5×[10,8,6] hold | 57.5×[5] 67.5×[4,1] 57.5×[5] miss
+  overhead-press  plan 67.5 × 5 × 4  1RM 70.7 logged 76.7  57.5×[10,8,6] hold | 67.5×[4] 57.5×[5] 67.5×[1] 57.5×[5] miss
   sets/days: Chest 14/2 · FrontDelts 14/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 14/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 10/2 · Hamstrings 17/2 · Glutes 16/2 · Calves 13/2 · Abs 3/1
   · 2026-09-02: took overhead-press down to 57.5 kg (plan 67.5 × 5)
 
@@ -224,4 +225,4 @@ summary
   squat           1RM 150.0 → 165.7 (10.5%) · plan 135 → 142.5 kg · 23 sessions: 9 steps, 0 rep climbs, 4 holds, 8 misses, 1 lowered, 1 own weight
   bench-press     1RM 110.0 → 119.5 (8.6%) · plan 95 → 102.5 kg · 23 sessions: 11 steps, 0 rep climbs, 6 holds, 3 misses, 2 lowered, 1 own weight
   deadlift        1RM 191.3 → 209.6 (9.6%) · plan 120 → 187.5 kg · 23 sessions: 13 steps, 0 rep climbs, 6 holds, 2 misses, 1 lowered, 1 own weight
-  overhead-press  1RM 65.0 → 70.7 (8.8%) · plan 57.5 → 67.5 kg · 46 sessions: 9 steps, 4 rep climbs, 17 holds, 7 misses, 2 lowered, 7 own weight
+  overhead-press  1RM 65.0 → 70.7 (8.8%) · plan 57.5 → 67.5 kg · 46 sessions: 10 steps, 4 rep climbs, 18 holds, 6 misses, 2 lowered, 6 own weight

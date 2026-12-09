@@ -103,16 +103,22 @@ test.describe("onboarding screenshots", () => {
     // question, and Save your plan at its end makes the account.
     await openSetup(page);
 
-    // Step 0 (goal), signed out at /setup.
+    // The sport (DS12 call 2), signed out at /setup: both, for the race +
+    // lifting walkthrough.
     await page
-      .getByRole("button", { name: /build muscle/i })
+      .getByRole("radio", { name: "Run + strength", exact: true })
       .waitFor({ state: "visible", timeout: 30_000 });
-    await shootBoth(page, "onboarding-0-goal");
-    await tap(page, /build muscle/i);
+    await shootBoth(page, "onboarding-0-sport");
+    await page
+      .getByRole("radio", { name: "Run + strength", exact: true })
+      .click();
     await next(page);
 
-    // Select both activities for the race + lifting walkthrough.
-    await page.getByRole("radio", { name: "Both", exact: true }).click();
+    // Step 0 (goal).
+    await shootBoth(page, "onboarding-0-goal");
+    await page.getByRole("radio", { name: /build muscle/i }).click();
+    await next(page);
+
     // Step 1 — days per week (a default may already be selected).
     await shootBoth(page, "onboarding-1-days");
     await next(page);

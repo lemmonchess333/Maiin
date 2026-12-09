@@ -364,12 +364,14 @@ final class HeartRateSensorPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralManager
     }
 
     private func append(_ reading: [String: Any], to sessionId: String) {
-        guard var list = sessions[sessionId] else { return }
-        list.append(reading)
-        if list.count > Self.maxReadingsPerSession {
-            list.removeFirst(list.count - Self.maxReadingsPerSession)
+        // Changed in place: a copy taken out of the dictionary shares its
+        // storage with the one still in it, so each reading copied the
+        // whole run's list, 7,200 readings by the end of a two-hour run.
+        guard let count = sessions[sessionId]?.count else { return }
+        sessions[sessionId]?.append(reading)
+        if count + 1 > Self.maxReadingsPerSession {
+            sessions[sessionId]?.removeFirst(count + 1 - Self.maxReadingsPerSession)
         }
-        sessions[sessionId] = list
     }
 
     // MARK: - CBCentralManagerDelegate
@@ -428,9 +430,10 @@ final class HeartRateSensorPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralManager
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard peripheral.identifier == self.peripheral?.identifier else { return }
         setConnection("idle")
-        // Lost mid-run (out of range, the strap off the skin): ask again. The
-        // request does not time out, so it reconnects when the sensor is back.
-        if wantsConnection {
+        // Lost mid-run (out of range, the strap off the skin): ask again when
+        // Bluetooth is powered on. The request does not time out, so it
+        // reconnects when the sensor is back.
+        if wantsConnection && central.state == .poweredOn {
             setConnection("connecting")
             central.connect(peripheral, options: nil)
         }
@@ -440,18 +443,28 @@ final class HeartRateSensorPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralManager
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard error == nil,
-              let service = peripheral.services?.first(where: { $0.uuid == Self.heartRateService }) else { return }
+              let service = peripheral.services?.first(where: { $0.uuid == Self.heartRateService }) else {
+            central?.cancelPeripheralConnection(peripheral)
+            return
+        }
         peripheral.discoverCharacteristics([Self.heartRateMeasurement], for: service)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         guard error == nil,
-              let measurement = service.characteristics?.first(where: { $0.uuid == Self.heartRateMeasurement }) else { return }
+              let measurement = service.characteristics?.first(where: { $0.uuid == Self.heartRateMeasurement }) else {
+            central?.cancelPeripheralConnection(peripheral)
+            return
+        }
         peripheral.setNotifyValue(true, for: measurement)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        if error == nil, characteristic.uuid == Self.heartRateMeasurement, characteristic.isNotifying {
+        guard error == nil, characteristic.uuid == Self.heartRateMeasurement else {
+            central?.cancelPeripheralConnection(peripheral)
+            return
+        }
+        if characteristic.isNotifying {
             setConnection("connected")
         }
     }

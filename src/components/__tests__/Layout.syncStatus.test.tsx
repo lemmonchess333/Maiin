@@ -44,6 +44,10 @@ vi.mock("@/lib/offlineQueue", () => ({
 }));
 vi.mock("@/features/program/commandOutbox", () => ({
   outboxLength: (uid: string) => state.outbox[uid] ?? 0,
+  subscribeCommandOutbox: (listener: () => void) => {
+    state.listeners.add(listener);
+    return () => state.listeners.delete(listener);
+  },
 }));
 vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof import("framer-motion")>()),
@@ -191,15 +195,15 @@ describe("Layout pending changes", () => {
     );
   });
 
-  it("keeps polling programme commands while online", () => {
+  it("updates immediately when programme commands enter or leave the outbox while online", () => {
     render(<App />);
     state.outbox["account-a"] = 1;
-    act(() => vi.advanceTimersByTime(3000));
+    notifyQueue();
     expect(banner()).toBeEmptyDOMElement();
     act(() => vi.advanceTimersByTime(2000));
     expect(banner()).toHaveTextContent("1 change saved on this phone");
     state.outbox["account-a"] = 0;
-    act(() => vi.advanceTimersByTime(3000));
+    notifyQueue();
     expect(banner()).toBeEmptyDOMElement();
   });
 

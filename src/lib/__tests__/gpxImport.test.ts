@@ -3,12 +3,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
   queueDurableWrite: vi.fn(),
   flushQueue: vi.fn().mockResolvedValue(undefined),
+  fetchSavedRuns: vi.fn(),
 }));
 
+vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/offlineQueue", () => ({
   queueDurableWrite: (...args: unknown[]) => mocks.queueDurableWrite(...args),
   flushQueue: (...args: unknown[]) => mocks.flushQueue(...args),
+}));
+vi.mock("@/lib/savedRuns", () => ({
+  fetchSavedRuns: (...args: unknown[]) => mocks.fetchSavedRuns(...args),
 }));
 
 import {
@@ -18,6 +23,12 @@ import {
   parseRunFile,
   parseTcxRun,
 } from "@/lib/gpxImport";
+import {
+  failNextFirestore,
+  resetFirestore,
+  seedFirestore,
+  unfiredFailures,
+} from "@/test/firestoreHarness";
 
 /**
  * Generates a realistic GPX 1.1 track moving north at ~111 m per 0.001 deg lat.
@@ -96,6 +107,8 @@ ${segXml}
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetFirestore();
+  mocks.fetchSavedRuns.mockResolvedValue([]);
 });
 
 describe("parseGpxRun", () => {
@@ -228,6 +241,54 @@ describe("importRunFile (GPX)", () => {
     expect(payload.notes).toBe("Imported from GPX");
     expect(payload.points.length).toBeGreaterThan(0);
     expect(mocks.flushQueue).toHaveBeenCalledOnce();
+  });
+});
+
+/* C10 (engine audit, 30 November 2026): a run recorded on the phone and
+   imported from the watch was saved twice and counted twice everywhere. */
+describe("a file of a run already saved", () => {
+  // The sample's track: 07:00:00 to 07:09:50 UTC on 12 October 2026.
+  const saved = (id: string, start: string, end: string) => ({
+    id,
+    startedAt: new Date(start),
+    completedAt: new Date(end),
+    duration: (Date.parse(end) - Date.parse(start)) / 1000,
+  });
+
+  it("is turned away when a saved run covers the same time", async () => {
+    mocks.fetchSavedRuns.mockResolvedValue([
+      saved("phone", "2026-10-12T06:58:30Z", "2026-10-12T07:10:40Z"),
+    ]);
+    await expect(
+      importRunFile("u-123", buildSampleGpx())
+    ).rejects.toMatchObject({
+      code: "GPX_ALREADY_SAVED",
+      message: "This run is already in your history.",
+    });
+    expect(mocks.queueDurableWrite).not.toHaveBeenCalled();
+  });
+
+  it("comes in beside a run earlier the same day", async () => {
+    mocks.fetchSavedRuns.mockResolvedValue([
+      saved("morning", "2026-10-12T05:30:00Z", "2026-10-12T06:15:00Z"),
+    ]);
+    await importRunFile("u-123", buildSampleGpx());
+    expect(mocks.queueDurableWrite).toHaveBeenCalledOnce();
+  });
+
+  it("comes in again over its own import, as it always did", async () => {
+    const first = await importRunFile("u-123", buildSampleGpx());
+    mocks.fetchSavedRuns.mockResolvedValue([
+      saved(first.runId, "2026-10-12T07:00:00Z", "2026-10-12T07:09:50Z"),
+    ]);
+    await importRunFile("u-123", buildSampleGpx());
+    expect(mocks.queueDurableWrite).toHaveBeenCalledTimes(2);
+  });
+
+  it("comes in when the saved runs can't be read", async () => {
+    mocks.fetchSavedRuns.mockRejectedValue(new Error("offline"));
+    await importRunFile("u-123", buildSampleGpx());
+    expect(mocks.queueDurableWrite).toHaveBeenCalledOnce();
   });
 });
 
@@ -507,5 +568,45 @@ describe("only runs come in", () => {
     expect(
       parseTcxRun(buildSampleTcx({ includePosition: false })).distance
     ).toBeGreaterThan(1900);
+  });
+
+  it("ignores out-of-range XML numeric entities without throwing RangeError", () => {
+    const xml = buildSampleGpx({
+      name: "Run &#1114112; &#x110000; Safe",
+    });
+    const parsed = parseGpxRun(xml);
+    expect(parsed.name).toContain("Safe");
+  });
+
+  it("trims GPS coordinates inside user privacy zones before persisting imported runs", async () => {
+    seedFirestore({
+      "users/u1/privacyZones/home": {
+        name: "Home",
+        lat: 51.5,
+        lon: -0.12,
+        radiusMeters: 400,
+      },
+    });
+    const xml = buildSampleGpx({ pointCount: 80, stepLat: 0.0003 });
+    await importRunFile("u1", xml);
+    expect(mocks.queueDurableWrite).toHaveBeenCalledTimes(1);
+    const writtenDoc = mocks.queueDurableWrite.mock.calls[0][3] as {
+      points?: Array<{ lat: number; lon: number }>;
+    };
+    const persisted = writtenDoc.points ?? [];
+    expect(persisted.length).toBeLessThan(80);
+    expect(
+      persisted.every((p) => !(Math.abs(p.lat - 51.5) < 0.001 && p.lon === -0.12))
+    ).toBe(true);
+  });
+
+  it("fails closed when privacy zones cannot be verified from Firestore", async () => {
+    failNextFirestore("getDocs", { code: "unavailable" });
+    const xml = buildSampleGpx({ pointCount: 60 });
+    await expect(importRunFile("u1", xml)).rejects.toMatchObject({
+      code: "GPX_PRIVACY_ZONES_UNAVAILABLE",
+    });
+    expect(unfiredFailures()).toEqual([]);
+    expect(mocks.queueDurableWrite).not.toHaveBeenCalled();
   });
 });

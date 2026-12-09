@@ -117,8 +117,10 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      marathon 25 weeks out from about 3 km a run. The long run climbs a rung
      a done week from their 25 minutes, at the pace of their own runs, each
      rung past the single-run guard (`spike`, Run23's one-rung steps). The
-     marathon read whole (R1) gives a benchmark 5 VDOT under them, which
-     then calls their recovery runs too fast (`derived-low`, `easy-nag`).
+     marathon read whole (R1) gives a benchmark 5 VDOT under them
+     (`derived-low`). It waits for them to accept it, so it sets no paces,
+     and the run summary judges no run against it: it no longer calls
+     their recovery runs too fast.
      Six lift days leave a major group out of some weeks
      (`lift:acsm-coverage`). With the rolling base before its 20-week block
      (Run24 (3)) and the block's sizes kept (`RaceBlockInputs`), the build
@@ -156,7 +158,6 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      reads as one run of held weeks (`lift:stall:squat`). */
   "owner-marathon": [
     "derived-low",
-    "easy-nag",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
     "lift:stall:squat",

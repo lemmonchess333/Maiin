@@ -114,21 +114,27 @@ function hasAppliedLearnedTarget(capState) {
  * @returns {{ source: "formula"|"learned", value: number }|null}
  */
 function resolveScoringCalorieTarget(userData, effectiveTier) {
-  const formulaTarget =
-    userData && typeof userData.targetCalories === "number"
-      ? userData.targetCalories
+  const customTarget =
+    userData &&
+    typeof userData.customCalorieTarget === "number" &&
+    userData.customCalorieTarget > 0
+      ? userData.customCalorieTarget
       : null;
+  const formulaTarget =
+    customTarget ??
+    (userData && typeof userData.targetCalories === "number"
+      ? userData.targetCalories
+      : null);
   if (formulaTarget == null) return null;
 
   const capState = userData ? userData.adaptiveCapState : null;
+  const applied = hasAppliedLearnedTarget(capState);
   const resolved = resolveTargetSource({
     isPro: effectiveTier === "pro",
-    ready: hasAppliedLearnedTarget(capState),
+    ready: applied,
     formulaTarget,
-    learnedApplied: hasAppliedLearnedTarget(capState)
-      ? capState.lastApplied
-      : null,
-    isManualOverride: !!(userData && userData.customCalorieTarget),
+    learnedApplied: applied ? capState.lastApplied : null,
+    isManualOverride: customTarget !== null,
   });
   // Nutr3: an infeasible target is no target.
   if (isBelowEssentialFatCost(resolved.value, userData.weightKg)) return null;

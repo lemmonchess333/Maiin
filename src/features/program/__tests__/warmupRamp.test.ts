@@ -3,10 +3,14 @@ import { describe, it, expect } from "vitest";
 import {
   buildInitialSetLogs,
   warmupRamp,
+  warmupSetCounts,
   warmupTargets,
   toCompletionSetLogs,
   BAR_KG,
+  barWeight,
 } from "../warmupRamp";
+import { loadGridFor } from "../loadSteps";
+import { lbToKg } from "@/lib/weightUnits";
 import type { ProgramExercise } from "../programTypes";
 
 /**
@@ -236,5 +240,60 @@ describe("buildInitialSetLogs", () => {
         .map((set) => `${set.weight}x${set.reps}`)
     ).toEqual(["20x10", "50x5", "70x3", "85x2"]);
     expect(logs[0].filter((set) => set.type === "working")).toHaveLength(3);
+  });
+});
+
+/* Engine audit, 30 November 2026, S7 and S11: warm-ups on light dumbbells
+   and kettlebells were rounded to 2.5 kg or 5 lb, off the rack and the
+   bells (Lift4 (6)), and the time estimate counted an lb lifter's warm-ups
+   on a 20 kg bar, where the session builds them on a 45 lb one (Lift18). */
+describe("warm-ups on the lift's own kit", () => {
+  const onGrid = (id: string, kg: number, unit: "kg" | "lbs") =>
+    Math.abs(loadGridFor(id, false, unit).nearest(kg) - kg) < 1e-6;
+
+  it("puts a dumbbell's warm-ups on the rack", () => {
+    for (const work of [5, 7, 10, 12.5])
+      for (const set of warmupRamp(work, "Dumbbells", 5))
+        expect(
+          onGrid("db-curl", set.weight, "kg"),
+          `${work}: ${set.weight}`
+        ).toBe(true);
+    // The rows it had (5 and 7.5), on the rack.
+    expect(warmupRamp(10, "Dumbbells", 5).map((s) => s.weight)).toEqual([5, 7]);
+    // A 5 kg curl's two steps met at 2.5 kg and still meet, at 2.
+    expect(warmupRamp(5, "Dumbbells", 10)).toEqual([{ weight: 2, reps: 5 }]);
+  });
+
+  it("puts a kettlebell's warm-ups on the bells, in kg and in lb", () => {
+    for (const unit of ["kg", "lbs"] as const)
+      for (const work of [12, 16, 24])
+        for (const set of warmupRamp(work, "Kettlebell", 5, unit))
+          expect(
+            onGrid("kettlebell-swing", set.weight, unit),
+            `${unit} ${work}: ${set.weight}`
+          ).toBe(true);
+  });
+
+  it("counts an lb lifter's warm-ups as their session builds them", () => {
+    const bar = barWeight("lbs");
+    const lift = (exerciseId: string, weight: number, reps: number) =>
+      ({
+        exerciseId,
+        name: exerciseId,
+        weight,
+        reps,
+        sets: 3,
+      }) as ProgramExercise;
+    const day = [
+      lift("bench-press", bar, 8),
+      lift("squat", bar + lbToKg(50), 5),
+      lift("db-curl", lbToKg(25), 10),
+    ];
+    const built = buildInitialSetLogs(day, "lbs").map(
+      (rows) => rows.filter((r) => r.type === "warmup").length
+    );
+    expect(warmupSetCounts(day, "lbs")).toEqual(built);
+    // The bar alone ramps nothing.
+    expect(built[0]).toBe(0);
   });
 });

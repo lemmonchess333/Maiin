@@ -276,7 +276,7 @@ describe("the Progress overview reads in sections", () => {
     ).toBeInTheDocument();
   });
 
-  it("holds the muscles map, Fitness and form and the load pattern under Muscles and form", async () => {
+  it("holds the muscles map and Fitness and form under Muscles and form without the raw Monotony card", async () => {
     h.workouts = liftWeeks();
     open("/history");
     await settle();
@@ -286,9 +286,7 @@ describe("the Progress overview reads in sections", () => {
       within(group).getByRole("region", { name: "Muscles trained" })
     ).toBeInTheDocument();
     expect(within(group).getByText("Fitness and form")).toBeInTheDocument();
-    expect(
-      within(group).getByText("Training load pattern")
-    ).toBeInTheDocument();
+    expect(within(group).queryByText("Training load pattern")).toBeNull();
     // The muscles card names itself; the page's heading names the group.
     expect(
       screen.queryByRole("heading", { name: "Muscles trained" })

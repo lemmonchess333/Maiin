@@ -30,7 +30,7 @@ export default function PlanPricesPending({
       <p className="text-sm text-muted-foreground leading-relaxed">
         Couldn’t get prices from the App Store.
       </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
+      <Button variant="secondary" onClick={onRetry}>
         Try again
       </Button>
     </div>

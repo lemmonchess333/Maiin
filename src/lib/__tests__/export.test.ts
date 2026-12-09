@@ -463,6 +463,68 @@ describe("exportAllDataJSON & jsonFile", () => {
     expect(parsed.bodyweight).toEqual([{ date: "2026-10-04", weightKg: 78.4 }]);
   });
 
+  it("keeps a circuit whole and a hold's unit, so a restore saves them as they were", async () => {
+    const { circuitWorkoutFields } = await import("@/lib/circuitCompletion");
+    const { builtInCircuit } =
+      await import("@/features/circuit/builtInCircuits");
+    const { workoutCircuit } = await import("@/features/circuit/savedCircuit");
+    const { parseFullBackupJson } = await import("@/lib/jsonArchiveImport");
+    const saved = circuitWorkoutFields({
+      uid: UID,
+      completionId: "c1",
+      startedAt: new Date(2026, 8, 7, 7).getTime(),
+      circuit: builtInCircuit({ kit: "minimal", minutes: 10 }),
+      outcome: {
+        intervalsDone: 10,
+        roundsDone: 2,
+        workSecondsDone: 400,
+        activeSeconds: 580,
+        finished: true,
+        effort: "hard",
+      },
+      bodyweightKg: 70,
+    });
+    seedIn(WORKOUTS, [
+      saved,
+      {
+        date: "2026-09-08",
+        exercises: [
+          {
+            exerciseName: "Plank",
+            repUnit: "seconds",
+            sets: [{ weightKg: 0, reps: 45, type: "working" }],
+          },
+        ],
+      },
+    ]);
+
+    const raw = await exportAllDataJSON(UID);
+    expect(JSON.parse(raw).workouts).toContainEqual({
+      date: "2026-09-07",
+      exercises: [],
+      circuit: workoutCircuit(saved),
+    });
+    const restored = parseFullBackupJson(raw, { weightKg: 70 }).workouts;
+
+    expect(restored).toHaveLength(2);
+    const circuit = restored.find((w) => w.date === "2026-09-07")!.data;
+    expect(circuit).toMatchObject({
+      format: "circuit",
+      exercises: [],
+      totalVolume: 0,
+      source: "free",
+      totalCalories: saved.totalCalories,
+      durationMinutes: saved.durationMinutes,
+    });
+    expect(workoutCircuit(circuit)).toEqual(workoutCircuit(saved));
+    const hold = restored.find((w) => w.date === "2026-09-08")!.data as {
+      exercises: { repUnit?: string }[];
+      totalVolume: number;
+    };
+    expect(hold.exercises[0].repUnit).toBe("seconds");
+    expect(hold.totalVolume).toBe(0);
+  });
+
   it("wraps JSON archive with application/json mime type", async () => {
     const file = jsonFile('{"schemaVersion":1}', "tropos-all-data.json");
     expect(file.name).toBe("tropos-all-data.json");

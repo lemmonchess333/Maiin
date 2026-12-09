@@ -92,30 +92,17 @@ describe.each(Object.entries(SCREENS))("the macros in %s", (_theme, s) => {
   });
 });
 
-describe("a calmer macro set (owner, 28 November 2026)", () => {
-  const ring = oklchChroma(THEME.semantic.nutrition);
-
+describe("restored vibrant macro set", () => {
   it.each(Object.entries(SCREENS.dark.macros))(
-    "dark %s is less colourful than the food ring",
+    "dark %s carries vibrant chroma (>= 0.12) while keeping all colour-vision floors",
     (_m, c) => {
-      expect(oklchChroma(c)).toBeLessThan(ring);
+      expect(oklchChroma(c)).toBeGreaterThanOrEqual(0.12);
     }
   );
 
-  it.each([
-    ["protein", MACROS_LIGHT.protein],
-    ["fat", MACROS_LIGHT.fat],
-  ])("light %s is less colourful than the food ring", (_m, c) => {
-    expect(oklchChroma(c)).toBeLessThan(ring);
-  });
-
-  it("light carbs stays yellow-500: no calmer yellow keeps its distance from the ring and 1.9:1 on white", () => {
+  it("light protein is vibrant fuchsia-orchid (#A21CAF) and light carbs stays yellow-500 (#EAB308)", () => {
+    expect(MACROS_LIGHT.protein).toBe("#A21CAF");
     expect(MACROS_LIGHT.carbs).toBe("#EAB308");
-  });
-
-  it("the three dark macros are within 0.01 of each other, so none leads", () => {
-    const cs = Object.values(SCREENS.dark.macros).map(oklchChroma);
-    expect(Math.max(...cs) - Math.min(...cs)).toBeLessThan(0.01);
   });
 });
 

@@ -1,0 +1,78 @@
+/** People mid-season, captured from the repo's own simulator each morning. */
+import type { UserProfile } from "@/lib/auth";
+import type { ProgramState } from "@/features/program/programTypes";
+import type { SavedRun } from "@/lib/savedRuns";
+import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import { sexFromAnswer } from "@/lib/sex";
+import { CommandSender } from "@/test/sim/commands";
+import { day, type Person } from "./lib";
+
+export interface Snap {
+  persona: string;
+  date: string;
+  dayNo: number;
+  profile: UserProfile;
+  state: ProgramState;
+  workouts: unknown[];
+  runs: SavedRun[];
+}
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+export function capture(persona: LiftPersona, weeks: number, start: string): Snap[] {
+  const snaps: Snap[] = [];
+  simulateLiftSeason(persona, {
+    weeks,
+    seed: 1,
+    start,
+    observeDay: (d) => {
+      if (d.moment !== "morning") return;
+      const stamp = (d.profile as unknown as { createdAt: { toMillis: () => number } }).createdAt;
+      const ms = stamp.toMillis();
+      const profile = {
+        ...clone(d.profile),
+        createdAt: { toMillis: () => ms },
+        onboardingCompletedAt: { toMillis: () => ms },
+        ...(sexFromAnswer((d.profile as { gender?: string }).gender)
+          ? { sex: sexFromAnswer((d.profile as { gender?: string }).gender) }
+          : {}),
+      } as unknown as UserProfile;
+      snaps.push({
+        persona: persona.name,
+        date: d.date,
+        dayNo: snaps.length,
+        profile,
+        state: clone(d.state),
+        workouts: clone(d.workouts as unknown[]),
+        runs: clone(d.runs as SavedRun[]),
+      });
+    },
+  });
+  return snaps;
+}
+
+export function personFrom(s: Snap, tag: string): Person {
+  const stampMs = (s.profile as unknown as { createdAt: { toMillis: () => number } }).createdAt.toMillis();
+  return {
+    name: `${s.persona}@${s.date}${tag ? ` ${tag}` : ""}`,
+    profile: { ...clone(s.profile), createdAt: { toMillis: () => stampMs }, onboardingCompletedAt: { toMillis: () => stampMs } } as unknown as UserProfile,
+    state: clone(s.state),
+    today: s.date,
+    issues: [],
+    sender: new CommandSender(`${s.persona}-${s.date}`),
+  };
+}
+
+/** The mornings worth forking from: day 1, mid-week, mid-block, the weeks
+ *  round a race, and the end. */
+export function pick(snaps: Snap[], start: string): Snap[] {
+  const race = snaps[0]?.profile.raceGoal?.targetDate ?? snaps[0]?.state.runPlan?.raceGoal?.targetDate;
+  const wanted = new Set<string>([
+    day(start, 0), day(start, 2), day(start, 6), day(start, 7), day(start, 37), day(start, 60),
+  ]);
+  if (race) for (const off of [-15, -8, -6, -3, -1, 0, 1, 2, 8, 15, 30]) wanted.add(day(race, off));
+  const out = snaps.filter((s) => wanted.has(s.date));
+  const last = snaps[snaps.length - 1];
+  if (last && !out.includes(last)) out.push(last);
+  return out;
+}

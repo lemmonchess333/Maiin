@@ -268,10 +268,11 @@ export default function FellBehindSheet({
       choices={choices}
       logTag="fellBehind"
     >
-      <div className="flex items-center gap-3">
-        <div className="size-10 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-          <Footprints className="size-5 text-running" />
-        </div>
+      <div className="flex items-start gap-2.5">
+        <Footprints
+          className="mt-0.5 size-5 shrink-0 text-running"
+          aria-hidden="true"
+        />
         <div>
           <SectionLabel>
             {checked ? "Long runs" : detrained ? "Welcome back" : "Last week"}

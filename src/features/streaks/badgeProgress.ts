@@ -71,7 +71,7 @@ export function badgeProgress(
       current: lift + run,
       target: 10,
       pct: clamp01((lift + run) / 10),
-      label: `${lift}/5 lifts · ${run}/5 runs`,
+      label: `${lift} / 5 lifts · ${run} / 5 runs`,
     };
   }
 
@@ -107,7 +107,7 @@ export function badgeProgress(
       current: lift + run,
       target: 6,
       pct: clamp01((lift + run) / 6),
-      label: `${lift}/3 lifts · ${run}/3 runs`,
+      label: `${lift} / 3 lifts · ${run} / 3 runs`,
     };
   }
 

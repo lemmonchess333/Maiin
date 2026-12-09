@@ -10,6 +10,7 @@ const CALORIE_BALANCE_EXPLAINER = `Estimated maintenance − logged food, with t
 import { Info } from "lucide-react";
 import type { Meal } from "@/hooks/useMeals";
 import { useAuth } from "@/lib/auth";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { format, subDays } from "date-fns";
 import {
   ResponsiveContainer,
@@ -26,12 +27,16 @@ import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
 import { profileAge } from "@/lib/age";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { FOOD_DAY_KCAL, isFoodDay } from "@/lib/foodDay";
-import { formatDayMonthYear, withSign } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatDayMonthYear,
+  withSign,
+} from "@/utils/formatters";
 import { computeDataConfidence, T5_BARS_MIN_COUNT } from "@/lib/dataConfidence";
 import { AnimatePresence, m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
-import { THEME } from "@/lib/theme";
 import {
   CHART_AXIS_TICK,
   CHART_TOOLTIP_STYLE,
@@ -42,18 +47,70 @@ import {
  *  chart is the window minus that day. Both used to be written out as
  *  literals in four places (14, 13, "14 days", "/ 13"), which is one
  *  number displayed from somewhere other than where it is decided. */
-const WINDOW_DAYS = 14;
-const PAST_DAYS = WINDOW_DAYS - 1;
+const DEFAULT_WINDOW_DAYS = 14;
+
+function resolveBalanceWindow(
+  timeRange: string | undefined,
+  meals: Meal[],
+  today: string
+): { windowDays: number; weekly: boolean; label: string } {
+  switch (timeRange) {
+    case "1W":
+      return { windowDays: 7, weekly: false, label: "7 days" };
+    case "1M":
+      return { windowDays: 30, weekly: false, label: "30 days" };
+    case "3M":
+      return { windowDays: 91, weekly: true, label: "13 weeks" };
+    case "6M":
+      return { windowDays: 182, weekly: true, label: "26 weeks" };
+    case "1Y":
+      return { windowDays: 364, weekly: true, label: "1 year" };
+    case "All": {
+      const earliest = meals
+        .map((m) => m.date)
+        .filter((d) => typeof d === "string" && d < today)
+        .sort()[0];
+      if (!earliest) {
+        return {
+          windowDays: DEFAULT_WINDOW_DAYS,
+          weekly: false,
+          label: "All time",
+        };
+      }
+      const span = Math.max(
+        DEFAULT_WINDOW_DAYS,
+        Math.min(
+          364,
+          Math.round(
+            (new Date(today + "T12:00:00").getTime() -
+              new Date(earliest + "T12:00:00").getTime()) /
+              86_400_000
+          ) + 1
+        )
+      );
+      return { windowDays: span, weekly: span > 35, label: "All time" };
+    }
+    default:
+      return {
+        windowDays: DEFAULT_WINDOW_DAYS,
+        weekly: false,
+        label: `${DEFAULT_WINDOW_DAYS} days`,
+      };
+  }
+}
 
 export default function CalorieBalanceChart({
   meals,
   learnedMaintenance = null,
+  timeRange,
 }: {
   meals: Meal[];
   /** The maintenance the person's targets are learned from, when they are:
    *  the balance is then measured against the same number the targets use,
    *  not the formula's. */
   learnedMaintenance?: number | null;
+  /** Optional Analytics time range pill. Omitted defaults to the 14-day view. */
+  timeRange?: string;
 }) {
   const { profile } = useAuth();
   const maintenance =
@@ -67,34 +124,69 @@ export default function CalorieBalanceChart({
       // None stored takes the midpoint (`tdee.ts`), never male.
       profile?.sex
     ).tdee;
-  const today = format(new Date(), "yyyy-MM-dd");
-  const data = useMemo(() => {
+  const today = useLocalDateKey();
+  const {
+    windowDays,
+    weekly,
+    label: windowLabel,
+  } = useMemo(
+    () => resolveBalanceWindow(timeRange, meals, today),
+    [timeRange, meals, today]
+  );
+  const pastDays = windowDays - 1;
+
+  const { dailyData, chartData } = useMemo(() => {
     const now = new Date(today + "T12:00:00");
-    return Array.from({ length: WINDOW_DAYS }, (_, i) => {
-      const date = subDays(now, PAST_DAYS - i);
-      const dateStr = format(date, "yyyy-MM-dd");
-      const entries = meals.filter((meal) => meal.date === dateStr);
-      const consumed = entries.reduce(
-        (sum, meal) => sum + (meal.totalCalories || 0),
-        0
+    const consumedByDay = new Map<string, number>();
+    for (const meal of meals) {
+      consumedByDay.set(
+        meal.date,
+        (consumedByDay.get(meal.date) ?? 0) + (meal.totalCalories || 0)
       );
+    }
+    const daily = Array.from({ length: windowDays }, (_, i) => {
+      const date = subDays(now, pastDays - i);
+      const dateStr = format(date, "yyyy-MM-dd");
+      const consumed = consumedByDay.get(dateStr) ?? 0;
       const point = calcDayBalance(
         dateStr,
-        format(date, "EEE"),
+        windowDays > 14 ? formatDayMonth(date) : format(date, "EEE"),
         consumed,
         maintenance
       );
       return {
         ...point,
-        // A day short of a food day (`foodDay.ts`) is unknown intake, not a
-        // deficit. Today is still in progress. Even a food day is an
-        // estimate: 800 kcal logged does not prove a full log.
         balance:
           isFoodDay(consumed) && dateStr !== today ? point.balance : null,
       };
     });
-  }, [meals, maintenance, today]);
-  const loggedDays = data.filter((day) => day.balance !== null);
+    if (!weekly) {
+      return { dailyData: daily, chartData: daily };
+    }
+    const weeks: typeof daily = [];
+    for (let i = 0; i < daily.length; i += 7) {
+      const slice = daily.slice(i, i + 7);
+      const logged = slice.filter((d) => d.balance !== null);
+      const avgBalance =
+        logged.length > 0
+          ? Math.round(
+              logged.reduce((s, d) => s + (d.balance ?? 0), 0) / logged.length
+            )
+          : null;
+      const anchor = slice[0];
+      const anchorDate = new Date(anchor.date + "T12:00:00");
+      weeks.push({
+        ...anchor,
+        day: formatDayMonth(anchorDate),
+        balance: avgBalance,
+      });
+    }
+    return { dailyData: daily, chartData: weeks };
+  }, [meals, maintenance, today, windowDays, pastDays, weekly]);
+
+  const data = chartData;
+  const loggedDays = dailyData.filter((day) => day.balance !== null);
+  const loggedBars = chartData.filter((bar) => bar.balance !== null);
   const average = loggedDays.length
     ? Math.round(
         loggedDays.reduce((sum, day) => sum + (day.balance ?? 0), 0) /
@@ -102,51 +194,24 @@ export default function CalorieBalanceChart({
       )
     : null;
 
-  /* Hist5d T5, through the shared gate. The lock reads "bar charts gated
-     on >=3 bars (omit when fewer, no substitute)", and this card is the
-     rule's FIRST consumer anywhere in the app — `hasBars` had been
-     computed and read by nothing since it was written. So two logged
-     days out of thirteen still drew the full plot: two posts, eleven
-     gaps, and a y-axis scaled to whichever post was taller. Eleven gaps
-     in a row read as a shape.
-
-     The unit handed to the gate is LOGGED days, not charted ones. The
-     window is fourteen points wide whatever the user has done, so
-     `data.length` would answer 14 for an account with no food at all and
-     the gate would never fire.
-
-     Four of the five returned flags go unused, which is the shape
-     `TrendWeight` already has for T3 — the point is that the threshold
-     is decided in one place, not that a caller wants the whole object.
-     Hist5d cross-cut pin 5 puts the per-surface wrapper here rather than
-     in `dataConfidence.ts`. */
   const hasChart = computeDataConfidence({
-    pointsInWindow: loggedDays.length,
+    pointsInWindow: weekly ? loggedBars.length : loggedDays.length,
     pointsInPriorWindow: 0,
-    windowDays: WINDOW_DAYS,
+    windowDays,
   }).hasBars;
+  const xAxisInterval =
+    data.length > 20 ? Math.max(1, Math.floor(data.length / 6) - 1) : 1;
   const reduced = useReducedMotion();
-  /* Pin 10: the day the third day lands, the caveat fades out and the
-     chart fades in over 200ms. `initial={false}` keeps first paint
-     instant — an entrance animation on every mount is not what the pin
-     describes, and it would make the capture rig race its own frame. */
   const fade = reduced ? 0 : 0.2;
-  /* The days rise from the zero line once a visit, a gap below it
-     growing down. Recharts' own entrance stays off on the bars
-     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
   const entrance = useChartEntrance<HTMLDivElement>("calorie-balance", {
     ready: hasChart,
   });
 
   return (
-    <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <SectionLabel>Calorie balance</SectionLabel>
-          {/* What the bars are, on request. The DISCLOSURE below stays on
-              the surface — a caveat that stops a reader concluding they
-              are losing weight is not help text, and putting it behind a
-              tap would be hiding it rather than tidying it. */}
           <UITooltip content={CALORIE_BALANCE_EXPLAINER}>
             <button
               type="button"
@@ -157,9 +222,7 @@ export default function CalorieBalanceChart({
             </button>
           </UITooltip>
         </div>
-        <span className="text-xs text-muted-foreground">
-          {WINDOW_DAYS} days
-        </span>
+        <span className="text-xs text-muted-foreground">{windowLabel}</span>
       </div>
       {/* The plot area holds its height in both states, so the card does
           not jump when the third day lands and the capture rig does not
@@ -174,7 +237,7 @@ export default function CalorieBalanceChart({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: fade }}
+              transition={{ duration: fade, ease: EASE_OUT }}
             >
               <ResponsiveContainer width="100%" height={176}>
                 <BarChart
@@ -187,7 +250,7 @@ export default function CalorieBalanceChart({
                     tick={CHART_AXIS_TICK}
                     axisLine={false}
                     tickLine={false}
-                    interval={1}
+                    interval={xAxisInterval}
                   />
                   <YAxis
                     tick={CHART_AXIS_TICK}
@@ -210,22 +273,21 @@ export default function CalorieBalanceChart({
                       const value = Number(entry.value);
                       if (!Number.isFinite(value)) return null;
                       const point = entry.payload as { date: string };
+                      const dateText = formatDayMonthYear(
+                        new Date(point.date + "T12:00:00")
+                      );
                       return (
                         <div style={CHART_TOOLTIP_STYLE}>
                           <p className="font-semibold">
-                            {formatDayMonthYear(
-                              new Date(point.date + "T12:00:00")
-                            )}
+                            {weekly ? `Week of ${dateText}` : dateText}
                           </p>
                           <p>
                             Estimated gap:{" "}
                             {withSign(value, formatCalories(Math.abs(value)))}{" "}
                             {CALORIE_UNIT}
+                            {weekly ? "/day avg" : ""}
                           </p>
-                          {/* The tooltip is dark in both themes, so its
-                              quieter line takes the on-dark secondary, not
-                              the page's muted token. */}
-                          <p style={{ color: THEME.textSecondary }}>
+                          <p className="text-muted-foreground">
                             Based on logged food; entries may be incomplete.
                           </p>
                         </div>
@@ -235,7 +297,7 @@ export default function CalorieBalanceChart({
                   <Bar
                     dataKey="balance"
                     radius={[3, 3, 3, 3]}
-                    barSize={12}
+                    maxBarSize={14}
                     isAnimationActive={false}
                   >
                     {data.map((entry) => (
@@ -275,7 +337,7 @@ export default function CalorieBalanceChart({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: fade }}
+              transition={{ duration: fade, ease: EASE_OUT }}
             >
               <div className="flex-1 rounded-xl bg-muted" aria-hidden="true" />
               {/* Pin 6: one muted line, at most 30 characters. Pin 7:
@@ -290,10 +352,14 @@ export default function CalorieBalanceChart({
                   so the line is written here and held to the same budget
                   by this card's own test. */}
               <p className="text-xs text-muted-foreground pt-2">
-                {chartWaitLine(loggedDays.length, T5_BARS_MIN_COUNT, {
-                  one: "day",
-                  many: "days",
-                })}
+                {chartWaitLine(
+                  weekly ? loggedBars.length : loggedDays.length,
+                  T5_BARS_MIN_COUNT,
+                  {
+                    one: weekly ? "week" : "day",
+                    many: weekly ? "weeks" : "days",
+                  }
+                )}
               </p>
             </m.div>
           )}
@@ -313,7 +379,7 @@ export default function CalorieBalanceChart({
         <div className="text-center">
           <p className="text-xs text-muted-foreground">Past days logged</p>
           <p className="text-sm font-bold font-mono tabular-nums text-foreground">
-            {loggedDays.length} / {PAST_DAYS}
+            {loggedDays.length} / {pastDays}
           </p>
         </div>
       </div>

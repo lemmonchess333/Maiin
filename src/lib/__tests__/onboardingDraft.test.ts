@@ -454,7 +454,10 @@ describe("the health-details agreement", () => {
       "confirm",
     ]);
     expect(ONBOARDING_STEP_IDS[HEALTH_CONSENT_STEP]).toBe("health");
-    expect(MAX_STEP).toBe(HEALTH_CONSENT_STEP);
+    // DS12 call 2: the sport, asked first, numbered last for the same
+    // reason, so a draft saved before it resumes where it was.
+    expect(ONBOARDING_STEP_IDS[HEALTH_CONSENT_STEP + 1]).toBe("sport");
+    expect(MAX_STEP).toBe(HEALTH_CONSENT_STEP + 1);
   });
 
   it("resumes on the agreement's own step", () => {

@@ -157,24 +157,24 @@ export default function RunCropSheet({
 
         <Card size="compact" tone="muted" className="space-y-2">
           {preview.ok ? (
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div>
+            <div className="grid grid-cols-3 divide-x divide-border text-left">
+              <div className="pr-2">
                 <p className="text-xs text-muted-foreground">Distance</p>
-                <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                <p className="font-figure text-lg font-bold tabular-nums text-foreground">
                   {distanceLabel2(preview.data.distance, unit)}
                 </p>
               </div>
-              <div>
+              <div className="px-2">
                 <p className="text-xs text-muted-foreground">Time</p>
-                <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                <p className="font-figure text-lg font-bold tabular-nums text-foreground">
                   {formatClock(preview.data.duration)}
                 </p>
               </div>
-              <div>
+              <div className="pl-2">
                 <p className="text-xs text-muted-foreground">Avg pace</p>
-                <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                <p className="font-figure text-lg font-bold tabular-nums text-foreground">
                   {paceMinSec(preview.data.avgPace, unit)}{" "}
-                  <span className="font-sans text-xs font-normal text-muted-foreground">
+                  <span className="font-sans text-xs font-medium text-muted-foreground">
                     {paceUnitLabel(unit)}
                   </span>
                 </p>
@@ -189,8 +189,7 @@ export default function RunCropSheet({
 
         {hasHeartRate && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Cropping removes this run’s heart rate. Only its summary was kept,
-            and a summary can’t be cropped.
+            Cropping removes this run’s heart rate.
           </p>
         )}
 

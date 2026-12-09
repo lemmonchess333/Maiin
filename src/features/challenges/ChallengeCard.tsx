@@ -1,5 +1,6 @@
 import { useState, type ComponentType, type CSSProperties } from "react";
 import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import {
   Clock,
@@ -33,6 +34,7 @@ import { Button } from "@/components/ui/Button";
 import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import PhotoCaption from "@/components/ui/PhotoCaption";
 import SectionLabel from "@/components/ui/SectionLabel";
+import ProfileLink from "@/components/social/ProfileLink";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import { useChallengePercentile } from "./useChallengePercentile";
@@ -252,7 +254,7 @@ export function ChallengeCard({
     /* No entrance of its own: the card is shown only inside a bottom
        sheet (ChallengeList), whose slide is the entrance; a rise inside
        it was a second one. */
-    <div className="rounded-2xl bg-card border border-border/50 overflow-hidden dark:card-shadow dark:border-transparent">
+    <div className="rounded-2xl bg-card border border-border/50 overflow-hidden surface-flat dark:border-transparent">
       {/* The header (Soc16): the medal the challenge is working toward,
           at poster size, beside its name and time left. A challenge
           carries no photograph; its picture is its own medal. The
@@ -281,9 +283,7 @@ export function ChallengeCard({
       ) : (
         <div
           className="relative overflow-hidden border-b border-border/50 h-24"
-          style={{
-            background: `linear-gradient(150deg, ${accent}24 0%, ${accent}0A 55%, ${accent}12 100%)`,
-          }}
+          style={{ backgroundColor: `${accent}14` }}
         >
           <HeroIcon
             size={104}
@@ -443,13 +443,17 @@ export function ChallengeCard({
               <div className="space-y-2">
                 <div className="relative pt-1 pb-1">
                   <div className="h-2 rounded-full track-cut overflow-hidden">
+                    {/* A full-width fill slid into place: a transform,
+                        so the browser moves it without laying the card
+                        out each frame. It stands at its value when the
+                        card opens, and moves when the total does. */}
                     <m.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${collPct}%` }}
-                      transition={{ duration: 0.6 }}
+                      initial={false}
+                      animate={{ x: `${collPct - 100}%` }}
+                      transition={{ duration: 0.6, ease: EASE_OUT }}
                       /* The sport's colour, reached or not: a full bar says
                          it, and gold is kept for a new best. */
-                      className={`h-full rounded-full ${barFill}`}
+                      className={`h-full w-full rounded-full ${barFill}`}
                     />
                   </div>
                 </div>
@@ -523,19 +527,26 @@ export function ChallengeCard({
                 bar. */}
             <div className="relative pt-1 pb-7">
               <div className="h-2 rounded-full track-cut overflow-hidden">
+                {/* Slid, not widened, as the group goal's bar is. */}
                 <m.div
-                  initial={{ width: 0 }}
+                  initial={false}
                   animate={{
-                    width:
-                      challenge.metric === "fastest_effort"
-                        ? `${currentValue > 0 ? Math.min((maxTier / Math.max(currentValue, 1)) * 100, 100) : 0}%`
-                        : `${pct}%`,
+                    x: `${
+                      (challenge.metric === "fastest_effort"
+                        ? currentValue > 0
+                          ? Math.min(
+                              (maxTier / Math.max(currentValue, 1)) * 100,
+                              100
+                            )
+                          : 0
+                        : pct) - 100
+                    }%`,
                   }}
-                  transition={{ duration: 0.6 }}
+                  transition={{ duration: 0.6, ease: EASE_OUT }}
                   /* The sport's colour at every tier. The tier shows on its
                      marker below and on the badge, never as the fill: a
                      bronze bar beside purple and coral read as food. */
-                  className={`h-full rounded-full ${barFill}`}
+                  className={`h-full w-full rounded-full ${barFill}`}
                 />
               </div>
               {/* Tier markers — `isTierAchieved` encapsulates the
@@ -684,6 +695,7 @@ export function ChallengeCard({
             initial={motionSafe({ height: 0, opacity: 0 })}
             animate={{ height: "auto", opacity: 1 }}
             exit={motionSafe({ height: 0, opacity: 0 })}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
             className="overflow-hidden border-t border-border/50"
           >
             <div className="p-4 space-y-2 max-h-60 overflow-y-auto">
@@ -696,20 +708,25 @@ export function ChallengeCard({
                 return (
                   <div
                     key={p.uid || i}
-                    className="flex items-center gap-2 text-xs"
+                    className="flex items-center gap-2 text-xs min-h-[44px]"
                   >
                     <span className="w-5 text-right font-medium text-muted-foreground">
                       {p.rank ?? i + 1}
                     </span>
-                    <BlockAwareAvatar
+                    <ProfileLink
                       uid={p.uid}
-                      photoURL={p.photoURL}
-                      displayName={p.displayName || "Athlete"}
-                      size="xs"
-                    />
-                    <span className="flex-1 truncate text-foreground">
-                      {p.displayName || "Athlete"}
-                    </span>
+                      className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+                    >
+                      <BlockAwareAvatar
+                        uid={p.uid}
+                        photoURL={p.photoURL}
+                        displayName={p.displayName || "Athlete"}
+                        size="xs"
+                      />
+                      <span className="flex-1 truncate text-foreground">
+                        {p.displayName || "Athlete"}
+                      </span>
+                    </ProfileLink>
                     <span className="font-medium font-mono tabular-nums">
                       {formatChallengeValue(
                         challenge.metric,

@@ -233,15 +233,15 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     return m?.[1] ?? "";
   }
 
-  it("an inline number is the text face; a figure is Archivo", () => {
+  it("everyday UI and figures share Barlow; Arena display register is Archivo", () => {
     expect(firstFamily("display")).toBe("Barlow");
-    // `font-mono` means "a number", not a monospace face: inside a line
-    // of text it is the words' own face.
+    // `font-mono` means "an inline number", not a monospace face.
     expect(firstFamily("mono")).toBe(firstFamily("display"));
-    expect(firstFamily("figure")).toBe("Archivo Variable");
-    // A unit or word inside a figure steps back to the text face with
-    // `font-sans`; Tailwind's default there is the system font, a third
-    // face.
+    // Everyday standalone KPI figures share Barlow for zero grotesque drift.
+    expect(firstFamily("figure")).toBe(firstFamily("display"));
+    // Arena/finish/live display figures reserve Archivo Variable.
+    expect(firstFamily("arena")).toBe("Archivo Variable");
+    // A unit or word inside a figure stays in Barlow via `font-sans`.
     expect(firstFamily("sans")).toBe(firstFamily("display"));
   });
 
@@ -407,7 +407,20 @@ describe("DS ratchets — surface-level drift", () => {
   // 292 → 293: Turn off at the end of the health-details agreement's
   // analytics line (owner, 23 November 2026), a link inside a sentence,
   // whose 44 px target is padding the line takes back (AnalyticsNotice).
-  const RAW_BUTTON_BASELINE = 293;
+  // 293 → 285: locked in after PRsTab, WorkoutDetail, ExerciseHistory and
+  // prior Button/IconButton migrations removed eight hand-rolled <button>s.
+  // 285 → 287: the workout screen with one set in hand (§14u, 5 December
+  // 2026). Its set chips (3), its exercise segments (1), the rest ring's
+  // time (1) and the 3-2-1's whole-screen tap (1) are chips and surfaces,
+  // which stay bare; the set table's two ticks, the old rest timer's time
+  // and one of the screen's own went, so the screen is two up.
+  // 287 → 284: Upgrade's header Back/Close and Manage subscription moved
+  // onto IconButton and Button.
+  // 284 → 285: the programme editor's option cards (SettingsOptionCard)
+  // were framer buttons that staggered in each time the editor opened; the
+  // stagger went (7 December 2026) and they are the bare pressable cards
+  // they were drawn as, counted here now instead of as motion buttons.
+  const RAW_BUTTON_BASELINE = 285;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -669,9 +682,9 @@ describe("DS ratchets — surface-level drift", () => {
       uses: 1,
       why: "Train's Lift and Run tabs and the Plan page: the next session",
     },
-    "src/components/WorkoutSession.tsx": {
-      uses: 2,
-      why: "A workout: the current exercise's set table; and the rest timer's dock, glass floating over the page (§14o), not a plane in it",
+    "src/components/workout/LoadStepper.tsx": {
+      uses: 1,
+      why: "A workout: the set in hand's weight and reps, the screen's one hero (owner, 5 December 2026)",
     },
     "src/components/workout/NewBestMoment.tsx": {
       uses: 1,
@@ -819,12 +832,12 @@ describe("DS ratchets — surface-level drift", () => {
     expectRatchet("shadow-card trap", total, SHADOW_TRAP_BASELINE, byFile);
   });
 
-  /* Capitals with letter-spacing are one register with one place, named
-     in DESIGN_GUIDE §4: a table's column headers (the workout's set
-     table, "SET  PREVIOUS  KG  REPS", as Hevy and Strong set theirs). The
-     brand name is not one: it is title case beside the mark (DS8). Every
-     other label, caption, eyebrow, pill and control caption is written
-     in sentence case, the run screen's included.
+  /* Capitals with letter-spacing have no place in the app (DESIGN_GUIDE
+     §4): the one they had, the workout's set table's column headers,
+     went with the table (owner, 5 December 2026). The brand name is not
+     one: it is title case beside the mark (DS8). Every label, caption,
+     eyebrow, pill and control caption is written in sentence case, the
+     run screen's included.
      An exact list, not a ratchet: a new site is a design decision, and it
      goes into the guide and this list together. Counted: any string
      literal carrying `uppercase` and a wide `tracking-*` utility (so a
@@ -832,9 +845,7 @@ describe("DS ratchets — surface-level drift", () => {
      `textTransform: "uppercase"`. The share card is rasterised and keeps
      its own register; `pages/dev/*` is outside the scan as usual. */
   const LABEL_PRIMITIVE = "src/components/ui/SectionLabel.tsx";
-  const CAPS_REGISTER: Record<string, number> = {
-    "src/components/WorkoutSession.tsx": 1,
-  };
+  const CAPS_REGISTER: Record<string, number> = {};
   const CAPS_EXEMPT = new Set(["src/components/share/ShareCardRenderer.tsx"]);
   it("capitals with letter-spacing appear only in the one documented place", () => {
     const caps = (lit: string) =>
@@ -869,9 +880,9 @@ describe("DS ratchets — surface-level drift", () => {
     // micro step.
     const src = readFileSync(resolve(repoRoot, LABEL_PRIMITIVE), "utf8");
     expect(src).toMatch(
-      /caption: "text-xs font-semibold text-muted-foreground"/
+      /caption: "text-xs font-medium text-muted-foreground"/
     );
-    expect(src).toMatch(/section: "text-xs font-bold text-foreground"/);
+    expect(src).toMatch(/section: "text-xs font-semibold text-foreground"/);
     expect(src).not.toMatch(/text-caption/);
   });
 
@@ -1254,9 +1265,9 @@ describe("form controls share the field primitive", () => {
      list rather than lingering with a stale reason, and nothing new goes
      on without its reason written beside it. */
   const INPUTS_OFF_FIELD: Record<string, { count: number; why: string }> = {
-    "src/components/WorkoutSession.tsx": {
-      count: 2,
-      why: "the set row's weight and reps: compact 44px cells on FIELD_EDGE",
+    "src/components/workout/LoadStepper.tsx": {
+      count: 1,
+      why: "the set in hand's weight or reps, typed into as the workout's largest figure, between its minus and plus",
     },
     "src/components/food/EditServingsSheet.tsx": {
       count: 2,
@@ -1271,10 +1282,6 @@ describe("form controls share the field primitive", () => {
       why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
-      count: 1,
-      why: "a search bar: filled, borderless, with its magnifier",
-    },
-    "src/components/social/views/PeopleView.tsx": {
       count: 1,
       why: "a search bar: filled, borderless, with its magnifier",
     },

@@ -216,7 +216,7 @@ export default function ProgressPhotoDaySheet({
       {day && (
         <div className="flex gap-2">
           <Button
-            size="sm"
+            size="md"
             disabled={!validDraft}
             loading={moving}
             onClick={() => void confirmMove()}
@@ -225,7 +225,7 @@ export default function ProgressPhotoDaySheet({
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
             disabled={moving}
             onClick={() => setDraftDate(null)}
           >
@@ -325,7 +325,7 @@ export default function ProgressPhotoDaySheet({
             <div className="flex gap-2">
               <Button
                 variant="destructive"
-                size="sm"
+                size="md"
                 loading={deleting}
                 onClick={() => void confirmDelete()}
               >
@@ -333,7 +333,7 @@ export default function ProgressPhotoDaySheet({
               </Button>
               <Button
                 variant="secondary"
-                size="sm"
+                size="md"
                 disabled={deleting}
                 onClick={() => setConfirming(null)}
               >

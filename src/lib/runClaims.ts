@@ -24,6 +24,7 @@ import {
 } from "@/lib/scheduledRunCompletion";
 import type { SavedRun } from "@/lib/savedRuns";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 
 /**
  * Saved-run row as the claim map reads it — the `SavedRunLike` shape
@@ -168,6 +169,7 @@ function toSavedRunDoc(run: SavedRun): SavedRunDoc {
     createdAt: { seconds: run.savedAtSeconds },
     duration: run.duration,
     type: run.type,
+    ...(run.scheduledRunId ? { scheduledRunId: run.scheduledRunId } : {}),
   };
 }
 
@@ -201,4 +203,38 @@ export function claimMapFor(
     today,
     DEFAULT_DEPS
   );
+}
+
+/**
+ * The run a planned run with none of its own can be paired with by a tap
+ * ("Count Monday's run for this", Eng2 call 2): the latest run of its week
+ * on an earlier day that fills no planned run, from the claim map's
+ * unclaimed runs. Null when there is none. The app never pairs it by
+ * itself (PR-J-Q1 P1); the person does.
+ */
+export function earlierRunToPair(
+  dateKey: string,
+  unclaimedByDate: ReadonlyMap<string, readonly SavedRunDoc[]>
+): SavedRunDoc | null {
+  const monday = localWeekKey(parseLocalDate(dateKey));
+  let latest: SavedRunDoc | null = null;
+  for (const [date, runs] of unclaimedByDate) {
+    if (date < monday || date >= dateKey) continue;
+    for (const run of runs) {
+      if (
+        !latest ||
+        date > latest.date! ||
+        (date === latest.date && savedAt(run) > savedAt(latest))
+      )
+        latest = run;
+    }
+  }
+  return latest;
+}
+
+function savedAt(run: SavedRunDoc): number {
+  const at = run.createdAt;
+  if (typeof at === "number") return at;
+  if (at instanceof Date) return at.getTime() / 1000;
+  return at?.seconds ?? 0;
 }

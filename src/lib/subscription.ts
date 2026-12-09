@@ -156,10 +156,14 @@ export function hasLapsedOnboardingTrial(
  */
 export function isCheckoutTrialEligible(
   profile:
-    Pick<UserProfile, "hasUsedTrial" | "trialExpiresAt"> | null | undefined
+    | Pick<UserProfile, "hasUsedTrial" | "trialExpiresAt" | "revenueCat">
+    | null
+    | undefined
 ): boolean {
   if (!profile) return true;
-  return !profile.hasUsedTrial && !profile.trialExpiresAt;
+  if (profile.hasUsedTrial || profile.trialExpiresAt) return false;
+  if (profile.revenueCat?.periodType === "trial") return false;
+  return true;
 }
 
 export function useSubscription(): SubscriptionInfo {

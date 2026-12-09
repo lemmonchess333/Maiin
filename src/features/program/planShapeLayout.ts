@@ -61,6 +61,18 @@ export type PlanShapeKind = "race" | "rolling" | "cycle";
 
 export type PlanPhase = "base" | "build" | "taper" | "race";
 
+/** Whether a picture belongs on one of Train's two tabs. Lifting's cycle
+ *  is the lift plan's alone, so the Run tab leaves it off: a person who
+ *  runs free would read the lifts' bars as their running. A race plan and
+ *  a run plan with no race date shape the whole week, lifts included, so
+ *  both tabs show them. */
+export function planShapeBelongsOn(
+  kind: PlanShapeKind,
+  tab: "lift" | "run"
+): boolean {
+  return !(kind === "cycle" && tab === "run");
+}
+
 /** A week of the plan as its calendar places it: what the picture can say
  *  of a week before working out its sessions. */
 export interface PlanShapeSlot {

@@ -73,11 +73,16 @@ import {
   automaticStepUp,
   loadGridFor,
   loweredLoad,
+  lowerWithinKit,
   MISSES_BEFORE_LOWERING,
   type LoadGrid,
 } from "@/features/program/loadSteps";
 import { migrateProgramState } from "@/features/program/migrations";
 import { easeBackIn } from "@/features/program/programEngine";
+import {
+  deloadIsThisWeeks,
+  deloadWeekKey,
+} from "@/features/program/reductionWeek";
 import {
   normalizeProgramState,
   setInstanceIdSource,
@@ -601,7 +606,7 @@ function rollOver(
       // week, where the calendar brings lighter weeks.
       const tookLighterWeek =
         state.currentPhase === "deload" &&
-        state.deloadSnapshot?.weekNumber === state.weekNumber &&
+        deloadIsThisWeeks(state) &&
         lighterWeeksScheduled(profile.experience, state.workouts.length);
       const expected = expectedWeekNumber(
         state.weekNumber,
@@ -799,7 +804,8 @@ function outcomeOf(
  *   person lifted more (the plan follows, and can step from there), or on
  *   a lowered lift's way back, a step a session that is not a miss;
  * - it comes down only when the person lifted less, or on the second miss
- *   in a row at the plan's weight, to 10% lighter by at least one step;
+ *   in a row at the plan's weight, to 10% lighter by at least one step,
+ *   and never under the empty bar or to nothing (`lowerWithinKit`);
  * - in a lighter week, or a session taken easier today, it never comes
  *   down;
  * - the reps climb only when every set hit its target.
@@ -850,7 +856,10 @@ export function unexplainedChange(
     const second =
       missed &&
       (before.consecutiveFailures ?? 0) + 1 >= MISSES_BEFORE_LOWERING &&
-      Math.abs(w1 - loweredLoad(grid, w0)) < e;
+      Math.abs(
+        w1 -
+          (lowerWithinKit(before.exerciseId, w0, loweredLoad(grid, w0)) ?? w0)
+      ) < e;
     if (!second) return `came down without a second miss in a row: ${what}`;
     return null;
   }
@@ -1449,11 +1458,13 @@ export function simulateLiftSeason(
               templateId: swap.toTemplateId,
             })
           );
+          const weekKey = deloadWeekKey(state);
           send(
             date,
             {
               kind: "applyDeloadWeek",
               expectedWeekNumber: state.weekNumber,
+              ...(weekKey ? { expectedWeekKey: weekKey } : {}),
               ...(runSwaps.length > 0 ? { runSwaps } : {}),
             },
             `took a lighter week after ${String(misses)} misses`,
@@ -1644,6 +1655,7 @@ export function simulateLiftSeason(
         dayIndex,
         dayIdentity: workoutCompletionDayIdentity(stored) ?? "",
         trainingBlockId: before.trainingBlock?.id,
+        ...(before.liftWeekKey ? { liftWeekKey: before.liftWeekKey } : {}),
       };
       // Over its length by more than the fit allows (`FIT_TOLERANCE`).
       const minutes = estimateSessionMinutes(prescription.exercises, rest);

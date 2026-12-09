@@ -1,6 +1,7 @@
 import { ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { m } from "framer-motion";
+import { EASE_DRAWER } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useRingMoveCause } from "@/hooks/useRingMoveCause";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
@@ -86,8 +87,6 @@ const COLOR_TRACK = "hsl(var(--muted-foreground) / 0.2)";
    units: 4px on the 264px wheel, under 2px on Home's. */
 const LAP_GAP = 2.5;
 
-const RING_EASE = [0.32, 0.72, 0, 1] as [number, number, number, number];
-
 export default function CalorieRing({
   consumed,
   target,
@@ -146,12 +145,12 @@ export default function CalorieRing({
     useRingMoveCause(mode, consumed, target) === "switch"
       ? {
           duration: reduce ? 0 : VIEW_SWITCH_SEC,
-          ease: RING_EASE,
+          ease: EASE_DRAWER,
           delay: 0,
         }
       : {
           duration: reduce ? 0 : ringDurationSec,
-          ease: RING_EASE,
+          ease: EASE_DRAWER,
           delay: reduce ? 0 : ringDelaySec,
         };
   /* The second lap takes as long as the first and starts a moment after
@@ -160,7 +159,7 @@ export default function CalorieRing({
      log over the target was shown 2.1 s after it was made. */
   const lapTransition = {
     duration: reduce ? 0 : ringDurationSec,
-    ease: RING_EASE,
+    ease: EASE_DRAWER,
     delay: reduce ? 0 : ringDelaySec + 0.15,
   };
 
@@ -209,7 +208,7 @@ export default function CalorieRing({
            outgrows it at larger text. */
         hero
           ? "@container w-[264px] max-w-full mx-auto"
-          : "w-26 max-w-full shrink-0"
+          : "@container w-[104px] max-w-full shrink-0"
       )}
     >
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="relative size-full">
@@ -313,14 +312,14 @@ export default function CalorieRing({
                     className={cn(
                       "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground",
                       compact
-                        ? "text-2xl"
+                        ? "text-[clamp(1.25rem,23cqw,var(--text-2xl))]"
                         : "text-[clamp(1.75rem,25cqw,var(--text-display))]"
                     )}
                   >
                     <AnimatedNumber
                       value={displayValue}
                       duration={ringDurationSec}
-                      ease={RING_EASE}
+                      ease={EASE_DRAWER}
                       fromZero={drawIn && !swapped}
                     />
                   </p>
@@ -348,8 +347,8 @@ export default function CalorieRing({
                     className={cn(
                       "font-medium text-muted-foreground",
                       hero
-                        ? "mt-2 max-w-[72cqw] text-center text-balance text-sm font-mono tabular-nums"
-                        : "mt-1 text-xs"
+                        ? "mt-2 max-w-[72cqw] text-center text-balance text-sm leading-tight font-mono tabular-nums"
+                        : "mt-1 max-w-[78cqw] text-center text-[clamp(0.6875rem,11.5cqw,0.875rem)] leading-tight"
                     )}
                   >
                     {hero ? (

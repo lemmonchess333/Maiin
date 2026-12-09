@@ -209,6 +209,7 @@ function chunkFor(id: string) {
   if (/node_modules\/(recharts|victory-vendor|d3-[^/]+)\//.test(id))
     return "charts";
   if (id.includes("node_modules/maplibre-gl/")) return "maplibre";
+  if (id.includes("node_modules/three/")) return "three";
   // framer-motion / motion-dom / motion-utils are left unpinned so Rolldown
   // naturally splits `domAnimation` (loaded by MotionRoot) from `domMax`
   // drag/layout projection (loaded only by MotionMaxRoot on Food/Comments).

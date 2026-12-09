@@ -97,8 +97,8 @@ const BADGE_ART_IDS = [
   "hydration_hero",
   "meal_prep_master",
   "hybrid_athlete",
-  "balanced",
   "iron_runner",
+  "balanced",
   "triple_threat",
   "ultimate_athlete",
 ] as const;
@@ -222,7 +222,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   },
   {
     id: "early_bird",
-    name: "Early Bird",
+    name: "Early bird",
     description: "Log before 07:00 for 5 days",
     icon: "sunrise",
     lucideIcon: "Sunrise",
@@ -269,8 +269,8 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   },
   {
     id: "programme_complete",
-    name: "Programme Complete",
-    description: "Finish a full programme cycle",
+    name: "Programme complete",
+    description: "Finish a full programme",
     icon: "clipboard-check",
     lucideIcon: "ClipboardCheck",
     tier: "silver",
@@ -279,7 +279,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   {
     id: "tonnage_100",
     name: "100 tonnes lifted",
-    description: "Move 100 tonnes total volume",
+    description: "Lift 100 tonnes total",
     icon: "zap",
     lucideIcon: "Zap",
     tier: "gold",
@@ -335,7 +335,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   {
     id: "century_km",
     name: "100 km run",
-    description: "Run 100 km lifetime distance",
+    description: "Run 100 km lifetime",
     icon: "map",
     lucideIcon: "Map",
     tier: "gold",
@@ -346,7 +346,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   {
     id: "macro_master",
     name: "All macros on target",
-    description: "Hit all macros within 5% for a day",
+    description: "All macros within 5% in a day",
     icon: "target",
     lucideIcon: "Target",
     tier: "silver",
@@ -355,7 +355,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   {
     id: "protein_pro",
     name: "7-day protein streak",
-    description: "Hit protein target 7 days in a row",
+    description: "Hit protein 7 days in a row",
     icon: "beef",
     lucideIcon: "Beef",
     tier: "gold",
@@ -364,7 +364,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   {
     id: "hydration_hero",
     name: "7-day water streak",
-    description: "Hit water target 7 days in a row",
+    description: "Hit water 7 days in a row",
     icon: "droplets",
     lucideIcon: "Droplets",
     tier: "silver",
@@ -373,7 +373,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   {
     id: "meal_prep_master",
     name: "14-day logging streak",
-    description: "Log all meals for 14 days straight",
+    description: "Log meals 14 days straight",
     icon: "utensils-crossed",
     lucideIcon: "UtensilsCrossed",
     tier: "gold",
@@ -383,20 +383,11 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   // Hybrid
   {
     id: "hybrid_athlete",
-    name: "Hybrid Athlete",
-    description: "Log both a lift and run in one week",
+    name: "Hybrid athlete",
+    description: "Lift and run in one week",
     icon: "sparkles",
     lucideIcon: "Sparkles",
     tier: "bronze",
-    category: "hybrid",
-  },
-  {
-    id: "balanced",
-    name: "5 lifts and 5 runs",
-    description: "5 lifts and 5 runs in 14 days",
-    icon: "scale",
-    lucideIcon: "Scale",
-    tier: "silver",
     category: "hybrid",
   },
   {
@@ -409,9 +400,18 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
     category: "hybrid",
   },
   {
+    id: "balanced",
+    name: "5 lifts and 5 runs",
+    description: "5 lifts and 5 runs in 14 days",
+    icon: "scale",
+    lucideIcon: "Scale",
+    tier: "silver",
+    category: "hybrid",
+  },
+  {
     id: "triple_threat",
     name: "Every target in one day",
-    description: "Hit your food, lift and run targets on the same day",
+    description: "Food, lift and run in one day",
     icon: "star",
     lucideIcon: "Star",
     tier: "gold",
@@ -419,7 +419,7 @@ export const BADGE_DEFINITIONS: BadgeDef[] = [
   },
   {
     id: "ultimate_athlete",
-    name: "15 badges earned",
+    name: "Ultimate athlete",
     description: "Earn 15 badges",
     icon: "trophy",
     lucideIcon: "Trophy",

@@ -118,7 +118,13 @@ export default function ShareComposerSheet() {
     };
   }, [isOnline, uid]);
 
-  if (!state.preview || !state.type) {
+  useEffect(() => {
+    if (state.open && state.uid && state.uid !== uid) {
+      resolveCompose(null);
+    }
+  }, [state.open, state.uid, uid]);
+
+  if (!state.preview || !state.type || (state.uid && state.uid !== uid)) {
     return null;
   }
 
@@ -139,6 +145,10 @@ export default function ShareComposerSheet() {
     // The buttons are disabled while gated; this keeps a stale click or a
     // keyboard activation from resolving a post the rules will refuse.
     if (held || unchecked) return;
+    if (state.uid && state.uid !== uid) {
+      resolveCompose(null);
+      return;
+    }
     if (captionIsProfane) {
       haptic("error");
       return;
@@ -184,7 +194,7 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Activity preview */}
         <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <p className="text-sm font-semibold text-foreground truncate">

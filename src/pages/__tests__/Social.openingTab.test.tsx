@@ -5,7 +5,7 @@
  * Firestore is the one fake (ADR-0009), with follows seeded as the app
  * writes them; the two tab views only say whether they are showing.
  */
-import { vi, expect, it, afterEach, beforeEach } from "vitest";
+import { vi, describe, expect, it, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import {
   MemoryRouter,
@@ -43,9 +43,23 @@ vi.mock("@/components/social/views/CommunityView", () => ({
   default: ({ active }: { active: boolean }) =>
     active ? <p>Together showing</p> : null,
 }));
+/** The source the Feed was given, render by render: "none" while the
+ *  page has not chosen one yet. */
+const feed = vi.hoisted(() => ({ sources: [] as string[] }));
 vi.mock("@/components/social/views/FeedView", () => ({
-  default: ({ active }: { active: boolean }) =>
-    active ? <p>Feed showing</p> : null,
+  default: ({
+    active,
+    feedSubTab,
+    sourcePending,
+  }: {
+    active: boolean;
+    feedSubTab: string;
+    sourcePending?: boolean;
+  }) => {
+    if (!active) return null;
+    feed.sources.push(sourcePending ? "none" : feedSubTab);
+    return <p>Feed showing</p>;
+  },
 }));
 vi.mock("@/components/social/views/PeopleView", () => ({
   default: () => null,
@@ -83,7 +97,10 @@ function open(url = "/social") {
 }
 
 afterEach(cleanup);
-beforeEach(() => resetFirestore());
+beforeEach(() => {
+  resetFirestore();
+  feed.sources = [];
+});
 
 it("opens on Together for someone who follows anyone", async () => {
   seedFirestore(follow("friend"));
@@ -249,4 +266,81 @@ it("reopens Find people for a second invite after dismissing the first", async (
   expect(
     await screen.findByRole("button", { name: "Close people search" })
   ).toBeInTheDocument();
+});
+
+/* With no source in the address the Feed opens on Following for someone
+   who follows anyone and on Explore for someone who does not. Until the
+   follow count is read the page gives the Feed no source: opening on
+   Explore meanwhile draws Explore and then swaps it for Following, with
+   the lines above the feed landing over the posts. */
+describe("the Feed's source", () => {
+  const settle = () =>
+    act(async () => {
+      await flushSnapshots();
+    });
+  /** The sources the Feed was given, in order, each once. */
+  const sourcesInOrder = () =>
+    feed.sources.filter((source, i) => source !== feed.sources[i - 1]);
+
+  it("is not chosen before the follow count is read, then is Following for someone who follows anyone", async () => {
+    seedFirestore(follow("friend"));
+    open("/social?tab=feed");
+    await screen.findByText("Feed showing");
+    await settle();
+    expect(sourcesInOrder()).toEqual(["none", "following"]);
+    // Never Explore on the way.
+    expect(feed.sources).not.toContain("explore");
+  });
+
+  it("is Explore for someone who follows nobody, chosen once the count says so", async () => {
+    open("/social?tab=feed");
+    await screen.findByText("Feed showing");
+    await settle();
+    expect(sourcesInOrder()).toEqual(["none", "explore"]);
+  });
+
+  it("is Explore when the count cannot be read", async () => {
+    failNextFirestore("onSnapshot", { code: "unavailable" });
+    seedFirestore(follow("friend"));
+    open("/social?tab=feed");
+    await screen.findByText("Feed showing");
+    await settle();
+    expect(unfiredFailures()).toEqual([]);
+    expect(sourcesInOrder()).toEqual(["none", "explore"]);
+  });
+
+  it.each(["following", "explore", "communities"])(
+    "waits for nothing when the address names %s",
+    async (source) => {
+      seedFirestore(follow("friend"));
+      open(`/social?tab=feed&feed=${source}`);
+      await screen.findByText("Feed showing");
+      await settle();
+      expect(sourcesInOrder()).toEqual([source]);
+    }
+  );
+
+  it("waits for nothing on Feed once Together has had the count", async () => {
+    seedFirestore(follow("friend"));
+    open();
+    await screen.findByText("Together showing");
+    await settle();
+    act(() => screen.getByRole("radio", { name: "Feed" }).click());
+    await screen.findByText("Feed showing");
+    expect(sourcesInOrder()).toEqual(["following"]);
+  });
+
+  it("stays where the visit opened when a first follow lands during it", async () => {
+    open("/social?tab=feed");
+    await screen.findByText("Feed showing");
+    await settle();
+    await act(async () => {
+      await setDocGuarded(
+        doc({} as never, "following", "viewer", "users", "friend"),
+        { followedAt: Timestamp.now() }
+      );
+      await flushSnapshots();
+    });
+    expect(sourcesInOrder()).toEqual(["none", "explore"]);
+  });
 });

@@ -25,8 +25,6 @@ const NotificationsSheet = lazyRetry(
 );
 import { shouldShowFollowingFeed } from "@/lib/socialGates";
 import PageShell from "@/components/ui/PageShell";
-import MedalRevealGate from "@/features/challenges/MedalRevealGate";
-import LeagueResultGate from "@/features/league/LeagueResultGate";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
 
 /* SOCIAL-HOME-01: the page leads with shared goals. Two top-level
@@ -46,6 +44,7 @@ export default function Social() {
   const uid = useUid();
   const {
     count: followingCount,
+    kept: keptFollowingCount,
     failed: followingCountFailed,
     refresh: refreshFollowing,
   } = useFollowingCount();
@@ -125,6 +124,17 @@ export default function Social() {
     setPeopleOpen(true);
     trackSocialEvent("social_tab_selected", { tab: "find" });
   }, []);
+  useEffect(() => {
+    if (!peopleOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setPeopleOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [peopleOpen]);
 
   const setTab = useCallback(
     (next: SocialTab) => {
@@ -141,14 +151,20 @@ export default function Social() {
   // on the first one emptied the screen under the tap. The next visit
   // opens on Following.
   const feedFromUrl = searchParams.get("feed");
-  const feedSubTab: FeedSubTab =
+  const chosenFeed: FeedSubTab | null =
     feedFromUrl === "following" ||
     feedFromUrl === "explore" ||
     feedFromUrl === "communities"
       ? feedFromUrl
-      : openedFollowing
-        ? "following"
-        : "explore";
+      : null;
+  /* With no source chosen, the visit's source follows from whether the
+     person follows anyone, and until that is read (or its read fails)
+     there is no source: the feed keeps its placeholder up. Opening on
+     Explore meanwhile draws Explore's posts and then replaces them with
+     Following's, with the lines above the feed landing over them. */
+  const feedSourcePending = chosenFeed === null && openedFollowing === null;
+  const feedSubTab: FeedSubTab =
+    chosenFeed ?? (openedFollowing ? "following" : "explore");
   const selectFeedSubTab = useCallback(
     (next: FeedSubTab) => setParam("feed", next),
     [setParam]
@@ -265,7 +281,7 @@ export default function Social() {
               variant="ghost"
               onClick={() => {
                 setShowNotifications(true);
-                notifications.markAllSeen();
+                if (!notifications.error) notifications.markAllSeen();
               }}
             />
             {notifications.unreadCount > 0 && (
@@ -285,27 +301,6 @@ export default function Social() {
         refreshing={pullRefreshing}
         label="Refreshing feed"
       />
-      {/* A new medal's reveal (Soc15), once per medal and tier, on the
-          next visit to Social and never over Home. A blocking surface in
-          the coordinator, so it never opens over another sheet; it waits
-          while the page's own overlays (notifications, People) are open. */}
-      {uid && (
-        <MedalRevealGate
-          key={uid}
-          uid={uid}
-          held={showNotifications || peopleOpen}
-        />
-      )}
-      {/* A league week's result (Soc15 call 3), once per result on this
-          device, the first time Social opens after Monday's turn. Through
-          the same coordinator, so it and a medal never open together. */}
-      {uid && (
-        <LeagueResultGate
-          key={uid}
-          uid={uid}
-          held={showNotifications || peopleOpen}
-        />
-      )}
 
       {showNotifications && (
         <Suspense fallback={null}>
@@ -315,7 +310,7 @@ export default function Social() {
               setShowNotifications(open);
               /* A row that arrived while the tray was open has been seen
                  too: closing it leaves no dot on the Social tab (App1 Q34). */
-              if (!open) notifications.markAllSeen();
+              if (!open && !notifications.error) notifications.markAllSeen();
             }}
             items={notifications.items}
             loading={notifications.loading}
@@ -331,8 +326,10 @@ export default function Social() {
         openPeople={openPeople}
         openTogether={() => setTab("together")}
         feedSubTab={feedSubTab}
+        sourcePending={feedSourcePending}
         selectFeedSubTab={selectFeedSubTab}
         followingCount={followingCount}
+        expectedFollowingCount={keptFollowingCount}
         followingCountFailed={followingCountFailed}
         retryFollowingCount={refreshFollowing}
         followingFeedUnlocked={followingFeedUnlocked}
@@ -350,6 +347,7 @@ export default function Social() {
       <CommunityView
         active={tab === "together"}
         uid={uid ?? undefined}
+        blockedUsers={blockedUsers}
         refreshRef={communityRefreshRef}
       />
 
@@ -360,7 +358,12 @@ export default function Social() {
           close/reopen, same as the old tab switches); the overlay
           chrome only exists while open. */}
       {peopleOpen && (
-        <div className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="People"
+          className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
+        >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-8 space-y-4">
             <div className="flex items-center gap-2">
               <IconButton

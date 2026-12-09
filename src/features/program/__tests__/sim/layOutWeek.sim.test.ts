@@ -21,7 +21,8 @@
  *     day card names on a later day of the strip, else the one its
  *     "tomorrow" line names for next week, is Train's "Up next";
  *   - runs keep their dates: every planned run of the week once, on its
- *     date, missed only once its day has passed, and every saved run once;
+ *     date, never missed while its week runs (Eng2 call 2: a passed one is
+ *     still to do until the week ends), and every saved run once;
  *   - the sessions drawn done are the sessions the week's count counts.
  *
  * Seed 1 for every lifting, action and running persona, at its own season
@@ -442,10 +443,13 @@ function check(day: ObservedDay, tally: Tally): string[] {
     const r = shown[0];
     if (!r) continue;
     tally.runs++;
-    if (r.state === "missed" && r.date >= date)
-      fail(`run ${r.date} missed early`);
-    if ((r.state === "today" || r.state === "planned") && r.date < date)
-      fail(`run ${r.date} still to do after its day`);
+    // The week laid out is the one holding today, which has not ended.
+    if (r.state === "missed")
+      fail(`run ${r.date} missed before its week ended`);
+    if (r.state === "today" && r.date !== date)
+      fail(`run ${r.date} read as today on ${date}`);
+    if (r.state === "planned" && r.date === date)
+      fail(`run ${r.date} not read as today on its day`);
   }
   for (const run of runs.filter((r) => inWeek(r.day))) {
     const shown = w.entries.filter(

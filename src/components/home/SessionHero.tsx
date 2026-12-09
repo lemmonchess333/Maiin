@@ -13,7 +13,9 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { cn } from "@/lib/utils";
 import type { HeroLine, HeroWeek } from "@/lib/homeHero";
 import { heroMotionCycles, type HeroMotionSheet } from "@/lib/heroMotion";
+import type { CoverPhoto } from "@/lib/planPhotos";
 import HeroMotion from "./HeroMotion";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 
 export type HeroSport = "lift" | "run" | "rest";
 
@@ -22,6 +24,12 @@ export interface HeroPicture {
   src: string;
   /** The art's own class (the form drawings' light-theme edge). */
   className?: string;
+  /** The drawing's size in its file, from its manifest. With it the
+   *  picture's box has its shape before the file arrives; without it the
+   *  week's box was nothing wide until then, and the words beside it
+   *  gave way when the drawing came. */
+  width?: number;
+  height?: number;
   /** The same drawing moving, where it has a flipbook (`heroMotionFor`):
    *  it plays when Home opens, then rests on the still. */
   motion?: HeroMotionSheet | null;
@@ -33,16 +41,11 @@ const STRONG: Record<HeroSport, string> = {
   rest: "text-lifting-strong",
 };
 
-/* The mark's ring at full strength on light and half on dark, so it
-   reads as the same colour in both (§14m rule 15): at half strength on a
-   light page it fell below what counts as colour, and only dark had it. */
-const EDGE: Record<HeroSport, string> = {
-  lift: "border-lifting dark:border-lifting/50",
-  run: "border-running dark:border-running/50",
-  rest: "border-lifting dark:border-lifting/50",
-};
-
-/** The mark beside the line: which way the number moved, or the sport. */
+/** The mark before the comparison: which way the number moved, or the
+ *  sport. A small glyph in the line of words, in the sport's colour when
+ *  the number went up. It was a ringed circle the size of a button beside
+ *  the line, which read as something to tap and was the card's loudest
+ *  shape after its title (DESIGN_GUIDE §14v, 6 December 2026). */
 function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
   const Icon =
     line.mark === "up"
@@ -57,16 +60,15 @@ function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
               ? CalendarDays
               : Dumbbell;
   return (
-    <span
+    <Icon
       aria-hidden="true"
+      data-hero-mark={line.mark ?? sport}
       className={cn(
-        "inline-flex size-[36px] shrink-0 items-center justify-center rounded-full border-2",
-        EDGE[sport],
-        line.mark === "up" ? STRONG[sport] : "text-muted-foreground"
+        "mr-1.5 inline-block size-[1em] align-[-0.125em]",
+        line.mark === "up" && STRONG[sport]
       )}
-    >
-      <Icon className="size-[18px]" strokeWidth={2.4} />
-    </span>
+      strokeWidth={2.6}
+    />
   );
 }
 
@@ -108,21 +110,19 @@ export function HeroLineRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <LineMark line={line} sport={sport} />
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-bold leading-snug text-foreground">
-          <InlineNumerals>{line.title}</InlineNumerals>
-        </p>
-        <p
-          className={cn(
-            "text-sm",
-            onWash ? "font-medium text-foreground" : "text-muted-foreground"
-          )}
-        >
-          <InlineNumerals>{line.detail}</InlineNumerals>
-        </p>
-      </div>
+    <div className={cn("min-w-0", className)}>
+      <p className="text-base font-bold leading-snug text-foreground">
+        <InlineNumerals>{line.title}</InlineNumerals>
+      </p>
+      <p
+        className={cn(
+          "mt-0.5 text-sm",
+          onWash ? "font-medium text-foreground" : "text-muted-foreground"
+        )}
+      >
+        <LineMark line={line} sport={sport} />
+        <InlineNumerals>{line.detail}</InlineNumerals>
+      </p>
     </div>
   );
 }
@@ -135,6 +135,7 @@ export default function SessionHero({
   meta = [],
   description,
   picture,
+  coverPhoto = null,
   line,
   action,
   preview,
@@ -152,6 +153,10 @@ export default function SessionHero({
   /** A sentence under the title, where the day has no facts to list. */
   description?: string;
   picture?: HeroPicture | null;
+  /** Editorial session/plan photograph across the hero's top cover; when
+   *  set on a session day (`!week`), `picture` steps down into the
+   *  anatomical exercise/runner thumbnail beside `HeroLineRow`. */
+  coverPhoto?: CoverPhoto | null;
   line?: HeroLine | null;
   /** The action row: Start, Resume, or the day's status. */
   action?: ReactNode;
@@ -161,13 +166,17 @@ export default function SessionHero({
    *  picture stands smaller beside it. */
   week?: HeroWeek | null;
 }) {
+  const hasPhotoCover = Boolean(coverPhoto && variant === "hero" && !week);
   const previewButton = preview && (
     <button
       type="button"
       onClick={preview.onOpen}
       aria-label={preview.label}
       className={cn(
-        "absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
+        "absolute z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
+        variant === "hero" && !hasPhotoCover
+          ? "-inset-2 rounded-2xl"
+          : "inset-0 rounded-[inherit]",
         sport === "run"
           ? "motion-safe:active:bg-running/5"
           : "motion-safe:active:bg-lifting/5"
@@ -222,6 +231,8 @@ export default function SessionHero({
         aria-hidden="true"
         draggable={false}
         decoding="async"
+        width={picture.width}
+        height={picture.height}
         className={cn(
           "relative w-auto max-w-full object-contain",
           className,
@@ -230,6 +241,90 @@ export default function SessionHero({
       />
     );
   const noun = week && (week.of ?? week.done) === 1 ? "session" : "sessions";
+
+  if (hasPhotoCover && coverPhoto) {
+    const hasLowerRow = Boolean(line || action);
+    return (
+      <div
+        className="@container relative overflow-hidden rounded-2xl bg-card surface-flat has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-primary"
+        data-hero=""
+      >
+        {previewButton}
+        <div className="pointer-events-none relative z-10">
+          <div className="relative isolate flex min-h-[192px] @max-[20em]:min-h-[152px] flex-col justify-end px-4 pb-4 pt-12 text-stage-foreground">
+            <img
+              src={coverPhoto.src}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 -z-10 size-full object-cover"
+              style={{ objectPosition: coverPhoto.focus ?? "center" }}
+            />
+            <span aria-hidden="true" className="photo-hero-scrim -z-10" />
+            <p className="inline-flex items-center gap-1.5 text-sm font-bold text-stage-foreground/90">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 rounded-full",
+                  sport === "run" ? "bg-running" : "bg-lifting"
+                )}
+              />
+              <InlineNumerals>
+                {category || (sport === "run" ? "Run session" : "Strength")}
+              </InlineNumerals>
+            </p>
+            <h2 className="mt-1 text-hero font-extrabold leading-[1.05] tracking-tight text-stage-foreground text-balance">
+              <InlineNumerals>{title}</InlineNumerals>
+            </h2>
+            {meta.length > 0 && (
+              <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
+                {meta.map((item, i) => (
+                  <Fragment key={item}>
+                    {i > 0 && <span aria-hidden="true"> · </span>}
+                    <span
+                      className={
+                        /\d/.test(item) ? "whitespace-nowrap" : undefined
+                      }
+                    >
+                      <InlineNumerals>{item}</InlineNumerals>
+                    </span>
+                  </Fragment>
+                ))}
+              </p>
+            )}
+            {description && (
+              <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
+                {description}
+              </p>
+            )}
+          </div>
+          {hasLowerRow && (
+            <div className="space-y-3.5 p-4">
+              {line && (
+                <div className="flex items-center gap-3">
+                  {picture && (
+                    <div
+                      className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden @max-[14em]:hidden"
+                      data-hero-figure
+                    >
+                      {moving("max-w-none") || drawing("h-auto max-h-16")}
+                    </div>
+                  )}
+                  <HeroLineRow
+                    line={line}
+                    sport={sport}
+                    className="min-w-0 flex-1"
+                  />
+                </div>
+              )}
+              {action && <div>{action}</div>}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -271,13 +366,20 @@ export default function SessionHero({
                   </p>
                 ) : (
                   /* The count's own line, held while the sessions are
-                     read: a zero would say none were done (§10a). */
+                     read: a zero would say none were done (§10a). It is
+                     the count's line in the count's type, so it is the
+                     same height: a block an em tall was 4px short of it,
+                     and the hero grew when the count landed. */
                   <p
                     aria-hidden="true"
-                    className="mt-2 text-display leading-none"
-                    data-hero-week-pending=""
+                    className="mt-2 flex flex-wrap items-baseline gap-x-2 leading-none"
                   >
-                    <span className="inline-block h-[1em] w-[2.5em] rounded-lg bg-muted align-bottom motion-safe:animate-pulse" />
+                    <SkeletonText
+                      className="rounded-lg text-display font-extrabold font-figure tabular-nums"
+                      data-hero-week-pending=""
+                    >
+                      00
+                    </SkeletonText>
                   </p>
                 )}{" "}
                 <p className="mt-1.5 text-base font-medium text-muted-foreground">

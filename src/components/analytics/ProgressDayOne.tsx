@@ -1,260 +1,278 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { Dumbbell, Footprints } from "lucide-react";
+import WeekSummary from "@/components/home/WeekSummary";
+import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import { buttonClasses } from "@/components/ui/buttonClasses";
+import { useFirstWeek, type FirstWeekRead } from "@/hooks/useFirstWeek";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
+import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { drawnSessions } from "@/lib/firstWeekPicture";
+import type { LayoutSession } from "@/lib/layOutWeek";
+import { weekDays } from "@/lib/trainingWeek";
+import { cn } from "@/lib/utils";
+import { weekDayTraining } from "@/lib/weekStripDays";
+import { formatDayMonthLong, formatWeekdayDayMonth } from "@/utils/formatters";
 
 /**
- * Progress before the first session (owner, 29 November 2026, borrowed
- * from Repio and mocked on the design canvas as "Progress on day one").
- * The words and the button are the first-week card's own; the picture is
- * three of the page's own cards, empty, fanning in: the Performance card
- * with its lifting and running bars, the weeks' stacked bars and a trend
- * line. It shows what fills once the person trains, where an icon in a
- * hexagon said only that nothing was there (§0 rule 11: a first use is
- * not an empty state). The cards stand on the plain page: the mock's
- * purple light behind them is left out, as DS11 call 3 keeps every light
- * out from behind a hero (§14o); the tilt and the cards' own edges give
- * the depth.
+ * Progress before the first session: the person's own first week as the
+ * picture (owner, 6 December 2026, DESIGN_GUIDE §14w), over the words and
+ * the button the first-week card has always had. A first use is not an
+ * empty state (§0 rule 11), and the picture is the plan they have just
+ * made: each day a column, a day with a session an outlined bar in its
+ * sport's colour, a day with a lift and a run split between the two, a
+ * rest day the bare track. Nothing in it is made up: an outline is a
+ * session still to do, as Home's week draws one, and it fills only for
+ * what was done.
  *
- * A drawing, so it is sized from the column's width and not the text
- * size: every position is a share of the stage and every card's insides
- * an SVG, which holds at 320 px and at double text. It is hidden from
- * assistive technology; the words say it. Built from the tokens, so it
- * follows the theme, and in markup, so it costs no image.
+ * The week is Home's own (`useFirstWeek`, which lays it out as Home
+ * does), so this page and Home cannot plan one week two ways: this week
+ * while it holds a session, else next week as Home will draw it on
+ * Monday, said as "Next week" (`firstWeekPicture`). It is read once, when
+ * the page opens with nothing logged; the stage keeps its height while it
+ * is read and when the read fails, so the words and the button never move.
  *
- * Motion is CSS (`animations.css`, "Day one on Progress"): each card
- * lands 380 ms after the last, tilted back, and what it holds moves once
- * it has landed (the bars fill, the weeks rise, the line draws). Only
- * transform, opacity and a stroke's dash offset move. Under Reduce Motion
- * none of it runs and the picture stands as drawn.
+ * The bars stand on the plain page (§14o: no light behind a hero). Each
+ * is told apart by its icon as well as its colour, and every day is read
+ * out as Home's strip reads it.
+ *
+ * Motion is CSS (`animations.css`, "Day one on Progress"): the bars rise
+ * from Monday on, 50 ms apart. Transform and opacity only, and only when
+ * motion is welcome.
  */
 
-/** The stage's drawing units: the column at 390 px, and the picture's
- *  height in it. */
-const STAGE_W = 358;
-const STAGE_H = 316;
+/** When each day's bars rise (ms): Monday first. */
+const riseAt = (index: number): CSSProperties => ({
+  animationDelay: `${100 + index * 50}ms`,
+});
 
-const pct = (n: number, of: number) => `${((n / of) * 100).toFixed(2)}%`;
+/** A bar's colours. Still to do it is an outline over a tint of its own
+ *  colour, at full strength on the day up next and quieter on the days
+ *  after it, as Home's planned segments are; done, it is filled. */
+function barClasses(session: LayoutSession, upNext: boolean): string {
+  const lift = session.sport === "lift";
+  // The fills that carry white at 4.5:1 (`--lifting-fill`, `--running-fill`).
+  if (session.state === "done")
+    return lift
+      ? "border-lifting-fill bg-lifting-fill text-white"
+      : "border-running-fill bg-running-fill text-white";
+  if (lift)
+    return cn(
+      "bg-lifting/10 text-lifting-strong",
+      upNext ? "border-lifting" : "border-lifting/45"
+    );
+  return cn(
+    "bg-running/10 text-running-strong",
+    upNext ? "border-running" : "border-running/45"
+  );
+}
 
-/** Each card's place on the stage, and when it lands (ms). */
-const CARDS = [
-  { left: 8, top: 14, width: 210, land: 100 },
-  { left: 92, top: 100, width: 200, land: 480 },
-  { left: 160, top: 190, width: 186, land: 860 },
-] as const;
-
-/** The weeks card's columns: lifting under running, in drawing units. */
-const WEEKS = [
-  [18, 14],
-  [24, 20],
-  [22, 18],
-  [30, 24],
-] as const;
-
-const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
-
-/** A placeholder for a card's words: a rounded bar, in the quiet grey
- *  unless the words it stands for are coloured. Faded by `fillOpacity`,
- *  not a `/25` class: that is a `color-mix()`, which iOS 15's WebKit
- *  cannot read, and an SVG fill it cannot read paints black. */
-function Words({
-  x,
-  y,
-  w,
-  h = 8,
-  className = "fill-muted-foreground",
-  opacity = 0.25,
-}: {
-  x: number;
-  y: number;
-  w: number;
-  h?: number;
-  className?: string;
-  opacity?: number;
-}) {
+/** The bare track of a day with no bar: rest, or before the account
+ *  began (fainter, as Home's strip draws the two). */
+function Track({ before = false }: { before?: boolean }) {
   return (
-    <rect
-      x={x}
-      y={y}
-      width={w}
-      height={h}
-      rx={h / 2}
-      className={className}
-      fillOpacity={opacity}
+    <span
+      data-dayone-track=""
+      className={cn(
+        "h-1.5 w-full rounded-full",
+        before
+          ? "bg-muted-foreground/8 dark:bg-muted/50"
+          : "bg-muted-foreground/15 dark:bg-muted"
+      )}
     />
   );
 }
 
-/** A track a bar fills: darker than the card on dark, as the page's own
- *  tracks are cut in (§14o), and a hairline grey on light. */
-function Track({ x, y, w }: { x: number; y: number; w: number }) {
-  return (
-    <rect
-      x={x}
-      y={y}
-      width={w}
-      height={5}
-      rx={2.5}
-      className="fill-border dark:fill-track"
-    />
-  );
-}
-
-function Card({
-  index,
-  viewBox,
-  children,
+export function DayOneWeek({
+  read,
+  today,
 }: {
-  index: number;
-  viewBox: string;
-  children: ReactNode;
+  read: FirstWeekRead;
+  /** The local day, "yyyy-MM-dd": its week is drawn while the read is
+   *  out, and its letter is marked wherever it is on screen. */
+  today: string;
 }) {
-  const at = CARDS[index];
-  return (
-    <div
-      className="dayone-land absolute"
-      data-dayone=""
-      style={{
-        left: pct(at.left, STAGE_W),
-        top: pct(at.top, STAGE_H),
-        width: pct(at.width, STAGE_W),
-        ...delay(at.land),
-      }}
-    >
-      <div className="dayone-tilt overflow-hidden rounded-[14px] bg-card surface-flat">
-        <svg viewBox={viewBox} className="block h-auto w-full">
-          {children}
-        </svg>
-      </div>
-    </div>
+  const week = read.status === "ready" ? read.week : null;
+  const next = read.status === "ready" && read.which === "next";
+  const monday = parseLocalDate(
+    week?.weekKey ?? localWeekKey(parseLocalDate(today))
   );
-}
-
-export function DayOnePicture() {
+  /* The day up next: the first with a session still to do. Its bars take
+     the full-strength outline, today's or a later day's. */
+  const upNext =
+    week?.days.find((day) =>
+      drawnSessions(day).some((session) => session.state !== "done")
+    )?.key ?? null;
+  const counted =
+    week !== null &&
+    (week.runner || week.lifts.planned !== null || week.runs.planned !== null);
   return (
     <div
-      aria-hidden="true"
-      className="relative mx-auto w-full max-w-[358px]"
-      style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }}
       data-testid="progress-day-one-picture"
+      data-dayone-week={read.status}
+      aria-hidden={week ? undefined : true}
+      className="mx-auto w-full max-w-[358px] space-y-3"
     >
-      {/* The Performance card: its verdict, then lifting and running
-          against the usual week. */}
-      <Card index={0} viewBox="0 0 210 98">
-        <Words x={14} y={14} w={90} />
-        {/* The verdict, in its own purple ("Sharpening"). */}
-        <Words
-          x={14}
-          y={32}
-          w={120}
-          h={14}
-          className="fill-lifting-strong"
-          opacity={0.55}
-        />
-        <Track x={14} y={62} w={182} />
-        <rect
-          x={14}
-          y={62}
-          width={182 * 0.7}
-          height={5}
-          rx={2.5}
-          className="dayone-grow fill-lifting"
-          style={delay(600)}
-        />
-        <Track x={14} y={79} w={182} />
-        <rect
-          x={14}
-          y={79}
-          width={182 * 0.52}
-          height={5}
-          rx={2.5}
-          className="dayone-grow fill-running"
-          style={delay(700)}
-        />
-      </Card>
-
-      {/* The weeks: lifting under running, rising one after another. */}
-      <Card index={1} viewBox="0 0 200 118">
-        <Words x={14} y={14} w={70} />
-        {WEEKS.map(([lift, run], i) => {
-          const w = 34;
-          const x = 14 + i * (w + 12);
-          const base = 104;
-          return (
-            <g key={x} className="dayone-rise" style={delay(900 + i * 60)}>
-              <rect
-                x={x}
-                y={base - lift}
-                width={w}
-                height={lift}
-                rx={4}
-                className="fill-lifting"
-              />
-              <rect
-                x={x}
-                y={base - lift - 2 - run}
-                width={w}
-                height={run}
-                rx={4}
-                className="fill-running"
-              />
-            </g>
-          );
-        })}
-      </Card>
-
-      {/* A trend: its name, its change and its line. */}
-      <Card index={2} viewBox="0 0 186 106">
-        <Words x={14} y={16} w={64} />
-        <rect
-          x={138}
-          y={14}
-          width={34}
-          height={12}
-          rx={4}
-          className="fill-success"
-          fillOpacity={0.5}
-        />
-        <path
-          d="M16 82 C 36 80, 44 70, 62 72 S 92 58, 110 62 S 142 46, 172 42"
-          pathLength={1}
-          fill="none"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          className="dayone-draw stroke-lifting-strong"
-          style={delay(1250)}
-        />
-      </Card>
+      {/* Said only of the week after this one: this week has today's
+          letter marked, and needs no name. */}
+      {next && (
+        <p className="text-micro font-semibold text-muted-foreground">
+          Next week
+        </p>
+      )}
+      <ul
+        aria-label={`Week of ${formatDayMonthLong(monday)}`}
+        className="grid grid-cols-7 gap-x-[6px]"
+      >
+        {week
+          ? week.days.map((day, index) => {
+              const date = parseLocalDate(day.key);
+              const sessions = drawnSessions(day);
+              // Next week is laid out as on its Monday, which is not
+              // today.
+              const isToday = day.key === today;
+              return (
+                <li key={day.key} className="min-w-0">
+                  <span className="sr-only">
+                    {`${formatWeekdayDayMonth(date)}, ${weekDayTraining(day)}${isToday ? " (today)" : ""}`}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="flex flex-col items-center gap-2"
+                  >
+                    <span className="flex h-20 w-full flex-col justify-end gap-1">
+                      {sessions.length > 0 ? (
+                        sessions.map((session, at) => {
+                          const Icon =
+                            session.sport === "lift" ? Dumbbell : Footprints;
+                          return (
+                            <span
+                              key={`${session.sport}-${at}`}
+                              data-dayone-session={session.sport}
+                              data-done={session.state === "done" || undefined}
+                              className={cn(
+                                "dayone-rise flex min-h-0 w-full flex-1 items-center justify-center rounded-[10px] border-2",
+                                barClasses(session, day.key === upNext)
+                              )}
+                              style={riseAt(index)}
+                            >
+                              <Icon className="size-[16px] shrink-0" />
+                            </span>
+                          );
+                        })
+                      ) : (
+                        <Track before={day.state === "before"} />
+                      )}
+                    </span>
+                    <WeekDayLetter date={date} isToday={isToday} />
+                  </span>
+                </li>
+              );
+            })
+          : weekDays(localWeekKey(monday)).map((key) => (
+              <li
+                key={key}
+                className="flex min-w-0 flex-col items-center gap-2"
+              >
+                <span className="flex h-20 w-full flex-col justify-end">
+                  <Track />
+                </span>
+                <WeekDayLetter
+                  date={parseLocalDate(key)}
+                  isToday={key === today}
+                />
+              </li>
+            ))}
+      </ul>
+      {/* The week in Home's words, for a week with a plan to count. */}
+      {week && counted && (
+        <div className="flex justify-center">
+          <WeekSummary
+            counts={{
+              lifts: week.lifts,
+              runs: week.runs,
+              foodDays: null,
+              foodDayTotal: 7,
+            }}
+            runner={week.runner}
+            standalone
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-/**
- * The first-week card: the picture, then the words and the button the
- * card has always had.
- */
-export default function ProgressDayOne() {
+/** The first-week card, drawn from a week already read. */
+export function ProgressDayOneView({
+  read,
+  today,
+  liftUnit = "kg",
+  distanceUnit = "km",
+}: {
+  read: FirstWeekRead;
+  today: string;
+  liftUnit?: LiftUnit;
+  distanceUnit?: DistanceUnit;
+}) {
+  const week = read.status === "ready" ? read.week : null;
+  const hasLiftPlan = (week?.lifts.planned ?? 0) > 0;
+  const hasRunPlan = (week?.runs.planned ?? 0) > 0 || Boolean(week?.runner);
+  const runnerOnly = Boolean(week && !hasLiftPlan && hasRunPlan);
+  const liftOnly = Boolean(week && hasLiftPlan && !hasRunPlan);
+  const liftU = liftUnitLabel(liftUnit);
+  const distU = distanceUnitLabel(distanceUnit);
+
+  const summaryLine = runnerOnly
+    ? `Finish your first run and this page draws your sessions and ${distU} run.`
+    : liftOnly
+      ? `Finish your first workout and this page draws your sessions and ${liftU} lifted.`
+      : `Finish your first workout and this page draws your sessions, ${liftU} lifted and ${distU} run.`;
+  const ctaTo = runnerOnly ? "/program?tab=run" : "/program";
+  const ctaLabel = runnerOnly ? "Start a run" : "Start a workout";
+
   return (
-    <div className="space-y-4 pb-10 text-center" role="status">
-      <DayOnePicture />
-      <div className="space-y-4 px-[24px]">
+    <div className="space-y-6 pb-10 pt-2 text-center">
+      <DayOneWeek read={read} today={today} />
+      <div className="space-y-4 px-[24px]" role="status">
         <div className="space-y-2">
           {/* Day one is a starting line (DS4 words rules): the first
               step, and what fills. The rules' rewrite of "No analytics
               yet". */}
-          <p className="text-h3 font-bold text-foreground break-words">
+          <p className="text-h3 font-semibold text-foreground break-words text-balance">
             Your first week starts here
           </p>
-          <p className="text-small text-muted-foreground max-w-[260px] mx-auto leading-relaxed">
-            Finish your first workout and this page draws your sessions, kg
-            lifted and km run.
+          <p className="text-small text-muted-foreground max-w-[260px] mx-auto leading-relaxed text-pretty">
+            {summaryLine}
           </p>
         </div>
         {/* The screen's one filled button is neutral, as Home's and
             Train's Start are (§14m rule 12). */}
-        <Link to="/program" className={buttonClasses({ variant: "neutral" })}>
-          Start a workout
+        <Link to={ctaTo} className={buttonClasses({ variant: "neutral" })}>
+          {ctaLabel}
         </Link>
       </div>
     </div>
+  );
+}
+
+/**
+ * The first-week card: the person's week, then the words and the button
+ * the card has always had.
+ */
+export default function ProgressDayOne() {
+  const { read, today } = useFirstWeek();
+  const liftUnit = useLiftUnit();
+  const distanceUnit = useDistanceUnit();
+  return (
+    <ProgressDayOneView
+      read={read}
+      today={today}
+      liftUnit={liftUnit}
+      distanceUnit={distanceUnit}
+    />
   );
 }

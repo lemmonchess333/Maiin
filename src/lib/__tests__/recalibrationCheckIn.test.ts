@@ -2,10 +2,8 @@ import { describe, it, expect } from "vitest";
 import { recalibrationCheckIn } from "../recalibrationCheckIn";
 
 describe("recalibrationCheckIn", () => {
-  it("returns null on a normal mid-block week with no gap", () => {
-    expect(
-      recalibrationCheckIn({ weekNumber: 3, daysSinceLastTraining: 1 })
-    ).toBeNull();
+  it("returns null on a normal mid-block week", () => {
+    expect(recalibrationCheckIn({ weekNumber: 3 })).toBeNull();
     expect(recalibrationCheckIn({ weekNumber: 5 })).toBeNull();
     expect(recalibrationCheckIn({})).toBeNull();
   });
@@ -23,27 +21,9 @@ describe("recalibrationCheckIn", () => {
     }
   });
 
-  it("the gap seam takes precedence and re-surfaces per week", () => {
-    const g = recalibrationCheckIn({
-      weekNumber: 6,
-      daysSinceLastTraining: 14,
-    });
-    expect(g?.tipKey).toBe("recal-return-w6");
-    expect(g?.title).toMatch(/still fit/i);
-    // gap wins even on a non-block week
-    expect(
-      recalibrationCheckIn({ weekNumber: 3, daysSinceLastTraining: 10 })?.tipKey
-    ).toBe("recal-return-w3");
-    // just under the gap threshold → fall through (block week 4 still prompts)
-    expect(
-      recalibrationCheckIn({ weekNumber: 4, daysSinceLastTraining: 9 })?.tipKey
-    ).toBe("recal-block-w4");
-  });
-
-  it("clamps a missing/negative week safely", () => {
-    expect(
-      recalibrationCheckIn({ weekNumber: -1, daysSinceLastTraining: 20 })
-        ?.tipKey
-    ).toBe("recal-return-w0");
+  it("clamps a missing, zero, or negative week to null", () => {
+    expect(recalibrationCheckIn({ weekNumber: 0 })).toBeNull();
+    expect(recalibrationCheckIn({ weekNumber: -4 })).toBeNull();
+    expect(recalibrationCheckIn({ weekNumber: null })).toBeNull();
   });
 });

@@ -168,4 +168,19 @@ describe("the next lifting session uses performed run evidence", () => {
     act(() => writeFeel("runner", "2026-09-13", "good"));
     expect(result.current?.recommended).toBe(false);
   });
+
+  it("recommends easing a lower-body lift after a hard run completed earlier today", async () => {
+    seedFirestore({
+      [path]: run({
+        date: "2026-09-13",
+        completedAt: Timestamp.fromDate(new Date(2026, 8, 13, 7, 30)),
+      }),
+    });
+    const { result } = renderHook(() => useEasierTodayRecommendation(lower));
+    await flushSnapshots();
+    expect(result.current).toEqual({
+      recommended: true,
+      reason: "you ran hard earlier today",
+    });
+  });
 });

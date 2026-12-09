@@ -27,10 +27,19 @@ to send a capture loop to CI.** The chain is exactly
 (`VITE_USE_EMULATORS=true … npm run build:e2e`), then
 `firebase emulators:exec --only auth,firestore --project demo-tropos`
 around the seed chain and `npm run test:e2e -- capture.spec.ts
---project=auth-emulator`. The ONE thing to know is the browser: the
+--project=auth-emulator`. Two things to know. The browser: the
 pre-installed Chromium is a different build from the one Playwright asks
-for, so pass `PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome`
-— the capture specs' `test.use` already reads it as `executablePath`.
+for, so pass `PW_CHROMIUM=/opt/pw-browsers/chromium` (the build number in
+the path changes with the image; this name does not), which the capture
+specs' `test.use` already reads as `executablePath`. And the seeds refuse
+to run without `E2E_AUTH_EMULATOR=1` in the environment, which CI sets.
+The Firestore emulator's jar may not download in a sandbox either
+(storage.googleapis.com was blocked by the egress proxy on 2026-11-18; it
+downloaded on 2026-12-09); then only signed-out screens can be driven there.
+
+To verify a change rather than capture frames, use the verify skill
+(`.claude/skills/verify/SKILL.md`, `npm run verify:app`): it boots this rig
+itself, keeps it up between runs, and drives the features a change touches.
 Full suite locally: 64 passed in 6.8 minutes.
 
 Two caveats worth carrying. **Seed the FULL chain or you will measure the

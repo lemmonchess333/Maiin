@@ -1,0 +1,64 @@
+/** Scratch: what the progression rule does over 24 weeks. Research only. */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import { coachingFindings } from "@/test/sim/liftCoaching";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+const BIG = ["squat", "bench-press", "deadlift", "overhead-press"];
+const WEEKS = 24;
+it("progression", () => {
+  const rows: unknown[] = [];
+  let sample = "";
+  for (const goal of ["hypertrophy", "strength", "general", "fat_loss"] as const)
+    for (const days of [2, 3, 4, 6])
+      for (const exp of ["beginner", "intermediate", "advanced"] as const)
+        for (const seedRir of [1, 3, 6])
+          for (const share of [1, 0.8])
+            for (let seed = 0; seed < 4; seed++) {
+              const persona: LiftPersona = {
+                name: `${goal}/${days}d/${exp}/rir${seedRir}/share${share}`,
+                answers: { primaryGoal: goal, daysPerWeek: days, experience: exp, sessionMinutes: 60, equipment: "full_gym", gender: "male", weightKg: 80 } as never,
+                nutrition: (goal === "fat_loss" ? "cut" : "recomp") as never,
+                lifter: { trainingAge: exp === "beginner" ? "novice" : exp, start1RM: {}, seedRir },
+                sessionShare: share,
+                calibrates: false,
+                tracked: BIG,
+              } as never;
+              let season;
+              try { season = simulateLiftSeason(persona, { weeks: WEEKS, seed }); } catch (e) { rows.push({ name: persona.name, seed, threw: String(e).slice(0, 200) }); continue; }
+              const lifts: Record<string, unknown> = {};
+              for (const id of BIG) {
+                const done = season.sessions.flatMap((s) => s.lifts.filter((l) => l.exerciseId === id).map((l) => ({ ...l, date: s.date, phase: s.phase, wk: s.weekNumber })));
+                if (!done.length) continue;
+                const oc: Record<string, number> = {};
+                for (const l of done) oc[l.outcome] = (oc[l.outcome] ?? 0) + 1;
+                const lastRir = done.map((l) => l.rir[l.rir.length - 1] ?? null).filter((x): x is number => x !== null);
+                const q = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(p * (s.length - 1))]; };
+                const w = (n: number) => season.weeks[n - 1]?.plan[id] ?? null;
+                const tm = (n: number) => season.weeks[n - 1]?.trueMax[id] ?? null;
+                // longest run of sessions with no step/reps
+                let longest = 0, cur = 0;
+                for (const l of done) { if (l.outcome === "step" || l.outcome === "reps") cur = 0; else { cur++; longest = Math.max(longest, cur); } }
+                lifts[id] = {
+                  n: done.length, oc,
+                  first: { w: done[0].planned, r: done[0].targetReps, max: done[0].trueMax, rir: done[0].rir },
+                  pct1rmFirst: done[0].trueMax ? done[0].planned / done[0].trueMax : null,
+                  w1: w(1), w8: w(8), w12: w(12), w16: w(16), w24: w(24),
+                  tm1: tm(1), tm12: tm(12), tm24: tm(24),
+                  rirMed: q(lastRir, 0.5), rirP10: q(lastRir, 0.1), rirP90: q(lastRir, 0.9),
+                  rirByThird: [0, 1, 2].map((t) => { const seg = lastRir.slice(Math.floor((t * lastRir.length) / 3), Math.floor(((t + 1) * lastRir.length) / 3)); return seg.length ? q(seg, 0.5) : null; }),
+                  pctOfMaxLate: (() => { const seg = done.slice(Math.floor(done.length * 0.66)).filter((l) => l.trueMax); return seg.length ? seg.reduce((a, l) => a + l.weight / (l.trueMax as number), 0) / seg.length : null; })(),
+                  longestNoProgress: longest,
+                };
+              }
+              const phases: Record<string, number> = {};
+              for (const wk of season.weeks) phases[wk.phase] = (phases[wk.phase] ?? 0) + 1;
+              let findings: string[] = [];
+              try { findings = coachingFindings(season, persona).map((f) => (f as { rule?: string; id?: string }).rule ?? JSON.stringify(f).slice(0, 60)); } catch (e) { findings = ["ERR " + String(e).slice(0, 80)]; }
+              rows.push({ goal, days, exp, seedRir, share, seed, lifts, phases, findings, failures: season.failures.map((f) => f.rule), events: season.events.length, sessions: season.sessions.length, weekPhases: season.weeks.map((x) => x.phase[0]).join("") });
+              if (!sample && goal === "strength" && days === 3 && exp === "intermediate" && seedRir === 3) sample = season.events.slice(0, 60).join("\n") + "\n" + JSON.stringify(coachingFindings(season, persona).slice(0, 3), null, 1);
+            }
+  writeFileSync(OUT + "liftev-progress.json", JSON.stringify(rows));
+  console.log("rows", rows.length, "\n", sample);
+}, 3_000_000);

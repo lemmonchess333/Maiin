@@ -54,7 +54,7 @@ describe("badgeProgress", () => {
         runs: [20, 19].map(runOn),
       })
     );
-    expect(p?.label).toBe("3/5 lifts · 2/5 runs");
+    expect(p?.label).toBe("3 / 5 lifts · 2 / 5 runs");
     expect(p?.pct).toBeCloseTo(0.5);
   });
 
@@ -76,6 +76,7 @@ describe("badgeProgress", () => {
     );
     expect(p?.current).toBe(5);
     expect(p?.target).toBe(6);
+    expect(p?.label).toBe("3 / 3 lifts · 2 / 3 runs");
   });
 
   it("meal_prep_master → longest consecutive meal-logged run vs 14", () => {

@@ -3,7 +3,8 @@
 > **Who this is for.** You're contributing UI/code to Tropos but you haven't
 > absorbed how the design system actually works. This file is the fast path.
 > Read it before you touch anything visual. If your change conflicts with
-> something here, the rule here wins — or you ask first.
+> something here, change the guide in the same change and say why: only the
+> floors are never traded ("How this guide works", below).
 >
 > **The single most important sentence:** Tropos is a _warm, iOS-style
 > fitness app, dark by default with a fully supported warm light theme, five
@@ -17,9 +18,38 @@
 
 ---
 
-## 0. The non-negotiables (memorise these first)
+## How this guide works (owner, 5 December 2026)
 
-If you only remember thirteen things:
+The guide is here so Tropos looks, moves and feels like one app: one set
+of colours, type, components, motion and haptics, not a different style on
+each screen. It was never meant to stop the app getting better, and read
+as a wall, it did (§14t).
+
+- **The floors are fixed.** §10's accessibility floors (44 px targets, AA
+  contrast, readable text, a still version under Reduce Motion and a solid
+  one under Reduce Transparency), both themes working (rule 8) and a design
+  that holds for the whole user base (rule 10). They are about people being
+  able to use the app, not about taste.
+- **Everything else is the house style as it stands today.** The colour
+  budget's percentages, a hero's proportions, which screens get the display
+  face, glow, gradients, glass, the counts in §14m and §14n. Follow it when
+  there is no reason not to. It is the default, not a gate.
+- **To do something new, change the style, not one screen.** When a better
+  look, motion, 3D, video or haptic would improve the app, build it, then
+  write it here in the same change and say where else it applies, so the
+  next screen picks it up. A test that pins the old rule changes in the
+  same change, and its message says why. What is not allowed is a one-off:
+  a look on one screen that nothing here describes.
+- **Show it first.** A visual change still goes to the owner as captures or
+  a recording before it ships (rule 13), and the owner's dated calls in §14
+  stand until the owner changes them.
+
+---
+
+## 0. The house style in thirteen rules (memorise these first)
+
+If you only remember thirteen things (5, 8 and 10 are floors; the rest is
+the style as it stands, which a change moves by changing it here):
 
 1. **Five colours, one meaning each, and colour goes on the person's data
    (DS4, DS10).** Purple is lifting, coral running, orange food, teal
@@ -127,7 +157,8 @@ If you only remember thirteen things:
 - **Logo:** A white T on the purple gradient field, its stem rising into
   its bar with a chevron-shaped gap between them (DS7): the app icon. The
   welcome and sign-in screens carry the lockup, the mark in brand purple
-  beside the name (DS8, §14p). Home carries no wordmark since DS3, and no
+  beside the name (DS8, §14p); on the welcome's photographs it is white
+  (owner, 30 November 2026, §14p). Home carries no wordmark since DS3, and no
   large title since DS4: its hero names it, with the date as the kicker
   and the mark beside it; "Today" stays its h1 for screen readers.
 
@@ -354,19 +385,25 @@ on any other em dash in a string, template or JSX text under `src/`.
 
 ## 4. Typography
 
-- **Display / text font:** Barlow: every word, and every number inside a
-  line of text. Its `@font-face` sets `size-adjust: 106%`
-  (`src/styles/barlow.css`), so it fills the lines the old face did with
-  no size token changed (owner, 23 November 2026; §14c).
-- **Figure font:** **Archivo**, for a figure that stands on its own — chosen
-  in the brand bake-off to replace JetBrains Mono (see
-  `docs/visual-audit/bakeoff/DECISION.md`).
-- **Two number tiers** (owner, 26 October 2026; §14c):
+- **UI & everyday figure font:** **Barlow** (`src/styles/barlow.css`, four
+  static weights `400–700`, `size-adjust: 106%`, `font-synthesis-weight: none`).
+  Every word, every inline number (`font-mono`), and every everyday KPI/tile
+  figure (`font-figure`) shares Barlow with tabular figures (`tnum`). Unifying
+  everyday screens onto one family eliminates grotesque-on-grotesque drift on
+  compact tiles (`81.7 kg`, `1,842 kcal`, `148g`) and cuts first-paint font
+  payload from 6 files (148 KB) to 4 files (90 KB, `-39%`).
+- **Arena display font:** **Archivo Variable** (`--font-arena`, lazy-loaded
+  outside first paint via `wdth-italic.css` / `wght.css`). Reserved exclusively
+  for high-drama Arena, celebration, and share surfaces: `.ds-display-figure`
+  (FinishHero, StartCountdown, RestRing, LoadStepper, IsometricHoldTimer,
+  SetCountdown), the live run HUD (`RunBottomSheet`), `AnniversaryReveal`,
+  3D medals, flyover exports, and share cards.
+- **Two everyday number tiers** (both Barlow with `tabular-nums`):
 
-  | Tier   | Class                      | Face    | Where                                                                                                                                                                                                      |
-  | ------ | -------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | Figure | `font-figure tabular-nums` | Archivo | A number that is the thing on its own line or tile, at text-lg and up: the calorie ring, the macro grams, the weight and water tiles, "0 of 5", hero stats, chart and ring centres, timers, set-log inputs |
-  | Inline | `font-mono tabular-nums`   | Barlow  | A number inside a sentence, a meta line, a caption, a "Last:" line, a chip or a list row's small text, at the weight of the words beside it                                                                |
+  | Tier   | Class                      | Face   | Where                                                                                                                                                                                                      |
+  | ------ | -------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Figure | `font-figure tabular-nums` | Barlow | A number that is the thing on its own line or tile, at text-lg and up: the calorie ring, the macro grams, the weight and water tiles, "0 of 5", hero stats, chart and ring centres, timers, set-log inputs |
+  | Inline | `font-mono tabular-nums`   | Barlow | A number inside a sentence, a meta line, a caption, a "Last:" line, a chip or a list row's small text, at the weight of the words beside it                                                                |
 
   The test: if the number reads as part of a sentence, it is inline; if it
   is its own block and the words are its caption, it is a figure. A figure
@@ -375,20 +412,20 @@ on any other em dash in a string, template or JSX text under `src/`.
   above. Inline numbers never carry a weight of their own: "3 sets" is one
   run of text, not a bold 3 beside a regular "sets".
 
-- **Hero sizes and the display register (DS4, §14m).** A screen's hero holds
-  its largest text, at least 1.2x the next size, page titles included. On
+- **Hero sizes and the Arena display register (DS4, §14m).** A screen's hero
+  holds its largest text, at least 1.2x the next size, page titles included. On
   Home and detail screens that is a headline at 25-38 px or a figure at
   40-48 px, and nothing on those screens goes above 48 px. Type at 64-120 px
-  (the display register) appears only on finish, new-best, streak and live
-  screens: one element per screen, in the hero, in Archivo's wide heavy cut
-  (width 110-125%, weight 850-900, italic, capitals), loaded from the
-  installed package's `wdth.css` / `wdth-italic.css`, so the two-family rule
-  holds. Its kicker is Archivo at width 75-80%, weight 800, capitals, 13 px,
-  0.14em tracking. A screen uses at most six text sizes. Display words wrap
-  at 320 px and at double text; they never clip. A finish's figure is the
-  register's floor, 64 px on a phone and 54 on a 320 px one
-  (`.ds-display-finish`), so a total of five characters takes about half
-  the screen and does not read bigger than the session it counts (owner,
+  (the Arena display register, `--font-arena`) appears only on finish, new-best,
+  streak and live screens: one element per screen, in the hero, in Archivo's
+  wide heavy cut (width 110-125%, weight 850-900, italic, capitals), loaded
+  lazily from `@fontsource-variable/archivo/wdth-italic.css`, so the two-family
+  rule holds and the Arena cut feels earned. Its kicker is Archivo at width
+  75-80%, weight 800, capitals, 13 px, 0.14em tracking. A screen uses at most
+  six text sizes. Display words wrap at 320 px and at double text; they never
+  clip. A finish's figure is the register's floor, 64 px on a phone and 54 on a
+  320 px one (`.ds-display-finish`), so a total of five characters takes about
+  half the screen and does not read bigger than the session it counts (owner,
   21 November 2026). A longer total keeps that size: "123,456" is 260 px at
   64 and 220 at 54, inside a 320 px screen. The share card's figure
   keeps the same share of its card: 150 px of 1080, 128 from six
@@ -416,69 +453,81 @@ on any other em dash in a string, template or JSX text under `src/`.
 | `text-small`   | 14px  | Secondary descriptions                                           |
 | `text-micro`   | 12px  | Labels and captions, sentence case (floor)                       |
 
-Sizes are at the designed text size. The iPhone app follows the phone's
-text size (`systemTextSize.ts`, 1× to 2×): body and small text grow in
-proportion, while the four heading steps grow by the same amount as body
-text, as iOS titles do under Dynamic Type (`tokens.css`). At double text
-a page title is 47px, not 62px.
+Sizes are at the designed text size. Each custom scale token in `index.css`
+carries a paired `--text-*--line-height` (`1.05` display through `1.5` body
+and `1.35` micro/caption), so non-heading elements (`<p>`, `<span>`) never
+inherit paragraph leading. The iPhone app follows the phone's text size
+(`systemTextSize.ts`, 1× to 2×): body and small text grow in proportion,
+while the heading steps (`text-h3` through `text-display`) and Tailwind's
+display sizes (`text-2xl` through `text-5xl`) grow additively by the same
+amount as body text, as iOS titles do under Dynamic Type (`tokens.css`,
+`index.css`). At double text a page title is 47px, not 62px, and a `text-2xl`
+KPI figure is 40px, never inverting the page title.
+
+Negative tracking is reserved for display headings (`-0.01em` on `h2`–`h4`,
+`-0.02em` on `h1` and `hero`); small Barlow text (`16px` and under) stays at
+`0`. Long-form reading pages (`TermsOfService`, `PrivacyPolicy`, `Support`)
+set `text-body` (16px) capped at `max-w-prose` (65ch). `blockquote` and `q`
+enable `hanging-punctuation: first allow-end last`. Pinned by
+`src/styles/__tests__/typographyScale.test.ts`.
 
 **Onboarding question role (approved first release, 7 September 2026):**
-The question heading uses the existing `text-h1` token with `font-extrabold`,
-tight leading and natural wrapping. Standard route titles keep their existing
-page-title treatment. The five named chapters orient the seven setup screens;
-no additional typeface, colour or entrance animation is introduced.
+The question heading uses the existing `text-h1` token with `font-extrabold`
+(rendered at Barlow `700` via `--font-weight-extrabold`), tight leading and
+natural wrapping. Standard route titles keep their existing page-title
+treatment. The five named chapters orient the seven setup screens; no
+additional typeface, colour or entrance animation is introduced. The chapter
+bar is the one place setup says where you are: the chapter in hand fills a
+step at a time, and the header names it (owner, 6 December 2026, §14w).
 
-**Weight rules (strict):**
+**Calmer weight ladder (4 static Barlow weights: `400 / 500 / 600 / 700`):**
 
-- `800` extrabold → hero numbers + page titles
-- `700` bold → section headings + card titles
-- `600` semibold → pill text + button labels
-- `500` medium → **small-text emphasis only**: secondary labels, meta rows
-  and inline emphasis at `text-sm` / `text-xs`
+- `700` bold → page titles, hero titles, and everyday hero/tile figures
+  (`--font-weight-extrabold: 700` maps `font-extrabold` cleanly to real Barlow
+  700 so browser faux-bold never triggers)
+- `600` semibold → section headings (`SectionHeading`), compact headings,
+  buttons, pills, and selected tabs
+- `500` medium → **small-text emphasis only**: `SectionLabel` captions,
+  secondary labels, meta rows and inline emphasis at `text-sm` / `text-xs`
+- `400` regular → body copy and quiet meta lines
+- `850–900` → **Archivo Variable Arena display register only** (`.ds-display-figure`,
+  live HUD hero, finish totals, share cards)
 - **Never mix 700 and 800 in the same visual tier.**
 - **Never use `500` at `text-lg` or above.** Hierarchy at heading scale is
-  600 / 700 / 800; 500 there reads as an accident. Pinned by
+  600 / 700; 500 there reads as an accident. Pinned by
   `designSystemInvariants.test.ts`, which asserts zero rather than a
   ratchet — the codebase has never crossed this line.
 
-`500` was undocumented for a long time and briefly treated as drift to be
-burned down. It is not: of 269 sized uses, 113 are `text-sm` and 105 are
-`text-xs`, with none above. It earned its place in the scale by being used
-consistently; the guard now protects the boundary rather than the count.
-
-**Headings and labels (DS3, 2026-09-27).** Everything is written in
-sentence case; capitals are kept for table column headers. Two primitives,
-picked by role:
+**Headings and labels (DS3, 2026-09-27; calmer ladder pass).** Everything is
+written in sentence case (since 5 December 2026 with no exception: the one
+there was, the set table's column headers, went with the table, §14u). Two
+primitives, picked by role:
 
 - **`SectionHeading`** opens a group of sibling cards or rows. It is a real
-  heading element: `page` size (20px bold, the H3 step) on a page or tab,
-  `compact` (16px bold) inside a sheet, a card or a dense settings form,
+  heading element: `page` size (20px semibold, the H3 step) on a page or tab,
+  `compact` (16px semibold) inside a sheet, a card or a dense settings form,
   with an optional `action` (a text link such as "Weekly review") on the
-  same row. It replaced the 12px uppercase, letter-spaced group label,
-  which sat in the same register as a stat's caption one weight heavier —
-  so a page read as a flat list of small shouting labels and a card's own
-  title outranked the heading of its section.
+  same row.
 - **`SectionLabel`** (caption tier) is the small label inside one card: a
   stat's name above its number, an eyebrow, a pill, a form-field label.
-  12px semibold muted, no letter-spacing. Write it the way it is said
+  12px medium muted, no letter-spacing. Write it the way it is said
   ("Total volume"); it renders as written.
 
-The label's legacy `section` tier (uppercase, bold, tracked) survives only
-on two Food surfaces until the Food redesign, and a test keeps it there.
-Nothing sits at 11px. Use the primitives rather than hand-rolling the
-classes.
+The label's `section` tier (`12px` semibold foreground) survives only on two
+Food surfaces until the Food redesign, and a test keeps it there. Nothing sits
+at 11px for words. Use the primitives rather than hand-rolling the classes.
 
-**One style per role (owner, 26 October 2026; §14c).** Every kind of text
-has one treatment across the app, so a screen reads as one system:
+**One style per role (owner, 26 October 2026; §14c; calmer ladder pass).** Every
+kind of text has one treatment across the app, so a screen reads as one system:
 
 | Role                             | Treatment                                                                                                                   | Where it comes from                                 |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Page title                       | `text-h1` (31px) 800, tight tracking                                                                                        | `PageShell`, `SettingsSection`                      |
-| Hero title                       | `text-hero` (36px) 800 on Home's hero (DS4); `text-h2` (25px) 800 on Train's Up next card; one a screen                     | `SessionHero`, `SessionCommandCard`                 |
-| Section heading                  | 20px 700 on a page or tab; 16px 700 inside a sheet, card or form                                                            | `SectionHeading` (`page` / `compact`)               |
-| Card title                       | 16px 700 (`text-base font-bold`), one step under the section heading above the card                                         | the `compact` step, or the same classes on the card |
-| Eyebrow on a hero card           | 14px 700 in the sport's `-strong` colour ("Planned for today", "Up next")                                                   | the session cards                                   |
-| Tile label, stat name            | 12px 600 muted, sentence case ("Water", "Weight", "Steps", "Lifts")                                                         | `SectionLabel` (caption)                            |
+| Page title                       | `text-h1` (31px) 700, tight tracking                                                                                        | `PageShell`, `SettingsSection`                      |
+| Hero title                       | `text-hero` (36px) 700 on Home's hero (DS4); `text-h2` (25px) 700 on Train's Up next card; one a screen                     | `SessionHero`, `SessionCommandCard`                 |
+| Section heading                  | 20px 600 on a page or tab; 16px 600 inside a sheet, card or form                                                            | `SectionHeading` (`page` / `compact`)               |
+| Card title                       | 16px 600 (`compact` step), one step under the section heading above the card                                                | `SectionHeading` (`compact`)                        |
+| Eyebrow on a hero card           | 14px 600–700 in the sport's `-strong` colour ("Planned for today", "Up next")                                               | the session cards                                   |
+| Tile label, stat name            | 12px 500 muted, sentence case ("Water", "Weight", "Steps", "Lifts")                                                         | `SectionLabel` (caption)                            |
 | Meta line                        | 14px muted, facts joined by " · ", each fact whole; 12px in dense lists; 500 and the foreground on a hero card's sport wash | `MetaLine`                                          |
 | Caption, helper                  | 12px muted (14px for a description under a title)                                                                           | `text-xs` / `text-sm text-muted-foreground`         |
 | Button label                     | 600, sized by the button                                                                                                    | `Button`                                            |
@@ -487,11 +536,11 @@ has one treatment across the app, so a screen reads as one system:
 
 **Capitals.** Text is written in sentence case, units in their symbols'
 own case ("km", "kcal", never "KM"). Spaced capitals (`uppercase` with a
-wide `tracking-*`) appear in one place, and nowhere else: **table column
-headers**, the workout's set table, "SET · PREVIOUS · KG · REPS". A column
-header labels a column of numbers rather than reading as a sentence, and
-the lifting apps the set table follows (Hevy, Strong) set theirs the same
-way.
+wide `tracking-*`) appear nowhere in the app. Their one place was the
+workout's set table, "SET · PREVIOUS · KG · REPS", and the table went
+when the workout became one set in hand (owner, 5 December 2026, §14u).
+A new place is a design decision: it goes here and into
+`designSystemInvariants.test.ts`'s `CAPS_REGISTER` together.
 
 The brand name is not a second place. Beside the mark on the welcome and
 sign-in screens it is "Tropos" in title case, set as a logo in Archivo at
@@ -715,8 +764,34 @@ behaviour.
 
 ## 8. Interaction & motion
 
-- **Tap feedback:** `scale(0.97)` on `:active`, 150ms `cubic-bezier(0.4,0,0.2,1)`.
-  Use `.pressable` or the primitives (which bake it in).
+- **Tap feedback:** `scale(0.97)` on `:active`, 150 ms on the arriving
+  curve (`--ease-out`), so the press answers at once. Use `.pressable` or
+  the primitives (which bake it in).
+- **Three curves and two springs, and no others** (§14v, 6 December
+  2026). Everything that moves takes one of them, so a sheet, a card and
+  a number move with one hand; they were 11 curves and 14 springs, each
+  chosen where it was written. `src/lib/motion.ts` holds them for framer
+  and the Web Animations API, `src/index.css` holds the same curves for
+  CSS and Tailwind (`ease-out` is also Tailwind's default here), and
+  `motionCurves.test.ts` keeps the two equal and fails on a curve or a
+  spring written anywhere else.
+  - `EASE_OUT` / `ease-out` (`0.23, 1, 0.32, 1`): something arriving, or
+    a control answering a touch. Fast at the start, then it settles.
+  - `EASE_MOVE` / `ease-move` (`0.77, 0, 0.175, 1`): something already on
+    screen going to another place (a switch's thumb, a food to the wheel).
+  - `EASE_DRAWER` / `ease-drawer` (`0.32, 0.72, 0, 1`): a sheet or a
+    panel coming up from an edge, as iOS draws it.
+  - `EASE_OVERSHOOT` (`0.34, 1.56, 0.64, 1`) and `SPRING_POP`: a reward
+    landing, with one small bounce. Rewards only; a control never bounces.
+  - `SPRING_SNAP`: something the hand moved, settling with no bounce (a
+    dragged row, a sheet let go, a selected pill gliding).
+    Outside them on purpose: `linear` for a fill that moves at the speed of
+    what it measures, the plain `ease-in-out` for a loop that breathes or a
+    dissolve between two pictures, the launch mark's own rise, and the
+    water's slow spring. Nothing eases in: a move that starts slowly reads
+    as the app waiting. Name the property that changes (`transition`,
+    `transition-[width]`, `transition-colors`); `transition-all` is refused
+    by the same test, since it also animates layout nobody meant to move.
 - **Haptics:** call the `haptic()` utility on button/card taps (Capacitor).
 - **Count-up:** the moments' numbers count up as they appear, through
   `AnimatedNumber` (`StatFigure`'s `count` draws one; `useCountUp` is for
@@ -742,7 +817,7 @@ behaviour.
   (700 ms), a horizontal bar fills from its start (700 ms, 130 ms apart)
   and the usual week lands on it as it settles, a scatter's points and a
   donut's slices fade in one after another, and an outline or an average
-  fades in after the bars, all on `cubic-bezier(0.2, 0.8, 0.2, 1)`. A
+  fades in after the bars, all on the arriving curve (`EASE_OUT`). A
   chart plays it the first time it has something to draw and is on the
   screen, so one below the fold comes in as it scrolls into view; a
   re-render, a data refresh, a range or metric switch and a view switch
@@ -758,9 +833,9 @@ behaviour.
   them. `chartEntranceCoverage.test.ts` holds every Recharts chart to one
   or the other.
 - **Numbers and records:** no flash class. A figure counts up (above), a
-  set ticked on screen pops its check (`SetCheck`, under Pol1 below) and a
-  new best is the gold card docked above the workout's bottom bar
-  (`NewBestMoment`).
+  set logged on screen pops its chip's check (`SetChips`, under Pol1
+  below) and a new best is the gold card docked above the workout's
+  bottom bar (`NewBestMoment`).
 - **Focus ring:** `focus-visible` only (mouse clicks shouldn't draw it) —
   `ring-2 ring-primary ring-offset-2`, solid in the text colour so it
   clears 3:1 on every surface. The primitives already do this.
@@ -773,23 +848,25 @@ behaviour.
   fades wraps its targets in `useMotionSafe`, which takes the opacity out
   (`Collapse`, `DayPeekCard`).
 - **A change seen on screen moves; the same state arriving by mount does
-  not** (Pol1, 2026-10-11). A set ticked on screen pops its check
-  (`SetCheck`); a done set on a resumed session or a return to its
+  not** (Pol1, 2026-10-11). A set logged on screen pops its chip's check
+  (`SetChips`); a done set on a resumed session or a return to its
   exercise just shows. Content replacing its placeholder fades in where
   the placeholder was (`ArrivalFade` with `useArrivedAfterLoading`);
   content that was ready, or comes back on a tab or view switch, just
   shows. The Feed's sources keep what they read for the session and read
   again behind it (`feedSnapshots`): a placeholder is for a first read
   only.
-- **Transient workout cards dock above the bottom bar** (Pol1): the rest
-  timer and the new-best moment take their room from the bottom of the
-  list, so nothing above them moves under the thumb that ticked the set.
-- **The workout screen fixes only its top bar and exercise strip** (owner,
-  2026-10-12). Finish sits by Close in the top bar, as Hevy and Strong put
-  it, and the exercise's name, set count and effort cue head the list and
-  scroll away with it; another exercise opens at its head. Fixed, they
-  took about 290 px of a 715 px phone, and the set being logged went out
-  of sight.
+- **Transient workout cards dock above the bottom bar** (Pol1): the
+  new-best moment and Undo take their room from the bottom of the list,
+  so nothing above them moves under the thumb that logged the set. The
+  rest is not one of them: it takes the drawing's place (§14u).
+- **The workout screen fixes its top bar, its exercise bars and its one
+  button** (owner, 5 December 2026, §14u; revising 2026-10-12, which
+  fixed the top bar and the drawings strip). Finish sits by Close in the
+  top bar, as Hevy and Strong put it. The exercise in hand, its drawing,
+  name, set chips and the set in hand's steppers, heads the list and
+  scrolls; another exercise opens at its head, and the set in hand is
+  kept in view.
 
 ---
 
@@ -856,6 +933,48 @@ a line of text's placeholder in that line's own classes (`LineBar` in
 than a bar in pixels that matches one size and shoves everything under it
 at the others (Pol1: Analytics' placeholder had drifted from its page,
 and the score arriving dropped the page about 70 px).
+
+What arrives late does not move what is already drawn. Measured on a
+slow connection on 7 December 2026 (`docs/agents/layout-shift-rig.md`),
+21 of the 50 signed-in screens moved while they loaded, Progress by
+nearly half a screen, and Home's food card dropped 192 px on every
+return to Home on a session day. Hold the place in the cheapest of these
+ways that fits:
+
+- **Words inside a line that is already drawn** take `SkeletonText` or
+  `Held` (`LoadingSkeleton.tsx`): the line is set in its own classes
+  with the unknown words unseen on a muted block, so it is the height
+  and the wrap it will be. `Held` wraps the real markup and is switched
+  on while the read is out, so one piece of markup draws both states.
+- **A tile or card whose figures are unknown** is drawn by its own
+  component in a waiting state, from the classes the loaded one uses
+  (`MacroColumnPlaceholder` beside `MacroColumn`, the league's and the
+  weekly challenge's skeletons beside their cards), never a box sized by
+  hand beside it.
+- **A block whose height depends on what is read** (Home's session card
+  is 236 px on a rest day and 430 px on a session day) hands its last
+  height to its placeholder with `useRememberedHeight`, keyed by what
+  the height depends on and kept on the phone per account. Keep the
+  keys few: Home's are the day of the week, since a plan repeats by the
+  week.
+- **A block that is only known to exist once a read lands** (a banner,
+  an offer, a count) holds its place from the first paint when the
+  phone has seen it before (the lighter-week offer is remembered for
+  its week), or takes no height of its own: on the line it belongs to,
+  or over the content. A section drawn under such a block waits for
+  that block's read. Opening the block with an animated height is the
+  same jump, slower. What the phone remembers picks a placeholder's
+  shape and nothing else: the words shown and the content opened wait
+  for the read (the Feed holds "You follow 2 people" unseen from the
+  last count, and picks its source only from the live one).
+- **A message that answers a tap** (a sign-in error) stays until the
+  next answer replaces it, dimmed while the next try is out. Clearing
+  it as the try begins closes its box and the answer opens it again.
+
+A control that works only once the data is in is drawn from the start,
+hidden and inert, so it pushes nothing when it appears. What moves
+because the person tapped (a day opening under the week, a sheet, a
+filter's results) is the page answering, and is not held.
 
 The trap this table exists to catch is the middle one: a loading state
 that is height-stable and confident reads as final. Home renders past the
@@ -967,7 +1086,7 @@ inventing._
 
 **Daily logging simplification (user direction, 2026-09-09):** Keep decorative food photos out of the calorie summary; retain meal photos on meal entries. Home session cards show the session and dose; rationale lives behind “Why this run” in day details. Water and weight saves update the tile, with editing available by reopening; persistent sync errors remain visible.
 
-**Set types and the set table (owner direction, 2026-10-04):** A set's type is picked from its badge, as Hevy and MacroFactor do it: tap the number (or W, D or F) and a sheet lists Working set, Warm-up, Drop set and To failure, each with one line on what it does in Tropos. The words live in `setLabels.ts` beside the numbering, and the sheet works on a done set too, working the session's bests out again. Warm-ups are lettered, not numbered: the sets that count are "Set 1 of 3" however long the ramp, and a warm-up is optional, so starting the working sets passes over the ramp and never holds the exercise open (`isSetOutstanding`). Previous shows the same counted set last session. A done row turns green with the filled tick; the row being logged keeps the lifting tint. (Revised 2026-10-12, owner: "tone down colours". A done row keeps the card's colour and says done with its filled green tick alone, the row being logged is the table's one tinted row, the warm-up badge is grey, not amber (amber is a status colour, and every exercise opens on three or four warm-ups), and Previous is grey, not purple, still a tap to fill.)
+**Set types and the set table (owner direction, 2026-10-04):** A set's type is picked from its badge, as Hevy and MacroFactor do it: tap the number (or W, D or F) and a sheet lists Working set, Warm-up, Drop set and To failure, each with one line on what it does in Tropos. The words live in `setLabels.ts` beside the numbering, and the sheet works on a done set too, working the session's bests out again. Warm-ups are lettered, not numbered: the sets that count are "Set 1 of 3" however long the ramp, and a warm-up is optional, so starting the working sets passes over the ramp and never holds the exercise open (`isSetOutstanding`). Previous shows the same counted set last session. A done row turns green with the filled tick; the row being logged keeps the lifting tint. (Revised 2026-10-12, owner: "tone down colours". A done row keeps the card's colour and says done with its filled green tick alone, the row being logged is the table's one tinted row, the warm-up badge is grey, not amber (amber is a status colour, and every exercise opens on three or four warm-ups), and Previous is grey, not purple, still a tap to fill.) (Revised 5 December 2026, owner, §14u: the table went. A set is a chip, done, in hand or to come; the set in hand's type is picked from the button above its steppers, a done set's from its edit sheet's Change set type, and last time's set is one line under the steppers, still a tap to fill.)
 
 **Lift reasons (owner choice, 2026-10-03):** A lift day's details carry the same closed disclosure, “Why this session”: under the session card on Train's lift tab (on a day still to train this week), in the day sheet's lift block, and under the planned lift in Home's day details. One control draws both (`PurposeDisclosure`). The words come from `liftSessionPurpose.ts`, which states only what the plan stores — the training focus, a lighter week, the last full week before one, and weights holding in an easing block's first weeks — and says nothing without a programme. Home's Today cards stay free of reasons.
 
@@ -1303,7 +1422,7 @@ Constraints these primitives must keep:
 
 ### 14g. Interactive Patterns
 
-- **Tap feedback:** scale(0.97) on active, 150ms cubic-bezier transition
+- **Tap feedback:** scale(0.97) on active, 150 ms on the arriving curve (§8)
 - **Haptic:** Called on all button/card taps via haptic() utility
 - **Count-up animation:** the moments' numbers count up as they appear: Home's streak and performance score (`useCountUp`, once a session), the Food ring and macros (on Food and on Home's food card, which draws the same ring and tiles), the workout finish screen's three figures and the weekly recap's first card (`AnimatedNumber`, which is plain text from the first paint under Reduce Motion)
 - **Water card:** Fill-from-bottom gradient animation, wave SVG, bubble particles, ripple on add
@@ -1327,7 +1446,9 @@ reduced-motion` always gets the settled static state — no entrance, no
   remove-animations skills:
   - A page arrives at once: no route fade, and the tab bar's pill moves
     with the tab, as a native tab bar's does.
-  - The rest card fades in over 150 ms after a set, with no rise.
+  - The rest card fades in over 150 ms after a set, with no rise. (Since
+    5 December 2026 the rest's ring takes the drawing's place with the
+    same 150 ms fade, §14u.)
   - Train's day change: the old day goes at once and the new one comes in
     16 px from its side over 180 ms; taps are never held.
   - The live run map takes pans and pinches; a tap on it raises the panel.
@@ -1371,10 +1492,10 @@ reduced-motion` always gets the settled static state — no entrance, no
   an empty state (DS4, §0 rule 11): it leads with the first action and draws
   the goal at full size, so a new account's screens do not all end in the
   same hexagon (8 of 27 captured screens did, before DS4). Progress before
-  the first session draws three of its own cards empty, tilted back and
-  landing one after another over the words and the button
-  (`ProgressDayOne`, owner, 29 November 2026): a picture of what fills,
-  built from the tokens, still under Reduce Motion.
+  the first session draws the person's own first week over the words and
+  the button (`ProgressDayOne`, owner, 6 December 2026, §14w): a bar for
+  each session the plan holds, outlined until it is done, built from the
+  tokens, still under Reduce Motion.
 
 ### 14i. Button variants (canonical CTA mapping)
 
@@ -1424,9 +1545,11 @@ the `neutral` variant (`bg-foreground text-background`), and
 screens' one full-width neutral button (`NEUTRAL_MAIN_ACTIONS`: Home's
 Start workout and Start run). A day's second session, on its compact card
 under the hero, keeps its sport's filled Start at its own size. The live
-workout's bar (Complete set, Next exercise, Finish workout) is the same
-neutral button at Start's 44 pt (8 November 2026); its purple is on the
-progress bar, the current exercise's ring and the rest's arc.
+workout's bar (Log set, Next exercise, Finish workout) is the same
+neutral button, at 64 pt since the owner made it the screen's one big
+button (5 December 2026, §14u; it was Start's 44 pt from 8 November
+2026); its purple is on the exercise bars, the done sets' chips and the
+rest's arc.
 
 | The action                          | Filled      | Tinted             |
 | ----------------------------------- | ----------- | ------------------ |
@@ -1581,7 +1704,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **Type.** (5) Home and detail heroes: a headline at 25-38 px or a figure at 40-48 px, nothing above 48 px on those screens (no reference Home exceeds about 50 pt). (6) The display register, 64-120 px, only on finish, new-best, streak and live screens (10 of 79 reference screens; 0 of 30 Home screens), one element, in the hero, Archivo's wide heavy cut, capitals. A finish's figure is 64 px on a standard phone and 54 on a 320 px one, at any length (§4, `.ds-display-finish`; owner, 21 November 2026). (7) At most six text sizes per screen (median 5). (8) A unit on a big figure is a caption or sits on its baseline at 0.4-0.7 of the figure's height, as Tropos already does.
 - **Colour.** (9) An everyday screen carries at most 8% colour on dark and 15% on light (saturated pixels; 80 of 86 reference screens). (10) The biggest patch of colour is data: a ring, week segments, a route, a figure's lit muscles; never a button. (11) At most three hues per screen, one holding at least 60% of the colour (leading hue median 92%). (12) One meaning per colour, generic actions neutral (8 of 8 apps that give colours meanings); a domain action keeps its domain's colour on its icon and its tinted or text form (§14i), and the screen's one full-width filled button is neutral, Start workout included (owner, 7 November 2026). (13) A gradient stays within one hue (30° or less) and fades into its page or card (15 of 15 everyday reference gradients; Food's orange-into-purple hero wash was the only multi-hue one in 178 screens). (14) On dark, colour is strokes and figures on a near-neutral ground, with no light behind a hero (§14o); filled areas stay small (median 0.4% of a dark reference screen; 0 of 31 flood). (15) Each colour keeps its hue in both themes, and dark is never louder than light. (16) An empty metric is a full-size grey track; colour arrives with data.
 - **Layout.** (17) Chrome (title, control rows, tab bar) takes at most 20% of a tab's main screen and 12% of a pushed one (reference median 14.4%; Tropos 31%). (18) At most one control row under the title, its track 32-40 pt with the 44 pt hit area from padding. (19) The tab bar sits on the home indicator, its bottom chrome within 90 pt of the screen edge (reference about 82; Tropos 106). (20) One card radius, 16 pt; 10-12 inside a card; 8-12 pt between cards in a group and about 32 between sections. (21) One filled button per screen, about 45 pt tall (63 of 65). (22) List rows 56-64 pt, taller only with a thumbnail or a big number. (23) A screen about one session or place opens on a full-bleed band 25-75% tall: a run's map, a Space's photo, the finish screen (19 of 65 reference screens; Tropos had none).
-- **Imagery and badges.** (24) Home, a session's detail and the finish screen each carry one picture of at least 10% of the first screen (9 of 15 reference home screens; 9 of 9 detail screens). (25) Every row that stands for a session, a person or an award has its own picture, 36-80 pt. (26) At least 80% of the imagery is the person's own (data, routes, photos) or Tropos's own art (the rendered form figures, the body map, badges, medals); no stock photography anywhere. **Since Soc16 (owner, 10 November 2026)** that reads: photographs only for places and communities, a race's real place and a Space's cover (Runna's race pages, Strava's clubs); a challenge's picture is its own medal (`ChallengeMedalBand`, as Strava's, Nike Run Club's and Garmin's challenges are badge art); never a photograph on Home, Train, Food, History or Profile beyond the person's own. **Owner, 13 November 2026**, choosing between prototypes: Train's race card opens on its race's place, a band of the race's Space cover across its top with the race's name on it (`RaceCockpitCard`), when the goal is bound to a race; and Settings → Run plan draws the running goal and the distance as photograph cards (`PhotoChoiceCards`, `src/assets/plan/`), people included, as Runna's plan setup does. The owner preferred the band to a photograph fading in at the card's right, though the band competes more with the hero above it, and photograph cards to cards of Tropos's drawn runners. These are the only photographs on Train or in Settings; a race with no cover keeps the plain card. (27) A badge collection has at least three silhouettes (reference median 4); a badge for a count or a distance carries its number in the art (72% of 103); a locked badge is the same art greyed with its progress, as Tropos already draws it. All 30 badges are redrawn this way (DS4 call 4) in four families (lifting, running, food and water, consistency), through the Gemini pipeline that made them. Owner, 8 Nov 2026: the badges stay as the current hexagon set (sampled three silhouettes with the number in the art, and with the emblem plus a ribbon; the owner kept the originals). (28) Tab icons are drawn at 20-24 pt.
+- **Imagery and badges.** (24) Home, a session's detail and the finish screen each carry one picture of at least 10% of the first screen (9 of 15 reference home screens; 9 of 9 detail screens). (25) Every row that stands for a session, a person or an award has its own picture, 36-80 pt. (26) At least 80% of the imagery is the person's own (data, routes, photos) or Tropos's own art (the rendered form figures, the body map, badges, medals); no stock photography anywhere. **Since Soc16 (owner, 10 November 2026)** that reads: photographs only for places and communities, a race's real place and a Space's cover (Runna's race pages, Strava's clubs); a challenge's picture is its own medal (`ChallengeMedalBand`, as Strava's, Nike Run Club's and Garmin's challenges are badge art); never a photograph on Home, Train, Food, History or Profile beyond the person's own. **Owner, 13 November 2026**, choosing between prototypes: Train's race card opens on its race's place, a band of the race's Space cover across its top with the race's name on it (`RaceCockpitCard`), when the goal is bound to a race; and Settings → Run plan draws the running goal and the distance as photograph cards (`PhotoChoiceCards`, `src/assets/plan/`), people included, as Runna's plan setup does. The owner preferred the band to a photograph fading in at the card's right, though the band competes more with the hero above it, and photograph cards to cards of Tropos's drawn runners. These are the only photographs on Train or in Settings; a race with no cover keeps the plain card. **Owner, 30 November 2026 (DS12)**: setup's sport (its first question: Running first, Strength first or Run + strength), its goal, and Lift plan's Training focus are photograph cards too (`PhotoChoiceCards`, `GOAL_PHOTOS` and `ACTIVITY_PHOTOS` in `src/lib/planPhotos.ts`), each an Unsplash+ photograph of someone doing that training, where DS3 drew the goals and Lift plan had a glyph; the kit, experience and the runner's level stay drawn. A chosen goal card is the lifting colour in setup (the running colour for Support my running) and neutral in Lift plan (DS10 call 1). Each photograph is chosen by looking at it at the card's size: one or two people, large in the band, the face or the whole body in it, no logos. (27) A badge collection has at least three silhouettes (reference median 4); a badge for a count or a distance carries its number in the art (72% of 103); a locked badge is the same art greyed with its progress, as Tropos already draws it. All 30 badges are redrawn this way (DS4 call 4) in four families (lifting, running, food and water, consistency), through the Gemini pipeline that made them. Owner, 8 Nov 2026: the badges stay as the current hexagon set (sampled three silhouettes with the number in the art, and with the emblem plus a ribbon; the owner kept the originals). (28) Tab icons are drawn at 20-24 pt.
 - **Rewards.** (29) A full-screen reward is for a first, a new best, a streak milestone and a finished plan (firsts in 6 apps, streaks in 7); a routine session gets a calm summary with its picture (DS4 call 3). (30) A reward screen holds one object about half the screen's width in its top 40%, one display figure, at most one sentence, one main button and at most six blocks. (31) Its colour is the achievement's own, on the object over the plain page, about 5-15% of the screen (reference median 13%). (32) Confetti only for a first, a new best and a finished plan.
 - **First use.** (33) Day 1 leads with the first action (7 of 8 reference home screens); a metric at zero is drawn full size at zero (15 of 18); the hero keeps at least 75% of its size; the icon-only "nothing yet" block stays for no results and errors.
 - **Mockups.** `docs/visual-audit/ds4-2026-11-07/` holds the current frames and mockups that pass these numbers, each with its measured colour share, hero share and largest text.
@@ -1594,7 +1717,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **What it found.** Tropos already has the mechanics: of the eleven rules it meets nine, partly meets two and breaks none. What brings people back is a count they can see, forgiveness when it breaks, a next thing that is always named, a log that takes one tap and a reminder they agreed to in words they had read. The gap to the reference apps is how quietly Tropos draws these, which is §14m's work. So most of these rules are floors Tropos already stands on, written down so a later change cannot lower one.
 - **The streak.** (45) The streak's own screen shows its days, as a week row or a month, beside the count (10 of 15). (46) The count stands against something: your best, or the next tier and how far off it is (8 of 15). Tropos shows neither on the sheet; add both with the streak's DS4 redesign. (47) A missed day is absorbed, or answered with a next step; it is never blamed, and protection is never sold (5 of 5 comeback screens; Streak1 holds).
 - **Asking.** (48) A permission is asked with its reason; a notification ask also shows the notification in its real words and at its real time; saying no is one plain tap (reason first on 10 of 10; shown on 6 of 11; plain decline on 8 of 10).
-- **Setup.** (49) One thing a screen, the reason under the question, progress shown, and no more than eight steps (reference flows run 12 to 34 screens). (50) Setup ends on your plan in your own numbers, changeable there, behind one button (10 of 10).
+- **Setup.** (49) One thing a screen, the reason under the question, progress shown, and no more than eight steps (reference flows run 12 to 34 screens). **Owner, 30 November 2026 (DS12 call 2):** the sport is now setup's first screen, on its own, so a plan with both sports takes nine steps; one thing a screen wins over the eighth. (50) Setup ends on your plan in your own numbers, changeable there, behind one button (10 of 10). **Owner, 30 November 2026 (DS12 call 3):** that screen opens on the plan revealed: a race plan's heading counts down to its race over its season (Your plan's chart), every other plan's is its first week, and under it the week, the first session and the lifting (where the main lifts start and how they climb, in the rules sheet's words; never a weight promised for a later week), then the answers folded under them.
 - **Logging.** (51) A set row arrives filled in; one tap on the row logs it and the row changes at once (6 of 6). (52) Adding food opens on what you ate before; a row adds in one tap and carries its calories (7 of 8; 7 of 8; 6 of 8).
 - **The week.** (53) Seven days in a row with done against planned (7 of 9 draw the days; 5 of 9 set a target).
 - **Selling.** (54) A paywall states the price and the period beside its button, says how to cancel and can be left; a trial names the day it charges and the reminder before it (9, 8 and 10 of 10).
@@ -1623,7 +1746,7 @@ or touching a CTA button, route it through `Button` with the variant above.
 - **Why.** The owner said the welcome and sign-in screens could be better and that the top apps' "got a lot of personality". Both were a centred frosted card: the app icon in a tile, the name in spaced capitals, a centred heading and, on the welcome, three grey rows. He was shown three welcome directions and a sign-in screen on a canvas and chose the third welcome and the sign-in, with a different drawing: "the deadlift looks weird showing just the back" (lock row DS8 in the plan file).
 - **The welcome's picture is the product.** (Superseded on 12 November 2026 by the photographs below; `WelcomePreview` is gone.) `WelcomePreview` drew what the first questions lead to: an example week of lift and run days, today's session with its drawing, and a daily calorie target. It is one image to a screen reader, named as an example, and never the visitor's own numbers. It is sized from the column's width and not the text size, as a picture is, and on a short screen it gives up its lower edge before "Get started" leaves the first screen.
 - **The forms open on a lifter who faces you.** `SignInFigure` stands to the right of the heading on sign-in (and on sign-up, until A6 moved it into setup): front on, never from behind. It is the overhead press, playing its rep through the hero's flipbook (`HeroMotion`) when the screen opens and then resting, and still under Reduce Motion. The heading runs under the bar and stops short of the body. Under 14rem of column the lifter gives way to the words. A different drawing is one constant in `authArt.ts`; it needs a flipbook.
-- **The lockup.** `AuthLockup`: the mark at 26 px in brand purple beside "Tropos" in Archivo 800 at 23 px, title case, top left on all three screens. A logo, so a fixed size.
+- **The lockup.** `AuthLockup`: the mark at 26 px in brand purple beside "Tropos" in Archivo 800 at 23 px, title case, top left on all three screens. A logo, so a fixed size. **Owner, 30 November 2026: white on the photographs.** On the welcome's photographs, and on the website's header over the same photographs, the mark is white with the name and both carry a shadow that hugs the letters (`.welcome-lockup`, `website.css`). Brand purple is mid-dark, so on the pale walls behind three of the photographs it measured 1.0 to 1.4:1 and no shade light enough to keep the faces brought it to 3:1; white measures 3.3:1 or more against the pixels just around the letters on every photograph. Every welcome with a photograph among the reference apps carries its logo white. The mark stays purple everywhere it stands on a plain ground: sign-in, setup, Home, the share card. **The photographs are one set.** They fade into each other, so they share one muted grade, the colour in the clothes and never in a vivid background, and their top left holds the lockup (the rules, the measurements and the two replaced that day are in `src/assets/welcome/README.md`).
 - **The lockup signs the share card (owner, 21 November 2026: "my logo is too small at the bottom").** Bottom left on every card, the mark 64 px tall in brand purple beside "Tropos" in white Archivo 800 at 56 px, about a quarter of the card's 1080 px (the median of the 9 of 12 reference cards that carry a wordmark), with the sharer's name and the date right-aligned across the same row, the name ending in an ellipsis before it moves the lockup. The same on every template and background: the template's colour is for the person's data. On a clear card the lockup and the words carry a dark keyline (text shadows and a stroke under the mark, which the rasteriser draws in every engine), and a photo card is darker under its foot, so over plain white the mark holds 3:1 and the words 4.5:1. The square card scales it with the rest of its type.
 - **On the flat page.** No card, no glass and no light behind the picture (§14o): the content sits on the plain page, left-aligned, in a column a phone wide. The buttons are as they were: "Get started", "Create account" and "Sign in" are the brand's filled purple, as setup's Continue is, so the way in is one colour from the welcome to the plan. DS4's neutral main button (§14i) has not been taken to the signed-out and setup flow; that is one owner call for the whole flow, not a button at a time.
 - **Signed out is dark.** `public/init.js` and sign-out both put a signed-out app in the dark theme, so these screens are reviewed in dark. They hold in light, should that change.
@@ -1671,6 +1794,224 @@ Benchmarked against Runna, Hevy, and Strava:
 4. **Unified desktop container.** Use one consistent desktop container width across standard tabs, Active Workout, and `/run`.
 5. **Platform-neutral copy & gated upsells.** Keep web copy platform-neutral (`"saved on this device"` instead of `"saved on this phone"`) and gate Pro upsell banners behind one shared availability flag.
 
-- **Rule 1, as built (flat sweep, 28 November 2026).** One raised card a screen, its hero; every other card is a flat plane. Flat is one token, `--ds-shadow-flat` through `surface-flat` (`tone="flat"` on `Card` and in `cardClasses()`): the card's step with a hairline drawn as an inset shadow and no lift, so a card that goes flat keeps its size to the pixel; on dark the hairline is at border/40 and there is no lit top edge, which only the hero keeps (owner, 28 November 2026; §14o). The heroes that stay raised: Train's next session (the Lift and Run tabs, and the plan page's next lift), the workout's set table for the exercise in hand, Progress's Performance card, the League page's standing, Together's race hero, a segment's best time, a shared post's route and a shared card. The workout's rest and new-best docks float over the page as glass (§14o) and keep the raised card under their frost. Home's session, Food's wheel and the finishes' figure and headline stand on the page with no card, and setup's screens raise none: each leads with its question. A card that holds only a heading and a sentence went onto the page (§14r), and the exercise page's three total tiles became one line of figures. `designSystemInvariants.test.ts` counts every raised card outside the named heroes (Card, `cardClasses()` and a hand-drawn `card-shadow`); the website keeps its own design doc. Before and after captures are on the pull requests.
+- **Rule 1, as built (flat sweep, 28 November 2026).** One raised card a screen, its hero; every other card is a flat plane. Flat is one token, `--ds-shadow-flat` through `surface-flat` (`tone="flat"` on `Card` and in `cardClasses()`): the card's step with a hairline drawn as an inset shadow and no lift, so a card that goes flat keeps its size to the pixel; on dark the hairline is at border/40 and there is no lit top edge, which only the hero keeps (owner, 28 November 2026; §14o). The heroes that stay raised: Train's next session (the Lift and Run tabs, and the plan page's next lift), the workout's set table for the exercise in hand, Progress's Performance card, the League page's standing, Together's race hero, a segment's best time, a shared post's route and a shared card. The workout's rest and new-best docks float over the page as glass (§14o) and keep the raised card under their frost. Home's session, Food's wheel and the finishes' figure and headline stand on the page with no card, and setup's screens raise none: each leads with its question. A card that holds only a heading and a sentence went onto the page (§14r), and the exercise page's three total tiles became one line of figures. `designSystemInvariants.test.ts` counts every raised card outside the named heroes (Card, `cardClasses()` and a hand-drawn `card-shadow`); the website keeps its own design doc. Before and after captures are on the pull requests. Since 5 December 2026 the workout's hero is the set in hand's two steppers, and only the new best and Undo float as glass; the rest is in the drawing's place (§14u).
 - **Secondary cards are raised again (owner, 29 November 2026).** Watching the flat cards on his phone, the owner said: "the cards flattening I don't think was a good idea. I think they looked better before they got flattened." Rule 1 no longer holds for cards: every card is raised, the hero and the rest alike, with the soft lift on light and on dark the lit edge (light along the top, a faint outline all round, a contact and an ambient shadow; §14o). It is one token: `--ds-shadow-flat` is `var(--ds-shadow-card)` in both themes, so `surface-flat` and `tone="flat"` draw the raised card. They keep their names as the seam that decides how every card that is not a hero looks, so the call stays one line if it moves again. What the sweep did beyond the token stands: Home's session, Food's wheel and the finishes still stand on the page with no card, the frosted surfaces are as §14o has them, a card that held only a heading and a sentence stays on the page and the exercise page's totals stay one line of figures (§14r), and the Water tile keeps no tint of its own (rule 2). The caret over Home's day peek drops the hairline it took to match a flat card. `litEdges.test.ts` holds the token; `designSystemInvariants.test.ts` still names each screen's hero, and a card that is not one still asks for the secondary token.
 - **Cards stand out more (owner, 29 November 2026, later the same day).** Raised again was not enough: the owner asked for cards that "stand out more" than before they were flattened. On dark the card is lighter, `#25252A` on the `#0E0E11` page, 1.26:1 where the DS3 card was 1.08:1, and its lit rim is clearer, light along the top at 14% and an outline at 8% (the tab bar's rim), 2.51:1 at the rim in a WebKit capture. The border rose with it (`#35353B`, the same step over the card as before), and the raised tile to `#28282E`, which stays lighter than the card but no further, since a segmented control's selected fill must hold 3:1 against it. On light the card's lift is half as strong again. The text colours hold their floors unchanged. What frosts (toasts and the workout's docks) and Home's streak chip keep the DS3 card through `--frost`, so the glass, its measured floors and Home's header do not move. `tokenContrast.test.ts` holds the step (1.25:1 to 1.35:1).
+
+### 14t. One style, and the style can move (owner, 5 December 2026)
+
+- **Why.** Watching another app's motion, haptics and 3D, the owner said
+  the guide is there to keep the app's flow together, so that different
+  kinds of design and style do not creep in on one another, but as written
+  it was too strict and held development back.
+- **The call.** The floors stay hard and the rest is the current style
+  ("How this guide works", at the top). A change that would make the app
+  better moves the style here in the same change, rather than being refused
+  or squeezed under the old rule, and the owner sees it before it ships.
+- **What it opens first.**
+  - Haptics with a shape for each moment (`src/lib/hapticPatterns.ts`,
+    played by `TroposHapticsPlugin.swift`).
+  - A bigger, simpler workout screen.
+  - The mark forming at launch.
+  - Video and 3D as Tropos's own art, made with Flow, Colab and Blender
+    beside the drawn figures and the photographs.
+
+### 14u. The workout, one set in hand (owner, 5 December 2026)
+
+- **Why.** The owner watched another lifting app run a session ("bigger,
+  simpler, one big button, a 3-2-1, a finish that feels like a win") and
+  asked for Tropos's workout to work that way, keeping everything the old
+  screen could do. A mockup was shown to the owner first.
+- **The screen, top to bottom.** The top bar: Close, the day's name over
+  the session's clock, Finish once a working set is done. The exercises
+  as one bar each (`ExerciseSegments`), filling set by set; a tap goes
+  there. The exercise in hand: its drawing as large as the phone allows,
+  "2 of 5 · Back", its name. Its sets as chips (`SetChips`): done ones
+  tinted with a tick (a trophy for a new best) and a tap to correct, the
+  set in hand filled, the rest grey, Add set last; done warm-ups fold into
+  one chip. The set in hand: its type and its rest on one row, then weight
+  and reps as two steppers (`LoadStepper`), the screen's largest figures
+  and its one raised card, typed into or stepped a plate or a rep at a
+  time, then last time's set as a tap to fill. Below the fold: the last
+  note, the target, Show RPE, today's note, Up next and Add exercise.
+- **One button.** The bar is one 64 pt neutral button that says what a
+  tap does with its figures, "Log set 2 · 60 kg × 8", then Next exercise
+  and Finish workout. Under it, the session so far: "7 of 18 sets ·
+  2,340 kg lifted".
+- **The rest takes the drawing's place.** A ring that empties, the time
+  in the display figures, ±15 s and End rest, and the next set named only
+  when it is on another exercise; the steppers under it stay, so the next
+  set can be set up while resting, and Log set ends the rest.
+- **The 3-2-1.** A session opened from Start counts in over the first
+  exercise, a tick to feel each second and a knock at Go; a tap goes at
+  once. A resumed draft never counts, and nothing waits on it.
+- **What went.** The set table, its tick per row, its Previous column and
+  its column headers (the last spaced capitals in the app, §4), the three
+  figures under the title (the clock and the bar's line say them), the
+  progress bar and the drawings strip.
+
+### 14v. The design pass of 6 December 2026: one hand, and colour on the figure
+
+- **Why.** The owner asked for the app's look, feel and motion to be
+  improved, and for a designer's account of what works, what does not and
+  what reads as machine-made. Every main screen was captured in both
+  themes and scored against §14m; nearly every measured rule passed, so
+  what was wrong was not on that list. It was sameness: one curve for
+  everything, the same ringed icon and boxed thumbnail on every card, and
+  colour drawn beside the person's numbers as a stripe, not on them.
+- **One hand in the motion.** §8's three curves and two springs. Presses
+  and arrivals start fast; nothing eases in; only rewards bounce.
+- **The hero's line.** The line under a session's title (Home's hero,
+  Train's session card) carries its mark as a small glyph in the words,
+  in the sport's colour when the number went up. It was a ringed circle
+  the size of a button, which read as something to tap. The session's
+  small drawing beside it stands on the card with no tile behind it: a
+  drawing is the app's own art (§0), and a grey box made it a thumbnail.
+- **The recap's figures carry their own colour.** `StatRow` draws a
+  figure that belongs to one job in that job's text colour (kg lifted,
+  km run, food days, new bests) and one that counts across jobs
+  (sessions, weight) in the foreground. The coloured rule down each
+  row's left edge is gone: it gave the rows a second margin, and a
+  stripe beside a number is the commonest mark of a generated layout.
+- **Left for the owner to call, with frames to compare.** Each of these
+  revises a dated call of the owner's, so none is built: the dark card's
+  outline (29 November), the selected segment's inverted fill
+  (2 December), and one tinted box for every notice (`Banner`).
+- **Frames for a pass.** `npm run design:frames` shoots the main screens
+  at 393 and 320 px in both themes into `screenshots/design-pass/<name>`
+  (`TROPOS_DESIGN_PASS=<name>`), and `TROPOS_DESIGN_CSS=<file>` adds a
+  trial stylesheet to every page, so a token can be tried on every screen
+  before it is written into the app. `npm run design:first-run` walks the
+  first run the same way, as a new account made on Save your plan: the
+  welcome, sign-in, each of setup's questions, Save your plan, the trial
+  offer, then Home and every tab with nothing in them yet.
+- **The first run, walked as a new account.** The owner asked for the
+  pass to start where a new person does. What the walk changed:
+  - **The welcome's Get started is light on the photographs in both
+    themes.** It takes the stage's colours by class. In light mode it was
+    the theme's near-black fill on a dark photograph, the screen's one
+    button the hardest thing on it to see: `.welcome-shell` re-declares
+    `--primary`, and a Tailwind colour class, worked out once on the
+    root, never hears a token re-declared lower down. A button on the
+    stage is coloured by the stage's own classes.
+  - **Save your plan keeps the review's photograph** behind its heading.
+    The review shows the plan and the next screen asks for an account to
+    keep it; as a bare form it showed nothing of what was being saved.
+  - **A chosen plan is an outline on the card's ground** (`PlanPicker`):
+    the primary border and a ring. Its fill was a tint of the primary,
+    which in light mode is a grey, so the chosen plan read as the one
+    switched off.
+  - **A message about a field goes to the field.** Forgot password with
+    no address typed says "Enter your email, then tap Forgot password"
+    and puts the cursor in Email. It said "Enter your email above" on a
+    line that stands above the field.
+  - **A drawing does not stand alone on a row.** The session card's small
+    drawing under a photograph rides beside the session's line. A run's
+    card has no line, and its runner stood by itself on an empty row with
+    nothing to show it opens the running form guide; it now says so,
+    "Running form" and a chevron across the row, the drawing and the
+    words one button. A drawing that opens nothing and has no line is
+    left out.
+  - **Home says a session once.** Under a hero that offers the first
+    workout now, the line naming that same workout for tomorrow is left
+    out. A count of one is "1 day".
+- **Left for the owner from the first run.** The trial offer is all words
+  where the Pro page shows the product moving, and at 320 px its last
+  timeline row meets the footer (Biz1 call 3's screen); the health
+  agreement's Not now sits mid-screen (Priv1's screen); Train's Run tab
+  opens under the lift plan's bars for someone who runs free; sign-in
+  holds two filled buttons.
+- **STATUS 6 December 2026.** The owner called the first-run list and the
+  selected segment the same day: §14w. The dark card's outline and the
+  one tinted box for every notice are still his to call.
+
+### 14w. The first run and the selected tab, called (owner, 6 December 2026)
+
+- **Why.** §14v ended on things it would not build, because each revised
+  a dated call of the owner's. Shown them with frames, the owner said: "I
+  want all". Seven calls, each naming what it revises.
+- **The selected segment is grey again.** `--segment-selected` is one
+  grey, `#71717A`, under a white label in both themes. Revises 2 December
+  2026, which made it the theme's ink, near-black in light and near-white
+  in dark, because the grey had read as switched off. As ink it was a
+  second filled pill beside a screen's one filled button (§14m rule 12):
+  on Train, the Lift tab and Start workout were the same white pill. The
+  label is 4.83:1 on the fill and the fill clears 3:1 against its track in
+  both themes (`controlBoundaries.test.ts`). The exercise picker's chosen
+  chip takes the same pair.
+- **Sign-in and Save your plan hold one filled button:** Continue with
+  Apple, the first way in (A6's order stands). Google's and the email
+  form's own button ("Sign in", "Create account") are outlined. Filled as
+  well, Apple's and the form's stood at one weight and neither led.
+  Revises §14p's filled "Create account" and "Sign in", and A6's
+  "'Create account' still the brand's purple".
+- **Setup says where you are once.** The chapter bar says it: five
+  segments, the chapter in hand filling a step at a time. The header
+  names the chapter and nothing more. The count beside the name
+  ("Your aim · 1/5") and the line over the question ("1 of 2 in this
+  chapter") are gone: with the bar they were three accounts of one place.
+  A screen reader hears it on the bar, "About you, step 2 of 3". Revises
+  §4's question role of 7 September 2026, whose five chapters stand.
+- **The health agreement's Not now is at the foot,** under Back and
+  I agree, where the agreement's own screen (`HealthConsentGate`) has it.
+  It stood alone between the text and the buttons, tied to neither. The
+  words and their version are Priv1 call 1's, unchanged.
+- **Train's switch leads its header.** Lift and Run sit straight under
+  the title, and the week's line and the plan's bars follow them and
+  belong to the tab chosen (`PageShell`'s `controlsAbove`). The lift
+  plan's bars are not drawn on Run (`planShapeBelongsOn`): someone who
+  runs free opened Run under purple bars that were not theirs. Revises 29
+  November 2026, which laid the strip in the header above the switch.
+- **Progress before the first session draws the person's first week**
+  (`ProgressDayOne`). Seven days as columns: a session is a bar in its
+  sport's colour with its icon, an outline until it is done and at full
+  strength on the day up next; a day with a lift and a run splits its
+  column; a rest day is the bare track; Home's count sits under it. It is
+  Home's week (`useFirstWeek`, `firstWeekPicture.ts`), so the two cannot
+  plan one week two ways. Once this week's last session has gone it draws
+  next week as Monday's rollover leaves it, and says "Next week". The
+  bars rise from Monday on, 50 ms apart, and stand still under Reduce
+  Motion. Revises 29 November 2026's three blank cards tilted back: a
+  picture of nothing in particular, the same for everyone.
+- **The trial offer shows the product.** A small tile of a meal photo
+  being read (`ScanTile`: the photograph, a line passing down it, the
+  figures it gives) stands beside the list of what Pro adds. One loop of
+  7 s, transform and opacity only, still under Reduce Motion, and under
+  16em of column it gives way to the words. The Pro page's phone-sized
+  demo does not fit a screen that already filled 852 px. §14n (54) and
+  Biz1 call 3 hold unchanged: the price and its period under the button,
+  the day it charges and the last day to cancel, Restore, the legal
+  links and Not now. At 320 px by 852 the Day 7 row starts in view and
+  the rest is a scroll away; the button's own line says the charge at
+  every size.
+- **Frames.** Before and after of each, at 393 and 320 px in both
+  themes, are on the pull request.
+
+### 14x. Mid-session screens: bigger, and less on them (owner, 7 December 2026)
+
+- **Why.** Of the workout screen the owner said "things are bigger and
+  there's less on screens" (§14u), and on 7 December 2026 made it the
+  rule for every screen used mid-session, not the workout alone. A person
+  mid-set, mid-run or mid-interval reads the screen at arm's length,
+  breathing hard, in a glance.
+- **The rule.** A screen used during a session (the workout, a run under
+  way, a circuit's timer) leads with the one figure the person is
+  watching, as its largest text, at the display size: `ds-display-figure`
+  (56 to 96 px by the screen's width, never the text size), or on the
+  run's sheet its 68 px clock over two 46 px figures. One button leads,
+  filled; the rest are outlined or secondary. Anything not needed this
+  second goes under the fold, into a sheet, or off the screen.
+- **As built.** The workout: its two steppers (`ds-display-stepper`) and,
+  resting, the ring (`ds-display-ring`), one 64 pt button (§14u). A run:
+  the clock at 68 px leads the sheet, the map behind it. A circuit: its
+  clock is the full display figure. It was the old rest dock's compact
+  44 to 52 px (`ds-display-rest`, gone with the dock in §14u), smaller
+  than the workout's figures; Pause is its one filled button, Skip
+  beside it secondary.
+- **Held by** `src/styles/__tests__/midSessionScreens.test.ts`: the
+  circuit's clock carries no class that sets the figure smaller, the
+  workout's figures are display figures, the run's clock is at least
+  64 px and its sheet's largest, and `.ds-display-figure` is never under
+  56 px.
+
+<!-- 2026-12-07: owner, "do all" to "should 'things are bigger and there's less on screens' become a rule for every mid-session screen (run, circuit)?" -->

@@ -4,6 +4,7 @@
 
 import type { LiftUnit } from "@/lib/liftLoad";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import { catalogueName } from "@/lib/exerciseNames";
 
 /* MovementCategory lives in lib/exerciseMovementCategory.ts (the module
    that also owns its inference) and is re-exported here for the many
@@ -380,15 +381,43 @@ export interface WeekSnapshot {
 }
 
 /**
+ * A run week as it ended (engine audit, 30 November 2026, C6): the run days
+ * the plan held for it and the ones marked done by hand, kept by the
+ * rollover that replaces them with the next week's (`rollRunWeek`). The
+ * weekly review counts last week on Monday, after the rollover, and read
+ * the new week's run days for it: Sunday's "2 of 3 runs" became "2 runs",
+ * and a run marked done by hand with no run behind it went uncounted.
+ * `trainingWeek` reads a week's runs from here once it has rolled.
+ */
+export interface RunWeekSnapshot {
+  /** The week's Monday, "yyyy-MM-dd". */
+  weekKey: string;
+  runDays: ScheduledRunDay[];
+  /** The marks on the week's run days, by `runDay.id`. */
+  manualCompletions?: Record<string, ManualCompletion>;
+}
+
+/** How many run weeks the plan keeps: the review's week and the one before
+ *  it, which it counts beside it. */
+export const RUN_WEEKS_KEPT = 2;
+
+/**
  * PROGRAM-DELOAD-01: pre-deload stash written by the server
  * `applyDeloadWeek` command and consumed (removed) by
- * `revertDeloadWeek`. Scoped to one week — the `weekNumber` guard makes
- * a snapshot from a previous week inert after rollover, so
- * `advanceWeek` never needs to know it exists. Optional-with-default
- * on ProgramState: no schema version bump (readers tolerate absence).
+ * `revertDeloadWeek`. Scoped to the lift week it was taken in
+ * (`weekKey`, `reductionWeek.ts`): one from an earlier week is inert, and
+ * `advanceWeek` drops it with the lift week it lightened.
+ * Optional-with-default on ProgramState: no schema version bump (readers
+ * tolerate absence).
  */
 export interface DeloadSnapshot {
   weekNumber: number;
+  /**
+   * The lift week it was taken in (`deloadWeekKey`). Absent on a snapshot
+   * taken before snapshots carried their week, which is read by
+   * `weekNumber` until the next rollover drops it.
+   */
+  weekKey?: string;
   workouts: WorkoutDay[];
   /**
    * The pre-deload run week. Written unconditionally by `applyDeloadWeek`
@@ -419,14 +448,20 @@ export interface DeloadSnapshot {
  * Week-scoped for a stronger reason than the deload's. `runDays` are
  * regenerated wholesale at every rollover, so an easier week already
  * expires by itself: next Monday the plan returns at full prescription.
- * The `weekNumber` guard therefore retires the snapshot at exactly the
- * moment the week it could restore stops existing — which is also why
- * there is no per-day `preEase…` field. That shape belongs to
+ * Held to the run week it was taken in (`weekKey`), the snapshot retires
+ * at exactly the moment the week it could restore stops existing — which
+ * is also why there is no per-day `preEase…` field. That shape belongs to
  * `preDeloadWeight`, where lift weights DO carry forward and a cut has to
  * be explicitly given back.
  */
 export interface EaseSnapshot {
   weekNumber: number;
+  /**
+   * The run week it was taken in (`easeWeekKey`). Absent on a snapshot
+   * taken before snapshots carried their week, which is read by
+   * `weekNumber` until the next rollover drops it.
+   */
+  weekKey?: string;
   runDays: ScheduledRunDay[];
   appliedAt: number;
 }
@@ -720,6 +755,11 @@ export interface RunPlan {
   /** Eng1 call 14: a plan with no race date's run-walk ladder, as a race
    *  block keeps it (`RaceBlockInputs.runWalk`). */
   runWalk?: RunWalkProgress;
+  /** Run24 (8): a plan with no race date whose quality waits for a
+   *  40-minute run (`rollingQualityWaits`): the first week it may hold
+   *  tempo or intervals, a week key, once the runs have shown it, as a race
+   *  block keeps it (`RaceBlockInputs.qualityFrom`). Absent elsewhere. */
+  qualityFrom?: string;
   raceGoal?: {
     distance: string;
     targetDate: string;
@@ -766,6 +806,12 @@ export interface RunPlan {
    *  by the card to display "N days left" and by the load effect
    *  to detect phase-end. */
   recoveryEndDate?: string;
+  /** Eng3 call 3 (L1): on a plan with no race date chosen during a race's
+   *  recovery, the race that recovery follows, which grades its weeks
+   *  (`scheduleRecoveryWeekV2`). Kept apart from `raceGoal`, which every
+   *  reader takes for the plan's own race goal. Present until the goal's
+   *  first week is built, at its opening (`rollingAfterRecovery.ts`). */
+  recoveryRace?: { distance: string; targetDate: string };
   /** PR-J Q2 P28: race-day runDay IDs that have already triggered
    *  the recovery-entry effect. Prevents the effect from re-firing
    *  on the same race after exit (P14 → P28 refinement). Supports
@@ -855,6 +901,11 @@ export function transitionStatus(
  *  cleanup (P19) can drop orphan keys in a single pass. */
 export interface ManualCompletion {
   completedAt: { seconds: number; nanoseconds: number } | Date | number;
+  /** Eng2 call 2: the saved run the person counted for this planned run,
+   *  from earlier in its week ("Count Monday's run for this"). The claim
+   *  map gives the planned run that run (`computeClaims`), and the week
+   *  counts it once. Absent for a plain Mark as done. */
+  savedRunId?: string;
 }
 
 /**
@@ -939,6 +990,8 @@ export interface ProgramState {
   updatedAt: number;
   settings?: ProgramSettings;
   weekHistory?: WeekSnapshot[];
+  /** The last run weeks as they ended, newest last (`RunWeekSnapshot`). */
+  runWeekHistory?: RunWeekSnapshot[];
   runDays?: ScheduledRunDay[];
   runPlan?: RunPlan;
   nextWorkoutOverride?: number;
@@ -958,7 +1011,7 @@ export interface ProgramState {
    * PR-L L4: server-set flag indicating the user fell behind on
    * their weekly run target the prior week (<50% of prescribed runs
    * with real saved-run matches). Written by `weeklyFellBehindCheck`
-   * (Mondays 05:00 UTC). Read by the client on app open; rendered as
+   * (05:00 on the person's own Monday). Read by the client on app open; rendered as
    * the adaptive-plan bottom sheet (shift / compress / skip per Q24).
    * Cleared by any of the three user choices.
    *
@@ -968,7 +1021,7 @@ export interface ProgramState {
     /** YYYY-MM-DD first day of the week the user fell behind on —
      *  a MONDAY, matching the app's week anchor (`WEEK_STARTS_ON`).
      *  Server-written by `weeklyFellBehindCheck`, which buckets the
-     *  prior week Mon..Sun; this field is display/idempotency data,
+     *  person's own prior week Mon..Sun; this field is display/idempotency data,
      *  never re-derived here. */
     weekKey: string;
     /** Ratio of real runs / weekly target. e.g. 0.25 = 1/4. */
@@ -1025,17 +1078,17 @@ export interface ProgramState {
   trainingBlock?: ActiveTrainingBlock;
   /**
    * PROGRAM-DELOAD-01: present only between a user-applied deload and
-   * its undo (or the next week rollover, after which the weekNumber
-   * guard makes it inert). Server-written by the applyDeloadWeek
+   * its undo (or the end of the lift week it lightened, when
+   * `advanceWeek` drops it). Server-written by the applyDeloadWeek
    * command; also allow-listed in functions/programStateSanitizer.js —
    * keep in lockstep.
    */
   deloadSnapshot?: DeloadSnapshot;
   /**
    * RUN-EASE-01: present only between a user-applied easier week and its
-   * undo (or the next week rollover, after which the weekNumber guard
-   * makes it inert and the regenerated runDays make it moot). Server-
-   * written by the applyEaseWeek command; also allow-listed in
+   * undo (or the run rollover out of its week, which drops it, as the
+   * regenerated runDays make it moot). Server-written by the
+   * applyEaseWeek command; also allow-listed in
    * functions/lib/programStateSanitizer.js — keep in lockstep.
    */
   easeSnapshot?: EaseSnapshot;
@@ -1231,7 +1284,9 @@ export function normalizeExercise(
   }
 ): ProgramExercise {
   return {
-    name: ex.name,
+    // A name an injury swap once wrote is the catalogue's (S5): persisted
+    // on the first read, as the instance id below is.
+    name: catalogueName(ex.exerciseId, ex.name),
     exerciseId: ex.exerciseId,
     // #1038: assign once, keep thereafter — idempotent so the persist-if-
     // changed guard on read only writes the first time a legacy plan loads.

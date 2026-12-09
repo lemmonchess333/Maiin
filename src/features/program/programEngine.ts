@@ -61,6 +61,7 @@ import {
   lighterBy,
   loadGridFor,
   loweredLoad,
+  lowerWithinKit,
   MISSES_BEFORE_LOWERING,
   stretchedRepCeiling,
   type LoadGrid,
@@ -85,6 +86,7 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { nextUpIndex } from "./nextUpCursor";
+import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import { MAX_HOLD_SECONDS } from "./repUnits";
@@ -2502,7 +2504,8 @@ export function generateProgram(
   workouts = sizeSessionsToTime(
     workouts,
     sessionMinutes ?? Number.POSITIVE_INFINITY,
-    experience
+    experience,
+    loadCtx?.unit ?? "kg"
   );
   // The sizing gives each lift its place's sets, a hold's among them, so
   // the superman hold's cap is held again on the sized days, and the floor
@@ -2844,7 +2847,16 @@ export function applyProgression(
       updated.consecutiveFailures = 0;
       updated.plateauCount = 0;
     } else {
-      countMiss(updated, exercise, anchor, repsOnly, isTimed, grid, missCounts);
+      countMiss(
+        updated,
+        exercise,
+        anchor,
+        repsOnly,
+        isTimed,
+        grid,
+        missCounts,
+        unit
+      );
     }
   } else {
     if (completed) {
@@ -2887,7 +2899,16 @@ export function applyProgression(
       updated.consecutiveFailures = 0;
       updated.plateauCount = 0;
     } else {
-      countMiss(updated, exercise, anchor, repsOnly, isTimed, grid, missCounts);
+      countMiss(
+        updated,
+        exercise,
+        anchor,
+        repsOnly,
+        isTimed,
+        grid,
+        missCounts,
+        unit
+      );
     }
   }
 
@@ -2902,7 +2923,9 @@ export function applyProgression(
  * sets explain it. The second in a row lowers the lift. A loaded lift comes
  * down 10% on its grid, by at least one step (`loweredLoad`), with the rep
  * target kept,
- * and climbs back to the weight it came from (`applySessionSets`). A
+ * and climbs back to the weight it came from (`applySessionSets`); never
+ * under the empty bar or to nothing (`lowerWithinKit`), and a lift with
+ * nowhere lighter to go keeps its weight, the stall recorded. A
  * bodyweight lift done with no load added comes down a rep, and a hold five
  * seconds (LIFT-EV-01: a rep-sized step walked a plank down one second at a
  * time); done with load added, its load comes down as any other weight does
@@ -2917,7 +2940,8 @@ function countMiss(
   repsOnly: boolean,
   isTimed: boolean,
   grid: LoadGrid,
-  missCounts: number
+  missCounts: number,
+  unit: LiftUnit
 ): void {
   updated.consecutiveFailures =
     (exercise.consecutiveFailures || 0) + missCounts;
@@ -2933,13 +2957,21 @@ function countMiss(
       target: exercise.reps,
     };
   } else {
-    updated.weight = loweredLoad(grid, anchor);
-    updated.lowered = {
-      exerciseId: exercise.exerciseId,
-      from: anchor,
-      unit: "kg",
-      target: exercise.reps,
-    };
+    const weight = lowerWithinKit(
+      exercise.exerciseId,
+      anchor,
+      loweredLoad(grid, anchor),
+      unit
+    );
+    if (weight !== null) {
+      updated.weight = weight;
+      updated.lowered = {
+        exerciseId: exercise.exerciseId,
+        from: anchor,
+        unit: "kg",
+        target: exercise.reps,
+      };
+    }
   }
   updated.consecutiveFailures = 0;
   updated.plateauCount = (exercise.plateauCount || 0) + 1;
@@ -3210,7 +3242,9 @@ export function resetToBaseSets(workouts: WorkoutDay[]): WorkoutDay[] {
 export function refitOutgrownSessions(
   workouts: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   // Lift22: a lift the person moved away from its partner breaks the pair,
   // and the day prices the two apart. That is their order, not weights
@@ -3222,9 +3256,10 @@ export function refitOutgrownSessions(
   }));
   return keepRefitCuts(
     workouts,
-    together.map((day) => warmupsOutgrewFit(day.exercises, minutes)),
+    together.map((day) => warmupsOutgrewFit(day.exercises, minutes, unit)),
     experience,
     minutes,
+    unit,
     together
   );
 }
@@ -3244,18 +3279,21 @@ export function refitSessionsASaveOverran(
   before: readonly WorkoutDay[],
   after: WorkoutDay[],
   experience: Experience | undefined,
-  minutes: number
+  minutes: number,
+  /** The plan's kit (`settings.loadUnit`), its warm-ups' steps. */
+  unit: LiftUnit = "kg"
 ): WorkoutDay[] {
   return keepRefitCuts(
     after,
     after.map(
       (day, d) =>
-        !sessionFits(day.exercises, minutes) &&
+        !sessionFits(day.exercises, minutes, unit) &&
         before[d] !== undefined &&
-        sessionFits(before[d].exercises, minutes)
+        sessionFits(before[d].exercises, minutes, unit)
     ),
     experience,
-    minutes
+    minutes,
+    unit
   );
 }
 
@@ -3267,11 +3305,12 @@ function keepRefitCuts(
   which: readonly boolean[],
   experience: Experience | undefined,
   minutes: number,
+  unit: LiftUnit,
   fitWeek: WorkoutDay[] = workouts
 ): WorkoutDay[] {
   const outgrown = which;
   if (!outgrown.includes(true)) return workouts;
-  const refitted = refitSessionsToTime(fitWeek, experience, minutes);
+  const refitted = refitSessionsToTime(fitWeek, experience, minutes, unit);
   return workouts.map((day, d) => {
     if (!outgrown[d]) return day;
     // The re-fit moves sets only: each lift is found by its slot, or, with
@@ -3363,7 +3402,7 @@ export function advanceWeek(
   /* Lift4 (10): the race's final weeks (`raceLiftWeek`). The week after
      the race ends a cycle, so the calendar's count starts again after it.
      A lighter week the person took (the `applyDeloadWeek` command's
-     snapshot of this week) ends one too, where the calendar brings lighter
+     snapshot, taken in this lift week: `deloadIsThisWeeks`) ends one too, where the calendar brings lighter
      weeks: it counts as the calendar's, so the next comes four trained
      weeks later (Lift4 (9), and the lifting handoff's lighter-week
      precedence table). An untrained one holds the number, as any week
@@ -3373,7 +3412,7 @@ export function advanceWeek(
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    state.deloadSnapshot?.weekNumber === state.weekNumber &&
+    deloadIsThisWeeks(state) &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3506,7 +3545,8 @@ export function advanceWeek(
     workouts = refitOutgrownSessions(
       workouts,
       experience,
-      sessionMinutesFor(state.sessionMinutes)
+      sessionMinutesFor(state.sessionMinutes),
+      state.settings?.loadUnit ?? "kg"
     );
   }
 
@@ -3566,13 +3606,26 @@ export function advanceWeek(
   // score, the adjustment rule's count, the plan's template and the
   // recovery session's muscles) go with this week, so the rollover never
   // writes one back. The return's weeks go once they are done.
+  //
+  // A lighter week taken from Train goes with the lift week it lightened
+  // (`reductionWeek.ts`): its Undo would put this week's sets back over the
+  // next week's. An easier week stays while its run week is the plan's,
+  // which "Start next week" leaves where it is (H21); one stored without a
+  // week, read by the number until now, goes.
   const {
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
+    deloadSnapshot: _lighterWeek,
+    easeSnapshot,
     ...kept
   } = withoutRetiredProgramKeys(state);
+  const easierWeekKept =
+    !!easeSnapshot &&
+    typeof easeSnapshot.weekKey === "string" &&
+    easeIsThisWeeks(state);
   return {
     ...kept,
+    ...(easierWeekKept ? { easeSnapshot } : {}),
     ...(easingLeft > 0 ? { easingBack: { weeksLeft: easingLeft } } : {}),
     ...(raceWeek
       ? { raceWeek }
@@ -3685,12 +3738,17 @@ export function raceWeekSession(
           exercises: day.exercises.map((ex) => {
             if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
             if ((ex.preDeloadWeight ?? 0) > ex.weight) return ex;
-            const light = lighterBy(
-              loadGridFor(ex.exerciseId, smallPlates, unit),
+            const light = lowerWithinKit(
+              ex.exerciseId,
               ex.weight,
-              0.5
+              lighterBy(
+                loadGridFor(ex.exerciseId, smallPlates, unit),
+                ex.weight,
+                0.5
+              ),
+              unit
             );
-            return light > 0
+            return light !== null && light > 0
               ? {
                   ...ex,
                   preDeloadWeight: Math.max(ex.weight, ex.preDeloadWeight ?? 0),
@@ -3753,18 +3811,20 @@ function easedBack(
     return { ...ex, reps: Math.max(floor, ex.reps - cut) };
   }
   if (!(ex.weight > 0)) return ex;
-  // A loaded lift with nothing lighter to go to keeps its weight; a
-  // bodyweight lift's load comes down to none, the body alone (Pgm8 L6).
-  const toNone = isBodyweightExerciseId(ex.exerciseId);
+  // A loaded lift with nothing lighter to go to keeps its weight, and a
+  // barbell lift goes no lower than the bar; a bodyweight lift's load comes
+  // down to none, the body alone (Pgm8 L6). All three are `lowerWithinKit`.
   const grid = loadGridFor(ex.exerciseId, smallPlates, unit);
+  const lower = (from: number) =>
+    lowerWithinKit(ex.exerciseId, from, lighterBy(grid, from, share), unit);
   const climbing = loweringOf(ex);
   const { stretched: _line, ...lift } = ex;
   // Race week's legs are lighter for the week already, with the weight
   // they go back to stashed: that weight comes down instead.
   const stash = ex.preDeloadWeight;
   if (typeof stash === "number" && stash > ex.weight) {
-    const back = lighterBy(grid, stash, share);
-    if (!(back > 0) && !toNone) return ex;
+    const back = lower(stash);
+    if (back === null) return ex;
     return {
       ...lift,
       preDeloadWeight: Math.max(back, ex.weight),
@@ -3777,8 +3837,8 @@ function easedBack(
       },
     };
   }
-  const weight = lighterBy(grid, ex.weight, share);
-  if (!(weight > 0) && !toNone) return ex;
+  const weight = lower(ex.weight);
+  if (weight === null) return ex;
   return {
     ...lift,
     weight,

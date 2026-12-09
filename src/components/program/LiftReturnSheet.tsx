@@ -105,10 +105,11 @@ export default function LiftReturnSheet({
       choices={easeBackFirst ? [easeBack, keep] : [keep, easeBack]}
       logTag="liftReturn"
     >
-      <div className="flex items-center gap-3">
-        <div className="size-10 rounded-lg flex items-center justify-center shrink-0 bg-primary/10">
-          <Dumbbell className="size-5 text-primary" aria-hidden="true" />
-        </div>
+      <div className="flex items-start gap-2.5">
+        <Dumbbell
+          className="mt-0.5 size-5 shrink-0 text-foreground"
+          aria-hidden="true"
+        />
         <div>
           <SectionLabel>Welcome back</SectionLabel>
           <p className="text-base font-semibold text-foreground mt-0.5">

@@ -76,8 +76,9 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
     private var highestTransportGeneration = UserDefaults.standard.double(forKey: "TroposWatchTransportGeneration")
     private var appliedGenerationThisLaunch = false
     private var expiryTimer: Timer?
-    /// The unit the phone last wrote, for a snapshot that came without labels.
-    private var usesMiles = false
+    /// The unit the phone last wrote, for a snapshot that came without labels
+    /// and for distance-step formatting in WatchRunView.
+    @Published private(set) var usesMiles = false
     private let activeMaxAge: TimeInterval = 6 * 60 * 60
     private let reviewMaxAge: TimeInterval = 7 * 24 * 60 * 60
     private var lastStepHaptic: Date?
@@ -99,9 +100,6 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             let connection = WCSession.default
             connection.delegate = self
             connection.activate()
-            if !connection.receivedApplicationContext.isEmpty {
-                receive(connection.receivedApplicationContext)
-            }
         }
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             self?.expireLocalStateIfNeeded()
@@ -125,9 +123,16 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             : String(format: "%.2f km", distanceMeters / 1000)
     }
 
+    /// A number from the phone, if it is one and inside `range`.
+    private static func figure(_ value: Any?, _ range: ClosedRange<Double>) -> Double? {
+        guard let number = value as? Double, number.isFinite, range.contains(number) else { return nil }
+        return number
+    }
+
     var paceText: String {
         if let label = paceLabel { return label }
-        guard let value = paceSecondsPerKm, value.isFinite, value > 0 else { return "—" }
+        // Slower than an hour a kilometre is standing still, not a pace.
+        guard let value = paceSecondsPerKm, value.isFinite, value > 0, value <= 3_600 else { return "—" }
         let seconds = Int((usesMiles ? value * 1.609344 : value).rounded())
         return String(format: "%d:%02d %@", seconds / 60, seconds % 60, usesMiles ? "/mi" : "/km")
     }
@@ -283,17 +288,21 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
                incoming.total == previous.total, incoming.index > previous.index {
                 playStepHaptic(incoming.haptic)
             }
+            let previousRevision = revision
             step = nextStep
             revision = newRevision
             phase = newPhase
             saveStatus = nextSaveStatus
-            if saveStatus != nil {
+            if saveStatus != nil || newRevision > previousRevision || newPhase == "review" {
                 pendingAction = nil
                 pendingCommandId = nil
             }
-            elapsedSeconds = value["elapsedSeconds"] as? Double ?? elapsedSeconds
-            distanceMeters = value["distanceMeters"] as? Double ?? distanceMeters
-            paceSecondsPerKm = value["paceSecondsPerKm"] as? Double
+            // Figures held to the ranges a run can have, as a step's are:
+            // the view turns them into whole numbers, and `Int(_:)` stops
+            // the app on a NaN or a number past its range.
+            elapsedSeconds = Self.figure(value["elapsedSeconds"], 0...864_000) ?? elapsedSeconds
+            distanceMeters = Self.figure(value["distanceMeters"], 0...10_000_000) ?? distanceMeters
+            paceSecondsPerKm = Self.figure(value["paceSecondsPerKm"], 1...3_600)
             if let label = value["distanceLabel"] as? String, label.count <= 24 {
                 distanceLabel = label
                 usesMiles = label.hasSuffix(" mi")
@@ -320,7 +329,11 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             pendingAction = nil
             if ack["accepted"] as? Bool == true {
                 if let value = ack["revision"] as? Int { revision = max(revision, value) }
-                if let value = ack["phase"] as? String { phase = value }
+                // Only a phase a snapshot could carry.
+                if let value = ack["phase"] as? String,
+                   ["running", "paused", "review"].contains(value) {
+                    phase = value
+                }
                 message = phase == "review" ? "Review and save on iPhone" : ""
                 if phase == "review" {
                     step = nil
@@ -366,10 +379,11 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             let workout = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
             workout.delegate = self
             workoutSession = workout
-            heartRateStart = Date()
-            workout.startActivity(with: heartRateStart!)
+            let startedAt = Date()
+            heartRateStart = startedAt
+            workout.startActivity(with: startedAt)
             let predicate = HKQuery.predicateForSamples(
-                withStart: heartRateStart!, end: nil, options: .strictStartDate
+                withStart: startedAt, end: nil, options: .strictStartDate
             )
             let query = HKAnchoredObjectQuery(
                 type: heartRateType, predicate: predicate,
@@ -453,6 +467,7 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         DispatchQueue.main.async { [weak self] in
+            self?.stopHeartRate()
             guard self?.phase != "review" else { return }
             self?.heartRateBpm = nil
             self?.message = "Heart rate unavailable"

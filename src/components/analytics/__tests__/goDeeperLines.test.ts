@@ -91,6 +91,9 @@ describe("bodyLine", () => {
     expect(bodyLine({ kgPerWeek: 0.2, unit: "lbs", hideNumber: false })).toBe(
       `Up 0.44${NB}lbs a week`
     );
+    expect(bodyLine({ kgPerWeek: -0.33, unit: "st", hideNumber: false })).toBe(
+      `Down 0.73${NB}lb a week`
+    );
   });
 
   it("says only the direction when the number is hidden", () => {

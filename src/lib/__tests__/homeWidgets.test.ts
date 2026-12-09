@@ -195,6 +195,31 @@ describe("writing food or water on its own", () => {
     expect(H.writeSections).toHaveBeenCalledTimes(1);
   });
 
+  it("dedupes repeated full snapshots when only food/water updatedAt and writtenAt advance", async () => {
+    await writeHomeWidgetSnapshot({ ...SNAPSHOT, food: FOOD, water: WATER });
+    await writeHomeWidgetSnapshot({
+      ...SNAPSHOT,
+      writtenAt: 1_000_500,
+      food: { ...FOOD, updatedAt: 1_000_500 },
+      water: { ...WATER, updatedAt: 1_000_500 },
+    });
+    expect(H.writeSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("rewrites a reverted full snapshot after a section write changed native state", async () => {
+    const initial = { ...SNAPSHOT, food: FOOD, water: WATER };
+    await writeHomeWidgetSnapshot(initial);
+    expect(H.writeSnapshot).toHaveBeenCalledTimes(1);
+    await writeHomeWidgetSections(
+      { account: SNAPSHOT.account, water: { ...WATER, ml: 1000 } },
+      1_000_200
+    );
+    // Returning to Home after undoing that drink produces the initial snapshot again:
+    // it must still write rather than hitting a stale lastWritten dedup key.
+    await writeHomeWidgetSnapshot({ ...initial, writtenAt: 1_000_400 });
+    expect(H.writeSnapshot).toHaveBeenCalledTimes(2);
+  });
+
   it("does nothing off the phone, and says a refused write did not land", async () => {
     H.native = false;
     expect(await writeHomeWidgetSections({ account: "a", food: FOOD })).toBe(

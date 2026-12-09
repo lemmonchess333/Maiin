@@ -16,10 +16,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { toast } from "@/lib/toast";
 import GpxImportButton from "./GpxImportButton";
 import RoutePreviewSheet from "./RoutePreviewSheet";
+import RevealBoundary from "@/components/RevealBoundary";
 
 // Lazy: the planner owns its own MapLibre instance — keep the maplibre chunk
 // out of the run-setup path until the user actually opens the builder.
-const RoutePlannerSheet = lazyRetry(() => import("./RoutePlannerSheet"));
+const RoutePlannerSheet = lazyRetry(() => import("./RoutePlannerSheet"), {
+  reloadOnChunkError: false,
+});
 
 interface RouteSetupSectionProps {
   targetRoute: GPSPoint[] | null;
@@ -156,32 +159,33 @@ export default function RouteSetupSection({
 
   return (
     <div className="space-y-3">
-      {/* Route planner v1 (running roadmap P2): build a route on the map
-          before running — straight segments, live distance, close-the-loop —
-          saved as source "planned" and followed like any other route. */}
-      <Button
-        variant="sport-tinted"
-        fullWidth
-        leftIcon={<Route className="size-4" />}
-        onClick={() => setPlannerOpen(true)}
-      >
-        Plan a route
-      </Button>
-
-      <div>
-        <GpxImportButton
-          className="w-full"
-          onRoute={(points, gpxName) =>
-            setPreview({
-              points,
-              name: gpxName || "Imported route",
-              source: "gpx",
-              showSave: true,
-            })
-          }
-        />
-        <p className="mt-1 px-1 text-xs text-muted-foreground">
-          A GPX file from another app or a friend
+      {/* Route planner v1 (running roadmap P2) + GPX import side-by-side so
+          route actions take one calm row instead of two full-width stacked
+          boxes; falls back to 1 column at narrow/large-text widths. */}
+      <div className="@container space-y-1">
+        <div className="grid grid-cols-2 gap-2 @max-[18em]:grid-cols-1">
+          <Button
+            variant="sport-tinted"
+            fullWidth
+            leftIcon={<Route className="size-4" />}
+            onClick={() => setPlannerOpen(true)}
+          >
+            Plan a route
+          </Button>
+          <GpxImportButton
+            className="w-full"
+            onRoute={(points, gpxName) =>
+              setPreview({
+                points,
+                name: gpxName || "Imported route",
+                source: "gpx",
+                showSave: true,
+              })
+            }
+          />
+        </div>
+        <p className="px-1 text-xs text-muted-foreground">
+          Build on the map or import a GPX file from another app or friend
         </p>
       </div>
 
@@ -255,16 +259,23 @@ export default function RouteSetupSection({
       )}
 
       {plannerOpen && (
-        <Suspense fallback={null}>
-          <RoutePlannerSheet
-            open
-            onClose={() => setPlannerOpen(false)}
-            initialCenter={currentPosition}
-            darkMode={darkTheme}
-            onSave={(n, points) => save({ name: n, points, source: "planned" })}
-            onFollow={(points) => onLoadRoute(points, "planned")}
-          />
-        </Suspense>
+        <RevealBoundary
+          onError={() => {
+            setPlannerOpen(false);
+            toast.error("Needs a connection to load the route planner.");
+          }}
+        >
+          <Suspense fallback={null}>
+            <RoutePlannerSheet
+              open
+              onClose={() => setPlannerOpen(false)}
+              initialCenter={currentPosition}
+              darkMode={darkTheme}
+              onSave={(n, points) => save({ name: n, points, source: "planned" })}
+              onFollow={(points) => onLoadRoute(points, "planned")}
+            />
+          </Suspense>
+        </RevealBoundary>
       )}
     </div>
   );

@@ -526,7 +526,9 @@ describe("ProgrammeRunSection — A1c 'Manage Run Plan' deeplink", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Edit run plan/i }));
     expect(navigateMock).toHaveBeenCalledTimes(1);
-    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan");
+    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan", {
+      state: { backTo: "/program", backLabel: "Train" },
+    });
   });
 
   it("clicking 'Manage Run Plan' deeplinks to /settings/run-plan (starter)", () => {
@@ -542,14 +544,18 @@ describe("ProgrammeRunSection — A1c 'Manage Run Plan' deeplink", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: /Edit run plan/i }));
-    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan");
+    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan", {
+      state: { backTo: "/program", backLabel: "Train" },
+    });
   });
 
   it("clicking 'Manage Run Plan' deeplinks to /settings/run-plan (race_prep with goal)", () => {
     const props = commonProps();
     renderSection(props, makeProgramState([makeRunDay()]));
     fireEvent.click(screen.getByRole("button", { name: /Edit run plan/i }));
-    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan");
+    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan", {
+      state: { backTo: "/program", backLabel: "Train" },
+    });
   });
 
   // The way into the editor is one muted text link with no "Running
@@ -978,7 +984,7 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       screen
         .getByRole("button", { name: "Start run" })
         .closest("section")!
-        .querySelector("img")
+        .querySelector('img[src*="/form-art/"]')
         ?.getAttribute("src");
     const props = commonProps();
     renderWith(
@@ -1100,6 +1106,43 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     expect(metaLine()).toMatch(/^29 min\b/);
     expect(metaLine()).not.toMatch(/\/km/);
   });
+
+  // Run24 (4): no pace on a time trial; the run is how it is found.
+  it.each(["time_trial_3k", "time_trial_5k"])(
+    "Run24 (4): today's %s card shows no pace",
+    (templateId) => {
+      const profile = makeProfile({
+        runFitness: {
+          benchmark: { distanceM: 5000, timeS: 25 * 60 },
+          vdot: 38.3,
+          source: "manual",
+          updatedAt: "2026-09-01T00:00:00.000Z",
+          pendingConfirmation: false,
+        },
+      } as Partial<UserProfile>);
+      renderWith(
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={profile}
+          programState={makeProgramState([
+            makeRunDay({
+              id: `runday_${templateId}`,
+              templateId,
+              status: "planned",
+              date: TODAY_KEY,
+              dayIndex: TODAY_DOW,
+            }),
+          ])}
+        />
+      );
+      const metaLine = Array.from(document.querySelectorAll("p"))
+        .map((el) => el.textContent ?? "")
+        .find((text) => /^about \d+ min\b/.test(text));
+      // On main: "about 40 min · 4:45–4:53 /km", the interval band.
+      expect(metaLine).toBeDefined();
+      expect(metaLine).not.toMatch(/\/km/);
+    }
+  );
 
   it("Run21 (2): today's long run names its race-pace finish, and says why", () => {
     // Half, 10 weeks: week 6 is the build, where a goal time gives a long
@@ -1545,7 +1588,9 @@ describe("ProgrammeRunSection — Q10 banner system", () => {
     expect(edits).toHaveLength(1);
     expect(banner).toContainElement(edits[0]);
     fireEvent.click(edits[0]);
-    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan");
+    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan", {
+      state: { backTo: "/program", backLabel: "Train" },
+    });
     // Dismissed, the footer link takes its place.
     fireEvent.click(
       screen.getByRole("button", { name: /Dismiss race elapsed banner/i })
@@ -1724,7 +1769,9 @@ describe("ProgrammeRunSection — Q10 banner system", () => {
       "/settings/run-plan?goal=keep_fit"
     );
     fireEvent.click(screen.getByRole("button", { name: "Set next race" }));
-    expect(navigateMock).toHaveBeenLastCalledWith("/settings/run-plan");
+    expect(navigateMock).toHaveBeenLastCalledWith("/settings/run-plan", {
+      state: { backTo: "/program", backLabel: "Train" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "No plan for now" }));
     expect(props.skipRecoveryEarly).toHaveBeenCalledTimes(1);
   });
@@ -2160,7 +2207,9 @@ describe("ProgrammeRunSection — #975 Set a race goal entry", () => {
       />
     );
     fireEvent.click(screen.getByText(/Set a race goal/i));
-    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan");
+    expect(navigateMock).toHaveBeenCalledWith("/settings/run-plan", {
+      state: { backTo: "/program", backLabel: "Train" },
+    });
   });
 
   it("is dismissible and stays hidden after remount (localStorage persisted)", () => {
@@ -2459,9 +2508,10 @@ describe("ProgrammeRunSection — the selector is a CALENDAR week", () => {
     expect(
       screen.getByRole("region", { name: /^Up next · Sat\s12\sSep: Easy 30$/ })
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "View run" })
-    ).toBeInTheDocument();
+    const viewBtn = screen.getByRole("button", { name: "View run" });
+    expect(viewBtn).toBeInTheDocument();
+    expect(viewBtn.querySelector("svg.lucide-eye")).not.toBeNull();
+    expect(viewBtn.querySelector("svg.lucide-play")).toBeNull();
   });
 
   it("falls back to today when ?rday points outside the week", () => {

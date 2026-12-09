@@ -22,6 +22,7 @@ import {
   type Experience,
   type PrimaryGoal,
   type ProgramExercise,
+  type WorkoutDay,
 } from "./programTypes";
 import { repUnitForExerciseId } from "./repUnits";
 import { withRoleNumbers } from "./represcribe";
@@ -31,15 +32,68 @@ import {
   type LastSetsMap,
 } from "./carriedLoads";
 import type { StartingLoadContext } from "./startingLoads";
+import type { LiftUnit } from "@/lib/liftLoad";
 
 export interface AddedToday {
   /** A slot no plan day holds: the session's own. */
   instanceId: string;
   goal: PrimaryGoal | undefined;
   experience: Experience | undefined;
+  /** The session's kit (`settings.loadUnit`, else the load context's, else
+   *  kg) and small plates, which the weight lands on. */
+  unit?: LiftUnit;
+  smallPlates?: boolean;
   loadContext?: StartingLoadContext;
   /** Each lift's last session (`lastSetsByExercise`), once it is read. */
   lastSets?: LastSetsMap;
+}
+
+/** An exercise as Add puts it on a day, before its role's numbers: 3 sets
+ *  of the reps an added lift starts at, as the server's reducer builds it. */
+export function addedRow(
+  exerciseId: string,
+  instanceId: string,
+  weight: number
+): ProgramExercise {
+  const repUnit = repUnitForExerciseId(exerciseId);
+  return normalizeExercise({
+    name: getExerciseById(exerciseId)?.name ?? exerciseId,
+    exerciseId,
+    instanceId,
+    sets: 3,
+    reps: repUnit === "seconds" ? 30 : ADDED_LIFT_REPS,
+    weight,
+    ...(repUnit !== undefined ? { repUnit } : {}),
+  });
+}
+
+/**
+ * The reps an exercise added to `workouts[dayIndex]` takes from its role
+ * there (Lift5), as `withRoleNumbers` gives them: what its last weight is
+ * read at (`addedLiftWeight`, engine audit S4).
+ */
+export function addedLiftReps(
+  exerciseId: string,
+  workouts: readonly WorkoutDay[],
+  dayIndex: number,
+  goal: PrimaryGoal | undefined,
+  experience: Experience | undefined
+): number {
+  const instanceId = "added-lift-reps";
+  const probe = addedRow(exerciseId, instanceId, 0);
+  const withProbe = workouts.map((day, i) =>
+    i === dayIndex ? { ...day, exercises: [...day.exercises, probe] } : day
+  );
+  return (
+    withRoleNumbers(
+      withProbe,
+      dayIndex,
+      instanceId,
+      goal ?? "general",
+      experience
+    )[dayIndex]?.exercises.find((ex) => ex.instanceId === instanceId)
+      ?.reps ?? probe.reps
+  );
 }
 
 /** The exercise as the session runs it once it is added. */
@@ -47,35 +101,33 @@ export function exerciseAddedToday(
   exerciseId: string,
   added: AddedToday
 ): ProgramExercise {
-  const repUnit = repUnitForExerciseId(exerciseId);
+  // The role table works on a day; a day of its own gives the exercise
+  // its role's numbers and nothing else's.
+  const ownDay = (exercises: ProgramExercise[]): WorkoutDay[] => [
+    { dayName: "", dayType: "lift", exercises, completed: false },
+  ];
   const weight = addedLiftWeight(exerciseId, {
     ...(added.lastSets ? { lastSets: added.lastSets } : {}),
     ...(added.loadContext ? { loadContext: added.loadContext } : {}),
+    ...(added.unit ? { unit: added.unit } : {}),
+    reps: addedLiftReps(
+      exerciseId,
+      ownDay([]),
+      0,
+      added.goal,
+      added.experience
+    ),
   });
-  const exercise = normalizeExercise({
-    name: getExerciseById(exerciseId)?.name ?? exerciseId,
-    exerciseId,
-    instanceId: added.instanceId,
-    sets: 3,
-    reps: repUnit === "seconds" ? 30 : ADDED_LIFT_REPS,
-    weight,
-    ...(repUnit !== undefined ? { repUnit } : {}),
-  });
-  // The role table works on a day; a day of its own gives the exercise
-  // its role's numbers and nothing else's.
+  const exercise = addedRow(exerciseId, added.instanceId, weight);
   const [day] = withRoleNumbers(
-    [
-      {
-        dayName: "",
-        dayType: "lift",
-        exercises: [exercise],
-        completed: false,
-      },
-    ],
+    ownDay([exercise]),
     0,
     added.instanceId,
     added.goal ?? "general",
-    added.experience
+    added.experience,
+    undefined,
+    added.unit ?? added.loadContext?.unit ?? "kg",
+    added.smallPlates === true
   );
   // The role table moves the load to its reps, as it moves Train's Add's.
   return day?.exercises[0] ?? exercise;

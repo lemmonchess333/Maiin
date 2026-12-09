@@ -111,6 +111,7 @@ describe("FoodRow — inline actions (reduced-motion branch)", function () {
     );
     expect(screen.getByText("Chicken salad")).toBeInTheDocument();
     expect(screen.getByText(/420/)).toBeInTheDocument();
+    expect(screen.getByText("35g P · 25g C · 18g F")).toBeInTheDocument();
   });
 
   it("invokes onDelete when the delete button is tapped", function () {
@@ -154,6 +155,21 @@ describe("FoodRow — inline actions (reduced-motion branch)", function () {
     );
     fireEvent.click(screen.getByRole("button", { name: /^Chicken salad\b/ }));
     expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a +1 repeat action when onRepeat is provided and invokes it on tap", function () {
+    const onRepeat = vi.fn();
+    render(
+      <FoodRow
+        group={baseGroup}
+        isOpen={false}
+        onOpenChange={noop}
+        onDelete={vi.fn()}
+        onRepeat={onRepeat}
+      />
+    );
+    fireEvent.click(screen.getByLabelText("Log another Chicken salad"));
+    expect(onRepeat).toHaveBeenCalledTimes(1);
   });
 
   it("formats the quantity badge when count > 1 and portion sizes match", function () {
