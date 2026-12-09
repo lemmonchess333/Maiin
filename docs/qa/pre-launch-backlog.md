@@ -7936,7 +7936,7 @@ has run either.
       Account shows Pro). Tapped while still offline, the paywall says
       "Couldn’t start checkout. Try again." and no sheet opens.
 
-## One push a day, and a reminder nobody answers goes quiet (App1 Q60 and Q62, 2026-11-14)
+## One push a day, and a reminder stays on (App1 Q60 and Q62, 2026-11-14; Q62 reversed 2026-12-09)
 
 Affects: every server push not from a person (`hourlyStreakNudge`'s
 streak, first-week, recap and badge pushes; `hourlyChallengeAnnouncements`),
@@ -7944,12 +7944,13 @@ now at most 1 a day and 5 in any 7 local days per account
 (`users/{uid}/settings/pushBudget`), the evening reminder first, then the
 review, a closing challenge, new challenges, a badge (from 10:00 local).
 Monday's review no longer silences that evening's streak reminder: on a day
-the evening reminder may still go, the review push waits for it. And every
-reminder, push or phone, goes quiet after 3 ignored running, said once on
-Home (`RemindersQuietCard`). "Answered" is the app opened after it the same
-day, a tap on it, a log that day (streak) or the review read (review).
-Unit-tested on both sides; nothing has been seen on a phone or a deployed
-sender.
+the evening reminder may still go, the review push waits for it. Q62 had
+every reminder go quiet after 3 ignored running; the owner reversed it on 9
+December 2026 (the App1 row's STATUS): a reminder stays on until the person
+turns it off, so its four checks (the opened signal, three ignored push and
+phone reminders, a tap on a phone reminder) are retired unrun, and one
+check below replaces them. Unit-tested; nothing has been seen on a phone or
+a deployed sender.
 
 - [ ] **One a day, by the order.** An account with push, the evening
       reminder on at 20:00, a streak of 2 or more, and a new badge earned
@@ -7969,29 +7970,20 @@ sender.
 - [ ] **Quiet hours.** Nothing from these senders between 22:00 and 08:00
       local, and no badge before 10:00, on an account in a time zone well
       away from UTC (Auckland or Los Angeles).
-- [ ] **The opened signal, push.** Tap an evening reminder push from the lock
-      screen. Passing: `users/{uid}/settings/reminders.streakAnsweredAt` is
-      written within seconds. Then on a second evening, ignore the push but
-      open Tropos from its icon that evening. Passing: `streakAnsweredAt`
-      is written again (the same-day open counts).
-- [ ] **Three ignored push reminders.** Let three evening reminder pushes
-      go by without opening the app or logging (or set `streakIgnored: 2`
-      and a `streakSentAt` from yesterday in the console). Passing: no
-      fourth push; `streakEnabled` false and `streakQuietAt` set; on the
-      next open Home shows "Streak reminders are off" once, Settings →
-      Notifications shows Streak off, and turning it on there sends again.
-- [ ] **Three ignored phone reminders.** On an iPhone with meal reminders on
-      and push off, do not open Tropos for 3 days, then open it. Passing:
-      Home says "Meal reminders are off" once, Settings shows Meals off,
-      and no meal notification comes the next day.
-- [ ] **A tap on a phone reminder.** Tap a workout reminder from the
-      notification centre the morning after it fired (after midnight).
-      Passing: it counts as answered (no quiet after it and two more
-      unopened days).
+- [ ] **A reminder stays on.** On an account with push, the evening
+      reminder on and a streak a log today would keep, set what the old
+      rule kept in the console: `streakIgnored: 2` and a `streakSentAt`
+      from yesterday on `users/{uid}/settings/reminders`. Log nothing.
+      Passing: that evening's push comes, and Settings → Notifications
+      still shows Streak on. Likewise for a phone reminder: meal reminders on and push off, do
+      not open Tropos for 3 days, then open it. Passing: Home says nothing
+      about reminders, Settings shows Meals on, and the next day's meal
+      notification comes.
 - [ ] **Deployed senders.** After the functions deploy, read the deployed
       source of `hourlyStreakNudge` and `hourlyChallengeAnnouncements`.
-      Passing: both reach `pushBudget.claimPushBudget`, and the streak and
-      recap senders call `settleReminderBeforeSend`.
+      Passing: both reach `pushBudget.claimPushBudget`, and neither the
+      streak nor the recap sender reads or writes `settings/reminders`'
+      `SentAt`, `Ignored` or `QuietAt` fields.
 
 ## Pushes from people, and props once a day (App1 Q18, 2026-11-14)
 
@@ -8363,7 +8355,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

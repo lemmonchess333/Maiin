@@ -361,7 +361,7 @@ it, and what it must never show. Its contracts, in its order:
   the plan; verified email for public writes; restricted accounts;
   followers you accept; shared cards; follow counts.
 - **Messages:** notification switches and the pushes that follow them;
-  the push budget and reminders that go quiet; one switch and time per
+  the push budget and reminders that stay on; one switch and time per
   reminder; email updates and their consent.
 - **Circles:** meet-ups, reminders and repeats, renaming, handing on.
 - **Identity and analytics:** copied names and photos; analytics only
@@ -645,8 +645,7 @@ Read `DESIGN_GUIDE.md` before UI work. It keeps one style across the app, and th
   waiting badge, opened on tap; badges never open over Home by
   themselves) → YearRecapRow (the week before a yearly Pro renewal, the
   year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
-  RemindersQuietCard (once, when a reminder went quiet after 3 went
-  unopened, App1 Q62) → TodayEnergy → WaterCard → WeightTile →
+  TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
   28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,
   stays at the top, since it sells nothing). Home says the week once and
