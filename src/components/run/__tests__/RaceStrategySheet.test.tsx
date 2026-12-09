@@ -28,7 +28,7 @@ describe("RaceStrategySheet", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Decrease target finish time" })
     );
-    expect(screen.getAllByText("3:28:00").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("3:29:00").length).toBeGreaterThanOrEqual(2);
 
     // Switching to 5K hides the in-race gel schedule
     fireEvent.click(screen.getByRole("button", { name: "5K" }));

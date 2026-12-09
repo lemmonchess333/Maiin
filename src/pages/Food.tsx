@@ -391,6 +391,7 @@ export default function Food() {
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const {
     addFavourite,
+    touchFavourite,
     getTimeRelevant,
     favourites,
     removeFavourite,
@@ -941,6 +942,10 @@ export default function Food() {
         protein: f.protein,
         carbs: f.carbs,
         fat: f.fat,
+        ...(f.fiber != null ? { fiber: f.fiber } : {}),
+        ...(f.sugar != null ? { sugar: f.sugar } : {}),
+        ...(f.sodium != null ? { sodium: f.sodium } : {}),
+        ...(f.micros ? { micros: f.micros } : {}),
         servingSize: f.servingSize,
         useCount: f.useCount,
         source: f.source,
@@ -996,6 +1001,7 @@ export default function Food() {
           `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(offSearchQuery)}&search_simple=1&action=process&json=1&page_size=4&fields=product_name,brands,nutriments,serving_size&lc=en&countries_tags_contains=en`,
           { signal: controller.signal }
         );
+        if (!res.ok) throw new Error(`OFF HTTP ${res.status}`);
         const data = await res.json();
         const products: OFFResult[] = (data.products || [])
           .filter(
@@ -2101,6 +2107,10 @@ export default function Food() {
     pro: fav.protein,
     carb: fav.carbs,
     fat: fav.fat,
+    ...(fav.fiber != null ? { fiber: fav.fiber } : {}),
+    ...(fav.sugar != null ? { sugar: fav.sugar } : {}),
+    ...(fav.sodium != null ? { sodium: fav.sodium } : {}),
+    ...(fav.micros ? { micros: fav.micros } : {}),
     favouriteId: fav.id,
     ...(fav.kind ? { kind: fav.kind } : {}),
     ...(fav.recipe ? { recipe: fav.recipe } : {}),
@@ -2114,6 +2124,10 @@ export default function Food() {
     pro: fav.protein,
     carb: fav.carbs,
     fat: fav.fat,
+    ...(fav.fiber != null ? { fiber: fav.fiber } : {}),
+    ...(fav.sugar != null ? { sugar: fav.sugar } : {}),
+    ...(fav.sodium != null ? { sodium: fav.sodium } : {}),
+    ...(fav.micros ? { micros: fav.micros } : {}),
     favouriteId: fav.id,
     ...(fav.kind ? { kind: fav.kind } : {}),
     ...(fav.recipe ? { recipe: fav.recipe } : {}),
@@ -2158,15 +2172,7 @@ export default function Food() {
     });
     const saved = await handleQuickMealAdd(pantryToQuickAdd(fav));
     if (saved) {
-      void addFavourite({
-        name: fav.name,
-        calories: fav.calories,
-        protein: fav.protein,
-        carbs: fav.carbs,
-        fat: fav.fat,
-        servingSize: fav.servingSize,
-        source: fav.source,
-      });
+      void touchFavourite?.(fav.id);
       setNlInput("");
       setSuggestionsActive(false);
     }
@@ -2178,15 +2184,7 @@ export default function Food() {
       targetMeal
     );
     if (saved) {
-      void addFavourite({
-        name: food.name,
-        calories: food.calories,
-        protein: food.protein,
-        carbs: food.carbs,
-        fat: food.fat,
-        servingSize: food.servingSize,
-        source: food.source,
-      });
+      void touchFavourite?.(food.id);
     }
     return saved;
   };
@@ -2207,6 +2205,7 @@ export default function Food() {
           pro: input.protein,
           carb: input.carbs,
           fat: input.fat,
+          ...(input.fiber != null ? { fiber: input.fiber } : {}),
           portionSize: input.servingSize || "1 serving",
           kind: "custom",
         },
@@ -2254,6 +2253,9 @@ export default function Food() {
           pro: input.perServing.protein,
           carb: input.perServing.carbs,
           fat: input.perServing.fat,
+          ...(input.perServing.fiber != null
+            ? { fiber: input.perServing.fiber }
+            : {}),
           portionSize: "1 serving",
           kind: "recipe",
           recipe: input.recipe,
@@ -2502,6 +2504,7 @@ export default function Food() {
             meals={visibleTodaysMeals}
             dailyTargets={dailyTargets}
             weekDays={weekDays}
+            incompleteDates={Array.from(incompleteFoodDays)}
             onOpenWeek={() => {
               setHeroSheetOpen(false);
               navigate("/history?view=food&range=1W");
@@ -2587,7 +2590,6 @@ export default function Food() {
             <IconButton
               aria-label="Dismiss refuel reminder"
               icon={<X className="w-4 h-4" aria-hidden="true" />}
-              size="sm"
               onClick={() =>
                 setSearchParams(
                   (params) => {
@@ -3024,14 +3026,7 @@ export default function Food() {
             onLog={async (scaled, slot) => {
               const ok = await handleQuickMealAdd(scaled, slot);
               if (ok && scaled.favouriteId) {
-                void addFavourite({
-                  name: scaled.name,
-                  calories: scaled.cal,
-                  protein: scaled.pro,
-                  carbs: scaled.carb,
-                  fat: scaled.fat,
-                  servingSize: scaled.portionSize,
-                });
+                void touchFavourite?.(scaled.favouriteId);
               }
               return ok;
             }}

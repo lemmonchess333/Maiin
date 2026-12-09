@@ -1,6 +1,7 @@
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
+  useLocation,
   useParams,
   useNavigate,
   useSearchParams,
@@ -190,9 +191,9 @@ function BackButton() {
     <Button
       onClick={() => navigate(-1)}
       variant="ghost"
-      size="sm"
+      size="md"
       leftIcon={<ChevronLeft className="size-4" />}
-      className="-ml-2 text-muted-foreground hover:text-foreground"
+      className="-ml-2 min-h-11 text-muted-foreground hover:text-foreground"
     >
       Back
     </Button>
@@ -235,6 +236,7 @@ function ProfileContent({
   uid: string;
   viewerUid: string | null;
 }) {
+  const location = useLocation();
   const unit = useDistanceUnit();
   // Lift18: their week's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
@@ -532,7 +534,7 @@ function ProfileContent({
                         type="button"
                         {...menuItemProps}
                         onClick={chooseFromMenu(() => setShowReport(true))}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+                        className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
                       >
                         <Flag className="size-4" />
                         Report user
@@ -544,7 +546,7 @@ function ProfileContent({
                           onClick={chooseFromMenu(() =>
                             setShowBlockConfirm(true)
                           )}
-                          className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
+                          className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
                         >
                           <Ban className="size-4" />
                           Block user
@@ -741,7 +743,7 @@ function ProfileContent({
               <section
                 aria-labelledby="profile-highlights"
                 data-testid="profile-highlights"
-                className="space-y-2"
+                className="@container space-y-2"
               >
                 <SectionHeading id="profile-highlights">
                   Shared highlights
@@ -756,7 +758,8 @@ function ProfileContent({
                 >
                   {highlights.run && (
                     <Link
-                      to={`/post/${highlights.run.postId}`}
+                      to={`/activity/${encodeURIComponent(highlights.run.postId)}`}
+                      state={{ from: location.pathname }}
                       className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -790,7 +793,8 @@ function ProfileContent({
                   )}
                   {highlights.lift && (
                     <Link
-                      to={`/post/${highlights.lift.postId}`}
+                      to={`/activity/${encodeURIComponent(highlights.lift.postId)}`}
+                      state={{ from: location.pathname }}
                       className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">

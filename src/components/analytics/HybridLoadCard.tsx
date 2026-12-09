@@ -205,10 +205,10 @@ export default function HybridLoadCard({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="md"
               onClick={() => setShowProjection((v) => !v)}
               aria-pressed={showProjection}
-              className="-my-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="-my-2 min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               {showProjection ? "Hide forecast" : "Show forecast"}
             </Button>

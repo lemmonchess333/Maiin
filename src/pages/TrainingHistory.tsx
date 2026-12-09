@@ -57,6 +57,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { workoutsWithBests } from "@/lib/workoutBests";
 import { formatDayMonthYear, formatMonthYear } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
@@ -512,6 +513,37 @@ export default function TrainingHistory() {
                 ? "Updating this period…"
                 : null}
           </p>
+          {!waiting && visible.length > 0 && (() => {
+            const shownKeys = new Set(visible.map((row) => row.key));
+            const liftCount = visible.filter((row) => row.kind === "lift").length;
+            const visibleRuns = runItems.filter((r) =>
+              shownKeys.has(`run:${r.id}`)
+            );
+            const runDistanceM = visibleRuns.reduce(
+              (sum, r) => sum + (Number.isFinite(r.distance) ? r.distance : 0),
+              0
+            );
+            const parts: string[] = [];
+            if (liftCount > 0) {
+              parts.push(`${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`);
+            }
+            if (visibleRuns.length > 0) {
+              parts.push(
+                `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
+              );
+              if (runDistanceM > 0) {
+                parts.push(
+                  `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                );
+              }
+            }
+            if (parts.length < 2) return null;
+            return (
+              <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                {parts.join(" · ")}
+              </p>
+            );
+          })()}
         </div>
         {waiting ? (
           <Card

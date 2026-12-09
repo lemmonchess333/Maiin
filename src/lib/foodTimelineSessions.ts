@@ -160,14 +160,18 @@ export function sessionFuelCue(
   meals: ReadonlyArray<Pick<Meal, "createdAt" | "totalProtein" | "totalCarbs">>,
   isToday: boolean
 ): string | null {
-  const afterWindowEnd =
-    session.loggedAtMs > 0 ? session.loggedAtMs + 3 * 60 * 60 * 1000 : Infinity;
+  if (session.loggedAtMs <= 0) {
+    if (!isToday || meals.length > 0) return null;
+    return session.kind === "lift"
+      ? "Post-lift · aim for protein"
+      : "Post-run · top up carbs & fluids";
+  }
+
+  const afterWindowEnd = session.loggedAtMs + 3 * 60 * 60 * 1000;
 
   const hasRefuelMeal = meals.some((meal) => {
     const ms = timestampToMs(meal.createdAt);
-    if (session.loggedAtMs > 0 && ms > 0) {
-      if (ms < session.loggedAtMs || ms > afterWindowEnd) return false;
-    } else if (session.loggedAtMs > 0 && ms === 0) {
+    if (ms <= 0 || ms < session.loggedAtMs || ms > afterWindowEnd) {
       return false;
     }
     return session.kind === "lift"

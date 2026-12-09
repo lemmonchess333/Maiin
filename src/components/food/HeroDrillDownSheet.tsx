@@ -3,7 +3,7 @@ import type { CalorieRingMode } from "./CalorieRing";
 import { overshootFill, ringFill } from "@/lib/calorieRingFill";
 import { useCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { lazyRetry } from "@/lib/lazyRetry";
-import { CalendarDays, ChevronDown, Lock } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Lock } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
@@ -75,6 +75,8 @@ interface HeroDrillDownSheetProps {
   /** Calendar week holding the selected day (FoodWeekStrip's data), used to
    *  surface a calm 7-day calorie bank across logged days. */
   weekDays?: readonly FoodWeekDay[];
+  /** Dates marked as partial logs (excluded from weekly calorie bank variance). */
+  incompleteDates?: readonly string[];
   /** Opens the week on Analytics' Food page. The page owns the
    *  navigation and closes the sheet before it goes. Without it the row
    *  is not drawn. */
@@ -241,6 +243,7 @@ export default function HeroDrillDownSheet({
   dailyTargets,
   meals,
   weekDays,
+  incompleteDates,
   onOpenWeek,
   partialDay,
 }: HeroDrillDownSheetProps) {
@@ -261,7 +264,9 @@ export default function HeroDrillDownSheet({
       ? Math.round(overshootFill(dailyTotals.calories, target) * 100)
       : Math.round(ringFill(dailyTotals.calories, target, mode) * 100);
   const showBurnBreakdown = dailyTargets.actualBurn > 0;
-  const weeklyBank = weekDays ? computeWeeklyCalorieBank(weekDays) : null;
+  const weeklyBank = weekDays
+    ? computeWeeklyCalorieBank(weekDays, incompleteDates)
+    : null;
 
   const { isPro } = useSubscription();
   const { profile } = useAuth();
@@ -351,8 +356,8 @@ export default function HeroDrillDownSheet({
             </p>
           </section>
 
-          {/* Weekly calorie bank across logged days — reframes single-day
-              noise into the week's real pacing (MacroFactor / Copilot pattern). */}
+          {/* Weekly calorie bank across completed logged days — reframes
+              single-day noise into the week's real pacing (MacroFactor pattern). */}
           {weeklyBank && (
             <section
               aria-label="Week pace"
@@ -361,22 +366,28 @@ export default function HeroDrillDownSheet({
             >
               <div className="flex items-baseline justify-between gap-2">
                 <SectionLabel as="span">Week pace</SectionLabel>
-                <span
-                  className={cn(
-                    "font-mono tabular-nums text-xs font-semibold",
-                    weeklyBank.status === "on-track"
-                      ? "text-success-strong"
-                      : weeklyBank.status === "over"
+                {weeklyBank.status === "on-track" ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
+                    <Check
+                      className="size-3.5 text-success"
+                      aria-hidden="true"
+                    />
+                    On track
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      "font-mono tabular-nums text-xs font-semibold",
+                      weeklyBank.status === "over"
                         ? "text-warning-strong"
                         : "text-nutrition-strong"
-                  )}
-                >
-                  {weeklyBank.status === "on-track"
-                    ? "On track"
-                    : weeklyBank.delta > 0
+                    )}
+                  >
+                    {weeklyBank.delta > 0
                       ? `${formatCalories(weeklyBank.delta)} ${CALORIE_UNIT} over`
                       : `${formatCalories(Math.abs(weeklyBank.delta))} ${CALORIE_UNIT} under`}
-                </span>
+                  </span>
+                )}
               </div>
               <div className="h-1.5 rounded-full overflow-hidden bg-muted">
                 <div
@@ -411,6 +422,23 @@ export default function HeroDrillDownSheet({
                   </>
                 )}
               </p>
+              {weeklyBank.suggestedRemainingDailyKcal !== null && (
+                <p
+                  data-testid="weekly-rollover-suggestion"
+                  className="text-xs text-muted-foreground"
+                >
+                  <span className="font-mono tabular-nums font-medium text-foreground">
+                    {formatCalories(weeklyBank.suggestedRemainingDailyKcal)}{" "}
+                    {CALORIE_UNIT}/day
+                  </span>{" "}
+                  across the remaining{" "}
+                  <span className="font-mono tabular-nums">
+                    {weeklyBank.remainingDaysInWeek}
+                  </span>{" "}
+                  {weeklyBank.remainingDaysInWeek === 1 ? "day" : "days"} keeps
+                  your week on pace.
+                </p>
+              )}
             </section>
           )}
 

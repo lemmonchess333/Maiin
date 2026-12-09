@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Droplets, Minus, Plus, Timer } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +32,22 @@ const STRATEGY_OPTIONS: { value: PacingStrategy; label: string }[] = [
   { value: "conservative", label: STRATEGY_META.conservative.label },
 ];
 
+function resolveInitialTarget(
+  dist: RaceDistance,
+  initialTargetTimeS: number | null | undefined
+): number {
+  const preset =
+    RACE_DISTANCE_PRESETS.find((p) => p.id === dist) ??
+    RACE_DISTANCE_PRESETS[2];
+  if (initialTargetTimeS && initialTargetTimeS > 0) {
+    return Math.max(
+      preset.minTimeS,
+      Math.min(preset.maxTimeS, Math.round(initialTargetTimeS))
+    );
+  }
+  return preset.defaultTimeS;
+}
+
 export default function RaceStrategySheet({
   open,
   onClose,
@@ -40,21 +56,27 @@ export default function RaceStrategySheet({
 }: RaceStrategySheetProps) {
   const unit = useDistanceUnit();
   const [distance, setDistance] = useState<RaceDistance>(initialDistance);
-  const initialPreset =
-    RACE_DISTANCE_PRESETS.find((p) => p.id === initialDistance) ??
-    RACE_DISTANCE_PRESETS[2];
-  const [targetTimeS, setTargetTimeS] = useState<number>(
-    initialTargetTimeS && initialTargetTimeS > 0
-      ? initialTargetTimeS
-      : initialPreset.defaultTimeS
+  const [targetTimeS, setTargetTimeS] = useState<number>(() =>
+    resolveInitialTarget(initialDistance, initialTargetTimeS)
   );
   const [strategy, setStrategy] = useState<PacingStrategy>("negative");
+  const wasOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setDistance(initialDistance);
+      setTargetTimeS(resolveInitialTarget(initialDistance, initialTargetTimeS));
+    }
+    wasOpenRef.current = open;
+  }, [open, initialDistance, initialTargetTimeS]);
 
   const activePreset =
     RACE_DISTANCE_PRESETS.find((p) => p.id === distance) ??
     RACE_DISTANCE_PRESETS[2];
 
-  const stepSeconds = distance === "5k" ? 30 : distance === "10k" ? 60 : 120;
+  // 30s steps on 5K/10K and 60s steps on Half/Marathon so every whole-minute
+  // milestone (including sub-2:00:00 Half and sub-3:00/4:00 Marathon) is reachable.
+  const stepSeconds = distance === "5k" || distance === "10k" ? 30 : 60;
 
   const plan = useMemo(
     () =>

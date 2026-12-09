@@ -51,12 +51,18 @@ export function runMinutesLine(
 export function runDoseLine(
   template: DoseTemplate,
   easyPaceSPerKm: number | null | undefined,
-  intervalPaceSPerKm?: number | null
+  intervalPaceSPerKm?: number | null,
+  unit: DistanceUnit = "km"
 ): string {
   const km = template.config.targetDistanceKm;
   const minutes = runMinutesLine(template, easyPaceSPerKm, intervalPaceSPerKm);
-  return km
-    ? [`${km} km`, minutes].filter(Boolean).join(" · ")
+  const distance = km
+    ? unit === "km"
+      ? `${km} km`
+      : distanceLabel(km * 1000, unit)
+    : null;
+  return distance
+    ? [distance, minutes].filter(Boolean).join(" · ")
     : (minutes ?? "");
 }
 

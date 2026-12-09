@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, type ReactNode } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import RangeInput from "@/components/ui/RangeInput";
 import IntervalBuilderPanel from "./IntervalBuilderPanel";
@@ -53,7 +52,6 @@ import {
   distanceUnitLabel,
   distancePresetsM,
   distanceToMetres,
-  distanceIn,
   DISTANCE_TARGET_MIN_M,
   DISTANCE_TARGET_MAX_M,
 } from "@/lib/distanceUnits";
@@ -306,6 +304,7 @@ export default function RunSetupModal({
       unit
     )
   );
+  const [distanceDraft, setDistanceDraft] = useState<string | null>(null);
   const updateConfig = (partial: Partial<RunConfig>) =>
     setConfig((prev) => ({ ...prev, ...partial }));
   /* Pgm8: the treadmill is where the run is done, set by its own switch
@@ -734,7 +733,9 @@ export default function RunSetupModal({
               value={intervalConfig}
               unit={unit}
               paceTable={paceTable}
-              onChange={(next) => updateConfig({ intervals: next })}
+              onChange={(next) =>
+                updateConfig({ intervals: next, segments: undefined })
+              }
             />
           </Collapse>
         </Collapse>
@@ -811,11 +812,12 @@ export default function RunSetupModal({
                             <button
                               type="button"
                               key={m}
-                              onClick={() =>
+                              onClick={() => {
+                                setDistanceDraft(null);
                                 updateConfig({
                                   target: { type: "distance", value: m },
-                                })
-                              }
+                                });
+                              }}
                               className={presetChipClass(active)}
                             >
                               {distanceValue(m, unit).replace(/\.0$/, "")}{" "}
@@ -826,6 +828,7 @@ export default function RunSetupModal({
                         <button
                           type="button"
                           onClick={() => {
+                            setDistanceDraft(null);
                             if (!isCustom)
                               updateConfig({
                                 target: { type: "distance", value: 7500 },
@@ -849,47 +852,67 @@ export default function RunSetupModal({
                           </label>
                           <input
                             id="target-distance"
-                            type="number"
-                            step="0.5"
+                            type="text"
+                            inputMode="decimal"
                             /* The BOUNDS are absolute metres, shown
                                converted — an imperial reader must not get a
                                160 km ceiling because "100" is round in
                                their box. */
-                            min={distanceIn(
-                              DISTANCE_TARGET_MIN_M,
-                              unit
-                            ).toFixed(2)}
-                            max={distanceIn(
-                              DISTANCE_TARGET_MAX_M,
-                              unit
-                            ).toFixed(2)}
                             value={
-                              config.target.value
-                                ? distanceValue(config.target.value, unit)
-                                : distanceValue(5000, unit)
+                              distanceDraft !== null
+                                ? distanceDraft
+                                : config.target.value && config.target.value > 0
+                                  ? distanceValue(config.target.value, unit)
+                                  : ""
                             }
-                            onChange={(e) =>
-                              updateConfig({
-                                target: {
-                                  type: "distance",
-                                  value: distanceToMetres(
-                                    Number(e.target.value),
-                                    unit
-                                  ),
-                                },
-                              })
+                            onFocus={() =>
+                              setDistanceDraft(
+                                config.target.value && config.target.value > 0
+                                  ? distanceValue(config.target.value, unit)
+                                  : ""
+                              )
                             }
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setDistanceDraft(raw);
+                              const trimmed = raw.trim();
+                              if (trimmed === "") {
+                                updateConfig({
+                                  target: {
+                                    type: "distance",
+                                    value: undefined,
+                                  },
+                                });
+                                return;
+                              }
+                              const parsed = Number(trimmed.replace(",", "."));
+                              if (Number.isFinite(parsed)) {
+                                updateConfig({
+                                  target: {
+                                    type: "distance",
+                                    value: distanceToMetres(parsed, unit),
+                                  },
+                                });
+                              }
+                            }}
                             onBlur={(e) => {
-                              const typed = distanceToMetres(
-                                Number(e.target.value),
-                                unit
+                              const raw = e.target.value.trim();
+                              setDistanceDraft(null);
+                              const parsed = Number(raw.replace(",", "."));
+                              const typed = distanceToMetres(parsed, unit);
+                              if (!raw || !Number.isFinite(typed) || typed <= 0) {
+                                updateConfig({
+                                  target: {
+                                    type: "distance",
+                                    value: 5000,
+                                  },
+                                });
+                                return;
+                              }
+                              const clamped = Math.max(
+                                DISTANCE_TARGET_MIN_M,
+                                Math.min(DISTANCE_TARGET_MAX_M, typed)
                               );
-                              const clamped = Number.isFinite(typed)
-                                ? Math.max(
-                                    DISTANCE_TARGET_MIN_M,
-                                    Math.min(DISTANCE_TARGET_MAX_M, typed)
-                                  )
-                                : 5000;
                               if (clamped !== typed) {
                                 updateConfig({
                                   target: {
@@ -1118,11 +1141,7 @@ export default function RunSetupModal({
                 Coral tint matches the running-flow accent without
                 being alarm-red. */}
               {targetError && (
-                <p
-                  className="text-xs mt-1"
-                  style={{ color: THEME.running }}
-                  role="alert"
-                >
+                <p className="text-xs mt-1 text-running-strong" role="alert">
                   {targetError}
                 </p>
               )}
@@ -1315,12 +1334,20 @@ export default function RunSetupModal({
               leftIcon={<Icon className="size-5" aria-hidden="true" />}
               className="text-base"
               onClick={() => {
-                if (!targetError)
-                  onStart(
-                    config.activityType === "intervals" && !fixedSession
-                      ? { ...config, intervals: intervalConfig }
-                      : config
-                  );
+                if (!targetError) {
+                  if (config.activityType === "intervals" && !fixedSession) {
+                    const intervalsChanged =
+                      JSON.stringify(intervalConfig) !==
+                      JSON.stringify(savedPreferences?.intervals);
+                    onStart({
+                      ...config,
+                      intervals: intervalConfig,
+                      ...(intervalsChanged ? { segments: undefined } : {}),
+                    });
+                  } else {
+                    onStart(config);
+                  }
+                }
               }}
               disabled={!!targetError}
             >

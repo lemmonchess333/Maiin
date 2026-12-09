@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePageSearchParams } from "@/hooks/usePageSearchParams";
 import type { SessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { useAuth } from "@/lib/auth";
@@ -30,6 +30,7 @@ export interface SessionGymOverride {
   dayIndex: number;
   profileId: string;
   day: WorkoutDay;
+  equipment?: string;
 }
 
 /**
@@ -82,7 +83,8 @@ export interface LiftSession {
   startWithGymProfile?: (
     dayIndex: number,
     adaptedDay: WorkoutDay,
-    profileId: string
+    profileId: string,
+    equipment?: string
   ) => void;
   resume: (lift: ResumableLift) => void;
   /** "Short on time?": the chooser for `dayIndex`. */
@@ -148,6 +150,7 @@ export function useLiftSession({
     useState<SessionGymOverride | null>(null);
   // Opened from Resume: the workout carries on without asking again.
   const [resumeOnOpen, setResumeOnOpen] = useState(false);
+  const resumeRequestRef = useRef(0);
 
   /* Back during a lift does what the session's own Close does: the
      session closes to Train, its draft waits to be resumed, and the
@@ -156,6 +159,7 @@ export function useLiftSession({
      that first. */
   const refreshInFlight = inFlight.refresh;
   const closeSession = useCallback(() => {
+    resumeRequestRef.current += 1;
     setSessionDayIndex(null);
     setSessionVariant("full");
     setSessionGymOverride(null);
@@ -185,6 +189,7 @@ export function useLiftSession({
   // one built before that still trims to their usual time at Start.
   const start = useCallback(
     (day: number) => {
+      resumeRequestRef.current += 1;
       setSessionGymOverride(null);
       setSessionBudgetMinutes(usualBudget ?? 60);
       setSessionVariant(usualBudget === null ? "full" : "time_budget");
@@ -193,14 +198,26 @@ export function useLiftSession({
     [usualBudget]
   );
   const startEasier = useCallback((day: number) => {
+    resumeRequestRef.current += 1;
     setSessionGymOverride(null);
     setSessionVariant("easier_today");
     setSessionDayIndex(day);
   }, []);
   const startWithGymProfile = useCallback(
-    (dayIndex: number, adaptedDay: WorkoutDay, profileId: string) => {
+    (
+      dayIndex: number,
+      adaptedDay: WorkoutDay,
+      profileId: string,
+      equipment?: string
+    ) => {
+      resumeRequestRef.current += 1;
       setExpressChooserDay(null);
-      setSessionGymOverride({ dayIndex, profileId, day: adaptedDay });
+      setSessionGymOverride({
+        dayIndex,
+        profileId,
+        day: adaptedDay,
+        equipment,
+      });
       setSessionVariant("full");
       setSessionDayIndex(dayIndex);
     },
@@ -212,12 +229,14 @@ export function useLiftSession({
      asking "Resume workout?" again. */
   const openResumedLift = useCallback(
     (lift: ResumableLift) => {
+      const requestId = ++resumeRequestRef.current;
       if (lift.gymProfileId && programState) {
         const storedDay = programState.workouts[lift.dayIndex];
         if (storedDay) {
           const gymProfileId = lift.gymProfileId;
           void import("@/lib/gymProfiles").then(
             ({ getAllGymProfiles, adaptWorkoutDayForGymProfile }) => {
+              if (resumeRequestRef.current !== requestId) return;
               const gymProfile = getAllGymProfiles(profile?.uid).find(
                 (p) => p.id === gymProfileId
               );
@@ -232,6 +251,7 @@ export function useLiftSession({
                   dayIndex: lift.dayIndex,
                   profileId: gymProfileId,
                   day: adaptedDay,
+                  equipment: gymProfile.equipment,
                 });
               } else {
                 setSessionGymOverride(null);

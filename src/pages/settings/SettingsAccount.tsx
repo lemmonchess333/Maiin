@@ -124,34 +124,36 @@ export default function SettingsAccount({
         <TrackSettingsSectionView section="data_storage">
           <div className="space-y-4">
             <SettingsGroup title="Your data">
-              <button
-                type="button"
-                aria-expanded={dataToolsOpen}
-                onClick={() => setDataToolsOpen((v) => !v)}
-                className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <ArrowDownUp
-                    className="size-4 shrink-0 text-muted-foreground"
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={dataToolsOpen}
+                  onClick={() => setDataToolsOpen((v) => !v)}
+                  className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ArrowDownUp
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        Import &amp; export data
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        CSV, GPX, TCX &amp; full JSON backup
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground transition-transform",
+                      dataToolsOpen && "rotate-180"
+                    )}
                     aria-hidden="true"
                   />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">
-                      Import &amp; export data
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      CSV, GPX, TCX &amp; full JSON backup
-                    </p>
-                  </div>
-                </div>
-                <ChevronDown
-                  className={cn(
-                    "size-4 shrink-0 text-muted-foreground transition-transform",
-                    dataToolsOpen && "rotate-180"
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
+                </button>
+              </li>
               <SettingsRow
                 icon={Trash2}
                 label="Recently deleted meals"

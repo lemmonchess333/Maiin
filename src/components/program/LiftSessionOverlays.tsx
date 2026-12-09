@@ -152,6 +152,7 @@ export default function LiftSessionOverlays({
                   : undefined
               }
               progressionBaseline={storedDay.exercises}
+              equipmentOverride={activeGymOverride?.equipment}
               planLifts={planLifts}
               firstWorkout={firstWorkout}
               programmeContext={{

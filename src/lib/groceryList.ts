@@ -28,20 +28,56 @@ function normaliseKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+function convertMassOrVol(
+  amount: number,
+  rawUnit: string
+): { amount: number; unit: "g" | "ml" } | null {
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const u = rawUnit.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
+  if (u === "g") return { amount, unit: "g" };
+  if (u === "kg") return { amount: amount * 1000, unit: "g" };
+  if (u === "oz") return { amount: amount * 28.3495, unit: "g" };
+  if (u === "lb" || u === "lbs") return { amount: amount * 453.592, unit: "g" };
+  if (u === "ml") return { amount, unit: "ml" };
+  if (u === "l") return { amount: amount * 1000, unit: "ml" };
+  if (u === "fl oz") return { amount: amount * 29.5735, unit: "ml" };
+  return null;
+}
+
 function parseMeasure(
   raw: string | undefined
 ): { amount: number; unit: "g" | "ml" | "x" } | null {
   if (!raw) return null;
   const trimmed = raw.trim();
-  const massVol = trimmed.match(/^(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
-  if (massVol) {
-    const amount = Number(massVol[1]);
-    if (Number.isFinite(amount) && amount > 0) {
-      return {
-        amount,
-        unit: massVol[2].toLowerCase() === "ml" ? "ml" : "g",
-      };
+  const multiplied = trimmed.match(
+    /^(\d+(?:\.\d+)?)\s*(?:×|x)\s*(\d+(?:\.\d+)?)\s*(fl\.?\s*oz|kg|g|oz|lbs?|ml|l)\b/i
+  );
+  if (multiplied) {
+    const mult = Number(multiplied[1]);
+    const base = Number(multiplied[2]);
+    if (Number.isFinite(mult) && mult > 0) {
+      const converted = convertMassOrVol(mult * base, multiplied[3]);
+      if (converted) return converted;
     }
+  }
+  const massVol = trimmed.match(
+    /^(\d+(?:\.\d+)?)\s*(fl\.?\s*oz|kg|g|oz|lbs?|ml|l)\b/i
+  );
+  if (massVol) {
+    const converted = convertMassOrVol(Number(massVol[1]), massVol[2]);
+    if (converted) return converted;
+  }
+  const paren = trimmed.match(
+    /\((\d+(?:\.\d+)?)\s*(fl\.?\s*oz|kg|g|oz|lbs?|ml|l)\)/i
+  );
+  if (paren) {
+    const leadingMult = trimmed.match(/^(\d+(?:\.\d+)?)\s*(?:×|x)\s*/i);
+    const mult = leadingMult ? Number(leadingMult[1]) : 1;
+    const converted = convertMassOrVol(
+      Number(paren[1]) * (Number.isFinite(mult) && mult > 0 ? mult : 1),
+      paren[2]
+    );
+    if (converted) return converted;
   }
   const count = trimmed.match(/^(?:×|x)\s*(\d+(?:\.\d+)?)$/i);
   if (count) {
@@ -76,7 +112,14 @@ function combineQuantities(
   prev: string | undefined,
   next: string | undefined
 ): string | undefined {
-  if (!prev) return next;
+  if (!prev) {
+    if (!next) return undefined;
+    const nextParsed = parseMeasure(next);
+    if (nextParsed?.unit === "x") {
+      return formatMeasure(1 + nextParsed.amount, "x");
+    }
+    return next;
+  }
   if (!next) {
     const prevParsed = parseMeasure(prev);
     if (prevParsed?.unit === "x") {

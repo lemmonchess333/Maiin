@@ -162,8 +162,7 @@ function FoodComposerCard({
   /* In the field or with something written in it. */
   const voiceListening = Boolean(voice?.supported && voice.listening);
   const typing = inputFocused || voiceListening || nlInput.trim() !== "";
-  const showVoiceButton =
-    Boolean(voice?.supported) && (voiceListening || !nlInput.trim());
+  const showVoiceButton = Boolean(voice?.supported);
   const showSendButton = !voiceListening && Boolean(nlInput.trim());
 
   return (
@@ -290,13 +289,15 @@ function FoodComposerCard({
               style={{ outline: "none", boxShadow: "none" }}
             />
             {/* Send is there only while there is text to send. It sits
-                at the end of the text, before the camera, so the camera
-                never moves under a thumb. It is sized in px like the
-                field's other controls: in rem it was 64px at twice the
-                text size. Its 44px tap area stops where the camera's
-                begins. */}
+                at the end of the text, before the voice/camera controls, so
+                the camera never moves under a thumb. */}
             {showSendButton && (
-              <div className="absolute right-[54px] top-1/2 z-[2] flex -translate-y-1/2 items-center">
+              <div
+                className={cn(
+                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center",
+                  showVoiceButton ? "right-[98px]" : "right-[54px]"
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -314,9 +315,8 @@ function FoodComposerCard({
                 </button>
               </div>
             )}
-            {/* Voice dictation sits in the exact slot before the camera when
-                the browser supports SpeechRecognition and the field is idle or
-                actively listening, so the camera never moves under a thumb. */}
+            {/* Voice dictation stays available whenever SpeechRecognition is
+                supported so users can dictate fresh meals or append to typed text. */}
             {showVoiceButton && voice && (
               <IconButton
                 variant="ghost"
@@ -408,7 +408,7 @@ function FoodComposerCard({
             aria-hidden="true"
             className="size-2 shrink-0 rounded-full bg-nutrition-strong motion-safe:animate-pulse"
           />
-          Listening — say e.g. “200g chicken, rice and broccoli”
+          Listening. Say e.g. “200g chicken, rice and broccoli”
         </p>
       )}
       {/* Quota caption (wave2 B) — a single 11px muted line directly under

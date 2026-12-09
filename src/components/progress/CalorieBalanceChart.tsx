@@ -10,6 +10,7 @@ const CALORIE_BALANCE_EXPLAINER = `Estimated maintenance − logged food, with t
 import { Info } from "lucide-react";
 import type { Meal } from "@/hooks/useMeals";
 import { useAuth } from "@/lib/auth";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { format, subDays } from "date-fns";
 import {
   ResponsiveContainer,
@@ -123,7 +124,7 @@ export default function CalorieBalanceChart({
       // None stored takes the midpoint (`tdee.ts`), never male.
       profile?.sex
     ).tdee;
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = useLocalDateKey();
   const {
     windowDays,
     weekly,
@@ -198,6 +199,8 @@ export default function CalorieBalanceChart({
     pointsInPriorWindow: 0,
     windowDays,
   }).hasBars;
+  const xAxisInterval =
+    data.length > 20 ? Math.max(1, Math.floor(data.length / 6) - 1) : 1;
   const reduced = useReducedMotion();
   const fade = reduced ? 0 : 0.2;
   const entrance = useChartEntrance<HTMLDivElement>("calorie-balance", {
@@ -247,7 +250,7 @@ export default function CalorieBalanceChart({
                     tick={CHART_AXIS_TICK}
                     axisLine={false}
                     tickLine={false}
-                    interval={1}
+                    interval={xAxisInterval}
                   />
                   <YAxis
                     tick={CHART_AXIS_TICK}
@@ -270,17 +273,19 @@ export default function CalorieBalanceChart({
                       const value = Number(entry.value);
                       if (!Number.isFinite(value)) return null;
                       const point = entry.payload as { date: string };
+                      const dateText = formatDayMonthYear(
+                        new Date(point.date + "T12:00:00")
+                      );
                       return (
                         <div style={CHART_TOOLTIP_STYLE}>
                           <p className="font-semibold">
-                            {formatDayMonthYear(
-                              new Date(point.date + "T12:00:00")
-                            )}
+                            {weekly ? `Week of ${dateText}` : dateText}
                           </p>
                           <p>
                             Estimated gap:{" "}
                             {withSign(value, formatCalories(Math.abs(value)))}{" "}
                             {CALORIE_UNIT}
+                            {weekly ? "/day avg" : ""}
                           </p>
                           <p className="text-muted-foreground">
                             Based on logged food; entries may be incomplete.
@@ -292,7 +297,7 @@ export default function CalorieBalanceChart({
                   <Bar
                     dataKey="balance"
                     radius={[3, 3, 3, 3]}
-                    barSize={12}
+                    maxBarSize={14}
                     isAnimationActive={false}
                   >
                     {data.map((entry) => (
@@ -347,10 +352,14 @@ export default function CalorieBalanceChart({
                   so the line is written here and held to the same budget
                   by this card's own test. */}
               <p className="text-xs text-muted-foreground pt-2">
-                {chartWaitLine(loggedDays.length, T5_BARS_MIN_COUNT, {
-                  one: "day",
-                  many: "days",
-                })}
+                {chartWaitLine(
+                  weekly ? loggedBars.length : loggedDays.length,
+                  T5_BARS_MIN_COUNT,
+                  {
+                    one: weekly ? "week" : "day",
+                    many: weekly ? "weeks" : "days",
+                  }
+                )}
               </p>
             </m.div>
           )}

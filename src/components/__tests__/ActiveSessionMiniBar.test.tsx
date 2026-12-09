@@ -137,7 +137,7 @@ describe("ActiveSessionMiniBar", () => {
     );
     const link = screen.getByRole("link", { name: /Upper A/i });
     expect(link).toHaveAttribute("href", "/program?day=1&resume=1");
-    expect(screen.getByText("2 sets · 20 min")).toBeInTheDocument();
+    expect(screen.getByText("2/4 sets · 20 min")).toBeInTheDocument();
     expect(screen.getByTestId("mini-bar-progress").firstElementChild).toHaveStyle(
       { width: "50%" }
     );

@@ -158,8 +158,8 @@ export default function SettingsNutrition() {
       pendingPersistRef.current = null;
       persistNow();
     }, 400);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the three inputs the persisted plan derives from; `user`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
-  }, [goalWeightKg, weeklyRateKg, tdee.targetCalories]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `user`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
+  }, [goalWeightKg, weeklyRateKg, tdee.targetCalories, age, activityLevel]);
 
   if (!profile)
     return (

@@ -1333,6 +1333,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void import("./runPlacingHistory")
           .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
           .catch(() => {});
+        void Promise.allSettled([
+          import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+          import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+          import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+          import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+        ]);
       }
       // The Watch bridge can retain an active run, pending controls and raw
       // heart rate while the web view is suspended. Clear those native values
@@ -1588,6 +1594,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
+      await Promise.allSettled([
+        import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+        import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+        import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+        import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+      ]);
       await cancelOutgoingAccountReminders();
     }, []);
 

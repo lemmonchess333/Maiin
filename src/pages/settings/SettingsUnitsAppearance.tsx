@@ -71,8 +71,10 @@ export default function SettingsUnitsAppearance() {
     );
     const result = await updateProfile({ darkMode: nextDark });
     if (!result.ok) {
+      const rollbackDark =
+        prevMode === "system" ? systemPrefersDark() : prevDark;
       setThemeMode(prevMode);
-      document.documentElement.classList.toggle("dark", prevDark);
+      document.documentElement.classList.toggle("dark", rollbackDark);
       writeString(
         "tropos-dark-mode",
         prevMode === "system" ? "system" : String(prevDark)

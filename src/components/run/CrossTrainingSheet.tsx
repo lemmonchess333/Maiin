@@ -53,12 +53,20 @@ export default function CrossTrainingSheet({
   const unit = useDistanceUnit();
   const { sessions, add, remove } = useCrossTrainingSessions(uid);
   const [sport, setSport] = useState<CrossTrainingSport>("bike");
-  const [durationMin, setDurationMin] = useState<number>(45);
+  const [durationText, setDurationText] = useState<string>("45");
   const [effort, setEffort] = useState<CrossTrainingEffort>("easy");
   const [distanceText, setDistanceText] = useState("");
   const [avgHrText, setAvgHrText] = useState("");
   const [note, setNote] = useState("");
   const dateKey = defaultDateKey ?? localDateString(new Date());
+
+  const parsedDuration = Number(durationText.trim());
+  const durationMin =
+    durationText.trim() !== "" &&
+    Number.isFinite(parsedDuration) &&
+    parsedDuration >= 1
+      ? Math.min(600, Math.round(parsedDuration))
+      : 0;
 
   const sportMeta = CROSS_TRAINING_SPORT_META[sport];
 
@@ -73,7 +81,7 @@ export default function CrossTrainingSheet({
 
   const handleLog = () => {
     if (!Number.isFinite(durationMin) || durationMin < 1) return;
-    const rawDist = Number(distanceText);
+    const rawDist = Number(distanceText.trim().replace(",", "."));
     let distanceM: number | undefined;
     if (distanceText.trim() && Number.isFinite(rawDist) && rawDist > 0) {
       distanceM =
@@ -184,7 +192,7 @@ export default function CrossTrainingSheet({
                   aria-pressed={active}
                   onClick={() => {
                     haptic("light");
-                    setDurationMin(mins);
+                    setDurationText(String(mins));
                   }}
                   className={cn(
                     "min-h-11 rounded-xl font-mono tabular-nums text-xs",
@@ -199,15 +207,19 @@ export default function CrossTrainingSheet({
             })}
           </div>
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             aria-label="Duration in minutes"
-            min={5}
-            max={600}
-            value={durationMin}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              setDurationMin(Number.isFinite(n) ? Math.max(0, Math.min(600, n)) : 0);
+            value={durationText}
+            onChange={(e) =>
+              setDurationText(e.target.value.replace(/[^\d]/g, ""))
+            }
+            onBlur={() => {
+              if (!durationText.trim()) return;
+              const n = Number(durationText.trim());
+              if (Number.isFinite(n)) {
+                setDurationText(String(Math.max(1, Math.min(600, Math.round(n)))));
+              }
             }}
             className="ds-input text-center font-mono tabular-nums text-sm"
           />
@@ -235,10 +247,8 @@ export default function CrossTrainingSheet({
             </label>
             <input
               id="xt-distance"
-              type="number"
+              type="text"
               inputMode="decimal"
-              min={0}
-              step="any"
               placeholder={sportMeta.distanceUnit === "m" ? "2000" : "15"}
               value={distanceText}
               onChange={(e) => setDistanceText(e.target.value)}

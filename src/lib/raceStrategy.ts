@@ -37,7 +37,7 @@ export const RACE_DISTANCE_PRESETS: readonly RaceDistancePreset[] = [
     km: 5,
     defaultTimeS: 25 * 60,
     minTimeS: 13 * 60,
-    maxTimeS: 60 * 60,
+    maxTimeS: 75 * 60,
   },
   {
     id: "10k",
@@ -45,7 +45,7 @@ export const RACE_DISTANCE_PRESETS: readonly RaceDistancePreset[] = [
     km: 10,
     defaultTimeS: 52 * 60,
     minTimeS: 27 * 60,
-    maxTimeS: 120 * 60,
+    maxTimeS: 150 * 60,
   },
   {
     id: "half",
@@ -53,7 +53,7 @@ export const RACE_DISTANCE_PRESETS: readonly RaceDistancePreset[] = [
     km: 21.0975,
     defaultTimeS: 115 * 60,
     minTimeS: 60 * 60,
-    maxTimeS: 240 * 60,
+    maxTimeS: 270 * 60,
   },
   {
     id: "marathon",
@@ -61,7 +61,7 @@ export const RACE_DISTANCE_PRESETS: readonly RaceDistancePreset[] = [
     km: 42.195,
     defaultTimeS: 240 * 60,
     minTimeS: 125 * 60,
-    maxTimeS: 420 * 60,
+    maxTimeS: 480 * 60,
   },
 ];
 
@@ -219,6 +219,7 @@ export function buildRaceStrategy(input: {
     totalKm,
     targetTimeS,
     unit: input.unit,
+    splits,
   });
 
   return {
@@ -234,10 +235,31 @@ export function buildRaceStrategy(input: {
   };
 }
 
+function kmAtElapsedOnCurve(
+  elapsedS: number,
+  splits: readonly RaceStrategySplit[],
+  totalKm: number,
+  targetTimeS: number
+): number {
+  let prevKm = 0;
+  let prevS = 0;
+  for (const s of splits) {
+    if (elapsedS <= s.cumulativeS) {
+      const spanS = s.cumulativeS - prevS;
+      const frac = spanS > 0 ? Math.max(0, Math.min(1, (elapsedS - prevS) / spanS)) : 0;
+      return prevKm + (s.distanceKm - prevKm) * frac;
+    }
+    prevKm = s.distanceKm;
+    prevS = s.cumulativeS;
+  }
+  return targetTimeS > 0 ? (totalKm * elapsedS) / targetTimeS : totalKm;
+}
+
 function buildRaceFuelingPlan(input: {
   totalKm: number;
   targetTimeS: number;
   unit: DistanceUnit;
+  splits: readonly RaceStrategySplit[];
 }): RaceFuelingPlan | null {
   const durationMin = input.targetTimeS / 60;
   const guidance = sessionFuelingLine(durationMin);
@@ -247,19 +269,26 @@ function buildRaceFuelingPlan(input: {
   const intervalMin = longRace ? 25 : 30;
   const unitFactor = input.unit === "mi" ? KM_PER_MILE : 1;
   const unitTag = distanceUnitLabel(input.unit);
-  const avgKmPerMin = input.totalKm / durationMin;
 
   const checkpoints: FuelingCheckpoint[] = [];
   // Stop taking new gels ~15 min before the finish line
   for (let t = intervalMin; t <= durationMin - 15; t += intervalMin) {
-    const kmAtTime = avgKmPerMin * t;
+    const elapsedS = Math.round(t * 60);
+    const kmAtTime = kmAtElapsedOnCurve(
+      elapsedS,
+      input.splits,
+      input.totalKm,
+      input.targetTimeS
+    );
     const distDisplay = (kmAtTime / unitFactor).toFixed(1);
     const index = checkpoints.length + 1;
     checkpoints.push({
       index,
-      elapsedS: Math.round(t * 60),
+      elapsedS,
       approxDistanceLabel: `~${distDisplay} ${unitTag}`,
-      action: longRace ? "1 gel (~25–30 g carbs) + water" : "1 gel (~25 g carbs) + water",
+      action: longRace
+        ? "1 gel (~25–30 g carbs) + water"
+        : "1 gel (~25 g carbs) + water",
     });
   }
 

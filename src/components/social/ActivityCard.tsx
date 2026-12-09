@@ -1017,7 +1017,7 @@ function ActivityCard({
             <div className="min-w-0">
               <div className="flex items-center gap-1">
                 <Star className="size-4 text-achievement fill-achievement shrink-0" />
-                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement whitespace-nowrap">
+                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement-strong whitespace-nowrap">
                   {prCount}
                 </p>
               </div>

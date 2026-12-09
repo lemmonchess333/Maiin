@@ -1308,6 +1308,7 @@ export default function LiftSessionView({
       {/* Exercise Picker — Add mode (scoped to addPickerDayIndex) */}
       <ExercisePicker
         open={showAddPicker}
+        allowCustom={false}
         headerTitle="Add exercise"
         existingExerciseIds={
           programState.workouts[addPickerDayIndex ?? idx]?.exercises.map(
@@ -1331,6 +1332,7 @@ export default function LiftSessionView({
       {replaceTarget !== null && (
         <ExercisePicker
           open={true}
+          allowCustom={false}
           headerTitle={`Replace ${programState.workouts[replaceTarget.dayIndex]?.exercises[replaceTarget.exIndex]?.name || "Exercise"}`}
           pickAction="Replace"
           currentExerciseId={
@@ -1359,7 +1361,12 @@ export default function LiftSessionView({
             injuries={profile?.injuries}
             experience={profile?.experience}
             onStartWithProfile={(adaptedDay, gymProfile) =>
-              session.startWithGymProfile?.(idx, adaptedDay, gymProfile.id)
+              session.startWithGymProfile?.(
+                idx,
+                adaptedDay,
+                gymProfile.id,
+                gymProfile.equipment
+              )
             }
             onOpenSettings={() => navigate("/settings/lift-plan")}
           />

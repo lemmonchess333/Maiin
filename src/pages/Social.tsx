@@ -124,6 +124,17 @@ export default function Social() {
     setPeopleOpen(true);
     trackSocialEvent("social_tab_selected", { tab: "find" });
   }, []);
+  useEffect(() => {
+    if (!peopleOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setPeopleOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [peopleOpen]);
 
   const setTab = useCallback(
     (next: SocialTab) => {
@@ -270,7 +281,7 @@ export default function Social() {
               variant="ghost"
               onClick={() => {
                 setShowNotifications(true);
-                notifications.markAllSeen();
+                if (!notifications.error) notifications.markAllSeen();
               }}
             />
             {notifications.unreadCount > 0 && (
@@ -299,7 +310,7 @@ export default function Social() {
               setShowNotifications(open);
               /* A row that arrived while the tray was open has been seen
                  too: closing it leaves no dot on the Social tab (App1 Q34). */
-              if (!open) notifications.markAllSeen();
+              if (!open && !notifications.error) notifications.markAllSeen();
             }}
             items={notifications.items}
             loading={notifications.loading}
@@ -347,7 +358,12 @@ export default function Social() {
           close/reopen, same as the old tab switches); the overlay
           chrome only exists while open. */}
       {peopleOpen && (
-        <div className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="People"
+          className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
+        >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-8 space-y-4">
             <div className="flex items-center gap-2">
               <IconButton

@@ -58,7 +58,7 @@ export function voiceErrorMessage(code: string): string | null {
     case "service-not-allowed":
       return "Microphone access is blocked. Allow it in browser settings to dictate meals.";
     case "no-speech":
-      return "Didn’t hear anything — tap the mic and speak clearly.";
+      return "Didn’t hear anything. Tap the mic and speak clearly.";
     case "audio-capture":
       return "No microphone found on this device.";
     case "network":
@@ -127,12 +127,13 @@ export function useVoiceFoodInput({
     if (!Ctor) return;
 
     if (recognitionRef.current) {
+      const prev = recognitionRef.current;
+      recognitionRef.current = null;
       try {
-        recognitionRef.current.abort();
+        prev.abort();
       } catch {
         /* ignore cleanup race */
       }
-      recognitionRef.current = null;
     }
 
     baseTextRef.current = existingInput;
@@ -144,21 +145,27 @@ export function useVoiceFoodInput({
       (typeof navigator !== "undefined" && navigator.language) || "en-GB";
     rec.continuous = false;
     rec.interimResults = true;
+    let errored = false;
 
     rec.onresult = (event) => {
-      let finals = finalSpokenRef.current;
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (recognitionRef.current !== rec) return;
+      // Rebuild from 0 on every event: Safari/WebKit replays earlier finalized
+      // results with resultIndex=0, so incremental appending duplicates phrases.
+      const finalPieces: string[] = [];
+      const interimPieces: string[] = [];
+      for (let i = 0; i < event.results.length; i++) {
         const result = event.results[i];
-        const piece = result?.[0]?.transcript ?? "";
+        const piece = (result?.[0]?.transcript ?? "").trim();
+        if (!piece) continue;
         if (result?.isFinal) {
-          finals = finals ? `${finals} ${piece.trim()}` : piece.trim();
+          finalPieces.push(piece);
         } else {
-          interim = interim ? `${interim} ${piece.trim()}` : piece.trim();
+          interimPieces.push(piece);
         }
       }
+      const finals = finalPieces.join(" ").trim();
       finalSpokenRef.current = finals;
-      const spoken = [finals, interim].filter(Boolean).join(" ").trim();
+      const spoken = [...finalPieces, ...interimPieces].join(" ").trim();
       latestSpokenRef.current = spoken;
       if (spoken) {
         callbacksRef.current.onTranscript(
@@ -168,6 +175,8 @@ export function useVoiceFoodInput({
     };
 
     rec.onerror = (event) => {
+      if (recognitionRef.current !== rec) return;
+      errored = true;
       const msg = voiceErrorMessage(event.error);
       if (msg) callbacksRef.current.onError?.(msg);
       setListening(false);
@@ -175,10 +184,10 @@ export function useVoiceFoodInput({
     };
 
     rec.onend = () => {
+      if (recognitionRef.current !== rec) return;
+      recognitionRef.current = null;
       setListening(false);
-      if (recognitionRef.current === rec) {
-        recognitionRef.current = null;
-      }
+      if (errored) return;
       const finalSpoken = (
         finalSpokenRef.current || latestSpokenRef.current
       ).trim();

@@ -103,12 +103,17 @@ export default function GymProfileSheet({
     const clean = newName.trim();
     if (!clean) return;
     haptic("light");
+    const prevCustomCount = profiles.filter((p) => !p.builtIn).length;
     const updatedCustom = addCustomGymProfile(uid, {
       name: clean,
       equipment: newEquipment,
-      barbellAtHome: newBarbell,
+      barbellAtHome: newEquipment === "no_equipment" ? false : newBarbell,
       pullUpBar: newPullUpBar,
     });
+    if (updatedCustom.length <= prevCustomCount) {
+      toast.error("You can save up to 12 custom gyms. Remove one first.");
+      return;
+    }
     const all = getAllGymProfiles(uid);
     setProfiles(all);
     if (updatedCustom[0]) {
@@ -147,7 +152,8 @@ export default function GymProfileSheet({
             {!addingCustom && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="md"
+                className="min-h-11 text-xs"
                 onClick={() => {
                   haptic("light");
                   setAddingCustom(true);
@@ -187,11 +193,14 @@ export default function GymProfileSheet({
                   <Button
                     key={value}
                     variant="outline"
-                    size="sm"
+                    size="md"
                     aria-pressed={newEquipment === value}
-                    onClick={() => setNewEquipment(value)}
+                    onClick={() => {
+                      setNewEquipment(value);
+                      if (value === "no_equipment") setNewBarbell(false);
+                    }}
                     className={cn(
-                      "rounded-full px-3 text-xs",
+                      "min-h-11 rounded-full px-3 text-xs",
                       newEquipment === value
                         ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
                         : "text-muted-foreground"
@@ -207,11 +216,11 @@ export default function GymProfileSheet({
                     newEquipment === "minimal") && (
                     <Button
                       variant="outline"
-                      size="sm"
+                      size="md"
                       aria-pressed={newBarbell}
                       onClick={() => setNewBarbell((v) => !v)}
                       className={cn(
-                        "rounded-full px-3 text-xs",
+                        "min-h-11 rounded-full px-3 text-xs",
                         newBarbell && "border-primary bg-primary/10 text-foreground"
                       )}
                     >
@@ -220,11 +229,11 @@ export default function GymProfileSheet({
                   )}
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="md"
                     aria-pressed={newPullUpBar}
                     onClick={() => setNewPullUpBar((v) => !v)}
                     className={cn(
-                      "rounded-full px-3 text-xs",
+                      "min-h-11 rounded-full px-3 text-xs",
                       newPullUpBar &&
                         "border-primary bg-primary/10 text-foreground"
                     )}

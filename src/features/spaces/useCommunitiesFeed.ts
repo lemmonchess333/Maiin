@@ -51,6 +51,7 @@ export function useCommunitiesFeed(enabled: boolean, joinedSpaceIds: string[]) {
     key: string;
     items: CommunityFeedItem[];
   }>({ key: "", items: [] });
+  const [errorKey, setErrorKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const genRef = useRef(0);
 
@@ -64,11 +65,13 @@ export function useCommunitiesFeed(enabled: boolean, joinedSpaceIds: string[]) {
     const myGen = ++genRef.current;
     if (ids.length === 0) {
       setResult({ key: readKey, items: [] });
+      setErrorKey(null);
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
+      let failedCount = 0;
       const perSpace = await Promise.all(
         ids.map(async (spaceId) => {
           try {
@@ -88,12 +91,23 @@ export function useCommunitiesFeed(enabled: boolean, joinedSpaceIds: string[]) {
               .filter((item) => isMemberFacing(item.post));
           } catch (err) {
             // One failed space must not blank the stream.
+            failedCount += 1;
             logger.error(`[CommunitiesFeed] ${spaceId} load failed`, err);
             return [] as CommunityFeedItem[];
           }
         })
       );
       if (genRef.current !== myGen) return; // superseded refresh/account
+      if (failedCount === ids.length) {
+        setErrorKey(readKey);
+        // Preserve any cached snapshot for this readKey instead of wiping it
+        // with [] on an offline failure.
+        setResult((prev) =>
+          prev.key === readKey ? prev : { key: readKey, items: [] }
+        );
+        return;
+      }
+      setErrorKey(null);
       const merged = perSpace
         .flat()
         .sort(
@@ -118,12 +132,13 @@ export function useCommunitiesFeed(enabled: boolean, joinedSpaceIds: string[]) {
 
   /* Keep the read for the session, so the stream comes back with it. */
   useEffect(() => {
-    if (!uid || !idsKey || result.key !== readKey) return;
+    if (!uid || !idsKey || result.key !== readKey || errorKey === readKey)
+      return;
     writeFeedSnapshot<SpacesSnapshot>(uid, SOURCE, {
       idsKey,
       items: result.items,
     });
-  }, [uid, idsKey, readKey, result]);
+  }, [uid, idsKey, readKey, result, errorKey]);
 
   /* Read earlier this session for these same Spaces: start from that
      read (adjust-state idiom), and the load above reads again behind it.
@@ -141,6 +156,7 @@ export function useCommunitiesFeed(enabled: boolean, joinedSpaceIds: string[]) {
     loaded: result.key === readKey || idsKey.length === 0,
     loading:
       enabled && (loading || (idsKey.length > 0 && result.key !== readKey)),
+    error: errorKey === readKey,
     refresh: useCallback(async () => {
       loadedKeyRef.current = readKey;
       await load();

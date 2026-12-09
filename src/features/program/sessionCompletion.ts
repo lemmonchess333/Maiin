@@ -270,11 +270,16 @@ export function applySessionProgression(
               if (inputIndex < 0) return stored;
               // A swapped exercise's sets say nothing about the lift it
               // stood in for (Lift4 (11)): unless Finish kept it, the lift
-              // stays as it was.
+              // stays as it was. The same holds for temporary gym-profile
+              // substitutes that reuse the slot's instanceId without a swap.
               const swap = session.prescription.swaps?.find(
                 (entry) => entry.index === inputIndex
               );
               if (swap && swap.keep !== true) return stored;
+              const sessionEx = session.prescription.exercises[inputIndex];
+              if (!swap && sessionEx && sessionEx.exerciseId !== stored.exerciseId) {
+                return stored;
+              }
               // Old drafts may already have applied an incremental progression. Undo
               // that provisional result before evaluating their final completed work.
               const legacy =

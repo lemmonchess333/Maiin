@@ -84,6 +84,9 @@ interface Props {
    *  opens on its muscle group, not all of them, and marks it "Current"
    *  rather than offering it as its own replacement. */
   currentExerciseId?: string;
+  /** Whether user-defined custom exercises can be browsed or created here.
+   *  Set false on programme day surfaces backed by catalog-only server commands. */
+  allowCustom?: boolean;
 }
 
 export default function ExercisePicker({
@@ -96,6 +99,7 @@ export default function ExercisePicker({
   onRemoveExercise,
   pickAction,
   currentExerciseId,
+  allowCustom = true,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const motionSafe = useMotionSafe();
@@ -122,11 +126,15 @@ export default function ExercisePicker({
   const [detail, setDetail] = useState<Exercise | null>(null);
   const storageUid = useUidForStorageKey();
   const {
-    exercises: customExercises,
+    exercises: rawCustomExercises,
     create: createCustom,
     update: updateCustom,
     remove: removeCustom,
   } = useCustomExercises(storageUid);
+  const customExercises = useMemo(
+    () => (allowCustom ? rawCustomExercises : []),
+    [allowCustom, rawCustomExercises]
+  );
   const [creatorState, setCreatorState] = useState<{
     open: boolean;
     initialName?: string;
@@ -427,18 +435,22 @@ export default function ExercisePicker({
               <p className="text-body font-semibold text-foreground">
                 {headerTitle}
               </p>
-              <IconButton
-                variant="secondary"
-                aria-label="Create custom exercise"
-                icon={<Plus className="size-5" />}
-                onClick={() => {
-                  haptic("light");
-                  setCreatorState({
-                    open: true,
-                    initialName: searchQuery.trim(),
-                  });
-                }}
-              />
+              {allowCustom ? (
+                <IconButton
+                  variant="secondary"
+                  aria-label="Create custom exercise"
+                  icon={<Plus className="size-5" />}
+                  onClick={() => {
+                    haptic("light");
+                    setCreatorState({
+                      open: true,
+                      initialName: searchQuery.trim(),
+                    });
+                  }}
+                />
+              ) : (
+                <span className="size-11" aria-hidden="true" />
+              )}
             </div>
 
             {/* Discard confirmation */}
@@ -553,12 +565,12 @@ export default function ExercisePicker({
               {EQUIPMENT_FILTERS.map(({ label }) => (
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="md"
                   key={label}
                   onClick={() => setSelectedEquipment(label)}
                   aria-pressed={selectedEquipment === label}
                   className={cn(
-                    "rounded-full px-3.5 text-xs whitespace-nowrap shrink-0",
+                    "min-h-11 rounded-full px-3.5 text-xs whitespace-nowrap shrink-0",
                     selectedEquipment === label
                       ? "font-semibold border-transparent bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90"
                       : "font-medium text-muted-foreground"
@@ -633,24 +645,30 @@ export default function ExercisePicker({
                     drawIn={false}
                     icon={Search}
                     headline="No exercises found"
-                    sub="Try a different search term or create it as a custom exercise"
+                    sub={
+                      allowCustom
+                        ? "Try a different search term or create it as a custom exercise"
+                        : "Try a different search term or equipment filter"
+                    }
                   />
-                  <Button
-                    variant="secondary"
-                    fullWidth
-                    onClick={() => {
-                      haptic("light");
-                      setCreatorState({
-                        open: true,
-                        initialName: searchQuery.trim(),
-                      });
-                    }}
-                  >
-                    <Plus className="size-4" aria-hidden="true" />
-                    {searchQuery.trim()
-                      ? `Create “${searchQuery.trim()}”`
-                      : "Create custom exercise"}
-                  </Button>
+                  {allowCustom && (
+                    <Button
+                      variant="secondary"
+                      fullWidth
+                      onClick={() => {
+                        haptic("light");
+                        setCreatorState({
+                          open: true,
+                          initialName: searchQuery.trim(),
+                        });
+                      }}
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      {searchQuery.trim()
+                        ? `Create “${searchQuery.trim()}”`
+                        : "Create custom exercise"}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

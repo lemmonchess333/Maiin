@@ -456,7 +456,9 @@ export default function Home() {
 
   useEffect(
     function () {
-      if (streak > prevStreakRef.current && prevStreakRef.current > 0) {
+      const prev = prevStreakRef.current;
+      prevStreakRef.current = streak;
+      if (streak > prev && prev > 0) {
         setStreakBounce(true);
         const t = setTimeout(function () {
           setStreakBounce(false);
@@ -465,7 +467,6 @@ export default function Home() {
           clearTimeout(t);
         };
       }
-      prevStreakRef.current = streak;
     },
     [streak]
   );
@@ -964,6 +965,17 @@ export default function Home() {
     eligible: !!goalOffer && !goalReachedDismissed,
     suppressedBy: ["fell-behind", "trial-expired"],
   });
+  const stepsPrimingSurface = useSurface({
+    id: "steps-priming",
+    priority: 4,
+    eligible:
+      stepsFeedTarget &&
+      stepsData.ready &&
+      stepsData.status === "unprompted" &&
+      !stepsData.primingShown &&
+      !firstHomeVisit &&
+      !firstHomeVisitThisOpen,
+  });
 
   // #995 tier-3 education lane (≤1 inline card at a time). The first-week
   // card wins over the two explainer banners (priorities set at their call
@@ -1263,13 +1275,16 @@ export default function Home() {
   const refreshSteps = stepsData.refresh;
   const handlePullRefresh = useCallback(async () => {
     refreshWorkouts?.();
-    void refreshMeals?.();
     retryWater?.();
     refreshClaimMap?.();
     refreshHomeData?.();
     if (freeRunHero) refreshFreeRuns?.();
     if (inActivationWindow) refreshLifetimeRuns?.();
-    await Promise.allSettled([refreshProfile?.(), refreshSteps?.()]);
+    await Promise.allSettled([
+      refreshMeals?.(),
+      refreshProfile?.(),
+      refreshSteps?.(),
+    ]);
   }, [
     refreshWorkouts,
     refreshMeals,
@@ -1337,27 +1352,23 @@ export default function Home() {
         <>
           {/* The flame opens the streak's days (Mob1 call 4): a month of
               logged and covered days, and the way to the badges. */}
-          {streak > 0 ? (
-            <button
-              type="button"
-              onClick={() => setStreakSheet(true)}
-              aria-haspopup="dialog"
-              aria-label={`${streak}-day streak, show the days`}
-              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <StreakFlame
-                streak={streak}
-                bounce={streakBounce}
-                display={<m.span>{streakDisplay}</m.span>}
-              />
-            </button>
-          ) : (
+          <button
+            type="button"
+            onClick={() => setStreakSheet(true)}
+            aria-haspopup="dialog"
+            aria-label={
+              streak > 0
+                ? `${streak}-day streak, show the days`
+                : "Streak history and badges"
+            }
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
             <StreakFlame
               streak={streak}
               bounce={streakBounce}
               display={<m.span>{streakDisplay}</m.span>}
             />
-          )}
+          </button>
           {/* Settings opens from the user's own avatar (DS3): the photo when
               there is one, otherwise the initial on the chrome's neutral
               tint (DS10 call 1: purple means lifting). The
@@ -1875,7 +1886,8 @@ export default function Home() {
             prompt={fellBehindPrompt}
             dismissFellBehindPrompt={dismissFellBehindPrompt}
             realignRacePlan={async () => {
-              await realignAndSay();
+              if (!(await realignAndSay()))
+                throw new Error("The plan wasn’t realigned");
             }}
             onRaceMoved={() => {
               // "My race moved" — clear the flag and route to the dedicated
@@ -1903,7 +1915,9 @@ export default function Home() {
             onClose={closeRunReturn}
             onEasyRun={() => {
               // Settled before the page goes, so the run back is not
-              // greeted on the way home.
+              // greeted on the way home. Unlock speech inside the tap so
+              // start-on-arrival audio cues work on iOS Safari.
+              unlockSpeech();
               closeRunReturn();
               closePeek();
               navigate(
@@ -1973,27 +1987,13 @@ export default function Home() {
         />
       </Suspense>
 
-      {/* Steps priming (surface B) — native only, at most once ever. `open`
-          is derived: connecting or dismissing persists primingShown, which
-          flips this false. On web status is "unavailable" so it never opens.
-          Only where steps can change the target (Q31's offer on Food): a
-          free account, or one on a learned or manual target, is not asked
-          for data that would feed nothing.
-          Not in the open of the app that held the first Home visit: that
-          visit leads to the first session, whose finish screen has already
-          asked about sharing and reminders, and back on Home this would be
-          the third question in a minute. */}
+      {/* Steps priming (surface B) — native only, at most once ever. Arbitrated
+          through useSurface so it never stacks over FellBehind / Trial modals. */}
       <StepsPrimingModal
-        open={
-          stepsFeedTarget &&
-          stepsData.ready &&
-          stepsData.status === "unprompted" &&
-          !stepsData.primingShown &&
-          !firstHomeVisit &&
-          !firstHomeVisitThisOpen
-        }
+        open={stepsPrimingSurface.active}
         onConnect={stepsData.connect}
         onDismiss={function () {
+          stepsPrimingSurface.dismiss();
           void stepsData.dismissPriming();
         }}
       />

@@ -53,6 +53,30 @@ export default function IntervalBuilderPanel({
   );
   const [showSaveRow, setShowSaveRow] = useState(false);
   const [presetName, setPresetName] = useState("");
+  const [syncedUnit, setSyncedUnit] = useState(unit);
+  const [syncedValueSig, setSyncedValueSig] = useState(
+    () =>
+      `${value.reps}|${value.workDistance ?? ""}|${value.workDuration ?? ""}|${value.restDuration}|${value.workPace ?? ""}`
+  );
+
+  const currentValueSig = `${value.reps}|${value.workDistance ?? ""}|${value.workDuration ?? ""}|${value.restDuration}|${value.workPace ?? ""}`;
+  if (unit !== syncedUnit) {
+    setSyncedUnit(unit);
+    setPaceText(formatPaceInput(value.workPace, unit));
+  }
+  if (currentValueSig !== syncedValueSig) {
+    setSyncedValueSig(currentValueSig);
+    setWorkMode(value.workDuration && !value.workDistance ? "time" : "distance");
+    setRepsText(String(value.reps));
+    setWorkDistText(String(value.workDistance ?? 1000));
+    setWorkMinText(
+      String(Math.max(1, Math.round((value.workDuration ?? 180) / 60)))
+    );
+    setRestText(String(value.restDuration));
+    if (parsePaceInputToSecPerKm(paceText, unit) !== value.workPace) {
+      setPaceText(formatPaceInput(value.workPace, unit));
+    }
+  }
 
   const applyPreset = (spec: IntervalSpec) => {
     haptic("light");
@@ -85,11 +109,19 @@ export default function IntervalBuilderPanel({
   const handleSavePreset = () => {
     const clean = presetName.trim();
     if (!clean) return;
+    const isDuplicate = saved.some(
+      (p) => p.name.toLowerCase() === clean.toLowerCase()
+    );
     const created = save(clean, value);
     if (!created) {
-      toast.error("A saved workout with that name already exists.", {
-        id: "interval-preset-dup",
-      });
+      toast.error(
+        isDuplicate
+          ? "A saved workout with that name already exists."
+          : "You can save up to 20 custom workouts. Remove one first.",
+        {
+          id: isDuplicate ? "interval-preset-dup" : "interval-preset-limit",
+        }
+      );
       return;
     }
     haptic("light");
@@ -108,7 +140,8 @@ export default function IntervalBuilderPanel({
           <SectionLabel>Workouts & presets</SectionLabel>
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
+            className="min-h-11 text-xs"
             onClick={() => {
               haptic("light");
               setShowSaveRow((v) => !v);
@@ -145,11 +178,11 @@ export default function IntervalBuilderPanel({
             <div key={preset.id} className="inline-flex items-center gap-1">
               <Button
                 variant="outline"
-                size="sm"
+                size="md"
                 onClick={() =>
                   applyPreset(resolvePresetSpec(preset, paceTable))
                 }
-                className="rounded-full px-3 text-xs font-medium text-foreground"
+                className="min-h-11 rounded-full px-3 text-xs font-medium text-foreground"
               >
                 {preset.name}
               </Button>
@@ -399,6 +432,9 @@ export default function IntervalBuilderPanel({
                 onChange(rest);
               }
             }}
+            onBlur={() => {
+              setPaceText(formatPaceInput(value.workPace, unit));
+            }}
             className="ds-input mt-1 text-sm text-center font-mono tabular-nums"
           />
         </div>
@@ -415,7 +451,7 @@ export default function IntervalBuilderPanel({
                 <Button
                   key={sec}
                   variant="outline"
-                  size="sm"
+                  size="md"
                   aria-pressed={active}
                   onClick={() => {
                     haptic("light");
@@ -425,7 +461,7 @@ export default function IntervalBuilderPanel({
                     });
                   }}
                   className={cn(
-                    "rounded-full px-3 text-xs font-mono tabular-nums",
+                    "min-h-11 rounded-full px-3 text-xs font-mono tabular-nums",
                     active
                       ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
                       : "text-muted-foreground"
@@ -447,7 +483,7 @@ export default function IntervalBuilderPanel({
                 <Button
                   key={sec}
                   variant="outline"
-                  size="sm"
+                  size="md"
                   aria-pressed={active}
                   onClick={() => {
                     haptic("light");
@@ -457,7 +493,7 @@ export default function IntervalBuilderPanel({
                     });
                   }}
                   className={cn(
-                    "rounded-full px-3 text-xs font-mono tabular-nums",
+                    "min-h-11 rounded-full px-3 text-xs font-mono tabular-nums",
                     active
                       ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
                       : "text-muted-foreground"

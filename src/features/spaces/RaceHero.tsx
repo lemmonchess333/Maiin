@@ -44,7 +44,7 @@ export default function RaceHero() {
   return (
     <Link
       to={`/space/${race.def.id}`}
-      className={`relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]${photo ? "" : " bg-running/10"}`}
+      className={`relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]${photo ? " bg-stage" : " bg-running/10"}`}
       data-testid="race-hero"
     >
       {photo ? (

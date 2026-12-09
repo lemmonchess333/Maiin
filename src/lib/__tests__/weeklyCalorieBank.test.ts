@@ -48,6 +48,8 @@ describe("computeWeeklyCalorieBank", () => {
       dailyAvgDelta: 20,
       status: "on-track",
       fillRatio: 1,
+      remainingDaysInWeek: 1,
+      suggestedRemainingDailyKcal: null,
     });
   });
 
@@ -74,7 +76,30 @@ describe("computeWeeklyCalorieBank", () => {
       dailyAvgDelta: 10,
       status: "on-track",
       fillRatio: 1,
+      remainingDaysInWeek: 0,
+      suggestedRemainingDailyKcal: null,
     });
+  });
+
+  it("excludes today in progress and days marked incomplete from weekly variance", () => {
+    const bank = computeWeeklyCalorieBank(
+      [
+        day({ key: "2026-12-07", eaten: 2000, target: 2200 }),
+        day({ key: "2026-12-08", eaten: 1100, target: 2200 }), // marked incomplete
+        day({ key: "2026-12-09", eaten: 2100, target: 2200 }),
+        day({ key: "2026-12-10", isToday: true, eaten: 900, target: 2200 }),
+        day({ key: "2026-12-11", isFuture: true, eaten: 0, target: null }),
+      ],
+      ["2026-12-08"]
+    );
+
+    expect(bank).not.toBeNull();
+    expect(bank?.loggedDays).toBe(2);
+    expect(bank?.eatenTotal).toBe(4100);
+    expect(bank?.targetTotal).toBe(4400);
+    expect(bank?.delta).toBe(-300);
+    expect(bank?.remainingDaysInWeek).toBe(2);
+    expect(bank?.suggestedRemainingDailyKcal).toBe(2350);
   });
 
   it("reports under target when cumulative variance is below the tolerance band", () => {

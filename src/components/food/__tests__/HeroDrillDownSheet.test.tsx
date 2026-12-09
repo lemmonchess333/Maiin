@@ -537,12 +537,12 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
     expect(screen.getByText("Burned")).toBeInTheDocument();
   });
 
-  it("shows the Week pace calorie bank when at least two days are logged and hides it with fewer", () => {
+  it("shows the Week pace calorie bank when at least two completed days are logged and hides it with fewer", () => {
     const oneDay = [
       {
         key: "2026-07-13",
-        isToday: true,
-        isSelected: true,
+        isToday: false,
+        isSelected: false,
         isFuture: false,
         isSelectable: true,
         eaten: 2100,
@@ -551,12 +551,24 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
         over: 0,
         beforeJoined: false,
       },
+      {
+        key: "2026-07-15",
+        isToday: true,
+        isSelected: true,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 900,
+        target: 2500,
+        progress: 0.36,
+        over: 0,
+        beforeJoined: false,
+      },
     ];
     const { rerender } = render(
       <HeroDrillDownSheet
         open
         onOpenChange={() => {}}
-        selectedDate="2026-07-13"
+        selectedDate="2026-07-15"
         isToday
         dailyTotals={totals}
         dailyTargets={targets()}
@@ -569,12 +581,12 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
       <HeroDrillDownSheet
         open
         onOpenChange={() => {}}
-        selectedDate="2026-07-13"
+        selectedDate="2026-07-15"
         isToday
         dailyTotals={totals}
         dailyTargets={targets()}
         weekDays={[
-          ...oneDay,
+          oneDay[0],
           {
             key: "2026-07-14",
             isToday: false,
@@ -587,6 +599,7 @@ describe("HeroDrillDownSheet — layout polish and activity burn summary", () =>
             over: 0,
             beforeJoined: false,
           },
+          oneDay[1],
         ]}
       />
     );

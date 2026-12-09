@@ -1979,7 +1979,7 @@ export default function History() {
                     unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
                     targetKgPerWeek={attestedWeeklyRateKg(profile)}
                     hideNumber={!!profile?.hideWeightNumber}
-                    today={new Date()}
+                    today={range.now}
                   />
                 </SectionErrorBoundary>
               </section>
@@ -2022,7 +2022,9 @@ export default function History() {
                 ) : renderNutritionEmptyNote ? (
                   <>
                     <p className="text-xs text-muted-foreground italic px-1">
-                      No meals logged in this period
+                      {rangeMeals.some((m) => m.date >= range.sinceKey)
+                        ? "Only partial logs in this period"
+                        : "No meals logged in this period"}
                     </p>
                   </>
                 ) : nutrition.avgCalories === 0 ? (
@@ -2086,83 +2088,104 @@ export default function History() {
                     {/* Calories lead, the macros follow as rows. The
                         line and the change are left out when the range
                         is too thin for them (`nutritionFigures`). */}
-                    <FoodAverages
-                      lead={{
-                        key: "calories",
-                        label: "Avg calories",
-                        value: nutrition.avgCalories.toLocaleString(),
-                        unit: "kcal/day",
-                        delta: nutrition.showDelta
-                          ? buildDelta(
-                              nutrition.avgCalories,
-                              nutrition.prevAvgCalories
-                            )
-                          : null,
-                        target: macroTargets?.calories
-                          ? `target ${macroTargets.calories.toLocaleString()} ${CALORIE_UNIT}`
-                          : undefined,
-                        sparkline: nutrition.showSparklines
-                          ? nutrition.caloriesSparkline
-                          : undefined,
-                        lineColor: THEME.semantic.nutrition,
-                      }}
-                      rows={[
-                        {
-                          key: "protein",
-                          label: "Protein",
-                          value: nutrition.avgProtein.toString(),
-                          unit: "g/day",
-                          delta: nutrition.showDelta
-                            ? buildDelta(
-                                nutrition.avgProtein,
-                                nutrition.prevAvgProtein
-                              )
-                            : null,
-                          target: macroTargets?.protein
-                            ? `target ${macroTargets.protein}g`
-                            : undefined,
-                          sparkline: nutrition.showSparklines
-                            ? nutrition.proteinSparkline
-                            : undefined,
-                          lineColor: macroAccent.protein,
-                        },
-                        {
-                          key: "carbs",
-                          label: "Carbs",
-                          value: nutrition.avgCarbs.toString(),
-                          unit: "g/day",
-                          delta: nutrition.showDelta
-                            ? buildDelta(
-                                nutrition.avgCarbs,
-                                nutrition.prevAvgCarbs
-                              )
-                            : null,
-                          target: macroTargets?.carbs
-                            ? `target ${macroTargets.carbs}g`
-                            : undefined,
-                          sparkline: nutrition.showSparklines
-                            ? nutrition.carbsSparkline
-                            : undefined,
-                          lineColor: macroAccent.carbs,
-                        },
-                        {
-                          key: "fat",
-                          label: "Fat",
-                          value: nutrition.avgFat.toString(),
-                          unit: "g/day",
-                          delta: nutrition.showDelta
-                            ? buildDelta(nutrition.avgFat, nutrition.prevAvgFat)
-                            : null,
-                          target: macroTargets?.fat
-                            ? `target ${macroTargets.fat}g`
-                            : undefined,
-                          sparkline: nutrition.showSparklines
-                            ? nutrition.fatSparkline
-                            : undefined,
-                          lineColor: macroAccent.fat,
-                        },
-                      ]}
-                    />
+                    {(() => {
+                      const macroKcal =
+                        nutrition.avgProtein * 4 +
+                        nutrition.avgCarbs * 4 +
+                        nutrition.avgFat * 9;
+                      const share = (kcal: number) =>
+                        macroKcal > 0
+                          ? `${Math.round((kcal / macroKcal) * 100)}% of kcal`
+                          : undefined;
+                      return (
+                        <FoodAverages
+                          lead={{
+                            key: "calories",
+                            label: "Avg calories",
+                            value: nutrition.avgCalories.toLocaleString(),
+                            unit: "kcal/day",
+                            delta: nutrition.showDelta
+                              ? buildDelta(
+                                  nutrition.avgCalories,
+                                  nutrition.prevAvgCalories
+                                )
+                              : null,
+                            target: macroTargets?.calories
+                              ? `target ${macroTargets.calories.toLocaleString()} ${CALORIE_UNIT}`
+                              : undefined,
+                            note: effectiveTargets.learnedMaintenance
+                              ? `est. burn ${Math.round(effectiveTargets.learnedMaintenance).toLocaleString()} ${CALORIE_UNIT}/day`
+                              : undefined,
+                            sparkline: nutrition.showSparklines
+                              ? nutrition.caloriesSparkline
+                              : undefined,
+                            lineColor: THEME.semantic.nutrition,
+                          }}
+                          rows={[
+                            {
+                              key: "protein",
+                              label: "Protein",
+                              value: nutrition.avgProtein.toString(),
+                              unit: "g/day",
+                              delta: nutrition.showDelta
+                                ? buildDelta(
+                                    nutrition.avgProtein,
+                                    nutrition.prevAvgProtein
+                                  )
+                                : null,
+                              target: macroTargets?.protein
+                                ? `target ${macroTargets.protein}g`
+                                : undefined,
+                              note: share(nutrition.avgProtein * 4),
+                              sparkline: nutrition.showSparklines
+                                ? nutrition.proteinSparkline
+                                : undefined,
+                              lineColor: macroAccent.protein,
+                            },
+                            {
+                              key: "carbs",
+                              label: "Carbs",
+                              value: nutrition.avgCarbs.toString(),
+                              unit: "g/day",
+                              delta: nutrition.showDelta
+                                ? buildDelta(
+                                    nutrition.avgCarbs,
+                                    nutrition.prevAvgCarbs
+                                  )
+                                : null,
+                              target: macroTargets?.carbs
+                                ? `target ${macroTargets.carbs}g`
+                                : undefined,
+                              note: share(nutrition.avgCarbs * 4),
+                              sparkline: nutrition.showSparklines
+                                ? nutrition.carbsSparkline
+                                : undefined,
+                              lineColor: macroAccent.carbs,
+                            },
+                            {
+                              key: "fat",
+                              label: "Fat",
+                              value: nutrition.avgFat.toString(),
+                              unit: "g/day",
+                              delta: nutrition.showDelta
+                                ? buildDelta(
+                                    nutrition.avgFat,
+                                    nutrition.prevAvgFat
+                                  )
+                                : null,
+                              target: macroTargets?.fat
+                                ? `target ${macroTargets.fat}g`
+                                : undefined,
+                              note: share(nutrition.avgFat * 9),
+                              sparkline: nutrition.showSparklines
+                                ? nutrition.fatSparkline
+                                : undefined,
+                              lineColor: macroAccent.fat,
+                            },
+                          ]}
+                        />
+                      );
+                    })()}
                     {/* Drawn with the meals, which are in by here. The
                         rows the days' targets fill hold their places
                         until those land (`FoodDaysCard`): waiting for

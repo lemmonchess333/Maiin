@@ -128,7 +128,8 @@ export default function SavedRoutinesSection() {
         {(routines.length > 0 || loading || loadFailed) && (
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
+            className="min-h-11 text-xs"
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               haptic("light");
@@ -163,7 +164,8 @@ export default function SavedRoutinesSection() {
           </div>
           <Button
             variant="secondary"
-            size="sm"
+            size="md"
+            className="min-h-11 text-xs"
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               haptic("light");

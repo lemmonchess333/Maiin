@@ -92,23 +92,27 @@ export default function RecapStory({
             and the card stay where they are when the review's cards arrive
             after its one loading card. Drawn only from two, the row came in
             and pushed both down 11 px. */}
-        <div
+        <nav
           data-story-bars
+          aria-label={slides.length > 1 ? "Review steps" : undefined}
           className="flex h-[3px] gap-1.5"
-          aria-hidden="true"
         >
           {slides.length > 1 &&
             slides.map((slide, i) => (
-              <span
+              <button
                 key={slide.key}
+                type="button"
                 data-seen={i <= index ? "" : undefined}
+                aria-label={`Jump to ${slide.label} (${i + 1} of ${slides.length})`}
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => goTo(i)}
                 className={cn(
-                  "h-[3px] flex-1 rounded-full transition-colors duration-200",
+                  "relative h-[3px] flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:content-[''] after:absolute after:-inset-y-[20px] after:inset-x-0",
                   i <= index ? "bg-foreground" : "bg-muted-foreground/25"
                 )}
               />
             ))}
-        </div>
+        </nav>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
             <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">

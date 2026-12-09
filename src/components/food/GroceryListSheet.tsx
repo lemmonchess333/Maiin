@@ -107,7 +107,10 @@ export default function GroceryListSheet({
     if (items.length === 0) return;
     const text = formatGroceryListText(items);
     try {
-      await navigator.clipboard?.writeText(text);
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(text);
       haptic("light");
       toast.success("Grocery list copied", { id: "grocery-copied" });
     } catch {
@@ -229,7 +232,8 @@ export default function GroceryListSheet({
                 <Button
                   key={recipeFav.id}
                   variant="secondary"
-                  size="sm"
+                  size="md"
+                  className="min-h-11"
                   onClick={() => handleAddRecipe(recipeFav)}
                 >
                   <Plus className="size-3.5" aria-hidden="true" />

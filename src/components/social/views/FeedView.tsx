@@ -296,6 +296,7 @@ export default function FeedView({
   const { hasMore: feedHasMore, loading: feedLoading } = activeFeed;
 
   useEffect(() => {
+    if (!active) return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -308,7 +309,7 @@ export default function FeedView({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [feedHasMore, feedLoading]);
+  }, [active, feedHasMore, feedLoading, shownItems.length]);
 
   /* The line above the feed follows from how many people the person
      follows, which is read after the page is drawn: landing then, it
@@ -506,22 +507,36 @@ export default function FeedView({
                     <ActivityCardSkeleton stagger={1} />
                   </div>
                 )}
-                {spacesKnown && visibleSpacePosts.length === 0 && (
-                  <HexEmptyState
-                    icon={Users}
-                    headline={
-                      joinedSpaceIds.length === 0
-                        ? "Join a space to fill this feed"
-                        : "Your spaces are quiet right now"
-                    }
-                    sub={
-                      joinedSpaceIds.length === 0
-                        ? "Posts from the spaces you join appear here."
-                        : "When members post in your spaces, their posts appear here."
-                    }
-                    action={{ label: "Browse spaces", onClick: openTogether }}
-                  />
-                )}
+                {spacesKnown &&
+                  communitiesFeed.error &&
+                  visibleSpacePosts.length === 0 && (
+                    <ErrorState
+                      title="Couldn’t load posts from your Spaces"
+                      description="Check your connection and try again."
+                      retry={{
+                        label: "Retry",
+                        onClick: () => void communitiesFeed.refresh(),
+                      }}
+                    />
+                  )}
+                {spacesKnown &&
+                  !communitiesFeed.error &&
+                  visibleSpacePosts.length === 0 && (
+                    <HexEmptyState
+                      icon={Users}
+                      headline={
+                        joinedSpaceIds.length === 0
+                          ? "Join a space to fill this feed"
+                          : "Your spaces are quiet right now"
+                      }
+                      sub={
+                        joinedSpaceIds.length === 0
+                          ? "Posts from the spaces you join appear here."
+                          : "When members post in your spaces, their posts appear here."
+                      }
+                      action={{ label: "Browse spaces", onClick: openTogether }}
+                    />
+                  )}
                 {visibleSpacePosts.map((item) => {
                   const def = spaceDef(item.spaceId);
                   if (!def) return null;

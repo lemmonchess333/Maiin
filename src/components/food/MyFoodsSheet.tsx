@@ -55,10 +55,11 @@ export default function MyFoodsSheet({
   const [filter, setFilter] = useState("");
   const [loggingId, setLoggingId] = useState<string | null>(null);
   const resolvedGroceryCount = useMemo(() => {
+    if (!open) return groceryCount ?? 0;
     if (groceryCount !== undefined) return groceryCount;
     if (!onOpenGroceryList || !uid) return 0;
     return readGroceryList(uid).filter((item) => !item.checked).length;
-  }, [groceryCount, onOpenGroceryList, uid]);
+  }, [open, groceryCount, onOpenGroceryList, uid]);
 
   const keptFoods = useMemo(
     () =>

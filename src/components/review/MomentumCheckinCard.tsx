@@ -158,7 +158,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
         </div>
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
           onClick={() =>
             navigate(action.to, {
               state: action.to.startsWith("/program/plan")

@@ -159,16 +159,24 @@ export function addCustomGymProfile(
   const clean = input.name.trim().slice(0, 40);
   const existing = readCustomGymProfiles(uid);
   if (!clean || existing.length >= MAX_CUSTOM_PROFILES) return existing;
+  const effectiveBarbell =
+    input.equipment === "full_gym"
+      ? true
+      : input.equipment === "no_equipment"
+        ? false
+        : input.barbellAtHome;
+  const effectivePullUpBar =
+    input.equipment === "full_gym" ? true : input.pullUpBar;
   const created: GymProfile = {
     id: `gym-${clean.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`,
     name: clean,
     equipment: input.equipment,
-    barbellAtHome: input.equipment === "full_gym" ? true : input.barbellAtHome,
-    pullUpBar: input.equipment === "full_gym" ? true : input.pullUpBar,
+    barbellAtHome: effectiveBarbell,
+    pullUpBar: effectivePullUpBar,
     summary: summariseGymKit(
       input.equipment,
-      input.equipment === "full_gym" ? true : input.barbellAtHome,
-      input.equipment === "full_gym" ? true : input.pullUpBar
+      effectiveBarbell,
+      effectivePullUpBar
     ),
   };
   const next = [created, ...existing];

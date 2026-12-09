@@ -258,7 +258,7 @@ export default function SpacePostCard({
                   decoding="async"
                   loading="lazy"
                   data-lead-drawing=""
-                  className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
+                  className="exercise-drawing pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
                 />
               ) : hasMuscleArt ? (
                 <div className="absolute inset-0 flex items-center justify-center py-1.5">
