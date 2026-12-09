@@ -34,6 +34,7 @@ interface Suggestions {
   joinedKey: string | null;
   refreshKey: number;
   people: SuggestedPerson[];
+  error: boolean;
 }
 
 const NO_PEOPLE: SuggestedPerson[] = [];
@@ -43,6 +44,7 @@ const NO_SUGGESTIONS: Suggestions = {
   joinedKey: null,
   refreshKey: -1,
   people: NO_PEOPLE,
+  error: false,
 };
 
 export function useSuggestedPeople(
@@ -69,6 +71,7 @@ export function useSuggestedPeople(
     suggestions.refreshKey === refreshKey;
   const people = ownList ? suggestions.people : NO_PEOPLE;
   const loading = active && uid !== null && !answered;
+  const error = answered ? suggestions.error : false;
 
   useEffect(() => {
     // Cleanup runs right when `active` flips from false -> true, clearing any
@@ -95,6 +98,7 @@ export function useSuggestedPeople(
           joinedKey,
           refreshKey,
           people: list,
+          error: false,
         });
       },
       (err) => {
@@ -106,6 +110,7 @@ export function useSuggestedPeople(
           joinedKey,
           refreshKey,
           people: NO_PEOPLE,
+          error: true,
         });
       }
     );
@@ -117,6 +122,7 @@ export function useSuggestedPeople(
   return {
     people,
     loading,
+    error,
     refresh: () => setRefreshKey((k) => k + 1),
     /**
      * Optimistically remove a suggestion from the list. Call this

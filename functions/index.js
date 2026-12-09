@@ -254,6 +254,7 @@ const {
   foodModelUrl,
   foodGenerationConfig,
   foodResponseText,
+  sanitizeFoodAnalysisResponse,
 } = require("./lib/foodModel");
 
 // Module-load self-check: in deployed (non-emulator) functions,
@@ -1861,7 +1862,14 @@ exports.analyzeFood = functions
           nutrition = JSON.parse(braced[0]);
         }
 
-        res.status(200).json(nutrition);
+        const sanitized = sanitizeFoodAnalysisResponse(nutrition);
+        if (!sanitized) {
+          console.error("Invalid food image analysis payload shape");
+          await failScan();
+          return;
+        }
+
+        res.status(200).json(sanitized);
       } catch (error) {
         console.error("Error analyzing food:", error);
         // An answer that would not parse is the service's failure too.
@@ -2075,7 +2083,14 @@ exports.analyzeFoodText = functions
           nutrition = JSON.parse(braced[0]);
         }
 
-        res.status(200).json(nutrition);
+        const sanitized = sanitizeFoodAnalysisResponse(nutrition);
+        if (!sanitized) {
+          console.error("Invalid food text analysis payload shape");
+          await failScan();
+          return;
+        }
+
+        res.status(200).json(sanitized);
       } catch (error) {
         console.error("Error analyzing food text:", error);
         if (charge) await failScan();
@@ -2225,7 +2240,11 @@ exports.createCheckoutSession = functions
         // PR D: price allowlist. Mode is derived from the allowlist entry,
         // not from substring-matching the client-supplied price ID.
         const allowlist = _getStripePriceAllowlist();
-        const priceConfig = allowlist[priceId];
+        const priceConfig =
+          typeof priceId === "string" &&
+          Object.prototype.hasOwnProperty.call(allowlist, priceId)
+            ? allowlist[priceId]
+            : null;
         if (!priceConfig) {
           functions.logger.warn("createCheckoutSession.rejected_price", {
             uid: authUser.uid,

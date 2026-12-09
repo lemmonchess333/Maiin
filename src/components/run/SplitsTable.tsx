@@ -259,7 +259,7 @@ export default function SplitsTable({
                 <th
                   scope="row"
                   className={cn(
-                    "py-1.5 text-left text-sm font-mono tabular-nums",
+                    "py-2.5 text-left text-sm font-mono tabular-nums",
                     /* Explicit on every row: a <th> is bold by default,
                        and the weight is what marks the fastest lap. */
                     isFastest
@@ -270,7 +270,7 @@ export default function SplitsTable({
                   {split.km}
                   {isFastest && <span className="sr-only">, fastest</span>}
                 </th>
-                <td className="py-1.5">
+                <td className="py-2.5">
                   <div className="flex items-center gap-3">
                     <div className="h-2 min-w-0 flex-1" aria-hidden="true">
                       {compared && pace !== null && fastestPace !== null && (
@@ -317,7 +317,7 @@ export default function SplitsTable({
                   </div>
                 </td>
                 {hasClimb && (
-                  <td className="py-1.5 text-right text-sm text-muted-foreground">
+                  <td className="py-2.5 text-right text-sm text-muted-foreground">
                     <span className="font-mono tabular-nums">
                       {signedClimb(split, unit)}
                     </span>{" "}
@@ -366,10 +366,10 @@ export default function SplitsTable({
             {onShowOnMap && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="md"
                 leftIcon={<MapPin className="size-3.5" aria-hidden="true" />}
                 onClick={onShowOnMap}
-                className="-my-2 -mr-1 px-2 text-xs text-foreground"
+                className="-my-2 -mr-1 min-h-11 px-2 text-xs text-foreground"
               >
                 Show on map
               </Button>

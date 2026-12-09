@@ -189,6 +189,12 @@ export default function Layout() {
     setRetryingUid(owner);
     try {
       await flushQueue(db, owner);
+      if (outboxLength(owner) > 0) {
+        const { flushProgramCommands } = await import(
+          "@/features/program/programCommandClient"
+        );
+        await flushProgramCommands(owner);
+      }
     } catch {
       // The durable record remains queued. Keep its status visible; a
       // failed retry must never turn into a server-saved acknowledgement.

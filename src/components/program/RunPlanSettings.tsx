@@ -1472,7 +1472,7 @@ export default function RunPlanSettings({
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (
                     <p className="text-xs text-muted-foreground leading-snug">
-                      Set your running fitness in Settings to see how this goal
+                      Add your running fitness below to see how this goal
                       compares with your recent running.
                     </p>
                   ) : null;

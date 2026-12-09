@@ -11,7 +11,6 @@ import StartTimeSheet from "@/components/workout/StartTimeSheet";
 import RenameWorkoutSheet from "@/components/workout/RenameWorkoutSheet";
 import { startLabel } from "@/features/program/sessionStart";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
-import LeagueRiseLine from "@/features/league/LeagueRiseLine";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import CompletionExtras from "@/components/workout/CompletionExtras";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
@@ -763,20 +762,6 @@ export default function SessionCompleteScreen({
             {saved && variantNote && (
               <p className="text-sm text-muted-foreground">{variantNote}</p>
             )}
-            {/* The league line (Run30 call 2): mounted from the review, so it
-              reads the group before the save, and drawn only when the
-              saved session raised your place. */}
-            <LeagueRiseLine
-              stage={
-                saved
-                  ? saveStatus === "synced"
-                    ? "onServer"
-                    : "saving"
-                  : completing || saveStatus !== undefined
-                    ? "saving"
-                    : "before"
-              }
-            />
             {muscleModel.groups.length > 0 && (
               <SessionMuscleMapCard
                 model={muscleModel}

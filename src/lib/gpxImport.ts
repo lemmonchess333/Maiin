@@ -10,8 +10,10 @@
  * Pure XML scanning (no DOMParser / external parser): works identically in
  * Node and browser without executing DTDs or XML entities.
  */
+import { collection, getDocsFromServer } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { flushQueue, queueDurableWrite } from "@/lib/offlineQueue";
+import { applyPrivacyZones, type PrivacyZone } from "@/lib/privacyZones";
 import {
   addLocalDays,
   localDateString,
@@ -53,7 +55,9 @@ export type GpxImportErrorCode =
   /** It moves faster than anyone runs for a minute or more. */
   | "GPX_TOO_FAST"
   /** A run already saved covers the same time (`sameRunSaved`). */
-  | "GPX_ALREADY_SAVED";
+  | "GPX_ALREADY_SAVED"
+  /** Privacy zones could not be verified from the server (fail closed). */
+  | "GPX_PRIVACY_ZONES_UNAVAILABLE";
 
 export class GpxImportError extends Error {
   readonly code: GpxImportErrorCode;
@@ -210,13 +214,13 @@ function decodeXmlEntities(raw: string): string {
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_m, dec: string) => {
       const code = Number(dec);
-      return Number.isFinite(code) && code > 0
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
         ? String.fromCodePoint(code)
         : "";
     })
     .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
       const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
         ? String.fromCodePoint(code)
         : "";
     });
@@ -489,6 +493,12 @@ export function parseGpxRun(
   xml: string,
   options: ParseGpxOptions = {}
 ): ParsedGpxRun {
+  if (xml && xml.length > MAX_GPX_FILE_BYTES) {
+    throw new GpxImportError(
+      "GPX_INVALID_XML",
+      "This GPX file is too large to import (max 15 MB)."
+    );
+  }
   if (!xml || !/<gpx\b/i.test(xml)) {
     throw new GpxImportError(
       "GPX_INVALID_XML",
@@ -592,6 +602,12 @@ export function parseTcxRun(
   xml: string,
   options: ParseGpxOptions = {}
 ): ParsedGpxRun {
+  if (xml && xml.length > MAX_GPX_FILE_BYTES) {
+    throw new GpxImportError(
+      "GPX_INVALID_XML",
+      "This TCX file is too large to import (max 15 MB)."
+    );
+  }
   if (!xml || !/<(?:[\w-]+:)?TrainingCenterDatabase\b/i.test(xml)) {
     throw new GpxImportError(
       "GPX_INVALID_XML",
@@ -903,6 +919,32 @@ async function sameRunSaved(
   return null;
 }
 
+async function fetchPrivacyZonesForImport(uid: string): Promise<PrivacyZone[]> {
+  try {
+    const snap = await getDocsFromServer(
+      collection(db, "users", uid, "privacyZones")
+    );
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: typeof data.name === "string" && data.name ? data.name : "Zone",
+        lat: Number(data.lat),
+        lon: Number(data.lon),
+        radiusMeters:
+          typeof data.radiusMeters === "number" && data.radiusMeters > 0
+            ? data.radiusMeters
+            : 500,
+      };
+    });
+  } catch {
+    throw new GpxImportError(
+      "GPX_PRIVACY_ZONES_UNAVAILABLE",
+      "Couldn’t verify your privacy zones before importing this GPS route. Check your connection and try again."
+    );
+  }
+}
+
 async function persistParsedRun(
   uid: string,
   parsed: ParsedGpxRun
@@ -912,8 +954,15 @@ async function persistParsedRun(
       "GPX_ALREADY_SAVED",
       "This run is already in your history."
     );
+  const storedPoints =
+    parsed.points.length > 0
+      ? applyPrivacyZones(
+          parsed.points,
+          await fetchPrivacyZonesForImport(uid)
+        )
+      : parsed.points;
   const finishedRun: FinishedRun = {
-    points: parsed.points,
+    points: storedPoints,
     startedAt: parsed.startedAt,
     recordingStartedAt: parsed.startedAt,
     finishedAt: parsed.finishedAt,

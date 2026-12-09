@@ -128,11 +128,19 @@ type MealResult = {
     protein: number;
     carbs: number;
     fat: number;
+    fiber?: number;
+    sugar?: number;
+    sodium?: number;
+    micros?: import("@/hooks/useMeals").MealMicros;
   }>;
   totalCalories: number;
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
+  totalFiber?: number;
+  totalSugar?: number;
+  totalSodium?: number;
+  totalMicros?: import("@/hooks/useMeals").MealMicros;
   confidence: "high" | "medium" | "low" | "barcode" | "database" | "manual";
   imageUrl?: string;
   barcode?: string;
@@ -170,7 +178,8 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
   // One converter for OFF data, shared with the Food search results —
   // see src/lib/offNutrition.ts for the per-100 g → per-serving contract.
   const portion = offProductToPortion(data.product, "Barcode item");
-  const { name, brand, calories, protein, carbs, fat } = portion;
+  const { name, brand, calories, protein, carbs, fat, fiber, sugar, sodium, micros } =
+    portion;
 
   return {
     foodName: name,
@@ -185,12 +194,20 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
         protein,
         carbs,
         fat,
+        ...(fiber !== undefined ? { fiber } : {}),
+        ...(sugar !== undefined ? { sugar } : {}),
+        ...(sodium !== undefined ? { sodium } : {}),
+        ...(micros ? { micros } : {}),
       },
     ],
     totalCalories: calories,
     totalProtein: protein,
     totalCarbs: carbs,
     totalFat: fat,
+    ...(fiber !== undefined ? { totalFiber: fiber } : {}),
+    ...(sugar !== undefined ? { totalSugar: sugar } : {}),
+    ...(sodium !== undefined ? { totalSodium: sodium } : {}),
+    ...(micros ? { totalMicros: micros } : {}),
     confidence: "barcode",
     unitConfidence: portion.unitConfidence,
   };
@@ -661,6 +678,35 @@ export default function FoodAnalyzer({
         ? meal.foodName
         : buildFoodNameFromItems(persistedItems, meal.foodName);
 
+      const scaleMicros = (
+        bag: import("@/hooks/useMeals").MealMicros | undefined,
+        factor: number
+      ): import("@/hooks/useMeals").MealMicros | undefined => {
+        if (!bag) return undefined;
+        const out: import("@/hooks/useMeals").MealMicros = {};
+        for (const [k, v] of Object.entries(bag)) {
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+          }
+        }
+        return Object.keys(out).length > 0 ? out : undefined;
+      };
+      const scaledFiber =
+        !isMultiItem && meal.totalFiber != null
+          ? Math.round(meal.totalFiber * s * 10) / 10
+          : undefined;
+      const scaledSugar =
+        !isMultiItem && meal.totalSugar != null
+          ? Math.round(meal.totalSugar * s * 10) / 10
+          : undefined;
+      const scaledSodium =
+        !isMultiItem && meal.totalSodium != null
+          ? Math.round(meal.totalSodium * s)
+          : undefined;
+      const scaledMicros = !isMultiItem
+        ? scaleMicros(meal.totalMicros, s)
+        : undefined;
+
       const mealRef = await createMealEntry(uid, {
         date,
         foodName: derivedFoodName,
@@ -669,6 +715,10 @@ export default function FoodAnalyzer({
         totalProtein: Math.round(displayTotals.protein),
         totalCarbs: Math.round(displayTotals.carbs),
         totalFat: Math.round(displayTotals.fat),
+        ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
+        ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
+        ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
+        ...(scaledMicros ? { totalMicros: scaledMicros } : {}),
         confidence: meal.confidence,
         barcode: meal.barcode || null,
         brand: meal.brand || null,

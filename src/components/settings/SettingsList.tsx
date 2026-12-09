@@ -177,7 +177,7 @@ export function SettingsRow({
           }}
           className={cn(
             rowClass,
-            "hover:bg-muted/30 motion-safe:transition motion-safe:active:scale-[0.99] disabled:opacity-50"
+            "hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition motion-safe:active:scale-[0.99] disabled:opacity-50"
           )}
         >
           {body}

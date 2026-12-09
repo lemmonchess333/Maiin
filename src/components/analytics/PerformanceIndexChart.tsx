@@ -137,7 +137,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
         data-testid="pi-scrub-surface"
         className={
           canScrub
-            ? "relative touch-none select-none cursor-ew-resize"
+            ? "relative touch-pan-y select-none cursor-ew-resize"
             : "relative"
         }
         onPointerDown={

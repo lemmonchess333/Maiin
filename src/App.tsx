@@ -625,7 +625,7 @@ function SignedInRoutes({
               </RouteErrorBoundary>
             }
           />
-          <Route path="*" element={<Onboarding />} />
+          <Route path="*" element={<Onboarding key={user.uid} />} />
         </Routes>
       </Suspense>
     );
@@ -1223,7 +1223,7 @@ export function SignedInRootOverlays() {
   return (
     <>
       <Suspense fallback={null}>
-        <ShareComposerSheet />
+        <ShareComposerSheet key={uid} />
       </Suspense>
       <Suspense fallback={null}>
         <OneTimeMaintenance />

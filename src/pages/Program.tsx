@@ -940,14 +940,17 @@ function ProgramInner() {
             !r.completed &&
             (r.status === undefined || r.status === "planned")
         );
-        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        // profile.weekSchedule uses JS Date.getDay() (0=Sun..6=Sat — scheduleUtils.ts).
+        const todayWeekdayIdx = new Date().getDay();
         const schedDay = profile?.weekSchedule?.find(
           (d) => d.day === todayWeekdayIdx
         );
         const liftScheduledToday =
           schedDay?.type === "both" ||
           (schedDay?.type === "lift" && Boolean(todayRun));
-        const nextIncompleteLift = displayWorkouts.find((w) => !w.completed);
+        const nextIncompleteLift = displayWorkouts.find(
+          (w) => !w.completed && !w.skipped
+        );
         if (!todayRun || !liftScheduledToday || !nextIncompleteLift)
           return null;
         const otherIsRun = activeTab === "lift";
@@ -961,12 +964,15 @@ function ProgramInner() {
               type="button"
               variant="secondary"
               fullWidth
-              size="sm"
+              size="md"
               onClick={() => {
                 haptic("light");
+                if (!otherIsRun && todayIndex >= 0) {
+                  setSelectedDayIndex(todayIndex);
+                }
                 selectTab(otherIsRun ? "run" : "lift");
               }}
-              className="justify-between rounded-xl px-3 py-2 text-xs"
+              className="min-h-11 justify-between rounded-xl px-3 py-2 text-xs"
             >
               <span className="flex min-w-0 items-center gap-2 truncate">
                 <span
