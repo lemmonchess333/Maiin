@@ -282,10 +282,21 @@ export default function Home() {
     [todayKey]
   );
   const currentWeekKey = localWeekKey(today);
+  const activeTrialStartKey = useMemo(() => {
+    const started = profile?.subscriptionTrial?.startedAt;
+    if (!started) return null;
+    const ms = Date.parse(started);
+    return Number.isFinite(ms) ? localDateString(new Date(ms)) : null;
+  }, [profile?.subscriptionTrial?.startedAt]);
   const mealsWindow = useMemo(
     () =>
-      homeMealsWindow(currentWeekKey, startDayKey(profile?.createdAt), today),
-    [currentWeekKey, today, profile?.createdAt]
+      homeMealsWindow(
+        currentWeekKey,
+        startDayKey(profile?.createdAt),
+        today,
+        activeTrialStartKey
+      ),
+    [currentWeekKey, today, profile?.createdAt, activeTrialStartKey]
   );
   const {
     meals,
@@ -829,12 +840,21 @@ export default function Home() {
   // it replaces the old set-state-in-effect one-time check. It compares
   // instants, so it reads the mount time rather than `today`, which is
   // the day's midnight.
+  const rcTrialLapsed = !!(
+    !isPro &&
+    profile?.revenueCat?.periodType === "trial" &&
+    profile.revenueCat.entitlementActive === false &&
+    profile.revenueCat.expiresAt &&
+    new Date(profile.revenueCat.expiresAt).getTime() < nowMs
+  );
   const trialExpiredEligible = !!(
     profile &&
+    !isPro &&
     !isInTrial &&
-    profile.trialExpiresAt &&
     !profile.trialExpiryPromptShown &&
-    new Date(profile.trialExpiresAt).getTime() < nowMs
+    ((profile.trialExpiresAt &&
+      new Date(profile.trialExpiresAt).getTime() < nowMs) ||
+      rcTrialLapsed)
   );
   const trialSurface = useSurface({
     id: "trial-expired",
@@ -1410,10 +1430,7 @@ export default function Home() {
           nothing, so it is not the page's Pro offer (`HomeProOffer`, at
           the foot): it stays here, seen before the charge. */}
       {(() => {
-        const trialStart = profile.subscriptionTrial?.startedAt;
-        const trialStartKey = trialStart
-          ? localDateString(new Date(trialStart))
-          : null;
+        const trialStartKey = activeTrialStartKey;
         let activityNote: string | null = null;
         if (trialStartKey) {
           const trialLifts = workouts.filter(

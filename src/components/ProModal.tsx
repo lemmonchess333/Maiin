@@ -29,7 +29,7 @@
  *      one implementation for ProModal and Upgrade.tsx so they
  *      can't diverge on loading / error / auth handling.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
   DEFAULT_PLAN,
@@ -49,7 +49,11 @@ import {
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
 import { track } from "@/lib/paywallAnalytics";
-import { DAILY_AI_LIMITS, isCheckoutTrialEligible } from "@/lib/subscription";
+import {
+  DAILY_AI_LIMITS,
+  isCheckoutTrialEligible,
+  useSubscription,
+} from "@/lib/subscription";
 import { Check, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
@@ -109,6 +113,13 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   const { loading, error, notice, startCheckout, requiresSignIn } =
     useProCheckout();
   const { user, profile } = useAuth();
+  const { isPro } = useSubscription();
+  const wasProRef = useRef(isPro);
+  useEffect(() => {
+    const wasPro = wasProRef.current;
+    wasProRef.current = isPro;
+    if (!wasPro && isPro) onClose();
+  }, [isPro, onClose]);
   // The App Store's prices on the RC build, and no price until they come;
   // the pound plans on the web (IAP slice 3, #1099; Guideline 3.1.2), so
   // the displayed price matches Apple's sheet, a mismatch being an App
@@ -173,18 +184,22 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     });
   };
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     track("paywall_cta_clicked", {
       source: featureKey ? "feature_gate" : "unknown",
       featureKey,
       selectedPlan,
       platform,
     });
-    void startCheckout(selectedPlan, {
+    const outcome = await startCheckout(selectedPlan, {
       source: featureKey ? "feature_gate" : "unknown",
       featureKey,
       withTrial,
     });
+    if (outcome?.kind === "bought") {
+      toast.success("Pro is on");
+      onClose();
+    }
   };
 
   // Restore purchases is iOS-only. `restorePurchases()` on web
@@ -200,6 +215,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
+      onClose();
     } else if (result.error) {
       toast.error(result.error);
     }

@@ -86,6 +86,7 @@ const checkoutTrial = require("./lib/checkoutTrial");
 const subscriptionReconciliation = require("./lib/subscriptionReconciliation");
 const {
   shouldIgnoreSubscriptionDeleted,
+  shouldIgnoreSubscriptionUpdated,
 } = require("./lib/stripeSubscriptionDeleted");
 const aiScanQuota = require("./lib/aiScanQuota");
 const socialCounters = require("./lib/socialCounters");
@@ -2675,29 +2676,6 @@ exports.stripeWebhook = functions
             break;
           }
 
-          const userData = userDoc.data();
-
-          // PR D: out-of-order guard. If a newer event has already
-          // updated this user, ignore the stale one. Compare against
-          // subscriptionUpdatedAt (Unix seconds, written by previous
-          // webhooks).
-          const lastUpdate = Number(userData.subscriptionUpdatedAt) || 0;
-          if (event.created && event.created <= lastUpdate) {
-            console.log(
-              `stripeWebhook: ignoring stale subscription.updated for ${userDoc.id} (event=${event.created}, last=${lastUpdate})`
-            );
-            break;
-          }
-
-          // PR D: lifetime entitlement protection. A subscription
-          // event must NEVER downgrade a lifetime purchase.
-          if (userData.planKind === "lifetime") {
-            console.log(
-              `stripeWebhook: skipping subscription.updated for ${userDoc.id} — lifetime entitlement`
-            );
-            break;
-          }
-
           const status = subscription.status;
 
           // Sub1a P1: status→tier mapping lives in lib/checkoutTrial.js
@@ -2707,16 +2685,54 @@ exports.stripeWebhook = functions
           // invisible to the user.
           const tier = checkoutTrial.mapSubscriptionStatusToTier(status);
 
-          // Sub1 P2 — write both tier + source atomically. Helper
-          // detects cross-platform overlap (Pro/stripe overwriting
-          // Pro/ios_iap) and surfaces a forensic alert.
-          const updateDecision =
-            subscriptionReconciliation.resolveSubscriptionUpdate({
-              currentTier: userData.subscriptionTier,
-              currentSource: userData.subscriptionSource,
+          // Transactionally re-read the user doc, apply staleness / lifetime /
+          // F3 source-ownership + sub-id-mismatch downgrade guards, and merge
+          // the update so a concurrent Apple IAP grant cannot be clobbered.
+          const updatedResult = await dbRef.runTransaction(async (tx) => {
+            const freshSnap = await tx.get(userDoc.ref);
+            const freshData = freshSnap.exists ? freshSnap.data() : null;
+            const guard = shouldIgnoreSubscriptionUpdated({
+              userData: freshData,
+              subscriptionId: subscription.id,
+              eventCreated: event.created,
               incomingTier: tier,
-              incomingSource: subscriptionReconciliation.SOURCE_STRIPE,
             });
+            if (guard.ignore) {
+              return { ignored: true, reason: guard.reason };
+            }
+
+            // Sub1 P2 — write both tier + source atomically. Helper
+            // detects cross-platform overlap (Pro/stripe overwriting
+            // Pro/ios_iap) and surfaces a forensic alert.
+            const updateDecision =
+              subscriptionReconciliation.resolveSubscriptionUpdate({
+                currentTier: freshData.subscriptionTier,
+                currentSource: freshData.subscriptionSource,
+                incomingTier: tier,
+                incomingSource: subscriptionReconciliation.SOURCE_STRIPE,
+              });
+            tx.set(
+              userDoc.ref,
+              {
+                subscriptionTier: updateDecision.writeTier,
+                subscriptionSource: updateDecision.writeSource,
+                stripeSubscriptionId: subscription.id,
+                subscriptionUpdatedAt:
+                  event.created || Math.floor(Date.now() / 1000),
+              },
+              { merge: true }
+            );
+            return { ignored: false, updateDecision };
+          });
+
+          if (updatedResult.ignored) {
+            console.log(
+              `stripeWebhook: ignoring subscription.updated for ${userDoc.id} — ${updatedResult.reason}`
+            );
+            break;
+          }
+
+          const { updateDecision } = updatedResult;
           if (updateDecision.conflict) {
             functions.logger.warn(
               "stripeWebhook.customer.subscription.updated.cross_platform_conflict",
@@ -2728,16 +2744,6 @@ exports.stripeWebhook = functions
             );
           }
 
-          await userDoc.ref.set(
-            {
-              subscriptionTier: updateDecision.writeTier,
-              subscriptionSource: updateDecision.writeSource,
-              stripeSubscriptionId: subscription.id,
-              subscriptionUpdatedAt:
-                event.created || Math.floor(Date.now() / 1000),
-            },
-            { merge: true }
-          );
           if (
             event.livemode === true &&
             !updateDecision.conflict &&
@@ -2833,8 +2839,6 @@ exports.stripeWebhook = functions
             break;
           }
 
-          const userData = userDoc.data();
-
           // Reasons to IGNORE a `deleted` event (no downgrade):
           //   (a) lifetime entitlement — never downgraded by sub events.
           //   (b) source-ownership (audit F3) — the live entitlement is owned
@@ -2846,10 +2850,30 @@ exports.stripeWebhook = functions
           //   (d) staleness — a newer update already happened.
           // Extracted to lib/stripeSubscriptionDeleted.js so the guard set is
           // unit-testable and the F3 fix is pinned.
-          const del = shouldIgnoreSubscriptionDeleted({
-            userData,
-            subscriptionId: subscription.id,
-            eventCreated: event.created,
+          const del = await dbRef.runTransaction(async (tx) => {
+            const freshSnap = await tx.get(userDoc.ref);
+            const freshData = freshSnap.exists ? freshSnap.data() : null;
+            const check = shouldIgnoreSubscriptionDeleted({
+              userData: freshData,
+              subscriptionId: subscription.id,
+              eventCreated: event.created,
+            });
+            if (check.ignore) return check;
+            // Sub1 P2 — downgrade nulls the source field per the
+            // reconciliation contract. Helper returns conflict=false
+            // unconditionally for free writes.
+            tx.set(
+              userDoc.ref,
+              {
+                subscriptionTier: "free",
+                subscriptionSource: null,
+                stripeSubscriptionId: admin.firestore.FieldValue.delete(),
+                subscriptionUpdatedAt:
+                  event.created || Math.floor(Date.now() / 1000),
+              },
+              { merge: true }
+            );
+            return check;
           });
           if (del.ignore) {
             console.log(
@@ -2857,20 +2881,6 @@ exports.stripeWebhook = functions
             );
             break;
           }
-
-          // Sub1 P2 — downgrade nulls the source field per the
-          // reconciliation contract. Helper returns conflict=false
-          // unconditionally for free writes.
-          await userDoc.ref.set(
-            {
-              subscriptionTier: "free",
-              subscriptionSource: null,
-              stripeSubscriptionId: admin.firestore.FieldValue.delete(),
-              subscriptionUpdatedAt:
-                event.created || Math.floor(Date.now() / 1000),
-            },
-            { merge: true }
-          );
 
           console.log(`stripeWebhook: deactivated pro for ${userDoc.id}`);
           break;
