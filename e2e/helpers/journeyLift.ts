@@ -103,10 +103,7 @@ export async function finishLiftViaUi(
     // Closing after a performed set keeps a local draft. Home must offer
     // Resume, and finishing this draft must save one workout, not start a
     // second session.
-    await page
-      .getByRole("button", { name: WORKOUT.markSet, exact: true })
-      .first()
-      .click();
+    await page.getByRole("button", { name: WORKOUT.logSet }).click();
     await close.click();
     await openTab(page, TABS.home);
     await expect(
@@ -127,28 +124,29 @@ export async function finishLiftViaUi(
     await expect(close).toBeVisible({ timeout: 20_000 });
   }
 
-  const mark = page.getByRole("button", {
-    name: WORKOUT.markSet,
-    exact: true,
-  });
   const save = page.getByRole("button", { name: WORKOUT.save, exact: true });
-  // The exercise on screen: the workout screen moves to the next one by
-  // itself after an exercise's last set.
-  const exercise = page.getByRole("heading", { level: 2 }).last();
+  // The screen's one button, whatever it offers: Log set, Next exercise,
+  // then Finish workout. Each press changes what it says, or moves to the
+  // next exercise, or opens the review.
+  const bar = page.locator("[data-workout-bar]").getByRole("button");
+  const exercise = page.getByRole("heading", { level: 2 }).first();
+  // Read without waiting: the last set opens the review, which takes the
+  // bar and the heading away, and a read that waited for them would
+  // outlast the poll.
+  const words = async () => (await bar.allTextContents()).join();
+  const name = async () => (await exercise.allTextContents()).join();
   for (let taps = 0; taps < 200 && !(await save.isVisible()); taps++) {
-    const remaining = await mark.count();
-    if (remaining === 0) {
-      await expect(save.or(mark.first())).toBeVisible();
-      continue;
-    }
-    const on = await exercise.textContent();
-    await mark.first().click();
+    await expect(save.or(bar)).toBeVisible();
+    if (await save.isVisible()) break;
+    const said = await words();
+    const on = await name();
+    await bar.click();
     await expect
       .poll(
         async () =>
           (await save.isVisible()) ||
-          (await mark.count()) !== remaining ||
-          (await exercise.textContent()) !== on
+          (await words()) !== said ||
+          (await name()) !== on
       )
       .toBe(true);
   }

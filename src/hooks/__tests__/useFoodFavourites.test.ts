@@ -548,20 +548,24 @@ describe("useFoodFavourites", () => {
       expect(faveDeletes()).toHaveLength(0);
     });
 
-    it("emits food_pantry_eviction analytics with id + useCount + totalBefore", async () => {
+    it("emits food_pantry_eviction with useCount + totalBefore, never the food's id", async () => {
+      // The favourite evicted is a typed meal, whose id is its name.
+      const docs = makeManyDocs(51);
+      docs[0] = {
+        id: "chicken_and_rice",
+        data: { ...docs[0].data, name: "Chicken and rice" },
+      };
       const { result } = renderHook(() => useFoodFavourites());
       await act(async () => {
-        pumpSnapshot(makeManyDocs(51));
+        pumpSnapshot(docs);
       });
       expect(result.current.favourites).toHaveLength(51);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(500);
       });
+      expect(faveDeletes()[0].path.split("/").pop()).toBe("chicken_and_rice");
       const ev = trackedEvents.find((e) => e.event === "food_pantry_eviction");
-      expect(ev).toBeDefined();
-      expect(ev?.metadata.favouriteId).toBe("fav-0");
-      expect(ev?.metadata.useCount).toBe(1);
-      expect(ev?.metadata.totalBefore).toBe(51);
+      expect(ev?.metadata).toEqual({ useCount: 1, totalBefore: 51 });
     });
   });
 
@@ -588,10 +592,12 @@ describe("useFoodFavourites", () => {
       expect(evs).toHaveLength(0);
     });
 
-    it("fires on the < 2 → >= 2 transition between snapshots", async () => {
+    it("fires on the < 2 → >= 2 transition between snapshots, without the food's id", async () => {
+      // A typed meal's id is its name: "chicken_and_rice" is the meal.
+      const chicken = { id: "chicken_and_rice", name: "Chicken and rice" };
       renderHook(() => useFoodFavourites());
       await act(async () => {
-        pumpSnapshot([makeDoc({ id: "a", useCount: 1 })]);
+        pumpSnapshot([makeDoc({ ...chicken, useCount: 1 })]);
       });
       // Nothing has graduated yet — pinned so the assertion below
       // cannot pass on an event fired by the FIRST snapshot.
@@ -600,11 +606,10 @@ describe("useFoodFavourites", () => {
       ).toHaveLength(0);
       // Second snapshot reflects the graduation.
       await act(async () => {
-        pumpSnapshot([makeDoc({ id: "a", useCount: 2 })]);
+        pumpSnapshot([makeDoc({ ...chicken, useCount: 2 })]);
       });
       const ev = trackedEvents.find((e) => e.event === "food_pantry_graduated");
-      expect(ev?.metadata.favouriteId).toBe("a");
-      expect(ev?.metadata.useCount).toBe(2);
+      expect(ev?.metadata).toEqual({ useCount: 2, source: "manual" });
     });
 
     it("catches multi-increment jumps (1 → 3 via offline sync)", async () => {
@@ -781,6 +786,303 @@ describe("useFoodFavourites", () => {
       expect(outcome).toBe("taken");
       expect(faveSets()).toHaveLength(0);
       expect(faveDeletes()).toHaveLength(0);
+    });
+  });
+
+  describe("kept foods and recipes", () => {
+    const sampleRecipe = {
+      servings: 4,
+      cookedWeightGrams: 1600,
+      ingredients: [
+        { name: "Turkey mince", calories: 1200, protein: 120, carbs: 0, fat: 40 },
+        { name: "Beans", calories: 800, protein: 40, carbs: 160, fat: 8 },
+      ],
+    };
+
+    it("saveCustomFood writes a pinned graduated custom food, upgrades a learned food, and refuses a duplicate kept food", async () => {
+      const { result } = renderHook(() => useFoodFavourites());
+      act(() =>
+        pumpSnapshot([
+          makeDoc({ id: "protein_oats", name: "Protein oats", useCount: 5 }),
+        ])
+      );
+      await waitFor(() => expect(result.current.favourites).toHaveLength(1));
+
+      let outcome = "";
+      await act(async () => {
+        outcome = await result.current.saveCustomFood({
+          name: "Protein oats",
+          servingSize: "1 bowl",
+          calories: 420,
+          protein: 35,
+          carbs: 48,
+          fat: 9,
+          fiber: 7,
+        });
+      });
+      expect(outcome).toBe("saved");
+      expect(readDoc(`${FAVES}/protein_oats`)).toMatchObject({
+        name: "Protein oats",
+        calories: 420,
+        protein: 35,
+        fiber: 7,
+        useCount: 5,
+        kind: "custom",
+        pinned: true,
+      });
+      expect(trackedEvents).toContainEqual({
+        event: "food_custom_saved",
+        metadata: {},
+      });
+
+      await waitFor(() =>
+        expect(result.current.favourites[0]?.kind).toBe("custom")
+      );
+      await act(async () => {
+        outcome = await result.current.saveCustomFood({
+          name: "Protein oats",
+          servingSize: "1 bowl",
+          calories: 500,
+          protein: 40,
+          carbs: 50,
+          fat: 10,
+        });
+      });
+      expect(outcome).toBe("taken");
+    });
+
+    it("saveRecipe persists recipe data and emits ingredient count only to analytics", async () => {
+      const { result } = renderHook(() => useFoodFavourites());
+      act(() => pumpSnapshot([]));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      let outcome = "";
+      await act(async () => {
+        outcome = await result.current.saveRecipe({
+          name: "Turkey chilli",
+          recipe: sampleRecipe,
+          perServing: {
+            calories: 500,
+            protein: 40,
+            carbs: 40,
+            fat: 12,
+          },
+        });
+      });
+      expect(outcome).toBe("saved");
+      expect(readDoc(`${FAVES}/turkey_chilli`)).toMatchObject({
+        name: "Turkey chilli",
+        servingSize: "1 serving",
+        calories: 500,
+        useCount: 2,
+        kind: "recipe",
+        pinned: true,
+        recipe: sampleRecipe,
+      });
+      expect(trackedEvents).toContainEqual({
+        event: "food_recipe_saved",
+        metadata: { ingredients: 2 },
+      });
+    });
+
+    it("does not overwrite a kept food's macros when addFavourite bumps its useCount", async () => {
+      const { result } = renderHook(() => useFoodFavourites());
+      seedFirestore({
+        [`${FAVES}/turkey_chilli`]: {
+          ...makeDoc({ id: "turkey_chilli", name: "Turkey chilli", calories: 500, useCount: 3 }).data,
+          kind: "recipe",
+          pinned: true,
+          recipe: sampleRecipe,
+        },
+      });
+      await waitFor(() => expect(result.current.favourites).toHaveLength(1));
+
+      await act(async () => {
+        await result.current.addFavourite({
+          name: "Turkey chilli",
+          calories: 250,
+          protein: 20,
+          carbs: 20,
+          fat: 6,
+          servingSize: "250 g",
+        });
+      });
+
+      const stored = readDoc(`${FAVES}/turkey_chilli`) as Record<string, unknown>;
+      expect(stored.calories).toBe(500);
+      expect(stored.servingSize).toBe("1 serving");
+      expect(stored.useCount).toBe(4);
+      expect(stored.recipe).toEqual(sampleRecipe);
+    });
+
+    it("never evicts kept foods and does not count them toward the 50-food learned cap", async () => {
+      vi.useFakeTimers();
+      try {
+        const docs: Array<{ id: string; data: Record<string, unknown> }> = [];
+        for (let i = 0; i < 60; i++) {
+          docs.push({
+            id: `recipe_${i}`,
+            data: {
+              ...makeDoc({
+                id: `recipe_${i}`,
+                name: `Recipe ${i}`,
+                useCount: 1,
+                lastUsedMs: i,
+              }).data,
+              kind: "recipe",
+              pinned: true,
+            },
+          });
+        }
+        for (let i = 0; i < 50; i++) {
+          docs.push(
+            makeDoc({
+              id: `learned_${i}`,
+              name: `Learned ${i}`,
+              useCount: 2,
+              lastUsedMs: 1000 + i,
+            })
+          );
+        }
+        const { result } = renderHook(() => useFoodFavourites());
+        await act(async () => {
+          pumpSnapshot(docs);
+        });
+        expect(result.current.favourites).toHaveLength(110);
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+        expect(faveDeletes()).toHaveLength(0);
+
+        // Adding a 51st learned food evicts the oldest learned food, never a recipe
+        await act(async () => {
+          pumpSnapshot([
+            makeDoc({
+              id: "learned_50",
+              name: "Learned 50",
+              useCount: 1,
+              lastUsedMs: 50,
+            }),
+          ]);
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(600);
+        });
+        expect(faveDeletes()).toHaveLength(1);
+        expect(faveDeletes()[0].path).toBe(`${FAVES}/learned_50`);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("preserves kind, pinned, and recipe across restoreFavourite and renamed updateFavourite", async () => {
+      const { result } = renderHook(() => useFoodFavourites());
+      act(() =>
+        pumpSnapshot([
+          {
+            id: "turkey_chilli",
+            data: {
+              ...makeDoc({
+                id: "turkey_chilli",
+                name: "Turkey chilli",
+                calories: 500,
+                useCount: 3,
+              }).data,
+              kind: "recipe",
+              pinned: true,
+              recipe: sampleRecipe,
+            },
+          },
+        ])
+      );
+      await waitFor(() => expect(result.current.favourites).toHaveLength(1));
+      const original = result.current.favourites[0];
+
+      const updatedRecipe = { ...sampleRecipe, servings: 5 };
+      await act(async () => {
+        const res = await result.current.updateFavourite(original, {
+          name: "Spicy turkey chilli",
+          servingSize: "1 serving",
+          calories: 400,
+          protein: 32,
+          carbs: 32,
+          fat: 9.6,
+          recipe: updatedRecipe,
+        });
+        expect(res).toBe("saved");
+      });
+
+      expect(readDoc(`${FAVES}/turkey_chilli`)).toBeUndefined();
+      expect(readDoc(`${FAVES}/spicy_turkey_chilli`)).toMatchObject({
+        name: "Spicy turkey chilli",
+        calories: 400,
+        kind: "recipe",
+        pinned: true,
+        recipe: updatedRecipe,
+      });
+
+      await act(async () => {
+        const ok = await result.current.restoreFavourite(original);
+        expect(ok).toBe(true);
+      });
+      expect(readDoc(`${FAVES}/turkey_chilli`)).toMatchObject({
+        kind: "recipe",
+        pinned: true,
+        recipe: sampleRecipe,
+      });
+    });
+
+    it("clears cookedWeightGrams when updating a recipe in place without renaming", async () => {
+      const { result } = renderHook(() => useFoodFavourites());
+      act(() =>
+        pumpSnapshot([
+          {
+            id: "turkey_chilli",
+            data: {
+              ...makeDoc({
+                id: "turkey_chilli",
+                name: "Turkey chilli",
+                calories: 500,
+                useCount: 3,
+              }).data,
+              kind: "recipe",
+              pinned: true,
+              recipe: sampleRecipe,
+            },
+          },
+        ])
+      );
+      await waitFor(() => expect(result.current.favourites).toHaveLength(1));
+      const original = result.current.favourites[0];
+
+      await act(async () => {
+        const res = await result.current.updateFavourite(original, {
+          name: "Turkey chilli",
+          servingSize: "1 serving",
+          calories: 500,
+          protein: 40,
+          carbs: 40,
+          fat: 12,
+          recipe: {
+            servings: 4,
+            ingredients: sampleRecipe.ingredients,
+          },
+        });
+        expect(res).toBe("saved");
+      });
+
+      const stored = readDoc(`${FAVES}/turkey_chilli`) as {
+        kind?: string;
+        pinned?: boolean;
+        useCount?: number;
+        recipe?: Record<string, unknown>;
+      };
+      expect(stored.kind).toBe("recipe");
+      expect(stored.pinned).toBe(true);
+      expect(stored.useCount).toBe(3);
+      expect(stored.recipe?.cookedWeightGrams).toBeUndefined();
+      expect(stored.recipe?.servings).toBe(4);
     });
   });
 });

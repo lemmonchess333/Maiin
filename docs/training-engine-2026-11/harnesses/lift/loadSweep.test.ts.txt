@@ -1,0 +1,40 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { build, checkPlan, Tally, type Draft } from "./checks";
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+const EXP = ["beginner", "intermediate", "advanced"];
+const SEX = ["female", "unspecified", "male"];
+const BW = [30, 45, 60, 80, 100, 140, 200, 300];
+it("loads", () => {
+  const t = new Tally();
+  const mono: string[] = []; const monoCount = new Map<string, number>();
+  const note = (k: string, d: string) => { monoCount.set(k, (monoCount.get(k) ?? 0) + 1); if (mono.filter((m) => m.startsWith(k)).length < 8) mono.push(k + " :: " + d); };
+  const table: string[] = [];
+  for (const primaryGoal of ["strength", "hypertrophy", "general", "fat_loss", "running"]) for (const daysPerWeek of [3, 4]) for (const equipment of ["full_gym", "home_gym"]) for (const weightDisplayUnit of ["kg", "lbs", "st"]) for (const smallPlates of [false, true]) {
+    const grid: Record<string, Map<string, number>> = {};
+    for (const experience of EXP) for (const gender of SEX) for (const weightKg of BW) {
+      const d = { primaryGoal, daysPerWeek, equipment, weightDisplayUnit, smallPlates, experience, gender, weightKg, pullUpBar: true } as Draft;
+      const p = build(d);
+      t.add(JSON.stringify(d), checkPlan(d, p).filter((x) => !x.key.startsWith("no-direct") && !x.key.startsWith("freq")));
+      const m = new Map<string, number>();
+      p.programState.workouts.forEach((day, di) => day.exercises.forEach((e, ei) => { if (!m.has(e.exerciseId)) m.set(e.exerciseId, e.weight); void di; void ei; }));
+      grid[`${experience}|${gender}|${weightKg}`] = m;
+    }
+    const tag = `${primaryGoal}/${daysPerWeek}d/${equipment}/${weightDisplayUnit}${smallPlates ? "/small" : ""}`;
+    for (const gender of SEX) for (const weightKg of BW) for (let i = 0; i < 2; i++) {
+      const a = grid[`${EXP[i]}|${gender}|${weightKg}`], b = grid[`${EXP[i + 1]}|${gender}|${weightKg}`];
+      for (const [id, w] of a) if (b.has(id) && b.get(id)! < w - 1e-6) note("exp-not-monotone", `${tag} ${gender} ${weightKg}kg ${id}: ${EXP[i]} ${w} > ${EXP[i + 1]} ${b.get(id)}`);
+    }
+    for (const experience of EXP) for (const gender of SEX) for (let i = 0; i < BW.length - 1; i++) {
+      const a = grid[`${experience}|${gender}|${BW[i]}`], b = grid[`${experience}|${gender}|${BW[i + 1]}`];
+      for (const [id, w] of a) if (b.has(id) && b.get(id)! < w - 1e-6) note("bw-not-monotone", `${tag} ${experience} ${gender} ${id}: ${BW[i]}kg ${w} > ${BW[i + 1]}kg ${b.get(id)}`);
+    }
+    for (const experience of EXP) for (const weightKg of BW) {
+      const f = grid[`${experience}|female|${weightKg}`], u = grid[`${experience}|unspecified|${weightKg}`], mm = grid[`${experience}|male|${weightKg}`];
+      for (const [id, w] of f) { if (mm.has(id) && mm.get(id)! < w - 1e-6) note("sex-not-monotone", `${tag} ${experience} ${weightKg}kg ${id}: female ${w} > male ${mm.get(id)}`); if (u.has(id) && mm.has(id) && (u.get(id)! < w - 1e-6 || u.get(id)! > mm.get(id)! + 1e-6)) note("unspecified-outside", `${tag} ${experience} ${weightKg}kg ${id}: f ${w} u ${u.get(id)} m ${mm.get(id)}`); }
+    }
+    if (weightDisplayUnit === "kg" && !smallPlates && daysPerWeek === 3 && equipment === "full_gym" && (primaryGoal === "strength" || primaryGoal === "general"))
+      for (const experience of EXP) for (const gender of SEX) table.push(`${primaryGoal} ${experience} ${gender}: ` + BW.map((bw) => { const g = grid[`${experience}|${gender}|${bw}`]; return `${bw}kg[sq ${g.get("squat") ?? "-"} bp ${g.get("bench-press") ?? "-"} dl ${g.get("deadlift") ?? "-"} ohp ${g.get("overhead-press") ?? "-"}]`; }).join(" "));
+  }
+  writeFileSync(OUT + "sweep-loads.json", JSON.stringify({ ...t.report(), mono: Object.fromEntries(monoCount), monoFirst: mono, table }, null, 1));
+}, 3_600_000);

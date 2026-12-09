@@ -12,15 +12,19 @@ import { weekDays } from "./trainingWeek";
 export function homeMealsWindow(
   weekKey: string,
   startKey: string | null,
-  today: Date
+  today: Date,
+  trialStartKey?: string | null
 ): { from: string; to: string } {
   const days = weekDays(weekKey);
   const fortnightAgo = localDateString(
     addLocalDays(today, -ACTIVATION_WINDOW_DAYS)
   );
-  const from =
+  let from =
     startKey && startKey >= fortnightAgo && startKey < days[0]
       ? startKey
       : days[0];
+  if (trialStartKey && trialStartKey >= fortnightAgo && trialStartKey < from) {
+    from = trialStartKey;
+  }
   return { from, to: days[6] };
 }

@@ -1,10 +1,10 @@
 /**
  * Can each deload trigger actually fire?
  *
- * `shouldRecommendDeload` has three branches, and both copies of the engine
- * unit-test all three by calling it with hand-picked scalars:
+ * `shouldRecommendDeload` has two branches, and both copies of the engine
+ * unit-test them by calling it with hand-picked scalars:
  *
- *   shouldRecommendDeload(70, 60, 49) === true
+ *   shouldRecommendDeload(80, 44) === true
  *
  * That pins the FUNCTION. It says nothing about whether those scalars are
  * reachable — whether any week a real user could log produces them. A branch
@@ -19,31 +19,40 @@
  *   PI ≥ 85 && prevPI ≥ 85     — 33,973 hits   LIVE
  *   PI ≥ 70 && adherence < 50  —      0 hits   UNREACHABLE
  *
- * The adherence branch is commented "High load with poor adherence (burning
- * out)", and it is self-defeating: the dominant term in `adherenceScore` is
+ * The third branch was commented "High load with poor adherence (burning
+ * out)", and it was self-defeating: the dominant term in `adherenceScore` is
  * workout adherence (`min(sessions/target, 1.2) * 100`), so the high load the
- * branch requires DRIVES ADHERENCE UP. The two conditions pull against each
+ * branch required DROVE ADHERENCE UP. The two conditions pulled against each
  * other. Its only hits came from combinations a real week cannot contain —
- * 25 tonnes lifted across two sessions.
+ * 25 tonnes lifted across two sessions. Concretely, for the user it was meant
+ * to catch: 6 lifts + 5 runs on 1200 kcal against a 2500 target scores
+ * adherence 73 — and 61 with protein missed too, which is the floor. Both sit
+ * well above the gate of 50.
  *
- * Concretely, for the user it is meant to catch: 6 lifts + 5 runs on 1200 kcal
- * against a 2500 target scores adherence 73 — and 61 with protein missed too,
- * which is the floor. Both sit well above the gate of 50.
+ * Measured again on 28 November 2026, that no longer held. Adherence now
+ * divides by the plan's own lift and run days and averages the food's two
+ * factors in beside the sessions, so a plan done in full on 1,200 kcal and
+ * 40 g of protein scores 43. In a grid of 28,800 weeks of a 3-lift, 2-run
+ * plan (1 to 5 lifts, 0 to 3 runs, 80 to 120% of the usual kilos and
+ * kilometres, food logged on 0 to 7 days at 1,200 to 3,600 kcal and 40 to
+ * 160 g of protein) the branch fired alone in 1,159 (4.0%), every one with
+ * food logged far off target.
  *
- * These tests therefore do two different jobs:
+ * The owner removed it on 28 November 2026 (Eng1 call 7, closing LIFT-EV-09):
+ * what the branch reads beyond the sessions is food logging, and a deload
+ * keys on completed work, repeated regression or feedback (the lift
+ * handoff), not on a food-logging proxy. The lighter-week offer lost its
+ * "slipping" words with it, and a high week with food far off now reads as
+ * a high week whose line says the food (`performanceLine.ts`).
+ *
+ * These tests do two jobs:
  *
  *   1. Assert the two LIVE branches fire from realistic aggregates. That is
  *      the anti-vacuous half — if a scoring change quietly makes a real
  *      trigger unreachable, this fails.
- *   2. Pin the MEASURED adherence floor for a high-load week. It does NOT
- *      assert "the branch never fires", which would lock the defect in. It
- *      records where the number actually sits, so that if the scoring changes
- *      and the floor crosses 50, whoever made the change learns that they
- *      just brought a dormant trigger to life.
- *
- * The gap is bounded, which is why this is a pin and not an emergency: the
- * sustained-overreach branch catches the same persistently-hammering user one
- * week later. A one-week burnout signal is missed; a two-week one is not.
+ *   2. Assert a week far off its targets is no reason of its own any more,
+ *      on the weeks that reached the removed branch, and keep the August
+ *      adherence measurements as the record.
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
@@ -121,6 +130,14 @@ const PROFILE = {
   targetProtein: 160,
 };
 
+/** The same person with a plan of 3 lift days and 2 run days, as setup
+ *  writes them: adherence divides by the plan's sessions. */
+const PLAN_PROFILE = {
+  ...PROFILE,
+  weeklyWorkoutsTarget: 3,
+  weeklyRunDaysTarget: 2,
+};
+
 describe.each(ENGINES)(
   "deload triggers — reachable from real aggregates [%s]",
   (_label, scorePerformance) => {
@@ -162,10 +179,65 @@ describe.each(ENGINES)(
 );
 
 describe.each(ENGINES)(
-  "adherence branch — where the number actually sits [%s]",
+  "a week far off its targets is no reason of its own (Eng1 call 7) [%s]",
   (_label, scorePerformance) => {
-    /* Not "this never fires" — that would lock the defect in. These record the
-     measured floor, so a scoring change that crosses it is visible. */
+    it("the one week that reached the removed branch now recommends nothing", () => {
+      /* 25 tonnes in two lifting sessions on 1200 kcal and 90 g of protein:
+       not a week a person lifts, but the only shape the 2026-08-11 sweep
+       found that put a reading of 70 or more beside adherence under 50.
+       Recovery is fine and there is no week before it, so before the
+       removal this was the adherence branch alone. */
+      const scored = scorePerformance(
+        week({
+          lifts: 2,
+          runs: 0,
+          kgPerLift: 12500,
+          mealDays: 7,
+          calories: 1200,
+          protein: 90,
+        }),
+        BASELINE,
+        PROFILE
+      );
+      expect(scored.deloadIndex).toBeGreaterThanOrEqual(70);
+      expect(scored.adherenceScore).toBeLessThan(50);
+      expect(scored.recoveryScore).toBeGreaterThanOrEqual(45);
+      expect(scored.deloadRecommended).toBe(false);
+    });
+
+    it("a 3-lift, 2-run plan done in full on 1,200 kcal: no lighter week", () => {
+      /* A real week, flagged by the adherence branch alone until
+       28 November 2026: every planned session, the usual kilos, 13 km
+       runs, and food logged every day far under target. */
+      const scored = scorePerformance(
+        week({
+          lifts: 3,
+          runs: 2,
+          kmPerRun: 13,
+          mealDays: 7,
+          calories: 1200,
+          protein: 40,
+        }),
+        BASELINE,
+        PLAN_PROFILE,
+        70,
+        70
+      );
+      expect(scored.deloadIndex).toBeGreaterThanOrEqual(80);
+      expect(scored.adherenceScore).toBeLessThan(50);
+      expect(scored.recoveryScore).toBeGreaterThanOrEqual(45);
+      expect(scored.deloadRecommended).toBe(false);
+    });
+  }
+);
+
+describe.each(ENGINES)(
+  "adherence at a high load, with no plan days — the August record [%s]",
+  (_label, scorePerformance) => {
+    /* Measurements, kept as the record behind LIFT-EV-09: where the
+     adherence score sits for the people the removed branch named, for a
+     profile with no plan days (the session target the August sweep
+     scored against). */
 
     it("the worst realistic nutrition still leaves a high-load week above the gate", () => {
       // The exact user the branch is commented for: training hard, badly
@@ -178,14 +250,15 @@ describe.each(ENGINES)(
       );
       expect(scored.performanceIndex).toBeGreaterThanOrEqual(70);
       expect(scored.adherenceScore).toBe(73);
-      // 73 > 50, so the branch does not fire for the case it names.
+      // 73 > 50: with no plan days the removed branch did not fire for the
+      // case it named.
       expect(scored.deloadRecommended).toBe(false);
     });
 
     it("missing calories AND protein reaches 61 — the floor, still above 50", () => {
       // The floor, found by making every nutrition factor fail at once. Even
-      // then it sits 11 points above the gate, because the maxed workout term
-      // is averaged in at full weight and cannot be pulled down.
+      // then it sat 11 points above the old gate, because the maxed workout
+      // term is averaged in at full weight and cannot be pulled down.
       const scored = scorePerformance(
         week({ lifts: 6, runs: 5, mealDays: 7, calories: 1200, protein: 90 }),
         BASELINE,

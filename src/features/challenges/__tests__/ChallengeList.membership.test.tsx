@@ -37,13 +37,17 @@ import { getTimeRemaining } from "../useChallenges";
 import { Timestamp } from "firebase/firestore";
 import { group } from "@/test/localeGrouping";
 import {
+  deferReads,
   failNextFirestore,
   flushSnapshots,
   readDoc,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 
 const ID = "weekly-2026-09-07";
 const PATH = "challenges/" + ID + "/participants/weekly-member";
@@ -75,6 +79,8 @@ afterEach(() => {
   cleanup();
   expect(unfiredFailures()).toEqual([]);
   vi.useRealTimers();
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
 });
 
 async function openList() {
@@ -524,13 +530,10 @@ describe("on a new Tropos", () => {
     });
   });
 
-  it("offers This week, the league and Discover, with Join, and the weekly challenge says it is filling up", async () => {
+  it("offers This week and Discover, with Join, and the weekly challenge says it is filling up", async () => {
     render(
       <MemoryRouter>
-        <ChallengeList
-          spaces={<p>Spaces slot</p>}
-          league={<p>League slot</p>}
-        />
+        <ChallengeList spaces={<p>Spaces slot</p>} />
       </MemoryRouter>
     );
     await flushSnapshots();
@@ -541,7 +544,6 @@ describe("on a new Tropos", () => {
       screen.getByRole("heading", { name: "This week" })
     ).toBeInTheDocument();
     expect(screen.getByText("Filling up")).toBeInTheDocument();
-    expect(screen.getByText("League slot")).toBeInTheDocument();
     const discover = screen.getByRole("heading", { name: "Discover" });
     expect(discover).toBeInTheDocument();
     expect(screen.getByText("Spaces slot")).toBeInTheDocument();
@@ -550,7 +552,90 @@ describe("on a new Tropos", () => {
         screen.getByRole("list", { name: "Challenges to join" })
       ).getByText("September Mileage")
     ).toBeInTheDocument();
-    // The community goal, once someone has added to it.
-    expect(screen.getByText("Together: 1,000 km")).toBeInTheDocument();
+    // Ghost-town global collective goal banner is intentionally pruned.
+    expect(screen.queryByText("Together: 1,000 km")).toBeNull();
+  });
+});
+
+/* Which challenges someone is in is read after the list, and each is a
+   row under the weekly card. Discover is drawn under those rows, so
+   without their room held it moves down a row for each when they land.
+   jsdom lays nothing out: the heights the page last had are put where
+   the phone keeps them. */
+describe("while the person's own places are being read", () => {
+  const MONTH = "monthly-2026-09";
+  const remember = (name: string, height: number) =>
+    localStorage.setItem(
+      `tropos.height.${name}:weekly-member`,
+      JSON.stringify({ height, width: window.innerWidth, text: 16 })
+    );
+  const weekTop = () =>
+    screen.getByRole("heading", { name: "This week" })
+      .nextElementSibling as HTMLElement;
+
+  beforeEach(() => {
+    seedFirestore({
+      ["challenges/" + MONTH]: {
+        name: "September Distance",
+        description: "Run this month",
+        type: "monthly",
+        metric: "total_km",
+        tiers: { bronze: 20, silver: 50, gold: 100 },
+        startDate: Timestamp.fromDate(new Date("2026-09-01T00:00:00Z")),
+        endDate: Timestamp.fromDate(new Date("2026-10-01T00:00:00Z")),
+        participantCount: 4,
+      },
+      ["challenges/" + MONTH + "/participants/weekly-member"]: {
+        displayName: "Test member",
+        currentValue: 12,
+        tierAchieved: null,
+        joinedAt: Timestamp.fromDate(new Date("2026-09-02T08:00:00Z")),
+      },
+    });
+  });
+  afterEach(async () => {
+    cleanup();
+    resumeReads();
+    releaseAllReads();
+    await flushSnapshots();
+  });
+
+  const open = () =>
+    render(
+      <MemoryRouter>
+        <ChallengeList />
+      </MemoryRouter>
+    );
+
+  it("holds the rows' room above Discover, then draws them in it", async () => {
+    remember("together-week", 356);
+    remember("together-weekly", 268);
+    deferReads();
+    open();
+    await flushSnapshots();
+    expect(weekTop().style.minHeight).toBe("356px");
+    expect(
+      within(weekTop()).getByTestId("weekly-challenge-loading").style.height
+    ).toBe("268px");
+    expect(
+      within(weekTop()).getByTestId("joined-challenges-loading")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Your challenges" })).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    const rows = await screen.findByRole("list", { name: "Your challenges" });
+    // The rows are in the box Discover stands under, at their own height.
+    expect(weekTop()).toContainElement(rows);
+    expect(weekTop().style.minHeight).toBe("");
+    expect(screen.queryByTestId("joined-challenges-loading")).toBeNull();
+  });
+
+  it("holds no room the first time", async () => {
+    deferReads();
+    open();
+    await flushSnapshots();
+    expect(weekTop().style.minHeight).toBe("");
+    expect(screen.queryByTestId("joined-challenges-loading")).toBeNull();
   });
 });

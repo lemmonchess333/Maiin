@@ -1,0 +1,74 @@
+/**
+ * Calendar audit: the rollover reaching a week on a day after its last run
+ * day (`raceWeekFromToday` starts next week's runs), as when the app is
+ * opened first on a Sunday and the week's runs end on Saturday.
+ */
+import { writeFileSync } from "node:fs";
+import { it, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
+import { openOn, setup } from "./lib";
+import { checkMorning, describe, line, plus, wk, type Morning } from "./inv";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit-2/";
+
+it("first open of the week after its last run day", () => {
+  const out: string[] = [];
+  const stat: Record<string, number> = {};
+  const start = "2026-03-09";
+  for (const lifts of [0, 2, 3, 4])
+    for (const runs of [2, 3, 4, 5])
+      for (const dist of ["5k", "10k", "half", "marathon", "STARTER", "ROLLING"] as const)
+        for (const weeksOut of [10, 16]) {
+          const race = plus(start, weeksOut * 7 + 6);
+          const answers: Partial<OnboardingDraft> = {
+            daysPerWeek: lifts,
+            experience: "intermediate",
+            trainingActivity: lifts === 0 ? "running" : "both",
+            primaryGoal: lifts === 0 ? "running" : "general",
+            runFrequency: "regular",
+            runMode: dist === "STARTER" ? "starter" : dist === "ROLLING" ? "freeform" : "race_prep",
+            ...(dist === "ROLLING" ? { rollingGoal: "build_10k" } : {}),
+            ...(dist === "STARTER" ? { runFrequency: "new" } : {}),
+            weeklyRunDays: runs,
+            ...(dist === "STARTER" || dist === "ROLLING" ? {} : { raceDistance: dist, raceTargetDate: race }),
+          } as never;
+          const p = setup(`L${lifts}R${runs}-${dist}`, answers, start);
+          const sched = ((p.profile.weekSchedule ?? []) as { day: number; type: string }[]).map((d) => ({ rest: ".", lift: "L", run: "R", both: "B" })[d.type] ?? "?").join("");
+          // Which weekdays hold the runs? Open on the day after the last one.
+          const runDow = ((p.profile.weekSchedule ?? []) as { day: number; type: string }[]).filter((d) => d.type === "run" || d.type === "both").map((d) => (d.day + 6) % 7);
+          const lastRunPos = Math.max(...runDow);
+          if (lastRunPos >= 6) continue; // a Sunday run: nothing to see
+          const key = `sched ${sched}`;
+          const lines: string[] = [`\n## L${lifts} R${runs} ${dist} race ${race} week(Sun..Sat) ${sched}`];
+          let prev: Morning | null = null;
+          let bad = 0;
+          // MODE=weekly: opened only on the day after the week's last run day.
+          // MODE=once: daily, except one week away (Mon to the last run day of week 4).
+          const opens: string[] = [];
+          if (process.env.OPENMODE === "once") {
+            for (let d = plus(start, 1); d <= plus(start, (weeksOut + 1) * 7); d = plus(d, 1)) {
+              if (d >= plus(start, 28) && d <= plus(start, 28 + lastRunPos)) continue;
+              opens.push(d);
+            }
+          } else for (let w = 1; w <= weeksOut + 1; w++) opens.push(plus(start, w * 7 + lastRunPos + 1));
+          for (const d of opens) {
+            if (d > plus(race, 2)) break;
+            openOn(p, d);
+            const m = describe(p.state, p.profile, d);
+            const errs = checkMorning(p.state, p.profile, d, prev, { setupDate: start, raceDate: dist === "STARTER" || dist === "ROLLING" ? undefined : race });
+            lines.push(line(m) + ` stage=${p.state.runPlan?.stage ?? "-"} rwk=${p.state.runPlan?.rollingWeekKey ?? "-"}` + (errs.length ? `  <<< ${errs.join("; ")}` : ""));
+            if (errs.length) bad++;
+            prev = m;
+          }
+          stat[`${dist}:${bad ? "bad" : "ok"}`] = (stat[`${dist}:${bad ? "bad" : "ok"}`] ?? 0) + 1;
+          void key;
+          if (bad) out.push(...lines);
+        }
+  out.unshift(JSON.stringify(stat));
+  writeFileSync(`${OUT}sundayOpen-${process.env.OPENMODE ?? "weekly"}.out`, out.join("\n"));
+  console.log(JSON.stringify(stat));
+}, 600_000);

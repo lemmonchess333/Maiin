@@ -10,14 +10,20 @@ import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
  * deleted meals. During setup, and while a deletion is pending, the page
  * is the sign-in and the way out alone.
  */
-import { useNavigate } from "react-router-dom";
-import { Trash2 } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowDownUp, ChevronDown, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { lazyRetry } from "@/lib/lazyRetry";
 import {
+  HEALTH_CONSENT_STEP,
   loadOnboardingDraft,
+  ONBOARDING_MAX_STEP,
   ONBOARDING_STEP_IDS,
 } from "@/lib/onboardingDraft";
+import { DELETE_ACCOUNT_ANCHOR } from "@/lib/healthConsent";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
+import { profileMaxHr } from "@/lib/maxHeartRate";
 import SettingsSection from "@/components/settings/SettingsSection";
 import AccountSection from "@/components/settings/AccountSection";
 import SecuritySection from "@/components/settings/SecuritySection";
@@ -26,15 +32,26 @@ import AiUsageSection from "@/components/settings/AiUsageSection";
 import TrackSettingsSectionView from "@/components/settings/TrackSettingsSectionView";
 import DataExportSection from "@/components/settings/DataExportSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import { cn } from "@/lib/utils";
+
+const DataImportSection = lazyRetry(
+  () => import("@/components/settings/DataImportSection")
+);
 
 export default function SettingsAccount({
   duringSetup = false,
+  back,
 }: {
   duringSetup?: boolean;
+  /** Where the page's back link goes, when not Settings or setup: the
+   *  health-details agreement an older account meets before the app. */
+  back?: { to: string; label: string };
 }) {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { user, profile, signOut } = useAuth();
   const deletion = useAccountDeletionStatus(user?.uid);
+  const [dataToolsOpen, setDataToolsOpen] = useState(false);
   /* The plan and the data belong to a finished account in good standing:
      setup has neither yet, and an account on its way out is offered
      nothing to buy and nothing new to open. */
@@ -52,14 +69,29 @@ export default function SettingsAccount({
   const leave = async () => {
     const leaving =
       duringSetup && user && !profile?.onboardingComplete ? user.uid : null;
-    const saved = leaving ? loadOnboardingDraft(leaving, 7)?.step : undefined;
+    const saved = leaving
+      ? loadOnboardingDraft(leaving, ONBOARDING_MAX_STEP)?.step
+      : undefined;
     await signOut();
+    /* Leaving from the health-details agreement says nothing of where:
+       that would tell analytics the person did not agree (Priv1 call 1). */
     if (leaving)
       trackLifecycle(
         "onboarding_abandoned",
-        saved === undefined ? {} : { step: ONBOARDING_STEP_IDS[saved] }
+        saved === undefined || saved === HEALTH_CONSENT_STEP
+          ? {}
+          : { step: ONBOARDING_STEP_IDS[saved] }
       );
   };
+
+  /* A link to Delete account (from the health-details agreement, and from
+     Social & privacy's line about it) lands on it. */
+  useEffect(() => {
+    if (hash !== `#${DELETE_ACCOUNT_ANCHOR}`) return;
+    document
+      .getElementById(DELETE_ACCOUNT_ANCHOR)
+      ?.scrollIntoView?.({ block: "center", behavior: "instant" });
+  }, [hash]);
 
   return (
     <SettingsSection
@@ -68,8 +100,8 @@ export default function SettingsAccount({
         settled ? "Plan, sign-in, your data" : "Email, password, sign out"
       }
       section="account"
-      backTo={duringSetup ? "/" : undefined}
-      backLabel={duringSetup ? "Setup" : undefined}
+      backTo={back?.to ?? (duringSetup ? "/" : undefined)}
+      backLabel={back?.label ?? (duringSetup ? "Setup" : undefined)}
     >
       {settled && (
         <>
@@ -88,14 +120,40 @@ export default function SettingsAccount({
       {!deletion.pending && !deletion.completed && (
         <SecuritySection key={user?.uid} inline user={user} />
       )}
-      {/* The exports, once each. #1923 rendered them here beside a copy
-          AccountSection already carried, and the screen showed six rows;
-          `SettingsAccount.test.tsx` counts them on the composed page. */}
       {settled && (
         <TrackSettingsSectionView section="data_storage">
           <div className="space-y-4">
-            <DataExportSection user={user} />
-            <SettingsGroup title="Recently deleted">
+            <SettingsGroup title="Your data">
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={dataToolsOpen}
+                  onClick={() => setDataToolsOpen((v) => !v)}
+                  className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ArrowDownUp
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        Import &amp; export data
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        CSV, GPX, TCX &amp; full JSON backup
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground transition-transform",
+                      dataToolsOpen && "rotate-180"
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
               <SettingsRow
                 icon={Trash2}
                 label="Recently deleted meals"
@@ -103,6 +161,27 @@ export default function SettingsAccount({
                 onClick={() => navigate("/settings/recently-deleted-meals")}
               />
             </SettingsGroup>
+            {dataToolsOpen && (
+              <div className="space-y-4">
+                <DataExportSection
+                  user={user}
+                  emailConsent={profile?.emailConsent}
+                />
+                <Suspense fallback={null}>
+                  <DataImportSection
+                    user={user}
+                    distanceUnit={profile?.preferredDistanceUnit}
+                    liftWeightUnit={
+                      profile?.liftingWeightUnit ??
+                      (profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg")
+                    }
+                    bodyWeightUnit={profile?.preferredWeightUnit}
+                    weightKg={profile?.weightKg}
+                    maxHeartRate={profileMaxHr(profile).maxHr || null}
+                  />
+                </Suspense>
+              </div>
+            )}
           </div>
         </TrackSettingsSectionView>
       )}

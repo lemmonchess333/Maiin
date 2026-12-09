@@ -58,7 +58,10 @@ export default function RunReturnSheet({
   const reportChoice = (choice: ReturnChoice) => {
     if (choiceReported.current) return;
     choiceReported.current = true;
-    trackLifecycleEvent("return_choice", { surface: "run-return", choice });
+    trackLifecycleEvent("return_choice", {
+      returnSurface: "run-return",
+      choice,
+    });
   };
 
   // The sheet closes itself once a choice resolves (`ChoiceSheet`).
@@ -98,10 +101,11 @@ export default function RunReturnSheet({
       choices={choices}
       logTag="runReturn"
     >
-      <div className="flex items-center gap-3">
-        <div className="size-10 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-          <Footprints className="size-5 text-running" aria-hidden="true" />
-        </div>
+      <div className="flex items-start gap-2.5">
+        <Footprints
+          className="mt-0.5 size-5 shrink-0 text-running"
+          aria-hidden="true"
+        />
         <div>
           <SectionLabel>Welcome back</SectionLabel>
           <p className="text-base font-semibold text-foreground mt-0.5 text-pretty">

@@ -38,7 +38,12 @@ vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: H.isPro }),
 }));
 vi.mock("@/lib/firebase", () => ({ auth: H.fbAuth }));
-vi.mock("@/lib/runStatsEligibility", () => ({ isPaceEligible: () => true }));
+// Partial: the efforts read a break from the runs' days, by the real
+// volume rule (Eng3 call 5).
+vi.mock("@/lib/runStatsEligibility", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/runStatsEligibility")>()),
+  isPaceEligible: () => true,
+}));
 vi.mock("@/lib/runPaces", () => ({
   resolvePaceInsight: (_fitness: unknown, runs: { id?: string }[]) => {
     H.engineRuns = runs;
@@ -110,8 +115,9 @@ describe("usePaceInsightFromRuns — gating", () => {
       usePaceInsightFromRuns([run()], { everyAccount: true })
     );
     expect(none.result.current.insight?.direction).toBe("first");
-    // First paces are the adaptive part, as faster ones are: Pro's to take.
-    expect(none.result.current.locked).toBe(true);
+    // Eng1 call 11: first paces, after the plan's own time trial or another
+    // effort, are every account's to take; faster ones after them are Pro's.
+    expect(none.result.current.locked).toBe(false);
     authState.profile = {
       uid: "A",
       runFitness: { vdot: 45, pendingConfirmation: true },

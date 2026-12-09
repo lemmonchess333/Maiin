@@ -83,6 +83,8 @@ const REVIEW = {
     lifts: null,
     runs: { count: 3, km: 42.2, longestKm: 21.1, planned: null },
     prsHit: null,
+    days: [],
+    moreThanWeekBefore: null,
   },
 };
 

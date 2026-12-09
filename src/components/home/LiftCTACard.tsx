@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Play } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
@@ -12,16 +12,22 @@ import {
 import type { RestContext } from "@/features/program/restTime";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import { liftCardTitle, liftDayLine, liftDayTitle } from "@/lib/liftDayLabel";
-import { aboutMinutes, focusPhrase, liftHeroLine } from "@/lib/homeHero";
+import {
+  aboutMinutes,
+  focusPhrase,
+  liftHeroLine,
+  type LastSetsOf,
+} from "@/lib/homeHero";
 import type { LiftUnit } from "@/lib/liftLoad";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import SessionHero from "@/components/home/SessionHero";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
+import type { CoverPhoto } from "@/lib/planPhotos";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 
 type LiftCardExercise = Partial<PricedExercise> &
-  Partial<Pick<ProgramExercise, "weight" | "lastPerformance" | "repUnit">> & {
+  Partial<Pick<ProgramExercise, "weight" | "instanceId" | "repUnit">> & {
     name: string;
   };
 
@@ -39,7 +45,8 @@ type LiftCardExercise = Partial<PricedExercise> &
  * The picture is the first exercise in the day that has released art,
  * cut out of its black backdrop (`formArtCutouts`), and the line under it
  * is that lift as the plan asks for it today against the last time it was
- * done (`liftHeroLine`). A day with no art shows no picture rather than a
+ * done (`liftHeroLine`), the saved session Train's row lists under it
+ * (`lastSetsOf`). A day with no art shows no picture rather than a
  * stand-in. No rationale: the reasons stay behind "Why this session" on
  * Train (DS4 call 5).
  *
@@ -62,10 +69,11 @@ export default function LiftCTACard({
   unit = "kg",
   variant = "hero",
   readiness = null,
+  lastSetsOf,
+  coverPhoto = null,
 }: {
   nextWorkout: {
     completed?: boolean;
-    skipped?: boolean;
     dayName: string;
     dayType: string;
     exercises: LiftCardExercise[];
@@ -102,6 +110,11 @@ export default function LiftCTACard({
     easierTarget: string;
     easierSummary: string;
   } | null;
+  /** Last time's counted sets for each lift, as Train's "Last:" line
+   *  reads them (`lastSetsBySlot` over the saved workouts). */
+  lastSetsOf: LastSetsOf;
+  /** Editorial session cover photograph for Home's primary hero. */
+  coverPhoto?: CoverPhoto | null;
 }) {
   const state =
     status ??
@@ -130,15 +143,19 @@ export default function LiftCTACard({
      read next session's target against the one just done. */
   const line = useMemo(
     () =>
-      state === "planned" ? liftHeroLine(nextWorkout.exercises, unit) : null,
-    [state, nextWorkout.exercises, unit]
+      state === "planned"
+        ? liftHeroLine(nextWorkout.exercises, unit, lastSetsOf)
+        : null,
+    [state, nextWorkout.exercises, unit, lastSetsOf]
   );
   const focus = muscleGroups ? focusPhrase(muscleGroups) : "";
   /* The day's muscles as words, then its minutes; with no muscles to
      name, the exercise count stands in. */
   const meta = [
     focus || `${count} ${count === 1 ? "exercise" : "exercises"}`,
-    ...(minutes !== null ? [aboutMinutes(minutes)] : []),
+    ...(state !== "completed" && minutes !== null
+      ? [aboutMinutes(minutes)]
+      : []),
   ];
 
   const openDay = function () {
@@ -163,6 +180,7 @@ export default function LiftCTACard({
       <InProgressStrip
         session={inProgress}
         onCard
+        raised={variant === "hero"}
         onResume={function () {
           trackHomeEvent("home_card_tapped", {
             card: "today_workout",
@@ -218,8 +236,17 @@ export default function LiftCTACard({
     ) : (
       // HOME-ACTION-01: a completed lift is not launchable —
       // say what happened. The hero behind still opens the day.
-      <p className="pointer-events-none inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-semibold text-muted-foreground">
-        {statusLabel}
+      <p className="pointer-events-none inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-foreground chip-edge dark:border-transparent">
+        {state === "completed" && (
+          <Check className="size-4 shrink-0" aria-hidden="true" />
+        )}
+        <span>{statusLabel}</span>
+        {state === "completed" && (
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
       </p>
     );
 
@@ -230,11 +257,14 @@ export default function LiftCTACard({
       category={category}
       title={title}
       meta={meta}
+      coverPhoto={coverPhoto}
       picture={
         art
           ? {
               src: formArtCutoutUrl(art),
               className: "exercise-drawing",
+              width: art.width,
+              height: art.height,
               motion: heroMotionFor(art.src),
             }
           : null

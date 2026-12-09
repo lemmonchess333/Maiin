@@ -1,4 +1,6 @@
 import type { Workout, WorkoutExercise, WorkoutSet } from "@/lib/savedWorkouts";
+import { isBodyweightExerciseId } from "@/lib/exercises";
+import { followedWeight, sameWeight } from "./sessionSets";
 
 /** One set as Train's "Last:" line shows it. */
 export interface LastSet {
@@ -25,6 +27,13 @@ export interface LastSetGroup {
  * saved, but a document from before sets had types (D2) can hold a light
  * set typed in by hand, so an untyped set under half the heaviest is still
  * read as a warm-up, as the best-set line did.
+ *
+ * A set with no reps, and a loaded lift's set at 0 kg, are left out, as
+ * Bests leave them out (`bestSetPerExercise`): a set saved with no weight
+ * typed is not what the lift was done with, and it read "Last: 10, 10
+ * reps" under an overhead press (owner, 29 November 2026). A bodyweight
+ * lift's sets at no weight are its sets, and read "BW". A session with
+ * none left reads the one before it.
  */
 export function lastSetsByExercise(
   workouts: readonly { exercises: readonly WorkoutExercise[] }[]
@@ -34,7 +43,7 @@ export function lastSetsByExercise(
   for (const workout of workouts) {
     for (const exercise of workout.exercises) {
       if (map.has(exercise.exerciseId)) continue;
-      const sets = countedSets(exercise.sets);
+      const sets = countedSets(exercise);
       if (sets.length) map.set(exercise.exerciseId, sets);
     }
   }
@@ -66,6 +75,14 @@ interface Lift {
  * that records no slot (a routine, or a save from before completions were
  * kept) is read as before. A session waiting to sync records its slot when
  * it syncs; until then its slot reads the session before it.
+ *
+ * The newest session wins (owner, 29 November 2026). A session that ran the
+ * lift but records no slot (its saved exercises and its prescription
+ * disagree, say) is newer than the slot's own last session more often than
+ * not, and reading the slot first showed "Last: 60 kg × 10, 10" from five
+ * weeks before over the 52.5 kg the person lifted that week, and the hero
+ * said "25 kg less than last time" against it. So a slot reads its own last
+ * session only when no newer session of the lift is read by the exercise.
  */
 export function lastSetsBySlot(
   workouts: readonly Pick<Workout, "exercises" | "programmeCompletion">[],
@@ -76,27 +93,39 @@ export function lastSetsBySlot(
       lift.instanceId ? [slotKey(lift.instanceId, lift.exerciseId)] : []
     )
   );
-  const bySlot = new Map<string, LastSet[]>();
-  const elsewhere: { exercises: WorkoutExercise[] }[] = [];
+  /** Each read with the place of its session in the newest-first list, so
+   *  a slot's and the exercise's can be told apart by age. */
+  type Read = { sets: LastSet[]; at: number };
+  const bySlot = new Map<string, Read>();
+  const byExercise = new Map<string, Read>();
   // Newest first, so the first session found for a slot is its last.
-  for (const workout of workouts) {
+  workouts.forEach((workout, at) => {
     const slots = slotsOf(workout);
-    const unplaced: WorkoutExercise[] = [];
     workout.exercises.forEach((exercise, index) => {
       const slot = slots?.[index];
       const key = slot ? slotKey(slot, exercise.exerciseId) : null;
       if (key && !bySlot.has(key)) {
-        const sets = countedSets(exercise.sets);
-        if (sets.length) bySlot.set(key, sets);
+        const sets = countedSets(exercise);
+        if (sets.length) bySlot.set(key, { sets, at });
       }
-      if (!key || !planSlots.has(key)) unplaced.push(exercise);
+      if (
+        (!key || !planSlots.has(key)) &&
+        !byExercise.has(exercise.exerciseId)
+      ) {
+        const sets = countedSets(exercise);
+        if (sets.length) byExercise.set(exercise.exerciseId, { sets, at });
+      }
     });
-    elsewhere.push({ exercises: unplaced });
-  }
-  const byExercise = lastSetsByExercise(elsewhere);
-  return ({ exerciseId, instanceId }) =>
-    (instanceId ? bySlot.get(slotKey(instanceId, exerciseId)) : undefined) ??
-    byExercise.get(exerciseId);
+  });
+  return ({ exerciseId, instanceId }) => {
+    const own = instanceId
+      ? bySlot.get(slotKey(instanceId, exerciseId))
+      : undefined;
+    const any = byExercise.get(exerciseId);
+    // The newer of the two; the slot's own on the same session.
+    if (own && (!any || own.at <= any.at)) return own.sets;
+    return any?.sets;
+  };
 }
 
 function slotKey(instanceId: string, exerciseId: string): string {
@@ -124,7 +153,14 @@ function slotsOf(
   return ran.map((ex) => ex.instanceId);
 }
 
-function countedSets(sets: readonly WorkoutSet[]): LastSet[] {
+function countedSets({
+  exerciseId,
+  sets,
+}: {
+  exerciseId: string;
+  sets: readonly WorkoutSet[];
+}): LastSet[] {
+  const loaded = !isBodyweightExerciseId(exerciseId);
   const heaviest = Math.max(0, ...sets.map((set) => set.weightKg));
   return sets
     .filter((set) =>
@@ -132,7 +168,34 @@ function countedSets(sets: readonly WorkoutSet[]): LastSet[] {
         ? set.weightKg >= heaviest * 0.5
         : set.type === "working" || set.type === "failure"
     )
+    .filter((set) => set.reps > 0 && (!loaded || set.weightKg > 0))
     .map(({ weightKg, reps }) => ({ weightKg, reps }));
+}
+
+/**
+ * Last time in one figure, where a line sets today's prescription against
+ * it ("7.5 kg less than last time"): the weight most of last time's sets
+ * were lifted at, the heavier on a tie (`followedWeight`, the weight the
+ * plan follows), and the reps those sets averaged, rounded down, as the
+ * plan records a session (`recordedReps`). Null with no sets.
+ *
+ * Read from the sets Train's "Last:" line lists (`lastSetsBySlot`), so
+ * the hero on Home and Train and the rows under it name one last time.
+ * Not the plan's own record of the slot (`lastPerformance`), which a
+ * session the plan never read leaves where it was: Pull A said "7.5 kg less than last time" against 42.5 kg above
+ * a row reading "Last: 60 kg × 10, 10" (owner, 23 Nov 2026).
+ */
+export function lastTimeOf(
+  sets: readonly LastSet[] | undefined
+): LastSet | null {
+  if (!sets?.length) return null;
+  const weightKg = followedWeight(
+    sets.map((set) => ({ weight: set.weightKg }))
+  );
+  if (weightKg === null) return null;
+  const at = sets.filter((set) => sameWeight(set.weightKg, weightKg));
+  const total = at.reduce((sum, set) => sum + set.reps, 0);
+  return { weightKg, reps: Math.floor(total / at.length) };
 }
 
 /** Consecutive sets at one weight, grouped, so a top set and its back-offs

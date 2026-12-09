@@ -240,4 +240,66 @@ describe("RunSetupModal — a planned time trial (Run24 (4))", () => {
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(onStart.mock.calls[0][0].intervals).toBeUndefined();
   });
+
+  /* Engine audit, 1 December 2026, H12: the chooser kept the trial's steps
+     under the type picked, and the run screen played and saved its 5 km
+     step, read as an all-out 5K. */
+  it("starts as an easy run with none of the trial's steps once Easy is picked", async () => {
+    const { metadata, prefill } = computePlanMetadata({
+      displayUnit: "km",
+      profileRunMode: "starter",
+      todayDayIndex: 3,
+      todayDate: "2027-03-03",
+      runPlan: undefined,
+      runDays: [
+        {
+          id: "rd-trial",
+          weekKey: "2027-03-01",
+          date: "2027-03-03",
+          dayIndex: 3,
+          templateId: "time_trial_5k",
+          type: "intervals",
+          status: "planned",
+        },
+      ],
+      paceTable: null,
+      urlTemplateId: null,
+      urlType: null,
+      urlScheduledRunId: "rd-trial",
+      raceTarget: null,
+    });
+    const onStart = vi.fn();
+    await act(async () => {
+      render(
+        <RunSetupModal
+          onStart={onStart}
+          onCancel={vi.fn()}
+          sessionName="5K time trial"
+          savedPreferences={{
+            autoPause: true,
+            audioCues: true,
+            ...(prefill as Partial<RunConfig>),
+            planMetadata: metadata,
+          }}
+        />
+      );
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Selected run type: / })
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Choose run type" })).getByRole(
+        "button",
+        { name: /^Easy/ }
+      )
+    );
+    expect(screen.queryAllByText("5 km time trial")).toHaveLength(0);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start easy run", hidden: true })
+    );
+    expect(onStart).toHaveBeenCalledTimes(1);
+    const config = onStart.mock.calls[0][0] as RunConfig;
+    expect(config.activityType).toBe("easy");
+    expect(config.segments).toBeUndefined();
+  });
 });

@@ -1,0 +1,44 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { layoffFromRuns } from "@/features/program/layoffDetection";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { INTERMEDIATE_MAN, NOVICE_MAN } from "@/test/sim/liftPersonas";
+import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM, COUCH_TO_5K, BUILD_10K_NO_DATE, TRAIL_50K } from "@/test/sim/runPersonas";
+import { check, day, openOn, runsLine, setup, weekOf, atNoon, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+import { vi } from "vitest";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const at = (snaps: Snap[], date: string) => snaps.find((s) => s.date === date)!;
+const sum = (p: Person) => `wk=${p.state.weekNumber} phase=${p.state.currentPhase} raceWeek=${p.state.raceWeek ?? "-"} easing=${JSON.stringify(p.state.easingBack ?? null)} liftWeekKey=${p.state.liftWeekKey} done=${p.state.workouts.filter((d) => d.completed).length}/${p.state.workouts.length} sets=${p.state.workouts.reduce((n, d) => n + d.exercises.reduce((m, e) => m + e.sets, 0), 0)} | run ${JSON.stringify({ m: p.state.runPlan?.mode, ph: p.state.runPlan?.phase, cw: p.state.runPlan?.currentWeek, tw: p.state.runPlan?.totalWeeks, st: p.state.runPlan?.stage })} ${runsLine(p.state)} hist=${p.state.weekHistory?.length ?? 0}`;
+it("the app closed for weeks", () => {
+  for (const [persona, weeks, date] of [[INTERMEDIATE_MAN, 8, "2026-04-15"], [HYBRID_3_4_TRIM, 8, "2026-04-15"], [HALF_ON_3_DAYS, 8, "2026-04-15"], [COUCH_TO_5K, 8, "2026-04-15"], [BUILD_10K_NO_DATE, 8, "2026-04-15"], [TRAIL_50K, 8, "2026-04-15"]] as const) {
+    const snaps = capture(persona, weeks, "2026-03-09");
+    const s = at(snaps, date);
+    const recent = datedRuns((s.runs as never[]).slice(0, 20) as never);
+    P(`\n${persona.name} at ${date}: ${sum(personFrom(s, ""))}`);
+    for (const gap of [7, 14, 35, 91, 420]) {
+      const p = personFrom(s, `closed ${gap}d`);
+      const to = day(date, gap);
+      const layoff = layoffFromRuns(recent, to);
+      openOn(p, to, layoff, recent);
+      P(`  closed ${gap} days -> ${to} (layoff ${layoff}): ${sum(p)}\n      ${[...check(p, "x"), ...p.issues].join("; ") || "ok"}`);
+      // a second open the next day must not move anything
+      const before = JSON.stringify(p.state.workouts) + runsLine(p.state) + p.state.weekNumber;
+      openOn(p, day(to, 1), layoff, recent);
+      if (weekOf(day(to, 1)) === weekOf(to) && JSON.stringify(p.state.workouts) + runsLine(p.state) + p.state.weekNumber !== before) P(`      NOT IDEMPOTENT: the next day's open moved the plan: ${sum(p)}`);
+    }
+  }
+  // late Sunday night, and year end
+  for (const [start, hour, label] of [["2026-03-15", 23, "Sunday 23:00"], ["2026-12-31", 12, "31 December (Thu)"], ["2026-12-27", 23, "Sunday 27 Dec 23:00"], ["2027-01-03", 12, "Sunday 3 Jan"]] as const) {
+    for (const [name, a] of [["lifter", { daysPerWeek: 3 }], ["hybrid-race", { daysPerWeek: 3, runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "10k", raceTargetDate: day(start, 70) }], ["starter", { daysPerWeek: 0, runFrequency: "new", runMode: "starter", weeklyRunDays: 2 }], ["rolling", { daysPerWeek: 0, runFrequency: "regular", runMode: "freeform", weeklyRunDays: 3, rollingGoal: "keep_fit" }]] as const) {
+      vi.setSystemTime(new Date(`${start}T${String(hour).padStart(2, "0")}:00:00`));
+      const p = setup(`${name} ${label}`, a as never, start);
+      P(`\n${name} set up ${label} (${start}): ${sum(p)}\n    ${check(p, "setup").join("; ") || "ok"}`);
+      const past = (p.state.runDays ?? []).filter((r) => r.date && r.date < start);
+      if (past.length) P(`    RUNS BEFORE THE PLAN: ${past.map((r) => r.date).join(",")}`);
+      for (const n of [1, 2, 8]) { openOn(p, day(start, n)); P(`    +${n}d (${p.today}): ${sum(p)} ${[...check(p, "x"), ...p.issues].join("; ")}`); p.issues.length = 0; }
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/clock.out", out.join("\n"));
+}, 600000);

@@ -73,7 +73,7 @@ export default function CircleWeeklyFocusSheet({
       open={open}
       onOpenChange={onOpenChange}
       title="Weekly focus"
-      description="One shared focus for the week. Only the focus you choose is shared — never numbers, meals, photos or plans."
+      description="One shared focus for the week. Only the focus you choose is shared, never your numbers, meals, photos or plans."
     >
       <div className="px-4 space-y-3 pb-2">
         <div className="space-y-2" role="radiogroup" aria-label="Weekly focus">
@@ -90,8 +90,8 @@ export default function CircleWeeklyFocusSheet({
               className={cn(
                 "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
                 selected === focus
-                  ? "bg-primary/10 border border-primary/40"
-                  : "bg-muted border border-transparent"
+                  ? "bg-card border border-primary ring-1 ring-primary"
+                  : "bg-muted chip-edge border border-transparent"
               )}
             >
               <p className="text-sm font-semibold text-foreground">

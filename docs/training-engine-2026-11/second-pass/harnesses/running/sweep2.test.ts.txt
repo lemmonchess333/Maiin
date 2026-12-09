@@ -1,0 +1,78 @@
+/**
+ * Two sweeps for the counts: (1) the week the re-entry after a break ends,
+ * against the 15% weekly hold and one long-run rung a week; (2) a runner who
+ * runs a fixed share of every session, against the plan's climb.
+ */
+import { it } from "vitest";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { simulateLiftSeason, DEFAULT_START, type LiftPersona } from "@/test/sim/liftSeason";
+import type { LifterSetup } from "@/test/sim/lifter";
+import { VirtualRunner, type RunSegment } from "@/test/sim/runner";
+
+const at = (weeks: number, days = 0) => localDateString(addLocalDays(parseLocalDate(DEFAULT_START), weeks * 7 + days));
+const NO_LIFTING = { lifter: { trainingAge: "novice", start1RM: {}, seedRir: 3 } as LifterSetup, sessionShare: 0, calibrates: false, tracked: [] as string[] };
+let share = 1;
+const original = VirtualRunner.prototype.run;
+VirtualRunner.prototype.run = function (segments: readonly RunSegment[], options?: { afterHeavyLegs?: boolean }) {
+  const segs = share === 1 ? segments : segments.map((s) => ({ ...s, ...(s.minutes ? { minutes: s.minutes * share } : {}), ...(s.km ? { km: s.km * share } : {}) }));
+  return original.call(this, segs, options);
+};
+const RUNNERS = [
+  { key: "new", freq: "new", vdot: 26, weeklyMinutes: 0, runningWeeks: 0 },
+  { key: "occ", freq: "occasional", vdot: 34, weeklyMinutes: 60, runningWeeks: 20 },
+  { key: "reg", freq: "regular", vdot: 44, weeklyMinutes: 200, runningWeeks: 150 },
+] as const;
+const RUNGS = [0, 6, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 25, 26, 28, 30, 32];
+
+it("re-entry exit", () => {
+  let n = 0, over15 = 0, over30 = 0, twoRungs = 0;
+  const worst: string[] = [];
+  for (const r of RUNNERS)
+    for (const goal of ["build_10k", "keep_fit", "faster_5k", "build_5k", "race-10k", "race-half", "race-marathon"] as const)
+      for (const len of [3, 4])
+        for (const days of [3, 4, 5]) {
+          share = 1;
+          const answers = goal.startsWith("race-") ? { runMode: "race_prep", raceDistance: goal.slice(5), raceTargetDate: at(30, 6) } : { runMode: "freeform", rollingGoal: goal };
+          const persona = { name: `rx-${r.key}-${goal}-${len}-${days}`, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, weeklyRunDays: days, experience: "beginner", ...answers } as never,
+            nutrition: "maintain", ...NO_LIFTING, breaks: Array.from({ length: len }, (_, i) => 10 + i), awayFromApp: false,
+            running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1 } } as unknown as LiftPersona;
+          const season = simulateLiftSeason(persona, { weeks: 10 + len + 10, seed: 7 });
+          const back = season.runWeeks.filter((w) => w.week >= 10 + len);
+          let worstRise = 0, worstAt = "";
+          for (let i = 1; i < back.length; i++) {
+            const a = back[i - 1], b = back[i];
+            if (a.plannedMinutes <= 0 || b.phase === "taper" || b.phase === "race") continue;
+            const rise = b.plannedMinutes / a.plannedMinutes - 1;
+            if (rise > worstRise) { worstRise = rise; worstAt = `wk${b.week}: ${Math.round(a.plannedMinutes)}->${Math.round(b.plannedMinutes)} min, long ${a.longKm}->${b.longKm} km`; }
+            if (RUNGS.indexOf(b.longKm) - RUNGS.indexOf(a.longKm) >= 2 && a.longKm > 0) twoRungs++;
+          }
+          n++;
+          if (worstRise > 0.15) over15++;
+          if (worstRise > 0.3) { over30++; worst.push(`${r.key} ${goal} ${days}d break ${len}w: +${Math.round(worstRise * 100)}% ${worstAt}`); }
+        }
+  console.log(`re-entry: ${n} seasons; a week after the break over +15%: ${over15}; over +30%: ${over30}; long run up two rungs in a week: ${twoRungs}`);
+  console.log(worst.join("\n"));
+}, 3_600_000);
+
+it("a fixed share of every run", () => {
+  const rows: string[] = [];
+  for (const r of RUNNERS)
+    for (const dist of ["10k", "half", "marathon"] as const)
+      for (const days of [3, 4, 5])
+        for (const s of [1, 0.9, 0.85, 0.8]) {
+          share = s;
+          const persona = { name: `fs-${r.key}-${dist}-${days}-${s}`, start: at(0, 0), answers: { trainingActivity: "running", primaryGoal: "running", daysPerWeek: 0, runFrequency: r.freq, runMode: "race_prep", raceDistance: dist, raceTargetDate: at(18, 6), weeklyRunDays: days, experience: "beginner" } as never,
+            nutrition: "maintain", ...NO_LIFTING, running: { runner: { vdot: r.vdot, weeklyMinutes: r.weeklyMinutes, runningWeeks: r.runningWeeks }, runShare: 1 } } as unknown as LiftPersona;
+          const season = simulateLiftSeason(persona, { weeks: 19, seed: 7 });
+          const build = season.runWeeks.filter((w) => w.week >= 3 && w.week <= 15);
+          const peakLong = Math.max(0, ...season.runWeeks.map((w) => w.longKm));
+          const noLong = build.filter((w) => w.longKm === 0).length;
+          const mins = build.map((w) => Math.round(w.plannedMinutes));
+          const counted = season.runWeeks.reduce((n, w) => n + w.counted, 0);
+          const offered = season.runWeeks.reduce((n, w) => n + w.offered, 0);
+          const longest = Math.max(0, ...season.runs.filter((x) => x.type !== "race").map((x) => x.done.km));
+          rows.push(`${r.key} ${dist} ${days}d ${s * 100}%: peak long ${peakLong} km, build weeks with no long run ${noLong}/${build.length}, build minutes ${Math.min(...mins)}-${Math.max(...mins)}, longest run done ${longest.toFixed(1)} km, counted ${counted}/${offered}`);
+        }
+  share = 1;
+  console.log(rows.join("\n"));
+}, 3_600_000);

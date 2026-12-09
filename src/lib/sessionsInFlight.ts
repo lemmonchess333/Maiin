@@ -61,6 +61,8 @@ export interface ResumableLift {
   dayIndex: number;
   /** How it was started, which decides the session Train rebuilds. */
   variant: SessionVariant;
+  /** Set when the session was started under a Switch gym kit override. */
+  gymProfileId?: string;
   sets: number;
   elapsedSeconds: number;
 }
@@ -117,9 +119,30 @@ function programmeDraftResumable(
   programState: Pick<ProgramState, "workouts" | "weekNumber">,
   context: SessionDayContext
 ): ResumableLift | null {
-  if (!draft.identity.startsWith("v1|programme")) return null;
   const day = programState.workouts?.[draft.dayIndex];
   if (!day || day.completed || day.skipped) return null;
+
+  if (draft.identity.startsWith("v1|gym:")) {
+    const [, scope, epoch, dayPart, dayName] = draft.identity.split("|");
+    const gymProfileId = scope?.slice("gym:".length);
+    if (
+      gymProfileId &&
+      epoch === `e${programState.weekNumber}` &&
+      dayPart === `d${draft.dayIndex}` &&
+      dayName === day.dayName
+    ) {
+      return {
+        dayIndex: draft.dayIndex,
+        variant: "full",
+        gymProfileId,
+        sets: setsDone(draft),
+        elapsedSeconds: draft.elapsedSeconds,
+      };
+    }
+    return null;
+  }
+
+  if (!draft.identity.startsWith("v1|programme")) return null;
   const variant = VARIANTS.find(
     (v) =>
       programmeDraftIdentity(
@@ -267,7 +290,7 @@ export function storedRunTemplate(config: RunConfig) {
 
 /**
  * A run under way, named as its card names it: its template's name
- * ("Easy 30", "Long 15K with race pace"), else its type ("Free run",
+ * ("Easy 30", "20 Min Tempo at race pace"), else its type ("Free run",
  * "Tempo run").
  */
 export function storedRunName(

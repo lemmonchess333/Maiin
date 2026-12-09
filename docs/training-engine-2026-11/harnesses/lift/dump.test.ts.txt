@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+it("dump", () => {
+  const p = buildOnboardingPlan({
+    primaryGoal: "hypertrophy", daysPerWeek: 4, equipment: "full_gym", gender: "male", experience: "beginner",
+    runFrequency: "none", runMode: "freeform", weeklyRunDays: 0, raceDistance: "10k", raceTargetDate: "",
+    injuries: ["none"], weightKg: 80, sessionMinutes: 60,
+  } as never, "recomp" as never, "2026-11-30");
+  console.log(Object.keys(p), Object.keys(p.programState));
+  console.log(JSON.stringify(p.programState.workouts[0], null, 1).slice(0, 2500));
+  console.log(JSON.stringify(p.weekSchedule));
+  console.log(JSON.stringify(p.profileUpdates));
+  console.log(JSON.stringify({ ...p.programState, workouts: undefined }).slice(0, 1500));
+});

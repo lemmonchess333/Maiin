@@ -160,6 +160,39 @@ describe("AdminModeration — a reported post's photos (Soc15 call 2)", () => {
   });
 });
 
+describe("AdminModeration — a reported Space post", () => {
+  const photo =
+    "https://firebasestorage.googleapis.com/v0/b/adaptive-fitness-af8bb.firebasestorage.app/o/space-photos%2Fposter%2F1764590000000.jpg?alt=media&token=t";
+
+  it("shows its title and its body together, with its photo", async () => {
+    h.list.mockResolvedValue(
+      answer([
+        {
+          ...report("r1", ""),
+          targetType: "space_post",
+          targetId: "runners:p1",
+          reportedTargetType: "space_post",
+          reportedTargetId: "runners:p1",
+          target: {
+            authorId: "poster",
+            title: "Saturday long run",
+            body: "Who is in",
+            spaceId: "runners",
+            photos: [photo],
+          },
+        },
+      ])
+    );
+    render(<AdminModeration />);
+    expect(await screen.findByText("Saturday long run")).toBeInTheDocument();
+    expect(screen.getByText("Who is in")).toBeInTheDocument();
+    const list = screen.getByRole("list", {
+      name: "Photos on the reported post",
+    });
+    expect(within(list).getByRole("img")).toHaveAttribute("src", photo);
+  });
+});
+
 function spaceCommentReport() {
   return {
     reportId: "r-space",

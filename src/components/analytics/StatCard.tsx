@@ -58,7 +58,7 @@ export default function StatCard({
     <Container
       {...(onClick ? { type: "button" as const } : {})}
       onClick={onClick}
-      className={`p-4 rounded-2xl bg-card text-left w-full card-shadow${onClick ? " transition-transform motion-safe:active:scale-[0.98]" : ""}`}
+      className={`p-4 rounded-2xl bg-card text-left w-full surface-flat${onClick ? " transition-transform motion-safe:active:scale-[0.98]" : ""}`}
     >
       <SectionLabel className="mb-2">{label}</SectionLabel>
 
@@ -88,7 +88,7 @@ export default function StatCard({
             it whole: on a narrow card the VALUE should give up width,
             never the unit that makes it meaningful. */}
         {unit && (
-          <span className="text-caption text-muted-foreground shrink-0">
+          <span className="text-caption font-mono tabular-nums text-muted-foreground shrink-0">
             {unit}
           </span>
         )}
@@ -132,6 +132,9 @@ export default function StatCard({
                 fill={`url(#${gradientId})`}
                 dot={false}
                 activeDot={false}
+                /* Still: its one home is "Score details", opened on a tap
+                   made to read it, beside the score chart that stays still
+                   for that reason (PerformanceIndexChart). */
                 isAnimationActive={false}
               />
             </AreaChart>

@@ -36,7 +36,7 @@ test("No equipment: a week of floor work, with no pull", async ({ page }) => {
     account = await signUp(page, "no-equipment");
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Lifting",
+      activity: "Strength first",
       liftDays: "4",
       liftMinutes: "45 min",
       equipment: "No equipment",
@@ -82,7 +82,7 @@ test("No equipment with a doorway bar: pull-ups, and still no Pull day at five d
     account = await signUp(page, "no-equipment-bar");
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Lifting",
+      activity: "Strength first",
       liftDays: "5",
       liftMinutes: "45 min",
       equipment: "No equipment",

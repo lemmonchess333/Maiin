@@ -11,43 +11,47 @@ already covers it — and extend the guard rather than relying on review.
 > notable live bug found this way was `hideWeightNumber` (a client toggle whose
 > write was rejected by the rules allow-list).
 
+> **Removed 8 December 2026 (#3815):** `archaeologyMarkers`, `claudeMdFreshness`,
+> `componentReachability`, `functionsMaxInstancesGuard`, `mirrorCrossTestGate`,
+> `requiredCheckComposition`, `stylesUsage`, `symbolReachability` and
+> `workflowJobTimeouts`. Nothing checks what they pinned; their rows are gone.
+> `localStorageGuard` and `unitTreatment` became lint rules, as their rows say.
+
 ## Drift between two copies (client `src/*` ↔ server `functions/*`)
 
 The standing hazard: a business rule lives in two physical copies that can
 disagree (`62a9cfa` — server engine diverged from the tested client engine and
 inflated new-user PI).
 
-| Guard                                   | Pins                                                                                                                                               |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `performanceEngineParity.cross.test.ts` | client/server performance engine produce identical scores                                                                                          |
-| `runModeResolution.cross.test.ts`       | client/server run-mode / race-goal / recovery resolvers agree                                                                                      |
-| `runEligibility.cross.test.ts`          | run-eligibility predicate identical across copies                                                                                                  |
-| `validatePlanPayload.cross.test.ts`     | plan-payload validation identical                                                                                                                  |
-| `challengeTiers.cross.test.ts`          | challenge-tier resolution identical                                                                                                                |
-| `aiScanQuota.parity.cross.test.ts`      | AI scan-quota accounting identical                                                                                                                 |
-| `raceDayCompletion.test.js` (functions) | not a cross-test: the server's race-day rule is a deliberate non-mirror of the client's slot rule (ADR-0008), so golden fixtures hold it           |
-| `mirrorCrossTestGate.test.ts`           | **meta-guard:** every `functions/*.js` that declares a mirror is either pinned by a cross-test or consciously classified as not-an-equality-mirror |
+| Guard                                   | Pins                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `performanceEngineParity.cross.test.ts` | client/server performance engine produce identical scores                                                                                |
+| `runModeResolution.cross.test.ts`       | client/server run-mode / race-goal / recovery resolvers agree                                                                            |
+| `runEligibility.cross.test.ts`          | run-eligibility predicate identical across copies                                                                                        |
+| `validatePlanPayload.cross.test.ts`     | plan-payload validation identical                                                                                                        |
+| `challengeTiers.cross.test.ts`          | challenge-tier resolution identical                                                                                                      |
+| `aiScanQuota.parity.cross.test.ts`      | AI scan-quota accounting identical                                                                                                       |
+| `raceDayCompletion.test.js` (functions) | not a cross-test: the server's race-day rule is a deliberate non-mirror of the client's slot rule (ADR-0008), so golden fixtures hold it |
 
 ## Persisted-field integrity
 
 A persisted field has consumers that read it from a different location; a write
 must carry every mirrored/derived companion.
 
-| Guard                                  | Pins                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `profileFieldParity.cross.test.ts`     | `firestore.rules allowedUserFields()` ↔ `profileSanitizer.js` allow-list parity (a miss = silent data-loss / `hideWeightNumber`-class bug)                                                                                                                                                                                                                                                                         |
-| `effectiveTargetsSingleSource.test.ts` | the day-type macro splitter is imported only by `useEffectiveTargets` — no component re-derives macros                                                                                                                                                                                                                                                                                                             |
-| `nutritionPhase.test.ts`               | the single `getNutritionPhase` accessor + footgun guard (no calorie/macro module reads `programState.goal`)                                                                                                                                                                                                                                                                                                        |
-| `firestoreWriteGuard.test.ts`          | no raw `setDoc`/`addDoc`/`updateDoc`/`deleteDoc` outside `firestoreWrite.ts` + `offlineQueue.ts` (guarded wrappers strip `undefined` + survive offline replay)                                                                                                                                                                                                                                                     |
-| `localStorageGuard.test.ts`            | no reference to the `localStorage` global outside `src/lib/localStore.ts` — one door handles absent storage, a throwing getter and per-call throws, and reports whether a write landed; `public/init.js` (pre-bundle theme read) is the structural exception and the allow-list is empty. Companion `localStorageUidScoping.test.ts` walks the door's call sites and requires every per-account key to carry a uid |
+| Guard                                      | Pins                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `profileFieldParity.cross.test.ts`         | `firestore.rules allowedUserFields()` ↔ `profileSanitizer.js` allow-list parity (a miss = silent data-loss / `hideWeightNumber`-class bug)                                                                                                                                                                                                                                                                         |
+| `effectiveTargetsSingleSource.test.ts`     | the day-type macro splitter is imported only by `useEffectiveTargets` — no component re-derives macros                                                                                                                                                                                                                                                                                                             |
+| `nutritionPhase.test.ts`                   | the single `getNutritionPhase` accessor + footgun guard (no calorie/macro module reads `programState.goal`)                                                                                                                                                                                                                                                                                                        |
+| `firestoreWriteGuard.test.ts`              | no raw `setDoc`/`addDoc`/`updateDoc`/`deleteDoc` outside `firestoreWrite.ts` + `offlineQueue.ts` (guarded wrappers strip `undefined` + survive offline replay)                                                                                                                                                                                                                                                     |
+| `no-restricted-globals` (eslint.config.js) | no reference to the `localStorage` global outside `src/lib/localStore.ts` — one door handles absent storage, a throwing getter and per-call throws, and reports whether a write landed; `public/init.js` (pre-bundle theme read) is the structural exception and the allow-list is empty. Companion `localStorageUidScoping.test.ts` walks the door's call sites and requires every per-account key to carry a uid |
 
 ## Cloud Functions deploy safety
 
-| Guard                                | Pins                                                                                                                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `functionsMaxInstancesGuard.test.ts` | every inline HTTP/trigger function declares a `runWith({ maxInstances })` cap (uncapped = £100s/hr runaway risk)      |
-| `functionsScheduleUtcGuard.test.ts`  | every `.pubsub.schedule(...)` anchors to UTC (a Europe/London anchor drifts an hour under BST — shipped bug, PR #815) |
-| `functionsV1ApiGuard.test.ts`        | `index.js` uses the 1st-gen `firebase-functions/v1` API; no live `functions.config()` (throws under v7)               |
+| Guard                               | Pins                                                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `functionsScheduleUtcGuard.test.ts` | every `.pubsub.schedule(...)` anchors to UTC (a Europe/London anchor drifts an hour under BST — shipped bug, PR #815) |
+| `functionsV1ApiGuard.test.ts`       | `index.js` uses the 1st-gen `firebase-functions/v1` API; no live `functions.config()` (throws under v7)               |
 
 ## Supply chain
 
@@ -57,10 +61,8 @@ must carry every mirrored/derived companion.
 
 ## CI composition
 
-| Guard                              | Pins                                                                                                                                                                                                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requiredCheckComposition.test.ts` | the required `unit` job runs lint, the suite, the deploy verifiers' offline tests and the dist-size ratchet; `npm run verify` runs exactly the checks `unit` runs, no more and no fewer, and `test:verifiers` runs exactly the verifier step's commands (verify had skipped those tests, and ran a check no workflow ran) |
-| `workflowJobTimeouts.test.ts`      | every job that takes a runner sets its own whole-number `timeout-minutes`; a step-level one does not count (nine jobs had GitHub's six-hour default, six in the release chain, where one hang would hold the `production-release` queue)                                                                                  |
+| Guard | Pins |
+| ----- | ---- |
 
 ## State-machine correctness
 
@@ -86,8 +88,6 @@ prints the new floor when the count drops, so the next PR can lower it.
 
 | Guard                              | Pins                                                                                                                                                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stylesUsage.test.ts`              | every class and keyframe declared in `src/styles/*.css` is referenced by src or another stylesheet; `KNOWN_DEAD` (20 classes + 1 keyframe) is delete-only                                                                             |
-| `archaeologyMarkers.test.ts`       | PR citations + ISO dates + "used to" inside non-test comments across `src/` and `functions/` — baseline 790, never total comment share (a share ratchet rewards deleting the load-bearing comments)                                   |
 | `scripts/check-dist-size.mjs` (CI) | per-chunk and total JS size against `scripts/dist-size.baseline.json`: >5% growth (or +2 kB on small chunks) fails, a new chunk ≥20 kB must be added deliberately; `--update` rewrites the baseline — in the same PR, with the reason |
 
 ## Hosting & CSP
@@ -101,13 +101,11 @@ prints the new floor when the count drops, so the next PR can lower it.
 Code nobody reaches and prose nobody checks are the same failure: a claim that
 reads as live. These gates hold the inventory honest in both directions.
 
-| Guard                                                                 | Pins                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `symbolReachability.test.ts`                                          | every `export function` under `src/lib`, `src/features`, `src/hooks`, `src/utils`, `src/pages`, `functions/lib` has a caller outside its module; the pinned-orphan list is delete-only and must stay true                                                                                                                             |
-| `componentReachability.test.ts`                                       | every `.tsx` under `src/components` and `src/features` is rendered by something that is not a test; the allowlist is empty                                                                                                                                                                                                            |
-| `claudeMdFreshness.test.ts`                                           | CLAUDE.md names every `src/features` module and every ADR, describes no retired feature, carries no file counts; its Pages table names every `path=` in `src/App.tsx` and no other (`/dev/*` allowlisted), and every page/lib file it names exists                                                                                    |
-| `unitTreatment.test.ts` + `functions/__tests__/unitTreatment.test.js` | one unit treatment ("60 kg", "5.2 km" — spaced) in rendered client code AND in server-composed copy (feed summaries, notifications, challenge names); the server exempt set is empty                                                                                                                                                  |
-| `tsconfig.scripts.json` (in `tsc -b`)                                 | every `scripts/*.ts` and `e2e/**/*.ts` file compiles against the real `src/` exports, so a helper deleted or renamed in `src/` fails the build instead of the capture workflow's seed step (a `seed-rich-user.ts` import of a deleted export shipped green through unit, lint and e2e CI and broke only when the emulator rig ran it) |
+| Guard                                                                        | Pins                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tropos/unit-treatment` (lint) + `functions/__tests__/unitTreatment.test.js` | one unit treatment ("60 kg", "5.2 km" — spaced) in rendered client code AND in server-composed copy (feed summaries, notifications, challenge names); the server exempt set is empty                                                                                                                                                  |
+| `tropos/date-treatment` + `tropos/time-treatment` (lint)                     | one date ("22 Aug", day first, via `formatters.ts`, never a stored day key as stored) and one time of day ("13:13", via `formatTimeOfDay`, no AM/PM) in client code; `scripts/eslint/tropos-rules.test.ts` holds each shape they refuse                                                                                               |
+| `tsconfig.scripts.json` (in `tsc -b`)                                        | every `scripts/*.ts` and `e2e/**/*.ts` file compiles against the real `src/` exports, so a helper deleted or renamed in `src/` fails the build instead of the capture workflow's seed step (a `seed-rich-user.ts` import of a deleted export shipped green through unit, lint and e2e CI and broke only when the emulator rig ran it) |
 
 ## Adding a new guard
 

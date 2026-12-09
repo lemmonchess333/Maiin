@@ -5,15 +5,16 @@
  * and gone once there are props.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { FeedItem } from "../../../hooks/useSocialFeed";
 
+const giveHighFiveMock = vi.fn().mockResolvedValue(true);
 vi.mock("../../../lib/auth", () => ({
   useAuth: () => ({ user: { uid: "viewer" }, profile: null }),
 }));
 vi.mock("../../../lib/socialApi", () => ({
-  giveHighFive: vi.fn(),
+  giveHighFive: (...args: unknown[]) => giveHighFiveMock(...args),
   getKudosList: vi.fn(async () => []),
   blockUser: vi.fn(),
 }));
@@ -32,7 +33,10 @@ vi.mock("../BlockAwareAvatar", () => ({ default: () => <div /> }));
 
 import ActivityCard from "../ActivityCard";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  giveHighFiveMock.mockClear();
+});
 
 function item(authorId: string, kudosCount: number): FeedItem {
   return {
@@ -58,19 +62,18 @@ function renderCard(feedItem: FeedItem) {
 
 const FIRST = "Be the first to give props";
 
-describe("ActivityCard — the first props", () => {
-  it("asks for the first props on someone else's session", () => {
+describe("ActivityCard — calm 1-tap props without guilt prompts or double-tap bursts", () => {
+  it("never shows the passive guilt prompt on zero-props cards", () => {
     renderCard(item("author", 0));
-    expect(screen.getByText(FIRST)).toBeInTheDocument();
+    expect(screen.queryByText(FIRST)).toBeNull();
+    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
   });
 
-  it("says nothing of it on the reader's own session", () => {
-    renderCard(item("viewer", 0));
-    expect(screen.queryByText(FIRST)).toBeNull();
-  });
-
-  it("says nothing of it once there are props", () => {
-    renderCard(item("author", 3));
-    expect(screen.queryByText(FIRST)).toBeNull();
+  it("gives props cleanly with a single tap on the Props button", () => {
+    renderCard(item("author", 0));
+    const propsBtn = screen.getByRole("button", { name: /give props/i });
+    fireEvent.click(propsBtn);
+    expect(giveHighFiveMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
   });
 });

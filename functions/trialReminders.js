@@ -78,7 +78,11 @@ async function remindOne(uid, deps) {
     timeZone: data.timezone,
     manageUrl: deps.manageUrl,
   });
-  await deps.sendEmail({ to, ...message });
+  await deps.sendEmail({
+    to,
+    ...message,
+    idempotencyKey: `trialReminder/${uid}/${trial.endsAt}`,
+  });
 
   // Marked only while it is still the trial that was reminded about.
   const sentAt = new Date(nowMs).toISOString();
@@ -96,9 +100,18 @@ async function remindOne(uid, deps) {
   return "emailed";
 }
 
+const SWEEP_TIME_LIMIT_MS = 240_000;
+
 /** One run: every record whose reminder time has passed in the look back. */
 async function runSweep(deps) {
-  const { db, nowMs, logger } = deps;
+  const {
+    db,
+    nowMs,
+    logger,
+    clock = Date.now,
+    timeLimitMs = SWEEP_TIME_LIMIT_MS,
+  } = deps;
+  const started = clock();
   const snapshot = await db
     .collection("users")
     .where(
@@ -110,6 +123,11 @@ async function runSweep(deps) {
     .get();
   const outcomes = {};
   for (const doc of snapshot.docs) {
+    if (clock() - started > timeLimitMs) {
+      outcomes["stopped-at-time-limit"] =
+        (outcomes["stopped-at-time-limit"] || 0) + 1;
+      break;
+    }
     let outcome;
     try {
       outcome = await remindOne(doc.id, deps);

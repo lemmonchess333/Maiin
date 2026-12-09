@@ -40,7 +40,7 @@ import { isNativePlatform } from "@/lib/platform";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 
 const ROW =
-  "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted";
+  "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted chip-edge";
 const LABEL = "min-w-[min(100%,8em)] flex-1";
 
 /** Apple Health choices remain independent: steps, Watch HR, and export.
@@ -260,6 +260,7 @@ export default function HealthSection({
     setBusy("export");
     try {
       if (next && !(await requestWorkoutWritePermission())) {
+        await refresh();
         toast.error("Allow Tropos to add workouts in Apple Health settings.");
         return;
       }
@@ -313,7 +314,7 @@ export default function HealthSection({
         <SectionHeading size="compact">Steps</SectionHeading>
         {pending && <Skeleton className="h-[4.5rem] w-full rounded-lg" />}
         {!pending && status === "unavailable" && (
-          <div className="p-4 rounded-lg bg-muted">
+          <div className="p-4 rounded-lg bg-muted chip-edge">
             <p className="text-sm text-foreground">Not available here</p>
             <p className="text-xs text-muted-foreground">
               Step tracking uses Apple Health, available in the Tropos iOS app.
@@ -452,13 +453,16 @@ export default function HealthSection({
                       Not available here
                     </p>
                   )}
-                  {writeAvailable === true && prefs.saveWorkoutsToHealth && (
-                    <p className="text-xs font-medium text-foreground mt-1">
-                      {writeAuthorization === "authorized"
-                        ? "Ready to save synced runs"
-                        : "Apple Health access needs attention"}
-                    </p>
-                  )}
+                  {writeAvailable === true &&
+                    prefs.saveWorkoutsToHealth &&
+                    !!uid &&
+                    !isWorkoutExportLocallyDisabled(uid) && (
+                      <p className="text-xs font-medium text-foreground mt-1">
+                        {writeAuthorization === "authorized"
+                          ? "Ready to save synced runs"
+                          : "Apple Health access needs attention"}
+                      </p>
+                    )}
                 </div>
                 <Toggle
                   className="ml-auto"
@@ -475,6 +479,8 @@ export default function HealthSection({
               </div>
               {writeAvailable === true &&
                 prefs.saveWorkoutsToHealth &&
+                !!uid &&
+                !isWorkoutExportLocallyDisabled(uid) &&
                 writeAuthorization !== "authorized" &&
                 writeAuthorization !== null && (
                   <Banner
@@ -492,7 +498,13 @@ export default function HealthSection({
                         variant="secondary"
                         onClick={async () => {
                           if (writeAuthorization === "notDetermined") {
-                            await requestWorkoutWritePermission();
+                            const granted =
+                              await requestWorkoutWritePermission();
+                            if (granted && uid && isNativePlatform()) {
+                              const { reconcilePendingHealthExports } =
+                                await import("@/lib/healthWorkoutExport");
+                              await reconcilePendingHealthExports(uid);
+                            }
                             await refresh();
                           } else {
                             await openHealthSettings();
@@ -509,7 +521,7 @@ export default function HealthSection({
             </>
           )}
           {showPendingExports && (
-            <div className="p-3 rounded-lg bg-muted space-y-2">
+            <div className="p-3 rounded-lg bg-muted space-y-2 chip-edge">
               <p className="text-sm font-medium text-foreground">
                 {pendingExports} Apple Health{" "}
                 {pendingExports === 1 ? "update" : "updates"} pending
@@ -539,7 +551,7 @@ export default function HealthSection({
       )}
 
       {CONNECTED_TRAINING_RELEASED && failed && (
-        <div className="p-3 rounded-lg bg-muted space-y-2">
+        <div className="p-3 rounded-lg bg-muted space-y-2 chip-edge">
           <p className="text-sm text-foreground">
             Couldn’t load your connected training choices.
           </p>

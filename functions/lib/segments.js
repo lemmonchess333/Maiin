@@ -74,9 +74,10 @@
  * account's deletion state in the transaction that makes it.
  */
 
-const { isVolumeEligibleRun } = require("./runEligibility");
+const { isVolumeEligibleRun, isTreadmillRun } = require("./runEligibility");
 const { sourceActivityDateKey } = require("./challengeActivityWindow");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
+const { isStatusActive, isTombstoneLive } = require("./accountDeletionStatus");
 const { displayNameRefusal } = require("./objectionableText");
 const { isDocumentId } = require("./documentId");
 const { carriedName } = require("./identityResync");
@@ -159,9 +160,6 @@ const zonesCol = (db, uid) =>
 function effortId(runId, segmentId, lap) {
   return `${runId}_${segmentId}_${lap}`;
 }
-
-const isTreadmillRun = (data) =>
-  data.place === "treadmill" || data.activityType === "treadmill";
 
 /** Whether a saved run is matched to segments at all. */
 function isMatchableRun(data) {
@@ -440,6 +438,7 @@ async function shownPostOf(tx, db, uid, runId, cache) {
     if (
       a &&
       a.authorId === uid &&
+      a.flagged !== true &&
       SHOWN_VISIBILITIES.includes(a.visibility)
     )
       post = activityId;
@@ -565,36 +564,52 @@ async function readSegmentBoard(db, { viewerUid, segmentId }) {
   if (rows.length === 0) return { entries: [] };
 
   const uids = rows.map((r) => r.uid);
-  const [viewerBlocks, blockedViewer, restricted, profiles, posts] =
-    await Promise.all([
-      db.collection("blocks").doc(viewerUid).collection("users").get(),
-      db.getAll(
-        ...uids.map((u) =>
-          db.collection("blocks").doc(u).collection("users").doc(viewerUid)
-        )
-      ),
-      db.getAll(
-        ...uids.map((u) => db.collection("globalRestrictedUids").doc(u))
-      ),
-      db.getAll(
-        ...uids.map((u) =>
-          db.collection("users").doc(u).collection("public").doc("profile")
-        )
-      ),
-      db.getAll(
-        ...rows.map((r) => db.collection("activities").doc(r.activityId))
-      ),
-    ]);
+  const [
+    viewerBlocks,
+    blockedViewer,
+    restricted,
+    deleting,
+    tombstones,
+    profiles,
+    posts,
+  ] = await Promise.all([
+    db.collection("blocks").doc(viewerUid).collection("users").get(),
+    db.getAll(
+      ...uids.map((u) =>
+        db.collection("blocks").doc(u).collection("users").doc(viewerUid)
+      )
+    ),
+    db.getAll(
+      ...uids.map((u) => db.collection("globalRestrictedUids").doc(u))
+    ),
+    db.getAll(
+      ...uids.map((u) => db.collection("accountDeletionRequests").doc(u))
+    ),
+    db.getAll(...uids.map((u) => db.collection("deletedAccounts").doc(u))),
+    db.getAll(
+      ...uids.map((u) =>
+        db.collection("users").doc(u).collection("public").doc("profile")
+      )
+    ),
+    db.getAll(
+      ...rows.map((r) => db.collection("activities").doc(r.activityId))
+    ),
+  ]);
   const blocked = new Set(viewerBlocks.docs.map((d) => d.id));
   const candidates = rows
     .map((row, i) => ({ row, i }))
     .filter(({ row, i }) => {
       if (blocked.has(row.uid) || blockedViewer[i].exists) return false;
       if (restricted[i].exists || !profiles[i].exists) return false;
+      if (deleting[i].exists && isStatusActive(deleting[i].data()?.status))
+        return false;
+      if (tombstones[i].exists && isTombstoneLive(tombstones[i].data()))
+        return false;
       const post = posts[i].exists ? posts[i].data() : null;
       return (
         !!post &&
         post.authorId === row.uid &&
+        post.flagged !== true &&
         SHOWN_VISIBILITIES.includes(post.visibility)
       );
     });

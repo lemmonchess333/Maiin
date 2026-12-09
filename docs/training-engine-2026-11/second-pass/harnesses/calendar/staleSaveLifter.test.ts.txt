@@ -1,0 +1,47 @@
+/** Calendar audit: a lift-plan save before the lift rollover, for a pure lifter. */
+import { writeFileSync } from "node:fs";
+import { it, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
+import { liftPlanInput, savedLiftPlan } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { INTERMEDIATE_MAN, NOVICE_MAN } from "@/test/sim/liftPersonas";
+import { day, openOn, rebuild } from "./lib";
+import { capture, personFrom } from "./snapshots";
+import { describe, line } from "./inv";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit-2/";
+
+it("lifter: a lift save before the rollover", () => {
+  const out: string[] = [];
+  const stat = { cases: 0, doneCarried: 0, weekNotAdvanced: 0 };
+  for (const persona of [INTERMEDIATE_MAN, NOVICE_MAN]) {
+    const snaps = capture(persona, 14, "2026-03-09");
+    for (const sun of snaps.filter((s) => new Date(s.date + "T12:00").getDay() === 0)) {
+      stat.cases++;
+      const monday = day(sun.date, 1);
+      const c = personFrom(sun, "control");
+      openOn(c, monday);
+      const l = personFrom(sun, "liftSave");
+      l.today = monday;
+      vi.setSystemTime(new Date(`${monday}T01:00:00`));
+      const saved = savedLiftPlan(l.profile);
+      rebuild(l, liftPlanInput({ profile: l.profile, programState: l.state, saved, draft: { ...saved }, recentLayoff: "none", recentRuns: null, lastSets: lastSetsByExercise(sun.workouts as never) }), "lift save");
+      openOn(l, monday);
+      const lc = describe(c.state, c.profile, monday);
+      const ll = describe(l.state, l.profile, monday);
+      if (ll.done > 0) stat.doneCarried++;
+      if (ll.weekNumber !== lc.weekNumber) stat.weekNotAdvanced++;
+      out.push(`${persona.name} plan of ${sun.date}:\n   control ${line(lc)}\n   saved   ${line(ll)}`);
+      // and the week after
+      openOn(c, day(monday, 7));
+      openOn(l, day(monday, 7));
+      out.push(`   +7 control ${line(describe(c.state, c.profile, day(monday, 7)))}\n   +7 saved   ${line(describe(l.state, l.profile, day(monday, 7)))}`);
+    }
+  }
+  out.unshift(JSON.stringify(stat));
+  writeFileSync(`${OUT}staleSaveLifter.out`, out.join("\n"));
+  console.log(JSON.stringify(stat));
+}, 600_000);

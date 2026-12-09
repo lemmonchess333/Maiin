@@ -37,15 +37,8 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
   const [busy, setBusy] = useState<"uploading" | "removing" | null>(null);
 
   const hasPhoto = !!profile.photoURL;
-  const name = profile.displayName || "";
-  const initials = name
-    ? name
-        .split(" ")
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
-    : "";
+  const trimmed = (profile.displayName || "").trim();
+  const initials = trimmed ? Array.from(trimmed)[0].toUpperCase() : "";
 
   const handlePick = useCallback(() => {
     fileRef.current?.click();
@@ -88,9 +81,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
           logger.error("uploadProfilePhoto failed:", err);
           const code = (err as { code?: string } | null)?.code;
           if (code === "storage/unauthorized" || code === "permission-denied") {
-            toast.error(
-              "Upload not permitted. Try again in a minute — the server may need to update."
-            );
+            toast.error("Upload not permitted. Try again in a minute.");
           } else if (code === "storage/canceled") {
             toast.error("Upload cancelled.");
           } else if (code === "storage/retry-limit-exceeded") {
@@ -145,16 +136,16 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
         {hasPhoto ? (
           <Avatar
             photoURL={profile.photoURL}
-            displayName={name || "You"}
+            displayName={trimmed || "You"}
             fallbackInitial={initials || undefined}
             size="xl"
             className="size-14"
           />
         ) : (
-          // The brand /10 chip: on /20 the initials measured 4.13:1.
+          // A neutral /10 chip, the chrome's tint (DS10 call 1).
           <div className="size-full rounded-full bg-primary/10 flex items-center justify-center">
             {initials ? (
-              <span className="text-lg font-bold text-lifting-strong">
+              <span className="text-lg font-bold text-foreground">
                 {initials}
               </span>
             ) : (
@@ -213,7 +204,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
               type="button"
               onClick={handleRemove}
               disabled={!!busy}
-              className="w-full py-3 rounded-xl bg-muted text-foreground text-sm font-medium flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-transform"
+              className="w-full py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-transform"
             >
               {busy === "removing" ? (
                 <>

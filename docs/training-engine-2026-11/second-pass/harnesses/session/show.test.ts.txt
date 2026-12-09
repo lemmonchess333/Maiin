@@ -1,0 +1,6 @@
+import { it } from "vitest";
+import { build } from "./checks";
+it("show", () => {
+  const p = build({ primaryGoal: "strength", daysPerWeek: 3, experience: "intermediate" });
+  for (const d of p.programState.workouts) console.log(d.dayName, d.exercises.map((e) => `${e.exerciseId}(${e.name}) ${e.sets}x${e.reps}${e.repRangeMax ? "-" + e.repRangeMax : ""} ${e.weight}${e.isAccessory ? " acc" : ""}${e.supersetWith ? " SS" : ""}`).join(" | "));
+});

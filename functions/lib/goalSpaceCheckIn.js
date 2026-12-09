@@ -130,15 +130,20 @@ async function weeklyCheckIn({ firestore, uid, spaceId, weekKey, weeklyFocus, no
 
   const eventId = `${uid}_${weekKey}`;
   return firestore.runTransaction(async (tx) => {
+    const spaceRef = firestore.doc(`goalSpaces/${spaceId}`);
     const eventRef = firestore.doc(`goalSpaces/${spaceId}/events/${eventId}`);
     // Independent reads — one round trip, not two (shorter tx window,
     // fewer contention replays).
-    const [memberSnap, eventSnap] = await Promise.all([
+    const [spaceSnap, memberSnap, eventSnap] = await Promise.all([
+      tx.get(spaceRef),
       tx.get(firestore.doc(`goalSpaces/${spaceId}/members/${uid}`)),
       tx.get(eventRef),
     ]);
     if (!memberSnap.exists) {
       throw new GoalSpaceError("permission-denied", "not a member");
+    }
+    if (!spaceSnap.exists || spaceSnap.data().active !== true) {
+      throw new GoalSpaceError("failed-precondition", "circle has ended");
     }
     if (!eventSnap.exists) {
       tx.set(eventRef, {
@@ -179,14 +184,19 @@ async function backWeeklyCheckIn({ firestore, uid, spaceId, eventId }) {
   }
 
   return firestore.runTransaction(async (tx) => {
+    const spaceRef = firestore.doc(`goalSpaces/${spaceId}`);
     const eventRef = firestore.doc(`goalSpaces/${spaceId}/events/${eventId}`);
-    // Wave 1 — caller membership + event are independent reads.
-    const [callerSnap, eventSnap] = await Promise.all([
+    // Wave 1 — circle status + caller membership + event are independent reads.
+    const [spaceSnap, callerSnap, eventSnap] = await Promise.all([
+      tx.get(spaceRef),
       tx.get(firestore.doc(`goalSpaces/${spaceId}/members/${uid}`)),
       tx.get(eventRef),
     ]);
     if (!callerSnap.exists) {
       throw new GoalSpaceError("permission-denied", "not a member");
+    }
+    if (!spaceSnap.exists || spaceSnap.data().active !== true) {
+      throw new GoalSpaceError("failed-precondition", "circle has ended");
     }
     if (!eventSnap.exists || eventSnap.data().kind !== "weekly_check_in") {
       throw new GoalSpaceError("not-found", "no such check-in");

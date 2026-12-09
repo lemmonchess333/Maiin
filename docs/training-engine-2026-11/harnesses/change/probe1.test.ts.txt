@@ -1,0 +1,39 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { liftPlanInput, savedLiftPlan } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { INTERMEDIATE_MAN, DUMBBELL_BEGINNER } from "@/test/sim/liftPersonas";
+import { TRAIL_50K } from "@/test/sim/runPersonas";
+import { BASE_ANSWERS, rebuild } from "./lib";
+import { capture, personFrom } from "./snapshots";
+const out: string[] = [];
+const show = (st: { workouts: { dayName: string; exercises: { exerciseId: string; sets: number; reps: number; weight: number }[] }[] }) => st.workouts.map((d) => `  ${d.dayName}: ${d.exercises.map((e) => `${e.exerciseId} ${e.sets}x${e.reps}@${e.weight}`).join(", ")}`).join("\n");
+it("probe", () => {
+  // 1. dumbbell beginner changes kit
+  let snaps = capture(DUMBBELL_BEGINNER, 3, "2026-03-09");
+  let s = snaps[9];
+  out.push(`DB BEGINNER ${s.date} kit=${s.profile.equipment} barbellAtHome=${s.profile.barbellAtHome}\n${show(s.state)}`);
+  for (const e of ["full_gym", "none", "minimal"] as const) {
+    const p = personFrom(s, e); const saved = savedLiftPlan(p.profile);
+    rebuild(p, liftPlanInput({ profile: p.profile, programState: p.state, saved, draft: { ...saved, equipment: e as never, barbellAtHome: false, pullUpBar: false }, recentLayoff: "none", recentRuns: null }), e);
+    out.push(`-> kit ${e}\n${show(p.state)}\n issues ${p.issues.join(";")}`);
+  }
+  // 2. intermediate man: last sets for db-curl
+  snaps = capture(INTERMEDIATE_MAN, 6, "2026-03-09");
+  s = snaps[37];
+  const ls = lastSetsByExercise(s.workouts as never);
+  out.push(`INTERMEDIATE lastSets db-curl ${JSON.stringify(ls.get("db-curl"))} plan=${JSON.stringify(s.state.workouts.flatMap((d) => d.exercises).filter((e) => e.exerciseId === "db-curl").map((e) => [e.sets, e.reps, e.weight]))} smallPlates=${s.state.settings?.smallPlates}`);
+  // 3. trail-50k RDL
+  snaps = capture(TRAIL_50K, 8, "2026-03-09");
+  s = snaps[37];
+  const ls2 = lastSetsByExercise(s.workouts as never);
+  out.push(`TRAIL lastSets RDL ${JSON.stringify(ls2.get("romanian-deadlift"))} plan=${JSON.stringify(s.state.workouts.flatMap((d) => d.exercises).filter((e) => e.exerciseId === "romanian-deadlift").map((e) => [e.sets, e.reps, e.weight]))}\n${show(s.state)}`);
+  // 4. setup with a shoulder injury
+  for (const kit of ["full_gym", "home_gym"] as const) for (const days of [2, 3, 4, 6]) {
+    const plan = buildOnboardingPlan({ ...BASE_ANSWERS, daysPerWeek: days, equipment: kit, injuries: ["shoulder"] } as never, "maintain" as never, "2026-03-09");
+    const lm = plan.programState.workouts.flatMap((d) => d.exercises).filter((e) => e.exerciseId.includes("landmine"));
+    out.push(`SETUP shoulder ${kit} ${days}d landmine: ${JSON.stringify(lm.map((e) => [e.exerciseId, e.sets, e.reps, e.weight]))}`);
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/probe1.out", out.join("\n"));
+});

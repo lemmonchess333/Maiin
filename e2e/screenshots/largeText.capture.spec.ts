@@ -14,7 +14,9 @@
  * on Following and on Explore, a Space, a profile and its followers and
  * following, Settings and every section of it, Train's exercise menu, a
  * workout, a run before, during and after, the exercise, run and workout
- * detail pages, the Weekly review, sign-up, setup and the Pro page. The
+ * detail pages, the Weekly review, sign-up, setup (with the health-details
+ * agreement, and its Not now) and the Pro page, and the same agreement as
+ * an account set up before it meets it, before the app. The
  * sheets: the weight log,
  * the streak's days, Social's notifications and a run's share and
  * rename sheets,
@@ -48,13 +50,14 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import {
-  openSignUpForm,
+  openSetup,
   openSignInForm,
+  saveYourPlanWithEmail,
   signInAsTestUser,
 } from "../helpers/auth";
 import { setTestUserTier } from "../helpers/testUserTier";
 import { emulatorActive } from "../helpers/emulator";
-import { SETUP } from "../../src/test/journeyScreens";
+import { SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleCommunity } from "../helpers/settleCommunity";
 import { brokenWords, layoutBreaks } from "../helpers/layoutBreaks";
 import {
@@ -63,7 +66,7 @@ import {
   runCircuitUntil,
   TEN_MINUTE_CIRCUIT,
 } from "../helpers/circuit";
-import { verifySignupEmail } from "../helpers/verifySignupEmail";
+import { finishSetupWithoutHealthConsent } from "../helpers/healthConsent";
 
 const WIDTHS = [393, 320] as const;
 const SCALES = [135, 200] as const;
@@ -427,8 +430,7 @@ test.describe("large text", () => {
       await ready(page, start);
       await start.click();
       await page
-        .getByRole("button", { name: /^Complete / })
-        .first()
+        .getByRole("button", { name: /^Log (set|warm-up)\b/ })
         .waitFor({ timeout: 20_000 });
       await page.waitForTimeout(1500);
       await measure(page, "workout", width, found);
@@ -461,7 +463,9 @@ test.describe("large text", () => {
       expect(found).toEqual([]);
     });
 
-    test(`sign-up, setup and Pro at ${width}px`, async ({ page }) => {
+    test(`sign-in, setup, Save your plan and the trial offer at ${width}px`, async ({
+      page,
+    }) => {
       test.setTimeout(300_000);
       await page.setViewportSize({ width, height: 852 });
       const found: string[] = [];
@@ -483,26 +487,18 @@ test.describe("large text", () => {
       await openSignInForm(page);
       await page.waitForTimeout(500);
       await measure(page, "sign-in", width, found);
+      // Setup before the account (A6).
       await page.goto("/");
-      await openSignUpForm(page);
-      await page.waitForTimeout(500);
-      await measure(page, "sign-up", width, found);
-
+      await openSetup(page);
       const email = `e2e-large-text-${width}-${Date.now()}@tropos.test`;
-      await page.fill("#login-email", email);
-      await page.fill("#login-password", "test-password-123");
+      await measure(page, "setup-sport", width, found);
       await page
-        .getByRole("button", { name: /create account/i })
-        .click({ timeout: 8000 });
-      await verifySignupEmail(page, email);
-
-      await page
-        .getByRole("button", { name: /build muscle/i })
-        .waitFor({ state: "visible", timeout: 30_000 });
-      await measure(page, "setup-goal", width, found);
-      await page.getByRole("button", { name: /build muscle/i }).click();
+        .getByRole("radio", { name: "Run + strength", exact: true })
+        .click();
       await next();
-      await page.getByRole("radio", { name: "Both", exact: true }).click();
+      await measure(page, "setup-goal", width, found);
+      await page.getByRole("radio", { name: /build muscle/i }).click();
+      await next();
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
@@ -534,6 +530,20 @@ test.describe("large text", () => {
       await page.getByRole("button", { name: /full gym/i }).click();
       await page.getByRole("button", { name: /some experience/i }).click();
       await next();
+      // Priv1 call 1: the agreement to store health details, as asked and
+      // as Not now leaves it.
+      await page
+        .getByRole("heading", { name: SETUP.healthDetails, level: 1 })
+        .waitFor({ timeout: 8000 });
+      await measure(page, "setup-health", width, found);
+      await page.getByRole("button", { name: "Not now", exact: true }).click();
+      await page.waitForTimeout(500);
+      await measure(page, "setup-health-declined", width, found);
+      await page.getByRole("button", { name: "Go back", exact: true }).click();
+      await page
+        .getByRole("button", { name: SETUP.agreeHealth, exact: true })
+        .click();
+      await page.waitForTimeout(500);
       await measure(page, "setup-limitations", width, found);
       await page.getByRole("button", { name: "None", exact: true }).click();
       await next();
@@ -545,6 +555,52 @@ test.describe("large text", () => {
         .fill("1995");
       await next();
       await measure(page, "setup-summary", width, found);
+
+      // Save your plan, where the account is made; the capture rig runs no
+      // Functions, so the plan it then builds is refused, and the review
+      // says so with Try again.
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Large text");
+      await page
+        .getByRole("button", { name: SETUP.saveNext, exact: true })
+        .click();
+      await page.waitForTimeout(500);
+      await measure(page, "save-your-plan", width, found);
+      await saveYourPlanWithEmail(page, email, "test-password-123");
+      await page
+        .getByRole("button", { name: /^(Try again|Not now)$/ })
+        .first()
+        .waitFor({ timeout: 30_000 });
+
+      // The same agreement for an account set up before setup asked: one
+      // screen before the app, on its next open.
+      await finishSetupWithoutHealthConsent(email);
+      await page.goto("/");
+      await page
+        .getByRole("heading", { name: SETUP.healthDetails, level: 1 })
+        .waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(500);
+      await measure(page, "health-gate", width, found);
+      await page.getByRole("button", { name: "Not now", exact: true }).click();
+      await page.waitForTimeout(500);
+      await measure(page, "health-gate-declined", width, found);
+
+      // The trial offer that ends setup (A6 call 2), once the account has
+      // agreed; on the web build it has nothing to sell.
+      await page.getByRole("button", { name: "Go back", exact: true }).click();
+      await page
+        .getByRole("button", { name: SETUP.agreeHealth, exact: true })
+        .click();
+      await page
+        .getByRole("navigation", { name: /main navigation/i })
+        .waitFor({ timeout: 30_000 });
+      await page.goto("trial-offer");
+      await page
+        .getByText(TRIAL_OFFER.kicker, { exact: true })
+        .waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(500);
+      await measure(page, "trial-offer", width, found);
 
       expect(found).toEqual([]);
     });
@@ -601,9 +657,9 @@ test.describe("large text", () => {
       await ready(page, page.getByRole("button", { name: "Join the league" }));
       await measure(page, "league", width, found);
 
-      /* The Feed on Following, where Social opens for anyone who follows
-         someone: its posts or its empty state, then the week card under
-         them past its spinner. */
+      /* The Feed on Following, the feed's own default for anyone who
+         follows someone: its posts or its empty state, then the week card
+         under them past its spinner. */
       await page.goto("social?tab=feed&feed=following");
       await ready(
         page,
@@ -833,7 +889,7 @@ test.describe("large text", () => {
       const dialog = page.getByRole("dialog").first();
 
       await page.goto("activity/rich-feed-push");
-      const props = page.getByRole("button", { name: /props — show list$/ });
+      const props = page.getByRole("button", { name: /props, show list$/ });
       await ready(page, props);
       await props.click();
       await page.getByText("Jordan Reyes").waitFor({ timeout: 20_000 });
@@ -1145,23 +1201,20 @@ test.describe("large text", () => {
       // strip counts.
       const leaveAfterOneSet = async () => {
         // A routine saved from someone's post carries no loads, and a
-        // loaded lift can't be ticked at 0 kg: give its empty sets one.
-        await page
-          .getByRole("spinbutton", { name: /weight$/ })
-          .first()
-          .waitFor({ timeout: 20_000 });
-        for (const field of await page
-          .getByRole("spinbutton", { name: /weight$/ })
-          .all())
-          if ((await field.getAttribute("placeholder")) === "–")
-            await field.fill("20");
+        // loaded lift can't be logged at 0 kg: give its empty sets one.
         for (let i = 0; i < 4; i++) {
-          const next = page.getByRole("button", { name: /^Complete / }).first();
-          await next.waitFor({ timeout: 20_000 });
+          // The set in hand: give an empty loaded set a weight first.
+          const weight = page.getByRole("spinbutton", { name: /weight$/ });
+          await weight.waitFor({ timeout: 20_000 });
+          if ((await weight.getAttribute("placeholder")) === "–")
+            await weight.fill("20");
+          const next = page.getByRole("button", {
+            name: /^Log (set|warm-up)\b/,
+          });
           const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
           await next.click();
           await page.waitForTimeout(500);
-          if (name === "Complete set 1") break;
+          if (name?.startsWith("Log set 1 ")) break;
         }
         await page
           .getByRole("button", { name: "Close workout", exact: true })
@@ -1222,14 +1275,14 @@ test.describe("large text", () => {
         .getByRole("checkbox", { name: "Push-Ups", exact: true })
         .first()
         .click();
-      await page.getByRole("button", { name: /Add to workout$/ }).click();
+      await page.getByRole("button", { name: /^Add \d+ exercises?$/ }).click();
       for (let i = 0; i < 4; i++) {
-        const next = page.getByRole("button", { name: /^Complete / }).first();
+        const next = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
         await next.waitFor({ timeout: 20_000 });
         const name = (await next.textContent())?.replace(/\s+/g, " ").trim();
         await next.click();
         await page.waitForTimeout(500);
-        if (name === "Complete set 1") break;
+        if (name?.startsWith("Log set 1 ")) break;
       }
       await page
         .getByRole("button", { name: "Finish workout", exact: true })

@@ -23,6 +23,7 @@ import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import NonRaceGoalSettings from "@/components/run/NonRaceGoalSettings";
 import {
@@ -38,6 +39,7 @@ import {
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
+import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 /**
  * RunPlanSettings — the focused, run-ONLY plan editor (Run-Split, 2026-07).
  *
@@ -96,6 +98,11 @@ import {
   raceTargetVerdict,
 } from "@/lib/raceGoalPlanner";
 import { raceGoalEntry, type RaceGoalEntry } from "@/lib/raceGoalEntry";
+import {
+  droppedRaceNotice,
+  raceLinkAfterDistance,
+  type DroppedRace,
+} from "@/lib/raceLink";
 import { parseRaceTimeToSeconds } from "@/lib/runPaces";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
@@ -104,6 +111,7 @@ import {
   layoutWithSport,
   runLevelStart,
   runningAdded,
+  RACE_PLAN_ENDS_ON_SAVE,
   sportChange,
   sportChangeRefusal,
   starterOfferedTo,
@@ -112,11 +120,15 @@ import {
 import { weekScheduleFor } from "@/lib/trainingResolver";
 import { configureLiftPlan } from "@/features/program/liftPlanRebuild";
 import RunLevelQuestion from "@/components/onboarding/RunLevelQuestion";
+import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import StopSportDialog from "./StopSportDialog";
 import { buildPlan, freshLiftWeek } from "@/features/program/planBuilder";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import {
+  cameThroughStarter,
+  profileNewRunnerUntil,
+} from "@/features/program/newRunner";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
@@ -231,6 +243,13 @@ interface RunPlanSettingsProps {
    *  ultra plans are Pro after their first week (Q85). Absent reads as
    *  Pro, so nothing is said. */
   isPro?: boolean;
+}
+
+/** Whether a plan over `distance` may be bound to the catalogue race
+ *  `spaceId`: the race is one, and its distance is the plan's. */
+function bindsRace(spaceId: string, distance: RaceDistance): boolean {
+  const event = spaceId ? spaceDef(spaceId)?.event : undefined;
+  return !!event && raceEventPlanDistance(event) === distance;
 }
 
 /** Seconds → the string the goal-time input round-trips ("24:30",
@@ -349,8 +368,11 @@ export default function RunPlanSettings({
       nonRaceGoal: isNonRaceGoal(profile.nonRaceGoal)
         ? profile.nonRaceGoal
         : null,
-      // Lift4 (10): never asked reads as no.
-      raceLegTrim: profile.raceLegTrim === true,
+      // Eng1 call 4: a race set up here starts with the leg trim on, as
+      // setup's does, and the switch turns it off. A race already running
+      // keeps its answer, and one set up before the question existed was
+      // never asked, so it reads as no (Lift4's October STATUS).
+      raceLegTrim: profile.raceLegTrim ?? profile.runMode !== "race_prep",
     }),
     [profile, savedRollingGoal]
   );
@@ -414,6 +436,47 @@ export default function RunPlanSettings({
   const [weeklyRunDays, setWeeklyRunDays] = useState<number>(() =>
     Math.max(minRunDays, storedDraft?.weeklyRunDays ?? saved.weeklyRunDays)
   );
+  /* A plan with no race date is the programme's alone (`rollingGoalOf`):
+     the profile says free running. `useProgram` can hand the programme
+     over after this editor first draws, so the cards above were chosen
+     from no plan, and read as No race. When the saved plan's card changes,
+     the editor moves to it unless the person has already chosen: a link
+     that asked for a card, or a card, goal or run-day count other than the
+     one it opened on. A draft that only repeats what the editor opened on
+     is no choice, as `dirty` reads it. */
+  const [opened, setOpened] = useState({
+    savedMode: saved.runMode,
+    savedRollingGoal,
+    runMode,
+    rollingGoal,
+    weeklyRunDays,
+  });
+  if (
+    opened.savedMode !== saved.runMode ||
+    opened.savedRollingGoal !== savedRollingGoal
+  ) {
+    const untouched =
+      !deepLink &&
+      !goalLink &&
+      runMode === opened.runMode &&
+      rollingGoal === opened.rollingGoal &&
+      weeklyRunDays === opened.weeklyRunDays;
+    const next = untouched
+      ? {
+          runMode: saved.runMode,
+          rollingGoal: savedRollingGoal ?? rollingGoal,
+          weeklyRunDays: Math.max(minRunDays, saved.weeklyRunDays),
+        }
+      : { runMode, rollingGoal, weeklyRunDays };
+    setOpened({
+      savedMode: saved.runMode,
+      savedRollingGoal,
+      ...next,
+    });
+    setRunMode(next.runMode);
+    setRollingGoal(next.rollingGoal);
+    setWeeklyRunDays(next.weeklyRunDays);
+  }
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     deepLink?.distance ??
       (goalLink === "5k" ? "5k" : undefined) ??
@@ -455,13 +518,20 @@ export default function RunPlanSettings({
     !timePlan &&
     raceTimeStr.trim() !== "" &&
     raceTimeParsed === null;
-  /** The catalogue binding (Q4). Cleared by any manual distance/date
-   *  edit — the goal is then no longer that event. */
+  /** The catalogue binding (Q4). Cleared by a manual date edit, and with
+   *  the race's name by a distance that is not the race's — the goal is
+   *  then no longer that event. */
   const [raceEventSpaceId, setRaceEventSpaceId] = useState<string>(
     deepLink
       ? deepLink.spaceId
       : (storedDraft?.raceEventSpaceId ?? saved.raceEventSpaceId)
   );
+  /** The distance the race's name and binding belong to, and the race a
+   *  distance change took off the plan (`raceLink.ts`): a 50K plan was
+   *  saved named after a half marathon (owner, 23 November 2026). */
+  const [raceLinkDistance, setRaceLinkDistance] =
+    useState<RaceDistance>(raceDistance);
+  const [droppedRace, setDroppedRace] = useState<DroppedRace | null>(null);
   /** Run9: a race entered, or the distance run on your
    *  own. Nothing is chosen for a new goal; a race picked from the
    *  catalogue, or arrived at from its Space, is one entered. */
@@ -529,27 +599,38 @@ export default function RunPlanSettings({
     [programState, lifts, profile]
   );
   const today = useLocalDateKey();
+  // Eng3 call 3 (L1): a goal with no race date chosen during a race's
+  // recovery starts the Monday after it, said under the goal.
+  const rollingStart = rollingStartLine(
+    rollingGoal,
+    programState?.runPlan,
+    today
+  );
 
   /* R5: a race plan set up or changed with no starting point starts from
      the person's own running: the runs recorded here in the last four
-     weeks, or, with none, the two numbers they give. */
+     weeks and the longest of the last 30 days, or, with none, the two
+     numbers they give. */
   const {
     runs: recentRuns,
     loading: recentLoading,
     failed: recentFailed,
-  } = useRunningStats(28);
+  } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
-  const recentStart = useMemo(
+  const recentContext = useMemo(
     () =>
       recentLoading || recentFailed
         ? null
-        : baselineFromRecentRunning(
-            recentRunningContext(recentRuns, new Date()),
-            today,
-            startExperience
-          ),
-    [recentRuns, recentLoading, recentFailed, today, startExperience]
+        : recentRunningContext(recentRuns, new Date()),
+    [recentRuns, recentLoading, recentFailed]
+  );
+  const recentStart = useMemo(
+    () =>
+      recentContext
+        ? baselineFromRecentRunning(recentContext, today, startExperience)
+        : null,
+    [recentContext, today, startExperience]
   );
   /* The same runs, for the plan to climb from what was done and to size
      its long runs at this runner's pace. */
@@ -626,17 +707,20 @@ export default function RunPlanSettings({
   /** The run mode the save writes: a plan with no race date is free
    *  running's (Run24 (3)). */
   const savedRunMode = runMode === "rolling" ? "freeform" : runMode;
+  const savedStarterGoal = starterGoalAfterSave(
+    profile.starterGoal,
+    savedRunMode,
+    starterStage,
+    today
+  );
   const newRunnerUntil = profileNewRunnerUntil({
     ...profile,
     // Adding running: the level the save writes is the one it builds on.
     ...(addingRunning && runLevel ? { runFrequency: runLevel } : {}),
-    starterGoal: starterGoalAfterSave(
-      profile.starterGoal,
-      savedRunMode,
-      starterStage,
-      today
-    ),
+    starterGoal: savedStarterGoal,
   });
+  /** Run24 (8): the plan's quality waits for a 40-minute run. */
+  const fromStarter = cameThroughStarter({ starterGoal: savedStarterGoal });
 
   /* The week the preview and the save build on. Adding running puts its
      days around the lift days, which keep theirs (`layoutWithSport`);
@@ -672,6 +756,7 @@ export default function RunPlanSettings({
         existingState: programState,
         recentLayoff,
         newRunnerUntil,
+        cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
         distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
         recentRuns: recentRunsDone,
@@ -691,6 +776,7 @@ export default function RunPlanSettings({
       programState,
       recentLayoff,
       newRunnerUntil,
+      fromStarter,
       planLayout,
       profile.preferredDistanceUnit,
       recentRunsDone,
@@ -772,7 +858,33 @@ export default function RunPlanSettings({
 
   function handleDistanceChange(d: RaceDistance): void {
     setRaceDistance(d);
-    setRaceEventSpaceId("");
+    // A distance that is not the race's takes the race off the plan, its
+    // name and its catalogue binding, and a return to it puts the race
+    // back (`raceLinkAfterDistance`).
+    const next = raceLinkAfterDistance(
+      {
+        link: {
+          name: raceEventName,
+          spaceId: raceEventSpaceId,
+          distance: raceLinkDistance,
+        },
+        dropped: droppedRace,
+      },
+      d,
+      raceTargetDate
+    );
+    setRaceEventName(next.link.name);
+    setRaceEventSpaceId(next.link.spaceId);
+    setRaceLinkDistance(next.link.distance);
+    setDroppedRace(next.dropped);
+  }
+
+  function handleEventNameChange(v: string): void {
+    setRaceEventName(v);
+    // A name typed belongs to the distance it is typed at, and replaces
+    // the race a distance change took off.
+    setRaceLinkDistance(raceDistance);
+    if (v.trim()) setDroppedRace(null);
   }
 
   function handleTargetDateChange(v: string): void {
@@ -787,6 +899,8 @@ export default function RunPlanSettings({
     setRaceTargetDate(def.event.dateKey);
     setRaceEventName(def.name);
     setRaceEventSpaceId(def.id);
+    setRaceLinkDistance(distance);
+    setDroppedRace(null);
     setRaceEntry("race");
   }
 
@@ -850,6 +964,7 @@ export default function RunPlanSettings({
         recentLayoff,
         recentRuns: recentRunsDone,
         newRunnerUntil,
+        cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
         // Run17: the long-run ceiling is measured at the confirmed easy pace.
         runFitness: profile.runFitness ?? null,
@@ -919,9 +1034,14 @@ export default function RunPlanSettings({
       }
 
       if (runMode === "race_prep") {
-        if (raceEventSpaceId && plan.profileUpdates.raceGoal) {
+        if (
+          bindsRace(raceEventSpaceId, raceDistance) &&
+          plan.profileUpdates.raceGoal
+        ) {
           // buildPlan's raceGoal input carries no catalogue binding (Q4) —
           // re-attach it so a picker-sourced goal keeps its space link.
+          // Only to a race run over the plan's distance: a binding counts
+          // the goal in that race's plan group (`raceCohorts`).
           plan.profileUpdates.raceGoal = {
             ...plan.profileUpdates.raceGoal,
             eventSpaceId: raceEventSpaceId,
@@ -1019,6 +1139,14 @@ export default function RunPlanSettings({
      add. A race goal is said up front, where the goal is chosen. */
   const [stopTried, setStopTried] = useState(false);
   const stopHeld = stopRefused?.refusal === "last_sport" ? null : stopRefused;
+  /* What the held line says is true of the goal on screen: once No race,
+     Plan no race or the 30-minute goal is chosen over a saved race plan,
+     "choose No race first" is done, and saving is what is left. Stop
+     running stays held until the race plan is saved away. */
+  const stopHeldLine =
+    stopHeld?.refusal === "race_plan" && runMode !== "race_prep"
+      ? RACE_PLAN_ENDS_ON_SAVE
+      : (stopHeld?.sentence ?? null);
   /** The goals that end with the running, as the confirmation says them. */
   const stopEnds = [
     starterGoalIsActive(profile.starterGoal)
@@ -1190,6 +1318,9 @@ export default function RunPlanSettings({
               setWeeklyRunDays(start.weeklyRunDays);
             }}
           />
+          {/* Someone starting to run sees the warning setup shows a runner
+              (legal audit 6.3, `EXERCISE_WARNING`). */}
+          <ExerciseWarning />
         </div>
       )}
       {showPlan && (
@@ -1202,7 +1333,6 @@ export default function RunPlanSettings({
             <SectionHeading size="compact">Running goal</SectionHeading>
             <PhotoChoiceCards<RunMode>
               ariaLabel="Running goal"
-              tall
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
                 name: raceEventName.trim(),
@@ -1234,7 +1364,6 @@ export default function RunPlanSettings({
                 <SectionHeading size="compact">Runs per week</SectionHeading>
                 <SegmentedControl<"2" | "3">
                   ariaLabel="Runs per week"
-                  tone="running"
                   value={weeklyRunDays <= 2 ? "2" : "3"}
                   onChange={(next) => {
                     haptic();
@@ -1264,6 +1393,11 @@ export default function RunPlanSettings({
                   setRollingGoal(next);
                 }}
               />
+              {/* Eng3 call 3 (L1): chosen during a race's recovery, the
+                  goal waits for it. */}
+              {rollingStart && (
+                <p className="text-sm text-muted-foreground">{rollingStart}</p>
+              )}
             </div>
           )}
 
@@ -1283,7 +1417,7 @@ export default function RunPlanSettings({
                 state={plannerState}
                 onDistanceChange={handleDistanceChange}
                 onTargetDateChange={handleTargetDateChange}
-                onEventNameChange={setRaceEventName}
+                onEventNameChange={handleEventNameChange}
                 upcomingRaces={upcomingRaces}
                 selectedEventSpaceId={raceEventSpaceId}
                 onPickRace={handlePickRace}
@@ -1292,6 +1426,9 @@ export default function RunPlanSettings({
                 climbText={raceClimbText}
                 onClimbTextChange={setRaceClimbText}
                 unit={unit}
+                distanceNotice={
+                  raceEntry === "own" ? null : droppedRaceNotice(droppedRace)
+                }
               />
             </div>
           )}
@@ -1327,11 +1464,15 @@ export default function RunPlanSettings({
                  against, and reading the unit from anywhere else could
                  disagree with the one being edited. */
                   unit: resolveDistanceUnit(profile.preferredDistanceUnit),
+                  avgWeeklyKm:
+                    recentContext && recentContext.count > 0
+                      ? recentContext.averageWeeklyKm
+                      : null,
                 });
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (
                     <p className="text-xs text-muted-foreground leading-snug">
-                      Set your running fitness in Settings to see how this goal
+                      Add your running fitness below to see how this goal
                       compares with your recent running.
                     </p>
                   ) : null;
@@ -1466,7 +1607,6 @@ export default function RunPlanSettings({
                   value={runVolume}
                   onChange={(v) => setRunVolume(v as RunVolumePreset)}
                   ariaLabel="Long-run volume"
-                  tone="running"
                 />
               </div>
               <div className="space-y-2">
@@ -1485,7 +1625,6 @@ export default function RunPlanSettings({
                   value={runDifficulty}
                   onChange={(v) => setRunDifficulty(v as RunDifficultyPreset)}
                   ariaLabel="Plan intensity"
-                  tone="running"
                 />
               </div>
               {/* Lift4 (10): the race-setup answer on the leg trim, changeable
@@ -1515,9 +1654,7 @@ export default function RunPlanSettings({
       {/* ── Stop running (TrainWk1 step 6; Q33's pair) ── */}
       {!addingRunning &&
         (stopHeld ? (
-          <p className="px-1 text-xs text-muted-foreground">
-            {stopHeld.sentence}
-          </p>
+          <p className="px-1 text-xs text-muted-foreground">{stopHeldLine}</p>
         ) : (
           <SettingsGroup
             footer={
@@ -1550,7 +1687,7 @@ export default function RunPlanSettings({
       {/* ── Sticky save bar (only when there's a run-plan change) ─────── */}
       {(dirty || saving) && (
         <div
-          className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border"
+          className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
           style={{ bottom: "calc(var(--tab-bar-height) + var(--safe-bottom))" }}
         >
           {loadFailed && (
@@ -1561,7 +1698,15 @@ export default function RunPlanSettings({
               Couldn’t load your programme. Reopen this page to try again.
             </p>
           )}
+          {/* Keyed by the goal chosen, so a new goal draws a new button.
+              The iPhone app kept painting "Save race plan" in this frosted
+              sticky bar after No race or Plan, no race was chosen, though
+              the label had changed (owner's recording, 23 November 2026):
+              WebKit can leave a backdrop-filtered layer's old text on
+              screen. Not keyed by the label, which would drop focus from
+              the button as it turns to "Saving…". */}
           <Button
+            key={runMode}
             variant="sport"
             fullWidth
             onClick={invalid ? revealInvalidField : handleSave}
@@ -1576,7 +1721,7 @@ export default function RunPlanSettings({
               // the primitive.
               "rounded-2xl py-3.5 font-bold disabled:opacity-60",
               (!dirty || invalid || saving || !programReady) &&
-                "bg-muted text-muted-foreground opacity-60"
+                "bg-muted chip-edge text-muted-foreground opacity-60"
             )}
           >
             {saveLabel}

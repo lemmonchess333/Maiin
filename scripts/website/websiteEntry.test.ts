@@ -8,11 +8,13 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import {
+  CARD_ART_FILES,
   RETIRED_WORKER_PATHS,
   RETIRED_WORKER_SOURCE,
   WEBSITE_HTML,
   WEBSITE_OUTPUT,
   websiteEntryPlugin,
+  WEBSITE_PUBLIC_ART,
   websitePublicFiles,
 } from "./websiteEntry";
 
@@ -23,9 +25,10 @@ type Bundle = Record<
 
 const ROOT = process.cwd();
 
-function callConfig(plugin: Plugin) {
-  const hook = plugin.config as (() => unknown) | undefined;
-  return hook?.();
+function callConfig(plugin: Plugin, env?: { isSsrBuild?: boolean }) {
+  const hook = plugin.config as
+    ((config: unknown, env?: { isSsrBuild?: boolean }) => unknown) | undefined;
+  return hook?.({}, env);
 }
 
 function generate(plugin: Plugin, bundle: Bundle) {
@@ -88,11 +91,21 @@ describe("websiteEntryPlugin", () => {
     for (const path of RETIRED_WORKER_PATHS) {
       expect(emitted.get(path), path).toBe(worker);
     }
-    // The app's own files stay with the app.
+    // The app's own files stay with the app: of its picture folders, only
+    // the few drawings the website's pages draw (`WEBSITE_PUBLIC_ART`)
+    // and the exercise cut-outs a shared card's page draws (Soc17).
+    const art = new Set<string>([...WEBSITE_PUBLIC_ART, ...CARD_ART_FILES]);
     for (const name of emitted.keys()) {
+      if (art.has(name)) continue;
       expect(name).not.toMatch(
         /^(form-frames|form-art|badges|medals|run-form|food-art)\/|^(init\.js|404\.html|manifest\.json|vite\.svg)$/
       );
+    }
+    expect(WEBSITE_PUBLIC_ART.length).toBeLessThan(30);
+    // Each cut-out once, and none of the form guide's motion frames.
+    for (const file of CARD_ART_FILES) {
+      expect(emitted.has(file), file).toBe(true);
+      expect(file).toMatch(/^form-art\/[a-z0-9-]+\.webp$/);
     }
     expect([...emitted.keys()].sort()).toEqual(
       [
@@ -123,6 +136,13 @@ describe("websiteEntryPlugin", () => {
     const emitFile = generate(plugin, bundle);
     expect(emitFile).not.toHaveBeenCalled();
     expect(Object.keys(bundle)).toEqual([WEBSITE_OUTPUT]);
+  });
+
+  it("leaves the server build that draws each page alone (prerender.ts)", () => {
+    const plugin = websiteEntryPlugin("/repo", true);
+    expect(callConfig(plugin, { isSsrBuild: true })).toBeUndefined();
+    const emitFile = generate(plugin, {});
+    expect(emitFile).not.toHaveBeenCalled();
   });
 
   it("is on for the Hosting build only, as the association file is", () => {

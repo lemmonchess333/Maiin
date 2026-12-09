@@ -313,6 +313,106 @@ describe("the lead names its window (App1 Q13)", () => {
       within(lead()).getByText("You trained more than your usual week")
     ).toBeInTheDocument();
   });
+
+  it("says you trained more only when the bars beside it show it", () => {
+    /* A high score is no proof of more training: 90% of the usual week
+       scores 74, high (trainedMoreThanUsual.test.ts). Here both measures
+       sit under their usual week, so the line makes no comparison. */
+    const under = history(74, "high");
+    under[under.length - 1] = {
+      ...under[under.length - 1],
+      aggregates: {
+        ...under[under.length - 1].aggregates,
+        liftTonnage: 12300,
+        runKm: 25.2,
+      },
+    };
+    serve(under);
+    renderSection();
+    expect(within(lead()).getByText("Sharpening")).toBeInTheDocument();
+    expect(within(lead()).getByText("A strong 7 days")).toBeInTheDocument();
+    expect(lead().textContent).not.toMatch(/more than your usual week/);
+  });
+});
+
+/* Backing off and Steady say what happened (#3460's "listed, not
+   changed"): the deload flag also fires on adherence, and adherence is the
+   sessions against the plan and the food against its targets, not the
+   usual week. The weeks are the server's (performanceLeadLines.cross.test.ts
+   scores them); here the card draws what they say. */
+describe("the lead says what happened under Backing off and Steady", () => {
+  /** The profile's 3 lifts and 2 runs, and a week that plans them. */
+  const FIVE_A_WEEK = { perWeek: 5, thisWeek: 5, raceDate: null };
+
+  /** The usual week exactly, 3 lifts and 2 runs, food far off target. */
+  function offPlan(pi: number, band: string, deload: boolean) {
+    const weeks = history(pi, band, deload);
+    const last = weeks[weeks.length - 1];
+    weeks[weeks.length - 1] = {
+      ...last,
+      adherenceScore: 43,
+      aggregates: {
+        liftSessions: 3,
+        liftTonnage: 13700,
+        runSessions: 2,
+        runKm: 28,
+        runLongKm: 14.2,
+        // Food logged on 6 days, so the score counted it: far under target.
+        mealDaysLogged: 6,
+        avgDailyCalories: 1200,
+        avgDailyProtein: 40,
+      } as (typeof last)["aggregates"],
+      signals: {
+        ...last.signals,
+        adherenceWeak: true,
+      } as typeof last.signals,
+    };
+    return weeks;
+  }
+
+  it("a week at the usual one, flagged by adherence, is not told it trained more", () => {
+    serve(offPlan(73, "high", true));
+    renderSection({ plan: FIVE_A_WEEK });
+    expect(within(lead()).getByText(/^Backing off$/)).toBeInTheDocument();
+    expect(
+      within(lead()).getByText(
+        "You did 5 of 5 planned sessions in these 7 days. Food was well off your targets"
+      )
+    ).toBeInTheDocument();
+    expect(lead().textContent).not.toMatch(/more than your usual week/);
+    // Ease off is said once, under the bars.
+    expect(screen.getAllByText(/ease off/i)).toHaveLength(1);
+  });
+
+  it("Steady with every planned session done reads the food, not fewer sessions", () => {
+    serve(offPlan(64, "moderate", false));
+    renderSection({ plan: FIVE_A_WEEK });
+    expect(within(lead()).getByText(/^Steady$/)).toBeInTheDocument();
+    expect(
+      within(lead()).getByText(
+        "You did 5 of 5 planned sessions in these 7 days. Food was well off your targets"
+      )
+    ).toBeInTheDocument();
+    expect(lead().textContent).not.toMatch(/fewer sessions/i);
+  });
+
+  it("with no plan to count against, says sessions or food", () => {
+    serve(offPlan(64, "moderate", false));
+    renderSection();
+    expect(
+      within(lead()).getByText("Your sessions or food were well off your plan")
+    ).toBeInTheDocument();
+  });
+
+  it("when this week's plan holds another count (race week), says no count", () => {
+    // Race week kept 1 lift and 3 runs of the profile's 3 and 4.
+    serve(offPlan(64, "moderate", false));
+    renderSection({ plan: { perWeek: 7, thisWeek: 4, raceDate: null } });
+    expect(
+      within(lead()).getByText("Your sessions or food were well off your plan")
+    ).toBeInTheDocument();
+    expect(lead().textContent).not.toMatch(/planned/);
+  });
 });
 
 describe("the lead while the baseline forms", () => {
@@ -349,7 +449,7 @@ describe("the lead while the baseline forms", () => {
     serve([week(daysAgo(0), 92, "overreach", true, 1)]);
     renderSection();
     expect(screen.getByText("Early read")).toHaveStyle({
-      color: "hsl(var(--primary-strong))",
+      color: "hsl(var(--lifting-strong))",
     });
     expect(screen.queryByText(/^Backing off$/)).toBeNull();
   });
@@ -416,6 +516,124 @@ describe("the lead before there is a score", () => {
     ).not.toBeNull();
     // Nothing to open yet, and the row's place is held.
     expect(screen.queryByRole("button", { name: "Score details" })).toBeNull();
+  });
+
+  it("holds the loaded card's lines, box for box", () => {
+    /* The placeholder was 42 px shorter than the card it stood for, and
+       the card landing pushed the range pills and everything under them
+       that far down. jsdom lays nothing out, so this reads what sets each
+       box's height instead: a line's type size and leading, the gaps
+       between rows, the bar, and how a row lines its words up (a name set
+       on its dot sits lower than its figure and makes the row taller).
+       The parts drawn over a box, the bar's fill and its tick, take no
+       room and are left out. */
+    const SETS_HEIGHT =
+      /^(text-(xs|sm|base|hero)|supports-.*|leading-.*|space-y-\d+|gap-\d+|h-\d+|size-\d+|p-\d+|inline-flex|flex-wrap|items-(baseline|center)|@container)$/;
+    const boxes = (root: Element) =>
+      [root, ...root.querySelectorAll("*")]
+        .filter((el) => !el.classList.contains("absolute"))
+        .map((el) =>
+          [...el.classList]
+            .filter((token) => SETS_HEIGHT.test(token))
+            .sort()
+            .join(" ")
+        )
+        .filter(Boolean);
+
+    serve([], true);
+    const loading = renderSection();
+    const placeholder = boxes(
+      loading.container.querySelector('[data-skeleton="performance-card"]')!
+    );
+    cleanup();
+
+    serve(history(72, "high"));
+    renderSection();
+    const card = boxes(lead());
+    // The card it is compared with is the steady one: both sports against
+    // their usual week, and the line that says whether to take more.
+    expect(card).toContain("h-2");
+    expect(lead().querySelector("[data-take-more]")).not.toBeNull();
+    expect(placeholder).toEqual(card);
+  });
+
+  it("holds the card's sentences with a steady week's own words", () => {
+    /* A sentence runs to a second line on a narrow phone or at larger
+       text. The placeholder wraps where the card will only while it
+       holds the card's words, so a change of copy has to reach it. */
+    serve([], true);
+    const loading = renderSection();
+    const placeholder = loading.container.querySelector(
+      '[data-skeleton="performance-card"]'
+    )!;
+    const held = [...placeholder.querySelectorAll("p")]
+      .map((p) => p.textContent?.trim())
+      .filter(Boolean);
+    // Unseen, and not read out.
+    for (const p of placeholder.querySelectorAll("p")) {
+      expect(p).toHaveAttribute("aria-hidden");
+    }
+    cleanup();
+
+    serve(history(77, "high"));
+    renderSection();
+    const line = within(lead()).getByText(
+      "You trained more than your usual week"
+    );
+    const takeMore = lead().querySelector("[data-take-more]")!;
+    expect(held).toContain(line.textContent);
+    expect(held).toContain(takeMore.textContent);
+    // A row's line under its bar, as the card writes one.
+    const details = [...lead().querySelectorAll("li > p")].map(
+      (p) => p.textContent
+    );
+    expect(details).toHaveLength(2);
+    for (const detail of details) {
+      expect(
+        held.some(
+          (text) => text!.split(" · ").length === detail!.split(" · ").length
+        )
+      ).toBe(true);
+    }
+  });
+
+  it("keeps the placeholder until the page has read what is logged", () => {
+    /* The week's read can say "no score" before the page's own reads say
+       whether anything is logged. The empty card is shorter than the
+       placeholder and has two sentences, and which one is not known yet;
+       on day one the page draws no Performance at all. Drawn early, it
+       was a card that then changed size or left. */
+    serve([]);
+    const { container } = renderSection({ sessionsKnown: false });
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).not.toBeNull();
+    expect(screen.queryByText("Performance is still catching up")).toBeNull();
+    expect(screen.queryByText("No sessions logged yet")).toBeNull();
+  });
+
+  it("says a failed read at once, not behind the placeholder", () => {
+    mockUsePerformanceWeeks.mockReturnValue({
+      weeks: [],
+      currentWeek: null,
+      loading: false,
+      failed: true,
+      refresh: vi.fn(),
+    });
+    const { container } = renderSection({ sessionsKnown: false });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).toBeNull();
+  });
+
+  it("draws a week that has a score without waiting for the page", () => {
+    serve(history(72, "high"));
+    const { container } = renderSection({ sessionsKnown: false });
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).toBeNull();
+    expect(within(lead()).getByText(/^Sharpening$/)).toBeInTheDocument();
   });
 
   it("fades the card in where its placeholder was, and not when the week was already there (Pol1)", () => {

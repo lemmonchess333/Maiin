@@ -6,8 +6,11 @@ import {
   inWeek,
   verdictFor,
   buildWeekPulse,
+  recapDays,
+  RECAP_BAR_FLOOR,
   type WeeklyReviewData,
 } from "../weeklyReviewViewModel";
+import type { WeekDayTrained } from "../trainingWeek";
 
 /* Reviewed week: Monday 2026-06-22 .. Sunday 2026-06-28, keyed by its
    Monday as `localWeekKey` keys every week. */
@@ -192,9 +195,19 @@ describe("verdict templates (no AI)", () => {
     expect(
       verdictFor({ delta: 0, loadBand: "overreach", deloadRecommended: false })
     ).toMatch(/recovery/i);
+    // The high band bands the whole score, not the training: it says you
+    // trained more only on the week's own figures (trainedMoreThanUsual.test).
     expect(
       verdictFor({ delta: 0, loadBand: "high", deloadRecommended: false })
-    ).toMatch(/high/i);
+    ).toBe("A strong week.");
+    expect(
+      verdictFor({
+        delta: 0,
+        loadBand: "high",
+        deloadRecommended: false,
+        trainedMore: true,
+      })
+    ).toBe("A strong week. You trained more than your usual week.");
     expect(
       verdictFor({ delta: 7, loadBand: "moderate", deloadRecommended: false })
     ).toMatch(/momentum/i);
@@ -241,12 +254,22 @@ describe("verdict templates (no AI)", () => {
       delta: 2,
       loadBand: "overreach",
       deloadRecommended: true,
+      trainedMore: true,
     });
     // About the person and their usual week, never "load" (house voice).
     expect(v).toBe(
       "You trained more than your usual week, so this is a good week to ease off."
     );
     expect(v).not.toMatch(/a light week|lighter week|load/i);
+    /* The flag also fires on a high score with sessions or food well off
+       plan (adherence under 50), at or under the usual week: then only
+       the advice is said. */
+    const unproven = verdictFor({
+      delta: 2,
+      loadBand: "high",
+      deloadRecommended: true,
+    });
+    expect(unproven).toBe("This is a good week to ease off.");
   });
 
   it("uses only bands computeLoadBand can emit", () => {
@@ -368,11 +391,14 @@ describe("nutrition (adherence-neutral)", () => {
     });
   });
 
-  it("counts and averages only the days logged in full", () => {
+  /* The count is the days with food logged, as Home's week and the review
+     email count them (owner, 29 November 2026); the average stays over the
+     days logged in full. */
+  it("counts every day with food logged and averages only the days logged in full", () => {
     // Five days at 2,000 and two rest days with one 150 kcal coffee each.
     // Averaged in, the coffees read the week as (5 x 2000 + 2 x 150) / 7 =
-    // 1,471 against a 2,000 target. A day counts from 800 kcal, the adaptive
-    // estimator's floor, and the count is the days the average is over.
+    // 1,471 against a 2,000 target. A day is averaged from 800 kcal, the
+    // adaptive estimator's floor.
     const days = [
       "2026-06-22",
       "2026-06-23",
@@ -390,10 +416,10 @@ describe("nutrition (adherence-neutral)", () => {
         calorieTarget: 2000,
       })
     );
-    expect(r?.nutrition).toMatchObject({ daysLogged: 5, avgCalories: 2000 });
+    expect(r?.nutrition).toMatchObject({ daysLogged: 7, avgCalories: 2000 });
   });
 
-  it("a day at the floor counts; one under it does not", () => {
+  it("averages a day at the floor and not one under it", () => {
     const r = buildWeeklyReview(
       base({
         mealDays: [
@@ -402,14 +428,14 @@ describe("nutrition (adherence-neutral)", () => {
         ],
       })
     );
-    expect(r?.nutrition).toMatchObject({ daysLogged: 1, avgCalories: 800 });
+    expect(r?.nutrition).toMatchObject({ daysLogged: 2, avgCalories: 800 });
   });
 
-  it("collapses when no day was logged in full, but the week is not quiet", () => {
+  it("counts a week with food logged but no day in full, with no average", () => {
     const r = buildWeeklyReview(
       base({ mealDays: [{ date: "2026-06-23", calories: 150 }] })
     );
-    expect(r?.nutrition).toBeNull();
+    expect(r?.nutrition).toMatchObject({ daysLogged: 1, avgCalories: null });
     expect(r?.kind).not.toBe("quiet");
   });
 
@@ -613,6 +639,29 @@ describe("the week the account began", () => {
 });
 
 describe("verdict words (house voice)", () => {
+  it("is about you, never about load", () => {
+    /* App1 Q12's rule for the review: a line is about the person, never
+       about load. The high band read "A strong week, with training load
+       running high.", a metric as the actor. Every band and flag. */
+    for (const loadBand of [
+      "deload",
+      "low",
+      "moderate",
+      "high",
+      "overreach",
+      null,
+    ]) {
+      for (const delta of [-10, 0, 10, null]) {
+        for (const deloadRecommended of [false, true]) {
+          const args = { delta, loadBand, deloadRecommended };
+          expect(verdictFor(args), JSON.stringify(args)).not.toMatch(
+            /\bload\b/i
+          );
+        }
+      }
+    }
+  });
+
   it("joins two statements with a full stop, never an em dash", () => {
     for (const args of [
       { delta: -10, loadBand: "deload", deloadRecommended: false },
@@ -627,5 +676,123 @@ describe("verdict words (house voice)", () => {
     expect(
       verdictFor({ delta: -7, loadBand: "moderate", deloadRecommended: false })
     ).toBe("A softer week. This week’s plan resets the rhythm.");
+  });
+});
+
+/* The recap leads with the week's seven days (owner, 29 November 2026). */
+describe("the week's seven days", () => {
+  const day = (
+    n: number,
+    liftMinutes: number | null,
+    runMinutes: number | null
+  ): WeekDayTrained => ({
+    day: `2026-06-${22 + n}`,
+    liftMinutes,
+    runMinutes,
+    beforeStart: false,
+  });
+
+  it("measures each bar against the week's longest day", () => {
+    const bars = recapDays([
+      day(0, 60, null),
+      day(1, null, 30),
+      day(2, 40, 40), // the longest day: both, one on the other
+      day(3, null, null),
+      day(4, 10, null), // short: drawn at the floor
+      day(5, null, 0), // marked done by hand: at the floor
+      day(6, null, 80),
+    ]);
+    expect(bars.map((b) => [b.lift, b.run])).toEqual([
+      [0.75, null],
+      [null, 0.375],
+      [0.5, 0.5],
+      [null, null],
+      [RECAP_BAR_FLOOR, null],
+      [null, RECAP_BAR_FLOOR],
+      [null, 1],
+    ]);
+  });
+
+  it("keeps a floored bar and its partner within the picture, in proportion", () => {
+    // The longest day: a short lift under a long run. The lift's floor
+    // would push the two past the picture's top.
+    const [both] = recapDays([day(0, 5, 95)]);
+    expect(both.lift! + both.run!).toBeCloseTo(1);
+    expect(both.lift! / both.run!).toBeCloseTo(RECAP_BAR_FLOOR / 0.95);
+  });
+
+  it("draws every bar full in a week whose sessions carry no time", () => {
+    const bars = recapDays([day(0, 0, null), day(1, null, 0)]);
+    expect(bars.map((b) => b.lift ?? b.run)).toEqual([1, 1]);
+  });
+
+  it("hands the page the days with the training", () => {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((n) =>
+      day(n, n === 0 ? 45 : null, null)
+    );
+    const r = buildWeeklyReview(
+      base({ workouts: [{ date: "2026-06-22", tonnageKg: 2000 }], days })
+    );
+    expect(r?.training?.days).toHaveLength(7);
+    expect(r?.training?.days[0]).toMatchObject({ lift: 1, run: null });
+  });
+});
+
+/* "2 more than the week before" on an up week, "As many as the week
+   before" on a level one, and nothing on a week down (§14n rule 47). */
+describe("the week before", () => {
+  const twoLifts = [
+    { date: "2026-06-22", tonnageKg: 2000 },
+    { date: "2026-06-24", tonnageKg: 2000 },
+  ];
+  /** The week before this one (Monday 15 June) and its sessions. */
+  const before = (sessions: number) => ({ weekKey: "2026-06-15", sessions });
+  const review = (overrides: Partial<WeeklyReviewData>) =>
+    buildWeeklyReview(base({ workouts: twoLifts, ...overrides }));
+
+  it("says how many more sessions the week had than the one before", () => {
+    expect(
+      review({ weekBefore: before(0) })?.training?.moreThanWeekBefore
+    ).toBe(2);
+    expect(
+      review({ weekBefore: before(1) })?.training?.moreThanWeekBefore
+    ).toBe(1);
+  });
+
+  it("says a level week is level", () => {
+    expect(
+      review({ weekBefore: before(2) })?.training?.moreThanWeekBefore
+    ).toBe(0);
+  });
+
+  it("says nothing of a week down", () => {
+    expect(
+      review({ weekBefore: before(5) })?.training?.moreThanWeekBefore
+    ).toBeNull();
+  });
+
+  it("says nothing when the week before could not be read", () => {
+    expect(
+      review({ weekBefore: null })?.training?.moreThanWeekBefore
+    ).toBeNull();
+    expect(review({})?.training?.moreThanWeekBefore).toBeNull();
+  });
+
+  it("sets a week only against a full week the account had", () => {
+    // The account's first days: there is no week before.
+    expect(
+      review({ startKey: "2026-06-24", weekBefore: before(0) })?.training
+        ?.moreThanWeekBefore
+    ).toBeNull();
+    // Begun inside the week before: its first days were not a week.
+    expect(
+      review({ startKey: "2026-06-17", weekBefore: before(0) })?.training
+        ?.moreThanWeekBefore
+    ).toBeNull();
+    // Begun on its Monday: a whole week, and the week is up on it.
+    expect(
+      review({ startKey: "2026-06-15", weekBefore: before(0) })?.training
+        ?.moreThanWeekBefore
+    ).toBe(2);
   });
 });

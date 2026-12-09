@@ -8,7 +8,8 @@
  * deploys), then through the website's own routes, rendered. A post's
  * address goes to `publicPostPage`, which answers with the website's
  * index.html and the post's figures (functions/lib/publicPost.js), so its
- * page is the website's too.
+ * page is the website's too; a shared card's goes to `sharedCardPage`,
+ * which does the same with the card (functions/lib/sharedCardPage.js).
  *
  * The last block reads the code for every troposfit.com address it builds
  * or names, so an address added later fails here until it is kept.
@@ -20,6 +21,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PublicPostView } from "@/lib/publicPost";
+import type { SharedCardView } from "@/lib/sharedCardPage";
 import {
   hostingHeaders,
   resolveHosting,
@@ -32,6 +34,7 @@ import {
   WEBSITE_OUTPUT,
   websitePublicFiles,
 } from "../../../scripts/website/websiteEntry";
+import { APP_ADDRESS_PREFIXES, SITE_PAGES } from "@/website/sitePages";
 
 const RUN: PublicPostView = {
   id: "run1",
@@ -45,11 +48,36 @@ const RUN: PublicPostView = {
   durationSec: 3130,
   paceSecPerKm: 306,
   summary: "Long run: 10.21 km in 52:10 at 5:06 /km.",
+  firstName: "Sam",
+};
+
+const CARD_TOKEN = "AbCdEfGhIjKlMnOpQrStUv";
+const CARD: SharedCardView = {
+  token: CARD_TOKEN,
+  firstName: "Sam",
+  inviteCode: "K7P49M2H",
+  summary: "Push A done: 7,470 kg lifted across 6 exercises.",
+  card: {
+    template: "lift",
+    format: "story",
+    background: "brand",
+    unit: "km",
+    liftUnit: "kg",
+    handle: "Sam",
+    date: "22 Nov 2026",
+    headline: "Push A done",
+    totalVolumeKg: 7470,
+    exerciseCount: 6,
+  },
 };
 
 vi.mock("@/lib/publicPost", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/publicPost")>()),
   loadPublicPost: async (id: string) => (id === "run1" ? RUN : null),
+}));
+vi.mock("@/lib/sharedCardPage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/sharedCardPage")>()),
+  loadSharedCard: async (token: string) => (token === CARD_TOKEN ? CARD : null),
 }));
 vi.mock("@/website/inviterName", () => ({
   lookupInviterName: async () => "Sam",
@@ -62,6 +90,7 @@ import {
   appInviteUrl,
   publicPostUrl,
   publicSpaceUrl,
+  sharedCardUrl,
 } from "@/lib/publicLinks";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -71,13 +100,23 @@ const hosting = (
   }
 ).hosting;
 
-/** What the Hosting build deploys (scripts/website/websiteEntry.ts): the
- *  website's page, the website's part of `public/`, the worker that
- *  retires the app's, and the association file the deploy builds
- *  (`IOS_APP_ID_PREFIX`). Hashed assets are left out. */
+/** Where the build writes a page drawn at build time
+ *  (scripts/website/prerender.ts). */
+function pageFile(path: string): string {
+  return path === "/" ? WEBSITE_OUTPUT : `${path.slice(1)}/index.html`;
+}
+
+/** What the Hosting build deploys (scripts/website/websiteEntry.ts,
+ *  scripts/website/prerender.ts): the website's pages, each drawn at build
+ *  time, its 404, sitemap and robots.txt, the website's part of
+ *  `public/`, the worker that retires the app's, and the association file
+ *  the deploy builds (`IOS_APP_ID_PREFIX`). Hashed assets are left out. */
 function deployedFiles(): Set<string> {
   return new Set<string>([
-    WEBSITE_OUTPUT,
+    ...SITE_PAGES.map((page) => pageFile(page.path)),
+    "404.html",
+    "sitemap.xml",
+    "robots.txt",
     ...ASSOCIATION_PATHS,
     ...websitePublicFiles(join(repoRoot, "public")),
     ...RETIRED_WORKER_PATHS,
@@ -88,7 +127,10 @@ const files = deployedFiles();
 type Page =
   | { page: "landing"; note?: RegExp; invite?: boolean }
   | { page: "post" }
-  | { page: "legal"; heading: string };
+  | { page: "card"; available: boolean }
+  | { page: "legal"; heading: string }
+  | { page: "site"; heading: string }
+  | { page: "notFound" };
 
 interface Kept {
   address: string;
@@ -103,6 +145,11 @@ const WEBSITE: HostingAnswer = { kind: "file", file: WEBSITE_OUTPUT };
 const POST_FUNCTION: HostingAnswer = {
   kind: "function",
   functionId: "publicPostPage",
+  region: "us-central1",
+};
+const CARD_FUNCTION: HostingAnswer = {
+  kind: "function",
+  functionId: "sharedCardPage",
   region: "us-central1",
 };
 
@@ -122,20 +169,87 @@ const KEPT: Kept[] = [
   {
     address: "/privacy",
     from: "the App Store listing; the app's legal links",
-    hosting: WEBSITE,
+    hosting: { kind: "file", file: "privacy/index.html" },
     shows: { page: "legal", heading: "Privacy Policy" },
   },
   {
     address: "/terms",
     from: "the App Store listing; the app's legal links",
-    hosting: WEBSITE,
+    hosting: { kind: "file", file: "terms/index.html" },
     shows: { page: "legal", heading: "Terms of Service" },
   },
   {
     address: "/support",
     from: "the App Store's Support URL",
-    hosting: WEBSITE,
+    hosting: { kind: "file", file: "support/index.html" },
     shows: { page: "legal", heading: "Support" },
+  },
+  {
+    address: "/privacy/",
+    from: "a link written with a trailing slash",
+    hosting: { kind: "redirect", destination: "/privacy" },
+  },
+  {
+    address: "/lifting",
+    from: "the website's own pages (the website’s design, #3428)",
+    hosting: { kind: "file", file: "lifting/index.html" },
+    shows: {
+      page: "site",
+      heading: "Strength sessions built around your week",
+    },
+  },
+  {
+    address: "/running",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "running/index.html" },
+    shows: { page: "site", heading: "From your first 5K to a marathon" },
+  },
+  {
+    address: "/social",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "social/index.html" },
+    shows: { page: "site", heading: "Train with the people you know" },
+  },
+  {
+    address: "/pro",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "pro/index.html" },
+    shows: { page: "site", heading: "What Pro adds" },
+  },
+  {
+    address: "/about",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "about/index.html" },
+    shows: { page: "site", heading: "One plan for lifting, running and food" },
+  },
+  {
+    address: "/press",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "press/index.html" },
+    shows: { page: "site", heading: "Writing about Tropos" },
+  },
+  {
+    address: "/sitemap.xml",
+    from: "robots.txt, for search engines",
+    hosting: { kind: "file", file: "sitemap.xml" },
+  },
+  {
+    address: "/history/sessions",
+    from: "a link to the old web app's pages",
+    hosting: WEBSITE,
+    shows: { page: "landing" },
+  },
+  {
+    address: "/blog",
+    from: "nowhere: an address nothing hands out",
+    hosting: { kind: "404" },
+    shows: { page: "notFound" },
+  },
+  {
+    address: "/settings",
+    from: "the old web app's Settings, its section list",
+    hosting: WEBSITE,
+    shows: { page: "landing" },
   },
   {
     address: "/activity/run1",
@@ -147,6 +261,23 @@ const KEPT: Kept[] = [
     address: "/activity/run1?format=json",
     from: "loadPublicPost on the GitHub Pages preview",
     hosting: POST_FUNCTION,
+  },
+  {
+    address: `/card/${CARD_TOKEN}`,
+    from: "sharedCardUrl(token), Soc17: a shared card's words",
+    hosting: CARD_FUNCTION,
+    shows: { page: "card", available: true },
+  },
+  {
+    address: "/card/zYxWvUtSrQpOnMlKjIhGfE",
+    from: "a card since deleted, or a token that was never one",
+    hosting: CARD_FUNCTION,
+    shows: { page: "card", available: false },
+  },
+  {
+    address: `/card/${CARD_TOKEN}?format=json`,
+    from: "loadSharedCard, when the page arrived without its block",
+    hosting: CARD_FUNCTION,
   },
   {
     address: "/space/brighton-marathon",
@@ -193,8 +324,29 @@ const KEPT: Kept[] = [
   {
     address: "/food?from=widget",
     from: "the food widget's tap; iOS hands it to the app",
+    hosting: { kind: "file", file: "food/index.html" },
+    shows: { page: "site", heading: "Eat for the plan you’re on" },
+  },
+  {
+    address: "/review?from=email",
+    from: "the weekly review email's button (App1 Q55); iOS hands it to the app",
     hosting: WEBSITE,
-    shows: { page: "landing" },
+    shows: { page: "landing", note: /straight to the Tropos app/ },
+  },
+  {
+    address: "/?from=email",
+    from: "the email after a break's button (App1 Q55); iOS hands it to the app",
+    hosting: WEBSITE,
+    shows: { page: "landing", note: /straight to the Tropos app/ },
+  },
+  {
+    address: "/email/unsubscribe?u=uid1&t=token",
+    from: "every chosen email's unsubscribe link (App1 Q55)",
+    hosting: {
+      kind: "function",
+      functionId: "emailUnsubscribe",
+      region: "us-central1",
+    },
   },
   {
     address: "/.well-known/apple-app-site-association",
@@ -306,8 +458,71 @@ describe("Firebase Hosting answers every kept address", () => {
   });
 
   it("serves nothing of the app: no address reaches an app page", () => {
-    for (const address of ["/settings", "/program", "/food", "/onboarding"]) {
+    for (const address of ["/settings", "/program", "/onboarding"]) {
       expect(resolveHosting(hosting, files, address)).toEqual(WEBSITE);
+    }
+    // The app's Food and Social tabs share their addresses with the
+    // website's own Food and Social pages.
+    expect(resolveHosting(hosting, files, "/food")).toEqual({
+      kind: "file",
+      file: "food/index.html",
+    });
+  });
+
+  it("sends every one of the app's addresses to Home's page, and nothing else", () => {
+    // firebase.json's last rewrite is built from the same list the routes
+    // read (`APP_ADDRESS_PREFIXES`, pinned to App.tsx by sitePages.test.ts);
+    // a shared post has its own rewrite, to the function, ahead of it.
+    const rule = hosting.rewrites?.at(-1);
+    const names = APP_ADDRESS_PREFIXES.filter((p) => p !== "/activity").map(
+      (p) => p.slice(1)
+    );
+    expect(rule).toEqual({
+      regex: `^/(?:${names.join("|")})(?:/.*)?$`,
+      destination: "/index.html",
+    });
+    for (const prefix of APP_ADDRESS_PREFIXES.filter(
+      (p) => p !== "/activity"
+    )) {
+      for (const address of [prefix, `${prefix}/x`, `${prefix}/x/y`]) {
+        expect(resolveHosting(hosting, files, address), address).toEqual(
+          WEBSITE
+        );
+      }
+      expect(resolveHosting(hosting, files, `${prefix}x`)).toEqual({
+        kind: "404",
+      });
+    }
+  });
+
+  it("answers an address nothing hands out with the 404", () => {
+    for (const address of ["/blog", "/login", "/lifting/old", "/Maiin/"]) {
+      expect(resolveHosting(hosting, files, address), address).toEqual({
+        kind: "404",
+      });
+    }
+  });
+
+  it("serves each page drawn at build time at its address, without a trailing slash", () => {
+    for (const page of SITE_PAGES) {
+      expect(resolveHosting(hosting, files, page.path)).toEqual({
+        kind: "file",
+        file: pageFile(page.path),
+      });
+      if (page.path !== "/") {
+        expect(resolveHosting(hosting, files, `${page.path}/`)).toEqual({
+          kind: "redirect",
+          destination: page.path,
+        });
+      }
+      // Its file's own name serves the same file, which the browser then
+      // takes over at the page's address (`withoutIndexFile`).
+      const named =
+        page.path === "/" ? "/index.html" : `${page.path}/index.html`;
+      expect(resolveHosting(hosting, files, named), named).toEqual({
+        kind: "file",
+        file: pageFile(page.path),
+      });
     }
   });
 });
@@ -324,14 +539,81 @@ describe("the website's page at each address", () => {
       expect(screen.queryByText(/Get started/)).toBeNull();
       return;
     }
+    if (shows?.page === "site") {
+      expect(
+        await screen.findByRole("heading", { level: 1, name: shows.heading })
+      ).toBeInTheDocument();
+      // Apple's badge once a page, and every page leads to it.
+      const badges = screen.getAllByRole("link", {
+        name: "Download on the App Store",
+      });
+      expect(badges).toHaveLength(1);
+      expect(badges[0]).toHaveAttribute("href", APP_STORE_URL);
+      return;
+    }
+    if (shows?.page === "notFound") {
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "There’s no page at this address",
+        })
+      ).toBeInTheDocument();
+      expect(
+        document.head.querySelector('meta[name="robots"]')
+      ).toHaveAttribute("content", "noindex");
+      return;
+    }
     if (shows?.page === "post") {
       expect(
-        await screen.findByRole("heading", { name: "Sam’s run" })
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "Sam shared a run",
+        })
       ).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Get Tropos" })).toHaveAttribute(
+      // The author's first name, and never an invite code on a fixed
+      // public address.
+      expect(screen.getByRole("link", { name: "Join Tropos" })).toHaveAttribute(
         "href",
         APP_STORE_URL
       );
+      // Kept out of search on the page too, not only by the server's header.
+      expect(
+        document.head.querySelector('meta[name="robots"]')
+      ).toHaveAttribute("content", "noindex");
+      return;
+    }
+    if (shows?.page === "card" && shows.available) {
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "Sam shared a workout",
+        })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("img", { name: CARD.summary })
+      ).toBeInTheDocument();
+      // One button, the way an invite goes.
+      expect(screen.getByRole("link", { name: "Join Tropos" })).toHaveAttribute(
+        "href",
+        appInviteUrl("K7P49M2H")
+      );
+      expect(
+        document.head.querySelector('meta[name="robots"]')
+      ).toHaveAttribute("content", "noindex");
+      return;
+    }
+    if (shows?.page === "card") {
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "This card isn’t available",
+        })
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Join Tropos" })).toHaveAttribute(
+        "href",
+        APP_STORE_URL
+      );
+      expect(screen.queryByText(/Sam/)).toBeNull();
       return;
     }
     // The App Store page.
@@ -468,6 +750,7 @@ describe("the addresses the code hands out", () => {
     expect(kept).toContain(appInviteUrl("K7P49M2H").slice(origin));
     expect(kept).toContain(publicPostUrl("run1").slice(origin));
     expect(kept).toContain(publicSpaceUrl("brighton-marathon").slice(origin));
+    expect(kept).toContain(sharedCardUrl(CARD_TOKEN).slice(origin));
   });
 
   it("names no troposfit.com address the table does not keep", () => {

@@ -1,0 +1,22 @@
+/** Scratch (research only): a plan's exercise names against the catalogue's,
+ *  since records, session counts and Bests are keyed by name. */
+import { it } from "vitest";
+import { build } from "./checks";
+import { getExerciseById } from "@/lib/exercises";
+it("names", () => {
+  const diff = new Map<string, number>();
+  let n = 0;
+  for (const equipment of ["full_gym", "home_gym", "minimal", "no_equipment"])
+    for (const experience of ["beginner", "intermediate", "advanced"])
+      for (const primaryGoal of ["strength", "hypertrophy", "general", "fat_loss", "running"])
+        for (const daysPerWeek of [2, 3, 4, 5, 6])
+          for (const injuries of [["none"], ["knee"], ["lower_back"], ["shoulder"], ["wrist"]]) {
+            const p = build({ equipment, experience, primaryGoal, daysPerWeek, injuries, pullUpBar: true } as never);
+            for (const d of p.programState.workouts) for (const e of d.exercises) {
+              n++;
+              const cat = getExerciseById(e.exerciseId)?.name;
+              if (cat !== e.name) { const k = `${e.exerciseId}: plan "${e.name}" vs catalogue "${cat}"`; if (!diff.has(k)) console.log("FIRST", k, equipment, experience, primaryGoal, daysPerWeek, injuries.join("+"), d.dayName, e.notes ?? ""); diff.set(k, (diff.get(k) ?? 0) + 1); }
+            }
+          }
+  console.log(n, "slots;", [...diff].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join("\n"));
+});

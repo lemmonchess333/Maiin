@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { formatClock } from "@/utils/formatters";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
 import { stepEyebrow, stepHeadline } from "@/lib/runSegments";
@@ -6,7 +7,12 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { THEME } from "@/lib/theme";
 import { Button } from "@/components/ui/Button";
-import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
+import {
+  distanceIn,
+  distanceUnitLabel,
+  shortDistanceIn,
+  shortDistanceUnitLabel,
+} from "@/lib/distanceUnits";
 
 /**
  * The in-run step shell (Runna teardown #3), STRUCT-SESS-02 edition:
@@ -94,17 +100,22 @@ export default function IntervalStepShell({
       <div
         className="mx-4 p-4 rounded-2xl text-center"
         style={{
-          background: `${THEME.success}1F`,
-          border: `1px solid ${THEME.success}4D`,
+          background: "rgba(255,255,255,0.06)",
+          border: "1px solid rgba(255,255,255,0.12)",
         }}
       >
-        <p className="text-lg font-bold" style={{ color: THEME.success }}>
+        <p className="inline-flex items-center gap-1.5 text-lg font-bold text-white">
+          <Check
+            className="size-5 shrink-0"
+            style={{ color: THEME.success }}
+            aria-hidden="true"
+          />
           All steps complete
         </p>
-        <p className="text-xs mt-1" style={{ color: `${THEME.success}B3` }}>
+        <p className="text-xs mt-1 text-white/70">
           {manualDistance
             ? "Finish the run and enter the distance covered to save it."
-            : "Cruise home at whatever feels good — then finish the run to save it."}
+            : "Cruise home at an easy effort, then finish the run to save it."}
         </p>
       </div>
     );
@@ -142,7 +153,9 @@ export default function IntervalStepShell({
               className={
                 reduce
                   ? "h-full w-full"
-                  : "h-full w-full transition-transform duration-1000"
+                  : /* Linear, as the clock is: on the house ease-out each
+                       one-second tick jumped most of its way, then stalled. */
+                    "h-full w-full transition-transform duration-1000 ease-linear"
               }
               style={{
                 background: TYPE_COLOR[s.type],
@@ -160,12 +173,17 @@ export default function IntervalStepShell({
       <div className="p-4 pt-3 space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           {flash ? (
-            <p className="text-caption font-bold text-success-strong min-w-0 truncate">
-              ✓ {flash} done
+            <p className="inline-flex items-center gap-1 text-micro font-bold text-white min-w-0 truncate">
+              <Check
+                className="size-3.5 shrink-0"
+                style={{ color: THEME.success }}
+                aria-hidden="true"
+              />
+              {flash} done
             </p>
           ) : (
             <p
-              className="text-caption font-bold tracking-wider"
+              className="text-micro font-bold"
               style={{ color: TYPE_EYEBROW[current.type] }}
             >
               {stepEyebrow(current)}
@@ -174,22 +192,45 @@ export default function IntervalStepShell({
           <p
             className={`${manualDistance && isDistanceBased ? "text-lg" : "text-2xl"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
-            {isDistanceBased ? (
-              <>
-                {manualDistance
-                  ? distanceIn(targetValue, unit).toFixed(2)
-                  : Math.max(
-                      0,
-                      Math.round(targetValue - state.phaseDistanceCovered)
-                    )}{" "}
-                {/* The unit is a word beside the figure: the text face. */}
-                <span className="font-sans text-sm font-medium">
-                  {manualDistance ? `${distanceUnitLabel(unit)} target` : "m"}
-                </span>
-              </>
-            ) : (
-              countdownLabel(targetValue - state.phaseElapsed)
-            )}
+            {isDistanceBased
+              ? (() => {
+                  if (manualDistance) {
+                    return (
+                      <>
+                        {distanceIn(targetValue, unit).toFixed(2)}{" "}
+                        <span className="font-sans text-sm font-medium">
+                          {`${distanceUnitLabel(unit)} target`}
+                        </span>
+                      </>
+                    );
+                  }
+                  const remainingMeters = Math.max(
+                    0,
+                    Math.round(targetValue - state.phaseDistanceCovered)
+                  );
+                  const useLargeUnit =
+                    unit === "mi"
+                      ? remainingMeters >= 400
+                      : remainingMeters >= 1000;
+                  const valueText = useLargeUnit
+                    ? distanceIn(remainingMeters, unit).toFixed(2)
+                    : String(
+                        Math.round(shortDistanceIn(remainingMeters, unit))
+                      );
+                  const unitText = useLargeUnit
+                    ? distanceUnitLabel(unit)
+                    : shortDistanceUnitLabel(unit);
+                  return (
+                    <>
+                      {valueText}{" "}
+                      {/* The unit is a word beside the figure: the text face. */}
+                      <span className="font-sans text-sm font-medium">
+                        {unitText}
+                      </span>
+                    </>
+                  );
+                })()
+              : countdownLabel(targetValue - state.phaseElapsed)}
           </p>
         </div>
 
@@ -197,6 +238,34 @@ export default function IntervalStepShell({
         <p className="text-lg font-bold leading-tight text-white">
           {headlineFor(current, unit, band)}
         </p>
+
+        {manualDistance &&
+          (() => {
+            const toBelt = (secPerKm: number) => {
+              const kmh = 3600 / secPerKm;
+              return unit === "mi" ? kmh / 1.609344 : kmh;
+            };
+            const beltUnit = unit === "mi" ? "mph" : "km/h";
+            if (band && band[0] > 0 && band[1] > 0) {
+              const slow = toBelt(band[1]).toFixed(1);
+              const fast = toBelt(band[0]).toFixed(1);
+              return (
+                <p className="text-xs font-mono tabular-nums text-white/75">
+                  Treadmill belt · {slow === fast ? fast : `${slow}–${fast}`}{" "}
+                  {beltUnit}
+                </p>
+              );
+            }
+            if (current.paceTarget && current.paceTarget > 0) {
+              return (
+                <p className="text-xs font-mono tabular-nums text-white/75">
+                  Treadmill belt · {toBelt(current.paceTarget).toFixed(1)}{" "}
+                  {beltUnit}
+                </p>
+              );
+            }
+            return null;
+          })()}
 
         {manualDistance && isDistanceBased && (
           <div className="space-y-3 pt-2">
@@ -206,11 +275,12 @@ export default function IntervalStepShell({
               finished.
             </p>
             <Button
-              variant="sport"
+              variant="secondary"
               fullWidth
               onClick={onSkip}
               disabled={paused}
               aria-label="Mark distance step complete"
+              className="border border-white/20 bg-white/10 text-white hover:bg-white/15"
             >
               Complete step
             </Button>
@@ -231,7 +301,7 @@ export default function IntervalStepShell({
                   </span>
                 </>
               ) : (
-                "Last step — bring it home."
+                "Last step. Bring it home."
               )}
             </p>
             <button

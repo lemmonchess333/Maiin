@@ -23,7 +23,10 @@
  *
  * Mounted by ProgrammeRunSection, opened from the race card's Adjust this
  * week row, which shows only for race_prep, not in recovery and not after
- * the race. The sheet owns the A6 eased-week marker itself, so a caller
+ * the race, and from the ease-week nudge on every plan with runs (Eng1
+ * call 17). Without a race (a plan with no race date, the starter goal)
+ * it offers the easier week alone: re-planning from today is a race
+ * plan's. The sheet owns the A6 eased-week marker itself, so a caller
  * cannot forget it.
  */
 import { useMemo, useRef, useState } from "react";
@@ -34,7 +37,11 @@ import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { clearEasedWeekKey, setEasedWeekKey } from "@/lib/easeWeekNudgeMarkers";
-import { planEasierWeek, type EasySwap } from "@/lib/adjustWeek";
+import {
+  planEasierWeek,
+  type EasySwap,
+  type HeldLongRun,
+} from "@/lib/adjustWeek";
 import { runTemplateName } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { track } from "@/lib/programAnalytics";
@@ -62,10 +69,12 @@ interface AdjustWeekSheetProps {
   unit: DistanceUnit;
   onClose: () => void;
   runDays: ScheduledRunDay[];
+  /** The race a race plan is building to; null on a plan with no race
+   *  date or the starter goal, which have no re-plan to offer. */
   raceGoal: {
     distance: RaceDistance;
     targetDate: string;
-  };
+  } | null;
   /**
    * Apply the whole easier week as ONE command; resolves to the number of
    * runs the SERVER actually changed, or null if it failed.
@@ -121,19 +130,22 @@ interface AdjustWeekSheetProps {
   /** Run20 (5): the day a new runner's first weeks end, for the eased runs
    *  (`planEasierWeek`). */
   newRunnerUntil?: string | null;
+  /** Eng1 call 16: the highest long run the block has held, for the eased
+   *  long run, a rung under it (`planEasierWeek`). */
+  heldLong?: HeldLongRun | null;
 }
 
 const INTENTS: Array<{ id: Intent; label: string; hint: string }> = [
   {
     id: "not_100",
     label: "I’m not feeling 100%",
-    hint: "Ease this week’s runs",
+    hint: "Take it easy while you recover",
   },
   { id: "crowded", label: "My week is crowded", hint: "Re-plan from today" },
   {
     id: "easier",
     label: "I need easier running",
-    hint: "Ease this week’s runs",
+    hint: "Swap quality runs to easy pace",
   },
   // No "keep the plan as is" chip — it was a pure no-op (it just dismissed the
   // sheet). Swiping the sheet down / tapping outside already means "no change",
@@ -184,11 +196,12 @@ export default function AdjustWeekSheet({
   initialIntent,
   uid,
   newRunnerUntil = null,
+  heldLong = null,
 }: AdjustWeekSheetProps) {
   const todayKey = localDateString();
   const swaps = useMemo(
-    () => planEasierWeek(runDays, todayKey, newRunnerUntil),
-    [runDays, todayKey, newRunnerUntil]
+    () => planEasierWeek(runDays, todayKey, newRunnerUntil, heldLong),
+    [runDays, todayKey, newRunnerUntil, heldLong]
   );
 
   // The inputs are applied on mount and again whenever one of them changes
@@ -235,6 +248,7 @@ export default function AdjustWeekSheet({
     if (pendingRef.current || (easedThisWeek && intent !== "crowded")) return;
     track("adjust_week_intent_selected", { intent });
     if (intent === "crowded") {
+      if (!raceGoal) return;
       // Preview the realign OUTCOME before writing anything, classified on
       // the same weeks the generator judges `compressed` / `belowFloor` on.
       // This was its own `ceil(daysLeft / 7)`, a from-today count the
@@ -343,8 +357,8 @@ export default function AdjustWeekSheet({
          snapshot lives on the document rather than in this component. */
       toast.success(
         landed === 1
-          ? "1 run eased to an easy run this week."
-          : `${landed} runs eased to easy runs this week.`,
+          ? "1 run eased this week."
+          : `${landed} runs eased this week.`,
         {
           duration: 8000,
           action: { label: "Undo", onClick: () => void undoEase() },
@@ -361,7 +375,7 @@ export default function AdjustWeekSheet({
   };
 
   const applyRealign = async (intent: Intent) => {
-    if (pendingRef.current) return;
+    if (pendingRef.current || !raceGoal) return;
     pendingRef.current = true;
     setApplying(true);
     try {
@@ -395,7 +409,11 @@ export default function AdjustWeekSheet({
         if (!o) close(true);
       }}
       title="Adjust this week"
-      description="Your race date stays put. This only shapes the week."
+      description={
+        raceGoal
+          ? "Your race date stays put. This only shapes the week."
+          : "This only shapes the week."
+      }
     >
       <div className="px-4 pb-6 pt-3 space-y-2">
         {busy && (
@@ -443,30 +461,30 @@ export default function AdjustWeekSheet({
                 </Button>
               </div>
             )}
-            {INTENTS.filter((i) => !easedThisWeek || i.id === "crowded").map(
-              (i) => (
-                <button
-                  key={i.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => pickIntent(i.id)}
-                  className="w-full min-h-[56px] flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none"
-                >
-                  <div className="flex-1 min-w-0">
-                    <span className="block text-sm font-semibold text-foreground">
-                      {i.label}
-                    </span>
-                    <span className="text-micro text-muted-foreground">
-                      {i.hint}
-                    </span>
-                  </div>
-                  <ArrowRight
-                    className="size-4 text-muted-foreground shrink-0"
-                    aria-hidden="true"
-                  />
-                </button>
-              )
-            )}
+            {INTENTS.filter((i) =>
+              i.id === "crowded" ? raceGoal !== null : !easedThisWeek
+            ).map((i) => (
+              <button
+                key={i.id}
+                type="button"
+                disabled={busy}
+                onClick={() => pickIntent(i.id)}
+                className="w-full min-h-[56px] flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none chip-edge"
+              >
+                <div className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {i.label}
+                  </span>
+                  <span className="text-micro text-muted-foreground">
+                    {i.hint}
+                  </span>
+                </div>
+                <ArrowRight
+                  className="size-4 text-muted-foreground shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+            ))}
           </>
         )}
 
@@ -474,19 +492,19 @@ export default function AdjustWeekSheet({
           <>
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Feather className="size-4 text-running" aria-hidden="true" />
-              Easier week — preview
+              Easier week preview
             </div>
             {step.swaps.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nothing left to ease — the rest of this week is already easy
-                running (or done). Nice.
+                Nothing left to ease. The rest of this week is easy running or
+                done.
               </p>
             ) : (
-              <ul className="space-y-1.5">
+              <ul className="space-y-2">
                 {step.swaps.map((s) => (
                   <li
                     key={String(s.key)}
-                    className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm"
+                    className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm chip-edge"
                   >
                     <span className="text-muted-foreground line-through">
                       {runTemplateName(s.fromName, unit)}
@@ -537,7 +555,7 @@ export default function AdjustWeekSheet({
                 className="size-4 text-running"
                 aria-hidden="true"
               />
-              Re-plan from today — preview
+              Re-plan from today: preview
             </div>
             <p className="text-sm text-muted-foreground">
               {step.timing === "healthy" &&
