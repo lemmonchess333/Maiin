@@ -665,7 +665,7 @@ describe("RunPlanSettings", () => {
       "Lighten leg sessions while your runs build",
     ]) {
       const heading = screen.getByRole("heading", { name });
-      expect(heading.className, name).toContain("text-base font-bold");
+      expect(heading.className, name).toContain("text-base font-semibold");
       expect(heading.closest(".bg-card"), name).toBeNull();
     }
   });
