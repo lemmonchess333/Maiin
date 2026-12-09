@@ -3,8 +3,8 @@ import { describe, it, expect, vi } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { createRef } from "react";
 
-vi.mock("framer-motion", () => ({
-  motion: new Proxy(
+vi.mock("framer-motion", () => {
+  const motionProxy = new Proxy(
     {},
     {
       get: (_t: any, prop: string) => (props: any) => {
@@ -21,8 +21,15 @@ vi.mock("framer-motion", () => ({
         return <Tag {...rest} />;
       },
     }
-  ),
-}));
+  );
+  return {
+    m: motionProxy,
+    motion: motionProxy,
+    LazyMotion: ({ children }: any) => <>{children}</>,
+    domAnimation: {},
+    domMax: {},
+  };
+});
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import FoodComposerCard from "../FoodComposerCard";
@@ -260,15 +267,6 @@ describe("FoodComposerCard — the camera at the end of the field", () => {
     expect(screen.getByRole("button", { name: "Scan a meal" })).toHaveClass(
       "size-[48px]"
     );
-  });
-
-  it("renders the Pro hint slot directly under the field", () => {
-    renderComposer({ proHint: <p data-testid="hint">hint</p> });
-    const field = screen.getByRole("textbox", { name: "What did you eat" });
-    const hint = screen.getByTestId("hint");
-    expect(
-      field.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
   });
 });
 

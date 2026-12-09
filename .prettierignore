@@ -46,3 +46,8 @@ docs/exercise-art/sources/t-bar-row/2026-10-15/draft/originals/prepare-master.cj
 docs/exercise-art/sources/side-plank/2026-10-15/**
 docs/exercise-art/sources/single-leg-calf-raise/2026-10-15/**
 docs/exercise-art/sources/leg-extension/2026-10-15/**
+
+# The layout-shift recorder is a copy of the fix-layout-shift skill's script
+# with three marked additions (docs/agents/layout-shift-rig.md); left as
+# upstream wrote it so the next copy is a plain diff.
+scripts/layout-shift/shifts.cjs

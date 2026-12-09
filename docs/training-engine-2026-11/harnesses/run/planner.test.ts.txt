@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
+import { newRunnerUntil } from "@/features/program/newRunner";
+import { addLocalDays, localDateString, parseLocalDate } from "@/lib/dateHelpers";
+
+it("what setup says about each race", () => {
+  const today = "2026-11-30";
+  const at = (d: number) => localDateString(addLocalDays(parseLocalDate(today), d));
+  for (const freq of ["new", "regular"] as const)
+    for (const distance of ["5k", "10k", "half", "marathon", "50k", "100k"] as const)
+      for (const days of [0, 1, 6, 13, 20, 27, 41, 55, 83, 111, 139]) {
+        const s = getRaceGoalPlannerState({ distance, targetDate: at(days), currentDate: today, liftDays: 0, weeklyRunDays: 4, newRunnerUntil: newRunnerUntil(freq, today) });
+        console.log([freq, distance, `${days}d`, s.status, `wk${s.weeksOut}`, s.belowFloor ? "BELOW" : "", s.compressed ? "compressed" : "", `"${s.statusTitle}"`, `"${s.statusDescription}"`, s.newRunnerNote ? `NEW:"${s.newRunnerNote}"` : "", s.shortOfRace ? `SHORT:${JSON.stringify(s.shortOfRace).slice(0, 160)}` : "", `cta:"${s.ctaLabel}"`].join(" | "));
+      }
+});

@@ -58,6 +58,15 @@ add history, or a freshly signed-up emulator account), a typical one (the
 seeded e2e user) and a heavy one (`seed:rich`). Every new user lives in the
 first state; CLAUDE.md's "design for the user base" applies.
 
+**A review of "the app" or "the main screens" walks the first run too,** as
+a new account, with `npm run design:first-run`: the welcome, sign-in, setup,
+Save your plan, the trial offer and the empty Home it lands on. Why: the
+owner asked for it after a pass reviewed only signed-in screens ("Can you
+make sure you review from a new account? There's intro screens and sign-up
+screens as well"), and those screens are every user's first.
+<!-- 2026-12-06: owner, "Can you make sure you review from a new account? There's intro screens and sign-up screens as well that have login details that you need to go through as well." Approved as a rule 2026-12-07 ("do all"). -->
+
+
 ## 2. Ask what the screen is for
 
 One sentence: what does a person open this screen to find out or to do? Then

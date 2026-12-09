@@ -217,6 +217,18 @@ describe("FoodWeekStrip — seven bars, edge to edge", () => {
     expect(fillWidth(/^Tuesday 29 September/)).toBe("0%");
   });
 
+  it("marks today with its letter's disc, as Home's week does", () => {
+    const { container } = render(
+      <FoodWeekStrip
+        days={days({ selectedKey: "2026-09-29" })}
+        onSelect={() => {}}
+      />
+    );
+    const discs = container.querySelectorAll("[data-today-letter]");
+    expect(discs).toHaveLength(1);
+    expect(dayButton(/^Wednesday 30 September/).contains(discs[0])).toBe(true);
+  });
+
   it("prints the day's letter and no date; the date stays in its name", () => {
     render(<FoodWeekStrip days={days()} onSelect={() => {}} />);
     const monday = dayButton(/^Monday 28 September/);

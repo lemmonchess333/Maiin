@@ -1,0 +1,122 @@
+/** Focused repros for the lift-plan-save findings. */
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { liftPlanInput, savedLiftPlan, type LiftPlanDraft } from "@/features/program/liftPlanInput";
+import { lastSetsByExercise } from "@/features/program/lastSets";
+import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
+import { layOutWeek } from "@/lib/layOutWeek";
+import { trainingWeek } from "@/lib/trainingWeek";
+import { BARBELL_EASIER_DAYS } from "@/test/sim/actionPersonas";
+import { TRAIL_50K, HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { INTERMEDIATE_MAN } from "@/test/sim/liftPersonas";
+import { day, openOn, rebuild, runsLine, weekOf, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const lifts = (st: Person["state"], ids: string[]) => st.workouts.map((d) => `${d.completed ? "[done]" : ""}${d.dayName.replace("Full Body — ", "FB ")}: ${d.exercises.filter((e) => ids.length === 0 || ids.includes(e.exerciseId)).map((e) => `${e.exerciseId} ${e.sets}x${e.reps}@${e.weight}${e.preDeloadWeight !== undefined ? `(stash ${e.preDeloadWeight})` : ""}`).join(", ")}`).join(" | ");
+function save(s: Snap, tag: string, patch: Partial<LiftPlanDraft>, withLast = true, rebuildDays = false): Person {
+  const p = personFrom(s, tag); const saved = savedLiftPlan(p.profile);
+  rebuild(p, liftPlanInput({ profile: p.profile, programState: p.state, saved, draft: { ...saved, ...patch }, recentLayoff: "none", recentRuns: null, ...(rebuildDays ? { rebuildLiftDays: true } : {}), ...(withLast ? { lastSets: lastSetsByExercise(s.workouts as never) } : {}) }), tag);
+  return p;
+}
+const at = (snaps: Snap[], date: string) => snaps.find((s) => s.date === date)!;
+
+it("repros", () => {
+  // R1: trail race, a lift save.
+  {
+    const snaps = capture(TRAIL_50K, 8, "2026-03-09");
+    const s = at(snaps, "2026-03-09");
+    P(`R1 trail 50K (1500 m), day 1. profile.raceGoal=${JSON.stringify(s.profile.raceGoal)}`);
+    P(`  before: runPlan.raceGoal=${JSON.stringify(s.state.runPlan?.raceGoal)}\n          runs ${runsLine(s.state)}`);
+    const p = save(s, "minutes 60->45", { sessionMinutes: 45 });
+    P(`  after a lift save (session 60 -> 45 min): runPlan.raceGoal=${JSON.stringify(p.state.runPlan?.raceGoal)}\n          runs ${runsLine(p.state)}`);
+    P(`  profile.raceGoal after (configureLiftPlan re-sends the stored one)=${JSON.stringify(p.profile.raceGoal)}`);
+    P(`  raceWeekNeedsBuilding now: ${raceWeekNeedsBuilding(p.state, p.profile, p.today)} (would the next open rebuild it?)`);
+    openOn(p, day(p.today, 1));
+    P(`  next day, opened: runs ${runsLine(p.state)}`);
+    openOn(p, day(p.today, 7));
+    P(`  next week: runPlan.raceGoal=${JSON.stringify(p.state.runPlan?.raceGoal)} runs ${runsLine(p.state)}`);
+    const s2 = at(snaps, "2026-04-15");
+    P(`  mid-block ${s2.date} before: ${runsLine(s2.state)}`);
+    const p2 = save(s2, "injury", { injuries: ["wrist"] });
+    P(`  after a lift save (injury added): ${runsLine(p2.state)}`);
+  }
+  // R2: race build week, a lift save gives back the trimmed leg sets.
+  {
+    const snaps = capture(HYBRID_3_4_TRIM, 8, "2026-03-09");
+    const s = at(snaps, "2026-04-15");
+    const legs = ["squat", "deadlift", "romanian-deadlift", "front-squat", "seated-leg-curl", "leg-press"];
+    P(`\nR2 hybrid 3 lifts + 4 runs, race build week ${s.date}: raceWeek=${s.state.raceWeek} profile.raceLegTrim=${String(s.profile.raceLegTrim)}`);
+    P(`  before: ${lifts(s.state, legs)}`);
+    const p = save(s, "minutes", { injuries: ["wrist"] });
+    P(`  after a lift save (wrist added): raceWeek=${p.state.raceWeek} profile.raceLegTrim=${String(p.profile.raceLegTrim)}\n          ${lifts(p.state, legs)}`);
+    openOn(p, day(p.today, 7));
+    P(`  next week (rollover): raceWeek=${p.state.raceWeek}\n          ${lifts(p.state, legs)}`);
+  }
+  // R4: race week, the short session done, then a days change with last sets.
+  {
+    const snaps = capture(HYBRID_3_4_TRIM, 22, "2026-03-09");
+    const race = snaps[0].profile.raceGoal!.targetDate;
+    const ids = ["squat", "deadlift", "bench-press", "romanian-deadlift"];
+    P(`\nR4 hybrid, race ${race}`);
+    for (const off of [-8, -3, 2]) {
+      const s = at(snaps, day(race, off));
+      P(`  ${s.date} (race ${off >= 0 ? "+" : ""}${off}) wk=${s.state.weekNumber} raceWeek=${s.state.raceWeek} phase=${s.state.currentPhase}\n     plan: ${lifts(s.state, ids)}`);
+      const ls = lastSetsByExercise(s.workouts as never);
+      P(`     last sets: ${ids.map((i) => `${i} ${JSON.stringify(ls.get(i)?.map((x) => `${x.weightKg}x${x.reps}`))}`).join(" ")}`);
+      for (const [label, patch, rb] of [["days 3->4", { liftDays: 4 }, false], ["rebuild for 45 min", { sessionMinutes: 45 }, true]] as const) {
+        const p = save(s, label, patch, true, rb);
+        P(`     -> ${label}: raceWeek=${p.state.raceWeek} ${lifts(p.state, ids)}`);
+        for (const later of [7, 14, 28]) {
+          openOn(p, day(s.date, later));
+          P(`        +${later}d (${p.today}) raceWeek=${p.state.raceWeek} phase=${p.state.currentPhase}: ${lifts(p.state, ["squat", "deadlift"])}`);
+        }
+      }
+    }
+  }
+  // R4b: easier today, then a days change.
+  {
+    const snaps = capture(BARBELL_EASIER_DAYS, 6, "2026-03-09");
+    P(`\nR4b easier-today lifter`);
+    let shown = 0;
+    for (const s of snaps) {
+      if (shown >= 3 || s.dayNo < 14) continue;
+      const ls = lastSetsByExercise(s.workouts as never);
+      const plan = new Map<string, number>(); for (const d of s.state.workouts) for (const e of d.exercises) plan.set(e.exerciseId, Math.max(plan.get(e.exerciseId) ?? 0, e.weight));
+      const light = [...plan].filter(([id, w]) => { const l = ls.get(id); return l && w > 0 && Math.max(...l.map((x) => x.weightKg)) < w - 1e-6; });
+      if (!light.length) continue;
+      shown++;
+      P(`  ${s.date}: last session lighter than the plan for ${light.map(([id, w]) => `${id} plan ${w} last ${JSON.stringify(ls.get(id)!.map((x) => x.weightKg))}`).join("; ")}`);
+      const p = save(s, "days", { liftDays: s.state.workouts.length === 3 ? 4 : 3 });
+      P(`     after days change: ${light.map(([id, w]) => `${id} ${w} -> ${Math.max(...p.state.workouts.flatMap((d) => d.exercises).filter((e) => e.exerciseId === id).map((e) => e.weight), 0)}`).join("; ")}`);
+    }
+  }
+  // R5: a days change mid-week and the week's count.
+  {
+    const snaps = capture(INTERMEDIATE_MAN, 4, "2026-03-09");
+    const s = at(snaps, "2026-03-19"); // Thursday week 2
+    const count = (p: Person, w: unknown[]) => {
+      const lay = layOutWeek({ weekKey: weekOf(p.today), today: p.today, profile: p.profile, programState: p.state, workouts: w as never, runs: [], claimMap: new Map() });
+      const tw = trainingWeek({ weekKey: weekOf(p.today), profile: p.profile as never, programState: p.state as never, workouts: w as never, runs: [] });
+      return `Home lifts ${tw.lifts.done}/${tw.lifts.planned}; plan days done ${p.state.workouts.filter((d) => d.completed).length}/${p.state.workouts.length}; next=${lay.next?.dayName ?? "none"}; stillToDo=${lay.stillToDo.length}; liftsDone=${lay.liftsDone}`;
+    };
+    const p0 = personFrom(s, "");
+    P(`\nR5 intermediate 4 days, ${s.date} (Thu): ${count(p0, s.workouts)}\n   ${lifts(p0.state, ["none"])}`);
+    for (const n of [3, 5, 2]) {
+      const p = save(s, `days 4->${n}`, { liftDays: n });
+      P(`  -> ${n} days: ${count(p, s.workouts)}\n   ${lifts(p.state, ["none"])}`);
+    }
+  }
+  // R6: no last sets (read failed): a days change.
+  {
+    const snaps = capture(INTERMEDIATE_MAN, 8, "2026-03-09");
+    const s = at(snaps, "2026-04-15");
+    const all = (p: Person) => { const m = new Map<string, number>(); for (const d of p.state.workouts) for (const e of d.exercises) m.set(e.exerciseId, Math.max(m.get(e.exerciseId) ?? 0, e.weight)); return m; };
+    const b = all(personFrom(s, ""));
+    for (const withLast of [false, true]) {
+      const a = all(save(s, "days 4->5", { liftDays: 5 }, withLast));
+      P(`\nR6 intermediate ${s.date} days 4->5 ${withLast ? "with" : "WITHOUT"} last sets: ${[...b].filter(([id, w]) => a.has(id) && a.get(id)! !== w).map(([id, w]) => `${id} ${w}->${a.get(id)}`).join(", ") || "no lift changed"}`);
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro1.out", out.join("\n"));
+}, 600000);

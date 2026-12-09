@@ -7,7 +7,9 @@ import FeedView from "../FeedView";
 
 const emptyFeed = {
   items: [] as unknown[],
+  loaded: true,
   loading: false,
+  loadingMore: false,
   error: null as string | null,
   hasMore: false,
   refresh: vi.fn(async () => {}),
@@ -17,6 +19,8 @@ const emptyFeed = {
 let feedItems: unknown[] = [];
 /** The Following feed's raw error, as the hook reports it. */
 let followingError: string | null = null;
+/** Where both feeds' reads stand; a test sets it before rendering. */
+let feedFlags: Partial<typeof emptyFeed> = {};
 const post = (id: string) => ({
   id,
   activityId: id,
@@ -39,15 +43,28 @@ const joinedSpacePost = (authorId = "member-1") => ({
   },
 });
 
+/** Whether each source's read was switched on, render by render. */
+const reads = vi.hoisted(() => ({
+  following: [] as boolean[],
+  explore: [] as boolean[],
+  spaces: [] as boolean[],
+}));
 vi.mock("@/hooks/useSocialFeed", () => ({
-  useSocialFeed: () => ({
-    ...emptyFeed,
-    items: feedItems,
-    error: followingError,
-  }),
+  useSocialFeed: (_filter: boolean, _blocked: unknown, enabled: boolean) => {
+    reads.following.push(enabled);
+    return {
+      ...emptyFeed,
+      ...feedFlags,
+      items: feedItems,
+      error: followingError,
+    };
+  },
 }));
 vi.mock("@/hooks/useDiscoverFeed", () => ({
-  useDiscoverFeed: () => ({ ...emptyFeed, items: feedItems }),
+  useDiscoverFeed: (enabled: boolean) => {
+    reads.explore.push(enabled);
+    return { ...emptyFeed, ...feedFlags, items: feedItems };
+  },
 }));
 vi.mock("@/hooks/useFeedSubTabFreshness", () => ({
   useFeedSubTabFreshness: () => ({
@@ -78,7 +95,10 @@ vi.mock("@/features/spaces/useSpacesDirectory", () => ({
 }));
 vi.mock("@/features/spaces/useCommunitiesFeed", () => ({
   MAX_SPACES_IN_FEED: 6,
-  useCommunitiesFeed: () => mockCommunitiesFeed(),
+  useCommunitiesFeed: (enabled: boolean) => {
+    reads.spaces.push(enabled);
+    return mockCommunitiesFeed();
+  },
 }));
 vi.mock("@/features/spaces/useSpacePostLikes", () => ({
   useSpacePostLikes: () => ({
@@ -180,6 +200,10 @@ afterEach(() => cleanup());
 beforeEach(() => {
   vi.clearAllMocks();
   feedItems = [];
+  feedFlags = {};
+  reads.following = [];
+  reads.explore = [];
+  reads.spaces = [];
   directory.entries = JOINED_RUNNERS;
   social.restricted = false;
   social.people = [];
@@ -187,6 +211,7 @@ beforeEach(() => {
   mockGetPersonalTrajectory.mockResolvedValue(trajectory(2));
   mockCommunitiesFeed.mockReturnValue({
     items: [],
+    loaded: true,
     loading: false,
     refresh: vi.fn(async () => {}),
     remove: vi.fn(),
@@ -233,8 +258,237 @@ function setup(overrides: FeedViewProps = {}) {
   const view = render(element());
   /** Re-render with the same props plus `more`. */
   const rerender = (more: FeedViewProps) => view.rerender(element(more));
-  return { selectFeedSubTab, openTogether, rerender, refreshRef };
+  return {
+    selectFeedSubTab,
+    openTogether,
+    rerender,
+    refreshRef,
+    container: view.container,
+    unmount: view.unmount,
+  };
 }
+
+describe("FeedView — a source keeps what it read", () => {
+  /* Each source keeps its posts across switches and for the session
+     (`feedSnapshots`) and reads again behind them. On the phone every
+     switch drew grey cards for about a second, even back to a source just
+     seen, because the placeholder showed whenever a read was in flight
+     and the list was empty. */
+  const placeholder = () => screen.queryByLabelText("Loading feed");
+
+  it("nothing read yet: the placeholder, and no empty state", () => {
+    feedFlags = { loaded: false, loading: true };
+    setup({ feedSubTab: "explore" });
+    expect(placeholder()).toBeInTheDocument();
+    expect(screen.queryByText("Tropos is quiet right now")).toBeNull();
+  });
+
+  it("read before, reading again: its posts, with no placeholder or spinner", () => {
+    feedFlags = { loaded: true, loading: true, loadingMore: false };
+    feedItems = ["a", "b"].map(post);
+    setup({ feedSubTab: "explore" });
+    expect(feedOrder()).toEqual(["a", "b"]);
+    expect(placeholder()).toBeNull();
+    expect(screen.queryByLabelText("Loading more posts")).toBeNull();
+  });
+
+  it("read before and empty, reading again: its empty state, not a placeholder", () => {
+    feedFlags = { loaded: true, loading: true };
+    setup({ feedSubTab: "explore" });
+    expect(screen.getByText("Tropos is quiet right now")).toBeInTheDocument();
+    expect(placeholder()).toBeNull();
+  });
+
+  it("Following read before and empty says so at once", () => {
+    feedFlags = { loaded: true, loading: true };
+    setup({ feedSubTab: "following", followingCount: 1 });
+    expect(
+      screen.getByText("Nothing from people you follow yet")
+    ).toBeInTheDocument();
+    expect(placeholder()).toBeNull();
+  });
+
+  it("the next page shows the spinner under the posts", () => {
+    feedFlags = { loaded: true, loading: true, loadingMore: true };
+    feedItems = ["a"].map(post);
+    setup({ feedSubTab: "explore" });
+    expect(screen.getByLabelText("Loading more posts")).toBeInTheDocument();
+  });
+
+  it("kept posts wait for the blocks and hidden posts to be known", () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    const { rerender } = setup({ feedSubTab: "explore", blockedReady: false });
+    expect(feedOrder()).toEqual([]);
+    expect(placeholder()).toBeInTheDocument();
+    rerender({ blockedReady: true });
+    expect(feedOrder()).toEqual(["a", "b"]);
+  });
+
+  it("the Spaces stream read before shows while it reads again", () => {
+    mockCommunitiesFeed.mockReturnValue({
+      items: [joinedSpacePost()],
+      loaded: true,
+      loading: true,
+      refresh: vi.fn(async () => {}),
+      remove: vi.fn(),
+    });
+    setup({ feedSubTab: "communities" });
+    expect(screen.getByTestId("space-post")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Loading posts from your Spaces")
+    ).toBeNull();
+  });
+
+  it("the Spaces stream with nothing read yet shows its placeholder", () => {
+    mockCommunitiesFeed.mockReturnValue({
+      items: [],
+      loaded: false,
+      loading: true,
+      refresh: vi.fn(async () => {}),
+      remove: vi.fn(),
+    });
+    setup({ feedSubTab: "communities" });
+    expect(
+      screen.getByLabelText("Loading posts from your Spaces")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Your spaces are quiet right now")).toBeNull();
+  });
+});
+
+/* With no source in the address, the visit opens on Following for someone
+   who follows anyone and on Explore for someone who does not, and that is
+   not known until the follow count is read. A source drawn before then is
+   one the person may be moved off, with the lines that come with the
+   choice landing over its posts. So until the page has chosen, the view
+   draws no source at all. */
+describe("FeedView — before the visit's source is chosen", () => {
+  const placeholder = () => screen.queryByLabelText("Loading feed");
+  const pending = (more: FeedViewProps = {}) =>
+    setup({
+      sourcePending: true,
+      feedSubTab: "explore",
+      followingCount: null,
+      followingFeedUnlocked: false,
+      ...more,
+    });
+
+  /* The line above the feed comes with the follow count. With the count
+     the phone last read, its place is held while the source is pending,
+     so it does not push the placeholder down when it lands. */
+  describe("the line above the feed, held from the last count", () => {
+    it("holds the thin-graph line's place, unseen and not a control", () => {
+      const { container } = pending({ expectedFollowingCount: 2 });
+      const held = container.querySelector('p [aria-hidden="true"] .invisible');
+      expect(held).toHaveTextContent("You follow 2 people");
+      // Its button is in the unseen copy: not offered to anyone.
+      expect(screen.queryByRole("button", { name: "Find people" })).toBeNull();
+    });
+
+    it("draws the line itself in the same paragraph once the count is read", () => {
+      const { container, rerender } = pending({ expectedFollowingCount: 2 });
+      const heldClasses = container.querySelector("p.mt-1")!.className;
+      rerender({
+        sourcePending: false,
+        feedSubTab: "following",
+        followingCount: 2,
+        expectedFollowingCount: 2,
+        followingFeedUnlocked: false,
+      });
+      expect(
+        screen.getByRole("button", { name: "Find people" })
+      ).toBeInTheDocument();
+      expect(container.querySelector("p.mt-1")!.className).toBe(heldClasses);
+      expect(container.querySelector("p.mt-1 .invisible")).toBeNull();
+    });
+
+    it("holds Explore's line for someone who followed nobody", () => {
+      const { container } = pending({ expectedFollowingCount: 0 });
+      expect(
+        container.querySelector('p.mb-3 [aria-hidden="true"] .invisible')
+      ).toHaveTextContent("Sessions shared publicly.");
+    });
+
+    it("holds nothing with no count kept, or one past the thin graph", () => {
+      const first = pending({ expectedFollowingCount: null });
+      expect(first.container.querySelector("p .invisible")).toBeNull();
+      first.unmount();
+      const { container } = pending({ expectedFollowingCount: 3 });
+      expect(container.querySelector("p .invisible")).toBeNull();
+    });
+
+    it("says nothing from the kept count once the source is chosen", () => {
+      // Kept says 2, the listener says nobody: Explore's own line shows.
+      setup({
+        sourcePending: false,
+        feedSubTab: "explore",
+        followingCount: 0,
+        expectedFollowingCount: 2,
+        followingFeedUnlocked: false,
+      });
+      expect(screen.queryByText(/You follow/)).toBeNull();
+      expect(screen.getByText(/Sessions shared publicly/)).toBeInTheDocument();
+    });
+  });
+
+  it("holds the feed's placeholder, even over posts a source has kept", () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    pending();
+    expect(placeholder()).toBeInTheDocument();
+    expect(feedOrder()).toEqual([]);
+    expect(screen.queryByText("Tropos is quiet right now")).toBeNull();
+  });
+
+  it("marks no source, and all three can still be picked", () => {
+    const { selectFeedSubTab } = pending();
+    for (const radio of screen.getAllByRole("radio"))
+      expect(radio).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText("new content")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Explore" }));
+    expect(selectFeedSubTab).toHaveBeenCalledWith("explore");
+  });
+
+  it("reads no source", () => {
+    pending();
+    expect(reads.following).not.toContain(true);
+    expect(reads.explore).not.toContain(true);
+    expect(reads.spaces).not.toContain(true);
+  });
+
+  it("says none of the lines that belong to a source", () => {
+    // What the source would be for someone following nobody.
+    pending({ followingCount: 0 });
+    expect(screen.queryByText(/sessions shared publicly/i)).toBeNull();
+    expect(screen.queryByText(/^You follow/)).toBeNull();
+    expect(screen.queryByText("Nothing from people you follow yet")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
+    expect(screen.queryByTestId("points")).toBeNull();
+  });
+
+  it("draws the source once it is chosen, with what the source kept", async () => {
+    feedFlags = { loaded: true };
+    feedItems = ["a", "b"].map(post);
+    const { rerender } = pending();
+    rerender({
+      sourcePending: false,
+      feedSubTab: "following",
+      followingCount: 3,
+      followingFeedUnlocked: true,
+    });
+    expect(screen.getByRole("radio", { name: "Following" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    // The person's own week follows the posts, once it is read.
+    await screen.findByTestId("points");
+    expect(feedOrder()).toEqual(["a", "b", "points"]);
+    expect(placeholder()).toBeNull();
+    // Following was read, and Explore never was.
+    expect(reads.following).toContain(true);
+    expect(reads.explore).not.toContain(true);
+  });
+});
 
 describe("FeedView — a failed Following feed", () => {
   afterEach(() => {
@@ -508,9 +762,7 @@ describe("FeedView — following nobody (the retired solo-first stack)", () => {
       followingCount: 0,
       followingFeedUnlocked: false,
     });
-    expect(
-      screen.getByText(/sessions people shared publicly/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/sessions shared publicly/i)).toBeInTheDocument();
     expect(feedOrder()).toEqual(["a", "b"]);
     expect(screen.queryByText(/start a partner streak/i)).toBeNull();
   });
@@ -579,6 +831,7 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
     (followingCount) => {
       mockCommunitiesFeed.mockReturnValue({
         items: [joinedSpacePost()],
+        loaded: true,
         loading: false,
         refresh: vi.fn(async () => {}),
         remove: vi.fn(),
@@ -598,6 +851,7 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   it("lets a reader give props and comment without leaving Feed", () => {
     mockCommunitiesFeed.mockReturnValue({
       items: [joinedSpacePost()],
+      loaded: true,
       loading: false,
       refresh: vi.fn(async () => {}),
       remove: vi.fn(),
@@ -620,6 +874,7 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   it("holds Space posts until blocks load, then hides blocked authors", () => {
     mockCommunitiesFeed.mockReturnValue({
       items: [joinedSpacePost()],
+      loaded: true,
       loading: false,
       refresh: vi.fn(async () => {}),
       remove: vi.fn(),
@@ -641,6 +896,7 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
   it("never renders a cached post from a Space this account has not joined", () => {
     mockCommunitiesFeed.mockReturnValue({
       items: [joinedSpacePost()],
+      loaded: true,
       loading: false,
       refresh: vi.fn(async () => {}),
       remove: vi.fn(),
@@ -691,6 +947,7 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
     const communitiesRefresh = vi.fn(async () => {});
     mockCommunitiesFeed.mockReturnValue({
       items: [],
+      loaded: true,
       loading: false,
       refresh: communitiesRefresh,
       remove: vi.fn(),

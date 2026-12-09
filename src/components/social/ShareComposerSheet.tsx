@@ -184,7 +184,7 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Activity preview */}
         <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <p className="text-sm font-semibold text-foreground truncate">
@@ -298,16 +298,15 @@ export default function ShareComposerSheet() {
             {REMEMBER_LABEL[state.type]}
           </span>
         </label>
-        <p className="text-caption text-muted-foreground px-1 -mt-1">
+        <p className="text-micro text-muted-foreground px-1 -mt-1">
           {remember
             ? REMEMBER_HINT[state.type]
             : "Applies to this session only. Set a default in Settings → Social & privacy."}
         </p>
 
         {!isOnline && (
-          <p className="text-caption text-muted-foreground text-center">
-            You’re offline — your post will be queued and shared when you’re
-            back online.
+          <p className="text-micro text-muted-foreground text-center">
+            You’re offline. Your post shares when you’re back online.
           </p>
         )}
       </div>

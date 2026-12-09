@@ -51,16 +51,15 @@ export default function YearRecapRow() {
           }}
           className={cardClasses({
             size: "compact",
+            tone: "flat",
             className:
               "w-full min-h-11 flex items-center gap-3 text-left active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
           })}
         >
-          <span
+          <Sparkles
+            className="size-4 shrink-0 text-foreground"
             aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lifting/12"
-          >
-            <Sparkles className="size-4 text-foreground" />
-          </span>
+          />
           <span className="flex-1 min-w-0">
             <span className="block text-xs font-medium text-muted-foreground">
               Pro renews soon

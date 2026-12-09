@@ -285,7 +285,7 @@ describe("SpacePostComposer — attachLatest", () => {
     ).toBeNull();
     // The picker lists both sessions to choose from instead.
     expect(screen.getByText("10.0 km run")).toBeInTheDocument();
-    expect(screen.getByText("Workout · Bench Press")).toBeInTheDocument();
+    expect(screen.getByText("Bench Press")).toBeInTheDocument();
   });
 
   it("a session the user picks replaces the latest", () => {
@@ -293,8 +293,8 @@ describe("SpacePostComposer — attachLatest", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Remove attached session" })
     );
-    fireEvent.click(screen.getByText("Workout · Bench Press"));
-    expect(screen.getByText("Workout · Bench Press")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Bench Press"));
+    expect(screen.getByText("Bench Press")).toBeInTheDocument();
     expect(screen.queryByText("10.0 km run")).toBeNull();
   });
 

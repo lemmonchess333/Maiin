@@ -1,3 +1,4 @@
+import { SkeletonText } from "@/components/LoadingSkeleton";
 import type { WeekSummaryCounts } from "@/lib/weekSummary";
 
 interface Part {
@@ -20,7 +21,9 @@ interface Part {
  *
  * Lifts and runs are listed only when the week holds both. With one of
  * them, the line above the segments is already its count, and saying it
- * again is what this card stopped doing.
+ * again is what this card stopped doing. The lift's finish screen has no
+ * such line over its week (`FinishWeek`), so there they are listed
+ * whichever the week holds (`standalone`).
  *
  * A discipline the week has neither planned nor logged is left out, so a
  * runner who does not lift is not shown "0 lifts" every week. A runner
@@ -30,14 +33,27 @@ interface Part {
  * Food is listed once the week's meals are known. It is the one every
  * week has, and nothing else on Home counts its days. Its days are food
  * days (`foodDay.ts`: 800 kcal or more), as every screen counts them.
+ *
+ * While the meals are being read (`foodPending`), its words hold their
+ * place with the count left out. The line then is as long as it will be,
+ * and wraps where it will: appearing only once the meals landed, it
+ * pushed Home's food card down a line, or two beside lifts and runs.
  */
 export default function WeekSummary({
   counts,
   runner = false,
+  standalone = false,
+  foodPending = false,
 }: {
   counts: WeekSummaryCounts;
   /** The plan has running in it (`trainingKind`). */
   runner?: boolean;
+  /** No line above the segments says the week's count, so lifts and runs
+   *  are listed even when the week holds only one of them. */
+  standalone?: boolean;
+  /** The week's meals are being read, and have not failed: the food
+   *  line's place is kept until they are known. */
+  foodPending?: boolean;
 }) {
   const training: Part[] = [];
   if (counts.lifts.planned !== null || counts.lifts.done > 0)
@@ -55,7 +71,7 @@ export default function WeekSummary({
       of: counts.runs.planned,
     });
   const parts: Part[] = [
-    ...(training.length > 1 ? training : []),
+    ...(training.length > 1 || standalone ? training : []),
     ...(counts.foodDays !== null
       ? [
           {
@@ -63,7 +79,8 @@ export default function WeekSummary({
             label: "Food logged",
             done: counts.foodDays,
             of: counts.foodDayTotal,
-            unit: "days",
+            // A new account's first day is "0 of 1 day".
+            unit: counts.foodDayTotal === 1 ? "day" : "days",
           },
         ]
       : []),
@@ -89,6 +106,17 @@ export default function WeekSummary({
           )}
         </li>
       ))}
+      {foodPending && counts.foodDays === null && (
+        <li aria-hidden="true" data-week-part="food-pending">
+          Food logged{" "}
+          <SkeletonText className="font-mono font-semibold tabular-nums">
+            0
+          </SkeletonText>
+          {" of "}
+          <span className="font-mono tabular-nums">{counts.foodDayTotal}</span>
+          {counts.foodDayTotal === 1 ? " day" : " days"}
+        </li>
+      )}
     </ul>
   );
 }

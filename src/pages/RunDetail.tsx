@@ -18,7 +18,9 @@ import {
   Repeat,
   Pencil,
   Spline,
+  Scissors,
 } from "lucide-react";
+import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePrivacyZones } from "@/hooks/usePrivacyZones";
@@ -47,11 +49,13 @@ import BestEffortsCard, {
 import { KEPT_ROUTE_POINTS } from "@/lib/routeSegments";
 import { useRunPlacings } from "@/hooks/useRunPlacings";
 import type { PlacedRun } from "@/lib/runPlacings";
-import { parseSavedRun } from "@/lib/savedRuns";
+import { keptBestEfforts, parseSavedRun } from "@/lib/savedRuns";
 import ElevationProfile from "../components/analytics/ElevationProfile";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
+const ShareCardSheet = lazyRetry(
+  () => import("@/components/share/ShareCardSheet")
+);
 import DeleteSessionAction from "@/components/session/DeleteSessionAction";
 import SessionLoadState from "@/components/session/SessionLoadState";
 import { useSessionDoc } from "@/hooks/useSessionDoc";
@@ -68,6 +72,7 @@ import {
 } from "@/lib/distanceUnits";
 import RunStatGrid from "@/components/run/RunStatGrid";
 import HeartRateSummaryCard from "@/components/run/HeartRateSummaryCard";
+import { isSteadyRunPlan, type RunPacePlan } from "@/lib/steadyRun";
 import RacePredictionResult from "@/components/run/RacePredictionResult";
 import {
   defaultStretch,
@@ -77,16 +82,32 @@ import {
 } from "@/lib/segments";
 import { parseGoalRaceRecord } from "@/lib/racePrediction";
 import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
-import { detectBestEfforts, splitsForDisplay, type GPSPoint } from "@/lib/gps";
+import {
+  detectBestEfforts,
+  splitPointRange,
+  splitsForDisplay,
+  type GPSPoint,
+} from "@/lib/gps";
+import { parseRunLapSplits } from "@/lib/runLaps";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { elevationLabel, runTitle } from "@/lib/runLabels";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { isRunDateKey } from "@/lib/runExecutionEvidence";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
 
 const RenameRunSheet = lazyRetry(
   () => import("@/components/run/RenameRunSheet")
+);
+const RunNotesSheet = lazyRetry(
+  () => import("@/components/run/RunNotesSheet")
+);
+const RunCropSheet = lazyRetry(() => import("@/components/run/RunCropSheet"));
+/* Loaded only when the runner opens the interactive 3D Flyover stage. */
+const RunFlyoverModal = lazyRetry(
+  () => import("@/components/run/RunFlyoverModal")
 );
 /* Loaded on the first tap of "Make a segment", not with the page. */
 const SegmentMaker = lazyRetry(() => import("@/components/run/SegmentMaker"));
@@ -94,6 +115,10 @@ const SegmentMaker = lazyRetry(() => import("@/components/run/SegmentMaker"));
    drawn, so the card's code can too. */
 const RunSegmentEfforts = lazyRetry(
   () => import("@/components/run/RunSegmentEfforts")
+);
+/* The runner's shoe list loads asynchronously after the page has drawn. */
+const RunDetailShoeCard = lazyRetry(
+  () => import("@/components/run/RunDetailShoeCard")
 );
 
 /**
@@ -112,6 +137,14 @@ function effortLine(relativeEffort: unknown): string | null {
     default:
       return null;
   }
+}
+
+function asRelativeEffort(
+  value: unknown
+): "easier" | "matched" | "harder" | null {
+  return value === "easier" || value === "matched" || value === "harder"
+    ? value
+    : null;
 }
 
 /** A saved best effort that can be shown: a named distance and a time. */
@@ -152,14 +185,32 @@ export default function RunDetail() {
   const [renameOpen, setRenameOpen] = useState(false);
   /* The sheet loads on the first tap of the pencil, not with the page. */
   const [renameWanted, setRenameWanted] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesWanted, setNotesWanted] = useState(false);
+  const [reflectionOverride, setReflectionOverride] = useState<{
+    doc: Record<string, unknown>;
+    notes: string | null;
+    relativeEffort: "easier" | "matched" | "harder" | null;
+  } | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropWanted, setCropWanted] = useState(false);
+  const [flyoverOpen, setFlyoverOpen] = useState(false);
   /* The name just saved, shown before the page reads the run again. */
   const [renamed, setRenamed] = useState<string | null>(null);
+  const lapSplits = useMemo(
+    () => parseRunLapSplits(run?.lapSplits),
+    [run?.lapSplits]
+  );
   const [replaying, setReplaying] = useState(false);
   /* The stretch being made a segment (Run26 call 3); null while the maker
      is closed. The map draws it, and a tap on the map moves its nearer
      end. */
   const [segmentRange, setSegmentRange] = useState<PointRange | null>(null);
+  const [selectedSplitKm, setSelectedSplitKm] = useState<number | null>(null);
+  const [scrubPoint, setScrubPoint] = useState<GPSPoint | null>(null);
   const [replayIndex, setReplayIndex] = useState(0);
+  const reducedMotion = useReducedMotion();
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   const replayRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const replayEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -188,7 +239,17 @@ export default function RunDetail() {
   const savedInvalid = run?.isInvalid === true;
   const bestEfforts = useMemo(() => {
     if (savedInvalid) return [];
-    if (Array.isArray(savedEfforts)) return savedEfforts.filter(isBestEffort);
+    /* What the run saved, unless its kept trace has a step faster than
+       any runner, which efforts timed before 2 Nov 2026 crossed: then the rule
+       as it is now, on a trace kept whole, or none (`keptBestEfforts`,
+       which Bests reads too). */
+    const kept = keptBestEfforts({
+      points: keptTrack,
+      distance: keptDistance,
+      bestEfforts: savedEfforts,
+    });
+    if (Array.isArray(savedEfforts) || !kept.splitsStandIn)
+      return kept.efforts.filter(isBestEffort);
     return Array.isArray(keptTrack) &&
       keptTrack.length > 1 &&
       keptTrack.length < KEPT_ROUTE_POINTS
@@ -289,6 +350,14 @@ export default function RunDetail() {
   );
   const splitCount = displaySplits.length;
   const hasGpsTrace = (run.points?.length ?? 0) > 1;
+  const selectedSplit =
+    selectedSplitKm !== null
+      ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
+      : null;
+  const splitHighlight =
+    !segmentRange && !replaying && selectedSplit !== null && hasGpsTrace
+      ? splitPointRange(run.points, selectedSplit.km, lapUnit)
+      : null;
 
   /* Run13 item 4 — grade-adjusted pace, DISPLAY-ONLY. Outdoor GPS runs
      with material climb (≥8 m/km, gated in the module) get one calm
@@ -305,8 +374,18 @@ export default function RunDetail() {
       })
     : null;
   const splitsEmptyReason = noSplitsReason(hasGpsTrace, run.distance, lapUnit);
-  const feltLine = effortLine(run.relativeEffort);
-  const notes = typeof run.notes === "string" ? run.notes.trim() : "";
+  const currentRelativeEffort =
+    reflectionOverride?.doc === run
+      ? reflectionOverride.relativeEffort
+      : asRelativeEffort(run.relativeEffort);
+  const currentNotes =
+    reflectionOverride?.doc === run
+      ? (reflectionOverride.notes ?? "")
+      : typeof run.notes === "string"
+        ? run.notes.trim()
+        : "";
+  const feltLine = effortLine(currentRelativeEffort);
+  const notes = currentNotes;
 
   const formatTime = (secs: number): string => {
     const h = Math.floor(secs / 3600);
@@ -369,15 +448,49 @@ export default function RunDetail() {
       source: "run",
     });
     toast[ok ? "success" : "error"](
-      ok ? "Route saved — find it in run setup" : "Couldn’t save route"
+      ok ? "Route saved. Find it in run setup" : "Couldn’t save route"
     );
+  };
+
+  const exportThisRunTcx = async () => {
+    const { exportRunTcx } = await import("@/lib/exportRunTcx");
+    const startedAtMs =
+      (run.startedAt as { toDate?: () => Date } | undefined)
+        ?.toDate?.()
+        ?.getTime() ??
+      (
+        run.recordingStartedAt as { toMillis?: () => number } | undefined
+      )?.toMillis?.() ??
+      run.points?.[0]?.timestamp ??
+      (run.completedAt?.toDate
+        ? run.completedAt.toDate().getTime() - (run.duration ?? 0) * 1000
+        : date
+          ? date.getTime() +
+            12 * 3_600_000 -
+            Math.min(run.duration ?? 0, 12 * 3_600) * 1000
+          : Date.now());
+    const hr = run.heartRate as
+      { averageBpm?: number; maxBpm?: number } | undefined;
+    await exportRunTcx({
+      heading,
+      fileLabel: `${heading} · ${distanceLabel(run.distance, unit)}`,
+      hasGpsTrace,
+      points: run.points ?? [],
+      privacy,
+      startedAtMs,
+      distanceMeters: typeof run.distance === "number" ? run.distance : 0,
+      durationSeconds: typeof run.duration === "number" ? run.duration : 0,
+      calories: typeof run.calories === "number" ? run.calories : undefined,
+      avgHeartRate: hr?.averageBpm,
+      maxHeartRate: hr?.maxBpm,
+    });
   };
 
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Map — full bleed, tall */}
       {run.points?.length > 1 ? (
-        <div className="relative h-80">
+        <div ref={mapContainerRef} className="relative h-80">
           <RunMap
             points={run.points}
             currentPoint={null}
@@ -387,7 +500,10 @@ export default function RunDetail() {
             avgPaceSecPerKm={avgPace}
             darkMode={darkTheme}
             replayIndex={replaying ? replayIndex : undefined}
-            highlight={segmentRange}
+            highlight={segmentRange ?? splitHighlight}
+            highlightTone={segmentRange ? "chrome" : "running"}
+            fitHighlight={!segmentRange && !replaying}
+            focusPoint={replaying ? null : scrubPoint}
             onMapTap={(at) =>
               setSegmentRange((range) =>
                 range
@@ -420,20 +536,36 @@ export default function RunDetail() {
               <path d="M19 12H5M12 5l-7 7 7 7" />
             </svg>
           </button>
-          {/* Replay button */}
-          <button
-            type="button"
-            onClick={startReplay}
-            disabled={replaying}
-            className="absolute bottom-3 right-3 inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md z-10 disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-            style={{
-              background: "rgba(0,0,0,0.55)",
-              color: "white",
-              border: "1px solid rgba(255,255,255,0.15)",
+          <RunRouteMapOverlays
+            selectedSplit={splitHighlight ? selectedSplit : null}
+            lapUnit={lapUnit}
+            unit={unit}
+            onClearSplit={() => setSelectedSplitKm(null)}
+            splitPillTestId="run-map-split-pill"
+            showFlyover
+            onOpenFlyover={() => {
+              setSelectedSplitKm(null);
+              setFlyoverOpen(true);
             }}
-          >
-            {replaying ? "▶ Replaying…" : "▶ Replay"}
-          </button>
+            extraRightActions={
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSplitKm(null);
+                  startReplay();
+                }}
+                disabled={replaying}
+                className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+                style={{
+                  background: "rgba(0,0,0,0.55)",
+                  color: "white",
+                  border: "1px solid rgba(255,255,255,0.15)",
+                }}
+              >
+                {replaying ? "▶ Replaying…" : "▶ Replay"}
+              </button>
+            }
+          />
         </div>
       ) : (
         /* No map — show back button inline */
@@ -517,7 +649,7 @@ export default function RunDetail() {
                 className="mt-0.5 shrink-0 text-warning-strong"
                 aria-hidden="true"
               />
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <p className="text-sm font-semibold text-foreground">
                   {describeRouteConfidence(
                     (run.routeQuality as RouteQuality).confidence
@@ -539,7 +671,7 @@ export default function RunDetail() {
               className="mt-0.5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <p className="text-sm font-semibold text-foreground">
                 Saved despite invalid metrics
               </p>
@@ -635,7 +767,14 @@ export default function RunDetail() {
           actualS={raceSeconds(run.duration, recordedElapsed)}
         />
 
-        <HeartRateSummaryCard summary={run.heartRate} />
+        <HeartRateSummaryCard
+          summary={run.heartRate}
+          steady={isSteadyRunPlan(
+            (run.runConfig as RunPacePlan | null | undefined) ?? {
+              activityType: run.activityType as string | undefined,
+            }
+          )}
+        />
 
         {/* No splits: say why, once, where the split bars would be.
             Splits are per-kilometre (or per-mile) segments of the GPS
@@ -660,27 +799,93 @@ export default function RunDetail() {
         )}
 
         {/* What the runner said about it on the finish screen: how it
-            felt against what they expected, and their notes. Shown only
-            when they said something. */}
-        {(feltLine || notes) && (
-          <Card className="space-y-3">
-            {feltLine && (
-              <div>
-                <SectionLabel>How it felt</SectionLabel>
-                <p className="mt-1 text-sm font-semibold text-foreground">
-                  {feltLine}
-                </p>
-              </div>
-            )}
+            felt against what they expected, and their notes — now editable
+            later from the run page too. */}
+        {feltLine || notes ? (
+          <Card tone="flat" className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              {feltLine ? (
+                <div className="min-w-0 flex-1">
+                  <SectionLabel>How it felt</SectionLabel>
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    {feltLine}
+                  </p>
+                </div>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <SectionLabel>Notes</SectionLabel>
+                </div>
+              )}
+              {user && runId && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-mr-2 -mt-1 shrink-0 text-xs text-muted-foreground"
+                  onClick={() => {
+                    setNotesWanted(true);
+                    setNotesOpen(true);
+                  }}
+                >
+                  Edit
+                </Button>
+              )}
+            </div>
             {notes && (
               <div>
-                <SectionLabel>Notes</SectionLabel>
-                <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground">
+                {feltLine && <SectionLabel>Notes</SectionLabel>}
+                <p
+                  className={
+                    feltLine
+                      ? "mt-1 whitespace-pre-line break-words text-sm text-foreground"
+                      : "whitespace-pre-line break-words text-sm text-foreground"
+                  }
+                >
                   {notes}
                 </p>
               </div>
             )}
           </Card>
+        ) : (
+          user &&
+          runId && (
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              leftIcon={<Pencil className="size-4 shrink-0" />}
+              onClick={() => {
+                setNotesWanted(true);
+                setNotesOpen(true);
+              }}
+            >
+              Add notes or effort
+            </Button>
+          )
+        )}
+
+        {/* Shoe attribution: view or edit the running shoe for this session,
+            so imported GPX/TCX runs or mis-attributed runs feed shoe mileage. */}
+        {user && runId && (
+          <Suspense fallback={null}>
+            <RunDetailShoeCard
+              uid={user.uid}
+              runId={runId}
+              storedShoeId={
+                typeof run.shoeId === "string"
+                  ? run.shoeId
+                  : typeof (run.runConfig as { shoeId?: unknown } | undefined)
+                        ?.shoeId === "string"
+                    ? ((run.runConfig as { shoeId: string }).shoeId ?? null)
+                    : null
+              }
+              distanceMeters={
+                typeof run.distance === "number" ? run.distance : 0
+              }
+              volumeEligible={isVolumeEligible(run)}
+              unit={unit}
+            />
+          </Suspense>
         )}
 
         {/* The finish screen's two cards, in its order: best efforts,
@@ -690,13 +895,34 @@ export default function RunDetail() {
         <Suspense fallback={null}>
           <RunSegmentEfforts uid={user?.uid} runId={runId} unit={unit} />
         </Suspense>
-        {displaySplits.length > 0 && (
-          <SplitsTable splits={displaySplits} lapUnit={lapUnit} unit={unit} />
+        {(displaySplits.length > 0 || lapSplits.length > 0) && (
+          <SplitsTable
+            splits={displaySplits}
+            lapUnit={lapUnit}
+            unit={unit}
+            lapSplits={lapSplits}
+            averagePaceSeconds={avgPace}
+            selectedSplit={selectedSplitKm}
+            onSelectSplit={setSelectedSplitKm}
+            onShowOnMap={
+              hasGpsTrace
+                ? () =>
+                    mapContainerRef.current?.scrollIntoView({
+                      behavior: reducedMotion ? "auto" : "smooth",
+                      block: "start",
+                    })
+                : undefined
+            }
+          />
         )}
 
         {/* Elevation profile */}
         {run.points?.length > 0 && (
-          <ElevationProfile points={run.points} accentColor={THEME.running} />
+          <ElevationProfile
+            points={run.points}
+            accentColor={THEME.running}
+            onScrubPoint={setScrubPoint}
+          />
         )}
 
         {/* Run this route again (follow its GPS line), save it as a
@@ -754,24 +980,54 @@ export default function RunDetail() {
             {/* Run26 call 3: a segment is cut from an outdoor run with GPS
                 that counts. Opens under the map, which scrolls into view. */}
             {user && runId && isOutdoorGpsRun(kind) && !run.isInvalid && (
-              <Button
-                variant="outline"
-                fullWidth
-                disabled={segmentRange !== null}
-                onClick={() => {
-                  setSegmentRange(defaultStretch(run.points));
-                  window.scrollTo({ top: 0 });
-                }}
-              >
-                <Spline
-                  className="size-4 @max-[7em]:hidden"
-                  aria-hidden="true"
-                />
-                Make a segment
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={segmentRange !== null}
+                  onClick={() => {
+                    setSegmentRange(defaultStretch(run.points));
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  <Spline
+                    className="size-4 @max-[7em]:hidden"
+                    aria-hidden="true"
+                  />
+                  Make a segment
+                </Button>
+                {Array.isArray(run.points) && run.points.length >= 4 && (
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setCropWanted(true);
+                      setCropOpen(true);
+                    }}
+                  >
+                    <Scissors
+                      className="size-4 @max-[7em]:hidden"
+                      aria-hidden="true"
+                    />
+                    Crop route
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         )}
+
+        {/* TCX export works for both outdoor GPS and indoor treadmill runs. */}
+        <div className="@container">
+          <Button
+            variant="outline"
+            fullWidth
+            onClick={() => void exportThisRunTcx()}
+          >
+            <Share2 className="size-4 @max-[7em]:hidden" aria-hidden="true" />
+            Export TCX
+          </Button>
+        </div>
 
         {/* ADR-0012. Last on the page and behind a confirm: a records
             correction for a mis-log, not a primary action. A phone-in-
@@ -804,40 +1060,107 @@ export default function RunDetail() {
         </Suspense>
       )}
 
+      {user && runId && notesWanted && (
+        <Suspense fallback={null}>
+          <RunNotesSheet
+            key={notesOpen ? "open" : "closed"}
+            open={notesOpen}
+            onOpenChange={setNotesOpen}
+            uid={user.uid}
+            runId={runId}
+            initialNotes={notes}
+            initialEffort={currentRelativeEffort}
+            onSaved={(next) =>
+              setReflectionOverride({
+                doc: run,
+                notes: next.notes,
+                relativeEffort: next.relativeEffort,
+              })
+            }
+          />
+        </Suspense>
+      )}
+
+      {user &&
+        runId &&
+        cropWanted &&
+        Array.isArray(run.points) &&
+        run.points.length >= 4 && (
+          <Suspense fallback={null}>
+            <RunCropSheet
+              key={cropOpen ? "open" : "closed"}
+              open={cropOpen}
+              onOpenChange={setCropOpen}
+              uid={user.uid}
+              runId={runId}
+              points={run.points as GPSPoint[]}
+              weightKg={profile?.weightKg || 70}
+              unit={unit}
+              lapSplits={lapSplits}
+              recordingStartedAtMs={
+                (
+                  run.recordingStartedAt as
+                    { toMillis?: () => number } | undefined
+                )?.toMillis?.() ?? null
+              }
+              hasHeartRate={run.heartRate != null}
+              onCropped={retryRun}
+            />
+          </Suspense>
+        )}
+
       {/* S1 share-card system — customization sheet + new renderer */}
-      <ShareCardSheet
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        data={{
-          template: "run",
-          handle: profile?.displayName ?? "Athlete",
-          date:
-            date?.toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }) ?? "",
-          // Shared to the feed: the card links to the post while public.
-          postId:
-            typeof run.sharedActivityId === "string"
-              ? run.sharedActivityId
-              : undefined,
-          // Any other card's page goes with the run (Soc17).
-          runId,
-          points: sharedPoints,
-          distanceKm: run.distance / 1000,
-          durationSec: run.duration,
-          paceSecPerKm: avgPace,
-          elevationM: run.elevationGain ?? undefined,
-          /* The card's rows follow the same recut-not-relabel rule as the
-             chart above it — `displaySplits` is already in the sharer's
-             unit, and `paceSeconds` is sec/km either way. */
-          splits: displaySplits.map((s) => ({
-            lap: s.km,
-            paceSecPerKm: s.paceSeconds,
-          })),
-        }}
-      />
+      {shareOpen && (
+        <Suspense fallback={null}>
+          <ShareCardSheet
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            data={{
+              template: "run",
+              handle: profile?.displayName ?? "Athlete",
+              date:
+                date?.toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                }) ?? "",
+              // Shared to the feed: the card links to the post while public.
+              postId:
+                typeof run.sharedActivityId === "string"
+                  ? run.sharedActivityId
+                  : undefined,
+              // Any other card's page goes with the run (Soc17).
+              runId,
+              points: sharedPoints,
+              distanceKm: run.distance / 1000,
+              durationSec: run.duration,
+              paceSecPerKm: avgPace,
+              elevationM: run.elevationGain ?? undefined,
+              /* The card's rows follow the same recut-not-relabel rule as the
+                 chart above it — `displaySplits` is already in the sharer's
+                 unit, and `paceSeconds` is sec/km either way. */
+              splits: displaySplits.map((s) => ({
+                lap: s.km,
+                paceSecPerKm: s.paceSeconds,
+              })),
+            }}
+          />
+        </Suspense>
+      )}
+
+      {flyoverOpen && hasGpsTrace && (
+        <Suspense fallback={null}>
+          <RunFlyoverModal
+            points={run.points}
+            title={heading}
+            durationSec={typeof run.duration === "number" ? run.duration : 0}
+            avgPaceSecPerKm={avgPace}
+            unit={unit}
+            darkMode={darkTheme}
+            onClose={() => setFlyoverOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

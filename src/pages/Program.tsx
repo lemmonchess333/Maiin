@@ -19,21 +19,21 @@ import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import type { ReactNode } from "react";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { useBackDismiss } from "@/lib/backDismiss";
 import { Link, useNavigate } from "react-router-dom";
 import { usePageSearchParams } from "@/hooks/usePageSearchParams";
 import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { useAuth } from "@/lib/auth";
+import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import LiftSessionView from "@/components/program/LiftSessionView";
 import LiftSessionOverlays from "@/components/program/LiftSessionOverlays";
@@ -66,11 +66,17 @@ import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import WeekPhaseRow from "@/components/program/WeekPhaseRow";
 import type { RaceDistance } from "@/features/program/programTypes";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
-import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
+import { buildWeekPlanIcs, icsFile } from "@/lib/planCalendarIcs";
+import { shareFile } from "@/lib/shareFile";
+const ScheduleLayoutSheet = lazyRetry(
+  () => import("@/components/program/ScheduleLayoutSheet")
+);
 import {
+  CalendarPlus,
   CalendarRange,
   Dumbbell,
   Feather,
+  HelpCircle,
   Settings2,
   CalendarDays,
   Footprints,
@@ -78,9 +84,12 @@ import {
   FastForward,
   ArrowUpDown,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useMotionSafe } from "@/hooks/useMotionSafe";
 import PageShell from "@/components/ui/PageShell";
+import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import PlanShapeStrip from "@/components/program/PlanShapeStrip";
+import { planShapeBelongsOn } from "@/features/program/planShapeLayout";
+import { usePlanShape } from "@/features/program/usePlanShape";
 import { splitLabel } from "@/features/program/programEngine";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { haptic } from "@/lib/haptic";
@@ -95,7 +104,17 @@ import TrackProgrammeSectionView from "@/components/program/TrackProgrammeSectio
 import DeloadBanner from "@/components/program/DeloadBanner";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
-import { lighterWeekOffer } from "@/lib/lighterWeekOffer";
+import {
+  lighterWeekOffer,
+  lighterWeekOfferCanStand,
+} from "@/lib/lighterWeekOffer";
+import {
+  keepLighterWeekOfferRecord,
+  lighterWeekOfferToDraw,
+  lighterWeekOfferToKeep,
+  readLighterWeekOfferRecord,
+  rememberedLighterWeekOffer,
+} from "@/lib/lighterWeekOfferMemory";
 import { runHeaderLine } from "@/lib/runHeaderLine";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
 import { deloadRunSwapCount } from "@/lib/deloadChangeSummary";
@@ -115,7 +134,6 @@ export default function Program() {
 
 function ProgramInner() {
   const navigate = useNavigate();
-  const motionSafe = useMotionSafe();
   const [searchParams, setSearchParams] = usePageSearchParams();
   // The engine `/program` holds for Train and the session pages under it
   // (`ProgramEngineRoute`).
@@ -146,7 +164,7 @@ function ProgramInner() {
     releaseTrainingBlock,
     keepTrainingBlockFocus,
   } = program;
-  const { profile, updateProfile } = useAuth();
+  const { profile, updateProfile, refreshProfile } = useAuth();
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
   const todayKey = useLocalDateKey();
@@ -169,6 +187,9 @@ function ProgramInner() {
     weeks: perfWeeks,
     currentWeek: perfWeek,
     previousWeek: perfPreviousWeek,
+    loading: perfLoading,
+    failed: perfFailed,
+    refresh: refreshPerformance,
   } = usePerformanceWeeks(3);
   // PROGRAM-DELOAD-01: Apply routes through the server applyDeloadWeek
   // command; undo lives in the success toast (reversibility-over-
@@ -251,7 +272,11 @@ function ProgramInner() {
     [setSearchParams, tabOwner]
   );
 
-  const { workouts: recentWorkouts, loading: workoutsLoading } = useWorkouts();
+  const {
+    workouts: recentWorkouts,
+    loading: workoutsLoading,
+    refresh: refreshWorkouts,
+  } = useWorkouts();
 
   // Core navigation state. The selected training day is mirrored into the URL
   // (?day=N) so opening an exercise detail and pressing back RESTORES the day
@@ -298,6 +323,7 @@ function ProgramInner() {
     inFlight,
     linkedDay: urlDay,
     viewingHistory: viewingHistoryIndex !== null,
+    savedWorkouts: recentWorkouts,
   });
   const { todayIndex } = session;
 
@@ -324,21 +350,8 @@ function ProgramInner() {
     }
   }, [activeTab, reorderMode]);
 
-  /* The plan's More options sheet: focus moves in and stays there, Escape
-     and the device's Back close it, and focus goes back to the button that
-     opened it (DESIGN_GUIDE §10). An exercise's menu does the same in
-     `LiftSessionView`. */
-  const overflowRef = useFocusTrap<HTMLDivElement>(showOverflow);
-  useBackDismiss(showOverflow, () => setShowOverflow(false));
-  useEffect(() => {
-    if (!showOverflow) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setShowOverflow(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [showOverflow]);
+  /* The plan's More options sheet uses BottomSheet, which manages focus
+     trapping, Escape, and native Back dismissal automatically. */
 
   /* DS3: one advice notice at a time (`programNotices`). Train owns the
      two week-level dismissals so it can hold the rest back while either
@@ -351,6 +364,22 @@ function ProgramInner() {
       : (programState?.weekNumber ?? 1)
   }`;
   const deloadNotice = useDismissOnce(deloadDismissKey(noticeWeekKey));
+  /* The lighter-week offer this phone drew on an earlier visit
+     (`lighterWeekOfferMemory`), read once as the page opens: the banner
+     is then in place before the week's figures are read, and the list
+     under it is drawn where it will stay. Read again when the account
+     changes under the page, as the dismissal is. */
+  const storageUid = useUidForStorageKey();
+  const [offerMemory, setOfferMemory] = useState(() => ({
+    uid: storageUid,
+    record: readLighterWeekOfferRecord(storageUid),
+  }));
+  if (offerMemory.uid !== storageUid) {
+    setOfferMemory({
+      uid: storageUid,
+      record: readLighterWeekOfferRecord(storageUid),
+    });
+  }
 
   // Auto-select on a new week or a new day (not on individual completion).
   // Skips the reset on the FIRST run when the URL pinned a day
@@ -389,6 +418,38 @@ function ProgramInner() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [selectedDayIndex]);
+
+  // The plan's shape under the header line (owner, 29 November 2026): its
+  // weeks laid out at once, their figures worked out once the page has
+  // painted (`usePlanShape`).
+  const planShapeView = usePlanShape({
+    profile,
+    programState,
+    recentLayoff,
+    recentRuns,
+    today: todayKey,
+  });
+
+  // Read-only pull-to-refresh across Train (Lift + Run tabs). Disabled while
+  // reorderMode is active so dragging exercises vertically in DndContext
+  // never competes with the pull gesture.
+  const runSectionRefreshRef = useRef<(() => void) | null>(null);
+  const handlePullRefresh = useCallback(async () => {
+    refreshWorkouts?.();
+    refreshPerformance?.();
+    runSectionRefreshRef.current?.();
+    await Promise.allSettled([refreshProfile?.()]);
+  }, [refreshWorkouts, refreshPerformance, refreshProfile]);
+  const {
+    isRefreshing: pullRefreshing,
+    pull,
+    readyAt: pullReadyAt,
+    bindProps: pullBindProps,
+  } = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    minDisplayMs: 600,
+    enabled: !reorderMode,
+  });
 
   if (loading) {
     // Mirror the in-Layout Suspense fallback (PageContentSkeleton →
@@ -565,6 +626,13 @@ function ProgramInner() {
   // half was already canonical. The derivation moved to
   // src/lib/runHeaderLine.ts so the case could be pinned by a test.
   const resolvedRunPlan = resolveRunPlan(profile, programState, todayKey);
+  /** What the plan alone says about an offer, before any figures. */
+  const offerPlan = {
+    lighterWeekAllowed: !!programState && lighterWeekAllowed(programState),
+    currentWeek: programState?.runPlan?.currentWeek,
+    totalWeeks: programState?.runPlan?.totalWeeks,
+    distance: resolvedRunPlan.raceGoal?.distance as RaceDistance | undefined,
+  };
   /**
    * The one lighter-week decision (whole-app grill Q11): the engine's
    * recommendation for lifting, running or both, while a lighter week can
@@ -588,12 +656,36 @@ function ProgramInner() {
       lifts: (programState?.workouts?.length ?? 0) > 0,
       runs: (programState?.runDays?.length ?? 0) > 0,
     },
-    lighterWeekAllowed: !!programState && lighterWeekAllowed(programState),
-    currentWeek: programState?.runPlan?.currentWeek,
-    totalWeeks: programState?.runPlan?.totalWeeks,
-    distance: resolvedRunPlan.raceGoal?.distance as RaceDistance | undefined,
+    ...offerPlan,
   });
-  const showDeloadSuggest = lighterOffer !== null;
+  /* The offer as drawn. Its figures answer after the day's list is drawn,
+     so until they do Train draws the offer this phone drew earlier in the
+     week, in its place and the height it will be, while one could still
+     stand. The read then keeps it or takes it away. A read that failed
+     says neither, so it leaves what is drawn and what is kept. */
+  const offerUnread = perfLoading || perfFailed;
+  const rememberedOffer = rememberedLighterWeekOffer(
+    offerMemory.record,
+    noticeWeekKey
+  );
+  const shownOffer = lighterWeekOfferToDraw({
+    unread: offerUnread,
+    offer: lighterOffer,
+    remembered: rememberedOffer,
+    dismissed: deloadNotice.dismissed,
+    canStand: lighterWeekOfferCanStand(offerPlan),
+  });
+  const showDeloadSuggest = shownOffer !== null;
+  /* What the phone keeps for the next visit. A week from the history is
+     not this week, so looking at one changes nothing. */
+  const offerToKeep = isViewingHistory
+    ? undefined
+    : lighterWeekOfferToKeep({
+        unread: offerUnread,
+        offer: lighterOffer,
+        dismissed: deloadNotice.dismissed,
+        week: noticeWeekKey,
+      });
   // The week's lighter-week offer is the advice on the Lift tab while it
   // shows: the day's own waits under it, and so does the level suggestion
   // (`programNotices`).
@@ -720,8 +812,18 @@ function ProgramInner() {
       />
     );
 
+  // Your plan, from the header's link or the plan's strip; its Back
+  // returns to this tab.
+  const yourPlanState = {
+    returnTo: `/program?${new URLSearchParams({
+      ...Object.fromEntries(searchParams),
+      tab: activeTab,
+    })}`,
+  };
+
   return (
     <PageShell
+      {...pullBindProps}
       title="Train"
       banner={<ProgramOfflineBanner />}
       /* Tab-aware, so the Run tab does not read as an add-on under a
@@ -734,17 +836,28 @@ function ProgramInner() {
         activeTab === "run" ? liftHeaderText : programRunHeaderLine,
       ]}
       subtitleBelow
+      /* The switch sits over the line and the picture it changes, and
+         the lift plan's bars are Lift's alone: over Run they would read
+         as the running's, for someone who runs free (owner, 6 December
+         2026, DESIGN_GUIDE §14w). */
+      controlsAbove
+      summary={
+        planShapeView.outline &&
+        planShapeBelongsOn(planShapeView.outline.kind, activeTab) && (
+          <PlanShapeStrip
+            outline={planShapeView.outline}
+            shape={planShapeView.shape}
+            to="/program/plan"
+            state={yourPlanState}
+          />
+        )
+      }
       /* Overflow, plus a "Done" exit only while reordering. */
       actions={
         <>
           <Link
             to="/program/plan"
-            state={{
-              returnTo: `/program?${new URLSearchParams({
-                ...Object.fromEntries(searchParams),
-                tab: activeTab,
-              })}`,
-            }}
+            state={yourPlanState}
             className={buttonClasses({ variant: "ghost" })}
           >
             Your plan
@@ -811,26 +924,79 @@ function ProgramInner() {
         />
       }
     >
+      <PullToRefreshIndicator
+        pull={pull}
+        readyAt={pullReadyAt}
+        refreshing={pullRefreshing}
+      />
+      <LighterWeekOfferKeeper uid={storageUid} keep={offerToKeep} />
+      {/* Cross-sport awareness: on days with both a lift and a run on the
+          plan, surface the other sport in one calm line with a 1-tap switch. */}
+      {(() => {
+        if (!programState || isViewingHistory) return null;
+        const todayRun = (programState.runDays ?? []).find(
+          (r) =>
+            r.date === todayKey &&
+            !r.completed &&
+            (r.status === undefined || r.status === "planned")
+        );
+        const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
+        const schedDay = profile?.weekSchedule?.find(
+          (d) => d.day === todayWeekdayIdx
+        );
+        const liftScheduledToday =
+          schedDay?.type === "both" ||
+          (schedDay?.type === "lift" && Boolean(todayRun));
+        const nextIncompleteLift = displayWorkouts.find((w) => !w.completed);
+        if (!todayRun || !liftScheduledToday || !nextIncompleteLift)
+          return null;
+        const otherIsRun = activeTab === "lift";
+        const runLabel = todayRun.type
+          ? `${todayRun.type.charAt(0).toUpperCase()}${todayRun.type.slice(1).replace(/_/g, " ")} run`
+          : "Scheduled run";
+        const otherTitle = otherIsRun ? runLabel : nextIncompleteLift.dayName;
+        return (
+          <div className="pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              size="sm"
+              onClick={() => {
+                haptic("light");
+                selectTab(otherIsRun ? "run" : "lift");
+              }}
+              className="justify-between rounded-xl px-3 py-2 text-xs"
+            >
+              <span className="flex min-w-0 items-center gap-2 truncate">
+                <span
+                  aria-hidden="true"
+                  className={
+                    otherIsRun
+                      ? "size-2 shrink-0 rounded-full bg-running"
+                      : "size-2 shrink-0 rounded-full bg-lifting"
+                  }
+                />
+                <span className="truncate">
+                  Also today:{" "}
+                  <strong className="font-semibold text-foreground">
+                    {otherTitle}
+                  </strong>
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold text-foreground">
+                {otherIsRun ? "View run" : "View lift"}
+              </span>
+            </Button>
+          </div>
+        );
+      })()}
+
       {/* ── LIFT tab — WeekPhaseRow + ProgrammeWeekSelector (split-ordered
             rotation cursor) + Session content. Wrapped in a conditional so
             the lift surface only renders when the user switches to it. */}
       {activeTab === "lift" && (
         <>
-          {/* A workout under way on another day than the one shown, or a
-              saved routine's, leads the tab, so it is the first thing
-              seen; on its own day it sits on the day card instead. A
-              routine's Resume opens the routine's page. */}
-          {liftStrip && !liftStripOnCard && (
-            <InProgressStrip
-              session={liftStrip}
-              onResume={() =>
-                resumable
-                  ? session.resume(resumable)
-                  : navigate(liftStrip.resumeTarget)
-              }
-            />
-          )}
-
           {/* Single Lift day-selector (ADR-0002 split-ordered rotation).
                 The duplicate "this week" HybridWeekRail that used to sit
                 above this was removed — one selector per tab, in the same
@@ -846,6 +1012,27 @@ function ProgramInner() {
                 onSelect={(key) => handleSelect(Number(key))}
               />
             </div>
+            {/* A workout under way on another day than the one shown, or
+                a saved routine's, right under the days; on its own day it
+                sits on the day card instead. It led the tab, over the days,
+                and came and went as days were picked, so the days jumped
+                110 pt under the finger (the owner's recording, 1 December
+                2026). Under them, the days hold still and it opens in
+                place. A routine's Resume opens the routine's page. */}
+            <Collapse open={!!liftStrip && !liftStripOnCard} className="pt-3">
+              {() =>
+                liftStrip && (
+                  <InProgressStrip
+                    session={liftStrip}
+                    onResume={() =>
+                      resumable
+                        ? session.resume(resumable)
+                        : navigate(liftStrip.resumeTarget)
+                    }
+                  />
+                )
+              }
+            </Collapse>
           </TrackProgrammeSectionView>
           {/* The guide's hint on a first visit to the lift tab (FV1): the
               rotation is the one thing about Train that the screen can't
@@ -854,7 +1041,7 @@ function ProgramInner() {
             key={orderHelpRequest}
             requested={orderHelpRequest > 0}
             id="train-order"
-            placement="top"
+            placement="bottom"
             when={
               liftSelectorCells.length > 1 &&
               !session.sessionOpen &&
@@ -917,6 +1104,7 @@ function ProgramInner() {
             dismissFellBehindPrompt={dismissFellBehindPrompt}
             recentLayoff={recentLayoff}
             recentRuns={recentRuns}
+            refreshRef={runSectionRefreshRef}
             /* The lighter-week offer covers both sports (Q11), so a
                runner meets it here as a lifter does on the Lift tab: the
                same decision, words and dismissal. The offer only; the
@@ -927,7 +1115,8 @@ function ProgramInner() {
                 <TrackProgrammeSectionView section="deload_banner">
                   <DeloadBanner
                     visible
-                    reason={lighterOffer?.reason}
+                    drawnBefore={rememberedOffer !== null}
+                    reason={shownOffer?.reason}
                     dismissed={deloadNotice.dismissed}
                     onDismiss={deloadNotice.dismiss}
                     weekKey={`w${displayWeekNumber}`}
@@ -976,7 +1165,8 @@ function ProgramInner() {
                   <DeloadBanner
                     /* An active lighter week is state and shows regardless. */
                     visible={showDeloadSuggest}
-                    reason={lighterOffer?.reason}
+                    drawnBefore={rememberedOffer !== null}
+                    reason={shownOffer?.reason}
                     dismissed={deloadNotice.dismissed}
                     onDismiss={deloadNotice.dismiss}
                     weekKey={`w${displayWeekNumber}`}
@@ -1075,190 +1265,237 @@ function ProgramInner() {
           hook) only mounts while the sheet is open. That's the
           hydration guarantee: each open is a fresh hook mount that
           re-reads the current profile. */}
-      <ScheduleLayoutSheet
-        open={editLayoutOpen}
-        onClose={() => setEditLayoutOpen(false)}
-        profile={profile}
-        programState={programState}
-        updateProfile={updateProfile}
-        refreshRunSchedule={refreshRunSchedule}
-        regenerateProgram={regenerateProgram}
-      />
+      {editLayoutOpen && (
+        <Suspense fallback={null}>
+          <ScheduleLayoutSheet
+            open={editLayoutOpen}
+            onClose={() => setEditLayoutOpen(false)}
+            profile={profile}
+            programState={programState}
+            updateProfile={updateProfile}
+            refreshRunSchedule={refreshRunSchedule}
+            regenerateProgram={regenerateProgram}
+          />
+        </Suspense>
+      )}
 
       {/* Overflow Menu Sheet */}
-      <AnimatePresence>
-        {showOverflow && (
-          <>
-            <motion.div
-              initial={motionSafe({ opacity: 0 })}
-              animate={{ opacity: 1 }}
-              exit={motionSafe({ opacity: 0 })}
-              className="fixed inset-0 bg-black/50 z-40"
-              onClick={() => setShowOverflow(false)}
-            />
-            <motion.div
-              ref={overflowRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Plan options"
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl safe-area-pb bg-background sheet-surface"
+      <BottomSheet
+        open={showOverflow}
+        onOpenChange={(open) => {
+          if (!open) setShowOverflow(false);
+        }}
+        title="Plan options"
+        maxHeight="max-h-[82dvh]"
+      >
+        <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
+          {activeTab === "lift" && liftSelectorCells.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowOverflow(false);
+                setOrderHelpRequest((request) => request + 1);
+              }}
+              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <div className="max-w-md mx-auto p-5 space-y-1">
-                <div className="w-10 h-1 rounded-full sheet-handle mx-auto mb-3" />
-                {activeTab === "lift" && liftSelectorCells.length > 1 && (
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={() => {
-                      setShowOverflow(false);
-                      setOrderHelpRequest((request) => request + 1);
-                    }}
-                  >
-                    How workout order works
-                  </Button>
-                )}
-                {/* Reorder exercises — enters the drag-to-reorder mode for
-                    today's lift session. Moved here from a permanent header
-                    icon: it's a low-frequency plan edit, so it lives with the
-                    other edit actions instead of occupying header space. Only
-                    offered where it works — Lift tab with logged workouts. */}
-                {/* Managing a RUNNING block, which no longer has a row of
-                    its own on the page. Only while one is running: the
-                    card still renders "Start a training block" when there
-                    is none and "Block complete" when one has finished,
-                    because those two say something the page does not. */}
-                {activeTab === "lift" && programState?.trainingBlock && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowOverflow(false);
-                      setBlockDetailOpen(true);
-                    }}
-                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                    style={{ minHeight: 44 }}
-                  >
-                    <CalendarRange className="size-5 text-muted-foreground" />
-                    <span className="flex-1">
-                      <span className="block text-sm font-medium text-foreground">
-                        Training block
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {focusLabel(programState.trainingBlock.focus)}
-                      </span>
-                    </span>
-                  </button>
-                )}
+              <HelpCircle className="size-5 shrink-0 text-muted-foreground" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  How workout order works
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Why your split follows a rotation
+                </span>
+              </span>
+            </button>
+          )}
+          {/* Managing a RUNNING block, which no longer has a row of
+              its own on the page. Only while one is running: the
+              card still renders "Start a training block" when there
+              is none and "Block complete" when one has finished,
+              because those two say something the page does not. */}
+          {activeTab === "lift" && programState?.trainingBlock && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowOverflow(false);
+                setBlockDetailOpen(true);
+              }}
+              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <CalendarRange className="size-5 shrink-0 text-muted-foreground" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  Training block
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {focusLabel(programState.trainingBlock.focus)}
+                </span>
+              </span>
+            </button>
+          )}
 
-                {activeTab === "lift" &&
-                  (programState?.workouts?.length ?? 0) > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowOverflow(false);
-                        setReorderMode(true);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                      style={{ minHeight: 44 }}
-                    >
-                      <ArrowUpDown className="size-5 text-muted-foreground" />
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          Reorder exercises
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Drag to change today’s order
-                        </span>
-                      </span>
-                    </button>
-                  )}
-                {/* A lighter week whenever the person wants one (Lift4 (9)):
-                    half the sets this week, at the same weights, one at a
-                    time and never two in a row. */}
-                {activeTab === "lift" &&
-                  !isViewingHistory &&
-                  (programState?.workouts?.length ?? 0) > 0 &&
-                  lighterWeekAllowed(programState) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowOverflow(false);
-                        void handleApplyDeload();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                      style={{ minHeight: 44 }}
-                    >
-                      <Feather className="size-5 text-muted-foreground" />
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          Take a lighter week
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Half the sets this week, at the same weights
-                        </span>
-                      </span>
-                    </button>
-                  )}
-                {/* Edit weekly layout — opens ScheduleLayoutSheet (the
-                    day-by-day Rest/Lift/Run/Both grid). Foundational, free. */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowOverflow(false);
-                    openEditLayout();
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                  style={{ minHeight: 44 }}
-                >
-                  <CalendarDays className="size-5 text-muted-foreground" />
-                  <span className="flex-1">
-                    <span className="block text-sm font-medium text-foreground">
-                      Edit weekly layout
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      Set which days are Rest, Lift, Run or Both
-                    </span>
+          {activeTab === "lift" &&
+            (programState?.workouts?.length ?? 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOverflow(false);
+                  setReorderMode(true);
+                }}
+                className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ArrowUpDown className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Reorder exercises
                   </span>
-                </button>
-                {/* One edit entry, to the editor of the tab in view. Pgm4
-                    made it a single free entry; until Trim1 call 2 the Run
-                    tab's went to a Programme page that edited nothing and
-                    linked on to Run plan. */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowOverflow(false);
-                    navigate(
-                      activeTab === "lift"
-                        ? "/settings/lift-plan"
-                        : "/settings/run-plan"
-                    );
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left hover:bg-muted transition-colors"
-                  style={{ minHeight: 44 }}
-                >
-                  <Settings2 className="size-5 text-muted-foreground" />
-                  <span className="flex-1">
-                    <span className="block text-sm font-medium text-foreground">
-                      {activeTab === "lift"
-                        ? "Edit lift plan"
-                        : "Edit run plan"}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {activeTab === "lift"
-                        ? "Focus, lift days, equipment, injuries, weekly volume"
-                        : "Race or no race, run days, long runs, zones"}
-                    </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Drag to change today’s order
                   </span>
-                </button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+                </span>
+              </button>
+            )}
+          {/* A lighter week whenever the person wants one (Lift4 (9)):
+              half the sets this week, at the same weights, one at a
+              time and never two in a row. */}
+          {activeTab === "lift" &&
+            !isViewingHistory &&
+            (programState?.workouts?.length ?? 0) > 0 &&
+            lighterWeekAllowed(programState) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOverflow(false);
+                  void handleApplyDeload();
+                }}
+                className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Feather className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Take a lighter week
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Half the sets this week, at the same weights
+                  </span>
+                </span>
+              </button>
+            )}
+          {/* Edit weekly layout — opens ScheduleLayoutSheet (the
+              day-by-day Rest/Lift/Run/Both grid). Foundational, free. */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowOverflow(false);
+              openEditLayout();
+            }}
+            className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <CalendarDays className="size-5 shrink-0 text-muted-foreground" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-medium text-foreground">
+                Edit weekly layout
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Set which days are Rest, Lift, Run or Both
+              </span>
+            </span>
+          </button>
+          {/* One edit entry, to the editor of the tab in view. Pgm4
+              made it a single free entry; until Trim1 call 2 the Run
+              tab's went to a Programme page that edited nothing and
+              linked on to Run plan. */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowOverflow(false);
+              navigate(
+                activeTab === "lift"
+                  ? "/settings/lift-plan"
+                  : "/settings/run-plan",
+                { state: { backTo: "/program", backLabel: "Train" } }
+              );
+            }}
+            className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Settings2 className="size-5 shrink-0 text-muted-foreground" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-medium text-foreground">
+                {activeTab === "lift" ? "Edit lift plan" : "Edit run plan"}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {activeTab === "lift"
+                  ? "Focus, lift days, equipment, injuries, weekly volume"
+                  : "Race or no race, run days, long runs, zones"}
+              </span>
+            </span>
+          </button>
+          {(profile?.weekSchedule?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                setShowOverflow(false);
+                haptic();
+                const ics = buildWeekPlanIcs({
+                  schedule: profile?.weekSchedule ?? [],
+                  workouts: programState?.workouts ?? [],
+                  nextWorkoutOverride:
+                    programState?.nextWorkoutOverride ?? null,
+                  runDays:
+                    profile?.runMode === "freeform"
+                      ? []
+                      : (programState?.runDays ?? undefined),
+                  raceGoal:
+                    profile?.runMode === "race_prep"
+                      ? (profile?.raceGoal ?? null)
+                      : null,
+                  todayKey,
+                  referenceDate: parseLocalDate(todayKey),
+                });
+                const file = icsFile(ics, `tropos-week-${todayKey}.ics`);
+                const outcome = await shareFile(file);
+                if (outcome === "shared" || outcome === "downloaded") {
+                  toast.success("Week exported to calendar");
+                } else if (outcome === "failed") {
+                  toast.error("Couldn’t export calendar. Try again.");
+                }
+              }}
+              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-xl text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <CalendarPlus className="size-5 shrink-0 text-muted-foreground" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-foreground">
+                  Export week to calendar
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Save this week’s sessions as an .ics file
+                </span>
+              </span>
+            </button>
+          )}
+        </div>
+      </BottomSheet>
     </PageShell>
   );
+}
+
+/**
+ * Keeps the phone's copy of the lighter-week offer in step with what
+ * Train drew (`lighterWeekOfferMemory`): a record to store, null to
+ * forget it, undefined to leave it. Draws nothing. The answer is worked
+ * out below Train's loading return, where no effect can go, so the
+ * write has a component of its own.
+ */
+function LighterWeekOfferKeeper({
+  uid,
+  keep,
+}: {
+  uid: string;
+  keep: string | null | undefined;
+}) {
+  useEffect(() => {
+    keepLighterWeekOfferRecord(uid, keep);
+  }, [uid, keep]);
+  return null;
 }

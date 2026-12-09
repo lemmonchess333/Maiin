@@ -66,7 +66,7 @@ test("a planned run, done on a treadmill, is the planned run", async ({
     account = await signUp(page, "treadmill");
     await setUpPlan(page, {
       aim: "Support my running",
-      activity: "Running",
+      activity: "Running first",
       runner: "Regular runner",
       race: {
         distance: "10K",

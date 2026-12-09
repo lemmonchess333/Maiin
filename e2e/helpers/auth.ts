@@ -57,7 +57,7 @@ export async function openSetup(page: Page): Promise<void> {
   await expect(getStarted).toBeVisible({ timeout: 20_000 });
   await getStarted.click();
   await page
-    .getByRole("button", { name: /build muscle/i })
+    .getByRole("radio", { name: /strength first/i })
     .waitFor({ state: "visible", timeout: 20_000 });
 }
 
@@ -196,7 +196,7 @@ export async function newAccountAtSetup(
   await page.fill("#login-password", password);
   await page.locator('button[type="submit"]').first().click();
   await page
-    .getByRole("button", { name: /build muscle/i })
+    .getByRole("radio", { name: /strength first/i })
     .waitFor({ state: "visible", timeout: 30_000 });
   return uid;
 }

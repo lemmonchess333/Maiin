@@ -1,0 +1,107 @@
+/** Scratch: convergence, lighter weeks, breaks, leg trim, starting loads. Research only. */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { localDateString, addLocalDays, parseLocalDate } from "@/lib/dateHelpers";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+const BIG = ["squat", "bench-press", "deadlift", "overhead-press"];
+const LEG = new Set(["knee_dominant", "hip_dominant"]);
+const mk = (answers: Record<string, unknown>, exp: string, seedRir: number, extra: Record<string, unknown> = {}): LiftPersona => ({
+  name: "p", answers: { sessionMinutes: 60, equipment: "full_gym", gender: "male", weightKg: 80, experience: exp, ...answers } as never,
+  nutrition: "recomp" as never, lifter: { trainingAge: exp === "beginner" ? "novice" : exp, start1RM: {}, seedRir }, sessionShare: 1, calibrates: false, tracked: BIG, ...extra,
+} as never);
+
+it("detail", () => {
+  const out: Record<string, unknown> = {};
+  // A. convergence per slot: weeks until the last set's RIR first <= 3, main slot only
+  const conv: unknown[] = [];
+  for (const goal of ["hypertrophy", "strength"]) for (const days of [3, 4]) for (const exp of ["beginner", "intermediate"]) for (const seedRir of [3, 5, 7]) for (const cal of [false, true]) {
+    const per: Record<string, number[][]> = {};
+    for (let seed = 0; seed < 4; seed++) {
+      const s = simulateLiftSeason({ ...mk({ primaryGoal: goal, daysPerWeek: days }, exp, seedRir), calibrates: cal, picksUpHeavier: cal } as never, { weeks: 24, seed });
+      const bySlot = new Map<string, { id: string; planned0: number; rows: { wk: number; rir: number; w: number; tm: number | null; reps: number; iso: boolean }[] }>();
+      let wk = 0; let lastStart = "";
+      for (const ses of s.sessions) {
+        const w = s.weeks.find((x) => ses.date >= x.weekStart && ses.date < localDateString(addLocalDays(parseLocalDate(x.weekStart), 7)));
+        wk = w?.week ?? wk; lastStart = w?.weekStart ?? lastStart;
+        for (const l of ses.lifts) {
+          const k = l.slot; if (!bySlot.has(k)) bySlot.set(k, { id: l.exerciseId, planned0: l.planned, rows: [] });
+          bySlot.get(k)!.rows.push({ wk, rir: l.rir[l.rir.length - 1] ?? -1, w: l.weight, tm: l.trueMax, reps: l.targetReps, iso: false });
+        }
+      }
+      // main slot per big lift = slot with the heaviest first plan weight
+      for (const id of BIG) {
+        const slots = [...bySlot.values()].filter((x) => x.id === id).sort((a, b) => b.planned0 - a.planned0);
+        if (!slots.length) continue;
+        const r = slots[0].rows;
+        const first = r.find((x) => x.rir >= 0 && x.rir <= 3);
+        const rirAt = (w: number) => { const seg = r.filter((x) => x.wk >= w - 1 && x.wk <= w + 1 && x.rir >= 0).map((x) => x.rir).sort((a, b) => a - b); return seg.length ? seg[Math.floor(seg.length / 2)] : -1; };
+        (per[id] ??= []).push([first ? first.wk : 99, rirAt(2), rirAt(8), rirAt(16), rirAt(23), r[0].w, r[r.length - 1].w, r[0].tm ?? 0, r[r.length - 1].tm ?? 0]);
+      }
+      // everything not a big-four main: median RIR late
+      const others = [...bySlot.values()].filter((x) => !BIG.includes(x.id));
+      const late = others.flatMap((x) => x.rows.filter((y) => y.wk >= 17 && y.rir >= 0).map((y) => y.rir)).sort((a, b) => a - b);
+      const early = others.flatMap((x) => x.rows.filter((y) => y.wk <= 4 && y.rir >= 0).map((y) => y.rir)).sort((a, b) => a - b);
+      (per["_others"] ??= []).push([early[Math.floor(early.length / 2)], late[Math.floor(late.length / 2)], late[Math.floor(late.length * 0.9)], late.filter((x) => x > 4).length / late.length]);
+    }
+    conv.push({ goal, days, exp, seedRir, cal, per });
+  }
+  out.conv = conv;
+
+  // B. lighter weeks: sets done and weights in each week, intermediate 4 days
+  const lw: unknown[] = [];
+  for (const goal of ["hypertrophy", "strength"]) for (const days of [3, 4, 6]) {
+    const s = simulateLiftSeason(mk({ primaryGoal: goal, daysPerWeek: days }, "intermediate", 3), { weeks: 12, seed: 1 });
+    const weeks = s.weeks.map((w) => {
+      const ses = s.sessions.filter((x) => x.date >= w.weekStart && x.date < localDateString(addLocalDays(parseLocalDate(w.weekStart), 7)));
+      return { wk: w.week, phase: w.phase, sessions: ses.length, sets: ses.reduce((a, x) => a + x.lifts.reduce((b, l) => b + l.setsDone, 0), 0), minutes: Math.round(ses.reduce((a, x) => a + x.minutes, 0)), squat: w.plan.squat, bench: w.plan["bench-press"], medRir: (() => { const r = ses.flatMap((x) => x.lifts.map((l) => l.rir[l.rir.length - 1] ?? -1)).filter((x) => x >= 0).sort((a, b) => a - b); return r[Math.floor(r.length / 2)]; })() };
+    });
+    lw.push({ goal, days, weeks });
+  }
+  out.lighter = lw;
+
+  // C. a break: 4 weeks and 10 weeks away, ease back or keep
+  const br: unknown[] = [];
+  for (const [len, breaks] of [[3, [9, 10, 11]], [5, [9, 10, 11, 12, 13]], [10, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18]]] as const) for (const ease of [true, false]) for (const away of [true, false]) {
+    const s = simulateLiftSeason(mk({ primaryGoal: "hypertrophy", daysPerWeek: 3 }, "intermediate", 3, { breaks, easesBackIn: ease, awayFromApp: away }), { weeks: 26, seed: 2 });
+    const back = breaks[breaks.length - 1] + 1;
+    const pick = (w: number, id: string) => s.weeks[w - 1]?.plan[id] ?? null;
+    const sesAfter = s.sessions.filter((x) => x.date >= (s.weeks[back - 1]?.weekStart ?? "9"));
+    br.push({ len, ease, away, before: { squat: pick(8, "squat"), bench: pick(8, "bench-press") }, wkBack: { squat: pick(back, "squat"), bench: pick(back, "bench-press") }, plus2: { squat: pick(back + 2, "squat"), bench: pick(back + 2, "bench-press") }, plus5: { squat: pick(back + 5, "squat"), bench: pick(back + 5, "bench-press") }, tmBefore: s.weeks[7]?.trueMax, tmBack: s.weeks[back - 1]?.trueMax, firstBack: sesAfter.slice(0, 3).map((x) => ({ d: x.date, n: x.lifts.reduce((a, l) => a + l.setsDone, 0), big: x.lifts.filter((l) => BIG.includes(l.exerciseId)).map((l) => `${l.exerciseId}:${l.weight}x${l.reps.join("/")} rir${l.rir.join("/")} ${l.outcome}`) })), events: s.events.filter((e) => /back|break|eas|welcome/i.test(e)).slice(0, 6), failures: s.failures.map((f) => f.rule + ":" + f.detail.slice(0, 60)).slice(0, 4) });
+  }
+  out.breaks = br;
+
+  // D. leg trim in a race build
+  const lt: unknown[] = [];
+  const start = "2026-03-09";
+  for (const goal of ["running", "hypertrophy"]) for (const days of [2, 3]) for (const trim of [true, false, undefined]) {
+    const race = localDateString(addLocalDays(parseLocalDate(start), 12 * 7 + 6));
+    const answers: Record<string, unknown> = { primaryGoal: goal, daysPerWeek: days, trainingActivity: "both", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: race };
+    if (trim !== undefined) answers.raceLegTrim = trim;
+    let s;
+    try {
+      s = simulateLiftSeason(mk(answers, "intermediate", 3, { running: { runner: { vdot: 40, weeklyMinutes: 150, runningWeeks: 100, longestRunKm: 10, lifts: true }, runShare: 1 }, lifter: { trainingAge: "intermediate", start1RM: {}, seedRir: 3, concurrentRunning: true } }), { weeks: 15, seed: 3, start });
+    } catch (e) { lt.push({ goal, days, trim, threw: String(e).slice(0, 300) }); continue; }
+    const weeks = s.weeks.map((w) => {
+      const ses = s.sessions.filter((x) => x.date >= w.weekStart && x.date < localDateString(addLocalDays(parseLocalDate(w.weekStart), 7)));
+      const legs = ses.reduce((a, x) => a + x.lifts.filter((l) => LEG.has(l.movementCategory ?? "")).reduce((b, l) => b + l.setsDone, 0), 0);
+      const all = ses.reduce((a, x) => a + x.lifts.reduce((b, l) => b + l.setsDone, 0), 0);
+      return `${w.week}${w.phase[0]}:${ses.length}s/${legs}leg/${all}${w.raceWeek ? "R" : ""}`;
+    });
+    lt.push({ goal, days, trim, weeks: weeks.join(" "), afterHard: s.sessions.filter((x) => x.afterHardRun).length, sessions: s.sessions.length });
+  }
+  out.legTrim = lt;
+
+  // E. starting loads by bodyweight, sex, experience
+  const BASE = { step: 7, daysPerWeek: 4, equipment: "full_gym", runFrequency: "none", runMode: "freeform", weeklyRunDays: 0, raceDistance: "10k", raceTargetDate: "", injuries: ["none"], heightCm: 178, heightUnit: "cm", weightUnit: "kg", trainingWhy: "", sessionMinutes: 60 };
+  const loads: unknown[] = [];
+  for (const goal of ["hypertrophy", "strength"]) for (const gender of ["male", "female", "unspecified"]) for (const bw of [50, 62, 80, 105, 140]) for (const exp of ["beginner", "intermediate", "advanced"]) {
+    const plan = buildOnboardingPlan({ ...BASE, primaryGoal: goal, gender, weightKg: bw, experience: exp } as never, "recomp" as never, "2026-11-30");
+    const first = (id: string) => { const e = plan.programState.workouts.flatMap((d) => d.exercises).filter((x) => x.exerciseId === id).sort((a, b) => b.weight - a.weight)[0]; return e ? `${e.weight}x${e.reps}` : "-"; };
+    loads.push({ goal, gender, bw, exp, squat: first("squat"), bench: first("bench-press"), dead: first("deadlift"), ohp: first("overhead-press"), row: first("barbell-row"), curl: first("dumbbell-curl"), lat: first("lateral-raise") });
+  }
+  out.loads = loads;
+  writeFileSync(OUT + "liftev-detail.json", JSON.stringify(out));
+}, 3_000_000);

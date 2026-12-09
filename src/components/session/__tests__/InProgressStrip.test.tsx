@@ -45,6 +45,24 @@ describe("InProgressStrip", () => {
     expect(strip).toHaveTextContent("5 sets");
   });
 
+  /* The owner's recording, 1 December 2026: on Home's hero, which stands
+     on the page with no card behind it, the strip drawn flush was the one
+     flat card among raised ones. Inside a card it is a panel of it. */
+  it("is raised on its own and on a hero, flush inside a card", () => {
+    const { rerender } = render(
+      <InProgressStrip session={PULL} onResume={() => {}} />
+    );
+    const strip = () =>
+      screen.getByRole("group", { name: "Pull B in progress" });
+    expect(strip()).toHaveClass("surface-flat");
+    rerender(<InProgressStrip session={PULL} onCard onResume={() => {}} />);
+    expect(strip()).not.toHaveClass("surface-flat");
+    rerender(
+      <InProgressStrip session={PULL} onCard raised onResume={() => {}} />
+    );
+    expect(strip()).toHaveClass("surface-flat");
+  });
+
   /* jsdom lays nothing out, so the floor is read off its class. The words
      keep 9em beside Resume, wrapping it below them when they cannot, and
      the floor never passes the strip's own width: a bare 9em is wider

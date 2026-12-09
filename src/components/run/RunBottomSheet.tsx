@@ -1,3 +1,4 @@
+import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import {
   useEffect,
   useMemo,
@@ -6,7 +7,10 @@ import {
   useId,
   type ReactNode,
 } from "react";
-import { motion, useMotionValue, animate } from "framer-motion";
+import { AnimatePresence, m, useMotionValue, animate } from "framer-motion";
+// Wide heavy italic Archivo for the live run's hero figure (DESIGN_GUIDE §4).
+import "@fontsource-variable/archivo/wdth-italic.css";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { formatClock } from "@/utils/formatters";
 import { THEME } from "../../lib/theme";
 import {
@@ -15,7 +19,8 @@ import {
   HUD_SECONDARY,
 } from "./runHudTypography";
 import { haptic } from "../../lib/haptic";
-import { projectAndSnap } from "../../lib/sheetSnap";
+import { readString, writeString } from "@/lib/localStore";
+import { projectAndSnap, rubberBand } from "../../lib/sheetSnap";
 import {
   rollingPaceSeconds,
   totalElevationGain,
@@ -34,8 +39,11 @@ import {
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { type ZoneNumber } from "../../lib/hrZones";
+import { Flag } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import HoldToFinishButton from "./HoldToFinishButton";
+import PaceZoneBar from "./PaceZoneBar";
 import { Dialog } from "@/components/ui/Dialog";
 import { elevationLabel } from "@/lib/runLabels";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
@@ -53,12 +61,28 @@ const ZONE_COLOR: Record<ZoneNumber, string> = {
   5: THEME.hrZoneMax,
 };
 
+export type RunHeroMetric = "time" | "pace" | "distance" | "hr";
+
+function parseHeroMetric(saved: string | null): RunHeroMetric {
+  if (
+    saved === "time" ||
+    saved === "pace" ||
+    saved === "distance" ||
+    saved === "hr"
+  ) {
+    return saved;
+  }
+  return "time";
+}
+
 interface RunBottomSheetProps {
   /** Bumped by a tap on the map: the panel rises to full. */
   expandRequest?: number;
   elapsed: number;
   distance: number;
   points: GPSPoint[];
+  /** Monotonic revision counter bumped when live GPS fixes append to `points`. */
+  pointsVersion?: number;
   formatTime: (s: number) => string;
   onPause: () => void;
   onLock: () => void;
@@ -71,6 +95,9 @@ interface RunBottomSheetProps {
   onResume: () => void;
   onStop: () => void;
   onDiscard?: () => void;
+  /** Optional live manual-lap handler; renders a calm Lap button while active. */
+  onLap?: () => void;
+  manualLapCount?: number;
   /* Drives the End-run dialog's primary-action choice. When the live
      run is sub-threshold (the misclick case: tapped Stop at 0:05/0km),
      surface Discard run as the red primary CTA and demote ending the
@@ -81,6 +108,8 @@ interface RunBottomSheetProps {
   isInvalid?: boolean;
   intervalDisplay?: ReactNode;
   weightKg: number;
+  /** Account uid used to scope the pinned hero telemetry preference per user. */
+  uid?: string;
   /**
    * Live heart rate (bpm) and current zone, from useHeartRate. Null until a
    * live HR source streams (no web/native source yet — see heartRateSource.ts),
@@ -89,6 +118,13 @@ interface RunBottomSheetProps {
    */
   bpm?: number | null;
   hrZone?: 0 | ZoneNumber | null;
+  /** Target pace zone for tempo/interval runs: docks inside the expanded
+   *  cockpit sheet and floats over the map when lowered. */
+  paceZone?: {
+    currentPace: number;
+    targetPace: number;
+    tolerance: number;
+  } | null;
 }
 
 // Visible sheet height as fraction of viewport: compact, splits, full.
@@ -102,7 +138,7 @@ interface RunBottomSheetProps {
 // "splits appear after each km" line before the first lap — which is
 // also what makes the state filmable on the capture rig's 150m walk.
 const SNAPS: [number, number, number] = [0.13, 0.42, 0.91];
-const SHEET_SPRING = { type: "spring" as const, stiffness: 520, damping: 44 };
+const SHEET_SPRING = SPRING_SNAP;
 /** A release this long after the last move carries no speed. */
 const STALE_VELOCITY_MS = 60;
 
@@ -111,62 +147,130 @@ const STALE_VELOCITY_MS = 60;
    native shell. The old `navigator.vibrate`-only inline was a
    no-op on iOS Safari — the iOS path now fires correctly. */
 
-// ── Live splits strip (last 3) ────────────────────────────────────────────────
-function SplitsStrip({
+// ── Live split pace sparkline (last 6 splits + active lap) ────────────────────
+const SPARKLINE_MAX = 6;
+
+function SplitSparkline({
   splits,
+  distance,
   unit,
+  compact = false,
 }: {
   splits: Split[];
+  distance: number;
   unit: DistanceUnit;
+  compact?: boolean;
 }) {
   if (splits.length === 0) return null;
-  const last3 = splits.slice(-3);
-  // Best pace across all splits to determine colour
-  const bestPace = Math.min(...splits.map((s) => s.paceSeconds));
+  const recent = splits.slice(-SPARKLINE_MAX);
+  const paces = recent.map((s) => s.paceSeconds);
+  const fastest = Math.min(...paces);
+  const slowest = Math.max(...paces);
+  const spread = Math.max(slowest - fastest, 10);
+  const lap = unit === "mi" ? METRES_PER_MILE : 1000;
+  const lapProgress = (distance % lap) / lap;
+  const activeLap = Math.floor(distance / lap) + 1;
+  const bestOverall = Math.min(...splits.map((s) => s.paceSeconds));
 
   return (
-    <div className="flex gap-2 justify-center mt-1">
-      {last3.map((s, i) => {
-        const isBest = s.paceSeconds === bestPace;
-        const isFast =
-          s.paceSeconds <
-          splits.reduce((a, b) => a + b.paceSeconds, 0) / splits.length - 5;
-        const color = isBest
-          ? THEME.running
-          : isFast
-            ? THEME.success
-            : "rgba(255,255,255,0.5)";
-        return (
-          <div
-            key={i}
-            className="text-center px-3 py-1.5 rounded-xl"
+    <div
+      data-testid="live-split-sparkline"
+      className={compact ? "w-full mt-2" : "w-full"}
+    >
+      {!compact && (
+        <div className="flex items-baseline justify-between px-1 mb-1">
+          <p style={{ ...HUD_CAPTION }}>
+            {distanceUnitLabel(unit)} splits
+          </p>
+          <p
             style={{
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.07)",
+              ...HUD_CAPTION,
+              color: THEME.running,
+              fontFamily: "var(--font-mono)",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
-            <p
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color,
-                fontVariantNumeric: "tabular-nums",
-                fontFamily: "var(--font-mono)",
-              }}
+            Best {paceMinSec(bestOverall, unit)}
+          </p>
+        </div>
+      )}
+      <div
+        aria-hidden="true"
+        className="flex items-end gap-1.5 rounded-xl px-2 pt-2 pb-1.5"
+        style={{
+          height: compact ? 44 : 52,
+          backgroundColor: "rgba(255,255,255,0.04)",
+          border: "1px solid rgba(255,255,255,0.07)",
+        }}
+      >
+        {recent.map((s) => {
+          // Faster pace = taller bar (36%..100% of track height).
+          const norm = 1 - (s.paceSeconds - fastest) / spread;
+          const heightPct = Math.round(36 + norm * 64);
+          const isBest = s.paceSeconds === bestOverall;
+          const barColor = isBest
+            ? THEME.running
+            : norm >= 0.55
+              ? THEME.routePace.average
+              : THEME.routePace.slow;
+          return (
+            <div
+              key={s.km}
+              className="flex-1 h-full flex flex-col items-center justify-end gap-0.5 min-w-0"
             >
-              {paceMinSec(s.paceSeconds, unit)}
-            </p>
-            <p
+              <div className="w-full flex-1 flex items-end">
+                <div
+                  className="w-full rounded-t"
+                  style={{
+                    height: `${heightPct}%`,
+                    backgroundColor: barColor,
+                  }}
+                />
+              </div>
+              <span
+                style={{
+                  ...HUD_CAPTION,
+                  lineHeight: 1,
+                  fontWeight: isBest ? 700 : 500,
+                  color: isBest
+                    ? "rgba(255,255,255,0.9)"
+                    : "rgba(255,255,255,0.45)",
+                  fontFamily: "var(--font-mono)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {s.km}
+              </span>
+            </div>
+          );
+        })}
+        {distance > 0 && lapProgress > 0.02 && (
+          <div className="flex-1 h-full flex flex-col items-center justify-end gap-0.5 min-w-0">
+            <div className="w-full flex-1 flex items-end">
+              <div
+                className="w-full rounded-t border border-dashed"
+                style={{
+                  height: `${Math.round(30 + lapProgress * 60)}%`,
+                  borderColor: THEME.running,
+                  backgroundColor: `${THEME.running}26`,
+                }}
+              />
+            </div>
+            <span
               style={{
                 ...HUD_CAPTION,
-                marginTop: 1,
+                lineHeight: 1,
+                fontWeight: 700,
+                color: THEME.running,
+                fontFamily: "var(--font-mono)",
+                fontVariantNumeric: "tabular-nums",
               }}
             >
-              {distanceUnitLabel(unit)} {s.km}
-            </p>
+              {activeLap}*
+            </span>
           </div>
-        );
-      })}
+        )}
+      </div>
     </div>
   );
 }
@@ -178,7 +282,7 @@ function SplitsStrip({
  *  scroller: the whole sheet is a pointer-drag surface, and a scrollable
  *  list inside it would fight the drag for the same gesture. The full
  *  list lives on the post-run summary. Best lap carries the coral the
- *  expanded SplitsStrip already uses for it; each later lap shows a
+ *  expanded SplitSparkline already uses for it; each later lap shows a
  *  signed delta vs the lap before (green = faster). Before the first
  *  lap completes, the current-lap progress bar plus a quiet line — the
  *  designed cold-start, not an empty box. */
@@ -210,7 +314,8 @@ export function SplitsList({
   return (
     <div className="px-6 pt-1 pb-4 flex-shrink-0">
       {distance > 0 && <KmProgress distance={distance} unit={unit} />}
-      <div className="flex items-baseline justify-between mt-3 mb-1 px-1">
+      <SplitSparkline splits={splits} distance={distance} unit={unit} compact />
+      <div className="flex items-baseline justify-between mt-2.5 mb-1 px-1">
         <p style={{ ...HUD_CAPTION }}>
           {splits.length > SPLITS_LIST_MAX
             ? `Splits · last ${SPLITS_LIST_MAX} of ${splits.length}`
@@ -340,6 +445,7 @@ export default function RunBottomSheet({
   elapsed,
   distance,
   points,
+  pointsVersion,
   formatTime,
   onPause,
   onLock,
@@ -348,18 +454,38 @@ export default function RunBottomSheet({
   onResume,
   onStop,
   onDiscard,
+  onLap,
+  manualLapCount = 0,
   isInvalid = false,
   intervalDisplay,
   weightKg,
+  uid,
   bpm = null,
   hrZone = null,
+  paceZone = null,
 }: RunBottomSheetProps) {
   const zoneColour = hrZone && hrZone >= 1 ? ZONE_COLOR[hrZone] : null;
   const unit = useDistanceUnit();
   const [snapIdx, setSnapIdx] = useState<0 | 1 | 2>(2);
+  const heroStorageKey = `${uid ?? "anon"}:tropos.run.hudHero`;
+  const [heroMetric, setHeroMetric] = useState<RunHeroMetric>(() =>
+    parseHeroMetric(readString(heroStorageKey))
+  );
+  const [seenHeroKey, setSeenHeroKey] = useState(heroStorageKey);
+  if (heroStorageKey !== seenHeroKey) {
+    setSeenHeroKey(heroStorageKey);
+    setHeroMetric(parseHeroMetric(readString(heroStorageKey)));
+  }
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const stopTitleId = useId();
   const isExpanded = snapIdx === 2;
+  const activeHero: RunHeroMetric =
+    heroMetric === "hr" && bpm == null ? "time" : heroMetric;
+  const pinHeroMetric = (metric: RunHeroMetric) => {
+    setHeroMetric(metric);
+    writeString(heroStorageKey, metric);
+    haptic("select");
+  };
   // A tap on the map raises a lowered panel (the map itself takes pans and
   // pinches, so nothing covers it any more). Adjusted while rendering, as
   // React advises for state that follows a prop.
@@ -413,6 +539,9 @@ export default function RunBottomSheet({
       return;
     }
     draggingRef.current = true;
+    // Caught mid-settle: the spring stops where the sheet is, so the
+    // finger takes it from there rather than fighting it for the frames.
+    top.stop();
     dragStartY.current = e.clientY;
     dragStartTop.current = top.get();
     lastY.current = e.clientY;
@@ -428,10 +557,16 @@ export default function RunBottomSheet({
     if (!draggingRef.current) return;
     const minTop = snapTops[SNAPS.length - 1];
     const maxTop = snapTops[0];
-    const next = Math.max(
-      minTop,
-      Math.min(maxTop, dragStartTop.current + (e.clientY - dragStartY.current))
-    );
+    const raw = dragStartTop.current + (e.clientY - dragStartY.current);
+    // Past the tallest or the shortest stop the sheet still gives, less
+    // the further it goes, as an iOS sheet does, and springs back on
+    // release.
+    const next =
+      raw < minTop
+        ? minTop - rubberBand(minTop - raw, vh)
+        : raw > maxTop
+          ? maxTop + rubberBand(raw - maxTop, vh)
+          : raw;
     top.set(next);
     const dt = e.timeStamp - lastT.current;
     if (dt > 0) velRef.current = ((e.clientY - lastY.current) / dt) * 1000;
@@ -459,33 +594,147 @@ export default function RunBottomSheet({
 
   const pace =
     distance < 10 ? "--:--" : paceMinSec((elapsed / distance) * 1000, unit);
+  const trailKey = pointsVersion ?? points.length;
   /* Rolling 30s pace = "what am I doing right now" — the live signal
      runners actually want during a run. The all-time average lags
      badly once you've banked a few km, so it's demoted to a small
      "AVG" caption beneath the live pace. The post-run summary still
      records the all-time average — that's the right number for the
      historical entry. */
-  const livePaceS =
-    isPaused || paceHeld ? null : rollingPaceSeconds(points, 30);
+  const rawRollingPaceS = useMemo(
+    () => rollingPaceSeconds(points, 30),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trailKey tracks in-place trail pushes alongside array replacement
+    [points, trailKey]
+  );
+  const livePaceS = isPaused || paceHeld ? null : rawRollingPaceS;
   const livePace = livePaceS === null ? "--:--" : paceMinSec(livePaceS, unit);
   const calories = estimateRunCalories(distance, weightKg);
-  const elevation = totalElevationGain(points);
+  const elevation = useMemo(
+    () => totalElevationGain(points),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trailKey tracks in-place trail pushes alongside array replacement
+    [points, trailKey]
+  );
   /* Live splits are cut on the READER's lap — a mile runner watching the
      strip wants mile splits, not kilometres relabelled. The SAVED record
      stays metric (Run.tsx uses SPLIT_LAP_IS_METRIC); this is display. */
   const splits = useMemo(
     () => calculateSplits(points, lapMetresFor(unit)),
-    [points, unit]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trailKey tracks in-place trail pushes alongside array replacement
+    [points, trailKey, unit]
   );
+
+  // Mid-run split milestone pill (Apple Workout / NRC / Strava): announces
+  // each newly completed km/mi at the top of the HUD for 4.5s without making
+  // the runner drag the sheet up. Initializes to `splits.length` so a resumed
+  // run never replays old splits on mount.
+  const reducedMotion = useReducedMotion();
+  const [seenSplits, setSeenSplits] = useState(splits.length);
+  const [splitBanner, setSplitBanner] = useState<{
+    split: Split;
+    deltaS: number | null;
+    isFastest: boolean;
+  } | null>(null);
+  if (splits.length !== seenSplits) {
+    setSeenSplits(splits.length);
+    if (splits.length > seenSplits) {
+      const latest = splits[splits.length - 1];
+      const prev = splits.length >= 2 ? splits[splits.length - 2] : null;
+      const bestPace = Math.min(...splits.map((s) => s.paceSeconds));
+      setSplitBanner({
+        split: latest,
+        deltaS: prev ? Math.round(latest.paceSeconds - prev.paceSeconds) : null,
+        isFastest: splits.length >= 2 && latest.paceSeconds === bestPace,
+      });
+    }
+  }
+  useEffect(() => {
+    if (!splitBanner) return;
+    haptic("select");
+    const timer = window.setTimeout(() => setSplitBanner(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [splitBanner]);
 
   return (
     <>
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-50 flex justify-center px-4"
+      >
+        <AnimatePresence>
+          {splitBanner && (
+            <m.button
+              key={`split-${splitBanner.split.km}`}
+              type="button"
+              data-motion-driven
+              data-testid="live-split-banner"
+              aria-label={`Dismiss ${distanceUnitLabel(unit)} ${splitBanner.split.km} split`}
+              onClick={() => setSplitBanner(null)}
+              initial={
+                reducedMotion ? false : { opacity: 0, y: -16, scale: 0.96 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={
+                reducedMotion ? undefined : { opacity: 0, y: -10, scale: 0.98 }
+              }
+              whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.24, ease: EASE_OUT }
+              }
+              className="pointer-events-auto flex min-h-[44px] items-center gap-2.5 whitespace-nowrap rounded-full border border-white/15 bg-stage-raised/95 px-4 py-2 text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
+            >
+              <span className="text-xs font-semibold text-white/70">
+                {distanceUnitLabel(unit)} {splitBanner.split.km}
+              </span>
+              <span className="font-mono text-sm font-bold tabular-nums text-white">
+                {paceMinSec(splitBanner.split.paceSeconds, unit)}{" "}
+                {paceUnitLabel(unit)}
+              </span>
+              {splitBanner.isFastest ? (
+                <span className="rounded-full bg-running-fill px-2 py-0.5 text-xs font-semibold text-white">
+                  Fastest
+                </span>
+              ) : splitBanner.deltaS !== null && splitBanner.deltaS !== 0 ? (
+                <span
+                  className="font-mono text-xs font-semibold tabular-nums"
+                  style={{
+                    color:
+                      splitBanner.deltaS < 0
+                        ? THEME.success
+                        : HUD_SECONDARY.color,
+                  }}
+                >
+                  {splitBanner.deltaS < 0
+                    ? `−${Math.abs(splitBanner.deltaS)} s`
+                    : `+${splitBanner.deltaS} s`}
+                </span>
+              ) : null}
+            </m.button>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* When lowered to map/splits view, keep the target pace gauge floating
+          at the top of the map. When expanded, it docks cleanly inside the
+          cockpit right above the hero metric. */}
+      {!isExpanded && paceZone && (
+        <div className="fixed top-[calc(var(--safe-top)+2.5rem)] left-4 right-4 z-50">
+          <PaceZoneBar
+            currentPace={paceZone.currentPace}
+            targetPace={paceZone.targetPace}
+            tolerance={paceZone.tolerance}
+          />
+        </div>
+      )}
+
       {/* No layer over the map when the panel is lowered: the map takes
           pans and pinches, as Strava's and Nike Run Club's do mid-run
           (its Recenter brings the runner back), and a tap on it raises
           the panel through `expandRequest` (DESIGN_GUIDE
           §14h). The grip still raises it by keyboard. */}
-      <motion.div
+      <m.div
         className="fixed left-0 right-0 bottom-0 z-40 flex flex-col rounded-t-[28px]"
         style={{
           top,
@@ -530,107 +779,242 @@ export default function RunBottomSheet({
         </div>
 
         {/* ── EXPANDED VIEW ── */}
-        {isExpanded && (
-          <div className="flex-1 flex flex-col px-6 pb-6 overflow-hidden">
-            {/* Primary stats */}
-            <div className="flex flex-col items-center justify-center flex-1 gap-3">
-              {/* Time, the hero number. Paused, it greys and its caption
-                  says so: a stopped clock in coral read as still running. */}
-              <div className="text-center">
-                <p
-                  data-testid="run-hud-time"
-                  style={{
-                    fontSize: 68,
-                    fontWeight: 800,
-                    fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-figure)",
-                    color: isPaused ? HUD_SECONDARY.color : THEME.running,
-                    lineHeight: 1,
-                    letterSpacing: "-2px",
-                  }}
-                >
-                  {formatTime(elapsed)}
-                </p>
-                <p
-                  style={{
-                    ...HUD_CAPTION,
-                    marginTop: 4,
-                  }}
-                >
-                  {isPaused ? "Paused" : "Time"}
-                </p>
-              </div>
+        {isExpanded &&
+          (() => {
+            const metricItems: Record<
+              RunHeroMetric,
+              {
+                key: RunHeroMetric;
+                value: string;
+                heroUnit?: string;
+                caption: string;
+                sub?: string | null;
+                pinLabel: string;
+              }
+            > = {
+              time: {
+                key: "time",
+                value: formatTime(elapsed),
+                caption: isPaused ? "Paused" : "Time",
+                pinLabel: "elapsed time",
+              },
+              distance: {
+                key: "distance",
+                value: distanceValue(distance, unit, 2),
+                heroUnit: distanceUnitLabel(unit),
+                caption: distanceUnitLabel(unit),
+                pinLabel: "distance",
+              },
+              pace: {
+                key: "pace",
+                value: livePace,
+                heroUnit: paceUnitLabel(unit),
+                caption: `${paceUnitLabel(unit)} · live`,
+                sub:
+                  pace !== "--:--" && pace !== livePace ? `Avg ${pace}` : null,
+                pinLabel: "live pace",
+              },
+              hr: {
+                key: "hr",
+                value: bpm != null ? String(bpm) : "--",
+                heroUnit: "bpm",
+                caption: zoneColour ? `HR Z${hrZone}` : "HR",
+                pinLabel: "heart rate",
+              },
+            };
 
-              {/* Distance + Pace. The figures are px, so the gap is too:
-                  3rem doubled at large text and left pace a column one
-                  character wide on a 320pt screen. */}
-              <div className="flex gap-[48px] items-end">
-                <div className="text-center">
-                  <p
-                    className="whitespace-nowrap"
-                    style={{
-                      fontSize: 46,
-                      fontWeight: 700,
-                      color: "hsl(var(--stage-foreground))",
-                      fontVariantNumeric: "tabular-nums",
-                      fontFamily: "var(--font-figure)",
-                      lineHeight: 1,
-                    }}
+            const availableKeys: RunHeroMetric[] =
+              bpm != null
+                ? ["time", "distance", "pace", "hr"]
+                : ["time", "distance", "pace"];
+            const hero = metricItems[activeHero];
+            const secondaryMetrics = availableKeys
+              .filter((k) => k !== activeHero)
+              .map((k) => metricItems[k]);
+
+            return (
+              <div className="flex-1 flex flex-col px-5 pb-6 overflow-hidden">
+                {paceZone && (
+                  <div className="-mx-2 mb-1 flex-shrink-0">
+                    <PaceZoneBar
+                      currentPace={paceZone.currentPace}
+                      targetPace={paceZone.targetPace}
+                      tolerance={paceZone.tolerance}
+                    />
+                  </div>
+                )}
+
+                {/* Primary cockpit stage */}
+                <div className="flex flex-col items-center justify-center flex-1 gap-3.5 min-h-0">
+                  {/* Giant wide-italic Archivo swappable hero figure */}
+                  <m.div
+                    key={hero.key}
+                    data-testid={`run-hero-${hero.key}`}
+                    initial={
+                      reducedMotion ? false : { opacity: 0.65, scale: 0.94 }
+                    }
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : { duration: 0.2, ease: EASE_OUT }
+                    }
+                    className="text-center"
                   >
-                    {distanceValue(distance, unit, 2)}
-                  </p>
-                  <p
-                    style={{
-                      ...HUD_CAPTION,
-                      marginTop: 3,
-                    }}
-                  >
-                    {distanceUnitLabel(unit)}
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p
-                    className="whitespace-nowrap"
-                    style={{
-                      fontSize: 46,
-                      fontWeight: 700,
-                      color: "hsl(var(--stage-foreground))",
-                      fontVariantNumeric: "tabular-nums",
-                      fontFamily: "var(--font-figure)",
-                      lineHeight: 1,
-                    }}
-                  >
-                    {livePace}
-                  </p>
-                  <p
-                    style={{
-                      ...HUD_CAPTION,
-                      marginTop: 3,
-                    }}
-                  >
-                    {paceUnitLabel(unit)} · live
-                  </p>
-                  {pace !== "--:--" && pace !== livePace && (
+                    <div className="inline-flex items-baseline justify-center gap-1.5">
+                      <p
+                        data-testid={
+                          hero.key === "time" ? "run-hud-time" : undefined
+                        }
+                        style={{
+                          fontSize: 70,
+                          fontWeight: 900,
+                          fontStyle: "italic",
+                          fontStretch: "125%",
+                          fontVariantNumeric: "tabular-nums",
+                          fontFamily: "var(--font-figure)",
+                          color: isPaused ? HUD_SECONDARY.color : THEME.running,
+                          lineHeight: 0.96,
+                          letterSpacing: "-2px",
+                        }}
+                      >
+                        {hero.value}
+                      </p>
+                      {hero.heroUnit && (
+                        <span
+                          style={{
+                            fontSize: 18,
+                            fontWeight: 700,
+                            color: HUD_SECONDARY.color,
+                            fontFamily: "var(--font-sans)",
+                          }}
+                        >
+                          {hero.heroUnit}
+                        </span>
+                      )}
+                    </div>
                     <p
+                      className="flex items-center justify-center gap-1.5"
                       style={{
-                        ...HUD_SECONDARY,
-                        fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-mono)",
-                        marginTop: 4,
+                        ...HUD_CAPTION,
+                        marginTop: 5,
                       }}
                     >
-                      Avg {pace}
+                      {hero.key === "hr" && zoneColour && (
+                        <span
+                          aria-hidden="true"
+                          data-testid="hr-zone-dot"
+                          style={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: 99,
+                            background: zoneColour,
+                          }}
+                        />
+                      )}
+                      <span>{hero.caption}</span>
                     </p>
+                    {hero.sub && (
+                      <p
+                        style={{
+                          ...HUD_SECONDARY,
+                          fontVariantNumeric: "tabular-nums",
+                          fontFamily: "var(--font-mono)",
+                          marginTop: 3,
+                        }}
+                      >
+                        {hero.sub}
+                      </p>
+                    )}
+                  </m.div>
+
+                  {/* Tap-to-swap secondary metric tiles (44px+ touch targets) */}
+                  <div
+                    className={
+                      secondaryMetrics.length === 3
+                        ? "grid w-full grid-cols-3 gap-2"
+                        : "grid w-full grid-cols-2 gap-2.5"
+                    }
+                  >
+                    {secondaryMetrics.map((mItem) => (
+                      <Button
+                        key={mItem.key}
+                        type="button"
+                        variant="ghost"
+                        data-testid={`run-metric-tile-${mItem.key}`}
+                        aria-label={`Pin ${mItem.pinLabel} as main figure`}
+                        onClick={() => pinHeroMetric(mItem.key)}
+                        className="h-auto min-h-[64px] flex-col items-center justify-center gap-0 rounded-2xl px-2.5 py-2 text-center font-normal hover:bg-white/10 focus-visible:ring-running"
+                        style={{
+                          backgroundColor: "rgba(255,255,255,0.055)",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                        }}
+                      >
+                        <span
+                          data-testid={
+                            mItem.key === "time" ? "run-hud-time" : undefined
+                          }
+                          className="whitespace-nowrap"
+                          style={{
+                            fontSize: secondaryMetrics.length === 3 ? 24 : 32,
+                            fontWeight: 700,
+                            color:
+                              mItem.key === "time" && isPaused
+                                ? HUD_SECONDARY.color
+                                : "hsl(var(--stage-foreground))",
+                            fontVariantNumeric: "tabular-nums",
+                            fontFamily: "var(--font-figure)",
+                            lineHeight: 1.02,
+                          }}
+                        >
+                          {mItem.value}
+                        </span>
+                        <span
+                          className="mt-1 flex items-center justify-center gap-1"
+                          style={{ ...HUD_CAPTION }}
+                        >
+                          {mItem.key === "hr" && zoneColour && (
+                            <span
+                              aria-hidden="true"
+                              data-testid="hr-zone-dot"
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: 99,
+                                background: zoneColour,
+                              }}
+                            />
+                          )}
+                          <span>{mItem.caption}</span>
+                        </span>
+                        {mItem.sub && (
+                          <span
+                            style={{
+                              ...HUD_SECONDARY,
+                              fontVariantNumeric: "tabular-nums",
+                              fontFamily: "var(--font-mono)",
+                              marginTop: 2,
+                            }}
+                          >
+                            {mItem.sub}
+                          </span>
+                        )}
+                      </Button>
+                    ))}
+                  </div>
+
+                  {/* km progress bar */}
+                  {distance > 0 && (
+                    <KmProgress distance={distance} unit={unit} />
                   )}
+
+                  {/* Live split pace sparkline */}
+                  <SplitSparkline
+                    splits={splits}
+                    distance={distance}
+                    unit={unit}
+                  />
                 </div>
-              </div>
-
-              {/* km progress bar */}
-              {distance > 0 && <KmProgress distance={distance} unit={unit} />}
-
-              {/* Live splits (last 3) */}
-              <SplitsStrip splits={splits} unit={unit} />
-            </div>
 
             {/* Secondary stats pill */}
             <div
@@ -727,61 +1111,37 @@ export default function RunBottomSheet({
                   Splits
                 </p>
               </div>
-
-              {/* HR — only when a live source is streaming (bpm != null). No
-                  source yet, so this stays hidden; wired for when one lands. */}
-              {bpm != null && (
-                <>
-                  <div
-                    style={{
-                      width: 1,
-                      height: 28,
-                      background: "rgba(255,255,255,0.08)",
-                    }}
-                  />
-                  <div className="text-center">
-                    <p
-                      style={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: "rgba(255,255,255,0.65)",
-                        fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-figure)",
-                      }}
-                    >
-                      {bpm}
-                    </p>
-                    <p
-                      style={{
-                        ...HUD_CAPTION,
-                        marginTop: 2,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 4,
-                      }}
-                    >
-                      {zoneColour && (
-                        <span
-                          aria-hidden="true"
-                          data-testid="hr-zone-dot"
-                          style={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: 5,
-                            flexShrink: 0,
-                            background: zoneColour,
-                          }}
-                        />
-                      )}
-                      {zoneColour ? `HR Z${hrZone}` : "HR"}
-                    </p>
-                  </div>
-                </>
-              )}
             </div>
 
             {intervalDisplay}
+
+            {!isPaused && onLap && (
+              <div className="flex justify-center flex-shrink-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={
+                    manualLapCount > 0
+                      ? `Mark lap ${manualLapCount + 1}`
+                      : "Mark lap"
+                  }
+                  onClick={onLap}
+                  className="rounded-full border border-white/15 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15"
+                >
+                  <Flag className="size-3.5" aria-hidden="true" />
+                  {manualLapCount > 0 ? (
+                    <span>
+                      Lap{" "}
+                      <span className="font-mono tabular-nums">
+                        {manualLapCount + 1}
+                      </span>
+                    </span>
+                  ) : (
+                    "Lap"
+                  )}
+                </Button>
+              </div>
+            )}
 
             {/* Sprint 7: controls migrated to <RunControlButton>.
                 Each button now carries a compile-time-required
@@ -896,7 +1256,6 @@ export default function RunBottomSheet({
                   label="Resume"
                   size="lg"
                   variant="primary"
-                  glow
                   onClick={() => {
                     onResume();
                     haptic("medium");
@@ -915,7 +1274,8 @@ export default function RunBottomSheet({
               </div>
             )}
           </div>
-        )}
+            );
+          })()}
 
         {/* ── COLLAPSED BAR ── (both lower snaps: alone at compact, the
             glance row above the splits list at the middle detent) */}
@@ -1038,7 +1398,7 @@ export default function RunBottomSheet({
         {isSplitsView && (
           <SplitsList splits={splits} distance={distance} unit={unit} />
         )}
-      </motion.div>
+      </m.div>
       {/* Sprint 3: stop-confirmation migrated onto the shared <Dialog>
           primitive. Pre-Sprint-3 this modal had no escape-to-close
           handler — useFocusTrap was wired but Escape did nothing.

@@ -198,6 +198,61 @@ describe("resolveReportTarget — target uid comes from the stored doc", () => {
     expect(r.preview.spaceId).toBe("s1");
   });
 
+  it("space_post: the preview carries the post's photo when it is the author's own Space upload, and no other", async () => {
+    const own = (bucket, author = "poster") =>
+      `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/space-photos%2F${author}%2F1764590000000.jpg?alt=media&token=t`;
+    const { firestore } = makeFs({
+      "spaces/s1/posts/p1": {
+        authorId: "poster",
+        title: "Saturday long run",
+        body: "Who is in",
+        photoUrl: own("adaptive-fitness-af8bb.firebasestorage.app"),
+      },
+      "spaces/s1/posts/p2": {
+        authorId: "poster",
+        photoUrl: own("adaptive-fitness-af8bb.appspot.com"),
+      },
+      // Not the author's own upload: never shown, whatever the post names.
+      "spaces/s1/posts/p3": {
+        authorId: "poster",
+        photoUrl: own("adaptive-fitness-af8bb.firebasestorage.app", "other"),
+      },
+      "spaces/s1/posts/p4": {
+        authorId: "poster",
+        photoUrl: "https://evil.example/space-photos%2Fposter%2Fx.jpg",
+      },
+      "spaces/s1/posts/p5": {
+        authorId: "poster",
+        photoUrl: own("someone-elses-bucket.appspot.com"),
+      },
+      "spaces/s1/posts/p6": { authorId: "poster", title: "No photo" },
+    });
+    const photos = async (postId) =>
+      (
+        await resolveReportTarget({
+          firestore,
+          targetType: "space_post",
+          targetId: "s1:" + postId,
+        })
+      ).preview.photos;
+    const first = await resolveReportTarget({
+      firestore,
+      targetType: "space_post",
+      targetId: "s1:p1",
+    });
+    expect(first.preview).toMatchObject({
+      title: "Saturday long run",
+      body: "Who is in",
+      photos: [own("adaptive-fitness-af8bb.firebasestorage.app")],
+    });
+    expect(await photos("p2")).toEqual([
+      own("adaptive-fitness-af8bb.appspot.com"),
+    ]);
+    for (const postId of ["p3", "p4", "p5", "p6"]) {
+      expect(await photos(postId)).toEqual([]);
+    }
+  });
+
   it("a missing target and a missing authorId both surface as unavailable", async () => {
     const missing = makeFs({});
     await expectFail(

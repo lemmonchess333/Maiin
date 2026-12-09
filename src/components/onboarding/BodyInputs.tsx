@@ -115,7 +115,7 @@ export default function BodyInputs({
     setPounds(remainder);
     setWeightAnswered(text.trim() !== "");
     const main = numeric(text);
-    const remaining = numeric(remainder);
+    const remaining = remainder.trim() === "" ? 0 : numeric(remainder);
     const kg =
       weightUnit === "st"
         ? stonePoundsToKg(main, remaining)
@@ -136,7 +136,7 @@ export default function BodyInputs({
     setInches(remainder);
     setHeightAnswered(text.trim() !== "");
     const main = numeric(text);
-    const remaining = numeric(remainder);
+    const remaining = remainder.trim() === "" ? 0 : numeric(remainder);
     const cm = heightUnit === "cm" ? main : (main * 12 + remaining) * 2.54;
     const valid =
       Number.isFinite(cm) &&
@@ -150,7 +150,7 @@ export default function BodyInputs({
   return (
     <div className="space-y-6">
       <section
-        className="rounded-2xl bg-card card-shadow p-4 space-y-3"
+        className="rounded-2xl bg-card surface-flat p-4 space-y-3"
         aria-label="Starting weight"
       >
         {/* The unit control drops under its heading at larger text, and
@@ -248,7 +248,7 @@ export default function BodyInputs({
         </p>
       </section>
       <section
-        className="rounded-2xl bg-card card-shadow p-4 space-y-3"
+        className="rounded-2xl bg-card surface-flat p-4 space-y-3"
         aria-label="Height"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

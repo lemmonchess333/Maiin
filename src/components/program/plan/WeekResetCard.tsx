@@ -53,7 +53,12 @@ export default function WeekResetCard({
 }: Props) {
   if (outcome) {
     return (
-      <Card as="section" size="compact" aria-label="Week reset result">
+      <Card
+        as="section"
+        size="compact"
+        tone="flat"
+        aria-label="Week reset result"
+      >
         <div className="flex items-start gap-3">
           {outcome.status === "queued" ? (
             <Clock3
@@ -69,12 +74,12 @@ export default function WeekResetCard({
           <div className="min-w-0 space-y-1">
             <h2 className="text-lg font-bold text-foreground">
               {outcome.status === "queued"
-                ? "Review your queued change"
+                ? "Review your pending change"
                 : "Your week is ready"}
             </h2>
             <p className="text-sm text-muted-foreground">
               {outcome.status === "queued"
-                ? "Your move was queued to sync. Review the latest week before relying on the new date."
+                ? "Your move will finish updating once you’re back online. Check the latest week before relying on the new date."
                 : outcome.text}
             </p>
           </div>
@@ -96,7 +101,12 @@ export default function WeekResetCard({
   }
 
   return (
-    <Card as="section" size="compact" aria-label="Make this week fit">
+    <Card
+      as="section"
+      size="compact"
+      tone="flat"
+      aria-label="Make this week fit"
+    >
       <div className="flex items-start gap-3">
         <CalendarDays
           className="mt-0.5 size-5 shrink-0 text-foreground"

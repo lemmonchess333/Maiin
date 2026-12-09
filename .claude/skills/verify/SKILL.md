@@ -124,7 +124,7 @@ seed key (the seed scripts and the local date); a new key restarts the
 emulators empty and seeds them again. Emulators the rig did not start are
 never seeded unless you pass `--seed`. The seed chain and build
 environment are the capture job's, pinned to `emulator-tests.yml` by
-`captureSeedChain.test.ts` and `rigConfig.test.ts`. A feature signs in as
+`rigConfig.test.ts`. A feature signs in as
 the capture specs' account, or as `season` (sixteen weeks of training)
 where the e2e account has no data for the screen. The lower-level drivers
 in `.claude/skills/verifier-tropos-web/` remain for one-off sweeps.

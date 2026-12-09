@@ -21,6 +21,7 @@ import {
   FIREBASE_TOOLS,
   PROJECT,
   REWRITES_OUTPUT,
+  SEED_CHAIN,
 } from "./rigConfig";
 
 const workflow = readFileSync(
@@ -41,7 +42,36 @@ function captureBuildEnv(): Record<string, string> {
   return env;
 }
 
+/**
+ * The seeds the capture job runs before the capture specs, in order. Its
+ * line is the one that invokes the capture specs: the other
+ * `emulators:exec` commands (rules, functions) seed for themselves.
+ */
+function captureSeedChain(): string[] {
+  const lines = workflow
+    .split("\n")
+    .filter(
+      (l) => l.includes("capture.spec.ts") && l.includes("npm run seed:")
+    );
+  expect(
+    lines,
+    "emulator-tests.yml should invoke the capture specs on one line with its seeds"
+  ).toHaveLength(1);
+  return [...lines[0].matchAll(/npm run (seed:[A-Za-z0-9:_-]+)/g)].map(
+    (m) => m[1]
+  );
+}
+
 describe("the verify rig's configuration", () => {
+  it("seeds the capture job's chain, in the same order", () => {
+    /* The feature map waits on the anchors the capture specs wait on,
+       against this data. */
+    expect(
+      [...SEED_CHAIN],
+      "scripts/verify/rigConfig.ts must seed what the capture job seeds"
+    ).toEqual(captureSeedChain());
+  });
+
   it("builds with the capture job's environment", () => {
     const ci = captureBuildEnv();
     expect(Object.keys(ci).length).toBeGreaterThan(4);

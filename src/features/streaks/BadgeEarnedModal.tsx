@@ -1,4 +1,5 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
+import { m, AnimatePresence } from "framer-motion";
 import type { EarnedBadge } from "./badges";
 import {
   BADGE_ART,
@@ -8,6 +9,8 @@ import {
 } from "./badges";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { BadgeHex } from "./BadgeHex";
+import InteractiveMedalStage from "./InteractiveMedalStage";
+import { formatEarnedDate } from "./medalDate";
 import { SealPrompt, SealStage } from "./SealCeremony";
 import { useSealBreak } from "./useSealBreak";
 import { Trophy } from "lucide-react";
@@ -52,7 +55,7 @@ export function BadgeEarnedContent({
   const tier = TIER_COLORS[badge.tier];
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -66,19 +69,19 @@ export function BadgeEarnedContent({
       // skip the moment). Post-reveal: a backdrop tap dismisses.
       onClick={revealed ? onDismiss : tapSeal}
     >
-      <motion.div
+      <m.div
         ref={focusTrapRef}
         role={inline ? "region" : "dialog"}
         aria-modal={inline ? undefined : true}
         aria-label={
           revealed
             ? `Badge earned: ${badge.name}`
-            : `New ${badge.tier} badge — tap the seal to break it open`
+            : `New ${badge.tier} badge. Tap the seal to open it`
         }
         initial={{ scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.5, opacity: 0 }}
-        transition={{ type: "spring", damping: 16, stiffness: 280 }}
+        transition={SPRING_POP}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xs rounded-3xl p-8 text-center space-y-4 shadow-2xl relative overflow-hidden"
         style={{
@@ -86,19 +89,10 @@ export function BadgeEarnedContent({
           border: `1.5px solid ${tier}40`,
         }}
       >
-        {/* Tier wash */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-10 pointer-events-none"
-          style={{
-            background: `radial-gradient(circle at 50% 32%, ${tier}, transparent 70%)`,
-          }}
-        />
-
         {/* Rotating light rays — bloom in on reveal, behind the badge. */}
         <AnimatePresence>
           {revealed && (
-            <motion.div
+            <m.div
               key="rays"
               aria-hidden="true"
               className="absolute left-1/2 top-[34%] pointer-events-none"
@@ -124,13 +118,29 @@ export function BadgeEarnedContent({
 
         {/* Badge stage — sealed → cracked → broken open. */}
         <SealStage seal={seal} prize={`new ${badge.tier} badge`}>
-          <BadgeHex
-            Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-            tier={badge.tier}
-            earned
-            size={120}
-            imageSrc={BADGE_ART[badge.id]}
-          />
+          <InteractiveMedalStage
+            enabled={revealed && !reduce}
+            preload={seal.taps > 0 && !reduce}
+            width={120}
+            height={120}
+            surface="surface"
+            spec={{
+              shape: "hex",
+              tier: badge.tier,
+              title: badge.name,
+              subtitle: badgeDescription(badge, liftUnit),
+              earnedLabel: formatEarnedDate(badge.earnedAt) ?? undefined,
+              imageSrc: BADGE_ART[badge.id],
+            }}
+          >
+            <BadgeHex
+              Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+              tier={badge.tier}
+              earned
+              size={120}
+              imageSrc={BADGE_ART[badge.id]}
+            />
+          </InteractiveMedalStage>
         </SealStage>
 
         {/* The prompt sits over the words and Done, which are laid out
@@ -141,13 +151,17 @@ export function BadgeEarnedContent({
             Done is disabled, so the focus trap counts only the seal. */}
         <div className="relative w-full space-y-4">
           <SealPrompt seal={seal} className="absolute inset-x-0 top-0" />
-          <motion.div
+          <m.div
             className="relative z-10 space-y-1"
             style={{ visibility: revealed ? "visible" : "hidden" }}
             aria-hidden={!revealed}
             initial={{ opacity: 0 }}
             animate={{ opacity: revealed ? 1 : 0 }}
-            transition={{ delay: reduce ? 0 : 0.3, duration: 0.3 }}
+            transition={{
+              delay: reduce ? 0 : 0.3,
+              duration: 0.3,
+              ease: EASE_OUT,
+            }}
           >
             <p className="text-xs font-semibold" style={{ color: tier }}>
               {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)} badge
@@ -161,9 +175,9 @@ export function BadgeEarnedContent({
                 Come back tomorrow to build your streak.
               </p>
             )}
-          </motion.div>
+          </m.div>
 
-          <motion.button
+          <m.button
             data-motion-driven
             type="button"
             disabled={!revealed}
@@ -180,10 +194,10 @@ export function BadgeEarnedContent({
             className="relative z-10 w-full py-3 rounded-xl text-sm font-semibold transition-colors"
           >
             Nice
-          </motion.button>
+          </m.button>
         </div>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 

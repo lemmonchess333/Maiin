@@ -34,10 +34,12 @@ vi.mock("@/lib/auth", () => ({
   hasSignedInOnThisDevice: () => h.signedInBefore,
 }));
 vi.mock("@/lib/lifecycleAnalytics", () => ({ track: vi.fn() }));
+vi.mock("@/lib/setupCounts", () => ({ countSetupStep: vi.fn() }));
 vi.mock("@/lib/platform", () => ({ isNativePlatform: () => h.native }));
 
 import Login from "../Login";
 import { track } from "@/lib/lifecycleAnalytics";
+import { countSetupStep } from "@/lib/setupCounts";
 import { traceBoot } from "@/lib/bootTrace";
 
 const show = () =>
@@ -115,6 +117,16 @@ describe("Login — after deleting the account", () => {
 });
 
 describe("Login — who sees which screen", () => {
+  /* The welcome is a dark photograph in either theme, so its button is
+     filled in the stage's colours. The theme's fill is near-black in
+     light: a dark button on a dark photograph, on the first screen. */
+  it("fills Get started in the stage's colours, not the theme's", () => {
+    show();
+    const getStarted = screen.getByRole("button", { name: "Get started" });
+    expect(getStarted).toHaveClass("bg-stage-foreground", "text-stage");
+    expect(getStarted).not.toHaveClass("bg-foreground");
+  });
+
   it("a first visit opens on the welcome screen, not on Welcome back", () => {
     show();
     expect(
@@ -158,13 +170,12 @@ describe("Login — who sees which screen", () => {
     expect(screen.getByText("Setup")).toBeInTheDocument();
   });
 
-  it("sends welcome_viewed once a phone, however often the welcome shows", () => {
+  it("counts the welcome on Tropos's server and sends Google nothing of it", () => {
     show();
-    cleanup();
-    show();
-    expect(
-      vi.mocked(track).mock.calls.filter(([e]) => e === "welcome_viewed")
-    ).toEqual([["welcome_viewed", { returningDevice: false }]]);
+    expect(vi.mocked(countSetupStep)).toHaveBeenCalledWith("welcome_viewed");
+    expect(vi.mocked(track).mock.calls.map(([e]) => e as string)).not.toContain(
+      "welcome_viewed"
+    );
   });
 
   it("Sign in opens the sign-in form", () => {
@@ -405,6 +416,110 @@ describe("Login — closing the Google or Apple sheet", () => {
   });
 });
 
+describe("Login — a message stays until the next answer", () => {
+  /* The message's box heads the form, so one that closed as a try began
+     and opened again when it failed moved every field and button up and
+     then down, a second apart. */
+  const offline = () =>
+    new Error("Firebase: Error (auth/network-request-failed).");
+  const tapGoogle = async () => {
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Continue with Google" })
+      );
+    });
+  };
+
+  it("keeps it, dimmed, while the next try is out, then says the new answer", async () => {
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    showSignIn();
+    await tapGoogle();
+    const first = screen.getByRole("alert");
+    expect(first).toHaveTextContent(/Network issue/);
+    expect(first).not.toHaveClass("opacity-60");
+
+    let fail: (error: Error) => void = () => {};
+    h.signInWithGoogle.mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    await tapGoogle();
+    // Still there while Google is asked again: nothing under it moves.
+    expect(screen.getByRole("alert")).toHaveTextContent(/Network issue/);
+    expect(screen.getByRole("alert")).toHaveClass("opacity-60");
+
+    await act(async () => {
+      fail(offline());
+    });
+    const second = screen.getByRole("alert");
+    expect(second).toHaveTextContent(/Network issue/);
+    expect(second).not.toHaveClass("opacity-60");
+    // The same words are drawn afresh, so a screen reader says them again.
+    expect(second).not.toBe(first);
+  });
+
+  it("drops it when the next try is backed out of", async () => {
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    showSignIn();
+    await tapGoogle();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    h.signInWithGoogle.mockRejectedValueOnce(
+      Object.assign(new Error("Firebase: Error (auth/popup-closed-by-user)."), {
+        code: "auth/popup-closed-by-user",
+      })
+    );
+    await tapGoogle();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  /* The first message used to open a box above Apple's button and push
+     every way in and every field down 62 px. It now takes the place of the
+     line under the heading, so the page gains nothing above the form. */
+  it("takes the place of the line under the heading, adding nothing above the form", async () => {
+    showSignIn();
+    const stack = () => document.querySelector(".ds-page-stack") as HTMLElement;
+    const before = stack().children.length;
+    const tagline = screen.getByText("Sign in to your Tropos account.");
+    expect(tagline).toBeVisible();
+
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    await tapGoogle();
+    const alert = screen.getByRole("alert");
+    expect(alert.closest("[data-account-form-lead]")).toBe(
+      tagline.closest("[data-account-form-lead]")
+    );
+    // The tagline keeps its room, unseen, so the cell is no shorter.
+    expect(tagline).toHaveClass("invisible");
+    expect(tagline).toHaveAttribute("aria-hidden", "true");
+    expect(stack().children.length).toBe(before);
+    // The two cross by opacity in the one cell, rather than blink.
+    expect(tagline).toHaveClass("opacity-0");
+    expect(alert).toHaveClass("starting:opacity-0");
+  });
+
+  it("a reset link's notice takes an error's place, and the other way round", async () => {
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    h.resetPassword.mockResolvedValue(undefined);
+    showSignIn();
+    await tapGoogle();
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "alice@example.com" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(/reset link/);
+
+    h.signInWithGoogle.mockRejectedValueOnce(offline());
+    await tapGoogle();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Network issue/);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
 describe("Login — the way in this phone last used (Polish2 call 3)", () => {
   it("marks it, and only it", () => {
     localStorage.setItem("tropos.last_sign_in_method", "apple");
@@ -501,6 +616,20 @@ function BackLink() {
    account, so the screen says the same either way. What it can refuse is
    the request itself, and its "Too many" line says when to try again. */
 describe("Login — Forgot password", () => {
+  /* The message heads the form, above the email field: "above" pointed
+     the wrong way. */
+  it("asks for the address in the field, with no address typed", async () => {
+    showSignIn();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    });
+    expect(
+      screen.getByText("Enter your email, then tap Forgot password")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toHaveFocus();
+    expect(h.resetPassword).not.toHaveBeenCalled();
+  });
+
   async function askForReset() {
     showSignIn();
     fireEvent.change(screen.getByLabelText("Email address"), {

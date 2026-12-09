@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { projectAndSnap } from "../sheetSnap";
+import { projectAndSnap, rubberBand } from "../sheetSnap";
 
 /* A THREE-snap model, kept deliberately after D24 dropped the run sheet
    to two snaps: `projectAndSnap` is length-agnostic and these cases pin
@@ -68,5 +68,23 @@ describe("projectAndSnap — the run sheet's ACTUAL config (three snaps, splits 
     // 6000px/s projects to 797 — past the middle/compact crossover
     // (~4500px/s), straight to the bar.
     expect(projectAndSnap(77, 6000, PROD)).toBe(0);
+  });
+});
+
+describe("rubberBand", () => {
+  it("gives nothing at the stop and nothing for a finger going back", () => {
+    expect(rubberBand(0, 800)).toBe(0);
+    expect(rubberBand(-40, 800)).toBe(0);
+  });
+
+  it("moves the sheet less than the finger, and less again the further it goes", () => {
+    const near = rubberBand(40, 800);
+    const far = rubberBand(400, 800);
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(40);
+    expect(far).toBeGreaterThan(near);
+    expect(far - near).toBeLessThan(400 - 40);
+    // However far the finger goes, the sheet stays under the space's height.
+    expect(rubberBand(100_000, 800)).toBeLessThan(800);
   });
 });

@@ -8,7 +8,7 @@ import {
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
 import { useMeals } from "@/hooks/useMeals";
@@ -19,11 +19,21 @@ import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { useStallWatch } from "@/hooks/useStallWatch";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { useWorkouts, workoutTonnageKg } from "@/hooks/useWorkouts";
-import { runningPageInsight } from "@/lib/runInsights";
+import {
+  bestEfforts,
+  recentWeeklyRunKm,
+  runningPageInsight,
+} from "@/lib/runInsights";
+import { TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
 import { useAuth, useUid } from "@/lib/auth";
+import { noCountedSessionYet } from "@/lib/noCountedSession";
+import {
+  foodDayTargetRowsExpected,
+  keepFoodDayTargetRows,
+} from "@/lib/foodDayTargetsMemory";
 import { useSubscription } from "@/lib/subscription";
 import { track } from "@/lib/paywallAnalytics";
 import {
@@ -33,9 +43,11 @@ import {
 } from "@/lib/historyAccess";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
+import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
 import { THEME } from "@/lib/theme";
 import { adherenceTone } from "@/lib/adherenceTone";
 import { buildDelta } from "@/lib/deltaFormat";
+import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { leadPlan } from "@/lib/performanceWeekBreakdown";
 import TimeRangePills from "@/components/analytics/TimeRangePills";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -43,7 +55,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
-import EmptyState from "@/components/ui/EmptyState";
+import ChartEntranceScope from "@/components/ui/ChartEntranceScope";
 import PeriodSummaryCard, {
   type SummaryFigure,
 } from "@/components/analytics/PeriodSummaryCard";
@@ -87,29 +99,36 @@ import {
   distanceChange,
   previousRangeLabel,
   rollingRangeLabel,
+  usualBinAmount,
   volumeChange,
 } from "@/lib/periodSummary";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
-import { predictedRaceTimesFromFitness } from "@/lib/runPaces";
-import StatCard from "@/components/analytics/StatCard";
+import {
+  paceTableFromFitness,
+  predictedRaceTimesFromFitness,
+} from "@/lib/runPaces";
+import FoodAverages from "@/components/analytics/FoodAverages";
 import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
+import ProgressDayOne from "@/components/analytics/ProgressDayOne";
 import AnalyticsGoDeeper, {
   AnalyticsBackRow,
   type AnalyticsPage,
 } from "@/components/analytics/AnalyticsGoDeeper";
 import RacePredictionsCard from "@/components/analytics/RacePredictionsCard";
+import RunIntensitySplitCard from "@/components/analytics/RunIntensitySplitCard";
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
-import { Footprints, Trophy, UtensilsCrossed, LineChart } from "lucide-react";
+import { Footprints, Trophy, UtensilsCrossed } from "lucide-react";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import {
   Skeleton,
   ChartSkeleton,
   PeriodSummarySkeleton,
+  ProgressDayOneSkeleton,
 } from "@/components/LoadingSkeleton";
 import ArrivalFade from "@/components/ui/ArrivalFade";
 import { useArrivedAfterLoading } from "@/hooks/useArrivedAfterLoading";
@@ -157,16 +176,25 @@ import {
   RECOVERY_LOOKBACK_DAYS,
 } from "@/lib/muscleRecovery";
 
+import { Card } from "@/components/ui/Card";
+import { runIntensitySplit } from "@/lib/runIntensitySplit";
+import { computeTrainingMonotony } from "@/lib/trainingMonotony";
+
 const MuscleHeatMap = lazyRetry(
   () => import("@/components/analytics/MuscleHeatMap")
 );
 const MacroDistribution = lazyRetry(
   () => import("@/components/analytics/MacroDistribution")
 );
+const HybridLoadCard = lazyRetry(
+  () => import("@/components/analytics/HybridLoadCard")
+);
+const ConsistencyCalendarCard = lazyRetry(
+  () => import("@/components/analytics/ConsistencyCalendarCard")
+);
 const ShoeMileageSection = lazyRetry(
   () => import("@/components/run/ShoeMileageSection")
 );
-import Card from "@/components/ui/Card";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 
 const PRsTab = lazyRetry(() => import("@/components/analytics/PRsTab"));
@@ -295,14 +323,6 @@ function FilterPills({
     />
   );
 }
-
-// Convert a "now vs. previous period" pair into the shape StatCard's
-// `delta` prop expects. Rule: prev === 0 → no delta (can't compute a
-// percent change from zero); abs-change < 1% → treated as no movement
-/* buildDelta moved to `@/lib/deltaFormat` so the percentage-delta
-   contract (null on non-finite / non-positive previous / sub-1%
-   noise) can be reused by other "vs previous period" surfaces and
-   tested in isolation. */
 
 /**
  * "runs", "runs and meals", "runs, workouts and meals".
@@ -640,8 +660,20 @@ export default function History() {
     runs,
     loading: runsLoading,
     failed: runsError,
-    refresh: refreshRuns,
+    refresh: refreshRangeRuns,
   } = useRunningStats(rangeDays);
+  /* The training cards read a window of their own: the days the load
+     model reads (`TRAINING_LOAD_DAYS`), whatever range the pill shows.
+     Handed the pill's runs beside every workout, the same twelve weeks of
+     training read form -1.9 on 3M and -10.1 on 1W (the 28 November
+     audit, Appendix F). The marathon range's usual week is read from
+     them too. */
+  const { runs: trainingRuns, refresh: refreshTrainingRuns } =
+    useRunningStats(TRAINING_LOAD_DAYS);
+  const refreshRuns = useCallback(() => {
+    refreshRangeRuns();
+    refreshTrainingRuns();
+  }, [refreshRangeRuns, refreshTrainingRuns]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
   const { workouts, loading: workoutsLoading } = useWorkouts({
     coverage: "complete",
@@ -674,6 +706,16 @@ export default function History() {
     error: mealsError,
   });
   const { profile } = useAuth();
+  /* The range's run minutes, easy and hard, measured from each run's
+     heart rate or its kilometres against the runner's tempo pace, with no
+     verdict (owner, 28 November). It was an 80/20 card. */
+  const tempoSlowestPace = paceTableFromFitness(profile?.runFitness)
+    ?.threshold[1];
+  const intensitySplit = useMemo(
+    () =>
+      runIntensitySplit(runs, { tempoSlowestPace: tempoSlowestPace ?? null }),
+    [runs, tempoSlowestPace]
+  );
   /* This week as Home and the finish screens count it, read once: the
      lifts and runs the plan holds now (`trainingWeek`; grill Q14, one
      module for every weekly count). */
@@ -690,6 +732,26 @@ export default function History() {
   const range = useMemo(
     () => historyRange(rangeDays, { createdAt: profile?.createdAt, now }),
     [rangeDays, profile?.createdAt, now]
+  );
+  const trainingMonotony = useMemo(
+    () =>
+      computeTrainingMonotony({
+        workouts,
+        runs: trainingRuns,
+        todayKey: range.todayKey,
+      }),
+    [workouts, trainingRuns, range.todayKey]
+  );
+  /* Kilometres a week over the last four weeks, for the marathon range:
+     the runner's own weeks, never the chart's bars, which are days on 1W
+     and months on 6M and 1Y. */
+  const recentWeeklyKm = useMemo(
+    () =>
+      recentWeeklyRunKm(trainingRuns, {
+        todayKey: range.todayKey,
+        startKey: range.startKey,
+      }),
+    [trainingRuns, range.todayKey, range.startKey]
   );
   const { startKey, joinedInRange } = range;
   const historyReturnTo = `/history${searchParams.size ? `?${searchParams}` : ""}`;
@@ -721,20 +783,26 @@ export default function History() {
    */
   const dataLoading =
     runsLoading || workoutsLoading || mealsLoading || rangeMealsLoading;
+  /* Whether those reads have answered since the page opened. Until they
+     have, every list is empty, which says nothing about what is logged
+     (`isAnalyticsColdStart`, below). A refresh later keeps the answer the
+     first reads gave. Set while rendering, so the render the reads land
+     on is already right. */
+  const [readsAnswered, setReadsAnswered] = useState(!dataLoading);
+  if (!dataLoading && !readsAnswered) setReadsAnswered(true);
   // The overview fades in where its placeholder was (Pol1).
   const overviewArrival = useArrivedAfterLoading(dataLoading);
 
-  /* Names whichever reads are still outstanding after 15s. Purely
-     diagnostic — it never cancels or fakes a result, because a slow read
-     on a bad connection is a wait, not a fault. See useStallWatch. */
-  const stalledSources = useStallWatch(
-    {
-      runs: runsLoading,
-      workouts: workoutsLoading,
-      meals: mealsLoading,
-    },
-    15_000
-  );
+  /* Names whichever reads are still outstanding after the watch's own
+     wait (15 s), which the saved sessions list takes too for its sync
+     notice. Purely diagnostic — it never cancels or fakes a result,
+     because a slow read on a bad connection is a wait, not a fault. See
+     useStallWatch. */
+  const stalledSources = useStallWatch({
+    runs: runsLoading,
+    workouts: workoutsLoading,
+    meals: mealsLoading,
+  });
 
   // Hist4 perf telemetry. renderStartRef takes its timestamp from the
   // post-mount effect (rather than lazy useState which would trip
@@ -784,7 +852,7 @@ export default function History() {
     minDisplayMs: 600,
   });
 
-  /* The nutrition StatCards' "target N" reference line.
+  /* The nutrition averages' "target N" reference line.
    *
    * This read `profile.macroTargets` — a field written ONCE, by Onboarding,
    * and by nothing since. The goal-weight recipe
@@ -799,6 +867,7 @@ export default function History() {
    * Reads the same effective targets Home and Food render, so the number on
    * this page cannot disagree with the number on those. */
   const effectiveTargets = useEffectiveTargets();
+  const trainingFuel = useTrainingFuelData(uid, range.todayKey);
   const macroTargets = {
     calories: effectiveTargets.finalTarget,
     protein: effectiveTargets.protein,
@@ -944,28 +1013,85 @@ export default function History() {
     }),
     [runs, lifetimeRuns.runs, allRunsKnown, range, periodSummary.bins]
   );
+  /* The Distance card's weekly average needs the runner's first run, so
+     it waits for the read of every run, which lands after the card is
+     drawn. While that read is out the average's key holds its line under
+     the chart when the range's own runs already make an average, since an
+     older first run can only add weeks to it, and the cards below stay
+     where they are. The week the range's first run is in may not be a
+     whole one, so the weeks are counted from the one after. */
+  const runAveragePending = useMemo(() => {
+    if (!lifetimeRuns.loading) return false;
+    const firstWithRun = periodSummary.bins.findIndex((b) => b.runs > 0);
+    const next =
+      firstWithRun === -1 ? undefined : periodSummary.bins[firstWithRun + 1];
+    if (!next) return false;
+    return (
+      usualBinAmount(periodSummary.bins, (b) => b.distanceM, {
+        sinceKey: range.sinceKey,
+        firstSessionKey: next.key,
+      }) !== null
+    );
+  }, [lifetimeRuns.loading, periodSummary.bins, range.sinceKey]);
+
+  /* Fastest kilometres needs that read as well, for the fastest ever
+     beside each row. While the read is out the card is drawn from the
+     range's runs, each distance run in the range with its fastest in the
+     range (`FastestKilometresCard`), so it stands between the cards above
+     it and Pace by run type from the start and the read moves neither. A
+     distance last run before the range still lands with the read; nothing
+     can say it is coming. */
+  const heldEfforts = useMemo(
+    () =>
+      lifetimeRuns.loading
+        ? bestEfforts(runs, {
+            sinceKey: range.sinceKey,
+            todayKey: range.todayKey,
+          }).filter((row) => row.inRange !== null)
+        : null,
+    [lifetimeRuns.loading, runs, range.sinceKey, range.todayKey]
+  );
 
   /* Each chart's figure against the range before, in a sentence
      (`historyReadings`): the overview's chosen figure, and the Lifting and
      Running pages' bars. An account younger than the range is told the
      day it starts comparing. */
   const comparesFromKey = comparisonStartKey(range);
+  /* The runs before the range come from the read of every run, which
+     lands after the range's own, and the sentence about them is a line or
+     two over the card's figures and every card under it. So while that
+     read is out and this range holds something (which is enough for
+     there to be a sentence), the line holds its place with
+     `standIn`: the sentence as it would read had the range before been
+     empty, never shown, only measured (`ChartReading`). A read that
+     failed is not waited for. */
   const rangeReading = (
     kind: RangeReadingKind,
     change: SummaryChange | null,
     previousKnown: boolean,
-    noneInEither: boolean
+    noneInEither: boolean,
+    standIn: SummaryChange | null = null
   ): ChartReadingLine | null => {
+    const previousLabel = previousRangeLabel(timeRange);
     const text = rangeChangeReading({
       kind,
       change,
       previousKnown,
-      previousLabel: previousRangeLabel(timeRange),
+      previousLabel,
       comparesFromKey,
       noneInEither,
       today: range.now,
     });
-    return text ? { text, waiting: comparesFromKey !== null } : null;
+    if (text) return { text, waiting: comparesFromKey !== null };
+    if (previousKnown || !standIn || !lifetimeRuns.loading) return null;
+    const held = rangeChangeReading({
+      kind,
+      change: standIn,
+      previousKnown: true,
+      previousLabel,
+      today: range.now,
+    });
+    return held ? { text: held, waiting: false, pending: true } : null;
   };
 
   const summarySessions = liftingData.liftCount + runningTotals.runCount;
@@ -995,7 +1121,8 @@ export default function History() {
     "ran",
     distanceRangeChange,
     periodSummary.prevRunM !== null,
-    runningTotals.runDistance === 0 && periodSummary.prevRunM === 0
+    runningTotals.runDistance === 0 && periodSummary.prevRunM === 0,
+    distanceChange(runningTotals.runDistance * 1000, 0, unit)
   );
   const summaryFigures: SummaryFigure[] = [
     {
@@ -1008,7 +1135,8 @@ export default function History() {
         sessionsChange,
         periodSummary.prevRunCount !== null,
         summarySessions === 0 &&
-          liftingData.prevLiftCount + (periodSummary.prevRunCount ?? 0) === 0
+          liftingData.prevLiftCount + (periodSummary.prevRunCount ?? 0) === 0,
+        countChange(summarySessions, 0)
       ),
     },
     {
@@ -1054,6 +1182,21 @@ export default function History() {
       }),
     [rangeMeals, dayTargets, range]
   );
+  /* The two target rows hold their places while the targets are read,
+     unless this phone saw the last read of this range find no day to
+     judge: then the rows will not come, and a held place would close
+     again (`foodDayTargetsMemory`). */
+  const targetRowsExpected = foodDayTargetRowsExpected(uid, timeRange);
+  const foodDaysRead =
+    !rangeMealsLoading &&
+    !dayTargetsLoading &&
+    foodDays.averageProtein !== null;
+  const foodDaysJudged =
+    foodDays.calories.judged > 0 || foodDays.protein.judged > 0;
+  useEffect(() => {
+    if (uid && foodDaysRead)
+      keepFoodDayTargetRows(uid, timeRange, foodDaysJudged);
+  }, [uid, timeRange, foodDaysRead, foodDaysJudged]);
   const latestTrendKg =
     bodyweight.points.length > 0
       ? bodyweight.points[bodyweight.points.length - 1].trend
@@ -1068,11 +1211,6 @@ export default function History() {
     foodDays.averageProtein > 0
       ? foodDays.averageProtein / latestTrendKg
       : null;
-  /* The card is drawn once all three reads are in. Each fills different
-     rows, so drawn as they arrive, the target rows would push in above
-     the weekend rows and the protein row would land last. */
-  const foodDaysSettled =
-    !rangeMealsLoading && !dayTargetsLoading && !bodyweight.loading;
 
   /* A live line on each Go deeper tile, from what its page shows. */
   const goDeeper = useMemo(
@@ -1086,7 +1224,7 @@ export default function History() {
         }),
         body: bodyLine({
           kgPerWeek: currentWeightRate(bodyweight.points)?.kgPerWeek ?? null,
-          unit: profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg",
+          unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
           hideNumber: !!profile?.hideWeightNumber,
         }),
         food: foodLine({
@@ -1114,7 +1252,7 @@ export default function History() {
     const weight = weightRow({
       points: bodyweight.points,
       sinceKey: range.sinceKey,
-      unit: profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg",
+      unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
       hideNumber: !!profile?.hideWeightNumber,
     });
     if (weight) rows.push(weight);
@@ -1197,9 +1335,40 @@ export default function History() {
      every sport section is Tier-1 suppressed. Rather than show a wall of
      zeroed figures plus a redundant "PI appears later" strip,
      render ONE calm card that sets the expectation. The moment anything is
-     logged, lifetime>0 flips this off and the normal analytics return. */
-  const isAnalyticsColdStart =
+     logged, lifetime>0 flips this off and the normal analytics return.
+
+     Only the reads can say it. While they are out lists are empty for
+     every account, so nothing logged so far is not yet day one: the first
+     time, the page waits for them (`readsAnswered`), and while a later
+     read is out (a refresh, another range) the last answer stands. */
+  const nothingLoggedSoFar =
     !showRunningSection && !showLiftingSection && !showNutritionSection;
+  const [coldStartSettled, setColdStartSettled] = useState(false);
+  if (!dataLoading && coldStartSettled !== nothingLoggedSoFar)
+    setColdStartSettled(nothingLoggedSoFar);
+  const isAnalyticsColdStart =
+    readsAnswered && (dataLoading ? coldStartSettled : nothingLoggedSoFar);
+  /* Which shape the overview keeps while the reads are out. The profile
+     can say one thing before any of them: the server stamps
+     `launchMilestones` empty at setup and writes `firstSession` on the
+     first session that counts, so an account with the map and no
+     `firstSession` has no counted session on the server. It says nothing
+     of meals, of a session that does not count, or of one saved a moment
+     ago or still waiting to sync, and a meal alone ends day one. So for
+     such an account the page keeps the first-week card's shape, as a
+     placeholder with none of its words, and the card or the overview
+     takes its place once the reads say which it is; a read that shows
+     something logged ends the wait at once. Any other account (one set
+     up before the stamp has no map) keeps the populated overview's
+     shape. The route's placeholder has both shapes too
+     (`HistorySkeleton`'s `dayOne`), for whoever mounts it to choose by
+     the same field. */
+  const noCountedSession = noCountedSessionYet(profile);
+  const dayOneExpected =
+    !readsAnswered && noCountedSession && nothingLoggedSoFar;
+  /* The first-week card or its placeholder: no Performance, no "This
+     period" heading, range or range card. */
+  const keepsDayOneShape = isAnalyticsColdStart || dayOneExpected;
 
   /* The Badges tab is on the profile now: a link that named it goes to
      the person's own badge collection. */
@@ -1207,7 +1376,10 @@ export default function History() {
     return <Navigate to={badgeShelfPath(uid)} replace />;
   }
 
-  return (
+  /* One visit for the page's charts: each comes in once (owner,
+     29 November 2026), and a view switch that brings one back draws it
+     as it stands. */
+  const page = (
     <PageShell
       {...pullBindProps}
       className={ONE_CARD_RADIUS}
@@ -1240,7 +1412,7 @@ export default function History() {
           stacked three control rows under the title (52 + 44 + 52 pt,
           40% of the first screen with the tab bar; §14m rules 17-18). */}
       {(filter !== "analytics" || view === "overview") && (
-        <motion.div variants={pageItemVariant}>
+        <m.div variants={pageItemVariant}>
           <FilterPills
             filter={filter}
             setFilter={(next) => {
@@ -1250,7 +1422,7 @@ export default function History() {
               });
             }}
           />
-        </motion.div>
+        </m.div>
       )}
 
       <Suspense
@@ -1279,16 +1451,13 @@ export default function History() {
             {filter === "analytics" && view !== "overview" && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <AnalyticsBackRow onBack={() => setView("overview")} />
-                {/* The Body page's weight chart keeps its own range. */}
-                {view !== "body" && (
-                  <div className="min-w-[min(100%,15em)] flex-1">
-                    <TimeRangePills
-                      selected={timeRange}
-                      onChange={setTimeRange}
-                      locked={lockedTimeRanges}
-                    />
-                  </div>
-                )}
+                <div className="min-w-[min(100%,15em)] flex-1">
+                  <TimeRangePills
+                    selected={timeRange}
+                    onChange={setTimeRange}
+                    locked={lockedTimeRanges}
+                  />
+                </div>
               </div>
             )}
 
@@ -1305,7 +1474,7 @@ export default function History() {
                 until the first session is logged. */}
             {filter === "analytics" &&
               view === "overview" &&
-              !isAnalyticsColdStart && (
+              !keepsDayOneShape && (
                 <SectionErrorBoundary sectionName="performance-section">
                   <PerformanceSection
                     /* A meal alone clears the cold-start gate, so this can
@@ -1315,6 +1484,10 @@ export default function History() {
                     hasLoggedSession={
                       workouts.length > 0 || lifetimeRuns.runCount > 0
                     }
+                    /* Until the page's reads answer it cannot say what
+                       is logged, or that this is not day one, when the
+                       section is not drawn at all. */
+                    sessionsKnown={readsAnswered}
                     distanceUnit={unit}
                     detailsOpen={scoreOpen}
                     onToggleDetails={setScoreOpen}
@@ -1327,14 +1500,81 @@ export default function History() {
                 </SectionErrorBoundary>
               )}
 
-            {/* The range scopes the history below it. On a page it shares
-                the way back's row, above. */}
+            {/* "This period" (owner, 28 November 2026: fewer, clearer
+                sections in the order a person reads them). Each section
+                of the overview sits about 32 pt from the next (§14m rule
+                20), PageShell's space-y-4 and a pt-4 of its own, with its
+                cards 12 pt apart under its heading: the range pill
+                and the range's summary with its chart, under one heading
+                on the page. The range scopes everything under it apart
+                from Fitness and form, which reads its own 84 days. On a
+                page the pill shares the way back's row, above. Before the
+                first session the page has no period to show yet, so the
+                pill stands alone over the first-week card. */}
             {view === "overview" && (
-              <TimeRangePills
-                selected={timeRange}
-                onChange={setTimeRange}
-                locked={lockedTimeRanges}
-              />
+              <section aria-label="This period" className="space-y-3 pt-4">
+                {!(filter === "analytics" && keepsDayOneShape) && (
+                  <SectionHeading>This period</SectionHeading>
+                )}
+                {!keepsDayOneShape && (
+                  <TimeRangePills
+                    selected={timeRange}
+                    onChange={setTimeRange}
+                    locked={lockedTimeRanges}
+                  />
+                )}
+                {/* The range card's own shape (Pol1), so the chart
+                    arriving moves nothing under it. Day one has no
+                    range card to hold a place for. */}
+                {!keepsDayOneShape && filter === "analytics" && dataLoading && (
+                  <PeriodSummarySkeleton />
+                )}
+                {filter === "analytics" &&
+                  !dataLoading &&
+                  !isAnalyticsColdStart && (
+                    <ArrivalFade {...overviewArrival} className="space-y-3">
+                      <SectionErrorBoundary sectionName="period-summary">
+                        <PeriodSummaryCard
+                          title={rollingRangeLabel(timeRange)}
+                          comparedWith={
+                            joinedInRange ? null : previousRangeLabel(timeRange)
+                          }
+                          sinceLabel={
+                            startKey
+                              ? `Since you joined on ${formatDayMonth(parseLocalDate(startKey))}`
+                              : undefined
+                          }
+                          figures={summaryFigures}
+                          bins={periodSummary.bins}
+                          granularity={periodSummary.granularity}
+                          sessionsLink={{
+                            to: periodHistoryHref,
+                            returnTo: historyReturnTo,
+                          }}
+                          /* This week's planned sessions from the plan as
+                             it is now (`trainingWeek`, the count Home and
+                             the finish screens show), not the days asked
+                             for at setup, which are written once (App1's
+                             third settings fault). */
+                          plannedThisWeek={plannedThisWeek}
+                          distanceUnit={unit}
+                        />
+                      </SectionErrorBoundary>
+                      <SectionErrorBoundary sectionName="consistency-calendar">
+                        <Suspense fallback={null}>
+                          <ConsistencyCalendarCard
+                            workouts={workouts}
+                            runs={trainingRuns}
+                            todayKey={range.todayKey}
+                            distanceUnit={unit}
+                            liftUnit={liftUnit}
+                            returnTo={historyReturnTo}
+                          />
+                        </Suspense>
+                      </SectionErrorBoundary>
+                    </ArrivalFade>
+                  )}
+              </section>
             )}
 
             {/* Hist5b pin 1 — sticky anchor chip row. Only renders on
@@ -1362,11 +1602,6 @@ export default function History() {
                 Splitting the three states keeps them mutually exclusive and
                 exhaustive: loading → skeleton, then cold-start → card, else
                 → overview. */}
-            {/* The range card's own shape (Pol1), so the chart arriving
-                moves nothing under it. */}
-            {filter === "analytics" && view === "overview" && dataLoading && (
-              <PeriodSummarySkeleton />
-            )}
 
             {/*
               Skeletons that never resolve were the shape of the original
@@ -1387,14 +1622,13 @@ export default function History() {
               stalledSources.length > 0 && (
                 <div
                   role="status"
-                  className="p-4 rounded-2xl bg-card space-y-2 card-shadow"
+                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
                 >
                   <p className="text-sm font-semibold text-foreground">
                     Still loading your {formatSourceList(stalledSources)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    This is taking longer than it should. Your data is safe —
-                    the connection to it has stalled.
+                    This is taking longer than it should. Your data is safe.
                   </p>
                   <Button
                     variant="secondary"
@@ -1406,78 +1640,100 @@ export default function History() {
               )}
 
             {/* Cold-start: one calm expectation-setting card instead of a
-                wall of zeroed rings + redundant PI strip. */}
+                wall of zeroed rings + redundant PI strip. It stays while
+                a refresh reads again, as `isAnalyticsColdStart` does. */}
             {filter === "analytics" &&
               view === "overview" &&
-              !dataLoading &&
               isAnalyticsColdStart && (
                 <ArrivalFade {...overviewArrival}>
-                  <EmptyState
-                    icon={LineChart}
-                    /* Day one is a starting line (DS4 words rules): the
-                       first step, and what fills. The rules' rewrite of
-                       "No analytics yet". */
-                    headline="Your first week starts here"
-                    sub="Finish your first workout and this page draws your sessions, kg lifted and km run."
-                    /* The screen's one filled button is neutral, as Home's
-                       and Train's Start are (§14m rule 12). */
-                    action={{
-                      label: "Start a workout",
-                      href: "/program",
-                      variant: "neutral",
-                    }}
-                  />
+                  {/* The person's own first week, over the words and
+                      the button the card has always had (owner,
+                      6 December 2026, DESIGN_GUIDE §14w). */}
+                  <ProgressDayOne />
                 </ArrivalFade>
               )}
+            {/* Its place, kept in its own shape while only the profile
+                has spoken (`dayOneExpected`). */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              dayOneExpected && <ProgressDayOneSkeleton />}
 
             {filter === "analytics" &&
               view === "overview" &&
               !dataLoading &&
               !isAnalyticsColdStart && (
-                <ArrivalFade {...overviewArrival} className="space-y-4">
-                  <SectionErrorBoundary sectionName="period-summary">
-                    <PeriodSummaryCard
-                      title={rollingRangeLabel(timeRange)}
-                      comparedWith={
-                        joinedInRange ? null : previousRangeLabel(timeRange)
-                      }
-                      sinceLabel={
-                        startKey
-                          ? `Since you joined on ${formatDayMonth(parseLocalDate(startKey))}`
-                          : undefined
-                      }
-                      figures={summaryFigures}
-                      bins={periodSummary.bins}
-                      granularity={periodSummary.granularity}
-                      sessionsLink={{
-                        to: periodHistoryHref,
-                        returnTo: historyReturnTo,
-                      }}
-                      /* This week's planned sessions from the plan as it is
-                         now (`trainingWeek`, the count Home and the finish
-                         screens show), not the days asked for at setup,
-                         which are written once (App1's third settings
-                         fault). */
-                      plannedThisWeek={plannedThisWeek}
-                      distanceUnit={unit}
-                    />
-                  </SectionErrorBoundary>
+                <ArrivalFade {...overviewArrival} className="space-y-4 pt-4">
                   <SectionErrorBoundary sectionName="trends">
                     <AnalyticsTrends rows={trendRows} onOpen={setView} />
                   </SectionErrorBoundary>
-                  <SectionErrorBoundary sectionName="muscles">
-                    <AnalyticsMuscles
-                      data={liftingData.muscleData}
-                      onOpen={() => setView("lifting")}
-                    />
-                  </SectionErrorBoundary>
+                  {/* "Muscles and form": what the training is doing to
+                      you, the muscles the range's sets went to, Fitness
+                      and form, and the load pattern, under one heading on
+                      the page (owner, 28 November 2026). Each card can be
+                      empty for a while (no lifting in the range, under 5
+                      active days in 6 weeks, under 4 in the last 7), so
+                      the heading hides when none of them draws anything:
+                      `:has()` sees the cards as they arrive, the lazy
+                      Fitness and form included, where a count made here
+                      would have to load its model to know. */}
+                  <section
+                    aria-label="Muscles and form"
+                    className="space-y-3 pt-4 [&:not(:has(>[data-section-cards]>*))]:hidden"
+                  >
+                    <SectionHeading>Muscles and form</SectionHeading>
+                    <div data-section-cards="" className="space-y-3">
+                      <SectionErrorBoundary sectionName="muscles">
+                        <AnalyticsMuscles
+                          data={liftingData.muscleData}
+                          onOpen={() => setView("lifting")}
+                        />
+                      </SectionErrorBoundary>
+                      <Suspense fallback={null}>
+                        <HybridLoadCard
+                          workouts={workouts}
+                          runs={trainingRuns}
+                          todayKey={range.todayKey}
+                          programState={trainingFuel.program}
+                        />
+                      </Suspense>
+                      {trainingMonotony.status !== "insufficient" && (
+                        <Card size="compact" tone="flat" className="space-y-2">
+                          <div className="flex items-baseline justify-between gap-2 text-sm">
+                            <span className="font-medium text-foreground">
+                              Training load pattern
+                            </span>
+                            <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                              Monotony {trainingMonotony.monotony.toFixed(2)}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {trainingMonotony.status === "high"
+                              ? "Daily load has been very similar over the last 7 days. Mixing in lighter or rest days helps recovery."
+                              : trainingMonotony.status === "moderate"
+                                ? "Steady day-to-day load over the last 7 days. Keep easy sessions genuinely easy."
+                                : "Good mix of harder and lighter days across the last 7 days."}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {trainingMonotony.hasLift && trainingMonotony.hasRun
+                              ? "Combined lifting and running"
+                              : "Last 7 days"}{" "}
+                            ·{" "}
+                            <span className="font-mono tabular-nums">
+                              {trainingMonotony.activeDays}
+                            </span>{" "}
+                            active days
+                          </p>
+                        </Card>
+                      )}
+                    </div>
+                  </section>
                 </ArrivalFade>
               )}
 
             {/* The way into the four pages. Shown in cold start too: the
                 Body page holds a weight chart that needs no session. */}
             {filter === "analytics" && view === "overview" && !dataLoading && (
-              <ArrivalFade {...overviewArrival}>
+              <ArrivalFade {...overviewArrival} className="pt-4">
                 <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
               </ArrivalFade>
             )}
@@ -1506,13 +1762,12 @@ export default function History() {
                      Retry re-issues the same one-shot getDocs — the read
                      is idempotent, and the usual cause (a transient
                      network or a wedged stream) clears on a second go. */
-                  <div className="p-4 rounded-2xl bg-card space-y-2 card-shadow">
+                  <div className="p-4 rounded-2xl bg-card space-y-2 surface-flat">
                     <p className="text-sm font-semibold text-foreground">
                       Couldn’t load your runs
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Your runs are safe — this was a problem reading them, not
-                      a problem with your data.
+                      Your runs are safe. Tropos couldn’t read them just now.
                     </p>
                     <Button
                       variant="sport-tinted"
@@ -1529,7 +1784,7 @@ export default function History() {
                     {/* Predictions are a today-snapshot (see the card's
                         carve-out footnote), so an empty WINDOW doesn't
                         hide them — only an empty lifetime does. */}
-                    <RacePredictionsCard />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                   </>
                 ) : runs.length === 0 ? (
                   /* The page's empty start keeps its domain's colour in the
@@ -1577,6 +1832,7 @@ export default function History() {
                             ? ""
                             : distanceLabel(runningInsight.averageM, unit)
                         }
+                        averagePending={runAveragePending}
                         footer={
                           runningInsight.longest && (
                             <p className="text-sm text-muted-foreground">
@@ -1596,9 +1852,16 @@ export default function History() {
                         }
                       />
                     </SectionErrorBoundary>
+                    {intensitySplit.measuredRuns > 0 && (
+                      <RunIntensitySplitCard
+                        split={intensitySplit}
+                        rangeLabel={rollingRangeLabel(timeRange)}
+                      />
+                    )}
                     <SectionErrorBoundary sectionName="fastest-kilometres">
                       <FastestKilometresCard
-                        rows={runningInsight.efforts}
+                        rows={heldEfforts ?? runningInsight.efforts}
+                        allTimePending={heldEfforts !== null}
                         unit={unit}
                         subtitle={rollingRangeLabel(timeRange)}
                         newSinceKey={runningInsight.newSinceKey}
@@ -1613,7 +1876,7 @@ export default function History() {
                         comparedWith={previousRangeLabel(timeRange)}
                       />
                     </SectionErrorBoundary>
-                    <RacePredictionsCard />
+                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                     <ShoeMileageSection />
                   </>
                 )}
@@ -1631,10 +1894,7 @@ export default function History() {
                 </SectionHeading>
                 {workoutsLoading ? (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <Skeleton className="h-24 w-full rounded-xl" />
-                      <Skeleton className="h-24 w-full rounded-xl" />
-                    </div>
+                    <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
                   </div>
                 ) : renderLiftingEmptyNote ? (
@@ -1732,12 +1992,12 @@ export default function History() {
               >
                 <SectionHeading>Body</SectionHeading>
                 <SectionErrorBoundary sectionName="trend-weight">
-                  <TrendWeight />
+                  <TrendWeight timeRange={timeRange} />
                 </SectionErrorBoundary>
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
                     points={bodyweight.points}
-                    unit={profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg"}
+                    unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
                     targetKgPerWeek={attestedWeeklyRateKg(profile)}
                     hideNumber={!!profile?.hideWeightNumber}
                     today={new Date()}
@@ -1750,7 +2010,13 @@ export default function History() {
                 under it. The section carries its own heading. */}
             {filter === "analytics" && view === "body" && (
               <SectionErrorBoundary sectionName="progress-photos">
-                <ProgressPhotos />
+                <ProgressPhotos
+                  weightPoints={bodyweight.points}
+                  weightUnit={resolveBodyWeightUnit(
+                    profile?.preferredWeightUnit
+                  )}
+                  hideWeightNumber={!!profile?.hideWeightNumber}
+                />
               </SectionErrorBoundary>
             )}
 
@@ -1769,12 +2035,9 @@ export default function History() {
                 <SectionHeading className="text-nutrition-strong">
                   Food
                 </SectionHeading>
-                {mealsLoading ? (
+                {mealsLoading || rangeMealsLoading ? (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <Skeleton className="h-24 w-full rounded-xl" />
-                      <Skeleton className="h-24 w-full rounded-xl" />
-                    </div>
+                    <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
                   </div>
                 ) : renderNutritionEmptyNote ? (
@@ -1836,122 +2099,103 @@ export default function History() {
                   appears — below that, the user already understands they
                   haven't logged much. */}
                     {nutrition.adherence < 50 && nutrition.daysLogged >= 5 && (
-                      <p className="text-caption text-warning-strong -mt-1 italic">
+                      <p className="text-micro text-warning-strong -mt-1 italic">
                         Averages below are based on too few logged days to be
                         reliable.
                       </p>
                     )}
-                    {foodDaysSettled && (
-                      <SectionErrorBoundary sectionName="food-days">
-                        <FoodDaysCard
-                          reading={foodDays}
-                          proteinPerKg={proteinPerKg}
-                        />
-                      </SectionErrorBoundary>
-                    )}
-                    {/* The stat pairs go one per row under 17.5em of page
-                        (larger text): at 1.35× on a 393pt phone "1,790" was
-                        already wider than half of it. Wide-first. */}
-                    {/* Top row: calories + protein. Sparkline + delta both
-                  conditionally suppressed when sample is too thin (see
-                  showSparklines / showDelta in `nutritionFigures`). */}
-                    <div className="grid grid-cols-2 @max-[17.5em]:grid-cols-1 gap-2 mt-2">
-                      <StatCard
-                        label="Avg calories"
-                        value={nutrition.avgCalories.toLocaleString()}
-                        unit="kcal/day"
-                        delta={
-                          nutrition.showDelta
-                            ? buildDelta(
-                                nutrition.avgCalories,
-                                nutrition.prevAvgCalories
-                              )
-                            : null
-                        }
-                        target={
-                          macroTargets?.calories
-                            ? `target ${macroTargets.calories.toLocaleString()} ${CALORIE_UNIT}`
-                            : undefined
-                        }
-                        sparklineData={
-                          nutrition.showSparklines
-                            ? nutrition.caloriesSparkline
-                            : undefined
-                        }
-                        accentColor={THEME.semantic.nutrition}
-                      />
-                      <StatCard
-                        label="Protein"
-                        value={nutrition.avgProtein.toString()}
-                        unit="g/day"
-                        delta={
-                          nutrition.showDelta
+                    {/* Calories lead, the macros follow as rows. The
+                        line and the change are left out when the range
+                        is too thin for them (`nutritionFigures`). */}
+                    <FoodAverages
+                      lead={{
+                        key: "calories",
+                        label: "Avg calories",
+                        value: nutrition.avgCalories.toLocaleString(),
+                        unit: "kcal/day",
+                        delta: nutrition.showDelta
+                          ? buildDelta(
+                              nutrition.avgCalories,
+                              nutrition.prevAvgCalories
+                            )
+                          : null,
+                        target: macroTargets?.calories
+                          ? `target ${macroTargets.calories.toLocaleString()} ${CALORIE_UNIT}`
+                          : undefined,
+                        sparkline: nutrition.showSparklines
+                          ? nutrition.caloriesSparkline
+                          : undefined,
+                        lineColor: THEME.semantic.nutrition,
+                      }}
+                      rows={[
+                        {
+                          key: "protein",
+                          label: "Protein",
+                          value: nutrition.avgProtein.toString(),
+                          unit: "g/day",
+                          delta: nutrition.showDelta
                             ? buildDelta(
                                 nutrition.avgProtein,
                                 nutrition.prevAvgProtein
                               )
-                            : null
-                        }
-                        target={
-                          macroTargets?.protein
+                            : null,
+                          target: macroTargets?.protein
                             ? `target ${macroTargets.protein}g`
-                            : undefined
-                        }
-                        sparklineData={
-                          nutrition.showSparklines
+                            : undefined,
+                          sparkline: nutrition.showSparklines
                             ? nutrition.proteinSparkline
-                            : undefined
-                        }
-                        accentColor={macroAccent.protein}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 @max-[17.5em]:grid-cols-1 gap-2 mt-2">
-                      <StatCard
-                        label="Carbs"
-                        value={nutrition.avgCarbs.toString()}
-                        unit="g/day"
-                        delta={
-                          nutrition.showDelta
+                            : undefined,
+                          lineColor: macroAccent.protein,
+                        },
+                        {
+                          key: "carbs",
+                          label: "Carbs",
+                          value: nutrition.avgCarbs.toString(),
+                          unit: "g/day",
+                          delta: nutrition.showDelta
                             ? buildDelta(
                                 nutrition.avgCarbs,
                                 nutrition.prevAvgCarbs
                               )
-                            : null
-                        }
-                        target={
-                          macroTargets?.carbs
+                            : null,
+                          target: macroTargets?.carbs
                             ? `target ${macroTargets.carbs}g`
-                            : undefined
-                        }
-                        sparklineData={
-                          nutrition.showSparklines
+                            : undefined,
+                          sparkline: nutrition.showSparklines
                             ? nutrition.carbsSparkline
-                            : undefined
-                        }
-                        accentColor={macroAccent.carbs}
-                      />
-                      <StatCard
-                        label="Fat"
-                        value={nutrition.avgFat.toString()}
-                        unit="g/day"
-                        delta={
-                          nutrition.showDelta
+                            : undefined,
+                          lineColor: macroAccent.carbs,
+                        },
+                        {
+                          key: "fat",
+                          label: "Fat",
+                          value: nutrition.avgFat.toString(),
+                          unit: "g/day",
+                          delta: nutrition.showDelta
                             ? buildDelta(nutrition.avgFat, nutrition.prevAvgFat)
-                            : null
-                        }
-                        target={
-                          macroTargets?.fat
+                            : null,
+                          target: macroTargets?.fat
                             ? `target ${macroTargets.fat}g`
-                            : undefined
-                        }
-                        sparklineData={
-                          nutrition.showSparklines
+                            : undefined,
+                          sparkline: nutrition.showSparklines
                             ? nutrition.fatSparkline
-                            : undefined
-                        }
-                        accentColor={macroAccent.fat}
+                            : undefined,
+                          lineColor: macroAccent.fat,
+                        },
+                      ]}
+                    />
+                    {/* Drawn with the meals, which are in by here. The
+                        rows the days' targets fill hold their places
+                        until those land (`FoodDaysCard`): waiting for
+                        every read, the section arrived late and pushed
+                        the two cards under it down the screen. */}
+                    <SectionErrorBoundary sectionName="food-days">
+                      <FoodDaysCard
+                        reading={foodDays}
+                        proteinPerKg={proteinPerKg}
+                        targetsPending={dayTargetsLoading && targetRowsExpected}
                       />
-                    </div>
+                    </SectionErrorBoundary>
 
                     <MacroDistribution
                       protein={nutrition.avgProtein}
@@ -1962,7 +2206,8 @@ export default function History() {
 
                     <SectionErrorBoundary sectionName="calorie-balance">
                       <CalorieBalanceChart
-                        meals={meals}
+                        meals={rangeMeals}
+                        timeRange={timeRange}
                         learnedMaintenance={effectiveTargets.learnedMaintenance}
                       />
                     </SectionErrorBoundary>
@@ -1981,73 +2226,63 @@ export default function History() {
                 <section
                   id="analytics-lifetime"
                   aria-label="Lifetime totals"
-                  className="space-y-2"
+                  className="space-y-2 pt-4"
                 >
                   <SectionHeading>Lifetime</SectionHeading>
-                  {/* Three peer tiles, one unit treatment. The runs tile
-                      used to push its `km` down into the caption ("km ·
-                      1 runs") while the lifting tile beside it carried
-                      `kg` inline on the figure — so the same information
-                      sat in two different places in one row, and the runs
-                      caption opened on a dangling unit that only parsed if
-                      you read upward. Unit inline on the figure, caption
-                      as a plain descriptor, for all three. The unit span
-                      also dropped from 700 to font-medium: at 700 beside
-                      an 800 figure it was the weight-mixing DESIGN_GUIDE
-                      bars, and `text-sm font-medium` is what the Home
-                      weight tile already uses for exactly this role.
-                      Three across while 17em allows (a 320px phone at the
+                  {/* One line of three figures on the page, each with its
+                      unit on the figure and a plain caption under it.
+                      Side by side while 17em allows (a 320px phone at the
                       designed size), stacked below: at larger text
                       "115.2k kg" was wider than a third. */}
                   <div className="@container">
-                    <div className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-2">
-                      <Card size="compact" className="text-center">
-                        <Footprints className="size-4 mx-auto mb-1.5 text-running" />
-                        <p className="text-base font-extrabold font-mono tabular-nums text-foreground leading-tight">
-                          {/* In the reader's unit: it read "km" to everyone. */}
+                    <dl className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-x-4 gap-y-3">
+                      <div>
+                        <dt className="sr-only">Distance run</dt>
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
+                          {/* In the reader's unit. */}
                           {abbreviateK(
                             distanceIn(lifetimeTotals.runKm * 1000, unit)
                           )}{" "}
-                          <span className="text-xs font-medium">
+                          <span className="font-sans text-xs font-medium text-muted-foreground">
                             {distanceUnitLabel(unit)}
                           </span>
-                        </p>
-                        <p className="text-caption text-muted-foreground mt-0.5">
+                        </dd>
+                        <dd className="text-micro text-muted-foreground mt-0.5">
                           {lifetimeTotals.runCount}{" "}
                           {lifetimeTotals.runCount === 1 ? "run" : "runs"}
-                        </p>
-                      </Card>
-                      <Card size="compact" className="text-center">
-                        <Trophy className="size-4 mx-auto mb-1.5 text-lifting" />
-                        <p className="text-base font-extrabold font-mono tabular-nums text-foreground leading-tight">
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="sr-only">Weight lifted</dt>
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {lifetimeVolume.value}
                           {lifetimeVolume.unit && " "}
                           {lifetimeVolume.unit && (
-                            <span className="text-xs font-medium">
+                            <span className="font-sans text-xs font-medium text-muted-foreground">
                               {lifetimeVolume.unit}
                             </span>
                           )}
-                        </p>
-                        <p className="text-caption text-muted-foreground mt-0.5">
+                        </dd>
+                        <dd className="text-micro text-muted-foreground mt-0.5">
                           {lifetimeTotals.liftCount}{" "}
-                          {/* "lifts", as the tile beside it says "runs":
+                          {/* "lifts", as the figure beside it says "runs":
                               the range card's "sessions" counts both. */}
                           {lifetimeTotals.liftCount === 1 ? "lift" : "lifts"}
-                        </p>
-                      </Card>
-                      <Card size="compact" className="text-center">
-                        <UtensilsCrossed className="size-4 mx-auto mb-1.5 text-nutrition-strong" />
-                        <p className="text-base font-extrabold font-mono tabular-nums text-foreground leading-tight">
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="sr-only">Food</dt>
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {lifetimeTotals.daysLogged.toLocaleString()}{" "}
-                          <span className="text-xs font-medium">
+                          <span className="font-sans text-xs font-medium text-muted-foreground">
                             {lifetimeTotals.daysLogged === 1 ? "day" : "days"}
                           </span>
-                        </p>
-                        <p className="text-caption text-muted-foreground mt-0.5">
+                        </dd>
+                        <dd className="text-micro text-muted-foreground mt-0.5">
                           logged
-                        </p>
-                      </Card>
-                    </div>
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
                 </section>
               )}
@@ -2056,4 +2291,5 @@ export default function History() {
       </Suspense>
     </PageShell>
   );
+  return <ChartEntranceScope>{page}</ChartEntranceScope>;
 }

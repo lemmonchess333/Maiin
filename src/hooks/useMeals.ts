@@ -20,8 +20,6 @@ import {
   runTransaction,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
-import { deleteFoodPhoto } from "@/lib/foodPhotoStore";
-import { invalidateFoodPhotoCache } from "@/hooks/useFoodPhotoUrls";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -37,7 +35,7 @@ import {
   clampFoodName,
   undoMealEntries,
   restoreMealEntries,
-  hardDeleteMealEntry,
+  hardDeleteMealWithPhoto,
 } from "@/lib/mealEntry";
 
 export interface MealItem {
@@ -495,9 +493,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   const hardDeleteMeal = useCallback(
     async (mealId: string) => {
       if (!uid) throw new Error("Sign in again before deleting this meal.");
-      await hardDeleteMealEntry(uid, mealId);
-      await deleteFoodPhoto(uid, mealId);
-      invalidateFoodPhotoCache(uid, mealId);
+      await hardDeleteMealWithPhoto(uid, mealId);
     },
     [uid]
   );

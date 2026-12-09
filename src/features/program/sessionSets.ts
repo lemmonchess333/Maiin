@@ -27,10 +27,25 @@ export interface SessionRead {
   weight: number;
   /** The sets at that weight that count, best first. */
   counted: SessionSet[];
+  /**
+   * Highest RPE logged on sets BEFORE the final working set at `weight`
+   * (null when RPE was only logged on that final set; omitted when no set
+   * carried an RPE). Lets `hardestEffort` honour the final-set push cue on
+   * isolations and machine accessories without letting early redlined sets
+   * slip through.
+   */
+  nonFinalEffort?: number | null;
 }
 
-/** Weights within this of each other are the same weight. */
-const SAME_WEIGHT_KG = 0.01;
+/**
+ * Weights within this of each other are the same weight: half the tenth of
+ * a lb an lb weight is shown to (`loadIn`), 0.0227 kg, and well under any
+ * two weights a kit holds. At 0.01 kg a plan weight shown "46.8 lb" and
+ * typed back as shown, 21.2281 kg for 21.25, was not the weight the plan
+ * asked for, so three sets of 4 for 5 held the plan where the same sets at
+ * its own kg were a miss (engine audit, 30 November 2026, S10).
+ */
+const SAME_WEIGHT_KG = 0.025;
 
 export function sameWeight(a: number, b: number): boolean {
   return Math.abs(a - b) <= SAME_WEIGHT_KG;
@@ -71,14 +86,24 @@ export function readSessionSets(
   );
   const weight = followedWeight(working);
   if (weight === null) return null;
-  const counted = working
-    .filter((set) => sameWeight(set.weight, weight))
+  const atWeight = working.filter((set) => sameWeight(set.weight, weight));
+  const counted = atWeight
     .map(({ weight, reps, rpe }) =>
       rpe === undefined ? { weight, reps } : { weight, reps, rpe }
     )
     .sort((a, b) => b.reps - a.reps)
     .slice(0, planned > 0 ? planned : undefined);
-  return { weight, counted };
+  const hasAnyRpe = counted.some((set) => typeof set.rpe === "number");
+  if (!hasAnyRpe) return { weight, counted };
+  const nonFinalRpes = atWeight
+    .slice(0, -1)
+    .map((set) => set.rpe)
+    .filter((rpe): rpe is number => typeof rpe === "number");
+  return {
+    weight,
+    counted,
+    nonFinalEffort: nonFinalRpes.length ? Math.max(...nonFinalRpes) : null,
+  };
 }
 
 /**
@@ -133,7 +158,13 @@ export function recordedReps(read: SessionRead): number {
 }
 
 /** The highest effort logged on a counted set, if any was. */
-export function hardestEffort(read: SessionRead): number | undefined {
+export function hardestEffort(
+  read: SessionRead,
+  options?: { exemptLastSet?: boolean }
+): number | undefined {
+  if (options?.exemptLastSet && read.nonFinalEffort !== undefined) {
+    return read.nonFinalEffort ?? undefined;
+  }
   const efforts = read.counted
     .map((set) => set.rpe)
     .filter((rpe): rpe is number => typeof rpe === "number");

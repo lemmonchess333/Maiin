@@ -77,3 +77,7 @@ scripts/art/.work-medals/
 
 # Python bytecode from the deploy verifiers' tests (`npm run test:verifiers`).
 __pycache__/
+
+# The layout-shift rig's recordings, reports and saved emulator session
+# (docs/agents/layout-shift-rig.md).
+/out/layout-shift/

@@ -17,7 +17,11 @@
  * distance in turn, and a base week's light session.
  */
 
-import type { RaceDistance, RollingGoal } from "./programTypes";
+import type {
+  RaceDistance,
+  RoadRaceDistance,
+  RollingGoal,
+} from "./programTypes";
 import { isUltraDistance } from "./runPlanTiming";
 
 /** The goals a plan with no race date can have, kept in programTypes so the
@@ -38,6 +42,18 @@ export function isRollingGoal(value: unknown): value is RollingGoal {
     typeof value === "string" &&
     (ROLLING_GOALS as readonly string[]).includes(value)
   );
+}
+
+/**
+ * Eng1 call 18 (owner, 28 November 2026): the plan with no race date for a
+ * race picked with no date, until a date is set: the race's distance, Build
+ * to 5K or Build to 10K. A half, a marathon and an ultra build to 10K, the
+ * longest goal there is: its 12 km long run is under every longer race's
+ * own base (`RACE_BASE_LONG_KM`), so the race plan the date brings starts
+ * at or above it. A Tropos decision.
+ */
+export function rollingGoalForRace(distance: string): RollingGoal {
+  return distance === "5k" ? "build_5k" : "build_10k";
 }
 
 /** Each goal's name, as setup, the run plan editor and Train say it. */
@@ -94,7 +110,7 @@ export interface RollingSpec {
   /** The race distance whose session families the tempo and intervals take
    *  in turn (Run24 (5), `BUILD_FAMILIES`): the goal's, and a 10K's for a
    *  goal that names none (keep fit). */
-  distance: "5k" | "10k" | "half" | "marathon";
+  distance: RoadRaceDistance;
   /** The tempo ladder's top, work minutes, and the 1 km reps' top. */
   qualityPeak: { tempoWorkMinutes: number; intervalReps: number };
   /** A 3 km trial in the second week without a benchmark, then a 5 km
@@ -102,7 +118,18 @@ export interface RollingSpec {
   timeTrials: boolean;
   /** The long run a runner with no starting point opens on, km. */
   startLongKm: number;
+  /** Eng1 call 13: the plan's top rate, the most its long run climbs: a
+   *  rung every this many build weeks (`ROLLING_WEEKS_PER_LONG_RUNG`). A
+   *  week is held under it by the one climb rule (`climbFromDone`), a rung
+   *  past the runs done after a done week, as a race block's is. */
+  weeksPerLongRung: number;
 }
+
+/** How many build weeks a rolling long run takes per rung of the ladder,
+ *  at most: two, so it climbs about 3 km a month, more slowly than a race
+ *  block's rung a week, as a plan with no date has no reason to hurry.
+ *  Every goal's top rate (`RollingSpec.weeksPerLongRung`, Eng1 call 13). */
+export const ROLLING_WEEKS_PER_LONG_RUNG = 2;
 
 /**
  * Each goal's run. Build to 5K climbs to a long run past the distance and
@@ -125,6 +152,7 @@ export const ROLLING_SPECS: Record<RollingGoal, RollingSpec> = {
     qualityPeak: { tempoWorkMinutes: 20, intervalReps: 4 },
     timeTrials: false,
     startLongKm: 6,
+    weeksPerLongRung: ROLLING_WEEKS_PER_LONG_RUNG,
   },
   build_10k: {
     horizon: {
@@ -138,6 +166,7 @@ export const ROLLING_SPECS: Record<RollingGoal, RollingSpec> = {
     qualityPeak: { tempoWorkMinutes: 30, intervalReps: 5 },
     timeTrials: true,
     startLongKm: 6,
+    weeksPerLongRung: ROLLING_WEEKS_PER_LONG_RUNG,
   },
   faster_5k: {
     horizon: {
@@ -151,6 +180,7 @@ export const ROLLING_SPECS: Record<RollingGoal, RollingSpec> = {
     qualityPeak: { tempoWorkMinutes: 20, intervalReps: 6 },
     timeTrials: true,
     startLongKm: 6,
+    weeksPerLongRung: ROLLING_WEEKS_PER_LONG_RUNG,
   },
   keep_fit: {
     horizon: {
@@ -164,6 +194,7 @@ export const ROLLING_SPECS: Record<RollingGoal, RollingSpec> = {
     qualityPeak: { tempoWorkMinutes: 20, intervalReps: 4 },
     timeTrials: true,
     startLongKm: 6,
+    weeksPerLongRung: ROLLING_WEEKS_PER_LONG_RUNG,
   },
 };
 
@@ -175,7 +206,7 @@ export const ROLLING_SPECS: Record<RollingGoal, RollingSpec> = {
  * starts from, where a block opening at its base (10 and 14 km) held the
  * long run still for months.
  */
-const RACE_BASE_LONG_KM: Record<"5k" | "10k" | "half" | "marathon", number> = {
+const RACE_BASE_LONG_KM: Record<RoadRaceDistance, number> = {
   "5k": 8,
   "10k": 12,
   half: 14,
@@ -204,11 +235,6 @@ export function raceBaseRolling(distance: RaceDistance): RollingSpec {
     },
   };
 }
-
-/** How many build weeks a rolling long run takes per rung of the ladder:
- *  two, so it climbs about 3 km a month, more slowly than a race block's
- *  rung a week, as a plan with no date has no reason to hurry. */
-export const ROLLING_WEEKS_PER_LONG_RUNG = 2;
 
 /** How many build weeks a rolling easy run takes per 10-minute tier: three,
  *  a tier a cycle. */

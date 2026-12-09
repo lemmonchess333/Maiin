@@ -1,0 +1,37 @@
+/** Scratch: the simulator's coaching checks over the setup cross. Research only. */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import { coachingFindings } from "@/test/sim/liftCoaching";
+import { HARSH_VARIANT } from "@/test/sim/lifter";
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+const TRACKED = ["squat", "bench-press", "deadlift", "overhead-press", "romanian-deadlift", "db-bench", "db-shoulder-press", "goblet-squat", "db-rdl", "bulgarian-split", "db-row", "incline-db-press", "front-squat", "barbell-row", "hack-squat", "trap-bar-deadlift"];
+it("coaching sweep", () => {
+  const lines: string[] = []; const rules: string[] = [];
+  for (const primaryGoal of ["hypertrophy", "strength", "fat_loss", "general", "running"]) for (const daysPerWeek of [2, 3, 4, 5, 6]) for (const equipment of ["full_gym", "home_gym", "minimal"]) for (const experience of ["beginner", "intermediate", "advanced"] as const) for (const sessionMinutes of [30, 45, 60, 75]) for (const gender of ["male", "female"]) {
+    const persona: LiftPersona = {
+      name: `${primaryGoal}/${daysPerWeek}d/${equipment}/${experience}/${sessionMinutes}m/${gender}`,
+      answers: { primaryGoal, daysPerWeek, equipment, experience, sessionMinutes, gender, weightKg: gender === "male" ? 80 : 62, pullUpBar: equipment === "home_gym" } as never,
+      nutrition: "recomp" as never,
+      lifter: { trainingAge: experience === "beginner" ? "novice" : experience, start1RM: {}, seedRir: 3 },
+      sessionShare: 0.95, calibrates: false, picksUpHeavier: process.env.PICKS === "1", tracked: TRACKED,
+    };
+    try {
+      const season = simulateLiftSeason(persona, { weeks: 26, seed: 11, ...(process.env.HARSH === "1" ? { variant: HARSH_VARIANT } : {}) });
+      const present = new Set(season.sessions.flatMap((x) => x.lifts.map((l) => l.exerciseId)));
+      const found = coachingFindings(season, persona).filter((k) => !k.startsWith("acsm-heavy:") || present.has(k.slice("acsm-heavy:".length)));
+      // outcomes: main lifts are the first lift of a session and any non-accessory; here by slot order (first two)
+      const oc: Record<string, number> = {}; const ocMain: Record<string, number> = {};
+      for (const sess of season.sessions) sess.lifts.forEach((l, li) => { if (!(l.planned > 0)) return; oc[l.outcome] = (oc[l.outcome] ?? 0) + 1; if (li === 0) ocMain[l.outcome] = (ocMain[l.outcome] ?? 0) + 1; });
+      // gain on tracked lifts: true max first vs last
+      const gains: string[] = [];
+      for (const id of ["squat", "bench-press", "deadlift", "overhead-press", "db-bench", "goblet-squat"]) { const xs = season.sessions.flatMap((x) => x.lifts.filter((l) => l.exerciseId === id && l.trueMax)); if (xs.length >= 8) gains.push(`${id}:${xs[0].planned}->${xs[xs.length - 1].planned}:${(xs[xs.length - 1].trueMax! / xs[0].trueMax! - 1).toFixed(3)}`); }
+      lines.push(persona.name + "\t" + found.join(",") + "\t" + JSON.stringify(oc) + "\t" + JSON.stringify(ocMain) + "\t" + gains.join(",") + "\t" + season.sessions.length);
+      const fr = [...new Set(season.failures.map((f) => f.rule))];
+      if (fr.length) rules.push(persona.name + "\t" + fr.join(",") + "\t" + season.failures[0].detail);
+    } catch (e) { lines.push(persona.name + "\tCRASH " + String(e).slice(0, 200)); }
+  }
+  const tag = (process.env.HARSH === "1" ? "-harsh" : "") + (process.env.PICKS === "1" ? "-picks" : "");
+  writeFileSync(OUT + `coaching-sweep${tag}.tsv`, lines.join("\n"));
+  writeFileSync(OUT + `coaching-sweep${tag}-rules.tsv`, rules.join("\n"));
+}, 7_200_000);

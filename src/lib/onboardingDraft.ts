@@ -78,6 +78,9 @@ export const ONBOARDING_STEP_IDS = [
   // Priv1 call 1: the agreement to store health details, asked before the
   // first body question. Last here so every other step keeps its number.
   "health",
+  // DS12 call 2: Strength first, Running first or Run + strength, setup's
+  // first question since 30 November 2026. Last for the same reason.
+  "sport",
 ] as const;
 
 /** The highest stored step number, which a resumed draft may not pass. */
@@ -85,6 +88,9 @@ export const ONBOARDING_MAX_STEP = ONBOARDING_STEP_IDS.length - 1;
 
 /** The step that asks for the agreement to store health details. */
 export const HEALTH_CONSENT_STEP = ONBOARDING_STEP_IDS.indexOf("health");
+
+/** Setup's first question: which sport the plan starts from (DS12). */
+export const SPORT_STEP = ONBOARDING_STEP_IDS.indexOf("sport");
 export const DRAFT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 const keyFor = (uid: string) => `tropos.onboarding.draft.${uid}`;
@@ -190,6 +196,9 @@ export interface OnboardingDraft {
   experience: (typeof DRAFT_EXPERIENCE)[number];
   /** Additive flow metadata: v2 answers remain resumable after the redesign. */
   goalConfirmed?: boolean;
+  /** Whether the first question, the sport, was answered (DS12). Absent in
+   *  drafts from before it was asked first, which were all past it. */
+  activityConfirmed?: boolean;
   runConfirmed?: boolean;
   /** Whether the user has actually ANSWERED, as opposed to a control
    *  arriving on a value. Absent in drafts written before these gates
@@ -197,6 +206,7 @@ export interface OnboardingDraft {
    *  resumed draft is never sent back through a screen it cleared. */
   equipmentConfirmed?: boolean;
   experienceConfirmed?: boolean;
+  liftDaysConfirmed?: boolean;
   /** LEGACY: whether the age range was answered. Read by nothing since the
    *  year of birth replaced it; a draft may still carry it. */
   ageConfirmed?: boolean;
@@ -216,6 +226,10 @@ export interface OnboardingDraft {
    *  setup's kit (Lift4 (11)). */
   pullUpBar?: boolean;
   smallPlates?: boolean;
+  /** The days that usually suit them (Eng1 call 2), 0 = Sunday to 6 =
+   *  Saturday: the week is laid on these. Absent or empty: "Lay it out for
+   *  me", the default week. */
+  trainingDays?: number[];
   /** Lift4 (10): "Lighten leg sessions while your runs build?", asked with
    *  a race. Unanswered, the plan takes yes for Support my running and no
    *  otherwise. */
@@ -312,11 +326,15 @@ export function isValidDraft(
     typeof d.trainingWhy === "string" &&
     oneOf(DRAFT_EXPERIENCE, d.experience) &&
     (d.goalConfirmed === undefined || typeof d.goalConfirmed === "boolean") &&
+    (d.activityConfirmed === undefined ||
+      typeof d.activityConfirmed === "boolean") &&
     (d.runConfirmed === undefined || typeof d.runConfirmed === "boolean") &&
     (d.equipmentConfirmed === undefined ||
       typeof d.equipmentConfirmed === "boolean") &&
     (d.experienceConfirmed === undefined ||
       typeof d.experienceConfirmed === "boolean") &&
+    (d.liftDaysConfirmed === undefined ||
+      typeof d.liftDaysConfirmed === "boolean") &&
     (d.ageConfirmed === undefined || typeof d.ageConfirmed === "boolean") &&
     (d.bodyAnswered === undefined || typeof d.bodyAnswered === "boolean") &&
     (d.displayName === undefined || typeof d.displayName === "string") &&
@@ -333,6 +351,15 @@ export function isValidDraft(
     (d.pullUpBar === undefined || typeof d.pullUpBar === "boolean") &&
     (d.smallPlates === undefined || typeof d.smallPlates === "boolean") &&
     (d.raceLegTrim === undefined || typeof d.raceLegTrim === "boolean") &&
+    (d.trainingDays === undefined ||
+      (Array.isArray(d.trainingDays) &&
+        d.trainingDays.length <= 7 &&
+        (d.trainingDays as unknown[]).every(
+          (day) =>
+            Number.isInteger(day) &&
+            (day as number) >= 0 &&
+            (day as number) <= 6
+        ))) &&
     (d.recentRaceDistance === undefined ||
       oneOf(DRAFT_RECENT_RACE_DISTANCES, d.recentRaceDistance)) &&
     (d.recentRaceMinutes === undefined ||

@@ -55,9 +55,14 @@ export default function PlanPicker({
               "min-h-[64px]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               "disabled:opacity-60 disabled:cursor-not-allowed",
+              // The chosen plan keeps the card's fill and takes a full
+              // outline. It was a tint of the text colour, which in light
+              // is a grey fill beside a white card, and read as the plan
+              // that could not be chosen.
+              "bg-card",
               isSelected
-                ? "border-primary bg-primary/10"
-                : "border-border bg-card hover:border-primary/40"
+                ? "border-primary ring-1 ring-primary"
+                : "border-border hover:border-primary/40"
             )}
           >
             {plan.topBadge ? (

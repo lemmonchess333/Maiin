@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, type Ref, type RefObject } from "react";
 import { Camera, PenLine, SendHorizontal } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
@@ -73,15 +67,13 @@ interface FoodComposerCardProps {
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
+  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onOpenMyFoods?: () => void;
   // ── Scan + manual log ─────────────────────────────────────────
   scanUsage: ScanUsageSnapshot;
   scanOverrides: ScanOverrides;
   onUpgrade: () => void;
   onManualOpen: () => void;
-  /** Rendered directly under the field — the page passes the Pro hint
-   *  (FoodProHint) here, so it sits with the control it explains
-   *  rather than as a card above the composer. */
-  proHint?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -89,7 +81,8 @@ interface FoodComposerCardProps {
  * The Food page's input surface: one field holding the manual-entry
  * pencil, the NL textarea (what was eaten) with the send button trailing
  * it, and the camera at its end; then the suggestions dropdown and the
- * conditional quota caption / Pro hint.
+ * conditional quota caption. Food's Pro offer is the page's, at its foot
+ * (`FoodProOffer`).
  *
  * The field asks for no meal (the owner, 11 November 2026). The page
  * files a log under the meal the clock says, and the sheet a diary row
@@ -139,11 +132,12 @@ function FoodComposerCard({
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
+  onEditPantryPortion,
+  onOpenMyFoods,
   scanUsage,
   scanOverrides,
   onUpgrade,
   onManualOpen,
-  proHint,
   ref: suggestionsRef,
 }: FoodComposerCardProps) {
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -218,7 +212,7 @@ function FoodComposerCard({
                   onManualOpen();
                 }}
                 aria-label="Enter manually"
-                className="relative z-[1] size-[44px] shrink-0 self-center inline-flex items-center justify-center rounded-lg text-muted-foreground active:scale-90 transition-all"
+                className="relative z-[1] size-[44px] shrink-0 self-center inline-flex items-center justify-center rounded-lg text-muted-foreground active:scale-90 transition"
               >
                 <PenLine className="size-4" />
               </button>
@@ -296,7 +290,7 @@ function FoodComposerCard({
                   disabled={nlParsing}
                   aria-label="Log meal"
                   className={cn(
-                    "p-[6px] relative before:absolute before:-inset-[6px] before:content-[''] rounded-lg text-nutrition-strong transition-all active:scale-90",
+                    "p-[6px] relative before:absolute before:-inset-[6px] before:content-[''] rounded-lg text-nutrition-strong transition active:scale-90",
                     nlParsing ? "opacity-50" : ""
                   )}
                 >
@@ -349,6 +343,8 @@ function FoodComposerCard({
             onSelectSuggestion={onSelectSuggestion}
             onSelectOff={onSelectOff}
             onSelectPantry={onSelectPantry}
+            onEditPantryPortion={onEditPantryPortion}
+            onOpenMyFoods={onOpenMyFoods}
             onLogManually={() => {
               haptic();
               onManualOpen();
@@ -356,7 +352,6 @@ function FoodComposerCard({
           />
         )}
       </div>
-      {proHint}
       {/* Quota caption (wave2 B) — a single 11px muted line directly under
           the input row, ONLY when a real quota is scarce: a consumable
           limit exists (limit > 0) and remaining <= 1. No standing quota

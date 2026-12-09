@@ -52,9 +52,8 @@ import {
   waitForPendingPushRegistration,
   withPushTokenLifecycleTransition,
 } from "@/lib/pushNotifications";
-import { clearStoredRun } from "@/lib/runResumeStorage";
-import { clearWorkoutDraft } from "@/hooks/useWorkoutDraft";
 import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
+import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
 import { clampDisplayName } from "@/lib/displayNameLimit";
 import {
@@ -369,7 +368,7 @@ export interface SubscriptionTrial {
 
 /** User preferences and settings */
 export interface UserProfilePreferences {
-  preferredWeightUnit: "kg" | "lbs";
+  preferredWeightUnit: "kg" | "lbs" | "st";
   /** The unit lifting loads are shown and typed in (Lift18); missing reads
    *  as kg. Storage stays kg — see src/lib/liftLoad.ts. Its own setting,
    *  not preferredWeightUnit: a lifter who weighs in in stone lifts in kg. */
@@ -800,7 +799,9 @@ function hydrateProfile(
     weeklyWorkoutsTarget: (data.weeklyWorkoutsTarget as number) ?? 4,
     weeklyMealsTarget: (data.weeklyMealsTarget as number) ?? 10,
     preferredWeightUnit:
-      (data.preferredWeightUnit as UserProfile["preferredWeightUnit"]) ?? "kg",
+      data.preferredWeightUnit === "lbs" || data.preferredWeightUnit === "st"
+        ? data.preferredWeightUnit
+        : "kg",
     preferredHeightUnit:
       (data.preferredHeightUnit as UserProfile["preferredHeightUnit"]) ?? "cm",
     preferredDistanceUnit:
@@ -1564,6 +1565,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { clearHomeWidgets } = await import("./homeWidgets");
         await clearHomeWidgets();
       }
+      const [{ clearStoredRun }, { clearWorkoutDraft }] = await Promise.all([
+        import("@/lib/runResumeStorage"),
+        import("@/hooks/useWorkoutDraft"),
+      ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
       await cancelOutgoingAccountReminders();
@@ -1848,6 +1853,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Nor setup's answers given signed out on it, which carry a person's
     // agreement to store health details (A6).
     setupSignedOut();
+    // Nor that the analytics line was shown: the next person has not met
+    // it, so nothing goes to Google until they do.
+    forgetAnalyticsNoticeShown();
     // Reset to the DARK default so the next user starts dark unless their
     // Firestore profile explicitly says light. (Clearing the stored key lets
     // init.js / the next profile load own the value; the signed-out auth

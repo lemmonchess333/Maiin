@@ -94,6 +94,12 @@ scratch is wasted effort; changing them is a product call, not a cleanup.
   a manual override now outranks the race taper too (client); the server
   stays taper-blind, pinned inside the cut tolerance by
   `taperScoringTolerance.cross.test.ts`.
+  STATUS 2026-11-28 — Nutr4 (plan file): #3591 put a cutter's taper on
+  maintenance and kept the carb load for a half marathon and longer, past
+  the tolerance, so the server now has the taper
+  (`functions/lib/taperNutrition.js`) and scores a race week against the
+  average of what its food days were told (`taperedScoringTarget`). The
+  same test file now pins the two copies to each other.
 - **The calorie target on a weigh-in.** Protein and fat follow bodyweight by
   arithmetic; the calorie target is a training decision — as you shrink, the
   same intake is a smaller deficit, which is the plateau the adaptive-TDEE

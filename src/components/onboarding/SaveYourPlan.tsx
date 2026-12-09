@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AccountForm from "@/components/auth/AccountForm";
+import type { AccountFormMessage } from "@/components/auth/AccountFormLead";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { hasSignedInOnThisDevice } from "@/lib/auth";
 import { SAVE_PLAN_COPY } from "@/lib/setupSave";
@@ -9,6 +10,8 @@ interface Props {
   onStart: () => void;
   /** It closed or failed: nothing is waiting for an account. */
   onStopped: () => void;
+  /** The form's message, which setup draws in place of its lead line. */
+  onMessage: (message: AccountFormMessage | null) => void;
 }
 
 /**
@@ -21,7 +24,7 @@ interface Props {
  * The heading and the review's Back are setup's (`Onboarding`); this is
  * the screen's body.
  */
-export default function SaveYourPlan({ onStart, onStopped }: Props) {
+export default function SaveYourPlan({ onStart, onStopped, onMessage }: Props) {
   const [mode, setMode] = useState<"signUp" | "signIn">("signUp");
   useEffect(() => {
     trackLifecycle("auth_screen_viewed", {
@@ -31,7 +34,12 @@ export default function SaveYourPlan({ onStart, onStopped }: Props) {
   }, []);
   return (
     <div className="space-y-5">
-      <AccountForm mode={mode} onStart={onStart} onStopped={onStopped} />
+      <AccountForm
+        mode={mode}
+        onStart={onStart}
+        onStopped={onStopped}
+        onMessage={onMessage}
+      />
       <p className="text-center text-sm text-muted-foreground">
         {mode === "signUp"
           ? SAVE_PLAN_COPY.haveAccount

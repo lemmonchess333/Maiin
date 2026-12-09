@@ -1,5 +1,6 @@
 import { useId } from "react";
 import CompletionExtras from "@/components/workout/CompletionExtras";
+import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { Button } from "@/components/ui/Button";
@@ -11,6 +12,7 @@ import {
   circuitTooShortLine,
 } from "@/features/circuit/circuitCopy";
 import type { Circuit, CircuitEffort } from "@/features/circuit/circuitTypes";
+import { haptic } from "@/lib/haptic";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import type { SessionShareAction } from "@/lib/sessionPost";
 import { cn } from "@/lib/utils";
@@ -85,13 +87,9 @@ export default function CircuitFinish({
           confetti={tone !== null}
           picture={
             cutout ? (
-              <img
+              <FinishFigure
                 src={formArtCutoutUrl(cutout)}
-                alt=""
-                aria-hidden="true"
-                draggable={false}
-                decoding="async"
-                className="exercise-drawing h-full max-h-80 w-[min(70%,17rem)] object-contain"
+                className="exercise-drawing"
               />
             ) : undefined
           }
@@ -103,11 +101,11 @@ export default function CircuitFinish({
           lineIcon={tone ? "trophy" : null}
         />
 
-        <ul className="space-y-[6px]" aria-label="Moves">
+        <ul className="divide-y divide-border/40" aria-label="Moves">
           {circuit.moves.map((move, index) => (
             <li
               key={`${move.exerciseId}-${index}`}
-              className="flex items-center gap-[10px] text-sm text-foreground"
+              className="flex items-center gap-[10px] py-2 first:pt-0 last:pb-0 text-sm text-foreground"
             >
               <ExerciseThumb exerciseId={move.exerciseId} size="sm" />
               <span className="min-w-0 break-words">{move.name}</span>
@@ -140,7 +138,10 @@ export default function CircuitFinish({
                       variant={chosen ? "lifting-tinted" : "secondary"}
                       aria-pressed={chosen}
                       disabled={saving}
-                      onClick={() => onRate(chosen ? undefined : choice.effort)}
+                      onClick={() => {
+                        haptic("select");
+                        onRate(chosen ? undefined : choice.effort);
+                      }}
                       className={cn(
                         "min-w-[88px] flex-1",
                         chosen && "ring-2 ring-lifting"

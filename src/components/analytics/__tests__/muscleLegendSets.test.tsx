@@ -29,7 +29,7 @@ function renderLegend(data: Record<string, number>) {
  *  and count. `getByText` cannot match "1 set" directly because the
  *  figure sits in its own span, which is the point of the second fix. */
 function rowFor(group: string): HTMLElement {
-  return screen.getByText(group).closest("div.flex.items-center")!;
+  return screen.getByText(group).closest("button, div.flex.items-center")!;
 }
 
 describe("muscle legend set counts", () => {

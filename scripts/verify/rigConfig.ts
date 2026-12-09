@@ -4,10 +4,9 @@
  * starts processes, so tests can read these without side effects.
  *
  * Each value is a copy of something CI already runs, and is pinned to it:
- * - `SEED_CHAIN` to the capture job's seeds in `emulator-tests.yml` and
- *   `app-screenshots.yml` (`src/lib/__tests__/captureSeedChain.test.ts`),
- *   because the feature map's anchors are the ones those specs wait on,
- *   against that data;
+ * - `SEED_CHAIN` to the capture job's seeds in `emulator-tests.yml`
+ *   (`rigConfig.test.ts`), because the feature map's anchors are the ones
+ *   those specs wait on, against that data;
  * - `BUILD_ENV` to the capture job's build step (`rigConfig.test.ts`),
  *   so the rig serves the bundle the capture specs assert against.
  */

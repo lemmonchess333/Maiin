@@ -5,17 +5,10 @@
  * A yes logs it and it counts; Change it leaves the set open to fix.
  */
 import { resetFirestore } from "@/test/firestoreHarness";
-vi.mock("@/components/WeekPulseCard", () => ({ default: () => null }));
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
@@ -68,6 +61,7 @@ vi.mock("@/lib/restTimerNotification", () => ({
 import WorkoutSession from "../WorkoutSession";
 import { LiftUnitContext } from "@/hooks/useLiftUnit";
 import type { LiftUnit } from "@/lib/liftLoad";
+import { doneChip, logNamedSet, setField } from "@/test/workoutScreen";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -113,18 +107,12 @@ function openSession(unit: LiftUnit = "kg") {
 }
 
 const typeWeight = (set: string, kg: number) =>
-  fireEvent.change(screen.getByRole("spinbutton", { name: `${set} weight` }), {
+  fireEvent.change(setField(set, "weight"), {
     target: { value: String(kg) },
   });
-/** The set's own row: its two inputs and its tick. */
-const row = (set: string) =>
-  within(
-    screen.getByRole("spinbutton", { name: `${set} weight` }).parentElement!
-  );
-const tick = (set: string) =>
-  fireEvent.click(row(set).getByRole("button", { name: "Mark set complete" }));
-const done = (set: string) =>
-  row(set).queryByRole("button", { name: "Mark set complete" }) === null;
+/** The set is chosen by its chip and logged by the screen's button. */
+const tick = (set: string) => logNamedSet(set);
+const done = (set: string) => doneChip(set) !== null;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -210,9 +198,7 @@ describe("a set far past today's plan", () => {
     await vi.waitFor(() =>
       expect(screen.queryByLabelText("Weight (kg)")).toBeNull()
     );
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 weight" })
-    ).toHaveValue(125);
+    expect(doneChip("Set 1")).toHaveTextContent("125×");
   });
 });
 
@@ -221,15 +207,11 @@ describe("a lifter who lifts in lb (Lift18)", () => {
     const complete = openSession("lbs");
     // 12.5 kg planned, read in lb.
     expect(screen.getByText(/@ 27\.6 lb/)).toBeInTheDocument();
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 weight" })
-    ).toHaveValue(27.6);
+    expect(setField("Set 1", "weight")).toHaveValue(27.6);
     tick("Warm-up 1");
     tick("Warm-up 2");
     typeWeight("Set 1", 135);
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 weight" })
-    ).toHaveValue(135);
+    expect(setField("Set 1", "weight")).toHaveValue(135);
     tick("Set 1");
     const question = await screen.findByRole("alertdialog", {
       name: "135 lb?",
@@ -262,8 +244,6 @@ describe("a lifter who lifts in lb (Lift18)", () => {
     await vi.waitFor(() =>
       expect(screen.queryByLabelText("Weight (lb)")).toBeNull()
     );
-    expect(
-      screen.getByRole("spinbutton", { name: "Set 1 weight" })
-    ).toHaveValue(30);
+    expect(doneChip("Set 1")).toHaveTextContent("30×");
   });
 });

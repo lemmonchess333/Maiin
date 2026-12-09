@@ -8,6 +8,7 @@ import {
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import type { ProgramState } from "./programTypes";
+import { runWeekKeyOf } from "./reductionWeek";
 import { areRaceRunDaysStale, raceIsInFuture } from "./raceRunDaysReconcile";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
 import { isRetiredRunMode } from "./runModeResolution";
@@ -107,19 +108,9 @@ export function isStarterPlanRunning(
   return profile.runMode === "starter" && state.runPlan?.mode === "starter";
 }
 
-/**
- * The week a plan's runs are in: its run days' week, or a starter plan's
- * own week, which it keeps when the schedule gives it no run day.
- */
-export function runWeekKeyOf(
-  state: Pick<ProgramState, "runDays" | "runPlan">
-): string | undefined {
-  if (state.runPlan?.mode === "starter" && state.runPlan.stageWeekKey)
-    return state.runPlan.stageWeekKey;
-  if (state.runPlan?.mode === "rolling" && state.runPlan.rollingWeekKey)
-    return state.runPlan.rollingWeekKey;
-  return state.runDays?.[0]?.weekKey ?? state.runPlan?.emptyRunWeekKey;
-}
+/** The week a plan's runs are in. It lives with the snapshots' weeks,
+ *  which the week engine reads too (`reductionWeek.ts`). */
+export { runWeekKeyOf };
 
 /**
  * The week the calendar rollover moves the plan on from. A race plan with

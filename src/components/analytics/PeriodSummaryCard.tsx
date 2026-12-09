@@ -23,6 +23,8 @@ import { buttonClasses } from "@/components/ui/buttonClasses";
 import ChartReading, {
   type ChartReadingLine,
 } from "@/components/analytics/ChartReading";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { SkeletonText } from "@/components/LoadingSkeleton";
 
 /** What the bars can show: the three figures above them. */
 export type SummaryMetric = "sessions" | "volume" | "distance";
@@ -116,6 +118,13 @@ export default function PeriodSummaryCard({
   const liftUnit = useLiftUnit();
   const [metric, setMetric] = useState<SummaryMetric>("sessions");
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  /* The bars rise once a visit, after the Performance card's above them
+     have begun (the mock's order). A range or a metric chosen afterwards
+     redraws them where they stand: the person asked to read them. */
+  const entrance = useChartEntrance<SVGSVGElement>("period-summary", {
+    ready: bins.length > 0,
+    delay: 300,
+  });
 
   const showPlan =
     metric === "sessions" && granularity === "weekly" && plannedThisWeek > 0;
@@ -198,14 +207,18 @@ export default function PeriodSummaryCard({
   }
 
   return (
-    <Card as="section" aria-label={title} className="space-y-4">
+    <Card as="section" tone="flat" aria-label={title} className="space-y-4">
       <div>
-        <h2 className="text-base font-bold text-foreground">{title}</h2>
+        {/* h3: the card sits under the overview's "This period" heading
+            (owner, 28 November 2026). */}
+        <h3 className="text-base font-bold text-foreground">{title}</h3>
         {/* The chart's figure against the range before, in a sentence,
             where "Compared with the 30 days before" stood: the sentence
             names the same range, with the number and which way it moved,
-            and the other figures' arrows read by it. Until the range
-            before is known, or for an account younger than the range, the
+            and the other figures' arrows read by it. While the range
+            before is being read the sentence's place is held
+            (`ChartReading`), so its landing moves nothing. Where that
+            read failed, or for an account younger than the range, the
             line it replaced stays, and the next one says when it
             compares. */}
         {comparedWith && reading && !reading.waiting ? (
@@ -280,6 +293,22 @@ export default function PeriodSummaryCard({
                     </span>
                   </span>
                 )}
+                {/* The change comes with the sentence. While that is on
+                    its way (`reading.pending`) its line is held: with no
+                    lifting to compare, no figure has a change until the
+                    read lands, and the row grew a line under the chart's
+                    switch when it did. */}
+                {!f.change && f.reading?.pending && comparedWith && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="change-pending"
+                    className="block text-xs font-semibold"
+                  >
+                    <SkeletonText className="font-mono tabular-nums">
+                      {`↑ ${f.value}`}
+                    </SkeletonText>
+                  </span>
+                )}
               </button>
             );
           })}
@@ -289,6 +318,7 @@ export default function PeriodSummaryCard({
       {bins.length > 0 && (
         <div className="@container">
           <svg
+            ref={entrance}
             viewBox={`0 0 ${CHART_W} ${CHART_H}`}
             width="100%"
             role="img"
@@ -327,38 +357,43 @@ export default function PeriodSummaryCard({
                       className="stroke-muted-foreground"
                       strokeWidth={1.5}
                       strokeDasharray="3 3"
+                      data-chart-fade=""
                     />
                   )}
-                  {done === 0 && (
-                    <rect
-                      x={x}
-                      y={CHART_H - 3}
-                      width={barW}
-                      height={3}
-                      rx={1.5}
-                      className="fill-muted"
-                    />
-                  )}
-                  {liftH > 0 && (
-                    <rect
-                      x={x}
-                      y={CHART_H - liftH}
-                      width={barW}
-                      height={Math.max(liftH, 1)}
-                      rx={4}
-                      className="fill-lifting"
-                    />
-                  )}
-                  {runH > 0 && (
-                    <rect
-                      x={x}
-                      y={CHART_H - liftH - runH}
-                      width={barW}
-                      height={Math.max(runH - (liftH > 0 ? GAP : 0), 1)}
-                      rx={4}
-                      className="fill-running"
-                    />
-                  )}
+                  {/* The column rises as one, lifting and running
+                      together, from the baseline. */}
+                  <g data-chart-bar="" data-chart-i={i}>
+                    {done === 0 && (
+                      <rect
+                        x={x}
+                        y={CHART_H - 3}
+                        width={barW}
+                        height={3}
+                        rx={1.5}
+                        className="fill-muted"
+                      />
+                    )}
+                    {liftH > 0 && (
+                      <rect
+                        x={x}
+                        y={CHART_H - liftH}
+                        width={barW}
+                        height={Math.max(liftH, 1)}
+                        rx={4}
+                        className="fill-lifting"
+                      />
+                    )}
+                    {runH > 0 && (
+                      <rect
+                        x={x}
+                        y={CHART_H - liftH - runH}
+                        width={barW}
+                        height={Math.max(runH - (liftH > 0 ? GAP : 0), 1)}
+                        rx={4}
+                        className="fill-running"
+                      />
+                    )}
+                  </g>
                 </g>
               );
             })}
