@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { ChevronLeft, UserMinus, Users } from "lucide-react";
+import { ChevronLeft, Search, UserMinus, Users } from "lucide-react";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import {
@@ -54,6 +54,18 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
   const [more, setMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [removing, setRemoving] = useState<FollowListPerson | null>(null);
+  const [query, setQuery] = useState("");
+  const [prevKind, setPrevKind] = useState<FollowListKind>(kind);
+
+  if (kind !== prevKind) {
+    setPrevKind(kind);
+    setPeople([]);
+    setNext(null);
+    setStatus("loading");
+    setMore(false);
+    setRemoving(null);
+    setQuery("");
+  }
 
   useEffect(() => {
     if (!uid) return;
@@ -110,7 +122,21 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
     }
   };
 
-  const shown = people.filter((p) => !blocked.has(p.uid));
+  const unblocked = useMemo(
+    () => people.filter((p) => !blocked.has(p.uid)),
+    [people, blocked]
+  );
+  const trimmedQuery = query.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      trimmedQuery
+        ? unblocked.filter((p) =>
+            p.displayName.toLowerCase().includes(trimmedQuery)
+          )
+        : unblocked,
+    [unblocked, trimmedQuery]
+  );
+  const showSearch = unblocked.length >= 6 || trimmedQuery.length > 0;
   const title = kind === "followers" ? "Followers" : "Following";
 
   return (
@@ -136,6 +162,22 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           if (value !== kind) navigate(`/${value}`, { replace: true });
         }}
       />
+      {status === "ready" && showSearch && (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={`Search ${title.toLowerCase()}`}
+            placeholder={`Search ${title.toLowerCase()}`}
+            className="ds-input pl-9 text-sm"
+          />
+        </div>
+      )}
 
       {status === "failed" ? (
         <ErrorState
@@ -153,18 +195,30 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           {[0, 1, 2].map((i) => (
             <li
               key={i}
-              className="flex items-center gap-3 rounded-xl bg-card p-3"
+              className="flex items-center gap-3 rounded-xl bg-card p-3 surface-flat"
             >
               <Skeleton className="size-10 rounded-full" />
               <Skeleton className="h-4 w-32 rounded" />
             </li>
           ))}
         </ul>
-      ) : shown.length === 0 && !next ? (
+      ) : unblocked.length === 0 && !next ? (
         <EmptyState
           icon={Users}
           headline={EMPTY[kind].headline}
           sub={EMPTY[kind].sub}
+        />
+      ) : shown.length === 0 ? (
+        <EmptyState
+          compact
+          icon={Search}
+          headline="No matching people"
+          sub="Try another name or clear your search."
+          action={{
+            label: "Clear search",
+            variant: "secondary",
+            onClick: () => setQuery(""),
+          }}
         />
       ) : (
         <>
@@ -172,7 +226,7 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
             {shown.map((person) => (
               <li
                 key={person.uid}
-                className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3"
+                className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3 surface-flat"
               >
                 <Link
                   to={`/user/${person.uid}`}

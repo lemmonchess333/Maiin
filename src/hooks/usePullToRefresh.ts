@@ -1,23 +1,24 @@
+import { SPRING_SNAP } from "@/lib/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RefObject, TouchEvent as ReactTouchEvent } from "react";
+import type { Ref, TouchEvent as ReactTouchEvent } from "react";
 import { animate, useMotionValue, type MotionValue } from "framer-motion";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
-/* Pull-to-refresh gesture hook — shared between Social, History, and
-   Food page touch-handlers. Extracted from duplicated inline
-   implementations in Social.tsx + History.tsx (the History
-   implementation's own comment said "Same touch-handler shape as
-   Social.tsx") so adding a third copy to Food doesn't widen the
-   drift surface.
+/* Pull-to-refresh gesture hook — shared across all five primary tabs
+   (Home, Train, Food, Progress, and Social). Extracted from duplicated
+   inline implementations in Social.tsx + History.tsx so every tab shares
+   one touch-handler state machine and visual indicator.
 
    Behaviour preserved verbatim from the existing implementations:
 
-   - touchstart captures the start Y
+   - touchstart captures the start X/Y
    - touchmove fires when scrollY <= 0 (we're at the top of the
      scrollable area) AND the finger is moving downward; sets the
      "is swiping" flag and preventDefault so the browser's overscroll
-     bounce doesn't fight the gesture
+     bounce doesn't fight the gesture. If horizontal movement dominates
+     before vertical pull locks in, the gesture yields to horizontal
+     pagers/strips for that touch sequence.
    - touchend: if pulled past `threshold` AND we're not already
      refreshing, fire onRefresh and surface `isRefreshing` until it
      settles
@@ -28,7 +29,9 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
    means preventDefault inside them is a no-op. We need the
    non-passive listener attached via addEventListener with
    { passive: false } so the preventDefault call actually suppresses
-   browser overscroll.
+   browser overscroll. Using a callback ref ensures pages that render a
+   skeleton before mounting PageShell (Home, Train) still attach the
+   listener the moment their container mounts.
 
    The pull is drawn, since the browser's own bounce is held off: `pull`
    is how far the indicator has come down, rubber-banded from the
@@ -58,6 +61,9 @@ export interface UsePullToRefreshOptions {
    *  row-drag doesn't also fire pull-to-refresh when the user is at
    *  scroll-top. */
   excludeSelector?: string;
+  /** When false, pull gestures are suppressed (e.g. while Train's
+   *  drag-to-reorder mode is active). Defaults to true. */
+  enabled?: boolean;
 }
 
 export interface UsePullToRefreshReturn {
@@ -74,16 +80,12 @@ export interface UsePullToRefreshReturn {
    *  with an in-flight gesture-triggered refresh. Used by Social's
    *  `tropos:social-tab-retap` event handler. */
   triggerRefresh: () => Promise<void>;
-  /** Spread onto the outer scrollable container. The ref lets the
-   *  hook attach the non-passive touchmove listener; the touchstart,
+  /** Spread onto the outer scrollable container. The callback ref lets
+   *  the hook attach the non-passive touchmove listener even when the
+   *  container mounts after an initial loading skeleton; the touchstart,
    *  touchend and touchcancel handlers are React-synthetic. */
   bindProps: {
-    /* React 19's stricter `useRef<T>(null)` typing returns
-       RefObject<T | null>; downstream consumers that need a non-
-       null asserted ref should `containerRef.current!` at the
-       point of use. The DOM listener wiring inside the hook
-       already null-guards. */
-    ref: RefObject<HTMLDivElement | null>;
+    ref: Ref<HTMLDivElement>;
     onTouchStart: (e: ReactTouchEvent) => void;
     onTouchEnd: (e: ReactTouchEvent) => void;
     /** The system took the touch (a call, Notification Center): no
@@ -93,6 +95,7 @@ export interface UsePullToRefreshReturn {
 }
 
 const DEFAULT_THRESHOLD = 80;
+const HORIZONTAL_LOCK_PX = 10;
 
 /** The furthest the indicator comes down, however far the finger goes. */
 export const PULL_MAX = 120;
@@ -109,21 +112,25 @@ export function pullDistance(diff: number): number {
   return PULL_MAX * (1 - Math.exp(-(diff * 0.5) / PULL_MAX));
 }
 
-const SPRING = { type: "spring", stiffness: 420, damping: 38 } as const;
+const SPRING = SPRING_SNAP;
 
 export function usePullToRefresh({
   onRefresh,
   threshold = DEFAULT_THRESHOLD,
   minDisplayMs = 0,
   excludeSelector,
+  enabled = true,
 }: UsePullToRefreshOptions): UsePullToRefreshReturn {
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const cleanupTouchMoveRef = useRef<(() => void) | null>(null);
+  const pullStartX = useRef(0);
   const pullStartY = useRef(0);
   const isSwiping = useRef(false);
   const suppressed = useRef(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const pull = useMotionValue(0);
   const armed = useRef(false);
+  /** The touch began with the page at its top. */
+  const startedAtTop = useRef(true);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   useEffect(() => {
@@ -145,13 +152,28 @@ export function usePullToRefresh({
   useEffect(() => {
     onRefreshRef.current = onRefresh;
   }, [onRefresh]);
-  /* The imperative touchmove listener is bound once; it reads these. */
+  /* The imperative touchmove listener reads these without re-binding. */
   const thresholdRef = useRef(threshold);
   const refreshingRef = useRef(isRefreshing);
+  const enabledRef = useRef(enabled);
   useEffect(() => {
     thresholdRef.current = threshold;
     refreshingRef.current = isRefreshing;
-  }, [threshold, isRefreshing]);
+    enabledRef.current = enabled;
+    if (!enabled) {
+      suppressed.current = true;
+      if (isSwiping.current && !isRefreshing) settlePull(0);
+      isSwiping.current = false;
+      armed.current = false;
+    }
+  }, [threshold, isRefreshing, enabled, settlePull]);
+
+  useEffect(() => {
+    return () => {
+      cleanupTouchMoveRef.current?.();
+      cleanupTouchMoveRef.current = null;
+    };
+  }, []);
 
   const runRefresh = useCallback(async () => {
     if (isRefreshing) return;
@@ -173,7 +195,15 @@ export function usePullToRefresh({
 
   const handleTouchStart = useCallback(
     (e: ReactTouchEvent) => {
+      if (!enabledRef.current || !e.touches.length) {
+        suppressed.current = true;
+        isSwiping.current = false;
+        armed.current = false;
+        return;
+      }
+      pullStartX.current = e.touches[0].clientX ?? 0;
       pullStartY.current = e.touches[0].clientY;
+      startedAtTop.current = window.scrollY <= 0;
       isSwiping.current = false;
       armed.current = false;
       /* Exclusion guard: if the touchstart originated inside an
@@ -189,46 +219,73 @@ export function usePullToRefresh({
     [excludeSelector]
   );
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const handler = (e: TouchEvent) => {
-      if (suppressed.current) return;
-      const diff = e.touches[0].clientY - pullStartY.current;
-      if (diff > 0 && window.scrollY <= 0) {
-        isSwiping.current = true;
-        e.preventDefault();
-        if (!refreshingRef.current) pull.set(pullDistance(diff));
-        const ready = diff > thresholdRef.current;
-        if (ready && !armed.current && !refreshingRef.current) haptic("light");
-        armed.current = ready;
-      } else if (isSwiping.current && !refreshingRef.current) {
-        // Back up past where it started: the indicator goes with it.
-        pull.set(0);
-        armed.current = false;
-      }
-    };
-    el.addEventListener("touchmove", handler, { passive: false });
-    return () => el.removeEventListener("touchmove", handler);
-  }, [pull]);
-
-  const handleTouchEnd = useCallback(
-    (e: ReactTouchEvent) => {
-      if (suppressed.current) {
-        suppressed.current = false;
-        return;
-      }
-      const diff = e.changedTouches[0].clientY - pullStartY.current;
-      if (diff > threshold && isSwiping.current && !isRefreshing) {
-        void runRefresh();
-      } else if (isSwiping.current && !isRefreshing) {
-        settlePull(0);
-      }
-      isSwiping.current = false;
-      armed.current = false;
+  const attachContainer = useCallback(
+    (el: HTMLDivElement | null) => {
+      cleanupTouchMoveRef.current?.();
+      cleanupTouchMoveRef.current = null;
+      if (!el) return;
+      const handler = (e: TouchEvent) => {
+        if (!enabledRef.current || suppressed.current || !e.touches.length)
+          return;
+        const y = e.touches[0].clientY;
+        let diff = y - pullStartY.current;
+        if (!isSwiping.current) {
+          const dx = (e.touches[0].clientX ?? 0) - pullStartX.current;
+          if (
+            Math.abs(dx) > Math.abs(diff) &&
+            Math.abs(dx) > HORIZONTAL_LOCK_PX
+          ) {
+            suppressed.current = true;
+            return;
+          }
+        }
+        if (diff > 0 && window.scrollY <= 0) {
+          if (!isSwiping.current && !startedAtTop.current) {
+            /* A touch that scrolled the page up into its top is counted
+               from there: the finger had already come a long way down,
+               and the indicator jumped out ready to refresh. */
+            pullStartY.current = y;
+            startedAtTop.current = true;
+            diff = 0;
+          }
+          isSwiping.current = true;
+          // Once the browser has begun its own scroll, the move is not
+          // ours to stop (and asking only logs a warning).
+          if (e.cancelable) e.preventDefault();
+          if (!refreshingRef.current) pull.set(pullDistance(diff));
+          const ready = diff > thresholdRef.current;
+          if (ready && !armed.current && !refreshingRef.current)
+            haptic("light");
+          armed.current = ready;
+        } else if (isSwiping.current && !refreshingRef.current) {
+          // Back up past where it started: the indicator goes with it.
+          pull.set(0);
+          armed.current = false;
+        }
+      };
+      el.addEventListener("touchmove", handler, { passive: false });
+      cleanupTouchMoveRef.current = () => {
+        el.removeEventListener("touchmove", handler);
+      };
     },
-    [threshold, isRefreshing, runRefresh, settlePull]
+    [pull]
   );
+
+  const handleTouchEnd = useCallback(() => {
+    if (suppressed.current || !enabledRef.current) {
+      suppressed.current = false;
+      return;
+    }
+    // Refreshes when the indicator said it would: the haptic tick and
+    // the release read the same `armed`.
+    if (armed.current && isSwiping.current && !isRefreshing) {
+      void runRefresh();
+    } else if (isSwiping.current && !isRefreshing) {
+      settlePull(0);
+    }
+    isSwiping.current = false;
+    armed.current = false;
+  }, [isRefreshing, runRefresh, settlePull]);
 
   const handleTouchCancel = useCallback(() => {
     suppressed.current = false;
@@ -243,7 +300,7 @@ export function usePullToRefresh({
     readyAt: pullDistance(threshold),
     triggerRefresh: runRefresh,
     bindProps: {
-      ref: containerRef,
+      ref: attachContainer,
       onTouchStart: handleTouchStart,
       onTouchEnd: handleTouchEnd,
       onTouchCancel: handleTouchCancel,

@@ -1,5 +1,7 @@
+import "@fontsource-variable/archivo/wdth-italic.css";
+import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import ShareCardRenderer from "@/components/share/ShareCardRenderer";
@@ -39,8 +41,8 @@ const MEDALLION = 184;
  * streak's kind. The headline names it in five words or fewer, the
  * sentence says what, how much and since when. Share hands a square
  * card of it to the share sheet (`ShareCardRenderer`'s anniversary card,
- * through `shareCardGenerator`, as the medal's Share does); Done, Escape
- * and back close it.
+ * through `shareCardGenerator`, as the medal's Share does), in the card's
+ * own words, which name no one; Done, Escape and back close it.
  *
  * Under Reduce Motion the medallion fades in where it stays and the rays
  * hold still. Focus is held inside and starts on the headline.
@@ -64,7 +66,7 @@ export default function AnniversaryReveal({
   const { profile } = useAuth();
   const unit = useDistanceUnit();
   const words = anniversaryWords(anniversary.kind, anniversary.since);
-  const colour = words.tone === "running" ? THEME.running : THEME.brand;
+  const colour = words.tone === "running" ? THEME.running : THEME.lifting;
 
   useBackDismiss(true, onDone);
 
@@ -97,33 +99,25 @@ export default function AnniversaryReveal({
         toast.error("Couldn’t create the share image. Try again.");
         return;
       }
-      const outcome = await shareImageFile(file, `${words.headline} on Tropos`);
+      const outcome = await shareImageFile(file, words.card.share);
       if (outcome === "failed") toast.error("Couldn’t share. Try again.");
     } finally {
       setSharing(false);
     }
-  }, [sharing, words.headline]);
+  }, [sharing, words.card.share]);
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground"
       data-testid="anniversary-reveal"
       data-kind={anniversary.kind}
     >
-      {/* The achievement's light. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background: `radial-gradient(circle at 50% 34%, ${colour}59, transparent 62%)`,
-        }}
-      />
       {/* Its rays. */}
-      <motion.div
+      <m.div
         aria-hidden="true"
         className="pointer-events-none fixed left-1/2 top-[34%] size-[560px] -ml-[280px] -mt-[280px]"
         style={{
@@ -152,7 +146,7 @@ export default function AnniversaryReveal({
         </p>
 
         {/* The medallion: the figure, in the achievement's colour. */}
-        <motion.div
+        <m.div
           aria-hidden="true"
           className="flex flex-col items-center justify-center rounded-full"
           style={{
@@ -167,13 +161,14 @@ export default function AnniversaryReveal({
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
           transition={
             reduce
-              ? { duration: 0.3 }
-              : { type: "spring", stiffness: 260, damping: 14, delay: 0.1 }
+              ? { duration: 0.3, ease: EASE_OUT }
+              : { ...SPRING_POP, delay: 0.1 }
           }
         >
           <span
             className="font-figure font-black italic tabular-nums leading-none"
             style={{
+              fontFamily: "var(--font-arena)",
               color: colour,
               fontSize: words.figure.length > 3 ? 52 : 72,
               fontStretch: "125%",
@@ -184,13 +179,17 @@ export default function AnniversaryReveal({
           <span className="mt-1 text-small font-semibold text-stage-muted">
             {words.unit}
           </span>
-        </motion.div>
+        </m.div>
 
-        <motion.div
+        <m.div
           className="w-full min-w-0 space-y-1"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: reduce ? 0 : 0.35, duration: 0.3 }}
+          transition={{
+            delay: reduce ? 0 : 0.35,
+            duration: 0.3,
+            ease: EASE_OUT,
+          }}
         >
           {/* Focused as the reveal opens, so a screen reader starts on
               it. Not a control, so no ring (LeagueResultReveal says why
@@ -207,9 +206,9 @@ export default function AnniversaryReveal({
           <p className="text-body text-stage-foreground text-pretty">
             {words.line}
           </p>
-        </motion.div>
+        </m.div>
 
-        <motion.div
+        <m.div
           className="w-full space-y-2 pt-2"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -232,7 +231,7 @@ export default function AnniversaryReveal({
           >
             Done
           </Button>
-        </motion.div>
+        </m.div>
       </div>
 
       <ShareCardRenderer
@@ -244,13 +243,13 @@ export default function AnniversaryReveal({
           background: "brand",
           handle: profile?.displayName ?? "",
           date: formatDayMonthYear(parseLocalDate(anniversary.day)),
-          headline: words.headline,
-          line: words.line,
+          headline: words.card.headline,
+          line: words.card.line,
           tone: words.tone,
           figure: words.figure,
           figureUnit: words.unit,
         }}
       />
-    </motion.div>
+    </m.div>
   );
 }

@@ -19,6 +19,9 @@ export type GPSSignalQuality =
 
 interface GPSState {
   points: GPSPoint[];
+  /** Monotonic revision counter bumped on every trail change so consumers can
+   *  memoize without O(N) array cloning on every GPS fix. */
+  pointsVersion: number;
   currentPoint: GPSPoint | null;
   distance: number;
   isTracking: boolean;
@@ -88,6 +91,7 @@ function getSignalQuality(accuracy: number | null): GPSSignalQuality {
 export function useGPS(elapsedSeconds = 0) {
   const [state, setState] = useState<GPSState>({
     points: [],
+    pointsVersion: 0,
     currentPoint: null,
     distance: 0,
     isTracking: false,
@@ -117,6 +121,7 @@ export function useGPS(elapsedSeconds = 0) {
   // first time watchPosition actually delivers a fix.
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const watchHealthyRef = useRef(false);
+  const sessionTokenRef = useRef(0);
   /* The trace's smoothing (gps.ts). It takes every fix the trace could
      use, moving or still, and is started again whenever the trace is:
      a fresh run, a re-anchored start, the end of a hold, a restored trail. */
@@ -285,9 +290,10 @@ export function useGPS(elapsedSeconds = 0) {
       setState((s) => ({
         ...s,
         lastFixAt: null,
+        points: pointsRef.current,
+        pointsVersion: s.pointsVersion + 1,
         ...(first
           ? {
-              points: [first],
               currentPoint: first,
               distance: 0,
               isTracking: true,
@@ -400,7 +406,8 @@ export function useGPS(elapsedSeconds = 0) {
             pointsRef.current.push(point);
             setState((s) => ({
               ...s,
-              points: [...pointsRef.current],
+              points: pointsRef.current,
+              pointsVersion: s.pointsVersion + 1,
               currentPoint: point,
               distance: distanceRef.current,
               isTracking: true,
@@ -427,7 +434,8 @@ export function useGPS(elapsedSeconds = 0) {
           pointsRef.current.push(point);
           setState((s) => ({
             ...s,
-            points: [...pointsRef.current],
+            points: pointsRef.current,
+            pointsVersion: s.pointsVersion + 1,
             currentPoint: point,
             distance: distanceRef.current,
             isTracking: true,
@@ -449,7 +457,8 @@ export function useGPS(elapsedSeconds = 0) {
             provisionalStartRef.current = false;
             setState((s) => ({
               ...s,
-              points: [point],
+              points: pointsRef.current,
+              pointsVersion: s.pointsVersion + 1,
               currentPoint: point,
               distance: 0,
               isTracking: true,
@@ -498,7 +507,8 @@ export function useGPS(elapsedSeconds = 0) {
         pointsRef.current.push(point);
         setState((s) => ({
           ...s,
-          points: [...pointsRef.current],
+          points: pointsRef.current,
+          pointsVersion: s.pointsVersion + 1,
           currentPoint: point,
           distance: distanceRef.current,
           isTracking: true,
@@ -526,6 +536,16 @@ export function useGPS(elapsedSeconds = 0) {
     // proves healthy (delivers a fix). If the watch never does, the poll
     // stays our continuous fix source for the rest of the run. getCurrent
     // is the reliable path on iOS web where watch is flaky.
+    const sessionToken = ++sessionTokenRef.current;
+    const activeFix: PositionCallback = (pos) => {
+      if (sessionToken !== sessionTokenRef.current) return;
+      handleFix(pos);
+    };
+    const activeError: PositionErrorCallback = (err) => {
+      if (sessionToken !== sessionTokenRef.current) return;
+      handleError(err);
+    };
+
     watchHealthyRef.current = false;
     // Defensive: clear any existing watch before replacing it. Current callers
     // stop() first, but a start() without an intervening stop() (a future
@@ -539,6 +559,7 @@ export function useGPS(elapsedSeconds = 0) {
     watchRef.current = getLocationSource().watch(
       options,
       (pos) => {
+        if (sessionToken !== sessionTokenRef.current) return;
         if (!watchHealthyRef.current) {
           watchHealthyRef.current = true;
           // Watch is alive — drop the fallback poll to save battery.
@@ -547,21 +568,26 @@ export function useGPS(elapsedSeconds = 0) {
             pollRef.current = null;
           }
         }
-        handleFix(pos);
+        activeFix(pos);
       },
-      handleError
+      activeError
     );
 
     const pollOnce = () => {
-      if (watchHealthyRef.current) return;
+      if (
+        sessionToken !== sessionTokenRef.current ||
+        watchHealthyRef.current
+      ) {
+        return;
+      }
       getLocationSource().getCurrent(
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 1000 },
-        handleFix,
+        activeFix,
         (err) => {
           // Only a definitive permission denial is worth surfacing from the
           // poll; transient timeouts are expected while acquiring, and the
           // watch's onError owns the generic error UI.
-          if (err.code === 1) handleError(err);
+          if (err.code === 1) activeError(err);
         }
       );
     };
@@ -600,6 +626,7 @@ export function useGPS(elapsedSeconds = 0) {
   }, []);
 
   const stop = useCallback(() => {
+    sessionTokenRef.current += 1;
     if (watchRef.current) {
       watchRef.current.clear();
       watchRef.current = null;
@@ -702,7 +729,8 @@ export function useGPS(elapsedSeconds = 0) {
     );
     setState((s) => ({
       ...s,
-      points: [...pointsRef.current],
+      points: pointsRef.current,
+      pointsVersion: s.pointsVersion + 1,
       currentPoint: lastRestored ?? s.currentPoint,
       distance: distanceRef.current,
       // lastFixAt stays at the restored point's timestamp so the

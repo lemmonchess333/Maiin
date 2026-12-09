@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
  *     V2-shaped runDays (id/date/weekKey/status)
  *   - 6 lift + 2 run schedule produces 2 scheduled runs (the V1
  *     hybrid bug — V1 lost the Both-day's run exposure)
- *   - structured + race-prep refresh both write V2 runDays
+ *   - race-prep refresh writes V2 runDays
  *   - compressed race plans propagate the compressed flag
  *   - regenerate writes programSchemaVersion
  *
@@ -35,6 +35,7 @@ import {
   weekPosition,
 } from "@/lib/dateHelpers";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
+import { regenerateRacePlan } from "../weekRollover";
 import { sameStoredValue } from "../stateTransition";
 import type { ProgramState, ScheduledRunDay } from "../programTypes";
 import type { RealignOutcome } from "../programOutcome";
@@ -173,7 +174,7 @@ type MockProfile = {
   weeklyWorkoutsTarget?: number;
   weeklyRunDaysTarget?: number;
   weeklyRunsTarget?: number;
-  runMode?: "freeform" | "structured" | "race_prep";
+  runMode?: "freeform" | "race_prep" | "starter";
   raceGoal?: {
     distance: "5k" | "10k" | "half" | "marathon";
     targetDate: string;
@@ -268,14 +269,14 @@ vi.mock("date-fns", () => ({ format: vi.fn(() => "2026-05-12") }));
 
 // ─── Test fixtures ───────────────────────────────────────────────────
 
-function structuredProfile(overrides: Partial<MockProfile> = {}): MockProfile {
+function hybridProfile(overrides: Partial<MockProfile> = {}): MockProfile {
   return {
     uid: "test-user-1",
     weekSchedule: generateSchedule(6, 2), // hybrid — includes a Both day
     weekScheduleVersion: 1,
     weeklyWorkoutsTarget: 6,
     weeklyRunDaysTarget: 2,
-    runMode: "structured",
+    runMode: "freeform",
     primaryGoal: "hypertrophy",
     program: { goal: "recomp" },
     ...overrides,
@@ -313,7 +314,7 @@ function raceProfile(
   overrides: Partial<MockProfile> = {}
 ): MockProfile {
   return {
-    ...structuredProfile(overrides),
+    ...hybridProfile(overrides),
     runMode: "race_prep",
     raceGoal: { distance: "10k", targetDate },
     ...overrides,
@@ -365,11 +366,10 @@ beforeEach(() => {
 });
 
 describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
-  it("Run9: initial creation for a legacy structured user migrates to freeform with NO runDays", async () => {
-    // Run9 (3a) retired `structured`: a legacy structured user is migrated to
-    // freeform on load, and freeform generates no auto-assigned runDays. Only
-    // a race plan (race_prep + raceGoal) produces a week.
-    mockProfile = structuredProfile();
+  it("initial creation for a free runner writes NO runDays", async () => {
+    // Free running generates no auto-assigned runDays. Only a race plan
+    // (race_prep + raceGoal) and the starter goal produce a week.
+    mockProfile = hybridProfile();
     resetFirestore(); // no existing programState doc
 
     const { result } = mountProgram();
@@ -383,12 +383,8 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     const lastWrite = setDocCalls()[setDocCalls().length - 1]
       .data as ProgramState;
     expect(lastWrite.programSchemaVersion).toBe(CURRENT_PROGRAM_SCHEMA_VERSION);
-
-    // No structured week is generated — freeform has no runDays.
     expect(lastWrite.runDays).toBeUndefined();
-
-    // runMode is migrated structured → freeform.
-    expect(readDoc("users/test-user-1")).toMatchObject({ runMode: "freeform" });
+    expect(lastWrite.runPlan).toBeUndefined();
   });
 
   it("race-prep initial creation writes compressed flag on runPlan", async () => {
@@ -560,11 +556,13 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     });
   });
 
-  it("Run9: loading a legacy structured user WIPES the orphaned runDays + runPlan", async () => {
-    // Run9 (3a): structured is retired. On load, a structured user's
-    // auto-assigned runDays + runPlan are wiped (they're meaningless under
-    // freeform) and runMode is migrated.
-    mockProfile = structuredProfile();
+  it("App1 Q25: a stored plan of the retired structured mode loads as free running", async () => {
+    // Run9 (3a) retired `structured` and App1 Q25 took it out of the code.
+    // A plan still holding it loads as free running: its auto-assigned
+    // runDays and its runPlan are cleared and stored so. The profile comes
+    // here already read as free running (`hydrateProfile`, pinned by
+    // authRetiredRunMode.test.tsx), and this load writes no run mode.
+    mockProfile = hybridProfile();
     seedProgram({
       goal: "recomp",
       currentPhase: "base",
@@ -587,26 +585,32 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
         } as ScheduledRunDay,
       ],
       runPlan: { mode: "structured" },
-    } as ProgramState);
+    } as unknown as ProgramState);
 
     const { result } = mountProgram();
     await waitFor(() => expect(result.current.loading).toBe(false), {
       timeout: 2000,
     });
 
-    // runMode migrated structured → freeform.
-    expect(readDoc("users/test-user-1")).toMatchObject({ runMode: "freeform" });
-    // The wipe write cleared the orphaned structured runDays to []. (Assert a
-    // wipe write exists rather than the LAST write: the migration's
-    // updateProfile triggers a re-render whose second load pass reads the
-    // unchanged mock doc, so the ordering of writes isn't deterministic in the
-    // harness — the wipe having happened is the contract.)
+    const stored = readDoc(
+      "users/test-user-1/programState/current"
+    ) as unknown as ProgramState;
+    expect(stored.runPlan).toBeUndefined();
+    expect(stored.runDays).toEqual([]);
+    expect(result.current.programState?.runPlan).toBeUndefined();
+    expect(result.current.programState?.runDays).toEqual([]);
+    // Nothing wrote a run mode, the retired one least of all.
     expect(
-      setDocCalls().some((c) => {
-        const rd = (c.data as ProgramState).runDays;
-        return Array.isArray(rd) && rd.length === 0;
-      })
-    ).toBe(true);
+      writeLog().filter(
+        (w) =>
+          w.path === "users/test-user-1" &&
+          "runMode" in ((w.data ?? {}) as Record<string, unknown>)
+      )
+    ).toEqual([]);
+    expect(mockUpdateProfile).not.toHaveBeenCalledWith(
+      expect.objectContaining({ runMode: expect.anything() }),
+      expect.anything()
+    );
   });
 
   it("refreshRunSchedule accepts explicit weekSchedule override (not stale closure)", async () => {
@@ -680,7 +684,7 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
         status: "planned",
       }) as ScheduledRunDay;
     const seedNewer = () => {
-      mockProfile = structuredProfile({
+      mockProfile = hybridProfile({
         runMode: "next_kind" as MockProfile["runMode"],
       });
       seedProgram({
@@ -901,7 +905,7 @@ describe("PR-0b-iii — legacy completed:true is not treated as planned", () => 
   // (skipRunDay refusal) survive unchanged.
 
   it("skipRunDay refuses to skip a legacy completed:true doc", async () => {
-    mockProfile = structuredProfile();
+    mockProfile = hybridProfile();
     seedProgram({
       goal: "recomp",
       currentPhase: "base",
@@ -913,7 +917,6 @@ describe("PR-0b-iii — legacy completed:true is not treated as planned", () => 
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
       runDays: [legacyCompletedRunDay()],
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -1282,6 +1285,332 @@ describe("Run19 — a race week built partway through plans no run before today 
   });
 });
 
+describe("H9 — a change of lift days keeps the run plan where it is", () => {
+  // The weekly layout's lift-day change rebuilds the lifts through
+  // `regenerateProgram`, and it built the runs from nothing: a half at week
+  // 10 of 16 went to week 1 of 7 with a 10 km long run, and in a race's
+  // recovery it laid a block for the race already run (engine audit, H9).
+  // This week's Monday, so the whole week is rebuilt; Date only.
+  beforeEach(() => {
+    const monday = parseLocalDate(localWeekKey());
+    monday.setHours(12);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(monday);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Runs Sunday, Tuesday and Thursday; four lift days. */
+  const fourLifts = [
+    { day: 0, type: "run" as const },
+    { day: 1, type: "lift" as const },
+    { day: 2, type: "run" as const },
+    { day: 3, type: "lift" as const },
+    { day: 4, type: "run" as const },
+    { day: 5, type: "lift" as const },
+    { day: 6, type: "lift" as const },
+  ];
+  /** Saturday's lift goes: three lift days, the same run days. */
+  const threeLifts = fourLifts.map((d) =>
+    d.day === 6 ? { day: 6, type: "rest" as const } : d
+  );
+  const blockInputs = {
+    startingPoint: null,
+    runsPaceSPerKm: 330,
+    heldLongKm: 16,
+  };
+  const completedRaces = ["runday_2026-09-13_race"];
+  const programDoc = (extra: Partial<ProgramState>) =>
+    ({
+      goal: "recomp",
+      currentPhase: "base",
+      weekNumber: 3,
+      splitType: "upper_lower",
+      workouts: [],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+      liftWeekKey: localWeekKey(),
+      ...extra,
+    }) as ProgramState;
+  const lastSaved = () =>
+    setDocCalls()[setDocCalls().length - 1].data as ProgramState;
+  const week = (state: ProgramState) =>
+    (state.runDays ?? []).map((d) => ({
+      date: d.date,
+      templateId: d.templateId,
+      type: d.type,
+      userOverride: d.userOverride,
+    }));
+  const liftDayChange = (result: { current: ReturnType<typeof useProgram> }) =>
+    act(async () => {
+      await result.current.regenerateProgram(undefined, 3, {
+        weekSchedule: threeLifts,
+        weeklyRunDaysTarget: 3,
+        profileUpdates: { weekSchedule: threeLifts, weeklyWorkoutsTarget: 3 },
+      });
+    });
+
+  /** A half on the Sunday six weeks on: week 10 of a 16-week block, its
+   *  inputs kept, a race done before it, and Tuesday's run changed by
+   *  hand to 40 minutes easy. */
+  function seedHalfAtWeekTen() {
+    const monday = parseLocalDate(localWeekKey());
+    const raceGoal = {
+      distance: "half" as const,
+      targetDate: localDateString(addLocalDays(monday, 48)),
+    };
+    mockProfile = raceProfile(raceGoal.targetDate, {
+      raceGoal,
+      weekSchedule: fourLifts,
+      weeklyWorkoutsTarget: 4,
+      weeklyRunDaysTarget: 3,
+    });
+    const built = regenerateRacePlan({
+      profile: mockProfile as never,
+      raceGoal,
+      recentLayoff: "none",
+      recentRuns: null,
+      weekSchedule: fourLifts,
+      weeklyRunDays: 3,
+      currentDate: localDateString(monday),
+      weekStart: localWeekKey(),
+      carry: {
+        currentWeek: 9,
+        totalWeeks: 16,
+        blockInputs,
+        shortBase: undefined,
+        completedRaces,
+      },
+    });
+    const runDays = built.runDays.map((d) =>
+      d.dayIndex === 2
+        ? { ...d, templateId: "easy_40", userOverride: "easy_40" }
+        : d
+    );
+    seedProgram(programDoc({ runDays, runPlan: built.runPlan }));
+  }
+
+  it("a race plan keeps its week, long run, block inputs, races done and changed days", async () => {
+    seedHalfAtWeekTen();
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    const saved = lastSaved();
+    expect(saved.runPlan?.currentWeek).toBe(9);
+    expect(saved.runPlan?.totalWeeks).toBe(16);
+    expect(saved.runPlan?.blockInputs).toMatchObject({
+      startingPoint: null,
+      runsPaceSPerKm: 330,
+    });
+    expect(saved.runPlan?.blockInputs?.heldLongKm).toBeGreaterThanOrEqual(16);
+    expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
+    const long = saved.runDays!.find((d) => d.type === "long");
+    expect(long?.templateId).toBe("long_16k_hmp");
+    const tuesday = saved.runDays!.find((d) => d.dayIndex === 2);
+    expect(tuesday?.userOverride).toBe("easy_40");
+    expect(tuesday?.templateId).toBe("easy_40");
+    // The lifts were rebuilt, as the sheet says.
+    expect(saved.weekNumber).toBe(1);
+  });
+
+  it("lays the same runs as the layout's own save", async () => {
+    seedHalfAtWeekTen();
+    const first = mountProgram();
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    markWrites();
+    await act(async () => {
+      await first.result.current.refreshRunSchedule({
+        weekSchedule: threeLifts,
+        weeklyRunDaysTarget: 3,
+      });
+    });
+    const refreshed = lastSaved();
+    first.unmount();
+
+    resetFirestore();
+    writeMark = 0;
+    seedHalfAtWeekTen();
+    const second = mountProgram();
+    await waitFor(() => expect(second.result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(second.result);
+    expect(week(lastSaved())).toEqual(week(refreshed));
+    expect(lastSaved().runPlan).toEqual(refreshed.runPlan);
+  });
+
+  it("a run marked done by hand this week stays done", async () => {
+    // Wednesday: Tuesday's run is behind, marked done by hand.
+    vi.setSystemTime(
+      addLocalDays(parseLocalDate(localWeekKey()), 2).getTime() + 12 * 3600e3
+    );
+    seedHalfAtWeekTen();
+    const stored = readDoc(PROGRAM) as unknown as ProgramState;
+    const tuesday = stored.runDays!.find((d) => d.dayIndex === 2)!;
+    const manualCompletions = { [tuesday.id!]: { completedAt: 1 } };
+    seedProgram({ ...stored, manualCompletions });
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    expect(lastSaved().runDays!.map((d) => d.id)).toContain(tuesday.id);
+    expect(lastSaved().manualCompletions).toEqual(manualCompletions);
+  });
+
+  /** A half run yesterday, in its recovery, the race goal still set. */
+  function seedRecovery(recoveryEndDate: string) {
+    const yesterday = localDateString(addLocalDays(new Date(), -1));
+    const raceGoal = { distance: "half" as const, targetDate: yesterday };
+    mockProfile = raceProfile(yesterday, {
+      raceGoal,
+      weekSchedule: fourLifts,
+      weeklyWorkoutsTarget: 4,
+      weeklyRunDaysTarget: 3,
+    });
+    seedProgram(
+      programDoc({
+        runDays: [],
+        runPlan: {
+          mode: "race_prep",
+          raceGoal,
+          totalWeeks: 16,
+          currentWeek: 15,
+          blockInputs,
+          completedRaces: [...completedRaces, "runday_yesterday_race"],
+          phase: "recovery",
+          recoveryEndDate,
+        },
+      })
+    );
+  }
+
+  it("a plan in its recovery stays in recovery, with no block for the race run", async () => {
+    const recoveryEndDate = localDateString(addLocalDays(new Date(), 10));
+    seedRecovery(recoveryEndDate);
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    const saved = lastSaved();
+    expect(saved.runPlan?.phase).toBe("recovery");
+    expect(saved.runPlan?.recoveryEndDate).toBe(recoveryEndDate);
+    // The block that was run, not a week-long one for the race already run.
+    expect(saved.runPlan?.currentWeek).toBe(15);
+    expect(saved.runPlan?.totalWeeks).toBe(16);
+    expect(saved.runPlan?.completedRaces).toEqual([
+      ...completedRaces,
+      "runday_yesterday_race",
+    ]);
+    // The recovery's own easy runs, graded from the race, from this week.
+    expect(saved.runDays!.length).toBeGreaterThan(0);
+    expect(saved.runDays!.every((d) => d.type === "easy")).toBe(true);
+    expect(saved.runDays!.every((d) => (d.date ?? "") >= localWeekKey())).toBe(
+      true
+    );
+  });
+
+  it("Reset programme keeps a recovery too", async () => {
+    const recoveryEndDate = localDateString(addLocalDays(new Date(), 10));
+    seedRecovery(recoveryEndDate);
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await act(async () => {
+      await result.current.regenerateProgram();
+    });
+    const saved = lastSaved();
+    expect(saved.runPlan?.phase).toBe("recovery");
+    expect(saved.runDays!.every((d) => d.type !== "race")).toBe(true);
+    expect(saved.runDays!.every((d) => (d.date ?? "") >= localWeekKey())).toBe(
+      true
+    );
+  });
+
+  it("a race passed and out of recovery waits for its ending, as it was", async () => {
+    // Recovery ended yesterday; the server clears the race goal a week on.
+    seedRecovery(localDateString(addLocalDays(new Date(), -1)));
+    const before = readDoc(PROGRAM) as unknown as ProgramState;
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await liftDayChange(result);
+    expect(lastSaved().runPlan).toEqual(before.runPlan);
+    expect(lastSaved().runDays).toEqual([]);
+  });
+
+  it("Reset programme keeps a race plan at week 10 of 16 while the lifts restart", async () => {
+    // Reset restarts the lifts only, as it does a starter goal and a plan
+    // with no race date (Run24 (3)); the run plan stays where it is.
+    seedHalfAtWeekTen();
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    markWrites();
+    await act(async () => {
+      await result.current.regenerateProgram();
+    });
+    const saved = lastSaved();
+    expect(saved.weekNumber).toBe(1);
+    expect(saved.weekHistory).toEqual([]);
+    expect(saved.runPlan?.currentWeek).toBe(9);
+    expect(saved.runPlan?.totalWeeks).toBe(16);
+    expect(saved.runPlan?.blockInputs).toMatchObject({ runsPaceSPerKm: 330 });
+    expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
+    expect(saved.runDays!.find((d) => d.type === "long")?.templateId).toBe(
+      "long_16k_hmp"
+    );
+    // A run day changed by hand is the run plan's, and stays.
+    expect(saved.runDays!.find((d) => d.dayIndex === 2)?.userOverride).toBe(
+      "easy_40"
+    );
+  });
+
+  it("a starter goal and a plan with no race date keep a day changed by hand", async () => {
+    for (const runPlan of [
+      { mode: "starter" as const, stage: 3, stageStartedWeek: localWeekKey() },
+      {
+        mode: "rolling" as const,
+        rollingGoal: "keep_fit" as const,
+        rollingWeekKey: localWeekKey(),
+        currentWeek: 4,
+      },
+    ]) {
+      resetFirestore();
+      writeMark = 0;
+      mockProfile = hybridProfile({
+        runMode: runPlan.mode === "starter" ? "starter" : "freeform",
+        weekSchedule: fourLifts,
+        weeklyWorkoutsTarget: 4,
+        weeklyRunDaysTarget: 3,
+      });
+      const tuesday: ScheduledRunDay = {
+        id: "runday_tuesday",
+        dayIndex: 2,
+        templateId: "easy_40",
+        userOverride: "easy_40",
+        type: "easy",
+        status: "planned",
+        date: localDateString(addLocalDays(parseLocalDate(localWeekKey()), 1)),
+        weekKey: localWeekKey(),
+      };
+      seedProgram(programDoc({ runDays: [tuesday], runPlan } as never));
+      const { result, unmount } = mountProgram();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      markWrites();
+      await liftDayChange(result);
+      const saved = lastSaved();
+      expect(saved.runPlan?.mode, runPlan.mode).toBe(runPlan.mode);
+      expect(
+        saved.runDays!.find((d) => d.dayIndex === 2)?.userOverride,
+        runPlan.mode
+      ).toBe("easy_40");
+      unmount();
+    }
+  });
+});
+
 describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => {
   // Pre-PR-1, overrideRunDay only took `dayIndex: number`. V2 docs
   // have stable IDs, and multi-week runDays arrays can share a
@@ -1333,7 +1662,6 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
         plannedRunDay(1, "runday_target_id"),
         plannedRunDay(3, "runday_other_id"),
       ],
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -1368,7 +1696,6 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
       runDays: [plannedRunDay(1, "runday_a"), plannedRunDay(3, "runday_b")],
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -1409,7 +1736,6 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
           status: "skipped",
         },
       ],
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -1429,7 +1755,7 @@ describe("PR-1 — overrideRunDay accepts string id and number dayIndex", () => 
 
 // ─── PR-B regression — refreshRunSchedule REPLACES runDays, never patches ───
 
-describe("PR-B — refreshRunSchedule replaces runDays on race_prep → structured", () => {
+describe("PR-B — refreshRunSchedule replaces runDays, never merges", () => {
   // The inline mode picker (restored in PR-B) sequences
   // `updateProfile({ runMode: "structured" })` then
   // `refreshRunSchedule(...)`. Phase B QA flagged a concern: if
@@ -1451,10 +1777,9 @@ describe("PR-B — refreshRunSchedule replaces runDays on race_prep → structur
   // fails CI before reaching device QA.
 
   // The structured→ direction of this contract is retired: structured is no
-  // longer a target mode, and a legacy structured user's orphaned runDays are
-  // wiped on load instead — held by "Run9: loading a legacy structured user
-  // WIPES the orphaned runDays + runPlan" above, which asserts the wipe write
-  // rather than merely that nothing crashed.
+  // longer a mode (App1 Q25), and a stored structured plan is cleared on
+  // load instead — held by "App1 Q25: a stored plan of the retired
+  // structured mode loads as free running" above.
   //
   // Its test used to sit here as `it.skip`, kept "to preserve the
   // merge-vs-replace intent doc". That reason does not survive reading: the
@@ -1470,11 +1795,10 @@ describe("PR-B — refreshRunSchedule replaces runDays on race_prep → structur
   // race runDays" would be false. Only the marker id and the runPlan mode are
   // checkable here.
 
-  it("race_prep refresh from a structured-shape runDays array also replaces (inverse direction)", async () => {
-    // The reverse case — restoring race_prep from a structured
-    // baseline. Same replace-not-merge contract; if we ever
-    // regress to merging, structured easy_30 entries would leak
-    // into race-period weeks.
+  it("race_prep refresh from an earlier runDays array replaces it (inverse direction)", async () => {
+    // The reverse case — a race plan over run days an earlier plan left.
+    // Same replace-not-merge contract; if we ever regress to merging,
+    // the earlier easy_30 entries would leak into race-period weeks.
     mockProfile = raceProfile(raceHalfAYearOut(), { weeklyRunDaysTarget: 3 });
 
     const structuredPeriodRunDays: ScheduledRunDay[] = [
@@ -1500,7 +1824,6 @@ describe("PR-B — refreshRunSchedule replaces runDays on race_prep → structur
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
       runDays: structuredPeriodRunDays,
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -1749,7 +2072,8 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
      recovery week after it was easy 30s, 30 minutes non-stop. Both writers
      of a recovery week give it that week's run-walk. */
   describe("a new runner's recovery week", () => {
-    const seedRecovery = () => {
+    /** `runDays`: the week's run days as stored, none by default. */
+    const seedRecovery = (runDays: ScheduledRunDay[] = []) => {
       const d = new Date();
       d.setDate(d.getDate() + 10);
       const future = localDateString(d);
@@ -1770,7 +2094,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
         settings: { autoProgression: true, smallPlates: false },
         weekHistory: [],
         programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
-        runDays: [],
+        runDays,
         runPlan: {
           mode: "race_prep",
           raceGoal: { distance: "10k", targetDate: "2099-09-15" },
@@ -1816,20 +2140,45 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     });
 
     it("when the week moves on", async () => {
-      seedRecovery();
-      const { result } = mountProgram();
-      await waitFor(() => expect(result.current.loading).toBe(false), {
-        timeout: 2000,
-      });
-      markWrites();
-      await act(async () => {
-        await result.current.advanceToNextWeek();
-      });
-      expectRunWalk();
+      // The run rollover moves the week on ("Start next week" moves only
+      // the lifts, H21): last week's recovery runs, rolled on this week's
+      // Monday so the week moved into plans all its runs (Run19).
+      const monday = parseLocalDate(localWeekKey());
+      monday.setHours(12);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(monday);
+      try {
+        const lastWeek = localWeekKey(addLocalDays(monday, -7));
+        seedRecovery([
+          {
+            id: "last_week_run",
+            dayIndex: 1,
+            date: lastWeek,
+            weekKey: lastWeek,
+            templateId: "easy_30",
+            type: "easy",
+            status: "planned",
+            completed: false,
+          } as ScheduledRunDay,
+        ]);
+        markWrites();
+        mountProgram();
+        await waitFor(
+          () =>
+            expect(
+              setDocCalls().at(-1)?.data?.runDays?.[0]?.weekKey as
+                string | undefined
+            ).toBe(localWeekKey()),
+          { timeout: 2000 }
+        );
+        expectRunWalk();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
-  it("Lift4 (10) — advanceToNextWeek into race week makes it race week, and says so", async () => {
+  it("Lift4 (10) — advanceToNextWeek into race week makes the lifts race week, and says so", async () => {
     const targetDate = raceDateThreeWeeksOut();
     mockProfile = raceProfile(targetDate);
     seedProgram({
@@ -1865,7 +2214,8 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
 
     const lastWrite = setDocCalls()[setDocCalls().length - 1]
       .data as ProgramState;
-    expect(lastWrite.runPlan?.currentWeek).toBe(3);
+    // The lifts only (H21): the run plan moves into race week on Monday.
+    expect(lastWrite.runPlan?.currentWeek).toBe(2);
     expect(lastWrite.raceWeek).toBe("race");
     expect(lastWrite.currentPhase).toBe("deload");
     expect(vi.mocked(toast.info).mock.calls.map(([text]) => text)).toEqual([
@@ -2008,7 +2358,8 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
 
     const lastWrite = setDocCalls()[setDocCalls().length - 1]
       .data as ProgramState;
-    expect(lastWrite.runPlan?.currentWeek).toBe(6);
+    // The lifts only (H21): the run plan moves into week 6 on Monday.
+    expect(lastWrite.runPlan?.currentWeek).toBe(5);
     expect(lastWrite.raceWeek).toBe("build");
     const lifts = lastWrite.workouts[0].exercises;
     expect(lifts.map((ex) => [ex.exerciseId, ex.sets])).toEqual([
@@ -2017,10 +2368,23 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     ]);
   });
 
-  it("RUN-H1 — advanceToNextWeek mid-recovery keeps the phase + emits a recovery week (not a race regen)", async () => {
-    // A week rolling over while recovery is still active must NOT regenerate a
-    // race plan — that path drops phase/recoveryEndDate via makeRunPlanRecord
-    // and emits race-training runDays. Pre-fix the regen branch wiped recovery.
+  it("RUN-H1 — advanceToNextWeek mid-recovery keeps the phase and the week's recovery runs", async () => {
+    // A manual advance mid-recovery must not regenerate a race plan — that
+    // path drops phase/recoveryEndDate via makeRunPlanRecord and emits
+    // race-training runDays. Pre-fix the regen branch wiped recovery. Since
+    // H21 it moves the lifts only, and the recovery week's runs stay; the
+    // run rollover's recovery week is pinned in weekRollover.test.ts.
+    const thisWeek = localWeekKey();
+    const recoveryRun = {
+      id: `runday_${thisWeek}_1_easy_30`,
+      dayIndex: 1,
+      date: thisWeek,
+      weekKey: thisWeek,
+      templateId: "easy_30",
+      type: "easy",
+      status: "planned",
+      completed: false,
+    } as ScheduledRunDay;
     const future = (() => {
       const d = new Date();
       d.setDate(d.getDate() + 10);
@@ -2040,7 +2404,7 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
       settings: { autoProgression: true, smallPlates: false },
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
-      runDays: [],
+      runDays: [recoveryRun],
       runPlan: {
         mode: "race_prep",
         raceGoal: { distance: "10k", targetDate: "2099-09-15" },
@@ -2071,14 +2435,12 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     // every 4th programme week.
     expect(lastWrite.liftWeekKey! > localWeekKey()).toBe(true);
 
-    // Recovery preserved across the week advance.
+    // Recovery preserved across the week advance, with its week's runs.
     expect(lastWrite.runPlan?.phase).toBe("recovery");
     expect(lastWrite.runPlan?.recoveryEndDate).toBe(future);
-    // The rolled week is a recovery week (easy_30), not race training.
-    expect(lastWrite.runDays!.length).toBeGreaterThan(0);
-    for (const rd of lastWrite.runDays!) {
-      expect(rd.templateId).toBe("easy_30");
-    }
+    expect(lastWrite.runDays?.map((rd) => [rd.id, rd.templateId])).toEqual([
+      [recoveryRun.id, "easy_30"],
+    ]);
   });
 
   // PR-L L5: the recovery-exit `useEffect` that used to clear phase
@@ -2436,7 +2798,7 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
       const day = String(d.getDate()).padStart(2, "0");
       return `${y}-${m}-${day}`;
     })();
-    mockProfile = structuredProfile({ weeklyRunDaysTarget: 2 });
+    mockProfile = hybridProfile({ weeklyRunDaysTarget: 2 });
     seedProgram({
       goal: "recomp",
       currentPhase: "base",
@@ -2459,7 +2821,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
           completed: false,
         } as ScheduledRunDay,
       ],
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -2473,7 +2834,7 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
   });
 
   it("skips freeform users (no runDays to rotate)", async () => {
-    mockProfile = structuredProfile({ runMode: "freeform" });
+    mockProfile = hybridProfile({ runMode: "freeform" });
     seedProgram({
       goal: "recomp",
       currentPhase: "base",
@@ -2485,7 +2846,6 @@ describe("PR-G — auto-rollover on calendar-week change", () => {
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
       runDays: [],
-      runPlan: { mode: "structured" },
     } as ProgramState);
 
     const { result } = mountProgram();
@@ -2520,7 +2880,7 @@ describe("cache-first paint (cold-open latency)", () => {
     // cache paint is racing an actual in-flight read, which is the
     // situation being tested.
     deferReads();
-    mockProfile = structuredProfile({ runMode: "freeform" });
+    mockProfile = hybridProfile({ runMode: "freeform" });
 
     const { result } = mountProgram();
 
@@ -2535,7 +2895,7 @@ describe("cache-first paint (cold-open latency)", () => {
     // First-ever load: nothing cached → getDocFromCache rejects. The server
     // read must still drive the load exactly as it did pre-cache-first.
     resetFirestore(); // no server doc either → initial-creation path
-    mockProfile = structuredProfile({ runMode: "freeform" });
+    mockProfile = hybridProfile({ runMode: "freeform" });
 
     const { result } = mountProgram();
 
@@ -2907,7 +3267,7 @@ describe("PROGRAM-SESSION-ORDER-01 — setNextWorkout writer contract", () => {
     }) as unknown as ProgramState["workouts"][number];
 
   function seedLiftState(extra: Partial<ProgramState> = {}) {
-    mockProfile = structuredProfile();
+    mockProfile = hybridProfile();
     seedProgram({
       goal: "recomp",
       currentPhase: "base",
@@ -3140,7 +3500,7 @@ describe("realignRacePlan reports a refusal instead of a 0-week plan", () => {
   });
 
   it("a plan with no race is not realigned", async () => {
-    mockProfile = structuredProfile();
+    mockProfile = hybridProfile();
     seedRacePlan(localDateString(addLocalDays(new Date(), 70)));
 
     expect(await realign()).toEqual({
@@ -3172,7 +3532,6 @@ describe("SESSION-RESTORE-01 — restore writers reverse a skip", () => {
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
       runDays,
-      runPlan: { mode: "structured" },
     } as ProgramState;
   }
 
@@ -3270,7 +3629,7 @@ describe("SESSION-RESTORE-01 — restore writers reverse a skip", () => {
   });
 
   it("restoreWorkoutDay: clears `skipped` on a non-completed lift day", async () => {
-    mockProfile = structuredProfile();
+    mockProfile = hybridProfile();
     seedProgram(
       stateWith(
         [],
@@ -3309,7 +3668,7 @@ describe("SESSION-RESTORE-01 — restore writers reverse a skip", () => {
   });
 
   it("restoreWorkoutDay: refuses a completed lift day (no command sent)", async () => {
-    mockProfile = structuredProfile();
+    mockProfile = hybridProfile();
     seedProgram(
       stateWith(
         [],
@@ -3356,7 +3715,6 @@ describe("RUN-RESCHEDULE-01 — moveRunDay", () => {
       weekHistory: [],
       programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
       runDays,
-      runPlan: { mode: "structured" },
     } as ProgramState;
   }
 
@@ -4107,7 +4465,7 @@ describe("the week rollover waits for a finish (Lift4)", () => {
    the clock it starts. Nothing reads these fields yet, by design. ── */
 describe("per-set evidence survives the save (D2)", () => {
   it("writes set type, RPE and the planned pair onto the workout doc", async () => {
-    mockProfile = structuredProfile({ runMode: "freeform" });
+    mockProfile = hybridProfile({ runMode: "freeform" });
     resetFirestore();
 
     const { result } = mountProgram();
@@ -4351,7 +4709,7 @@ describe("refetchProgramState keeps programState byte-equal to the store", () =>
   // regenerate — or from the rollover conflict loop the mirror's test
   // describes, since the rollover's refusal handler refetches too.
   it("a workouts-changing write after a refetch is not refused", async () => {
-    mockProfile = structuredProfile();
+    mockProfile = hybridProfile();
     seedProgram({
       goal: "recomp",
       currentPhase: "base",

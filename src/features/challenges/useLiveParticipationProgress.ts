@@ -3,11 +3,16 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { logger } from "@/lib/logger";
 
+const LIVE_PARTICIPATION_METRICS = new Set([
+  "active_days",
+  "training_minutes",
+]);
 const EMPTY_PROGRESS = {};
 
-/** Live server backfill and edit results for the rotating participation goal.
- * Only active/recently ended definitions supplied by useChallenges are watched:
- * normally this month's edition and, for seven days, the previous finale.
+/** Live server backfill and edit results for active/recently ended
+ * participation goals (active_days, training_minutes). Other metrics receive
+ * short-lived post-join backfill watches inside useChallenges so unjoined
+ * challenges don't hold open persistent listeners.
  * A null entry is an observed missing document, not an unread value. */
 export function useLiveParticipationProgress<T>(
   uid: string | null,
@@ -17,9 +22,7 @@ export function useLiveParticipationProgress<T>(
     [
       ...new Set(
         tracked
-          .filter(
-            (c) => c.metric === "active_days" || c.metric === "training_minutes"
-          )
+          .filter((c) => LIVE_PARTICIPATION_METRICS.has(c.metric))
           .map((c) => c.id)
       ),
     ].sort()

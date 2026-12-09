@@ -93,10 +93,12 @@ describe("NewBestMoment", () => {
     expect(screen.getByText("New best")).toHaveClass("text-achievement-strong");
   });
 
-  it("enters with a small scale and fade when motion is allowed", () => {
+  it("enters with a fade and no scale when motion is allowed: the docked card is frosted, and a blur is never animated", () => {
     reduceMotion(false);
     render(<NewBestMoment moment={moment()} />);
-    expect(screen.getByTestId("new-best-moment").style.opacity).toBe("0");
+    const card = screen.getByTestId("new-best-moment");
+    expect(card.style.opacity).toBe("0");
+    expect(card.style.transform).not.toMatch(/scale/);
   });
 
   it("appears without moving under Reduce Motion", () => {
@@ -105,5 +107,17 @@ describe("NewBestMoment", () => {
     const card = screen.getByTestId("new-best-moment");
     expect(card.style.opacity).toBe("1");
     expect(card.style.transform).not.toMatch(/scale\(0\.9/);
+  });
+
+  it("renders a slim banner without the duplicate thumbnail when stacked in compact mode", () => {
+    const onUndo = vi.fn();
+    render(<NewBestMoment moment={moment()} compact onUndo={onUndo} />);
+    const card = screen.getByTestId("new-best-moment");
+    expect(card).toHaveTextContent("New best");
+    expect(card).toHaveTextContent("Bench Press");
+    expect(card).toHaveTextContent("82.5 kg × 8");
+    expect(card.querySelector("[data-thumb]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
+    expect(onUndo).toHaveBeenCalledTimes(1);
   });
 });

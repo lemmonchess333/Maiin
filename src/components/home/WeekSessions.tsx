@@ -23,7 +23,7 @@ export default function WeekSessions({
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <p className="text-sm text-muted-foreground">
-        <span className="text-2xl font-extrabold leading-none font-figure tabular-nums text-foreground">
+        <span className="text-2xl font-extrabold leading-none font-figure tabular-nums tracking-tight text-foreground">
           {done}
         </span>{" "}
         {of !== null ? (

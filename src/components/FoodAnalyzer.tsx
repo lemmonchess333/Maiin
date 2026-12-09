@@ -13,9 +13,17 @@ import {
   useFoodFavourites,
   type FoodFavourite,
 } from "@/hooks/useFoodFavourites";
-import { THEME } from "@/lib/theme";
-import { RotateCcw, Check, Plus, Minus, Download, X } from "lucide-react";
-import { motion } from "framer-motion";
+import {
+  AlertTriangle,
+  RotateCcw,
+  Check,
+  Plus,
+  Minus,
+  Download,
+  X,
+} from "lucide-react";
+import { m } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import { Drawer } from "vaul";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
@@ -120,11 +128,19 @@ type MealResult = {
     protein: number;
     carbs: number;
     fat: number;
+    fiber?: number;
+    sugar?: number;
+    sodium?: number;
+    micros?: import("@/hooks/useMeals").MealMicros;
   }>;
   totalCalories: number;
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
+  totalFiber?: number;
+  totalSugar?: number;
+  totalSodium?: number;
+  totalMicros?: import("@/hooks/useMeals").MealMicros;
   confidence: "high" | "medium" | "low" | "barcode" | "database" | "manual";
   imageUrl?: string;
   barcode?: string;
@@ -162,7 +178,8 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
   // One converter for OFF data, shared with the Food search results —
   // see src/lib/offNutrition.ts for the per-100 g → per-serving contract.
   const portion = offProductToPortion(data.product, "Barcode item");
-  const { name, brand, calories, protein, carbs, fat } = portion;
+  const { name, brand, calories, protein, carbs, fat, fiber, sugar, sodium, micros } =
+    portion;
 
   return {
     foodName: name,
@@ -177,12 +194,20 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
         protein,
         carbs,
         fat,
+        ...(fiber !== undefined ? { fiber } : {}),
+        ...(sugar !== undefined ? { sugar } : {}),
+        ...(sodium !== undefined ? { sodium } : {}),
+        ...(micros ? { micros } : {}),
       },
     ],
     totalCalories: calories,
     totalProtein: protein,
     totalCarbs: carbs,
     totalFat: fat,
+    ...(fiber !== undefined ? { totalFiber: fiber } : {}),
+    ...(sugar !== undefined ? { totalSugar: sugar } : {}),
+    ...(sodium !== undefined ? { totalSodium: sodium } : {}),
+    ...(micros ? { totalMicros: micros } : {}),
     confidence: "barcode",
     unitConfidence: portion.unitConfidence,
   };
@@ -229,9 +254,9 @@ const SAVED_FLASH_MS = 500;
 function AnimatedCalories({ value }: { value: number }) {
   const display = useCountUp(value);
   return (
-    <motion.span className="text-xl font-extrabold font-figure tabular-nums">
+    <m.span className="text-xl font-extrabold font-figure tabular-nums">
       {display}
-    </motion.span>
+    </m.span>
   );
 }
 
@@ -653,6 +678,35 @@ export default function FoodAnalyzer({
         ? meal.foodName
         : buildFoodNameFromItems(persistedItems, meal.foodName);
 
+      const scaleMicros = (
+        bag: import("@/hooks/useMeals").MealMicros | undefined,
+        factor: number
+      ): import("@/hooks/useMeals").MealMicros | undefined => {
+        if (!bag) return undefined;
+        const out: import("@/hooks/useMeals").MealMicros = {};
+        for (const [k, v] of Object.entries(bag)) {
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+          }
+        }
+        return Object.keys(out).length > 0 ? out : undefined;
+      };
+      const scaledFiber =
+        !isMultiItem && meal.totalFiber != null
+          ? Math.round(meal.totalFiber * s * 10) / 10
+          : undefined;
+      const scaledSugar =
+        !isMultiItem && meal.totalSugar != null
+          ? Math.round(meal.totalSugar * s * 10) / 10
+          : undefined;
+      const scaledSodium =
+        !isMultiItem && meal.totalSodium != null
+          ? Math.round(meal.totalSodium * s)
+          : undefined;
+      const scaledMicros = !isMultiItem
+        ? scaleMicros(meal.totalMicros, s)
+        : undefined;
+
       const mealRef = await createMealEntry(uid, {
         date,
         foodName: derivedFoodName,
@@ -661,6 +715,10 @@ export default function FoodAnalyzer({
         totalProtein: Math.round(displayTotals.protein),
         totalCarbs: Math.round(displayTotals.carbs),
         totalFat: Math.round(displayTotals.fat),
+        ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
+        ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
+        ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
+        ...(scaledMicros ? { totalMicros: scaledMicros } : {}),
         confidence: meal.confidence,
         barcode: meal.barcode || null,
         brand: meal.brand || null,
@@ -937,7 +995,7 @@ export default function FoodAnalyzer({
        browser-internal string "Failed to fetch", the dishonest cousin
        of the modal's "You're offline" one tab over. */
     if (!navigator.onLine) {
-      const msg = "You’re offline — barcode lookup needs a connection.";
+      const msg = "You’re offline. Barcode lookup needs a connection.";
       setBarcodeError(msg);
       toast.error(msg, { id: "barcode-offline" });
       return "unreachable";
@@ -1103,7 +1161,7 @@ export default function FoodAnalyzer({
           empty state replaces it because there's nothing useful
           to review. */}
       {aiResultIsEmpty && !showError && !showLoading && (
-        <div className="bg-card rounded-2xl border border-border p-4 space-y-3">
+        <div className="bg-card rounded-2xl border border-border p-4 space-y-3 surface-flat dark:border-transparent">
           <div className="space-y-1">
             <p className="text-base font-semibold text-foreground">
               Couldn’t identify food
@@ -1160,7 +1218,7 @@ export default function FoodAnalyzer({
         {activeResult && (
           <>
             <div className="flex justify-center pt-3 pb-1">
-              <div className="h-1 w-10 rounded-full bg-border" />
+              <div className="h-1 w-10 rounded-full sheet-handle" />
             </div>
             <div
               data-testid="scan-result-sheet"
@@ -1175,10 +1233,13 @@ export default function FoodAnalyzer({
                   className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning-bg text-warning-strong flex items-start gap-2"
                   role="status"
                 >
-                  <span aria-hidden="true">⚠</span>
+                  <AlertTriangle
+                    className="size-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
                   <div className="text-xs leading-relaxed">
                     <span className="font-semibold">
-                      AI estimate — review carefully.
+                      AI estimate. Review carefully.
                     </span>
                     <span className="ml-1 opacity-80">
                       Some items may need correcting before you save.
@@ -1295,11 +1356,11 @@ export default function FoodAnalyzer({
                     );
                     if (item.removed) {
                       return (
-                        <motion.div
+                        <m.div
                           key={`${item.name}-${i}-removed`}
                           initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.25 }}
+                          transition={{ duration: 0.25, ease: EASE_OUT }}
                           /* An item row's height, so Restore's tap area
                              reaches past this row by the 4px the item
                              controls reach past theirs: the areas meet
@@ -1315,21 +1376,22 @@ export default function FoodAnalyzer({
                             aria-label={`Restore ${item.name}`}
                             /* 16px of text, reaching 14px past it each
                                side: a 44px tap area. */
-                            className="flex items-center gap-1 text-xs font-medium text-lifting-strong hover:opacity-80 transition active:scale-95 shrink-0 relative before:absolute before:-inset-3.5 before:content-['']"
+                            className="flex items-center gap-1 text-xs font-medium text-foreground hover:opacity-80 transition active:scale-95 shrink-0 relative before:absolute before:-inset-3.5 before:content-['']"
                           >
                             <RotateCcw className="size-3" />
                             Restore
                           </button>
-                        </motion.div>
+                        </m.div>
                       );
                     }
                     return (
-                      <motion.div
+                      <m.div
                         key={`${item.name}-${i}`}
                         initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{
                           duration: 0.25,
+                          ease: EASE_OUT,
                           delay: Math.min(i, 6) * 0.05,
                         }}
                         className="flex items-center gap-2"
@@ -1390,12 +1452,12 @@ export default function FoodAnalyzer({
                                16px gap lets the two reaches meet rather
                                than overlap, where this one, drawn later,
                                would take every tap. */
-                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition-all shrink-0"
+                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition shrink-0"
                           >
                             <X className="size-3.5" />
                           </button>
                         )}
-                      </motion.div>
+                      </m.div>
                     );
                   })}
                 </div>
@@ -1470,8 +1532,9 @@ export default function FoodAnalyzer({
                   allRemoved ||
                   (isBarcode && barcodeServings === null)
                 }
-                /* Saved-state fill from the palette. */
-                style={saved ? { background: THEME.success } : undefined}
+                /* Saved keeps the button's own fill: the tick and the word
+                   say it (DS10 call 4: success green is a tick, not a
+                   fill). */
               >
                 {saved ? (
                   <>

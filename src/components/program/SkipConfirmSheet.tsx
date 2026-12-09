@@ -32,19 +32,18 @@ export default function SkipConfirmSheet({
       title={`Skip ${sessionName}?`}
       hideHeader
       overlayClassName="z-[102]"
-      className="z-[103] border-t border-border"
+      className="z-[103]"
     >
       <div className="px-5 pb-6 pt-3">
         {/* Drag handle */}
-        <div className="w-9 h-1 rounded-full bg-border mx-auto" />
+        <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
 
         <div className="mt-5 space-y-2">
           <p className="text-base font-semibold text-foreground">
             Skip {sessionName}?
           </p>
           <p className="text-sm text-muted-foreground">
-            It won’t count toward this week. The session resets next week — past
-            weeks stay viewable from the week navigator.
+            It won’t count toward this week.
           </p>
         </div>
 

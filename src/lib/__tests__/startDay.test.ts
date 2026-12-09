@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   beforeStart,
   daysSinceStart,
+  planStartDayKey,
   scheduledDaysSinceStart,
   startDayKey,
 } from "../startDay";
@@ -73,5 +74,28 @@ describe("daysSinceStart", () => {
     expect(daysSinceStart("2026-10-02", "2026-10-02")).toBe(1);
     expect(daysSinceStart("2026-10-02", "2026-10-09")).toBe(8);
     expect(daysSinceStart(null, "2026-10-09")).toBeNull();
+  });
+});
+
+describe("planStartDayKey", () => {
+  it("is setup's day when the plan was made after the account", () => {
+    expect(planStartDayKey(at(2026, 10, 2), at(2026, 10, 9))).toBe(
+      "2026-10-09"
+    );
+  });
+
+  it("is the account's day when setup is stamped earlier or the same day", () => {
+    expect(planStartDayKey(at(2026, 10, 9), at(2026, 10, 9, 8))).toBe(
+      "2026-10-09"
+    );
+    expect(planStartDayKey(at(2026, 10, 9), at(2026, 10, 2))).toBe(
+      "2026-10-09"
+    );
+  });
+
+  it("falls back to whichever is known, and is unknown with neither", () => {
+    expect(planStartDayKey(at(2026, 10, 2), undefined)).toBe("2026-10-02");
+    expect(planStartDayKey(undefined, at(2026, 10, 9))).toBe("2026-10-09");
+    expect(planStartDayKey({}, {})).toBeNull();
   });
 });

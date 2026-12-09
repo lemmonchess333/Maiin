@@ -509,8 +509,17 @@ export async function unregisterDeviceToken(uid: string): Promise<void> {
   let binding = readStoredDeviceBindings()[uid];
   try {
     if (await isPushSupported()) {
-      canDeleteLocalToken = true;
-      if (!binding && isCurrentUser(uid, generation)) {
+      /* With no binding stored, a token can exist on this device only where
+         push is allowed. Never ask for one where it isn't: on the web
+         Firebase's getToken asks for notification permission while it is
+         "default", and on the iPhone the plugin's getToken turns FCM
+         auto-init on for good and mints a token over the network, so
+         signing out showed the browser's prompt, or sent a claim that could
+         fail and refuse the sign-out, for someone who never turned push on.
+         A stored binding is always released, below. */
+      canDeleteLocalToken =
+        Boolean(binding) || (await hasRemotePushPermission());
+      if (!binding && canDeleteLocalToken && isCurrentUser(uid, generation)) {
         const token = await getDevicePushToken().catch(() => null);
         if (token && isCurrentUser(uid, generation)) {
           binding = {

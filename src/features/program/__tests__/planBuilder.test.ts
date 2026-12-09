@@ -30,7 +30,7 @@ import { isRaceBuildWeek, raceBlockWeek } from "../weekPrescription";
 import { loadsTheLegs } from "../easierToday";
 import { roleRepsFor, takesBodyweightFloor } from "../roleTable";
 import { exerciseRole } from "../exerciseRole";
-import { represcribeWorkouts } from "../represcribe";
+import { represcribeWorkouts, scaleLoadForReps } from "../represcribe";
 import { getExerciseById } from "@/lib/exercises";
 import { liftIndexForDayOfWeek, type ScheduleDay } from "@/lib/scheduleUtils";
 import { longRunDayOf } from "../runPlacement";
@@ -76,7 +76,7 @@ describe("buildPlan · purity", () => {
   // identity, runPlan metadata, profileUpdates).
 
   it("weekSchedule + profileUpdates + runDays-without-workouts are byte-identical across calls", () => {
-    const input = makeInput({ runMode: "structured", weeklyRunDays: 3 });
+    const input = makeInput({ runMode: "starter", weeklyRunDays: 3 });
     const a = buildPlan(input);
     const b = buildPlan(input);
     expect(a.weekSchedule).toEqual(b.weekSchedule);
@@ -167,9 +167,7 @@ describe("buildPlan · output shape", () => {
   });
 
   it("profileUpdates writes BOTH weeklyRunDaysTarget and weeklyRunsTarget (legacy field sync)", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     expect(out.profileUpdates.weeklyRunDaysTarget).toBe(3);
     expect(out.profileUpdates.weeklyRunsTarget).toBe(3);
   });
@@ -230,22 +228,18 @@ describe("buildPlan · freeform mode", () => {
   });
 });
 
-/* ─── Mode: structured ──────────────────────────────────────── */
+/* ─── A plan with run days and no race: the starter goal's ────── */
 
-describe("buildPlan · structured mode", () => {
+describe("buildPlan · starter mode", () => {
   it("produces runDays without raceGoal", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     expect(out.programState.runDays?.length).toBeGreaterThan(0);
-    expect(out.programState.runPlan?.mode).toBe("structured");
+    expect(out.programState.runPlan?.mode).toBe("starter");
     expect(out.programState.runPlan?.raceGoal).toBeUndefined();
   });
 
   it("every runDay has id / date / weekKey / status", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     (out.programState.runDays ?? []).forEach((rd) => {
       expect(rd.id).toBeTruthy();
       expect(rd.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -255,9 +249,7 @@ describe("buildPlan · structured mode", () => {
   });
 
   it("initial runDays status is 'planned'", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     (out.programState.runDays ?? []).forEach((rd) => {
       expect(rd.status).toBe("planned");
     });
@@ -266,7 +258,7 @@ describe("buildPlan · structured mode", () => {
   it("weekSchedule has correct run-day count", () => {
     const out = buildPlan(
       makeInput({
-        runMode: "structured",
+        runMode: "starter",
         liftDays: 3,
         weeklyRunDays: 2,
       })
@@ -280,7 +272,7 @@ describe("buildPlan · structured mode", () => {
   it("handles hybrid (overflow to Both days)", () => {
     const out = buildPlan(
       makeInput({
-        runMode: "structured",
+        runMode: "starter",
         liftDays: 6,
         weeklyRunDays: 2,
       })
@@ -457,17 +449,18 @@ describe("buildPlan · a plan made mid-week plans no run before that day (Run19)
     expect(made(sunday).programState.runPlan).toEqual(monday.runPlan);
   });
 
-  it("plans a structured week from that day too", () => {
+  it("plans a starter week from that day too", () => {
     const runs = runsOf(
       buildPlan(
         makeInput({
           currentDate: thursday,
-          runMode: "structured",
+          runMode: "starter",
           liftDays: 3,
           weeklyRunDays: 4,
         })
       )
     );
+    expect(runs.length).toBeGreaterThan(0);
     expect(runs.every((run) => run.date! >= thursday)).toBe(true);
   });
 });
@@ -577,9 +570,7 @@ describe("buildPlan · no heavy legs the day before an ultra's back-to-back", ()
 
 describe("validatePlanOutput", () => {
   it("accepts a freshly built plan", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     expect(() => validatePlanOutput(out)).not.toThrow();
   });
 
@@ -590,9 +581,7 @@ describe("validatePlanOutput", () => {
   });
 
   it("throws when runDay missing id", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     const bad = {
       ...out,
       programState: {
@@ -606,9 +595,7 @@ describe("validatePlanOutput", () => {
   });
 
   it("throws when runDay date is UTC ISO format", () => {
-    const out = buildPlan(
-      makeInput({ runMode: "structured", weeklyRunDays: 3 })
-    );
+    const out = buildPlan(makeInput({ runMode: "starter", weeklyRunDays: 3 }));
     const bad = {
       ...out,
       programState: {
@@ -1416,7 +1403,7 @@ describe("firstLiftWeekKey — the week a fresh plan's rollover counts from", ()
     }
   });
 
-  it("keeps an anchor already ahead through a settings save, and only that", () => {
+  it("keeps the anchor a settings save finds, ahead or behind", () => {
     const save = (liftWeekKey: string) =>
       firstLiftWeekKey({
         currentDate: "2026-10-03",
@@ -1425,7 +1412,11 @@ describe("firstLiftWeekKey — the week a fresh plan's rollover counts from", ()
       });
     expect(save("2026-10-05")).toBe("2026-10-05");
     expect(save("2026-09-28")).toBe("2026-09-28");
-    expect(save("2026-09-21")).toBe("2026-09-28");
+    // Behind: the plan has not rolled yet (a session still on the phone
+    // holds the rollover), and the rollover moves it on from its own week.
+    // Stamped with this week, last week's done lifts became this week's
+    // (engine audit, 30 November 2026, K2).
+    expect(save("2026-09-21")).toBe("2026-09-21");
   });
 });
 
@@ -1601,6 +1592,68 @@ describe("buildPlan · a rebuild inside a lighter week", () => {
     expect(saved.workouts).toEqual(lighter.workouts);
   });
 
+  /* F7 (engine audit, 30 November 2026): the race taken away in its own
+     week left the lifts in race week, two rested and one at half weight,
+     the week after at two sets and normal a fortnight on. */
+  it("gives the week back when a save takes the race away in race week", () => {
+    const fullBody = { liftDays: 3, preferredSplit: "full_body" as const };
+    const fresh = buildPlan(
+      makeInput({
+        ...fullBody,
+        bodyweightKg: 80,
+        runMode: "race_prep",
+        weeklyRunDays: 3,
+        raceGoal: { distance: "half", targetDate: "2026-08-30" },
+      })
+    ).programState;
+    expect(fresh.runPlan?.mode).toBe("race_prep");
+    const trained = {
+      ...fresh,
+      workouts: fresh.workouts.map((d) => ({
+        ...d,
+        completed: true,
+        exercises: d.exercises.map((e) => ({
+          ...e,
+          performanceHistory: [
+            {
+              date: "2026-05-10",
+              weight: e.weight,
+              repsCompleted: e.reps,
+              repsTarget: e.reps,
+            },
+          ],
+        })),
+      })),
+    };
+    const raceWeek = advanceWeek(trained, "intermediate", undefined, {
+      weekIndex: 15,
+      totalWeeks: 16,
+      distance: "half",
+    });
+    expect(raceWeek.raceWeek).toBe("race");
+    expect(raceWeek.workouts.some((d) => d.skipped)).toBe(true);
+    const saved = buildPlan(
+      makeInput({
+        ...fullBody,
+        bodyweightKg: 80,
+        runMode: "freeform",
+        existingState: raceWeek,
+        preserveHistory: true,
+      })
+    ).programState;
+    expect(saved.raceWeek).toBeUndefined();
+    expect(saved.currentPhase).toBe("progression");
+    expect(saved.workouts.some((d) => d.skipped)).toBe(false);
+    // Each lift back at the weight and sets of the week before race week.
+    const weights = (state: ProgramState) =>
+      state.workouts.flatMap((d) =>
+        d.exercises.map((e) => [e.exerciseId, e.weight, e.sets])
+      );
+    expect(weights(saved)).toEqual(
+      weights(advanceWeek(trained, "intermediate"))
+    );
+  });
+
   it("keeps race week one short session, its legs halved once", () => {
     const fullBody = { liftDays: 3, preferredSplit: "full_body" as const };
     const fresh = buildPlan(
@@ -1666,5 +1719,222 @@ describe("buildPlan · a rebuild inside a lighter week", () => {
     // Halved once, from the plan's own weights, which the week after gives
     // back.
     expect(legsOf(rebuilt)).toEqual(before);
+    // Its one session done, new lift days keep it done and lay no second
+    // one: the other days are the plan's, skipped again (F5).
+    const done = buildPlan(
+      makeInput({
+        liftDays: 2,
+        preferredSplit: "full_body",
+        bodyweightKg: 80,
+        existingState: {
+          ...raceWeek,
+          workouts: raceWeek.workouts.map((d, i) =>
+            i === 0 ? { ...d, completed: true, completedWorkoutId: "w1" } : d
+          ),
+        },
+        preserveHistory: true,
+      })
+    ).programState;
+    expect(done.workouts.map((d) => [!!d.completed, !!d.skipped])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect(done.workouts[0].completedWorkoutId).toBe("w1");
+  });
+});
+
+/* Engine audit, 30 November 2026 (docs/training-engine-2026-11, item 1): a
+   change of lift days builds new slots, and each took its weight from the
+   last saved session, so race week's half weight, or an Easier today
+   session's, became the plan's for good; with no saved sets read, the
+   profile's first guess did. The old plan's own weight comes first. */
+describe("buildPlan · a change of lift days keeps the plan's own weights", () => {
+  const fullBody = { liftDays: 3, preferredSplit: "full_body" as const };
+  const trained = (state: ProgramState, bump = 0): ProgramState => ({
+    ...state,
+    workouts: state.workouts.map((d) => ({
+      ...d,
+      completed: true,
+      exercises: d.exercises.map((e) => {
+        const weight = e.weight > 0 ? e.weight + bump : e.weight;
+        return {
+          ...e,
+          weight,
+          lastSuccessfulWeight: weight,
+          lastAttemptedWeight: weight,
+          performanceHistory: [
+            {
+              date: "2026-05-10",
+              weight,
+              repsCompleted: e.reps,
+              repsTarget: e.reps,
+            },
+          ],
+        };
+      }),
+    })),
+  });
+  /** Each loaded lift's own weight in each slot of a plan, at its reps:
+   *  the weight its stash goes back to where race week has lightened it. */
+  const own = (state: ProgramState) => {
+    const out = new Map<string, { weight: number; reps: number }[]>();
+    for (const d of state.workouts)
+      for (const e of d.exercises) {
+        const weight = Math.max(e.weight, e.preDeloadWeight ?? 0);
+        if (weight > 0)
+          out.set(e.exerciseId, [
+            ...(out.get(e.exerciseId) ?? []),
+            { weight, reps: e.baseReps ?? e.reps },
+          ]);
+      }
+    return out;
+  };
+  /** Every lift the rebuilt week shares with the old plan starts where the
+   *  old plan had it, moved to the most reps the new week asks of it (one
+   *  load across its days), and nowhere lighter. */
+  function expectKept(before: ProgramState, after: ProgramState) {
+    const was = own(before);
+    const topReps = new Map<string, number>();
+    for (const d of after.workouts)
+      for (const e of d.exercises)
+        topReps.set(
+          e.exerciseId,
+          Math.max(topReps.get(e.exerciseId) ?? 0, e.baseReps ?? e.reps)
+        );
+    let shared = 0;
+    for (const d of after.workouts)
+      for (const e of d.exercises) {
+        const old = was.get(e.exerciseId);
+        if (!old || e.repUnit === "seconds") continue;
+        if (getExerciseById(e.exerciseId)?.equipment === "Bodyweight") continue;
+        shared++;
+        const reps = topReps.get(e.exerciseId)!;
+        const floor = Math.min(
+          ...old.map((slot) => scaleLoadForReps(slot.weight, slot.reps, reps))
+        );
+        expect(
+          Math.max(e.weight, e.preDeloadWeight ?? 0),
+          `${e.exerciseId} at ${String(reps)}`
+        ).toBeGreaterThanOrEqual(floor - 1e-9);
+      }
+    expect(shared).toBeGreaterThan(2);
+  }
+  const lastSetsAt = (state: ProgramState, share: number) =>
+    new Map(
+      [...own(state)].map(([id, [{ weight, reps }]]) => [
+        id,
+        [reps, reps].map((r) => ({ weightKg: weight * share, reps: r })),
+      ])
+    );
+
+  it("after race week's half-weight session", () => {
+    const fresh = buildPlan(
+      makeInput({ ...fullBody, bodyweightKg: 80 })
+    ).programState;
+    const raceWeek = advanceWeek(trained(fresh), "intermediate", undefined, {
+      weekIndex: 15,
+      totalWeeks: 16,
+      distance: "half",
+    });
+    expect(raceWeek.raceWeek).toBe("race");
+    // The session done at the half weights the plan set out.
+    const lastSets = new Map(
+      raceWeek.workouts[0].exercises
+        .filter((e) => e.weight > 0)
+        .map((e) => [
+          e.exerciseId,
+          [e.reps, e.reps].map((reps) => ({ weightKg: e.weight, reps })),
+        ])
+    );
+    const rebuilt = buildPlan(
+      makeInput({
+        liftDays: 4,
+        bodyweightKg: 80,
+        existingState: raceWeek,
+        preserveHistory: true,
+        lastSets,
+      })
+    ).programState;
+    expectKept(raceWeek, rebuilt);
+  });
+
+  it("after an Easier today session", () => {
+    const fresh = buildPlan(
+      makeInput({ ...fullBody, bodyweightKg: 80 })
+    ).programState;
+    const plan = trained(fresh);
+    const rebuilt = buildPlan(
+      makeInput({
+        liftDays: 4,
+        bodyweightKg: 80,
+        existingState: plan,
+        preserveHistory: true,
+        lastSets: lastSetsAt(plan, 0.85),
+      })
+    ).programState;
+    expectKept(plan, rebuilt);
+  });
+
+  it("when the saved sets could not be read", () => {
+    const fresh = buildPlan(
+      makeInput({ ...fullBody, bodyweightKg: 80 })
+    ).programState;
+    // Twenty kilos past the profile's guess on every loaded lift.
+    const plan = trained(fresh, 20);
+    const rebuilt = buildPlan(
+      makeInput({
+        liftDays: 4,
+        bodyweightKg: 80,
+        existingState: plan,
+        preserveHistory: true,
+      })
+    ).programState;
+    expectKept(plan, rebuilt);
+  });
+});
+
+/* Owner, 29 November 2026: a plan built, reset or rebuilt starts a lift it
+   has no history for from the person's saved sets (`lastSets`), and from
+   the profile only for a lift they have never done. */
+describe("buildPlan · first weights from the person's saved sets", () => {
+  const lastSets = new Map([
+    ["bench-press", [6, 6, 6, 6].map((reps) => ({ weightKg: 82.5, reps }))],
+  ]);
+  const weightOf = (
+    plan: ReturnType<typeof buildPlan>,
+    exerciseId: string
+  ): number[] =>
+    plan.programState.workouts.flatMap((d) =>
+      d.exercises
+        .filter((e) => e.exerciseId === exerciseId)
+        .map((e) => e.weight)
+    );
+
+  it("starts the bench from them, and every other lift as before", () => {
+    const input = makeInput({ bodyweightKg: 82, sex: "male" });
+    const before = buildPlan(input);
+    const after = buildPlan({ ...input, lastSets });
+    expect(weightOf(before, "bench-press").length).toBeGreaterThan(0);
+    for (const w of weightOf(after, "bench-press")) expect(w).toBe(82.5);
+    for (const w of weightOf(before, "bench-press"))
+      expect(w).toBeLessThan(82.5);
+    const others = (plan: ReturnType<typeof buildPlan>) =>
+      plan.programState.workouts.flatMap((d) =>
+        d.exercises
+          .filter((e) => e.exerciseId !== "bench-press")
+          .map((e) => [e.exerciseId, e.weight])
+      );
+    expect(others(after)).toEqual(others(before));
+  });
+
+  it("changes nothing for a new account with no sets", () => {
+    const input = makeInput({ bodyweightKg: 82, sex: "male" });
+    const weights = (plan: ReturnType<typeof buildPlan>) =>
+      plan.programState.workouts.flatMap((d) =>
+        d.exercises.map((e) => [e.exerciseId, e.weight])
+      );
+    expect(weights(buildPlan({ ...input, lastSets: new Map() }))).toEqual(
+      weights(buildPlan(input))
+    );
   });
 });

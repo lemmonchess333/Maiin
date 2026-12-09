@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bell } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
-import { subscribeNotificationScheduleChanges } from "@/lib/notificationScheduleEvents";
 import { Toggle } from "@/components/ui/Toggle";
 import Select from "@/components/ui/Select";
 import { haptic } from "@/lib/haptic";
@@ -11,23 +10,13 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import {
   getNotificationPermissionState,
   requestNotificationPermission,
-  getPendingNotifications,
-  sendTestNotification,
   type NotificationPermissionState,
   type PendingNotification,
-  type TestNotificationKind,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
 import type { MealReminders } from "@/hooks/useMealReminders";
 import type { WorkoutReminders } from "@/hooks/useWorkoutReminders";
-import { WORKOUT_REMINDER_IDS } from "@/lib/workoutReminderCopy";
-import { REVIEW_NOTIFICATION_ID } from "@/lib/reviewReminder";
 import {
-  FIRST_WEEK_NOTIFICATION_ID,
-  STREAK_NOTIFICATION_ID,
-} from "@/hooks/streakNotificationId";
-import {
-  reminderDelivery,
   STREAK_REMINDER_HOURS,
   type ReminderDelivery,
   type ReviewReminderChoice,
@@ -36,8 +25,6 @@ import {
 import { pushTurnedOn, type PushOnlyType } from "@/lib/pushConsent";
 import { useUid } from "@/lib/auth";
 import { usePushSettings } from "@/hooks/usePushSettings";
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
 import {
   isPushSupported,
   isRemotePushOffered,
@@ -55,22 +42,18 @@ import { isNativePlatform } from "@/lib/platform";
    one word, and a time field ran off the screen. At the designed size
    every row is one line, as before. */
 const ROW =
-  "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted";
+  "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted chip-edge";
 const LABEL = "min-w-[min(100%,8em)] flex-1";
 
 /** The kinds only the server can send, each with no time and no phone
  *  copy, so each is one switch that needs push. */
 const PUSH_ONLY_ROWS: readonly [PushOnlyType, string, string | null][] = [
   ["badge", "Badge unlocked", null],
-  [
-    "challenges",
-    "Monthly challenges",
-    "One alert near the start of each month, around 09:00 in your time zone. Tap it to see the new challenges.",
-  ],
+  ["challenges", "Monthly challenges", "Near the start of each month"],
   [
     "challengeReminders",
     "Monthly challenge reminders",
-    "One reminder in the final three days, around 09:00 in your time zone, for joined monthly goals still in progress.",
+    "In the last three days of one you joined",
   ],
 ];
 
@@ -136,29 +119,7 @@ export default function NotificationsSection({
   // Old native binaries without FirebaseMessaging keep every reminder on
   // the phone; push is set up only where the delivery channel exists.
   const pushOffered = isRemotePushOffered();
-  const streakDelivery: ReminderDelivery = reminderDelivery(
-    "streak",
-    streakReminder.enabled,
-    pushConsent
-  );
-  const reviewDelivery: ReminderDelivery = reminderDelivery(
-    "review",
-    !!reviewReminder?.enabled,
-    pushConsent
-  );
 
-  /**
-   * The app's own move to push (App1 Q26), when a reminder push can carry,
-   * or a push-only kind, is turned on and this device can take push. True
-   * when push is on afterwards.
-   *
-   * The streak's and review's choices are written in their new shape
-   * first, as they read now: their old fields read the push switch, so
-   * push coming on must not turn either of them on by itself. The
-   * push-only kinds stay off unless one of them is what was asked for
-   * (`pushTurnedOn`). A device that cannot take push keeps the reminder on
-   * the phone, and nothing is said: it still arrives.
-   */
   const setUpPush = async (
     asked: Partial<Record<PushOnlyType, boolean>> = {}
   ): Promise<boolean> => {
@@ -188,43 +149,9 @@ export default function NotificationsSection({
     }
   };
 
-  // #965 — fire a server→device test push to this user's registered tokens.
-  const handleTestPush = async () => {
-    haptic("light");
-    try {
-      const fn = httpsCallable<
-        unknown,
-        { ok: boolean; reason?: string; detail?: string; sent?: number }
-      >(functions, "sendTestPush");
-      const { data } = await fn();
-      if (data.ok) {
-        toast.success("Test push sent. It should arrive in a few seconds.");
-      } else if (data.reason === "no-registered-device") {
-        toast.error(
-          "This device isn’t set up for push yet. Turn the reminder off and on again."
-        );
-      } else {
-        // Surface the FCM reason/detail so a non-delivering send is diagnosable
-        // (e.g. send-failed: messaging/third-party-auth-error).
-        const why = data.detail
-          ? `${data.reason ?? "failed"}: ${data.detail}`
-          : (data.reason ?? "unknown");
-        toast.error(`Couldn’t send the test push (${why}).`);
-      }
-    } catch (err) {
-      const code =
-        (err as { code?: string; message?: string })?.code ??
-        (err as { message?: string })?.message ??
-        "error";
-      toast.error(`Couldn’t send the test push (${code}).`);
-    }
-  };
-
   const [permission, setPermission] =
     useState<NotificationPermissionState>("default");
-  const [pending, setPending] = useState<PendingNotification[]>([]);
   const active = useRef(false);
-  const pendingRead = useRef(0);
   const permissionRead = useRef(0);
   const refreshPermission = useCallback(() => {
     const mine = ++permissionRead.current;
@@ -233,40 +160,20 @@ export default function NotificationsSection({
         setPermission(next);
     });
   }, []);
-  const refreshPending = useCallback(() => {
-    const mine = ++pendingRead.current;
-    void getPendingNotifications().then((next) => {
-      if (active.current && mine === pendingRead.current) setPending(next);
-    });
-  }, [setPending]);
   useEffect(() => {
     active.current = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      refreshPermission();
-      refreshPending();
-    };
-    // Coalesce a cancel/rebuild pass, but listen to completed OS mutations
-    // rather than racing the reminder effects after a preference write.
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(refreshPending, 0);
-    };
     const visible = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") refreshPermission();
     };
-    const stop = subscribeNotificationScheduleChanges(changed);
-    refresh();
-    window.addEventListener("focus", refresh);
+    refreshPermission();
+    window.addEventListener("focus", refreshPermission);
     document.addEventListener("visibilitychange", visible);
     return () => {
       active.current = false;
-      clearTimeout(timer);
-      stop();
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", refreshPermission);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [refreshPending, refreshPermission]);
+  }, [refreshPermission]);
 
   const saveMeal = async (update: Partial<MealReminders>) => {
     try {
@@ -300,71 +207,6 @@ export default function NotificationsSection({
     workoutStatus?.failed ||
     workoutStatus?.saving
   );
-
-  const handleTestNotification = async (kind: TestNotificationKind) => {
-    haptic("light");
-    const ok = await sendTestNotification(kind);
-    if (ok) {
-      toast.success(
-        "Test notification sent. It should arrive in a few seconds."
-      );
-      // Refresh pending so the test notification appears in the list
-      // (and disappears once it fires).
-      refreshPending();
-    } else {
-      toast.error("Couldn’t send test. Check notification permission.");
-    }
-  };
-
-  // Display helper: how long until a pending notification fires, from
-  // its scheduleAt ISO ("in 12 mins", "in 3 hrs", "in 2 days"); null
-  // when that is missing, unreadable or already past. A relative label,
-  // never a clock time.
-  const formatNextFire = (iso: string | null): string | null => {
-    if (!iso) return null;
-    const at = new Date(iso);
-    if (isNaN(at.getTime())) return null;
-    const now = new Date();
-    const diffMs = at.getTime() - now.getTime();
-    if (diffMs < 0) return null;
-    const mins = Math.round(diffMs / 60_000);
-    if (mins < 60) return `in ${mins} min${mins === 1 ? "" : "s"}`;
-    const hours = Math.round(mins / 60);
-    if (hours < 24) return `in ${hours} hr${hours === 1 ? "" : "s"}`;
-    const days = Math.round(hours / 24);
-    return `in ${days} day${days === 1 ? "" : "s"}`;
-  };
-
-  /**
-   * The soonest pending notification of a reminder: meals by their
-   * titles, the rest by their ids. The workout reminder's title names its
-   * session ("Upper A today") and the streak's says "An evening reminder",
-   * so no title search could find either.
-   */
-  const nextForCategory = (
-    kind: TestNotificationKind
-  ): PendingNotification | null => {
-    if (kind === "generic") return null;
-    const ids: Partial<Record<TestNotificationKind, readonly number[]>> = {
-      workout: WORKOUT_REMINDER_IDS,
-      streak: [STREAK_NOTIFICATION_ID, FIRST_WEEK_NOTIFICATION_ID],
-      review: [REVIEW_NOTIFICATION_ID],
-    };
-    const known = ids[kind];
-    const needles = ["meal", "breakfast", "lunch", "dinner", "eat"];
-    const candidates = pending.filter((p) => {
-      if (known) return known.includes(p.id);
-      const text = (p.title || "").toLowerCase();
-      return needles.some((n) => text.includes(n));
-    });
-    if (candidates.length === 0) return null;
-    const sorted = [...candidates].sort((a, b) => {
-      const at = a.scheduleAt ? new Date(a.scheduleAt).getTime() : Infinity;
-      const bt = b.scheduleAt ? new Date(b.scheduleAt).getTime() : Infinity;
-      return at - bt;
-    });
-    return sorted[0];
-  };
 
   const streakReminderOn = streakReminder.enabled;
   const anyReminderOn =
@@ -435,9 +277,6 @@ export default function NotificationsSection({
         <div className={ROW}>
           <div className={LABEL}>
             <p className="text-sm text-foreground">Meals</p>
-            <p className="text-xs text-muted-foreground">
-              When it’s time to eat
-            </p>
           </div>
           <Toggle
             className="ml-auto"
@@ -476,14 +315,6 @@ export default function NotificationsSection({
 
         {mealReminders.enabled && (
           <>
-            {/* PR I: per-category diagnostics strip. Lets the user
-                verify their device-level setup without waiting for
-                the actual reminder fire. */}
-            <ReminderDiagnostics
-              next={nextForCategory("meal")}
-              formatNextFire={formatNextFire}
-              onTest={() => handleTestNotification("meal")}
-            />
             {(["breakfast", "lunch", "dinner"] as const).map((meal) => (
               <div key={meal} className={ROW}>
                 {/* Wraps too: at double text on a 320px phone the switch
@@ -530,9 +361,6 @@ export default function NotificationsSection({
         <div className={ROW}>
           <div className={LABEL}>
             <p className="text-sm text-foreground">Workouts</p>
-            <p className="text-xs text-muted-foreground">
-              On the days you train
-            </p>
           </div>
           <Toggle
             className="ml-auto"
@@ -570,14 +398,6 @@ export default function NotificationsSection({
         </div>
 
         {workoutReminders.enabled && (
-          <ReminderDiagnostics
-            next={nextForCategory("workout")}
-            formatNextFire={formatNextFire}
-            onTest={() => handleTestNotification("workout")}
-          />
-        )}
-
-        {workoutReminders.enabled && (
           <div className={ROW}>
             <span className="text-sm text-foreground">Reminder time</span>
             <input
@@ -600,9 +420,7 @@ export default function NotificationsSection({
           <div className={ROW}>
             <div className={LABEL}>
               <p className="text-sm text-foreground">Weekly review</p>
-              <p className="text-xs text-muted-foreground">
-                Monday at 09:00, when last week’s review is ready
-              </p>
+              <p className="text-xs text-muted-foreground">Monday at 09:00</p>
             </div>
             <Toggle
               className="ml-auto"
@@ -637,18 +455,6 @@ export default function NotificationsSection({
               }}
             />
           </div>
-          {reviewReminderOn && (
-            <ReminderDiagnostics
-              next={nextForCategory("review")}
-              formatNextFire={formatNextFire}
-              delivery={reviewDelivery}
-              onTest={() =>
-                reviewDelivery === "push"
-                  ? void handleTestPush()
-                  : void handleTestNotification("review")
-              }
-            />
-          )}
         </div>
       )}
 
@@ -697,19 +503,6 @@ export default function NotificationsSection({
             }}
           />
         </div>
-
-        {streakReminderOn && (
-          <ReminderDiagnostics
-            next={nextForCategory("streak")}
-            formatNextFire={formatNextFire}
-            delivery={streakDelivery}
-            onTest={() =>
-              streakDelivery === "push"
-                ? void handleTestPush()
-                : void handleTestNotification("streak")
-            }
-          />
-        )}
 
         {streakReminderOn && (
           <div className={ROW}>

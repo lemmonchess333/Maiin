@@ -8,6 +8,7 @@ import {
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { startDayKey } from "@/lib/startDay";
 import {
+  isLongRunTemplate,
   isRunWalkTemplateId,
   RETIRED_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
@@ -18,7 +19,12 @@ import {
 import { qualityRungsFor } from "@/lib/planDeloadWeek";
 import { plannedRunMinutes } from "./runTimeLimits";
 import type { DatedRun } from "./layoffDetection";
-import { STARTER_STAGES, starterNewRunnerUntil } from "./starterPlan";
+import {
+  nextStarterStage,
+  STARTER_STAGES,
+  starterNewRunnerUntil,
+} from "./starterPlan";
+import type { RunPlan, RunWalkProgress } from "./programTypes";
 
 /**
  * A new runner's first weeks (Run20 (5)): no tempo or intervals in them, so
@@ -50,12 +56,67 @@ export function beginnerQualityWeek(
   let first: string | null = null;
   for (const run of runs ?? []) {
     if (!run.date || !isVolumeEligible(run)) continue;
-    if ((run.duration ?? 0) < BEGINNER_QUALITY_RUN_MINUTES * 60) continue;
+    if (secondsInOneGo(run) < BEGINNER_QUALITY_RUN_MINUTES * 60) continue;
     if (first === null || run.date < first) first = run.date;
   }
   return first === null
     ? null
     : localWeekKey(addLocalDays(parseLocalDate(first), 7));
+}
+
+/**
+ * A beginner's first quality week as a plan keeps it (Run24 (8)): the week
+ * kept (`RaceBlockInputs.qualityFrom`, `RunPlan.qualityFrom`), unless the
+ * runs read now show an earlier one; the runs' alone with none kept, and
+ * null while neither has one. The runs read are the latest 20, so read
+ * again each week the week moved on with them: a runner of five runs a
+ * week, with a 40-minute run every week, was held at each ladder's first
+ * rung for good, and a week whose runs couldn't be read held no quality
+ * (engine audit, 1 December 2026, H11).
+ */
+export function keptBeginnerQualityWeek(
+  kept: unknown,
+  runs: readonly DatedRun[] | null | undefined
+): string | null {
+  const read = runs ? beginnerQualityWeek(runs) : null;
+  const held = isDateKey(kept) ? kept : null;
+  return held !== null && (read === null || held <= read) ? held : read;
+}
+
+/** The longest run of each run-walk session, by its template: seconds. */
+const RUN_WALK_LONGEST_RUN_S: ReadonlyMap<string, number> = new Map(
+  RUN_TEMPLATES.flatMap((template) => {
+    const runSecs = template.config?.runWalk?.runSecs;
+    return runSecs?.length ? [[template.id, Math.max(...runSecs)]] : [];
+  })
+);
+
+/** The seconds a run was run in one go: a run-walk session's longest run,
+ *  not its whole time with the walks. The starter's last session, "Run 30
+ *  min", is 40 minutes with its walks, and read whole it passed as the
+ *  40 minutes in one go (engine audit, 30 November 2026, running 6). */
+function secondsInOneGo(run: DatedRun): number {
+  const duration = run.duration ?? 0;
+  const longest = run.templateId
+    ? RUN_WALK_LONGEST_RUN_S.get(run.templateId)
+    : undefined;
+  return longest === undefined ? duration : Math.min(duration, longest);
+}
+
+/**
+ * Run24 (8): whether the runner came through the starter goal, finished or
+ * ended for a race. The starter's last stage is 30 minutes in one go, so
+ * the plan they take next is a new runner's in this: no tempo or 1 km reps
+ * until a run of 40 minutes in one go (`beginnerQualityWeek`), as a plan
+ * begun inside setup's first weeks holds. Their first weeks themselves are
+ * over (`starterNewRunnerUntil`), so the run-walk weeks and the spaced days
+ * are not theirs again (engine audit, 30 November 2026, running 6).
+ */
+export function cameThroughStarter(
+  profile: NewRunnerProfile | null | undefined
+): boolean {
+  const starter = profile?.starterGoal;
+  return !!(starter?.finishedOn || starter?.endedOn);
 }
 
 /**
@@ -123,6 +184,141 @@ export function profileNewRunnerUntil(
     startDayKey(profile?.onboardingCompletedAt) ??
       startDayKey(profile?.createdAt)
   );
+}
+
+/** A date `weeks` weeks after `day`. */
+const weeksLater = (day: string, weeks: number) =>
+  localDateString(addLocalDays(parseLocalDate(day), weeks * 7));
+
+const isDateKey = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** Whether a stored value is a run-walk ladder's progress
+ *  (`RunWalkProgress`). */
+export function isRunWalkProgress(value: unknown): value is RunWalkProgress {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as RunWalkProgress;
+  return (
+    isDateKey(v.until) &&
+    isDateKey(v.stageStartedWeek) &&
+    isDateKey(v.weighedTo)
+  );
+}
+
+/**
+ * Eng1 call 14 (owner, 28 November 2026; Run20 (5) changed): the run-walk
+ * ladder moved on by the weeks done, from `progress` to the week starting
+ * `weekKey`, as the starter goal's does (`nextStarterStage`): each week
+ * before it not yet weighed is weighed by the days of `runDays` (the saved
+ * runs' Lift3 days). A week at a stage with two running days moves the
+ * ladder on, so the day the first weeks end stays where it was; a week
+ * short of them repeats its stage, a week later; the week that makes three
+ * in a row with no run steps it back one, two weeks later. Weeks from the
+ * day the run-walk weeks end move nothing: the build after them counts from
+ * that day (`newRunnerBuildMinutes`). `runDays` null: the runs couldn't be
+ * read, and nothing is weighed, so a later read weighs those weeks.
+ */
+export function advanceRunWalk(
+  progress: RunWalkProgress,
+  weekKey: string,
+  runDays: readonly string[] | null
+): RunWalkProgress {
+  if (!runDays) return progress;
+  let at = progress;
+  while (at.weighedTo < weekKey) {
+    const week = at.weighedTo;
+    const next = localWeekKey(addLocalDays(parseLocalDate(week), 7));
+    const stage = runWalkStage(week, at.until);
+    if (stage === null) {
+      at = { ...at, weighedTo: next };
+      continue;
+    }
+    const step = nextStarterStage(stage, week, runDays, at.stageStartedWeek);
+    at =
+      step.stage > stage
+        ? { until: at.until, stageStartedWeek: next, weighedTo: next }
+        : step.stage === stage
+          ? {
+              until: weeksLater(at.until, 1),
+              stageStartedWeek: at.stageStartedWeek,
+              weighedTo: next,
+            }
+          : {
+              until: weeksLater(at.until, 2),
+              stageStartedWeek: next,
+              weighedTo: next,
+            };
+  }
+  return at;
+}
+
+/**
+ * Where a new runner's run-walk ladder stands in the week starting
+ * `weekKey` (Eng1 call 14): the plan's stored progress (`stored`), or one
+ * begun this week from the calendar's day (`calendarUntil`,
+ * `profileNewRunnerUntil`), moved on by the weeks done before it whose runs
+ * were read by `runsReadOn` (`advanceRunWalk`). Its day is never before the
+ * calendar's: the ladder can't be done faster than a stage a week. Null for
+ * anyone who isn't new to running (`calendarUntil` null).
+ */
+export function runWalkProgressFor(input: {
+  stored: unknown;
+  calendarUntil: string | null | undefined;
+  weekKey: string;
+  runsReadOn: string;
+  /** The recent saved runs, null when they couldn't be read. */
+  runs: readonly DatedRun[] | null;
+}): RunWalkProgress | null {
+  const { calendarUntil, weekKey } = input;
+  if (!calendarUntil) return null;
+  const start: RunWalkProgress = isRunWalkProgress(input.stored)
+    ? input.stored
+    : { until: calendarUntil, stageStartedWeek: weekKey, weighedTo: weekKey };
+  // The weeks wholly behind the day the runs were read.
+  const readWeek = localWeekKey(parseLocalDate(input.runsReadOn));
+  const moved = advanceRunWalk(
+    start,
+    readWeek < weekKey ? readWeek : weekKey,
+    input.runs
+      ? input.runs
+          .filter((run) => !!run?.date && isVolumeEligible(run))
+          .map((run) => run.date!)
+      : null
+  );
+  return moved.until < calendarUntil
+    ? { ...moved, until: calendarUntil }
+    : moved;
+}
+
+/**
+ * The day a new runner's first weeks end for a plan (Eng1 call 14): its
+ * run-walk ladder's, moved on the weeks done (`RaceBlockInputs.runWalk`,
+ * `RunPlan.runWalk`), else the calendar's (`profileNewRunnerUntil`). Every
+ * reader of a plan's first weeks reads it here, so the week given, the
+ * easier week and the plan's checks agree.
+ */
+export function planNewRunnerUntil(
+  profile: NewRunnerProfile | null | undefined,
+  runPlan: Pick<RunPlan, "blockInputs" | "runWalk"> | null | undefined
+): string | null {
+  const calendar = profileNewRunnerUntil(profile);
+  if (!calendar) return null;
+  const stored = runPlan?.blockInputs?.runWalk ?? runPlan?.runWalk;
+  return isRunWalkProgress(stored) && stored.until > calendar
+    ? stored.until
+    : calendar;
+}
+
+/** The run-walk ladder's stage, 1 to its last, in the week starting
+ *  `weekKey` for first weeks that end on `until`; null from that day on. */
+export function runWalkStage(
+  weekKey: string,
+  until: string | null | undefined
+): number | null {
+  const id = runWalkTemplateIdForWeek(weekKey, until);
+  return id === null
+    ? null
+    : (RUN_WALK_TEMPLATE_IDS as readonly string[]).indexOf(id) + 1;
 }
 
 /**
@@ -205,15 +401,62 @@ export function newRunnerLongestRunMinutes(
 }
 
 /**
+ * Whether a new runner's long run is still held to the minutes their
+ * running has built to in the week starting `weekKey`: the window Run20 (5)
+ * and Run24 (8) give a new runner, their run-walk weeks and then the build
+ * until it reaches `BEGINNER_QUALITY_RUN_MINUTES` in one go. Past it the
+ * long run climbs the plan's own long-run ladder a rung at a time from
+ * where the window left it, in minutes at the runner's pace, so a marathon's
+ * grows to what the race needs: held to the build's five minutes a week for
+ * the whole block, a new runner's marathon long run peaked at 8 km. The
+ * other runs go on building (`newRunnerBuildMinutes`). False for anyone who
+ * isn't new to running.
+ */
+export function newRunnerHoldsLongRun(
+  weekKey: string,
+  until: string | null | undefined
+): boolean {
+  const most = newRunnerLongestRunMinutes(weekKey, until);
+  return most !== null && most <= BEGINNER_QUALITY_RUN_MINUTES;
+}
+
+/**
+ * The highest rung of a long-run ladder a new runner's long run may be on
+ * in the week starting `weekKey` while the window holds it
+ * (`newRunnerHoldsLongRun`): the last rung whose minutes, in
+ * `rungMinutes` at the runner's pace, fit the most a run takes that week
+ * (`newRunnerLongestRunMinutes`), or -1 where none does, as in the run-walk
+ * weeks. A plan's long-run climb holds there through the window, so the
+ * week after it climbs one rung from what the runner has run, not from
+ * where the plan's ramp got to while they were walking. Null once the
+ * window is over, and for anyone else.
+ */
+export function newRunnerLongRungCap(
+  weekKey: string,
+  until: string | null | undefined,
+  rungMinutes: readonly number[]
+): number | null {
+  if (!newRunnerHoldsLongRun(weekKey, until)) return null;
+  const most = newRunnerLongestRunMinutes(weekKey, until) ?? 0;
+  let rung = -1;
+  rungMinutes.forEach((minutes, i) => {
+    if (minutes <= most) rung = i;
+  });
+  return rung;
+}
+
+/**
  * The template a new runner's run takes in the week starting `weekKey`
  * (Run20 (5)), or null when it keeps its own: that week's run-walk session
  * in the first weeks, then, while the running builds, the longest template
  * of the run's own kind that fits the week's minutes
- * (`newRunnerBuildMinutes`), or else the longest easy run that does. A
- * tempo or intervals session's own kind is a smaller dose of itself, the
+ * (`newRunnerBuildMinutes`) at the runner's pace (`easyPaceSPerKm`, the
+ * template's minutes without one), or else the longest easy run that does.
+ * A tempo or intervals session's own kind is a smaller dose of itself, the
  * deload's rungs (`DELOAD_LADDERS`): 6 × 1K cut to 8 × 400 is another
- * session. The race is always the race. The build stops on its own once
- * the plan's runs fit.
+ * session. The race is always the race, and a long run past the window
+ * (`newRunnerHoldsLongRun`) is the plan's own. The build stops on its own
+ * once the plan's runs fit.
  */
 export function newRunnerTemplate(
   templateId: string,
@@ -225,6 +468,8 @@ export function newRunnerTemplate(
   if (!original || original.type === "race") return null;
   const runWalkId = runWalkTemplateIdForWeek(weekKey, until);
   if (runWalkId) return RUN_TEMPLATES.find((t) => t.id === runWalkId) ?? null;
+  if (isLongRunTemplate(original) && !newRunnerHoldsLongRun(weekKey, until))
+    return null;
   const most = newRunnerBuildMinutes(weekKey, until);
   const minutes = (t: RunTemplate) => plannedRunMinutes(t, easyPaceSPerKm);
   if (most === null || minutes(original) <= most) return null;

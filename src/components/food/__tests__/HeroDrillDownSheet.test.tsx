@@ -19,6 +19,7 @@ import { useState } from "react";
 import HeroDrillDownSheet from "../HeroDrillDownSheet";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { groupRe, groupTextRe } from "@/test/localeGrouping";
+import { THEME } from "@/lib/theme";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import type { TrainingFuelAdjustment } from "@/hooks/useEffectiveTargets";
 
@@ -28,8 +29,11 @@ vi.mock("@/lib/subscription", () => ({
 }));
 
 // Micro reference targets read profile.sex via useAuth — stub it.
+const auth = vi.hoisted(() => ({
+  profile: { sex: "male" } as { sex?: "male" | "female" },
+}));
 vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ profile: { sex: "male" } }),
+  useAuth: () => ({ profile: auth.profile }),
   useUid: () => null,
 }));
 
@@ -207,20 +211,20 @@ describe("HeroDrillDownSheet — training-aware fuel", () => {
 
 /**
  * The macro bars must be drawn the way the macro that opened this sheet
- * is: with what is logged, whichever way the numbers count (Food11 call
- * 5; `loggedFill` in `calorieRingFill.ts` has the rule and its reasons).
+ * is: following the left and logged switch, as the wheel does (`ringFill`
+ * in `calorieRingFill.ts` has the rule and its reasons; owner, 23
+ * November 2026, reversing Food11 call 5).
  *
  * This sheet was once the surface that broke it. The tile's bar emptied
  * in "left" and the sheet drew what was logged, so the SAME protein was a
  * 9.2%-full bar on the tile and an 88.7%-full bar here, one tap apart,
- * measured off the Food capture frames. Food10 fixed that by making the
- * sheet empty too; Food11 turned the wheel, the bars and this sheet round
- * together, so they still agree and none of them depends on the mode.
+ * measured off the Food capture frames (Food10 call 1: the card and the
+ * sheet never run opposite ways).
  *
  * Rendered, because the wiring is what broke: a helper's own suite stays
  * green when a component stops calling it.
  */
-describe("HeroDrillDownSheet — bars are what is logged, in both modes", () => {
+describe("HeroDrillDownSheet — bars follow the switch, as the card does", () => {
   /** Inline widths of the three MACRO bars.
    *
    *  Scoped to the "Macros" section deliberately. The micronutrient rows
@@ -275,38 +279,82 @@ describe("HeroDrillDownSheet — bars are what is logged, in both modes", () => 
     );
   }
 
-  it("draws the logged share in LEFT mode, the same bars as in LOGGED mode", () => {
-    const { unmount } = renderAt("left");
-    const left = barWidths();
+  it("draws what is logged in LOGGED mode and what is left in LEFT mode", () => {
+    const { unmount } = renderAt("eaten");
     // 56 of 140g, 110 of 273g, 30 of 61g.
-    expect(left).toEqual(["40%", "40%", "49%"]);
+    expect(barWidths()).toEqual(["40%", "40%", "49%"]);
     unmount();
 
-    renderAt("eaten");
-    expect(barWidths()).toEqual(left);
+    renderAt("left");
+    expect(barWidths()).toEqual(["60%", "60%", "51%"]);
   });
 
-  it("prints the logged share beside the grams logged in LEFT mode", () => {
+  it("prints the bar's share beside the grams logged in LEFT mode", () => {
     renderAt("left");
     // The headline counts what is left; the line under the bar says what
     // is logged, and the percentage is the bar's.
-    expect(screen.getByText("56g logged · 40%")).toBeInTheDocument();
-    expect(screen.getByText("30g logged · 49%")).toBeInTheDocument();
+    expect(screen.getByText("56g logged · 60%")).toBeInTheDocument();
+    expect(screen.getByText("30g logged · 51%")).toBeInTheDocument();
   });
 
-  it("draws the calorie bar the same way", () => {
-    renderAt("left");
+  /** A colour as the DOM gives an inline style back. */
+  function cssColour(colour: string) {
+    const probe = document.createElement("div");
+    probe.style.background = colour;
+    return probe.style.background;
+  }
+
+  /** The calorie bar's fill and the percentage printed beside it. */
+  function calorieBar() {
     const heading = Array.from(document.querySelectorAll("p")).find(
       (el) => el.textContent?.trim() === "Calories"
     );
     const section = heading!.closest("section")!;
     const fill = section.querySelector<HTMLElement>(".h-2 > div")!;
-    const pct = Number.parseFloat(fill.style.width);
-    expect(pct).toBeGreaterThan(0);
-    expect(pct).toBeLessThan(100);
-    expect(section).toHaveTextContent(`${pct}%`);
-    expect(section).toHaveTextContent(
-      new RegExp(`${groupTextRe(1000)} kcal logged`)
+    return { section, fill, pct: Number.parseFloat(fill.style.width) };
+  }
+
+  it.each([
+    ["eaten", 1000, 45],
+    ["left", 1000, 55],
+  ] as const)(
+    "draws the calorie bar the same way (%s: %i of 2,200 is %i%%)",
+    (mode, calories, pct) => {
+      window.localStorage.setItem("tropos.food.calorieRingMode", mode);
+      render(
+        <HeroDrillDownSheet
+          open
+          onOpenChange={() => {}}
+          selectedDate="2026-07-13"
+          isToday
+          dailyTotals={{ ...totals, calories }}
+          dailyTargets={targets({ finalTarget: 2200 })}
+        />
+      );
+      const bar = calorieBar();
+      expect(bar.pct).toBe(pct);
+      expect(bar.section).toHaveTextContent(`${pct}%`);
+    }
+  );
+
+  it("past the target in LEFT mode shows what is over in the deeper orange, as the wheel's second lap does", () => {
+    window.localStorage.setItem("tropos.food.calorieRingMode", "left");
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={{ ...totals, calories: 2750 }}
+        dailyTargets={targets({ finalTarget: 2200 })}
+      />
+    );
+    const bar = calorieBar();
+    // 550 over 2,200: a quarter.
+    expect(bar.pct).toBe(25);
+    expect(bar.fill.style.background).toBe(cssColour(THEME.calorieRing.deep));
+    expect(bar.section).toHaveTextContent(
+      new RegExp(`550\\s*over ${groupTextRe(2200)} kcal`)
     );
   });
 });
@@ -376,6 +424,30 @@ describe("HeroDrillDownSheet — other nutrients keep each unit's treatment", ()
     expect(text).toMatch(/460 mg left/);
     expect(text).not.toMatch(/\dmg\b/);
   });
+
+  /* Setup stores no `sex` for Prefer not to say (owner, 22 November 2026),
+     and the fibre goal is the midpoint of 38 and 25, rounded to 32 g, not
+     a man's 38 g. */
+  it("sets fibre's goal at 32 g with no sex stored", () => {
+    auth.profile = {};
+    try {
+      render(
+        <HeroDrillDownSheet
+          open
+          onOpenChange={() => {}}
+          selectedDate="2026-07-13"
+          isToday
+          dailyTotals={{ ...totals, fiber: 18 }}
+          dailyTargets={targets()}
+        />
+      );
+      const text = document.body.textContent ?? "";
+      expect(text).toMatch(/18\s*\/ 32g/);
+      expect(text).toMatch(/14g to goal/);
+    } finally {
+      auth.profile = { sex: "male" };
+    }
+  });
 });
 
 describe("HeroDrillDownSheet — the way to the week", () => {
@@ -403,5 +475,198 @@ describe("HeroDrillDownSheet — the way to the week", () => {
     render(<Harness dailyTargets={targets()} />);
     expect(screen.getByText("Macros")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Last 7 days/ })).toBeNull();
+  });
+});
+
+describe("HeroDrillDownSheet — layout polish and activity burn summary", () => {
+  it("places Macros before Training-aware fuel and uses a single lock icon on the free card", () => {
+    render(
+      <Harness
+        dailyTargets={targets({ trainingFuel: fuel({ applied: false }) })}
+      />
+    );
+    const macrosHeading = screen.getByText("Macros");
+    const fuelSection = screen.getByLabelText("Training-aware fuel");
+    expect(
+      macrosHeading.compareDocumentPosition(fuelSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    // Only the Pro badge carries a lock icon; the CTA button does not duplicate it.
+    const cta = screen.getByRole("button", {
+      name: /See training-aware macros/i,
+    });
+    expect(cta.querySelector("svg")).toBeNull();
+    expect(fuelSection.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("formats Sugar and Sodium limits with a clean (limit) caption", () => {
+    render(<Harness dailyTargets={targets()} />);
+    expect(screen.getAllByText("(limit)")).toHaveLength(2);
+  });
+
+  it("shows a single activity row without a duplicate Burned total when only Lifting has burn", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          actualLiftBurn: 9,
+          actualRunBurn: 0,
+          actualBurn: 9,
+          hasCompletedActivity: true,
+        })}
+      />
+    );
+    expect(screen.getByText("Lifting")).toBeInTheDocument();
+    expect(screen.queryByText("Running")).toBeNull();
+    expect(screen.queryByText("Burned")).toBeNull();
+  });
+
+  it("shows Lifting, Running, and the Burned total when both sports have burn", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          actualLiftBurn: 180,
+          actualRunBurn: 420,
+          actualBurn: 600,
+          hasCompletedActivity: true,
+        })}
+      />
+    );
+    expect(screen.getByText("Lifting")).toBeInTheDocument();
+    expect(screen.getByText("Running")).toBeInTheDocument();
+    expect(screen.getByText("Burned")).toBeInTheDocument();
+  });
+
+  it("shows the Week pace calorie bank when at least two completed days are logged and hides it with fewer", () => {
+    const oneDay = [
+      {
+        key: "2026-07-13",
+        isToday: false,
+        isSelected: false,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 2100,
+        target: 2500,
+        progress: 0.84,
+        over: 0,
+        beforeJoined: false,
+      },
+      {
+        key: "2026-07-15",
+        isToday: true,
+        isSelected: true,
+        isFuture: false,
+        isSelectable: true,
+        eaten: 900,
+        target: 2500,
+        progress: 0.36,
+        over: 0,
+        beforeJoined: false,
+      },
+    ];
+    const { rerender } = render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-15"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={oneDay}
+      />
+    );
+    expect(screen.queryByTestId("weekly-calorie-bank")).toBeNull();
+
+    rerender(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-15"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        weekDays={[
+          oneDay[0],
+          {
+            key: "2026-07-14",
+            isToday: false,
+            isSelected: false,
+            isFuture: false,
+            isSelectable: true,
+            eaten: 2300,
+            target: 2500,
+            progress: 0.92,
+            over: 0,
+            beforeJoined: false,
+          },
+          oneDay[1],
+        ]}
+      />
+    );
+    const bank = screen.getByTestId("weekly-calorie-bank");
+    expect(bank).toHaveTextContent(/Week pace/i);
+    expect(bank).toHaveTextContent(/600 kcal under/i);
+    expect(bank).toHaveTextContent(/2 logged days/i);
+  });
+});
+
+describe("HeroDrillDownSheet — vitamins & electrolytes", () => {
+  it("expands on tap to show electrolytes, vitamins, and caffeine with honest provenance", () => {
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        meals={[
+          {
+            foodName: "Grilled salmon",
+            totalCalories: 280,
+          },
+          {
+            foodName: "Espresso",
+            totalCalories: 5,
+            totalMicros: { caffeine: 95 },
+          },
+        ]}
+      />
+    );
+
+    const toggle = screen.getByRole("button", {
+      name: /Vitamins & electrolytes/i,
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Potassium")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Potassium")).toBeInTheDocument();
+    expect(screen.getByText("Vitamin D")).toBeInTheDocument();
+    expect(screen.getByText("Caffeine")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Combines scanned nutrition labels with standard estimates/i)
+    ).toBeInTheDocument();
+  });
+
+  it("renders the partial-day toggle when passed and calls onToggle", () => {
+    const onToggle = vi.fn();
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={totals}
+        dailyTargets={targets()}
+        partialDay={{ marked: false, onToggle }}
+      />
+    );
+
+    const btn = screen.getByRole("button", { name: "Mark as partial day" });
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(btn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });

@@ -34,6 +34,7 @@ interface Suggestions {
   joinedKey: string | null;
   refreshKey: number;
   people: SuggestedPerson[];
+  error: boolean;
 }
 
 const NO_PEOPLE: SuggestedPerson[] = [];
@@ -43,6 +44,7 @@ const NO_SUGGESTIONS: Suggestions = {
   joinedKey: null,
   refreshKey: -1,
   people: NO_PEOPLE,
+  error: false,
 };
 
 export function useSuggestedPeople(
@@ -69,14 +71,13 @@ export function useSuggestedPeople(
     suggestions.refreshKey === refreshKey;
   const people = ownList ? suggestions.people : NO_PEOPLE;
   const loading = active && uid !== null && !answered;
+  const error = answered ? suggestions.error : false;
 
   useEffect(() => {
-    // When the hook goes inactive, drop the cached list so the UI
-    // doesn't flash stale suggestions if the user reopens the tab
-    // later with a different follow state.
-    if (!active) {
-      return () => setSuggestions(NO_SUGGESTIONS);
-    }
+    // Cleanup runs right when `active` flips from false -> true, clearing any
+    // previous visit's list before the fresh fetch starts so reopening People
+    // starts from loading rather than flashing stale suggestions.
+    if (!active) return () => setSuggestions(NO_SUGGESTIONS);
     if (!uid) return;
     let cancelled = false;
     // `blockedUsers` is a Set — reference-identity stable across renders
@@ -97,6 +98,7 @@ export function useSuggestedPeople(
           joinedKey,
           refreshKey,
           people: list,
+          error: false,
         });
       },
       (err) => {
@@ -108,6 +110,7 @@ export function useSuggestedPeople(
           joinedKey,
           refreshKey,
           people: NO_PEOPLE,
+          error: true,
         });
       }
     );
@@ -119,6 +122,7 @@ export function useSuggestedPeople(
   return {
     people,
     loading,
+    error,
     refresh: () => setRefreshKey((k) => k + 1),
     /**
      * Optimistically remove a suggestion from the list. Call this

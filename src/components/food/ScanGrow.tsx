@@ -1,5 +1,6 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useTransform } from "framer-motion";
+import { animate, m, useMotionValue, useTransform } from "framer-motion";
 import { Camera } from "lucide-react";
 
 /** The Scan button's corner radius (IconButton's rounded-xl). */
@@ -85,7 +86,7 @@ export default function ScanGrow({
   useEffect(() => {
     const controls = animate(progress, 1, {
       duration: GROW_MS / 1000,
-      ease: [0.2, 0.8, 0.2, 1],
+      ease: EASE_OUT,
       onComplete: () => setGrown(true),
     });
     return () => controls.stop();
@@ -101,28 +102,28 @@ export default function ScanGrow({
     if (!release) return;
     const controls = animate(opacity, 0, {
       duration: FADE_MS / 1000,
-      ease: "easeOut",
+      ease: EASE_OUT,
       onComplete: () => onDoneRef.current(),
     });
     return () => controls.stop();
   }, [release, opacity]);
 
   return (
-    <motion.div
+    <m.div
       aria-hidden
       data-testid="scan-grow"
       className="pointer-events-none fixed inset-0 z-[61]"
       style={{ opacity }}
     >
-      <motion.div
+      <m.div
         className="absolute inset-0 origin-top-left overflow-hidden bg-black"
         style={{ x, y, scaleX, scaleY, borderRadius }}
       >
-        <motion.div
+        <m.div
           className="absolute inset-0 bg-nutrition-fill"
           style={{ opacity: orange }}
         />
-        <motion.div
+        <m.div
           className="absolute left-1/2 top-1/2 text-white"
           style={{
             x: "-50%",
@@ -133,8 +134,8 @@ export default function ScanGrow({
           }}
         >
           <Camera className="size-6" />
-        </motion.div>
-      </motion.div>
-    </motion.div>
+        </m.div>
+      </m.div>
+    </m.div>
   );
 }

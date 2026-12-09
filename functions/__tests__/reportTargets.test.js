@@ -198,6 +198,61 @@ describe("resolveReportTarget — target uid comes from the stored doc", () => {
     expect(r.preview.spaceId).toBe("s1");
   });
 
+  it("space_post: the preview carries the post's photo when it is the author's own Space upload, and no other", async () => {
+    const own = (bucket, author = "poster") =>
+      `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/space-photos%2F${author}%2F1764590000000.jpg?alt=media&token=t`;
+    const { firestore } = makeFs({
+      "spaces/s1/posts/p1": {
+        authorId: "poster",
+        title: "Saturday long run",
+        body: "Who is in",
+        photoUrl: own("adaptive-fitness-af8bb.firebasestorage.app"),
+      },
+      "spaces/s1/posts/p2": {
+        authorId: "poster",
+        photoUrl: own("adaptive-fitness-af8bb.appspot.com"),
+      },
+      // Not the author's own upload: never shown, whatever the post names.
+      "spaces/s1/posts/p3": {
+        authorId: "poster",
+        photoUrl: own("adaptive-fitness-af8bb.firebasestorage.app", "other"),
+      },
+      "spaces/s1/posts/p4": {
+        authorId: "poster",
+        photoUrl: "https://evil.example/space-photos%2Fposter%2Fx.jpg",
+      },
+      "spaces/s1/posts/p5": {
+        authorId: "poster",
+        photoUrl: own("someone-elses-bucket.appspot.com"),
+      },
+      "spaces/s1/posts/p6": { authorId: "poster", title: "No photo" },
+    });
+    const photos = async (postId) =>
+      (
+        await resolveReportTarget({
+          firestore,
+          targetType: "space_post",
+          targetId: "s1:" + postId,
+        })
+      ).preview.photos;
+    const first = await resolveReportTarget({
+      firestore,
+      targetType: "space_post",
+      targetId: "s1:p1",
+    });
+    expect(first.preview).toMatchObject({
+      title: "Saturday long run",
+      body: "Who is in",
+      photos: [own("adaptive-fitness-af8bb.firebasestorage.app")],
+    });
+    expect(await photos("p2")).toEqual([
+      own("adaptive-fitness-af8bb.appspot.com"),
+    ]);
+    for (const postId of ["p3", "p4", "p5", "p6"]) {
+      expect(await photos(postId)).toEqual([]);
+    }
+  });
+
   it("a missing target and a missing authorId both surface as unavailable", async () => {
     const missing = makeFs({});
     await expectFail(
@@ -495,5 +550,116 @@ describe("queueContentHide — what Hide content writes", () => {
       })
     ).toThrow(TypeError);
     expect(writes).toEqual([]);
+  });
+});
+
+describe("segment — a segment someone else made", () => {
+  const seed = () => ({
+    "segments/hill": { name: "Common hill", lengthMeters: 800 },
+    "segmentOwners/hill": { uid: "maker", sourceRunId: "r1" },
+    "users/maker/public/profile": { displayName: "Mo" },
+  });
+
+  it("is a target type, and one the moderator can remove", () => {
+    expect(TARGET_TYPES).toContain("segment");
+    expect(HIDEABLE_TARGET_TYPES).toContain("segment");
+  });
+
+  it("takes the segment's plain id, as an activity's is", () => {
+    expect(
+      normalizeCreateReportInput({
+        targetType: "segment",
+        targetId: "hill",
+        category: "inappropriate",
+        subReason: "Illegal content",
+      })
+    ).toMatchObject({
+      targetType: "segment",
+      targetId: "hill",
+      subReason: "Illegal content",
+    });
+    for (const targetId of ["", " hill", "a/b", "..", 7]) {
+      expect(() =>
+        normalizeCreateReportInput({
+          targetType: "segment",
+          targetId,
+          category: "spam",
+        })
+      ).toThrow();
+    }
+  });
+
+  it("resolves its maker from the owner record, with the name the moderator reads", async () => {
+    const { firestore, txReader } = makeFs(seed());
+    for (const reader of [undefined, txReader]) {
+      const r = await resolveReportTarget({
+        firestore,
+        reader,
+        reporterUid: "stranger",
+        targetType: "segment",
+        targetId: "hill",
+      });
+      expect(r.targetUid).toBe("maker");
+      expect(r.targetRef._path).toBe("segments/hill");
+      expect(r.preview).toEqual({
+        authorId: "maker",
+        authorName: "Mo",
+        name: "Common hill",
+        segmentId: "hill",
+      });
+    }
+  });
+
+  it("still resolves a maker with no public profile, unnamed", async () => {
+    const docs = seed();
+    delete docs["users/maker/public/profile"];
+    const { firestore } = makeFs(docs);
+    const r = await resolveReportTarget({
+      firestore,
+      targetType: "segment",
+      targetId: "hill",
+    });
+    expect(r.targetUid).toBe("maker");
+    expect(r.preview.authorName).toBeNull();
+  });
+
+  it("is unavailable when the segment or its maker is gone", async () => {
+    const noSegment = seed();
+    delete noSegment["segments/hill"];
+    await expectFail(
+      resolveReportTarget({
+        firestore: makeFs(noSegment).firestore,
+        reporterUid: "stranger",
+        targetType: "segment",
+        targetId: "hill",
+      }),
+      "report-target-unavailable"
+    );
+    const noOwner = seed();
+    delete noOwner["segmentOwners/hill"];
+    await expectFail(
+      resolveReportTarget({
+        firestore: makeFs(noOwner).firestore,
+        targetType: "segment",
+        targetId: "hill",
+      }),
+      "report-target-unavailable"
+    );
+  });
+
+  it("is removed by deleting the segment, in the transaction", () => {
+    const writes = [];
+    const outcome = queueContentHide({
+      transaction: {
+        update: (ref, data) => writes.push(["update", ref._path, data]),
+        delete: (ref) => writes.push(["delete", ref._path]),
+      },
+      target: { targetType: "segment", targetRef: { _path: "segments/hill" } },
+      adminUid: "admin-1",
+      serverTimestamp: () => "SERVER_TS",
+      increment: (n) => ({ increment: n }),
+    });
+    expect(outcome).toBe("deleted");
+    expect(writes).toEqual([["delete", "segments/hill"]]);
   });
 });

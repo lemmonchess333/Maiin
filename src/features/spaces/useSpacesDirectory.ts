@@ -53,8 +53,12 @@ const INTEREST_DEFS = SPACE_DEFS.filter((d) => d.kind === "interest");
 
 type Membership = Pick<SpaceDirectoryEntry, "memberCount" | "joined">;
 
-/** Reads shared by the mounted copies, keyed `${uid}:${spaceId}`. */
-const sharedReads = new Map<string, Promise<Membership>>();
+/** Membership reads shared by mounted copies, keyed `${uid}:${spaceId}`.
+ *  Split from member counts so membership-only callers (`skipCounts: true`,
+ *  like FeedView and PeopleView) and full callers (`SpacesDirectory`) share
+ *  the same `getDoc` promises instead of firing duplicate membership reads. */
+const sharedMemberships = new Map<string, Promise<boolean>>();
+const sharedCounts = new Map<string, Promise<number | null>>();
 let mountedCopies = 0;
 /** Bumped when the share is cleared, so mounted copies read again. */
 let generation = 0;
@@ -69,55 +73,66 @@ const currentGeneration = () => generation;
 /** Forget what the directory read for this account (one Space, or all),
  *  and have every mounted copy read it again: after a join or a leave. */
 export function invalidateSpacesDirectory(uid: string, spaceId?: string): void {
-  for (const key of [...sharedReads.keys()]) {
-    if (spaceId ? key === `${uid}:${spaceId}` : key.startsWith(`${uid}:`)) {
-      sharedReads.delete(key);
-    }
+  const matches = (key: string) =>
+    spaceId ? key === `${uid}:${spaceId}` : key.startsWith(`${uid}:`);
+  for (const key of [...sharedMemberships.keys()]) {
+    if (matches(key)) sharedMemberships.delete(key);
+  }
+  for (const key of [...sharedCounts.keys()]) {
+    if (matches(key)) sharedCounts.delete(key);
   }
   generation += 1;
   for (const listener of generationListeners) listener();
 }
 
-async function fetchMembership(
-  uid: string,
-  def: SpaceDef
-): Promise<{ membership: Membership; failed: boolean }> {
-  const [countRes, memberRes] = await Promise.allSettled([
-    // Race cards show date + city, never a member count.
-    def.kind === "race"
-      ? Promise.resolve(null)
-      : getCountFromServer(collection(db, "spaces", def.id, "members")),
-    getDoc(doc(db, "spaces", def.id, "members", uid)),
-  ]);
-  return {
-    membership: {
-      memberCount:
-        countRes.status === "fulfilled"
-          ? (countRes.value?.data().count ?? null)
-          : null,
-      joined: memberRes.status === "fulfilled" && memberRes.value.exists(),
-    },
-    failed: countRes.status === "rejected" || memberRes.status === "rejected",
-  };
+function readJoined(uid: string, spaceId: string): Promise<boolean> {
+  const key = `${uid}:${spaceId}`;
+  const existing = sharedMemberships.get(key);
+  if (existing) return existing;
+  const read = getDoc(doc(db, "spaces", spaceId, "members", uid))
+    .then((snap) => snap.exists())
+    .catch(() => {
+      if (sharedMemberships.get(key) === read) sharedMemberships.delete(key);
+      return false;
+    });
+  sharedMemberships.set(key, read);
+  return read;
 }
 
-function readMembership(uid: string, def: SpaceDef): Promise<Membership> {
-  const key = `${uid}:${def.id}`;
-  const existing = sharedReads.get(key);
+function readMemberCount(uid: string, spaceId: string): Promise<number | null> {
+  const key = `${uid}:${spaceId}`;
+  const existing = sharedCounts.get(key);
   if (existing) return existing;
-  const read = fetchMembership(uid, def).then(({ membership, failed }) => {
-    // A failed read is not shared onward: the next copy to ask tries again.
-    if (failed && sharedReads.get(key) === read) sharedReads.delete(key);
-    return membership;
-  });
-  sharedReads.set(key, read);
+  const read = getCountFromServer(collection(db, "spaces", spaceId, "members"))
+    .then((snap) => snap.data().count ?? null)
+    .catch(() => {
+      if (sharedCounts.get(key) === read) sharedCounts.delete(key);
+      return null;
+    });
+  sharedCounts.set(key, read);
   return read;
+}
+
+async function readMembership(
+  uid: string,
+  def: SpaceDef,
+  skipCounts = false
+): Promise<Membership> {
+  const needCount = !skipCounts && def.kind !== "race";
+  const [memberCount, joined] = await Promise.all([
+    needCount ? readMemberCount(uid, def.id) : Promise.resolve(null),
+    readJoined(uid, def.id),
+  ]);
+  return { memberCount, joined };
 }
 
 export function useSpacesDirectory(
   includeRaces = false,
-  filters: RaceBrowseFilters = UK_RACE_FILTERS
+  filters: RaceBrowseFilters = UK_RACE_FILTERS,
+  options?: { skipCounts?: boolean; enabled?: boolean }
 ) {
+  const skipCounts = options?.skipCounts === true;
+  const enabled = options?.enabled !== false;
   const overrides = useRaceEventOverrides();
   const todayKey = localDateString();
   const upcomingRaces = useMemo(
@@ -149,17 +164,21 @@ export function useSpacesDirectory(
     mountedCopies += 1;
     return () => {
       mountedCopies -= 1;
-      if (mountedCopies === 0) sharedReads.clear();
+      if (mountedCopies === 0) {
+        sharedMemberships.clear();
+        sharedCounts.clear();
+      }
     };
   }, []);
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !enabled) return;
     let cancelled = false;
     (async () => {
       const values = await Promise.all(
         defs.map(
-          async (def) => [def.id, await readMembership(uid, def)] as const
+          async (def) =>
+            [def.id, await readMembership(uid, def, skipCounts)] as const
         )
       );
       if (!cancelled)
@@ -173,7 +192,7 @@ export function useSpacesDirectory(
     return () => {
       cancelled = true;
     };
-  }, [uid, nonce, defs]);
+  }, [uid, nonce, defs, skipCounts, enabled]);
 
   // Always derive from the current filter; old requests cannot flash stale rows
   // or expose a previous account's Joined flags during an identity change.
@@ -197,6 +216,7 @@ export function useSpacesDirectory(
   }, [uid]);
   /** True once this account's membership reads have answered, so the
    *  `joined` flags are known rather than defaulted to false. */
-  const ready = loaded.done && loaded.uid === uid && loaded.nonce === nonce;
+  const ready =
+    enabled && loaded.done && loaded.uid === uid && loaded.nonce === nonce;
   return { entries, upcomingRaces, refresh, ready };
 }

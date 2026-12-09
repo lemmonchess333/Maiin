@@ -227,6 +227,14 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin && url.pathname.startsWith("/__/")) {
     return;
   }
+  // The unsubscribe link in an email (App1 Q55) is a function's page, not a
+  // route of the app: taken by the rule below it would be kept as the shell
+  // and open offline in place of the app, and its address holds the
+  // person's unsubscribe token. The browser has it, uncached.
+  if (url.origin === self.location.origin &&
+      url.pathname.startsWith(BASE_PATH + "email/")) {
+    return;
+  }
   // A firebaseapp.com hostname can also be the app itself. Only external API
   // requests belong in this skip-list; same-origin assets and routes need the
   // offline cache just as they do on web.app, a custom domain, or Pages.
@@ -269,20 +277,37 @@ self.addEventListener("fetch", (event) => {
   // images under assets/ are as immutable as the scripts, and that rule
   // would refetch each one on every visit.
   if (url.pathname.startsWith(BASE_PATH + "assets/")) {
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, clone);
-            });
+    const task = caches.match(event.request).then((cached) =>
+      cached
+        ? { response: cached, clone: null }
+        : fetch(event.request).then((response) => ({
+            response,
+            clone: response.status === 200 ? response.clone() : null,
+          }))
+    );
+    const write = task
+      .then(({ clone }) => {
+        if (!clone) return;
+        return caches.open(CACHE_NAME).then(async (cache) => {
+          await cache.put(event.request, clone);
+          const requests = await cache.keys();
+          if (requests.length > MAX_CACHE_ENTRIES) {
+            const pinned = new Set(
+              STATIC_ASSETS.map((p) => new URL(p, self.location.origin).href)
+            );
+            let excess = requests.length - MAX_CACHE_ENTRIES;
+            for (const req of requests) {
+              if (excess <= 0) break;
+              if (pinned.has(req.url)) continue;
+              await cache.delete(req);
+              excess--;
+            }
           }
-          return response;
         });
       })
-    );
+      .catch(() => {});
+    event.waitUntil?.(write);
+    event.respondWith(task.then(({ response }) => response));
     return;
   }
 

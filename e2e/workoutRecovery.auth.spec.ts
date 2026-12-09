@@ -8,6 +8,7 @@ import { settleFullPageHeight } from "./helpers/settleHeight";
 import { settleImages } from "./helpers/settleImages";
 import { WORKOUT } from "../src/test/journeyScreens";
 import type { WorkoutExercise } from "../src/lib/savedWorkouts";
+import { doneChip, logSetButton } from "./helpers/workoutScreen";
 
 test.skip(!emulatorActive, "Requires the local Auth/Firestore emulators");
 test.setTimeout(150_000);
@@ -107,7 +108,9 @@ async function signInAndOpen(
   await expect(
     page.getByRole("button", { name: WORKOUT.close, exact: true })
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator("[data-set-row]")).toHaveCount(3);
+  await expect(
+    page.getByRole("list", { name: "Sets" }).locator("[data-chip]")
+  ).toHaveCount(3);
 }
 
 async function draft(page: Page, uid: string) {
@@ -136,13 +139,15 @@ async function leaveAndResume(page: Page, routineId: string) {
 }
 
 async function completeRemainingTwo(page: Page, uid: string) {
-  // The primary completion button follows the cursor, which may be on the
-  // explicitly undone set. Perform ONLY the two other table rows.
+  // The set in hand follows the cursor, which may be on the explicitly
+  // undone set. Perform ONLY the two other sets: each chosen by its chip,
+  // then logged.
   for (const index of [1, 2]) {
     await page
-      .locator(`[data-set-row="${index}"]`)
-      .getByRole("button", { name: "Mark set complete", exact: true })
+      .getByRole("list", { name: "Sets" })
+      .locator(`[data-chip="${index}"]`)
       .click();
+    await logSetButton(page).click();
     // A finished exercise can replace the table with its save screen.
     // Assert the actual persisted completion instead of a vanished input.
     await expect
@@ -190,9 +195,7 @@ test("an undone set stays unperformed after leaving and resuming, and only the o
   const owner = await account("Strength undo recovery");
   try {
     await signInAndOpen(page, owner);
-    await page
-      .getByRole("button", { name: "Complete set 1", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^Log set 1\b/ }).click();
     await expect
       .poll(
         async () => (await draft(page, owner.user.uid))?.setLogs[0][0].completed
@@ -257,9 +260,7 @@ test("control: a corrected completed set survives leaving and resuming and saves
   const owner = await account("Strength correction recovery");
   try {
     await signInAndOpen(page, owner);
-    await page
-      .getByRole("button", { name: "Complete set 1", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^Log set 1\b/ }).click();
     await page
       .getByRole("button", { name: "Edit completed set 1", exact: true })
       .click();
@@ -273,12 +274,8 @@ test("control: a corrected completed set survives leaving and resuming and saves
       .poll(async () => (await draft(page, owner.user.uid))?.setLogs[0][0].reps)
       .toBe(6);
     await leaveAndResume(page, owner.routineId);
-    await expect(
-      page.getByRole("spinbutton", { name: "Set 1 reps", exact: true })
-    ).toBeDisabled();
-    await expect(
-      page.getByRole("spinbutton", { name: "Set 1 reps", exact: true })
-    ).toHaveValue("6");
+    // Resumed, the set is still done, at the corrected reps.
+    await expect(doneChip(page, "Set 1")).toContainText("×6");
     await completeRemainingTwo(page, owner.user.uid);
     const saved = await save(page, owner);
     await evidence(info, "corrected-set-recovery-server-record", {
@@ -312,9 +309,7 @@ test("the Resume prompt contains keyboard navigation and prevents background set
   const focusEscapes: unknown[] = [];
   try {
     await signInAndOpen(page, owner);
-    await page
-      .getByRole("button", { name: "Complete set 1", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^Log set 1\b/ }).click();
     await expect
       .poll(
         async () => (await draft(page, owner.user.uid))?.setLogs[0][0].completed

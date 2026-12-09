@@ -61,6 +61,8 @@ const WEEK = {
     runs: null,
     prsHit: null,
     best: null,
+    days: [],
+    moreThanWeekBefore: null,
   },
   nutrition: null,
   body: null,
@@ -118,18 +120,22 @@ describe("WeeklyReview — what Pro did in the month", () => {
     ).toBeInTheDocument();
   });
 
-  it("says so in one line when Pro changed nothing", () => {
+  it("omits the Pro slide when Pro made zero changes that month", () => {
     mockReview = WEEK;
     mockReport = { month: OCTOBER, lines: [] };
     renderRecap();
+    expect(slides()).toEqual(["Your week, 1 of 2", "The week ahead, 2 of 2"]);
     expect(
-      screen.getByText("Pro made no changes for you in October.")
-    ).toBeInTheDocument();
+      screen.queryByText("Pro made no changes for you in October.")
+    ).toBeNull();
   });
 
-  it("follows a quiet week too", () => {
+  it("follows a quiet week when Pro took real actions", () => {
     mockReview = { kind: "quiet", weekKey: "2026-10-26", range: WEEK.range };
-    mockReport = { month: OCTOBER, lines: [] };
+    mockReport = {
+      month: OCTOBER,
+      lines: [{ kind: "photo_scans", count: 4 }],
+    };
     renderRecap();
     expect(slides()).toEqual([
       "A quiet week, 1 of 3",

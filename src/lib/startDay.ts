@@ -25,6 +25,23 @@ export function startDayKey(createdAt: unknown): string | null {
 }
 
 /**
+ * The day a plan began, as a local date key: the account's first day, or
+ * the day setup finished when that came later (`onboardingCompletedAt`,
+ * stamped by the server once). Someone can make an account and set up
+ * their plan days later; the days between held no plan, so none of them
+ * was a session not done. Null when neither is known yet.
+ */
+export function planStartDayKey(
+  createdAt: unknown,
+  onboardingCompletedAt: unknown
+): string | null {
+  const account = startDayKey(createdAt);
+  const setup = startDayKey(onboardingCompletedAt);
+  if (account && setup) return setup > account ? setup : account;
+  return account ?? setup;
+}
+
+/**
  * The moment an account began, in ms: the profile's `createdAt` once it
  * has reached the server, else the sign-in record's creation time; null
  * when neither is known yet. A lift's start is never said to be earlier

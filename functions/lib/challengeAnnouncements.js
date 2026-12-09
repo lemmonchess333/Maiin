@@ -371,6 +371,8 @@ async function maybeSendAnnouncement({
   return status === "sent";
 }
 
+const SWEEP_TIME_LIMIT_MS = 240_000;
+
 /** Bounded pages, no lastActiveAt prerequisite: an opted-in lapsed account
  * still gets its monthly invitation. Failures surface; a later scheduled
  * catchup sweep can resume safely from the start of the user list. */
@@ -381,16 +383,28 @@ async function sweepAnnouncementUsers({
   perUser,
   pageSize = 200,
   includeReminders = false,
+  clock = Date.now,
+  timeLimitMs = SWEEP_TIME_LIMIT_MS,
 }) {
   if (!isSweepWindow(now) && !(includeReminders && isReminderSweepWindow(now)))
     return;
+  const started = clock();
   let after;
   let failures = 0;
   for (let page = 0; page < 1000; page++) {
+    if (clock() - started > timeLimitMs) {
+      if (failures) throw new Error("Challenge announcement sweep incomplete");
+      return;
+    }
     let query = db.collection("users").orderBy(documentId).limit(pageSize);
     if (after) query = query.startAfter(after);
     const snapshot = await query.get();
     for (let offset = 0; offset < snapshot.docs.length; offset += 10) {
+      if (clock() - started > timeLimitMs) {
+        if (failures)
+          throw new Error("Challenge announcement sweep incomplete");
+        return;
+      }
       await Promise.all(
         snapshot.docs.slice(offset, offset + 10).map(async (doc) => {
           try {

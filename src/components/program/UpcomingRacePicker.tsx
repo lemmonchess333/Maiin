@@ -78,7 +78,7 @@ export default function UpcomingRacePicker({
           haptic();
           setOpen((o) => !o);
         }}
-        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2.5 text-left"
+        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2.5 text-left chip-edge"
       >
         <span className="flex items-center gap-2 min-w-0">
           <Flag className="size-4 shrink-0 text-running" aria-hidden />
@@ -161,7 +161,7 @@ export default function UpcomingRacePicker({
                         list shows it: its cover on the right, fading into
                         the card under the words. */}
                     <RacePlacePhoto spaceId={race.id} />
-                    <span className="relative flex items-center gap-1.5 text-caption font-semibold text-running-strong">
+                    <span className="relative flex items-center gap-1.5 text-micro font-semibold text-running-strong">
                       {isSelected && (
                         <Check className="size-3.5 shrink-0" aria-hidden />
                       )}

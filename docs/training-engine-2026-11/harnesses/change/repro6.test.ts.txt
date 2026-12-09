@@ -1,0 +1,40 @@
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
+import { HALF_ON_3_DAYS, SUB_330, HYBRID_3_4_TRIM } from "@/test/sim/runPersonas";
+import { day, runsLine, openOn, type Person } from "./lib";
+import { capture, personFrom, type Snap } from "./snapshots";
+import { runSave } from "./runSave";
+const out: string[] = [];
+const P = (s: string) => out.push(s);
+const at = (snaps: Snap[], date: string) => snaps.find((s) => s.date === date)!;
+it("a race date or distance moved mid-block, with the runs the editor reads", () => {
+  for (const [persona, weeks, label] of [[HALF_ON_3_DAYS, 20, "half"], [SUB_330, 23, "marathon"], [HYBRID_3_4_TRIM, 22, "hybrid half"]] as const) {
+    const snaps = capture(persona, weeks, "2026-03-09");
+    const g = snaps[0].profile.raceGoal!;
+    for (const back of [63, 35, 17]) {
+      const s = at(snaps, day(g.targetDate, -back));
+      if (!s) continue;
+      const recent = datedRuns((s.runs as never[]).slice(0, 20) as never);
+      const rp = s.state.runPlan as { totalWeeks?: number; currentWeek?: number } | undefined;
+      P(`\n${label} ${g.distance}: race ${g.targetDate}; today ${s.date} (race -${back}), plan week ${rp?.currentWeek} of ${rp?.totalWeeks}; saved runs ${s.runs.length}\n   this week as planned: ${runsLine(s.state)}`);
+      const nextBase = personFrom(s, "base"); openOn(nextBase, day(s.date, 7));
+      P(`   next week as planned: ${runsLine(nextBase.state)}`);
+      for (const [what, d] of [
+        ["race date +7 days", { runMode: "race_prep", raceDistance: g.distance, raceTargetDate: day(g.targetDate, 7) }],
+        ["race date -7 days", { runMode: "race_prep", raceDistance: g.distance, raceTargetDate: day(g.targetDate, -7) }],
+        ["same race saved again (nothing changed)", { runMode: "race_prep", raceDistance: g.distance, raceTargetDate: g.targetDate }],
+      ] as const) {
+        for (const withRuns of [true, false]) {
+          const p: Person = personFrom(s, what);
+          runSave(p, { ...(d as object), recentRuns: withRuns ? recent : null } as never, what);
+          const a = p.state.runPlan as { totalWeeks?: number; currentWeek?: number } | undefined;
+          const l1 = runsLine(p.state);
+          openOn(p, day(s.date, 7), "none", withRuns ? recent : null);
+          P(`   -> ${what} (${withRuns ? "recent runs read" : "runs not read"}): week ${a?.currentWeek} of ${a?.totalWeeks}; this week: ${l1}\n        next week: ${runsLine(p.state)}`);
+        }
+      }
+    }
+  }
+  writeFileSync("/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/repro6.out", out.join("\n"));
+}, 600000);

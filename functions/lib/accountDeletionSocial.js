@@ -3,6 +3,8 @@
 const crypto = require("crypto");
 const { FieldPath } = require("firebase-admin/firestore");
 const { REACTION_KEYS } = require("./commentReactions");
+const { GoalSpaceError } = require("./goalSpaceMembership");
+const { leaveCircle } = require("./circleHandOn");
 
 const PAGE_SIZE = 150;
 const YEAR_MS = 365 * 86400000;
@@ -95,16 +97,39 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
       let page = query.orderBy(FieldPath.documentId()).limit(PAGE_SIZE);
       if (cursor) page = page.startAfter(firestore.doc(cursor));
       const snap = await page.get();
+      let lastCommittedCursor = cursor;
       for (const doc of snap.docs) {
-        await checkpoint();
-        await visit(doc);
+        const result = await visit(doc);
         cursor = doc.ref.path;
-        // Advance only AFTER the effect commits. Replays remain idempotent.
-        await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
+        if (result !== false) {
+          // Mutated a matching record: verify lease and advance cursor right
+          // after the effect commits so replays remain idempotent without
+          // hammering the single work doc on every skipped document.
+          await checkpoint();
+          await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
+          lastCommittedCursor = cursor;
+        } else {
+          // Skipped record: run the in-memory timeout/lease check with zero
+          // Firestore writes, flushing the cursor once only if yielding mid-page.
+          try {
+            await checkpoint();
+          } catch (err) {
+            if (cursor && cursor !== lastCommittedCursor) {
+              await workRef.set(
+                { [name]: { cursor, done: false } },
+                { merge: true }
+              );
+            }
+            throw err;
+          }
+        }
       }
       if (snap.size < PAGE_SIZE) {
         await workRef.set({ [name]: { done: true } }, { merge: true });
         return;
+      }
+      if (cursor && cursor !== lastCommittedCursor) {
+        await workRef.set({ [name]: { cursor, done: false } }, { merge: true });
       }
     }
   }
@@ -112,6 +137,19 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
   const group = (name, field, op = "==") =>
     firestore.collectionGroup(name).where(field, op, uid);
   const is = (doc, pattern) => pattern.test(doc.ref.path);
+  // A Circle is left as its owner leaving one in the app is: a live one
+  // they own passes to the member who joined earliest and can take it on,
+  // who is told (circleHandOn.js). Only a Circle nobody could take is still
+  // theirs for the closing below. A member row whose Circle is gone just
+  // goes.
+  async function leaveGoalSpaceRow(doc) {
+    try {
+      await leaveCircle({ firestore, uid, spaceId: doc.ref.parent.parent.id });
+    } catch (err) {
+      if (!(err instanceof GoalSpaceError && err.code === "not-found")) throw err;
+      await doc.ref.delete();
+    }
+  }
   for (const field of ["authorId", "fromUserId"]) {
     await scan(`items_${field}`, group("items", field), async (doc) => {
       if (is(doc, /^(feeds|notifications)\/[^/]+\/items\/[^/]+$/)) {
@@ -147,30 +185,38 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
   // not profile/content fields, and resume after the last committed edge.
   await scan("legacy_users", firestore.collectionGroup("users").select(), async (doc) => {
     const path = doc.ref.path.split("/");
-    if (path.length !== 4 || doc.id !== uid) return;
+    if (path.length !== 4 || doc.id !== uid) return false;
     if (path[0] === "kudos") {
       await removeCountedEdge({ firestore, ref: doc.ref, parent: firestore.doc(`activities/${path[1]}`), counter: "kudosCount" });
     } else if (["following", "followers", "blocks", "blockedBy", "followRequests"].includes(path[0])) {
       await doc.ref.delete();
+    } else {
+      return false;
     }
   });
   await scan("legacy_likes", firestore.collectionGroup("likes").select(), async (doc) => {
     if (doc.id === uid && is(doc, /^spaces\/[^/]+\/posts\/[^/]+\/likes\/[^/]+$/)) {
       await removeCountedEdge({ firestore, ref: doc.ref, parent: doc.ref.parent.parent, counter: "likeCount" });
+    } else {
+      return false;
     }
   });
   // Legacy crew, circle and challenge documents can outlive their parents.
   for (const collection of ["members", "participants"]) {
     await scan(`legacy_${collection}`, firestore.collectionGroup(collection).select(), async (doc) => {
       const parts = doc.ref.path.split("/");
-      if (parts.length !== 4 || doc.id !== uid) return;
-      if (collection === "members" && ["groups", "goalSpaces"].includes(parts[0])) {
+      if (parts.length !== 4 || doc.id !== uid) return false;
+      if (collection === "members" && parts[0] === "goalSpaces") {
+        await leaveGoalSpaceRow(doc);
+      } else if (collection === "members" && parts[0] === "groups") {
         await removeCountedEdge({ firestore, ref: doc.ref, parent: doc.ref.parent.parent, counter: "memberCount" });
       } else if (collection === "members" && parts[0] === "spaces") {
         await doc.ref.delete();
       } else if (collection === "participants" && parts[0] === "challenges") {
         // With its progress markers (challengeParticipationCleanup.js).
         await firestore.recursiveDelete(doc.ref);
+      } else {
+        return false;
       }
     });
   }
@@ -199,10 +245,9 @@ async function cleanupSocial({ firestore, uid, now, checkpoint }) {
     }
   });
   await scan("goal_members", group("members", "uid"), async (doc) => {
-    if (is(doc, /^goalSpaces\/[^/]+\/members\/[^/]+$/)) {
-      await removeCountedEdge({ firestore, ref: doc.ref, parent: doc.ref.parent.parent, counter: "memberCount" });
-    }
+    if (is(doc, /^goalSpaces\/[^/]+\/members\/[^/]+$/)) await leaveGoalSpaceRow(doc);
   });
+  // The Circles still theirs: ended ones, and live ones nobody could take.
   await scan("owned_goals", firestore.collection("goalSpaces").where("ownerId", "==", uid), async (doc) => {
     const data = doc.data();
     if (data.inviteCode) await firestore.doc(`goalSpaceInvites/${data.inviteCode}`).delete();

@@ -1,7 +1,7 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { haptic } from "@/lib/haptic";
-import { writeString } from "@/lib/localStore";
+import { removeKeysForUid, writeString } from "@/lib/localStore";
 import { LogOut } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
@@ -25,6 +25,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
 import { isAppleRelayEmail } from "@/lib/appleRelay";
+import { DELETE_ACCOUNT_ANCHOR } from "@/lib/healthConsent";
 
 /** Apple manage-subscriptions deep-link. Works on iOS (opens
  *  Settings → Apple ID → Subscriptions) and on web (opens the
@@ -32,6 +33,11 @@ import { isAppleRelayEmail } from "@/lib/appleRelay";
  *  deletion guidance. */
 const APPLE_MANAGE_SUBSCRIPTIONS_URL =
   "https://apps.apple.com/account/subscriptions";
+
+/** RevenueCat's stores for a purchase made on the website (RevenueCat
+ *  Billing, Paddle, a Stripe purchase sent to RevenueCat), as
+ *  functions/lib/revenueCatEntitlement.js maps them to "stripe". */
+const WEB_STORES = ["rc_billing", "paddle", "stripe"];
 
 interface AccountSectionProps {
   user: User | null;
@@ -104,6 +110,26 @@ function AccountSectionContent({
     !!profile?.appleOriginalTransactionId ||
     profile?.subscriptionSource === "ios_iap";
   const [showAppleWarning, setShowAppleWarning] = useState(false);
+  // A subscription bought on the website (RevenueCat Billing): deleting the
+  // account does not cancel it, and Tropos has no way to from here, so it
+  // kept renewing on a card for an account that no longer existed
+  // (November 2026 security audit, item O3, in PR #3411). A legacy
+  // Stripe Checkout subscription carries its own id and is cancelled by
+  // the deletion itself (functions/lib/accountDeletionRetry.js).
+  // Read from the RevenueCat record the server keeps: a website store, the
+  // entitlement active and renewal on. A subscription already cancelled
+  // (renewal off) renews no more, and a lifetime purchase never did, so
+  // neither is warned about.
+  const revenueCat = profile?.revenueCat;
+  const hasWebSubscription =
+    profile?.subscriptionTier === "pro" &&
+    !profile?.stripeSubscriptionId &&
+    revenueCat?.entitlementActive === true &&
+    typeof revenueCat.store === "string" &&
+    WEB_STORES.includes(revenueCat.store) &&
+    revenueCat.willRenew !== false &&
+    revenueCat.period !== null;
+  const [showWebWarning, setShowWebWarning] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [password, setPassword] = useState("");
   const [reauthError, setReauthError] = useState<string | null>(null);
@@ -179,6 +205,9 @@ function AccountSectionContent({
     const cleanup = await Promise.allSettled([
       discardDeletedAccountPushState(user.uid),
       purgeFoodPhotos(user.uid),
+      Promise.resolve().then(() => {
+        removeKeysForUid(user.uid);
+      }),
     ]);
     cleanup.forEach((result) => {
       if (result.status === "rejected") {
@@ -256,13 +285,13 @@ function AccountSectionContent({
         logger.error("Account deletion failed", err);
         const message =
           fe?.details?.reason === "deletion-in-progress"
-            ? "Deletion is already running on the server. You can close the app and check back later."
+            ? "Deletion is already under way. You can close the app and check back later."
             : fe?.details?.errorCode === "token-revoked" ||
                 fe?.code === "functions/unauthenticated"
               ? "Your session has expired. Sign out and back in, then retry account deletion."
               : fe?.code === "functions/deadline-exceeded" ||
                   fe?.code === "functions/unavailable"
-                ? "Couldn’t confirm the deletion. Check your connection and retry. If cleanup is still running, it will continue on the server."
+                ? "Couldn’t confirm the deletion. Check your connection and retry. If it already started, it will finish in the background."
                 : "Account cleanup couldn’t finish. Try deleting your account again. Your sign-in is kept until cleanup succeeds.";
         setDeleteError(message);
         dispatchModal({ type: "CANCEL_REAUTH" });
@@ -362,7 +391,7 @@ function AccountSectionContent({
         activeUser.current?.uid === user.uid
       ) {
         setDeleteError(
-          "Deletion continues on the server. Some saved data on this device couldn’t be cleared; you can clear it by removing the app."
+          "Your account is still being deleted. Some offline data couldn’t be cleared here. Removing the app will clear the rest."
         );
       }
     });
@@ -399,7 +428,7 @@ function AccountSectionContent({
             It had become a filled red button, the boldest thing on the
             page; the confirm steps behind it are unchanged. (Account
             Deletion: App Store Guideline 5.1.1(v).) */}
-        <div className="pt-6">
+        <div id={DELETE_ACCOUNT_ANCHOR} className="pt-6">
           <SettingsGroup>
             <SettingsRow
               tone="destructive"
@@ -411,7 +440,9 @@ function AccountSectionContent({
                 // user has an IAP-originated subscription. Apple's API
                 // doesn't expose admin cancellation; we must hand them
                 // off to the App Store before purge.
-                if (hasAppleSubscription) {
+                if (hasWebSubscription) {
+                  setShowWebWarning(true);
+                } else if (hasAppleSubscription) {
                   setShowAppleWarning(true);
                 } else {
                   openDeletion();
@@ -431,7 +462,7 @@ function AccountSectionContent({
         open={showAppleWarning}
         onClose={() => setShowAppleWarning(false)}
         title="Cancel your App Store subscription first"
-        description="Tropos can’t cancel your iOS subscription for you — Apple bills your account directly. Open subscription settings to cancel before deleting your account, or delete anyway and continue to be charged until you cancel."
+        description="Tropos can’t cancel your iOS subscription for you, because Apple bills your account directly. Open subscription settings to cancel before deleting your account, or delete anyway and continue to be charged until you cancel."
         role="alertdialog"
       >
         {/* All three on the primitive. They were three bespoke class
@@ -446,7 +477,11 @@ function AccountSectionContent({
             variant="primary"
             fullWidth
             onClick={() => {
-              window.open(APPLE_MANAGE_SUBSCRIPTIONS_URL, "_blank");
+              window.open(
+                APPLE_MANAGE_SUBSCRIPTIONS_URL,
+                "_blank",
+                "noopener,noreferrer"
+              );
             }}
           >
             Open subscription settings
@@ -465,6 +500,52 @@ function AccountSectionContent({
             variant="ghost"
             fullWidth
             onClick={() => setShowAppleWarning(false)}
+          >
+            Cancel
+          </Button>
+        </div>
+      </Dialog>
+
+      {/* A website subscription's warning, as the Apple one above: deleting
+          the account leaves it renewing until the person cancels it. */}
+      <Dialog
+        open={showWebWarning}
+        onClose={() => setShowWebWarning(false)}
+        title="Cancel your website subscription first"
+        description="Deleting your account doesn’t cancel the subscription you bought on the website. Cancel it first, or it keeps renewing."
+        role="alertdialog"
+      >
+        <div className="space-y-2">
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => {
+              void import("@/lib/purchaseProvider")
+                .then(({ openWebSubscription }) => openWebSubscription())
+                .then((result) => {
+                  if (!result.ok) toast.error(result.error);
+                });
+            }}
+          >
+            Manage subscription
+          </Button>
+          <Button
+            variant="destructive-tinted"
+            fullWidth
+            onClick={() => {
+              setShowWebWarning(false);
+              // An older App Store purchase on the same account has its
+              // own warning, which still applies.
+              if (hasAppleSubscription) setShowAppleWarning(true);
+              else openDeletion();
+            }}
+          >
+            Delete anyway
+          </Button>
+          <Button
+            variant="ghost"
+            fullWidth
+            onClick={() => setShowWebWarning(false)}
           >
             Cancel
           </Button>
@@ -540,7 +621,7 @@ function AccountSectionContent({
               {busy && (
                 <p role="status" className="text-sm text-muted-foreground">
                   Removing your data. Larger accounts can take several minutes.
-                  You can close the app; cleanup continues on the server.
+                  You can close the app while this finishes.
                 </p>
               )}
               <div className="flex gap-2">

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   trainingWeek,
   weekDays,
+  weekDaysTrained,
   weekDone,
   weekRunsThatCount,
   type WeekRun,
@@ -188,6 +189,76 @@ describe("runs planned", () => {
   });
 });
 
+/* Engine audit, 30 November 2026, C6: the weekly review counts last week
+   on Monday, after the rollover gave the plan the new week's run days. */
+describe("a week the plan has rolled past", () => {
+  const NEXT = weekDays("2026-09-21");
+  /** The plan on the Monday after, with this week kept as it ended. */
+  const rolled = (marks: Record<string, { completedAt: number }> = {}) => ({
+    runDays: [runDay(NEXT[1]), runDay(NEXT[3]), runDay(NEXT[5])],
+    runWeekHistory: [
+      {
+        weekKey: WEEK,
+        runDays: [runDay(TUE), runDay(THU), runDay(SAT)],
+        ...(Object.keys(marks).length ? { manualCompletions: marks } : {}),
+      },
+    ],
+  });
+  const onMonday = (input: Partial<Parameters<typeof trainingWeek>[0]>) =>
+    week({ now: new Date(2026, 8, 21, 9, 0), ...input });
+
+  it("plans the runs it held as it ended, as Sunday counted them", () => {
+    const sunday = week({
+      programState: { runDays: [runDay(TUE), runDay(THU), runDay(SAT)] },
+      runs: [run(TUE), run(THU)],
+      now: new Date(2026, 8, 20, 21, 0),
+    });
+    const monday = onMonday({
+      programState: rolled(),
+      runs: [run(TUE), run(THU)],
+    });
+    expect(sunday.runs).toMatchObject({ done: 2, planned: 3 });
+    expect(monday.runs).toEqual(sunday.runs);
+  });
+
+  it("counts a run it marked done by hand, with no run behind it", () => {
+    const mark = { [`day-${SAT}`]: { completedAt: 0 } };
+    expect(
+      onMonday({ programState: rolled(mark), runs: [run(TUE)] }).runs
+    ).toMatchObject({ done: 2, planned: 3 });
+    // And a mark still on the plan's own list, as a rollover from before
+    // the archive left it.
+    expect(
+      onMonday({
+        programState: { ...rolled(), manualCompletions: mark },
+        runs: [run(TUE)],
+      }).runs
+    ).toMatchObject({ done: 2, planned: 3 });
+    expect(
+      weekDaysTrained({
+        weekKey: WEEK,
+        profile: { weekSchedule: LIFT_AND_RUN },
+        programState: rolled(mark),
+        workouts: [],
+        runs: [run(TUE)],
+        now: new Date(2026, 8, 21, 9, 0),
+      }).map((d) => d.runMinutes)
+    ).toEqual([null, 30, null, null, null, 0, null]);
+  });
+
+  it("leaves the plan's own week to its own run days", () => {
+    const thisWeek = trainingWeek({
+      weekKey: "2026-09-21",
+      profile: { weekSchedule: LIFT_AND_RUN },
+      programState: rolled(),
+      workouts: [],
+      runs: [],
+      now: new Date(2026, 8, 21, 9, 0),
+    });
+    expect(thisWeek.runs.planned).toBe(3);
+  });
+});
+
 describe("runs done", () => {
   it("count the runs that count, on the day each belongs to", () => {
     const counts = week({
@@ -234,6 +305,80 @@ describe("runs done", () => {
       runs: [run(TUE)],
     });
     expect(counts.runs.done).toBe(1);
+  });
+
+  /* C2 (engine audit, 30 November 2026): a run done a day early is not
+     claimed for the planned day (PR-J-Q1 P1), so the day shows open and
+     offers Mark as done; tapping it counted the one run twice. */
+  it("count a run done a day early once when its planned day is marked done", () => {
+    const counts = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: { [`day-${THU}`]: { completedAt: 0 } },
+      },
+      runs: [run(WED)],
+    });
+    expect(counts.runs).toMatchObject({ done: 1, planned: 2 });
+  });
+
+  it("count a run paired with a planned run once (Eng2 call 2)", () => {
+    const paired = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: {
+          [`day-${THU}`]: { completedAt: 0, savedRunId: `run-${MON}` },
+        },
+      },
+      runs: [run(MON)],
+    });
+    expect(paired.runs).toMatchObject({ done: 1, planned: 2 });
+    // A pairing whose run is not one the week counts is a mark by hand.
+    const gone = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: {
+          [`day-${THU}`]: { completedAt: 0, savedRunId: "deleted" },
+        },
+      },
+    });
+    expect(gone.runs.done).toBe(1);
+  });
+
+  it("let a run stand only for the next day's mark", () => {
+    const counts = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: {
+          [`day-${TUE}`]: { completedAt: 0 },
+          [`day-${THU}`]: { completedAt: 0 },
+        },
+      },
+      runs: [run(WED)],
+    });
+    // The Wednesday run stands for Thursday's mark; Tuesday's is its own.
+    expect(counts.runs.done).toBe(2);
+  });
+
+  it("count a mark and a run days apart as two", () => {
+    const counts = week({
+      programState: {
+        runDays: [runDay(TUE)],
+        manualCompletions: { [`day-${TUE}`]: { completedAt: 0 } },
+      },
+      runs: [run(SAT)],
+    });
+    expect(counts.runs.done).toBe(2);
+  });
+
+  it("count a run on a planned day as that day's, beside another's mark", () => {
+    const counts = week({
+      programState: {
+        runDays: [runDay(TUE), runDay(THU)],
+        manualCompletions: { [`day-${THU}`]: { completedAt: 0 } },
+      },
+      runs: [run(TUE)],
+    });
+    expect(counts.runs.done).toBe(2);
   });
 
   it("count a planned run marked done under an older plan", () => {
@@ -325,4 +470,91 @@ describe("weekDays", () => {
       "2026-09-20",
     ]);
   });
+});
+
+/* The weekly recap's picture of the week (owner, 29 November 2026): each
+   day's sessions as the counts count them, with the minutes they took. */
+describe("weekDaysTrained", () => {
+  const days = (input: Partial<Parameters<typeof weekDaysTrained>[0]> = {}) =>
+    weekDaysTrained({
+      weekKey: WEEK,
+      profile: { weekSchedule: LIFT_AND_RUN },
+      programState: null,
+      workouts: [],
+      runs: [],
+      now: NOW,
+      ...input,
+    });
+
+  it("gives each day its lifts' and runs' minutes, null for none", () => {
+    const week = days({
+      workouts: [
+        { date: MON, durationMinutes: 52 },
+        { date: THU, durationMinutes: 40 },
+        { date: THU, durationMinutes: 20 },
+        { date: "2026-09-13", durationMinutes: 60 }, // the Sunday before
+      ],
+      runs: [run(TUE, { duration: 1800 }), run(THU, { duration: 2700 })],
+    });
+    expect(week.map((d) => d.day)).toEqual([MON, TUE, WED, THU, FRI, SAT, SUN]);
+    expect(week.map((d) => [d.liftMinutes, d.runMinutes])).toEqual([
+      [52, null],
+      [null, 30],
+      [null, null],
+      [60, 45],
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it("draws the runs the counts count, and a run marked done by hand", () => {
+    const programState = {
+      runDays: [runDay(TUE), runDay(FRI)],
+      manualCompletions: { [`day-${FRI}`]: { completedAt: 0 } },
+    } as Parameters<typeof trainingWeek>[0]["programState"];
+    const input = {
+      programState,
+      // Saved anyway: it counts nowhere, so it is not drawn.
+      runs: [run(TUE), run(WED, { savedAnyway: true })],
+    };
+    const week = days(input);
+    expect(week.map((d) => d.runMinutes)).toEqual([
+      null,
+      30,
+      null,
+      null,
+      0, // done by hand: drawn, with no minutes behind it
+      null,
+      null,
+    ]);
+    // The picture's days are the count's sessions, day for day.
+    const drawn = week.filter((d) => d.runMinutes !== null).length;
+    expect(drawn).toBe(trainingWeek({ ...baseWeek(), ...input }).runs.done);
+  });
+
+  it("marks the days before the account began", () => {
+    const week = days({ profile: { createdAt: createdOn(WED) } });
+    expect(week.map((d) => d.beforeStart)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  /** `week`'s defaults, as an input to `trainingWeek`. */
+  function baseWeek(): Parameters<typeof trainingWeek>[0] {
+    return {
+      weekKey: WEEK,
+      profile: { weekSchedule: LIFT_AND_RUN },
+      programState: null,
+      workouts: [],
+      runs: [],
+      now: NOW,
+    };
+  }
 });

@@ -1,5 +1,7 @@
+import { EASE_MOVE_CSS } from "@/lib/motion";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/haptic";
 
 interface ToggleProps {
   /** Current on/off state. */
@@ -33,10 +35,10 @@ interface ToggleProps {
  */
 
 /* The knob's travel when the switch is tapped: a move between two places
-   on screen, so the strong ease-in-out, inside a control's 200ms. */
+   on screen, so the moving curve, inside a control's 200ms. */
 const KNOB_SLIDE: KeyframeAnimationOptions = {
   duration: 200,
-  easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+  easing: EASE_MOVE_CSS,
 };
 
 /** How long after a tap a change of `checked` is still that tap's. A switch
@@ -96,6 +98,8 @@ export function Toggle({
           "(prefers-reduced-motion: reduce)"
         ).matches;
         tap.current = x === null || still ? null : { x, at: performance.now() };
+        // A switch's click. A caller that also taps plays once (haptic.ts).
+        haptic("rigid");
         onChange();
       }}
       className={cn(
@@ -124,10 +128,19 @@ export function Toggle({
               "bg-muted border border-muted-foreground/80 dark:border-border justify-start"
         )}
       >
+        {/* On, the track is the text colour (DS10 call 1: a switch is
+            chrome, and chrome is neutral) and the knob the colour that
+            reads on it, white in light and the page in dark. Off, the
+            knob is white on the muted track in both themes. */}
         <span
           ref={knobRef}
-          // eslint-disable-next-line no-restricted-syntax -- iOS-style switch thumb is white in BOTH themes; the track (bg-primary / bg-muted) carries the theme.
-          className="size-[16px] rounded-full bg-white shadow-sm"
+          className={cn(
+            "size-[16px] rounded-full shadow-sm",
+            checked
+              ? "bg-primary-foreground"
+              : // eslint-disable-next-line no-restricted-syntax -- the off knob is white in BOTH themes; the muted track carries the theme.
+                "bg-white"
+          )}
         />
       </span>
     </button>

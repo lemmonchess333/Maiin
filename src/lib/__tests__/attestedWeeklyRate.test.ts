@@ -17,7 +17,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { attestedWeeklyRateKg } from "@/lib/goalWeightPlan";
+import { attestedWeeklyRateKg, goalCalorieOffset } from "@/lib/goalWeightPlan";
 
 describe("attestedWeeklyRateKg", () => {
   it("trusts a correctly-signed rate", () => {
@@ -97,10 +97,10 @@ describe("both consumers actually route through it", () => {
      every test above still passes, and so does re-inlining the rule in
      `goalReachedOffer`.
 
-     Asserted against source because `goalCalorieOffset` is private to
-     `useAdaptiveTdee` and only observable through the hook's active adaptive
-     path, which needs a Pro subscription plus a populated trailing window —
-     a rig that would test the fixture, not the wiring. */
+     `goalCalorieOffset` lives beside the helper in `goalWeightPlan.ts`
+     since the goal-change fix, which reads it too, so its reading is
+     asserted directly; the source check left is that the hook calls it and
+     does not read the raw field. */
   const strip = (src: string) =>
     src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 
@@ -112,12 +112,28 @@ describe("both consumers actually route through it", () => {
       )
     );
 
-  it("useAdaptiveTdee's goalCalorieOffset calls it, and no longer reads the raw field", () => {
+  it("goalCalorieOffset reads a legacy unsigned cut as the cut band, never a surplus", () => {
+    expect(
+      goalCalorieOffset({ weeklyRateKg: 0.5, program: { goal: "cut" } })
+    ).toBe(-500);
+    expect(
+      goalCalorieOffset({ weeklyRateKg: -0.5, program: { goal: "cut" } })
+    ).toBe(-550);
+    expect(
+      goalCalorieOffset({ weeklyRateKg: 0, program: { goal: "recomp" } })
+    ).toBe(0);
+    const src = read("lib/goalWeightPlan.ts");
+    expect(src).toMatch(
+      /function goalCalorieOffset[\s\S]*?attestedWeeklyRateKg\(profile\)/
+    );
+  });
+
+  it("useAdaptiveTdee takes its offset from goalCalorieOffset, and does not read the raw field", () => {
     const src = read("hooks/useAdaptiveTdee.ts");
-    expect(src).toMatch(/attestedWeeklyRateKg\(profile\)/);
+    expect(src).toMatch(/goalCalorieOffset\(profile\)/);
     // The raw read is the regression. `profile?.weeklyRateKg` reappearing
     // here is exactly the bug coming back.
-    expect(src).not.toMatch(/profile\?\.weeklyRateKg/);
+    expect(src).not.toMatch(/weeklyRateKg/);
   });
 
   it("goalReachedOffer uses the shared rule rather than its own copy", () => {

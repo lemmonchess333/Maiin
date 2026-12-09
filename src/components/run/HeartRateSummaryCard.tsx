@@ -1,9 +1,12 @@
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { THEME } from "@/lib/theme";
+import { percentagesSummingTo100 } from "@/utils/formatters";
 import {
   ZONE_COVERAGE_MIN,
   ZONE_NAMES,
   isHeartRateSourceKind,
+  type AerobicDecouplingSummary,
   type HeartRateSourceKind,
   type HeartRateSummary,
 } from "@/lib/hrZones";
@@ -13,6 +16,37 @@ const SOURCE_WORD: Record<HeartRateSourceKind, string> = {
   "apple-watch": "Watch",
   bluetooth: "Sensor",
 };
+
+/** Monochromatic coral ramp across Z1 → Z5 (`THEME.routePace`, §14m):
+ *  lighter on recovery/easy, true coral on steady, deeper on hard efforts. */
+const ZONE_BAR_COLOR: readonly [string, string, string, string, string] = [
+  THEME.routePace.slow,
+  THEME.routePace.slow,
+  THEME.routePace.average,
+  THEME.routePace.fast,
+  THEME.routePace.fast,
+];
+
+function savedDecoupling(value: unknown): AerobicDecouplingSummary | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const d = value as Partial<AerobicDecouplingSummary>;
+  if (
+    !Number.isFinite(d.pct) ||
+    !Number.isFinite(d.firstHalfAvgBpm) ||
+    !Number.isFinite(d.secondHalfAvgBpm) ||
+    (d.status !== "steady" &&
+      d.status !== "mild_drift" &&
+      d.status !== "high_drift")
+  ) {
+    return undefined;
+  }
+  return {
+    pct: d.pct!,
+    firstHalfAvgBpm: d.firstHalfAvgBpm!,
+    secondHalfAvgBpm: d.secondHalfAvgBpm!,
+    status: d.status,
+  };
+}
 
 function savedSummary(value: unknown): HeartRateSummary | null {
   if (!value || typeof value !== "object") return null;
@@ -34,7 +68,22 @@ function savedSummary(value: unknown): HeartRateSummary | null {
     )
   )
     return null;
-  return summary as HeartRateSummary;
+  const decoupling = savedDecoupling(summary.decoupling);
+  return {
+    ...(summary as HeartRateSummary),
+    ...(decoupling ? { decoupling } : { decoupling: undefined }),
+  };
+}
+
+function decouplingNote(decoupling: AerobicDecouplingSummary): string {
+  const halves = `${decoupling.firstHalfAvgBpm} to ${decoupling.secondHalfAvgBpm} bpm`;
+  if (decoupling.status === "steady") {
+    return `Held steady across both halves (${halves}).`;
+  }
+  if (decoupling.status === "mild_drift") {
+    return `Mild second-half drift (${halves}). Heat, pacing, or fueling can add to this.`;
+  }
+  return `Noticeable second-half drift (${halves}). Often a sign of heat, pacing, or low fuel.`;
 }
 
 function duration(seconds: number): string {
@@ -55,16 +104,27 @@ function duration(seconds: number): string {
  */
 export default function HeartRateSummaryCard({
   summary: value,
+  steady = true,
 }: {
   summary: unknown;
+  /** The run was meant to hold one pace (`isSteadyRunPlan`). A drift
+   *  saved on any other run, as tempo runs were until 28 November 2026,
+   *  is not shown: its second half was meant to be harder. */
+  steady?: boolean;
 }) {
-  const summary = savedSummary(value);
-  if (!summary) return null;
+  const saved = savedSummary(value);
+  if (!saved) return null;
+  const summary = steady ? saved : { ...saved, decoupling: undefined };
   const coveragePercent = Math.round(summary.coverage * 100);
   const enoughCoverage = summary.coverage >= ZONE_COVERAGE_MIN;
   const zonesAvailable = summary.maxHr > 0;
+  const maxZoneSeconds = Math.max(0, ...summary.zoneSeconds);
+  const zoneShares = percentagesSummingTo100(summary.zoneSeconds);
+  const dominantIndex =
+    maxZoneSeconds > 0 ? summary.zoneSeconds.indexOf(maxZoneSeconds) : -1;
+
   return (
-    <Card className="space-y-3">
+    <Card tone="flat" className="space-y-3">
       <SectionLabel>Heart rate</SectionLabel>
       <div className="grid grid-cols-2 gap-4">
         <div>
@@ -87,24 +147,61 @@ export default function HeartRateSummaryCard({
         </div>
       </div>
       {enoughCoverage && zonesAvailable ? (
-        <div className="space-y-1 border-t border-border pt-3">
-          <p className="mb-2 text-xs text-muted-foreground">
+        <div className="space-y-2 border-t border-border/40 pt-3">
+          <p className="font-mono text-xs tabular-nums text-muted-foreground">
             Time in zone · {SOURCE_WORD[summary.source]} covered{" "}
             {coveragePercent}% of moving time
           </p>
-          {summary.zoneSeconds.map((seconds, index) => (
-            <div
-              key={index}
-              className="flex items-baseline justify-between gap-3 text-sm"
-            >
-              <span className="text-foreground">
-                Z{index + 1} · {ZONE_NAMES[(index + 1) as 1 | 2 | 3 | 4 | 5]}
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-foreground">
-                {duration(seconds)}
-              </span>
-            </div>
-          ))}
+          <div className="space-y-2 pt-0.5">
+            {summary.zoneSeconds.map((seconds, index) => {
+              const barPct =
+                maxZoneSeconds > 0 ? (seconds / maxZoneSeconds) * 100 : 0;
+              const isDominant = index === dominantIndex;
+              return (
+                <div key={index} className="space-y-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                    <span
+                      className={
+                        isDominant
+                          ? "font-semibold text-foreground"
+                          : "text-foreground"
+                      }
+                    >
+                      Z{index + 1} ·{" "}
+                      {ZONE_NAMES[(index + 1) as 1 | 2 | 3 | 4 | 5]}
+                    </span>
+                    <span className="ml-auto font-mono tabular-nums text-foreground">
+                      <span
+                        className={isDominant ? "font-bold" : "font-semibold"}
+                      >
+                        {duration(seconds)}
+                      </span>
+                      {maxZoneSeconds > 0 && (
+                        <span className="ml-1.5 text-xs text-muted-foreground">
+                          {zoneShares[index]}%
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+                  >
+                    {barPct > 0 && (
+                      <div
+                        data-testid={`hr-zone-bar-${index + 1}`}
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${barPct}%`,
+                          backgroundColor: ZONE_BAR_COLOR[index],
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : enoughCoverage ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -115,6 +212,21 @@ export default function HeartRateSummaryCard({
           Partial reading: heart rate covered {coveragePercent}% of moving time,
           so time in zones isn’t shown.
         </p>
+      )}
+      {summary.decoupling && (
+        <div className="space-y-1 border-t border-border/40 pt-3">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-medium text-foreground">
+              Heart rate drift
+            </span>
+            <span className="font-mono font-semibold tabular-nums text-foreground">
+              {summary.decoupling.pct.toFixed(1)}%
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {decouplingNote(summary.decoupling)}
+          </p>
+        </div>
       )}
     </Card>
   );

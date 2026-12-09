@@ -37,13 +37,17 @@ import { getTimeRemaining } from "../useChallenges";
 import { Timestamp } from "firebase/firestore";
 import { group } from "@/test/localeGrouping";
 import {
+  deferReads,
   failNextFirestore,
   flushSnapshots,
   readDoc,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 
 const ID = "weekly-2026-09-07";
 const PATH = "challenges/" + ID + "/participants/weekly-member";
@@ -52,9 +56,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-09-11T12:00:00Z"));
   resetFirestore();
-  // Twelve people in the league trained lately: enough for challenges to
-  // be offered (App1 Q6). The quiet Tropos has its own tests.
-  seedFirestore({ "leagueStatus/current": { joined: 12 } });
   h.toastError.mockClear();
   h.toastSuccess.mockClear();
   seedFirestore({
@@ -78,6 +79,8 @@ afterEach(() => {
   cleanup();
   expect(unfiredFailures()).toEqual([]);
   vi.useRealTimers();
+  __resetRememberedHeightsForTests();
+  localStorage.clear();
 });
 
 async function openList() {
@@ -492,12 +495,10 @@ describe("the section has no standing intro", () => {
   });
 });
 
-/* App1 Q6: below ten people training on Tropos, Together offers no
-   challenge, no community goal and no Discover; what the person joined
-   stays, under This week. The Spaces slot stands for the directory, which
-   draws the person's own Spaces itself; it is drawn once the page knows
-   which Tropos it is on, so it anchors each test. */
-describe("at small numbers", () => {
+/* App1 Q6: on a new Tropos, with no league counted and almost nobody in
+   any challenge, Together offers everything it offers on a busy one, and a
+   challenge with fewer than 3 people says it is filling up. */
+describe("on a new Tropos", () => {
   const MONTH = {
     type: "monthly",
     startDate: Timestamp.fromDate(new Date("2026-09-01T00:00:00Z")),
@@ -507,7 +508,6 @@ describe("at small numbers", () => {
 
   beforeEach(() => {
     seedFirestore({
-      "leagueStatus/current": { joined: 3 },
       "challenges/monthly-2026-09-01": {
         ...MONTH,
         name: "September Mileage",
@@ -524,79 +524,118 @@ describe("at small numbers", () => {
         icon: "footprints",
         collectiveTarget: 1000,
         collectiveMeters: 42_000,
-        collectiveRunners: 6,
+        collectiveRunners: 2,
         tiers: { bronze: 1000, silver: 1000, gold: 1000 },
       },
     });
   });
 
-  function openQuiet() {
+  it("offers This week and Discover, with Join, and the weekly challenge says it is filling up", async () => {
     render(
       <MemoryRouter>
-        <ChallengeList spaces={<p>Your spaces slot</p>} />
+        <ChallengeList spaces={<p>Spaces slot</p>} />
       </MemoryRouter>
     );
-    return screen.findByText("Your spaces slot");
-  }
-
-  it("offers nothing to someone in nothing: no This week, no Discover, no Join", async () => {
-    await openQuiet();
-    expect(screen.queryByRole("heading", { name: "This week" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Discover" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Join challenge" })).toBeNull();
+    await flushSnapshots();
     expect(
-      screen.queryByRole("list", { name: "Challenges to join" })
-    ).toBeNull();
-    expect(screen.queryByText("Together: 1,000 km")).toBeNull();
-    expect(screen.queryByText(/No active challenges/)).toBeNull();
-  });
-
-  it("keeps what the person joined, under This week", async () => {
-    seedFirestore({
-      [PATH]: {
-        currentValue: 1,
-        tierAchieved: null,
-        joinedAt: Timestamp.fromDate(new Date("2026-09-08T09:00:00Z")),
-        displayName: "Test member",
-      },
-      "challenges/monthly-2026-09-01/participants/weekly-member": {
-        currentValue: 4,
-        tierAchieved: null,
-        joinedAt: Timestamp.fromDate(new Date("2026-09-08T09:00:00Z")),
-        displayName: "Test member",
-      },
-    });
-    await openQuiet();
-    expect(
-      await screen.findByRole("heading", { name: "This week" })
+      await screen.findByRole("button", { name: /^Join (weekly )?challenge$/ })
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "Leave weekly challenge" })
+      screen.getByRole("heading", { name: "This week" })
     ).toBeInTheDocument();
-    const yours = screen.getByRole("list", { name: "Your challenges" });
-    expect(within(yours).getByText("September Mileage")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Discover" })).toBeNull();
-    expect(screen.queryByText("Together: 1,000 km")).toBeNull();
-  });
-
-  it("offers them all once ten people are training", async () => {
-    seedFirestore({ "leagueStatus/current": { joined: 10 } });
-    render(
-      <MemoryRouter>
-        <ChallengeList spaces={<p>Your spaces slot</p>} />
-      </MemoryRouter>
-    );
-    expect(
-      await screen.findByRole("button", { name: "Join challenge" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Discover" })
-    ).toBeInTheDocument();
+    expect(screen.getByText("Filling up")).toBeInTheDocument();
+    const discover = screen.getByRole("heading", { name: "Discover" });
+    expect(discover).toBeInTheDocument();
+    expect(screen.getByText("Spaces slot")).toBeInTheDocument();
     expect(
       within(
         screen.getByRole("list", { name: "Challenges to join" })
       ).getByText("September Mileage")
     ).toBeInTheDocument();
-    expect(screen.getByText("Together: 1,000 km")).toBeInTheDocument();
+    // Ghost-town global collective goal banner is intentionally pruned.
+    expect(screen.queryByText("Together: 1,000 km")).toBeNull();
+  });
+});
+
+/* Which challenges someone is in is read after the list, and each is a
+   row under the weekly card. Discover is drawn under those rows, so
+   without their room held it moves down a row for each when they land.
+   jsdom lays nothing out: the heights the page last had are put where
+   the phone keeps them. */
+describe("while the person's own places are being read", () => {
+  const MONTH = "monthly-2026-09";
+  const remember = (name: string, height: number) =>
+    localStorage.setItem(
+      `tropos.height.${name}:weekly-member`,
+      JSON.stringify({ height, width: window.innerWidth, text: 16 })
+    );
+  const weekTop = () =>
+    screen.getByRole("heading", { name: "This week" })
+      .nextElementSibling as HTMLElement;
+
+  beforeEach(() => {
+    seedFirestore({
+      ["challenges/" + MONTH]: {
+        name: "September Distance",
+        description: "Run this month",
+        type: "monthly",
+        metric: "total_km",
+        tiers: { bronze: 20, silver: 50, gold: 100 },
+        startDate: Timestamp.fromDate(new Date("2026-09-01T00:00:00Z")),
+        endDate: Timestamp.fromDate(new Date("2026-10-01T00:00:00Z")),
+        participantCount: 4,
+      },
+      ["challenges/" + MONTH + "/participants/weekly-member"]: {
+        displayName: "Test member",
+        currentValue: 12,
+        tierAchieved: null,
+        joinedAt: Timestamp.fromDate(new Date("2026-09-02T08:00:00Z")),
+      },
+    });
+  });
+  afterEach(async () => {
+    cleanup();
+    resumeReads();
+    releaseAllReads();
+    await flushSnapshots();
+  });
+
+  const open = () =>
+    render(
+      <MemoryRouter>
+        <ChallengeList />
+      </MemoryRouter>
+    );
+
+  it("holds the rows' room above Discover, then draws them in it", async () => {
+    remember("together-week", 356);
+    remember("together-weekly", 268);
+    deferReads();
+    open();
+    await flushSnapshots();
+    expect(weekTop().style.minHeight).toBe("356px");
+    expect(
+      within(weekTop()).getByTestId("weekly-challenge-loading").style.height
+    ).toBe("268px");
+    expect(
+      within(weekTop()).getByTestId("joined-challenges-loading")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Your challenges" })).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    const rows = await screen.findByRole("list", { name: "Your challenges" });
+    // The rows are in the box Discover stands under, at their own height.
+    expect(weekTop()).toContainElement(rows);
+    expect(weekTop().style.minHeight).toBe("");
+    expect(screen.queryByTestId("joined-challenges-loading")).toBeNull();
+  });
+
+  it("holds no room the first time", async () => {
+    deferReads();
+    open();
+    await flushSnapshots();
+    expect(weekTop().style.minHeight).toBe("");
+    expect(screen.queryByTestId("joined-challenges-loading")).toBeNull();
   });
 });

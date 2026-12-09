@@ -108,10 +108,30 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
   useDistanceUnit: () => "km" as const,
 }));
 vi.mock("@/hooks/usePrivacyZones", () => ({
-  usePrivacyZones: () => ({ zones: [], loading: false, error: null }),
+  usePrivacyZones: () => ({
+    zones: [],
+    loading: false,
+    error: null,
+    // The save confirms the zones before it cuts a trace (none here).
+    confirmZones: async () => [],
+  }),
 }));
+/* The league line reads its own group (its tests are the league's); here
+   it only has to be told where the finish is (Run30 call 2). */
+vi.mock("@/features/league/LeagueRiseLine", () => ({
+  default: ({ stage }: { stage: string }) => (
+    <span data-testid="league-line" data-stage={stage} />
+  ),
+}));
+const net = vi.hoisted(() => ({ online: true }));
 vi.mock("@/hooks/useOnlineStatus", () => ({
-  useOnlineStatus: () => ({ isOnline: true }),
+  useOnlineStatus: () => ({ isOnline: net.online }),
+}));
+/* The run finish's wait for segment efforts (Run30 call 1), shortened so
+   a test can watch it close. */
+vi.mock("@/lib/segments", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/segments")>()),
+  FINISH_SEGMENT_WAIT_MS: 1000,
 }));
 vi.mock("@/hooks/useShoes", () => ({
   useShoes: () => ({ updateMileage: vi.fn(), defaultShoe: null }),
@@ -159,6 +179,11 @@ vi.mock("@/components/workout/CompletionExtras", () => ({
   default: () => null,
 }));
 vi.mock("@/components/run/PaceInsightCard", () => ({ default: () => null }));
+// A reward's confetti draws on a canvas jsdom does not have. Its reset is
+// called when the hero unmounts after the library has loaded.
+vi.mock("canvas-confetti", () => ({
+  default: Object.assign(vi.fn(), { reset: vi.fn() }),
+}));
 vi.mock("@/components/WeekPulseView", () => ({
   default: () => {
     h.optionalAttempts.push("week");
@@ -194,6 +219,8 @@ import {
   pauseMoving,
 } from "@/lib/heartRateSession";
 import {
+  allPaths,
+  flushSnapshots,
   readsAt,
   releaseAllReads,
   resetFirestore,
@@ -222,7 +249,7 @@ function savedRun(notes = "") {
     runConfig: {
       activityType: "freerun",
       planMetadata: {
-        planMode: "structured",
+        planMode: "starter",
         planSource: "today_plan",
         plannedRunDayIndex: 2,
         plannedTemplateId: "tempo_run",
@@ -514,7 +541,7 @@ describe("RunSummary — the week's runs are counted once", () => {
       weekday: "long",
     });
     expect(
-      await screen.findByText(new RegExp(`^Next run: .* — ${weekday}$`))
+      await screen.findByText(new RegExp(`^Next run: .* · ${weekday}$`))
     ).toBeInTheDocument();
   });
 
@@ -647,6 +674,16 @@ describe("RunSummary — Save", () => {
     expect(
       screen.getByText("Saved on this phone · waiting to sync")
     ).toBeInTheDocument();
+  });
+
+  it("saves cleanly without rendering a weekly league line", async () => {
+    renderUnsaved();
+    await screen.findByRole("heading", { name: "Run done", level: 1 });
+    expect(screen.queryByTestId("league-line")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+    await screen.findByRole("button", { name: RUN.done });
+    expect(queued()).toHaveLength(1);
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 
   it("counts a Watch run as one, with how much of it the heart rate covered", async () => {
@@ -962,6 +999,10 @@ describe("RunSummary — splits, best efforts and the route key", () => {
           .join(" ")
       );
     expect(rows).toEqual(["1 6:12 /km", "2 6:04 /km", "3, fastest 5:52 /km"]);
+    // Each bar is shaded as the route over it is: by its lap's pace
+    // against the run's average (1150 s over 3.2 km, 5:59 /km).
+    for (const bar of within(table).getAllByTestId("split-bar"))
+      expect(bar).not.toHaveClass("bg-running");
     // The second, loose list of the same laps is gone: its "km 1" rows
     // and its "Average" footer.
     expect(screen.queryByText(/^km 1$/)).toBeNull();
@@ -998,7 +1039,7 @@ describe("RunSummary — splits, best efforts and the route key", () => {
     expect(Math.min(...values)).toBeLessThan(3.2);
   });
 
-  it("lists best efforts from the track, and opens on the route in the run's coral", async () => {
+  it("lists best efforts from the track, and opens on the route shaded within the run's coral", async () => {
     const points = track(13, 30);
     renderFinished({
       points,
@@ -1011,9 +1052,16 @@ describe("RunSummary — splits, best efforts and the route key", () => {
       within(efforts).getByText("1K").nextElementSibling?.textContent
     ).toBe("4:30");
     /* DS4 (§14m rules 11 and 23): the finish opens on the map as a
-       full-bleed band, its route the run's one colour. The pace-coloured
-       route and its key are the saved run's page's (RunDetail). */
-    expect(h.mapProps.at(-1)?.paceColored).toBeFalsy();
+       full-bleed band, its route the run's one colour: since 29 November
+       2026 (owner) shaded within the coral by pace against the run's
+       average, and drawing itself in as the screen opens. No key: the
+       splits under it name each lap's pace, their bars in the same
+       shades. */
+    expect(h.mapProps.at(-1)).toMatchObject({
+      paceColored: true,
+      avgPaceSecPerKm: 360 / 1.334,
+      drawIn: true,
+    });
     expect(screen.queryByRole("img", { name: /^Route pace/ })).toBeNull();
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
   });
@@ -1733,5 +1781,309 @@ describe("RunSummary — the goal race against what Tropos predicted", () => {
     expect(queued()[0].data).not.toHaveProperty("racePrediction");
     expect(screen.queryByText(/Tropos predicted/)).toBeNull();
     expect(readsAt(LOG)).toHaveLength(0);
+  });
+});
+
+/* Run29: your top three on the finish, under the reward, from the runs
+   saved before this one; and Run30 call 1: the run's segments that placed,
+   in the same Results block. Only a run that placed shows it. */
+describe("RunSummary — results", () => {
+  /** A trace begun an hour ago: runs are ranked by when they started, so
+   *  the earlier runs below are before it. */
+  function trace(n: number, dtSec: number) {
+    const start = Date.now() - 3_600_000;
+    return Array.from({ length: n }, (_, i) => ({
+      lat: 51.5 + i * 0.001,
+      lon: 0,
+      rawLat: 51.5 + i * 0.001,
+      rawLon: 0,
+      altitude: null,
+      accuracy: 5,
+      speed: null,
+      timestamp: start + i * dtSec * 1000,
+    }));
+  }
+  /** Earlier outdoor runs, each with a 1K effort of the seconds given. */
+  function seedOneKs(times: number[], distance = 3000) {
+    seedFirestore(
+      Object.fromEntries(
+        times.map((time, i) => [
+          `${RUNS_PATH}/past-${i}`,
+          {
+            completedAt: Timestamp.fromMillis(
+              Date.now() - (i + 2) * 86_400_000
+            ),
+            distance,
+            duration: distance * 0.3,
+            avgPace: 300,
+            activityType: "freerun",
+            isInvalid: false,
+            bestEfforts: [{ distance: 1000, time }],
+          },
+        ])
+      )
+    );
+  }
+  function renderAndSave() {
+    // A 1.3 km run at 4:30 /km: its 1K is 4:30.
+    const points = trace(13, 30);
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/run-summary",
+            state: {
+              points,
+              distance: 1334,
+              elapsed: 360,
+              splits: [],
+              elevationGain: 0,
+              runConfig: { activityType: "freerun" },
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/run-summary" element={<RunSummary />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it("lists a 3rd fastest with its sentence and your best", async () => {
+    seedOneKs([250, 260, 300]);
+    renderAndSave();
+    fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+    const list = await screen.findByRole("region", { name: "Results" });
+    expect(list.textContent).toContain("Ran 1K in 4:30, your 3rd fastest.");
+    const row = within(list).getByRole("listitem");
+    expect(row.textContent).toContain("3rd fastest");
+    expect(row.textContent).toContain("1K");
+    expect(row.textContent).toContain("4:30");
+    expect(row.textContent).toContain("best 4:10");
+  });
+
+  it("says one sentence under a reward: the hero's, with the card's rows", async () => {
+    // Three shorter runs before it: this one is the longest yet, the
+    // hero's reward, and its 1K is the 3rd fastest.
+    seedOneKs([250, 260, 300], 1000);
+    renderAndSave();
+    fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+    const list = await screen.findByRole("region", { name: "Results" });
+    expect(screen.getByText(/your longest run yet/)).toBeInTheDocument();
+    expect(list.textContent).not.toContain("your 3rd fastest.");
+    expect(list.querySelector("p")).toBeNull();
+    const row = within(list).getByRole("listitem");
+    expect(row.textContent).toContain("3rd fastest");
+    expect(row.textContent).toContain("best 4:10");
+  });
+
+  it("shows nothing for a distance run for the first time", async () => {
+    // No earlier 1K: as Strava marks no first effort on the run.
+    seedOneKs([]);
+    renderAndSave();
+    fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+    expect(
+      await screen.findByRole("button", { name: RUN.done })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+  });
+
+  it("shows nothing for a run that placed nowhere", async () => {
+    seedOneKs([200, 210, 220]);
+    renderAndSave();
+    fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+    expect(
+      await screen.findByRole("button", { name: RUN.done })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+  });
+
+  describe("segments", () => {
+    const line = [
+      { lat: 51.4433, lon: -0.1517 },
+      { lat: 51.4433, lon: -0.1373 },
+    ];
+    /** The fields the server writes (functions/lib/segments.js). */
+    const effortDoc = (
+      runId: string,
+      elapsedSeconds: number,
+      startedAtMs: number
+    ) => ({
+      uid: "runner",
+      segmentId: "hill",
+      runId,
+      lap: 1,
+      elapsedSeconds,
+      startedAtMs,
+      day: "2026-11-10",
+      start: line[0],
+      end: line[1],
+      createdAtMs: 1,
+    });
+    const effortPath = (runId: string) =>
+      `users/runner/segmentEfforts/${runId}_hill_1`;
+    /** The run this screen saved. */
+    const savedId = () =>
+      allPaths()
+        .filter((p) => p.startsWith(`${RUNS_PATH}/`) && !p.includes("past-"))
+        .map((p) => p.slice(RUNS_PATH.length + 1))[0];
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    beforeEach(() => {
+      net.online = true;
+      seedFirestore({
+        "segments/hill": {
+          name: "Hill Road",
+          lengthMeters: 1200,
+          points: line,
+          start: line[0],
+          end: line[1],
+          startCell: "gcpuc",
+          createdAtMs: 1,
+        },
+        // Two earlier efforts on the hill: 3:29 and 3:50.
+        [effortPath("past-a")]: effortDoc("past-a", 209, 1000),
+        [effortPath("past-b")]: effortDoc("past-b", 230, 2000),
+      });
+    });
+    afterEach(() => {
+      net.online = true;
+    });
+
+    /** The server times the saved run: its effort on the hill. */
+    async function timeTheRun(seconds: number) {
+      const id = savedId();
+      expect(id).toBeTruthy();
+      seedFirestore({ [effortPath(id)]: effortDoc(id, seconds, Date.now()) });
+      await flushSnapshots();
+    }
+
+    it("lists a segment's place when the server times the run inside the wait", async () => {
+      seedOneKs([200, 210, 220]);
+      renderAndSave();
+      fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+      await screen.findByRole("button", { name: RUN.done });
+      // Nothing until the efforts arrive.
+      expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+      await timeTheRun(217);
+      const block = await screen.findByRole("region", { name: "Results" });
+      const row = within(block).getByRole("listitem");
+      expect(row.textContent).toContain("2nd fastest");
+      expect(row.textContent).toContain("Hill Road");
+      expect(row.textContent).toContain("3:37");
+      expect(row.textContent).toContain("best 3:29");
+      // No distance placed and no reward above: the segment's sentence.
+      expect(block.textContent).toContain(
+        "Ran Hill Road in 3:37, your 2nd fastest."
+      );
+    });
+
+    it("joins the top three in one block, after the distances", async () => {
+      seedOneKs([250, 260, 300]);
+      renderAndSave();
+      fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+      await screen.findByRole("region", { name: "Results" });
+      await timeTheRun(200);
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole("region", { name: "Results" })).getAllByRole(
+            "listitem"
+          )
+        ).toHaveLength(2)
+      );
+      const block = screen.getByRole("region", { name: "Results" });
+      const rows = within(block).getAllByRole("listitem");
+      expect(rows[0].textContent).toContain("1K");
+      expect(rows[1].textContent).toContain("Hill Road");
+      expect(rows[1].textContent).toContain("New best");
+      // One sentence: the strongest place, the segment's 1st over the 1K's
+      // 3rd.
+      await waitFor(() =>
+        expect(block.textContent).toContain(
+          "Ran Hill Road in 3:20, your fastest yet."
+        )
+      );
+      expect(block.querySelectorAll("p")).toHaveLength(1);
+      expect(block.textContent).not.toContain("your 3rd fastest.");
+    });
+
+    it("shows nothing for the first effort on a segment", async () => {
+      resetFirestore();
+      seedFirestore({
+        "segments/hill": {
+          name: "Hill Road",
+          lengthMeters: 1200,
+          points: line,
+          start: line[0],
+          end: line[1],
+          startCell: "gcpuc",
+          createdAtMs: 1,
+        },
+      });
+      seedOneKs([200, 210, 220]);
+      renderAndSave();
+      fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+      await screen.findByRole("button", { name: RUN.done });
+      await timeTheRun(217);
+      await wait(50);
+      expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+    });
+
+    it("stops waiting when the wait is over", async () => {
+      seedOneKs([200, 210, 220]);
+      renderAndSave();
+      fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+      await screen.findByRole("button", { name: RUN.done });
+      await wait(1100);
+      await timeTheRun(217);
+      await wait(50);
+      expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+    });
+
+    it("says no sentence of its own under the hero's reward", async () => {
+      // Shorter runs before it: the longest run yet is the hero's reward.
+      seedOneKs([200, 210, 220], 1000);
+      renderAndSave();
+      fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+      await screen.findByRole("button", { name: RUN.done });
+      await timeTheRun(217);
+      const block = await screen.findByRole("region", { name: "Results" });
+      expect(screen.getByText(/your longest run yet/)).toBeInTheDocument();
+      expect(block.querySelector("p")).toBeNull();
+      expect(within(block).getByRole("listitem").textContent).toContain(
+        "Hill Road"
+      );
+    });
+
+    it("listens for nothing offline", async () => {
+      net.online = false;
+      const navOnline = vi
+        .spyOn(navigator, "onLine", "get")
+        .mockReturnValue(false);
+      try {
+        seedOneKs([200, 210, 220]);
+        renderAndSave();
+        fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
+        await screen.findByRole("button", { name: RUN.done });
+        const id = pendingDocumentWrites("runner", RUNS_PATH)[0]?.id;
+        expect(id).toBeTruthy();
+        seedFirestore({ [effortPath(id)]: effortDoc(id, 217, Date.now()) });
+        await flushSnapshots();
+        await wait(50);
+        expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+        expect(readsAt("users/runner/segmentEfforts")).toHaveLength(0);
+      } finally {
+        navOnline.mockRestore();
+      }
+    });
+  });
+});
+
+describe("RunSummary — weekly league line pruned", () => {
+  it("keeps the saved run receipt calm without a weekly league line", async () => {
+    renderSummary();
+    await screen.findByText("Average pace");
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 });

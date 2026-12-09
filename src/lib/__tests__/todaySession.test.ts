@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todaySession, type TodaySessionInput } from "../todaySession";
+import {
+  runStartTarget,
+  todaySession,
+  type TodaySessionInput,
+} from "../todaySession";
 import { layOutWeek } from "../layOutWeek";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -442,6 +446,76 @@ describe("todaySession — a run day", () => {
     expect(session.lift?.workout).toBeTruthy();
     expect(session.run?.runDay).toBeTruthy();
     expect(session.runFirst).toBe(true);
+  });
+});
+
+/* A half, marathon or ultra plan past its free first week (Q85): its
+   planned sessions wait on Pro, the race itself does not. Home's stack
+   offers only what can be started (owner's recording, 23 Nov 2026:
+   "Also today · Easy 10 · See Pro" with a lock), and Train keeps the Pro
+   offer. */
+describe("todaySession — a planned run on a locked race plan", () => {
+  it("leaves it out under a lift, and the lift leads alone", () => {
+    const both = {
+      profile: profileWith({ 3: "both" }),
+      programState: programStateWith({
+        workouts: [PUSH],
+        runDays: [runDay(WEDNESDAY)],
+      }),
+    };
+    // Anchored: unlocked, the same day offers both.
+    expect(todaySession(input(both)).run?.runDay?.id).toBe(`rd-${WEDNESDAY}`);
+    const session = todaySession(input({ ...both, runPlanLocked: true }));
+    expect(session.type).toBe("lift");
+    expect(session.lift?.workout?.dayName).toBe("Push — Chest Focus");
+    expect(session.run).toBeNull();
+    expect(session.rest).toBeNull();
+  });
+
+  it("offers a free run in its place on a day with no lift", () => {
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
+        programState: programStateWith({ runDays: [runDay(WEDNESDAY)] }),
+        runPlanLocked: true,
+      })
+    );
+    expect(session.run).toBeNull();
+    expect(session.rest).toEqual({
+      kind: "free-run",
+      startTarget: runStartTarget(null),
+    });
+  });
+
+  it("keeps the race itself, which starts on any plan", () => {
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
+        programState: programStateWith({
+          runDays: [
+            runDay(WEDNESDAY, { templateId: "marathon_race", type: "race" }),
+          ],
+        }),
+        runPlanLocked: true,
+      })
+    );
+    expect(session.run?.runDay?.id).toBe(`rd-${WEDNESDAY}`);
+    expect(session.rest).toBeNull();
+  });
+
+  it("keeps a planned run already done, which offers nothing to start", () => {
+    const claimMap = new Map<string, ClaimState>([
+      [`rd-${WEDNESDAY}`, { manualCompleted: true, legacyCompleted: false }],
+    ]);
+    const session = todaySession(
+      input({
+        profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
+        programState: programStateWith({ runDays: [runDay(WEDNESDAY)] }),
+        claimMap,
+        runPlanLocked: true,
+      })
+    );
+    expect(session.run?.completed).toBe(true);
   });
 });
 
@@ -993,9 +1067,10 @@ describe("todaySession — one day", () => {
   });
 });
 
-describe("todaySession — a long run that finishes at race pace (Run21 (2))", () => {
-  // Half, 10 weeks: week 6 is the build, where a goal time gives a long run
-  // of 12 km or more a race-pace finish (the launch's gate).
+describe("todaySession — race pace in a long run is the plan's alone (Eng1 call 12)", () => {
+  // Half, 10 weeks: week 6 is the build. A goal time gave a long run of
+  // 12 km or more a race-pace finish here; since Eng1 call 12 (owner, 28
+  // November 2026) only the plan's race-pace long run carries race pace.
   const racePlan = (runDays: unknown[]) =>
     programStateWith({
       runDays,
@@ -1020,16 +1095,28 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
     });
   const long15 = { templateId: "long_15k", type: "long" };
 
-  it("gives today's run card the finish its name says", () => {
+  it("gives a plain long run no race pace, and its plain name", () => {
     const session = todaySession(
       input({
         profile: racer({ 3: "run" }, 6330),
         programState: racePlan([runDay(WEDNESDAY, long15)]),
       })
     );
-    expect(session.run?.racePace).toMatchObject({ kind: "finish", blockKm: 5 });
+    expect(session.run?.racePace).toBeNull();
     // Named as its card names it, which the first-visit walk reads (FV3).
-    expect(session.run?.name).toBe("Long 15K with race pace");
+    expect(session.run?.name).toBe("Long 15K");
+  });
+
+  it("gives the plan's race-pace long run its blocks at the goal pace", () => {
+    const session = todaySession(
+      input({
+        profile: racer({ 3: "run" }, 6330),
+        programState: racePlan([
+          runDay(WEDNESDAY, { templateId: "long_16k_hmp", type: "long" }),
+        ]),
+      })
+    );
+    expect(session.run?.racePace).toMatchObject({ kind: "blocks" });
   });
 
   it("gives none without a goal time", () => {
@@ -1062,7 +1149,7 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
     });
   });
 
-  it("names it so on the rest day before it", () => {
+  it("names a plain long run as itself on the rest day before it", () => {
     const session = todaySession(
       input({
         profile: racer({ 4: "run" }, 6330),
@@ -1070,7 +1157,7 @@ describe("todaySession — a long run that finishes at race pace (Run21 (2))", (
       })
     );
     expect(session.rest).toMatchObject({
-      tomorrow: { label: "Long 15K with race pace" },
+      tomorrow: { label: "Long 15K" },
     });
   });
 });

@@ -340,9 +340,42 @@ export async function manageSubscription(
 }
 
 /**
+ * Go to the page where a subscription bought on the website is managed and
+ * cancelled: RevenueCat's management link for the signed-in person
+ * (`getSubscriptionManagementUrl`). On every platform, the iPhone included,
+ * since the App Store does not manage a website purchase. A navigation,
+ * not a new window: it needs no tap still in progress after the call
+ * (Safari blocks a window opened that late), and in the iPhone app
+ * Capacitor hands a page on another host to Safari, as Manage subscription
+ * does. Resolves with the sentence to show when there is no link.
+ */
+export async function openWebSubscription(): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  const fallback = "Couldn’t open your subscription. Try again.";
+  try {
+    const manageLink = httpsCallable<Record<string, never>, { url: string }>(
+      functions,
+      "getSubscriptionManagementUrl"
+    );
+    const url = (await manageLink({})).data?.url;
+    if (!url) return { ok: false, error: fallback };
+    window.location.href = url;
+    return { ok: true };
+  } catch (err) {
+    logger.error("[purchase] web subscription link failed", err);
+    // A failed-precondition carries a sentence the server wrote for the
+    // person, as for Manage subscription.
+    return { ok: false, error: describeRejection(err) ?? fallback };
+  }
+}
+
+/**
  * Restore previous purchases (iOS only)
  */
-export async function restorePurchases(): Promise<PurchaseResult> {
+export async function restorePurchases(
+  userId?: string
+): Promise<PurchaseResult> {
   if (!isNativeIOS()) {
     return { success: false, error: "Restore is only available on iOS." };
   }
@@ -351,7 +384,7 @@ export async function restorePurchases(): Promise<PurchaseResult> {
     return { success: false, error: "Restore isn’t available in this build." };
   }
 
-  const outcome = await rcRestore();
+  const outcome = await rcRestore(userId);
   if (!outcome.success) {
     return {
       success: false,

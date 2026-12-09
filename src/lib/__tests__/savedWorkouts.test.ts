@@ -115,6 +115,24 @@ describe("parseSavedWorkout", () => {
     });
     expect(workout?.exercises[0]).toBe(bench);
   });
+
+  /* S5: an injury swap once wrote "Seated DB Press" for the Dumbbell
+     Shoulder Press, and records are kept by name. */
+  it("reads a name a swap once wrote as the catalogue's, on that lift only", () => {
+    const workout = parseSavedWorkout("w", {
+      date: "2026-06-03",
+      exercises: [
+        { exerciseId: "db-shoulder-press", exerciseName: "Seated DB Press" },
+        { exerciseId: "custom-9", exerciseName: "Seated DB Press" },
+        { exerciseId: "incline-db-press", name: "Incline DB Press" },
+      ],
+    });
+    expect(workout?.exercises.map((e) => e.exerciseName)).toEqual([
+      "Dumbbell Shoulder Press",
+      "Seated DB Press",
+      "Incline Dumbbell Press",
+    ]);
+  });
 });
 
 describe("fetchSavedWorkouts", () => {

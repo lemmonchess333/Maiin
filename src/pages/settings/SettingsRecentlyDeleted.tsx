@@ -6,21 +6,29 @@
  * 3-second toast undo on the Food page — that surface handles the
  * "I just clicked wrong" case; this page handles the "I need that
  * one back from last night" case.
- * Deleted meals stay recoverable until the user restores or permanently
- * deletes them, or deletes their account. There is no automatic purge.
+ * Each meal is removed for good 30 days after it was deleted (F5c), by
+ * the server's hourly `purgeSoftDeletedMeals`
+ * (functions/lib/mealPurge.js). The page says so, and each row says how
+ * long that meal has left (`purgeCountdown`, src/lib/mealPurge.ts). It
+ * lists every soft-deleted meal still stored, one whose 30 days are up
+ * included, since until the job reaches it the meal can still be restored.
  */
 import { useState } from "react";
 import { Trash2, RotateCcw, Utensils } from "lucide-react";
 import { toast } from "@/lib/toast";
-import { useMeals, type Meal } from "@/hooks/useMeals";
+import { type Meal } from "@/hooks/useMeals";
+import { restoreMealEntries, hardDeleteMealWithPhoto } from "@/lib/mealEntry";
 import { useDeletedMeals } from "@/hooks/useDeletedMeals";
+import { DELETED_MEAL_RETENTION_DAYS, purgeCountdown } from "@/lib/mealPurge";
 import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { haptic } from "@/lib/haptic";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function deletedAtMs(meal: Meal): number {
   const v = meal.deletedAt;
@@ -52,20 +60,35 @@ function formatRelative(ms: number): string {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
 
+/** How long the meal has left before it is removed for good. */
+function TimeLeft({
+  deletedAtMs,
+  nowMs,
+}: {
+  deletedAtMs: number;
+  nowMs: number;
+}) {
+  const left = purgeCountdown(deletedAtMs, nowMs);
+  if (left.kind === "due") return <>goes soon</>;
+  return (
+    <>
+      <span className="font-mono tabular-nums">{left.days}</span>
+      {left.days === 1 ? " day left" : " days left"}
+    </>
+  );
+}
+
 export default function SettingsRecentlyDeleted() {
   const uid = useUid();
-  /* The LIST comes from its own query, ordered by deletion time — the
-     question this screen asks. `useMeals` answers a different one (the
-     newest 400 by `createdAt`), so a meal logged months ago and deleted
-     today was absent from it and could not be restored here at all.
-
-     The two writers still come from `useMeals`: both take a meal id and
-     write, so they are independent of which query loaded the row, and a
-     second copy of them is a second place for the soft-delete contract to
-     drift. */
-  const { restoreMeal, hardDeleteMeal } = useMeals();
-  const { deletedMeals, loading } = useDeletedMeals(uid);
+  /* The LIST comes from its own query ordered by deletion time. Restore and
+     permanent delete call the stateless writers in `src/lib/mealEntry.ts`
+     directly instead of mounting a wasted 400-doc `useMeals()` listener. */
+  const { deletedMeals, loading, error, retry } = useDeletedMeals(uid);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState<Meal | null>(null);
+  // The days left are read against the time the page opened: a count in
+  // whole days does not need to tick while it is open.
+  const [nowMs] = useState(() => Date.now());
 
   // Sort by deletedAt DESC — most recent at top per F5c spec pin (6).
   const sorted = [...deletedMeals].sort(
@@ -73,11 +96,11 @@ export default function SettingsRecentlyDeleted() {
   );
 
   async function handleRestore(meal: Meal) {
-    if (pendingId) return;
+    if (pendingId || !uid) return;
     setPendingId(meal.id);
     haptic();
     try {
-      await restoreMeal(meal.id);
+      await restoreMealEntries(uid, [meal.id]);
       toast.success(`${meal.foodName || "Meal"} restored.`);
     } catch (e) {
       logger.error("[SettingsRecentlyDeleted] restore failed", e);
@@ -89,10 +112,12 @@ export default function SettingsRecentlyDeleted() {
 
   async function handleHardDelete(meal: Meal) {
     if (pendingId) return;
+    setConfirmingDelete(null);
     setPendingId(meal.id);
     haptic("error");
     try {
-      await hardDeleteMeal(meal.id);
+      if (!uid) throw new Error("Sign in again before deleting this meal.");
+      await hardDeleteMealWithPhoto(uid, meal.id);
       toast.success(`${meal.foodName || "Meal"} permanently deleted.`);
     } catch (e) {
       logger.error("[SettingsRecentlyDeleted] hard-delete failed", e);
@@ -109,28 +134,35 @@ export default function SettingsRecentlyDeleted() {
   return (
     <SettingsSection
       title="Recently deleted meals"
-      subtitle="Restore deleted meals or remove them permanently."
+      subtitle={`Each meal is removed for good ${DELETED_MEAL_RETENTION_DAYS} days after you delete it.`}
       backTo="/settings/account"
       backLabel="Account"
     >
       {loading && sorted.length === 0 ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : error && sorted.length === 0 ? (
+        <ErrorState
+          title="Couldn’t load deleted meals"
+          description="Check your connection and try again."
+          retry={{ label: "Retry", onClick: retry }}
+        />
       ) : sorted.length === 0 ? (
-        <Card>
+        <Card tone="flat">
           <EmptyState
             compact
             icon={Utensils}
             headline="No recently deleted meals"
-            sub="Deleted meals stay here until you restore or permanently delete them."
+            sub={`Meals you delete stay here for ${DELETED_MEAL_RETENTION_DAYS} days so you can restore them.`}
           />
         </Card>
       ) : (
         <ul aria-label="Recently deleted meals" className="space-y-2">
           {sorted.map((meal) => {
             const isPending = pendingId === meal.id;
-            const relative = formatRelative(deletedAtMs(meal));
+            const deletedMs = deletedAtMs(meal);
+            const relative = formatRelative(deletedMs);
             return (
-              <li key={meal.id} className="rounded-xl bg-card card-shadow p-3">
+              <li key={meal.id} className="rounded-xl bg-card surface-flat p-3">
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">
@@ -142,6 +174,8 @@ export default function SettingsRecentlyDeleted() {
                       </span>
                       {" kcal · deleted "}
                       {relative}
+                      {" · "}
+                      <TimeLeft deletedAtMs={deletedMs} nowMs={nowMs} />
                     </p>
                   </div>
                 </div>
@@ -157,12 +191,12 @@ export default function SettingsRecentlyDeleted() {
                     Restore
                   </Button>
                   <Button
-                    variant="destructive"
-                    onClick={() => handleHardDelete(meal)}
+                    variant="ghost"
+                    onClick={() => setConfirmingDelete(meal)}
                     disabled={pendingId !== null}
                     aria-busy={isPending || undefined}
                     aria-label={`Permanently delete ${meal.foodName || "meal"}`}
-                    className="min-w-0"
+                    className="min-w-0 text-destructive-strong hover:bg-destructive/10"
                     leftIcon={<Trash2 className="size-4" />}
                   >
                     <span className="min-w-0 break-words">
@@ -175,6 +209,17 @@ export default function SettingsRecentlyDeleted() {
           })}
         </ul>
       )}
+      <ConfirmDialog
+        open={confirmingDelete !== null}
+        title={`Permanently delete ${confirmingDelete?.foodName || "this meal"}?`}
+        description="This removes the meal and any attached photo for good. It can’t be undone."
+        confirmLabel="Delete permanently"
+        destructive
+        onConfirm={() => {
+          if (confirmingDelete) void handleHardDelete(confirmingDelete);
+        }}
+        onCancel={() => setConfirmingDelete(null)}
+      />
     </SettingsSection>
   );
 }

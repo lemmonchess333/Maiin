@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import IntervalStepShell from "../IntervalStepShell";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
-import type { SessionSegment } from "@/lib/runSegments";
+import { segmentsFromTimeTrial, type SessionSegment } from "@/lib/runSegments";
 
 vi.mock("@/hooks/useDistanceUnit", () => ({ useDistanceUnit: () => "km" }));
 
@@ -26,6 +26,7 @@ function playerAt(segments: SessionSegment[], index: number): SessionPlayer {
     tick: vi.fn(),
     skip: vi.fn(),
     workPortion: () => null,
+    lapSplits: () => [],
   };
 }
 
@@ -78,6 +79,39 @@ describe("IntervalStepShell — step headings", () => {
   });
 });
 
+/* Run24 (4): no pace on a time trial. With the Run screen's interval band
+   handed in, the trial read "5 km time trial at 4:36–4:43 /km" (audit H7). */
+describe("IntervalStepShell — a time trial", () => {
+  const trial = segmentsFromTimeTrial({
+    distanceKm: 5,
+    warmupSec: 900,
+    cooldownSec: 600,
+  });
+  const band: [number, number] = [276, 283];
+
+  it("shows the trial up next and running with no pace", () => {
+    const warmup = render(
+      <IntervalStepShell
+        player={playerAt(trial, 0)}
+        band={band}
+        onSkip={vi.fn()}
+      />
+    );
+    expect(screen.getByText("5 km time trial")).toBeInTheDocument();
+    expect(warmup.container.textContent).not.toMatch(/\/km/);
+    cleanup();
+    const running = render(
+      <IntervalStepShell
+        player={playerAt(trial, 1)}
+        band={band}
+        onSkip={vi.fn()}
+      />
+    );
+    expect(screen.getByText("5 km time trial")).toBeInTheDocument();
+    expect(running.container.textContent).not.toMatch(/\/km/);
+  });
+});
+
 describe("IntervalStepShell — a session of one step", () => {
   it("names no next step and offers no skip", () => {
     render(
@@ -98,7 +132,7 @@ describe("IntervalStepShell — a session of one step", () => {
         onSkip={vi.fn()}
       />
     );
-    expect(screen.getByText("Last step — bring it home.")).toBeInTheDocument();
+    expect(screen.getByText("Last step. Bring it home.")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Skip to the next step" })
     ).toBeInTheDocument();
@@ -151,5 +185,30 @@ describe("IntervalStepShell — manual distance", () => {
         "Finish the run and enter the distance covered to save it."
       )
     ).toBeInTheDocument();
+  });
+});
+
+describe("IntervalStepShell — live distance formatting", () => {
+  it("formats live metric steps >= 1 km in km and shorter reps in m", () => {
+    const longStep = playerAt(
+      [step("moderate", { target: { kind: "distance", meters: 5000 } })],
+      0
+    );
+    const { rerender } = render(
+      <IntervalStepShell player={longStep} onSkip={vi.fn()} />
+    );
+    const line = (text: string) =>
+      screen.queryByText(
+        (_, el) => el?.tagName === "P" && el.textContent === text
+      );
+    expect(line("5.00 km")).toBeInTheDocument();
+    expect(line("5000 m")).toBeNull();
+
+    const shortStep = playerAt(
+      [step("hard", { target: { kind: "distance", meters: 400 } })],
+      0
+    );
+    rerender(<IntervalStepShell player={shortStep} onSkip={vi.fn()} />);
+    expect(line("400 m")).toBeInTheDocument();
   });
 });

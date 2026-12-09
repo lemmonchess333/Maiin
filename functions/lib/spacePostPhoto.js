@@ -17,10 +17,22 @@
  * object in THIS project's bucket under the post author's OWN prefix: a
  * post that names someone else's photo, and is then deleted, must not
  * take that photo with it.
+ *
+ * The moderation queue shows a reported post's photo on the same terms
+ * (`spacePostPhotoUrls`): only the author's own upload in this project's
+ * bucket, as firestore.rules' `isOwnSpacePhotoUrl` takes it.
  */
+
+const { isSegment } = require("./routeMapFiles");
 
 const HOST = "firebasestorage.googleapis.com";
 const PREFIX = "space-photos";
+
+/** The project's bucket, under either name it answers to (as postPhotos.js). */
+const PROJECT_BUCKETS = Object.freeze([
+  "adaptive-fitness-af8bb.firebasestorage.app",
+  "adaptive-fitness-af8bb.appspot.com",
+]);
 
 /**
  * The object path a download URL names, when it is a file the author owns
@@ -98,4 +110,26 @@ async function deleteOrphanedPhoto({ before, after, getBucket, logger }) {
   return path;
 }
 
-module.exports = { ownedPhotoPath, orphanedPhotoUrl, deleteOrphanedPhoto };
+/**
+ * What the moderation queue shows of a reported Space post's photo: its
+ * `photoUrl`, when that is the author's own Space upload in this project's
+ * bucket, and nothing otherwise. A post written before the rules held its
+ * URL to that can name anything.
+ * @returns {string[]}
+ */
+function spacePostPhotoUrls(photoUrl, authorId) {
+  if (typeof photoUrl !== "string" || photoUrl.length > 2048) return [];
+  if (!isSegment(authorId)) return [];
+  if (!photoUrl.startsWith(`https://${HOST}/`)) return [];
+  const owned = PROJECT_BUCKETS.some(
+    (bucket) => ownedPhotoPath(photoUrl, authorId, bucket) !== null
+  );
+  return owned ? [photoUrl] : [];
+}
+
+module.exports = {
+  ownedPhotoPath,
+  orphanedPhotoUrl,
+  deleteOrphanedPhoto,
+  spacePostPhotoUrls,
+};

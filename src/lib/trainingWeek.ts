@@ -38,10 +38,12 @@
  *                  total uses, so a run saved anyway counts nowhere) on a
  *                  day in the week, and planned runs marked done by hand on
  *                  a day with no such run
- *   runs planned   the plan's run days in the week, from the start day.
- *                  A free runner's plan has none, so their week is
- *                  done-only (Run9a, Rev1): there is no target to count
- *                  against
+ *   runs planned   the plan's run days in the week, from the start day,
+ *                  and for a week the plan has rolled past, its run days
+ *                  as it ended (`runWeekHistory`), so Monday's review says
+ *                  what Sunday's Home said. A free runner's plan has none,
+ *                  so their week is done-only (Run9a, Rev1): there is no
+ *                  target to count against
  *   km             the runs that count
  *
  * A run belongs to the day it started (Lift3, `SavedRun.day`). A planned
@@ -55,7 +57,12 @@ import type {
   ScheduledRunDay,
 } from "@/features/program/programTypes";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { localDateString, localWeekKey } from "./dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "./dateHelpers";
 import { isLegacyCompleted } from "./scheduledRunStatus";
 import { beforeStart, scheduledDaysSinceStart, startDayKey } from "./startDay";
 import { resolveRunDayForDate, weekScheduleFor } from "./trainingResolver";
@@ -103,6 +110,18 @@ export interface TrainingWeekInput {
         runPlan?: Pick<RunPlan, "mode" | "raceGoal"> | null;
         /** The week the plan's lifts are for: its marks are that week's. */
         liftWeekKey?: string;
+        /** Run weeks as they ended, read for a week the plan has rolled
+         *  past (`runWeekOf`). */
+        runWeekHistory?: ReadonlyArray<{
+          weekKey: string;
+          runDays: ScheduledRunDay[];
+          manualCompletions?: Record<string, ManualCompletion>;
+        }>;
+        weekHistory?: ReadonlyArray<{
+          weekKey?: string;
+          restedLifts?: number;
+          workouts: ReadonlyArray<unknown>;
+        }>;
       }
     | null
     | undefined;
@@ -153,22 +172,56 @@ export type WeekDoneInput = Omit<
   programState?: TrainingWeekInput["programState"];
 };
 
+/**
+ * The plan's runs for a week and the ones marked done by hand: the plan's
+ * own, or for a week it has rolled past, the week as it ended
+ * (`runWeekHistory`, kept by the rollover). Read from the plan alone, the
+ * review's Monday count of last week found the new week's run days: Sunday's
+ * "2 of 3 runs" became "2 runs", and a run marked done by hand went
+ * uncounted (engine audit, 30 November 2026, C6). A mark made after the
+ * rollover, on a day the plan still names, counts too. An undated run day
+ * belongs to the week its run days are for.
+ */
+function runWeekOf(
+  weekKey: string,
+  programState: TrainingWeekInput["programState"],
+  now: Date
+): {
+  runDays: ScheduledRunDay[] | undefined;
+  planWeekKey: string;
+  manual: Record<string, ManualCompletion>;
+} {
+  const manual = programState?.manualCompletions ?? {};
+  const ended = programState?.runWeekHistory?.find(
+    (week) => week.weekKey === weekKey
+  );
+  return ended
+    ? {
+        runDays: ended.runDays,
+        planWeekKey: ended.weekKey,
+        manual: { ...ended.manualCompletions, ...manual },
+      }
+    : {
+        runDays: programState?.runDays,
+        planWeekKey: localWeekKey(now),
+        manual,
+      };
+}
+
 /** The plan's runs in the week: each day from the start day that the plan
  *  holds a run on. */
 function plannedRunDays(
   days: readonly string[],
-  programState: TrainingWeekInput["programState"],
-  startKey: string | null,
-  now: Date
+  runWeek: ReturnType<typeof runWeekOf>,
+  startKey: string | null
 ): { date: string; runDay: ScheduledRunDay }[] {
   const planned: { date: string; runDay: ScheduledRunDay }[] = [];
-  const planWeekKey = localWeekKey(now);
   for (const date of days) {
     if (beforeStart(date, startKey)) continue;
     const runDay = resolveRunDayForDate(
       date,
-      programState?.runDays,
-      planWeekKey
+      runWeek.runDays,
+      runWeek.planWeekKey
     );
     if (runDay) planned.push({ date, runDay });
   }
@@ -188,18 +241,117 @@ function countDone(
     runs.filter((run) => inWeek(run.day))
   );
   const counted = sessions.runs;
-  const daysWithARun = new Set(counted.map((run) => run.day));
-  const doneByHand = plannedRuns.filter(
-    ({ date, runDay }) =>
-      ((runDay.id !== undefined && !!manual[runDay.id]) ||
-        isLegacyCompleted(runDay.status)) &&
-      !daysWithARun.has(date)
-  ).length;
+  const doneByHand = runsDoneByHand(plannedRuns, manual, counted).length;
   return {
     lifts: sessions.lifts.length,
     runs: counted.length + doneByHand,
     metres: counted.reduce((sum, run) => sum + (run.distance ?? 0), 0),
   };
+}
+
+/**
+ * The planned runs marked done by hand, by their id or by a status from
+ * before the marks, on a day with no run that counts: a run the week
+ * counts without a run behind it. A run the day before, on a day the plan
+ * held none, stands for the mark, which is not counted again: someone who
+ * ran a day early and marked the planned day done ran once, where the
+ * week counted twice (engine audit, 30 November 2026, C2). The day before,
+ * as the claim map takes a run the day after; the run itself is never
+ * claimed for the day early by the app (PR-J-Q1 P1), only counted once.
+ * Nor is a mark that names the run it was paired with ("Count Monday's run
+ * for this", Eng2 call 2) while that run is one the week counts.
+ */
+function runsDoneByHand(
+  plannedRuns: readonly { date: string; runDay: ScheduledRunDay }[],
+  manual: Record<string, ManualCompletion>,
+  counted: readonly WeekRun[]
+): { date: string; runDay: ScheduledRunDay }[] {
+  const daysWithARun = new Set(counted.map((run) => run.day));
+  const countedIds = new Set(counted.map((run) => run.id));
+  const plannedDays = new Set(plannedRuns.map(({ date }) => date));
+  const ranTheDayBefore = (date: string) => {
+    const before = localDateString(addLocalDays(parseLocalDate(date), -1));
+    return daysWithARun.has(before) && !plannedDays.has(before);
+  };
+  const pairedWithACountedRun = (mark: ManualCompletion | undefined) =>
+    !!mark?.savedRunId && countedIds.has(mark.savedRunId);
+  return plannedRuns.filter(
+    ({ date, runDay }) =>
+      ((runDay.id !== undefined &&
+        !!manual[runDay.id] &&
+        !pairedWithACountedRun(manual[runDay.id])) ||
+        isLegacyCompleted(runDay.status)) &&
+      !daysWithARun.has(date) &&
+      !ranTheDayBefore(date)
+  );
+}
+
+/** One day of a week, as the week's counts read it. */
+export interface WeekDayTrained {
+  /** "yyyy-MM-dd". */
+  day: string;
+  /** Minutes the day's lift sessions took; null when none was saved on
+   *  it. A session saved without its time is 0. */
+  liftMinutes: number | null;
+  /** Minutes of the day's runs that count; null when none. A planned run
+   *  marked done by hand, with no run behind it, is 0. */
+  runMinutes: number | null;
+  /** A day before the account began. */
+  beforeStart: boolean;
+}
+
+/**
+ * The week day by day, as `trainingWeek` counts it: each day's lifts and
+ * runs done, with the minutes they took, for a picture of the week (the
+ * weekly recap's bars). The sessions are the counts' own (`countedSessions`
+ * and the runs marked done by hand), so the picture and the count under it
+ * cannot disagree about a day. A run is on the day it was run.
+ */
+export function weekDaysTrained({
+  weekKey,
+  profile = null,
+  programState = null,
+  workouts,
+  runs,
+  now = new Date(),
+}: Omit<WeekDoneInput, "workouts"> & {
+  workouts: readonly { date: string; durationMinutes?: number }[];
+}): WeekDayTrained[] {
+  const days = weekDays(weekKey);
+  const startKey = startDayKey(profile?.createdAt);
+  const inWeek = (day: string) => day >= days[0] && day <= days[6];
+  const sessions = countedSessions(
+    workouts.filter((w) => inWeek(w.date)),
+    runs.filter((run) => inWeek(run.day))
+  );
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const byHand = new Set(
+    runsDoneByHand(
+      plannedRunDays(days, runWeek, startKey),
+      runWeek.manual,
+      sessions.runs
+    ).map(({ date }) => date)
+  );
+  const minutes = (value: number | undefined) =>
+    typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : 0;
+  return days.map((day) => {
+    const lifts = sessions.lifts.filter((w) => w.date === day);
+    const dayRuns = sessions.runs.filter((run) => run.day === day);
+    return {
+      day,
+      liftMinutes: lifts.length
+        ? lifts.reduce((sum, w) => sum + minutes(w.durationMinutes), 0)
+        : null,
+      runMinutes: dayRuns.length
+        ? dayRuns.reduce((sum, run) => sum + minutes(run.duration) / 60, 0)
+        : byHand.has(day)
+          ? 0
+          : null,
+      beforeStart: beforeStart(day, startKey),
+    };
+  });
 }
 
 /**
@@ -215,12 +367,13 @@ export function weekDone({
   now = new Date(),
 }: WeekDoneInput): WeekDone {
   const days = weekDays(weekKey);
+  const runWeek = runWeekOf(weekKey, programState, now);
   return countDone(
     days,
     workouts,
     runs,
-    plannedRunDays(days, programState, startDayKey(profile?.createdAt), now),
-    programState?.manualCompletions ?? {}
+    plannedRunDays(days, runWeek, startDayKey(profile?.createdAt)),
+    runWeek.manual
   );
 }
 
@@ -241,14 +394,9 @@ export function trainingWeek({
     weekKey,
     startKey
   );
-  const plannedRuns = plannedRunDays(days, programState, startKey, now);
-  const done = countDone(
-    days,
-    workouts,
-    runs,
-    plannedRuns,
-    programState?.manualCompletions ?? {}
-  );
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const plannedRuns = plannedRunDays(days, runWeek, startKey);
+  const done = countDone(days, workouts, runs, plannedRuns, runWeek.manual);
 
   const liftsPlanned = liftsAsked(liftDays, programState, weekKey, now);
   return {
@@ -292,8 +440,20 @@ function liftsAsked(
     liftDays <= 0 ||
     weekKey !== localWeekKey(now) ||
     programState?.liftWeekKey !== weekKey
-  )
+  ) {
+    if (liftDays > 0) {
+      const archived = programState?.weekHistory?.find(
+        (h) => h.weekKey === weekKey
+      );
+      if (archived?.restedLifts && archived.restedLifts > 0) {
+        return Math.max(
+          0,
+          Math.min(liftDays, archived.workouts.length - archived.restedLifts)
+        );
+      }
+    }
     return liftDays;
+  }
   if (
     programState?.raceWeek !== "race" &&
     !isRaceRestDay(programState?.runPlan, localDateString(now))

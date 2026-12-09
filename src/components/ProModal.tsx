@@ -29,9 +29,8 @@
  *      one implementation for ProModal and Upgrade.tsx so they
  *      can't diverge on loading / error / auth handling.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { THEME } from "@/lib/theme";
 import {
   DEFAULT_PLAN,
   findPlan,
@@ -44,82 +43,46 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { useProCheckout } from "@/hooks/useProCheckout";
 import TrialTimeline from "@/components/TrialTimeline";
 import { useProPlanPrices } from "@/hooks/useProPlanPrices";
+import { toast } from "@/lib/toast";
 import {
   offersTrial,
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
 import { track } from "@/lib/paywallAnalytics";
-import { DAILY_AI_LIMITS, isCheckoutTrialEligible } from "@/lib/subscription";
-import { X, Sparkles, Utensils } from "lucide-react";
+import {
+  DAILY_AI_LIMITS,
+  isCheckoutTrialEligible,
+  useSubscription,
+} from "@/lib/subscription";
+import { Check, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
 import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
+import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
 import ProPreview from "@/components/paywall/ProPreview";
-
-/**
- * Feature-specific preview. Keyed by `ProFeatureKey` so the lookup is
- * type-safe — any drift between proFeatures.ts and this map gets caught
- * by the compiler.
- *
- * The AI-food gate shows the product itself (`ProPreview`, the same
- * scan-result frame the Upgrade page leads with) rather than the blurred
- * fake card it used to: a paywall opened at the moment of intent should
- * show what the tap would have done. Keys without a preview fall back to
- * the registry's title + tagline.
- */
-const FEATURE_PREVIEWS: Partial<
-  Record<ProFeatureKey, { icon: React.ReactNode; preview: React.ReactNode }>
-> = {
-  ai_food_logging: {
-    icon: (
-      <Utensils
-        className="size-6"
-        style={{ color: THEME.semantic.nutrition }}
-      />
-    ),
-    preview: <ProPreview frames={["scan"]} variant="single" />,
-  },
-  // The two adaptive gates show the target frame — the thing they gate —
-  // where they used to fall back to a title and a tagline with no product
-  // in sight.
-  adaptive_tdee: {
-    icon: <Sparkles className="size-6" style={{ color: THEME.brand }} />,
-    preview: <ProPreview frames={["target"]} variant="single" />,
-  },
-  adaptive_macros: {
-    icon: <Sparkles className="size-6" style={{ color: THEME.brand }} />,
-    preview: <ProPreview frames={["target"]} variant="single" />,
-  },
-};
+import ScanTile from "@/components/paywall/ScanTile";
 
 const DEFAULT_HERO = {
-  icon: <Sparkles className="size-6" style={{ color: THEME.brand }} />,
   title: "Upgrade to Pro",
   tagline: "AI food logging, plus a calorie target that adapts to you.",
 };
 
 const PRO_FEATURE_BULLETS: {
-  icon: React.ReactNode;
   label: string;
   sub: string;
-  color: string;
 }[] = [
   {
-    icon: <Utensils className="size-4" />,
     // Not "unlimited": the server caps Pro photo scans (DAILY_AI_LIMITS).
     label: "AI food photo logging",
     sub: `Log meals from a photo, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day. No manual searching.`,
-    color: THEME.semantic.nutrition,
   },
   {
-    icon: <Sparkles className="size-4" />,
     label: "Adaptive calorie target",
     sub: "Your target learns from your real intake and weight trend.",
-    color: THEME.brand,
   },
 ];
 
@@ -128,7 +91,7 @@ interface Props {
   featureKey?: ProFeatureKey;
   /** Pre-select a plan when the modal opens. Defaults to the
    *  recommended plan (DEFAULT_PLAN). Used by entry points that
-   *  want a specific plan focused — e.g. a "Save 27% with yearly"
+   *  want a specific plan focused — e.g. a "Save 52% with yearly"
    *  promo could pass "yearly" explicitly. */
   initialPlan?: PlanId;
 }
@@ -149,13 +112,25 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   }
   const { loading, error, notice, startCheckout, requiresSignIn } =
     useProCheckout();
-  const { profile } = useAuth();
-  // Apple-localized prices on the RC build; hardcoded proPlans fallback
-  // elsewhere (IAP slice 3, #1099) so the displayed price matches Apple's
-  // sheet — a mismatch is an App Review flag. The CTA, the timeline and
-  // the disclosure all read the selected plan from these, never by id.
-  const plans = useProPlanPrices();
-  const selected = findPlan(plans, selectedPlan);
+  const { user, profile } = useAuth();
+  const { isPro } = useSubscription();
+  const wasProRef = useRef(isPro);
+  useEffect(() => {
+    const wasPro = wasProRef.current;
+    wasProRef.current = isPro;
+    if (!wasPro && isPro) onClose();
+  }, [isPro, onClose]);
+  // The App Store's prices on the RC build, and no price until they come;
+  // the pound plans on the web (IAP slice 3, #1099; Guideline 3.1.2), so
+  // the displayed price matches Apple's sheet, a mismatch being an App
+  // Review flag. The CTA, the timeline and the disclosure all read the
+  // selected plan from these, never by id.
+  const {
+    plans,
+    failed: pricesFailed,
+    retry: retryPrices,
+  } = useProPlanPrices(user?.uid);
+  const selected = plans ? findPlan(plans, selectedPlan) : null;
   const storeTrialEligibility = useStoreTrialEligibility();
 
   // Sub1a P1 — trial offer eligibility (client-side hint; server is
@@ -171,19 +146,29 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   );
 
   const platform: "web" | "ios" = isNativeIOS() ? "ios" : "web";
+
+  // A store outage would otherwise read as a paywall nobody tapped.
+  useEffect(() => {
+    if (pricesFailed)
+      track("paywall_prices_failed", {
+        source: featureKey ? "feature_gate" : "unknown",
+        featureKey,
+        platform,
+      });
+  }, [pricesFailed, featureKey, platform]);
   // A build that cannot take a purchase shows no price, no checkout and no
   // Restore (`canSellInThisBuild`).
   const onSale = canSellInThisBuild();
   const showRestore = isNativeIOS() && onSale;
 
   const feature = getProFeature(featureKey);
-  const featurePreview = featureKey ? FEATURE_PREVIEWS[featureKey] : undefined;
+  const showsTargetPreview =
+    featureKey === "adaptive_tdee" || featureKey === "adaptive_macros";
 
   // Hero derived from the registry when a featureKey is supplied,
   // otherwise the generic upgrade hero.
   const hero = feature
     ? {
-        icon: featurePreview?.icon ?? DEFAULT_HERO.icon,
         title: feature.title,
         tagline: feature.tagline,
       }
@@ -199,18 +184,22 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
     });
   };
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     track("paywall_cta_clicked", {
       source: featureKey ? "feature_gate" : "unknown",
       featureKey,
       selectedPlan,
       platform,
     });
-    void startCheckout(selectedPlan, {
+    const outcome = await startCheckout(selectedPlan, {
       source: featureKey ? "feature_gate" : "unknown",
       featureKey,
       withTrial,
     });
+    if (outcome?.kind === "bought") {
+      toast.success("Pro is on");
+      onClose();
+    }
   };
 
   // Restore purchases is iOS-only. `restorePurchases()` on web
@@ -223,10 +212,10 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       platform,
     });
     const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases();
-    const { toast } = await import("sonner");
+    const result = await restorePurchases(user?.uid);
     if (result.success) {
       toast.success("Purchases restored");
+      onClose();
     } else if (result.error) {
       toast.error(result.error);
     }
@@ -238,7 +227,34 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   // plan-priced default.
   const ctaLabel = requiresSignIn
     ? "Sign in to start Pro"
-    : getCheckoutCtaLabel(selected, withTrial);
+    : selected
+      ? getCheckoutCtaLabel(selected, withTrial)
+      : null;
+
+  const featureList = (
+    <ul
+      className="min-w-0 flex-1 space-y-2 self-center"
+      aria-label="Pro features"
+    >
+      {PRO_FEATURE_BULLETS.map((f) => (
+        <li key={f.label} className="flex items-start gap-2.5">
+          <Check
+            className="mt-0.5 size-4 shrink-0 text-primary"
+            strokeWidth={3}
+            aria-hidden="true"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-tight text-foreground">
+              {f.label}
+            </p>
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+              {f.sub}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <BottomSheet
@@ -255,9 +271,9 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       {/* Header strip — visual drag handle + close X. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
           sr-only Drawer.Title + Drawer.Description for SRs. */}
-      <div className="relative shrink-0 px-5 pt-3 pb-2">
+      <div className="relative shrink-0 px-5 pt-3 pb-1">
         <div
-          className="w-10 h-1 rounded-full bg-border mx-auto"
+          className="w-10 h-1 rounded-full sheet-handle mx-auto"
           aria-hidden="true"
         />
         <button
@@ -265,67 +281,56 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
           onClick={onClose}
           aria-label="Close upgrade modal"
           disabled={loading}
-          className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
+          className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
         >
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-5 space-y-5">
-        {/* Hero */}
-        <div className="text-center space-y-2">
-          <div
-            className="size-12 rounded-2xl flex items-center justify-center mx-auto"
-            style={{ background: `${THEME.brand}14` }}
-          >
-            {hero.icon}
-          </div>
-          <h2 className="text-xl font-extrabold text-foreground">
+      {/* Scrollable body — matches TrialOffer's §14w layout so the product,
+          features, and PlanPicker fit comfortably without tinted icon boxes. */}
+      <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4">
+        <div className="space-y-2 pr-8">
+          <p className="text-xs font-semibold text-primary">Tropos Pro</p>
+          <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
             {hero.title}
           </h2>
-          <p className="text-sm text-muted-foreground max-w-[320px] mx-auto leading-relaxed">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             {hero.tagline}
           </p>
         </div>
 
-        {/* Feature-specific blurred preview (only when a feature gate
-            opened the modal AND we have a preview for that key). */}
-        {featurePreview ? <div>{featurePreview.preview}</div> : null}
-
-        {/* Feature bullet list. */}
-        <ul className="space-y-3" aria-label="Pro features">
-          {PRO_FEATURE_BULLETS.map((f) => (
-            <li key={f.label} className="flex items-start gap-3">
-              <div
-                className="size-8 rounded-xl flex items-center justify-center shrink-0"
-                aria-hidden="true"
-                style={{ background: `${f.color}1A`, color: f.color }}
-              >
-                {f.icon}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-foreground leading-tight">
-                  {f.label}
-                </p>
-                <p className="text-xs text-muted-foreground leading-snug mt-0.5">
-                  {f.sub}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {showsTargetPreview ? (
+          <>
+            <ProPreview frames={["target"]} variant="single" />
+            {featureList}
+          </>
+        ) : (
+          <div className="@container">
+            <div className="flex items-stretch gap-3">
+              <ScanTile className="min-h-[7rem] w-[32%] max-w-[124px] shrink-0 @max-[16em]:hidden" />
+              {featureList}
+            </div>
+          </div>
+        )}
 
         {/* Plan selector — shared with the Upgrade page. */}
-        {onSale ? (
-          <PlanPicker
-            plans={plans}
-            selectedPlan={selectedPlan}
-            onSelect={handlePlanSelect}
-            disabled={loading}
-          />
-        ) : (
+        {!onSale ? (
           <ProNotOnSale />
+        ) : plans ? (
+          <div className="space-y-4">
+            <PlanPicker
+              plans={plans}
+              selectedPlan={selectedPlan}
+              onSelect={handlePlanSelect}
+              disabled={loading}
+            />
+            {/* Sub1a trial transparency — lives in the scroll body so short
+                phones and 2x text keep room for the plans above the footer. */}
+            {selected && withTrial ? <TrialTimeline plan={selected} /> : null}
+          </div>
+        ) : (
+          <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
         )}
       </div>
 
@@ -348,11 +353,8 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
           </p>
         ) : null}
 
-        {onSale ? (
+        {onSale && selected ? (
           <>
-            {/* Sub1a trial transparency — what actually happens, before the ask. */}
-            {withTrial ? <TrialTimeline plan={selected} /> : null}
-
             {/* The app's primary button, as Upgrade's are: it was a
                 purple-to-teal gradient. */}
             <Button
@@ -384,21 +386,23 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
             />
             <StepDetails failed={!!error} waiting={loading} />
           </>
-        ) : (
+        ) : onSale ? null : (
           <Button size="lg" variant="secondary" fullWidth onClick={onClose}>
             Close
           </Button>
         )}
 
         {showRestore ? (
-          <button
-            type="button"
-            onClick={handleRestore}
-            disabled={loading}
-            className="block mx-auto text-caption text-muted-foreground underline underline-offset-2 disabled:opacity-50"
-          >
-            Restore purchases
-          </button>
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={handleRestore}
+              disabled={loading}
+              className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+            >
+              Restore purchases
+            </button>
+          </div>
         ) : null}
 
         <PaywallLegalLinks />

@@ -39,7 +39,7 @@ export function SettingsGroup({
           {title}
         </SectionHeading>
       )}
-      <ul className="@container rounded-xl bg-card overflow-hidden divide-y divide-border/40">
+      <ul className="@container rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat">
         {children}
       </ul>
       {footer && <p className="px-1 text-xs text-muted-foreground">{footer}</p>}
@@ -82,16 +82,18 @@ export function SettingsRow({
   const showChevron = chevron ?? (!!onClick && !trailing && !destructive);
   const body = (
     <>
-      {/* The icon gives its room to the label once the row is under 14em
+      {/* The icon sits bare at the label's size, with no chip behind it,
+          and gives its room to the label once the row is under 14em
           (larger text on the phone): beside it "Programme" and
           "Subscription" broke mid-word. */}
       {Icon && !destructive && (
-        <span className="size-8 rounded-lg bg-muted flex @max-[14em]:hidden items-center justify-center shrink-0">
-          <Icon
-            className={cn("size-4 text-muted-foreground", iconClassName)}
-            aria-hidden="true"
-          />
-        </span>
+        <Icon
+          className={cn(
+            "size-[18px] shrink-0 text-muted-foreground @max-[14em]:hidden",
+            iconClassName
+          )}
+          aria-hidden="true"
+        />
       )}
       {/* A row with a control wraps: once the label would be narrower than
           4em (double text on a 320px phone, beside a switch or a 124px
@@ -175,7 +177,7 @@ export function SettingsRow({
           }}
           className={cn(
             rowClass,
-            "hover:bg-muted/30 motion-safe:transition motion-safe:active:scale-[0.99] disabled:opacity-50"
+            "hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition motion-safe:active:scale-[0.99] disabled:opacity-50"
           )}
         >
           {body}

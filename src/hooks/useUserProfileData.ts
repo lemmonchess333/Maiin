@@ -295,20 +295,30 @@ export function useUserProfileData(uid: string, viewerUid: string | null) {
     }
 
     readPosts(uid, isOwn)
-      .then(async (items) => {
-        if (!viewerUid || items.length === 0) return items;
-        const liked = await batchGetKudos(
+      .then((items) => {
+        if (!live()) return;
+        setPosts({ items, loading: false, failed: false });
+        if (!viewerUid || items.length === 0) return;
+        void batchGetKudos(
           items.map((i) => i.activityId),
           viewerUid
-        ).catch(() => ({}) as Record<string, boolean>);
-        return items.map((i) => ({
-          ...i,
-          liked: liked[i.activityId] || false,
-        }));
+        )
+          .then((liked) => {
+            if (!live()) return;
+            setPosts((current) =>
+              current.failed || current.loading
+                ? current
+                : {
+                    ...current,
+                    items: current.items.map((i) => ({
+                      ...i,
+                      liked: liked[i.activityId] || false,
+                    })),
+                  }
+            );
+          })
+          .catch(() => {});
       })
-      .then(
-        (items) => live() && setPosts({ items, loading: false, failed: false })
-      )
       .catch((err) => {
         logger.warn(`[profile] posts read failed for ${uid}`, err);
         if (live()) setPosts({ items: [], loading: false, failed: true });

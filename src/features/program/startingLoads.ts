@@ -18,13 +18,18 @@ import { catalogueLoadFor } from "./catalogueLoads";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { BAR_KG, barWeight } from "./warmupRamp";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { equipmentGridFor, loadGridFor } from "./loadSteps";
+import {
+  equipmentGridFor,
+  loadGridFor,
+  noLighterThanTheBar,
+} from "./loadSteps";
 import {
   contraindicatedFor,
   heldForInjury,
   INJURY_SWAP_LOAD_SHARE,
 } from "./injurySubstitutions";
 import { MAX_WEEKLY_LIFT_EXPOSURES } from "./overlapModel";
+import { figureForSex, type Sex } from "@/lib/sex";
 
 import type {
   Experience,
@@ -49,9 +54,9 @@ export type { Experience };
 export interface StartingLoadContext {
   bodyweightKg: number;
   experience: Experience;
-  /** Lowers the estimate for female lifters, by the same factor for every
-   *  movement (`sexFactor`); anything non-female is treated as the
-   *  male/default. */
+  /** Scales the estimate by the same factor for every movement
+   *  (`SEX_FACTOR`). None stored, or any other value, takes the midpoint
+   *  of the male and female figures (`figureForSex`), never male. */
   sex?: string;
   /** The lifter's unit (Lift18): an lb lifter's starts are weights their lb
    *  kit makes. Kg when absent. */
@@ -87,9 +92,12 @@ const BW_MULTIPLE: Record<MovementCategory, Record<Experience, number>> = {
   core: { beginner: 0.35, intermediate: 0.45, advanced: 0.55 },
 };
 
-function sexFactor(sex: string | undefined): number {
-  return sex === "female" ? 0.75 : 1;
-}
+/** The share of a man's first weight each sex starts on. Someone who did
+ *  not say starts on the mean, 0.875 (owner, 22 November 2026). */
+export const SEX_FACTOR: Readonly<Record<Sex, number>> = {
+  male: 1,
+  female: 0.75,
+};
 
 /**
  * The most bodyweight a first weight is scaled from (training deep dive,
@@ -99,15 +107,14 @@ function sexFactor(sex: string | undefined): number {
  * heavier lifter who is stronger than this lifts more, and the plan follows
  * the weight lifted from the first session.
  */
-export const SEED_BODYWEIGHT_CAP_KG = { female: 70, other: 90 } as const;
+export const SEED_BODYWEIGHT_CAP_KG: Readonly<Record<Sex, number>> = {
+  female: 70,
+  male: 90,
+};
 
+/** With no sex stored the cap is the mean of the two, 80 kg. */
 function seedBodyweight(bodyweightKg: number, sex: string | undefined) {
-  return Math.min(
-    bodyweightKg,
-    sex === "female"
-      ? SEED_BODYWEIGHT_CAP_KG.female
-      : SEED_BODYWEIGHT_CAP_KG.other
-  );
+  return Math.min(bodyweightKg, figureForSex(SEED_BODYWEIGHT_CAP_KG, sex));
 }
 
 /**
@@ -154,7 +161,7 @@ export function startingWeightForCategory(
   const bw = seedBodyweight(ctx.bodyweightKg, ctx.sex);
   const mult = BW_MULTIPLE[category]?.[ctx.experience] ?? 0;
   if (mult <= 0) return 0;
-  const raw = bw * mult * sexFactor(ctx.sex);
+  const raw = bw * mult * figureForSex(SEX_FACTOR, ctx.sex);
   return Math.max(0, Math.round(raw / 2.5) * 2.5);
 }
 
@@ -353,7 +360,11 @@ export function addedExerciseWeight(
     repUnit
   );
   if (seed <= 0) return 0;
-  return exercise.equipment === "Barbell" ? Math.max(seed, BAR_KG) : seed;
+  // The bar of the lifter's kit: an lb lifter's barbell lift started at
+  // 20 kg, 44.09 lb, under their 45 lb bar (engine audit S6).
+  return exercise.equipment === "Barbell"
+    ? Math.max(seed, barWeight(ctx?.unit ?? "kg"))
+    : seed;
 }
 
 /**
@@ -370,7 +381,10 @@ export function weightAfterExerciseSwap(
     "weight" | "exerciseId" | "movementCategory" | "reps" | "repUnit"
   >,
   toExerciseId: string,
-  ctx?: StartingLoadContext
+  ctx?: StartingLoadContext,
+  /** The lifter's kit, where a caller knows it without a body weight
+   *  (Swap for today, audit H18). The context's, else kg. */
+  unit: LiftUnit = ctx?.unit ?? "kg"
 ): { weight: number; movementCategory: MovementCategory } {
   const catalogTarget = getExerciseById(toExerciseId);
   const targetCategory =
@@ -402,20 +416,27 @@ export function weightAfterExerciseSwap(
           ex.reps,
           ex.repUnit
         );
-  // A ratio-scaled weight lands on the 2.5 kg step; an lb lifter's goes to
-  // the new lift's own lb kit instead (Lift18). A fresh seed already does.
+  // A ratio-scaled weight goes to the new lift's own kit, the dumbbell rack
+  // or the bells in kg as in lb (Lift4 (6), Lift18): a 22.5 kg bench became
+  // dumbbells of 7.5 kg, which no rack has (engine audit S7). A fresh seed
+  // already does.
   const onKit =
-    scaled > 0 && ctx?.unit === "lbs"
-      ? loadGridFor(toExerciseId, false, "lbs").nearest(scaled)
+    scaled > 0
+      ? loadGridFor(toExerciseId, false, unit).nearest(scaled)
       : weight;
-  return { weight: onKit, movementCategory: targetCategory };
+  return {
+    weight: noLighterThanTheBar(toExerciseId, onKit, unit),
+    movementCategory: targetCategory,
+  };
 }
 
 /** Who a plan with no bodyweight is estimated for: the light end of adults,
- *  at the beginner's multiples, so the first guess errs light. */
+ *  at the beginner's multiples, so the first guess errs light. It is a
+ *  fixed guess, not the person, so it names the factor it was set at. */
 const FIRST_GUESS: StartingLoadContext = {
   bodyweightKg: 60,
   experience: "beginner",
+  sex: "male",
 };
 
 /**
@@ -465,6 +486,7 @@ export function seedStartingLoads(
     unloadedOnly = false,
     building,
     injuries = [],
+    fromSets,
   }: {
     /** Seed only lifts at 0 kg: a plan the person already has keeps the
      *  loads it shows, and only a lift with none gets a first guess. */
@@ -477,8 +499,28 @@ export function seedStartingLoads(
      *  (`noneUnderTheBar`). Unset, as for a settings save that keeps the
      *  week, every lift is the person's own. */
     building?: Building;
+    /** A lift's first weight from the person's own saved sets, at the
+     *  reps given (`lastLoadFor` over `lastSetsByExercise`), or null for a
+     *  lift they have not done. Tried before the profile's guess (owner,
+     *  29 November 2026). Passed in, since the rule reads the role table
+     *  this module sits under. */
+    fromSets?: (exercise: ProgramExercise, reps: number) => number | null;
   } = {}
 ): WorkoutDay[] {
+  // The highest rep target each lift is prescribed at anywhere in the
+  // week (a slot's `baseReps`, else its `reps`), for `fromSets`: a lift
+  // held on two days keeps one load, read at its lightest day's reps, so
+  // no slot starts above what the person's own sets support. The heavier
+  // day starts a little light and progresses (owner review, 29 Nov 2026).
+  const topReps = new Map<string, number>();
+  if (fromSets)
+    for (const day of workouts)
+      for (const ex of day.exercises) {
+        if (ex.repUnit === "seconds") continue;
+        const reps = ex.baseReps ?? ex.reps;
+        if (Number.isFinite(reps) && reps > (topReps.get(ex.exerciseId) ?? 0))
+          topReps.set(ex.exerciseId, reps);
+      }
   const seeded = workouts.map((day) => ({
     ...day,
     exercises: day.exercises.map((ex: ProgramExercise) => {
@@ -501,6 +543,23 @@ export function seedStartingLoads(
         if (carriedLoad) return ex; // genuinely calibrated — never touch it
       }
       if (unloadedOnly && (ex.weight ?? 0) > 0) return ex;
+      // The person's own last session of the lift first, at the highest
+      // reps the week asks of it (`topReps`), not the programme's one
+      // anchor: the anchor's guess leans on the table's conservatism (the
+      // note below), and real sets have none to lean on. One load across
+      // the lift's days still, and the scaling never adds load.
+      const own =
+        fromSets?.(
+          ex,
+          topReps.get(ex.exerciseId) ?? repAnchor ?? SEED_REP_ANCHOR
+        ) ?? null;
+      if (own !== null && own > 0)
+        return {
+          ...ex,
+          weight: own,
+          lastSuccessfulWeight: own,
+          lastAttemptedWeight: own,
+        };
       const fromTheBar =
         !ctx &&
         !BODYWEIGHT_IDS.has(ex.exerciseId) &&

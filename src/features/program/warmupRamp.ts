@@ -42,15 +42,12 @@ export interface WarmupSet {
   reps: number;
 }
 
-/** An empty barbell. Also the floor — there is nothing to ramp up from below it. */
-export const BAR_KG = 20;
-/** An empty barbell where the plates are in lb (Lift18). */
-export const BAR_LB = 45;
-
-/** The bar in the lifter's kit, in kg: 20 kg, or 45 lb. */
-export function barWeight(unit: LiftUnit): number {
-  return unit === "lbs" ? lbToKg(BAR_LB) : BAR_KG;
-}
+/* The empty bar (BAR_KG, BAR_LB, barWeight) is the kit's, in `loadSteps`,
+   and re-exported here for the readers that import it from this module.
+   Kept there so the load floors (`lowerWithinKit`) don't pull this module,
+   and the volume model under it, into the load grid's chunk. */
+import { BAR_KG, BAR_LB, barWeight, gridForEquipment } from "./loadSteps";
+export { BAR_KG, BAR_LB, barWeight };
 
 /** Load at or above which the bar itself is worth a dedicated first set. */
 const BAR_SET_MIN_WORKING_KG = 50;
@@ -78,6 +75,21 @@ const roundToKit = (kg: number, unit: LiftUnit) =>
   unit === "lbs"
     ? lbToKg(Math.round(kgToLb(kg) / 5 + 1e-9) * 5)
     : roundToIncrement(kg, 2.5);
+
+/**
+ * Dumbbells and kettlebells come in set weights, so a warm-up the steps
+ * above give them moves to the rack's or the bells' nearest, the lighter on
+ * a tie (Lift4 (6)): a 5 kg curl had a 2.5 kg warm-up the rack doesn't
+ * hold, and an lb lifter's bells warmed up on 5 lb steps no bell comes in
+ * (engine audit, 30 November 2026, S7). Only the rows the steps give move,
+ * so a ramp never gains one: a light dumbbell's two steps that met at
+ * 2.5 kg meet at 2, and no lift gains a warm-up the session's time would
+ * have to find (decisions.md, "Warm-ups on a light dumbbell isolation").
+ */
+const ontoTheRack = (kg: number, unit: LiftUnit, equipment: string) =>
+  equipment === "Dumbbells" || equipment === "Kettlebell"
+    ? (gridForEquipment(equipment, false, unit)?.nearest(kg) ?? kg)
+    : kg;
 
 /**
  * The ramp for one lift, from its working weight, and its working reps when
@@ -112,10 +124,13 @@ export function warmupRamp(
     // Barbell work stays on the plate grid (2.5 kg, or 5 lb). Dumbbells,
     // machines and cables use the same conservative grid, but crucially have
     // no imaginary bar floor.
-    const weight = roundToKit(workingWeight * pct, unit);
-    const aboveFloor = isBarbell ? weight > bar : weight > 0;
+    const step = roundToKit(workingWeight * pct, unit);
+    const aboveFloor = isBarbell ? step > bar : step > 0;
+    const weight = ontoTheRack(step, unit, equipment);
     if (
       aboveFloor &&
+      step < workingWeight &&
+      weight > 0 &&
       weight < workingWeight &&
       !out.some((set) => set.weight === weight)
     ) {
@@ -147,7 +162,7 @@ export function buildInitialSetLogs(
   /** The lifter's kit, which the warm-ups' weights round to (Lift18). */
   unit: LiftUnit = "kg"
 ): InitialSessionSet[][] {
-  const ramps = warmupTargets(exercises);
+  const ramps = warmupTargets(exercises, unit);
   return exercises.map((ex, i) => [
     ...(ramps[i]
       ? warmupRamp(
@@ -234,14 +249,18 @@ export function toCompletionSetLogs<
  * shoulders. Unattributable lifts (cardio/whole-body) never ramp.
  */
 export function warmupTargets(
-  exercises: ReadonlyArray<WarmupInput>
+  exercises: ReadonlyArray<WarmupInput>,
+  /** The lifter's kit (Lift18): an lb lifter's 45 lb bar ramps nothing. */
+  unit: LiftUnit = "kg"
 ): boolean[] {
   const seen = new Set<string>();
   return exercises.map((ex) => {
     if (
       warmupRamp(
         ex.weight ?? 0,
-        getExerciseById(ex.exerciseId ?? "")?.equipment
+        getExerciseById(ex.exerciseId ?? "")?.equipment,
+        undefined,
+        unit
       ).length === 0
     ) {
       return false;
@@ -270,15 +289,20 @@ type WarmupInput = Partial<
  * time estimate has to count.
  */
 export function warmupSetCounts(
-  exercises: ReadonlyArray<WarmupInput>
+  exercises: ReadonlyArray<WarmupInput>,
+  /** The lifter's kit (Lift18), as the session builds the ramp: priced on
+   *  a 20 kg bar, an lb lifter's lifts counted warm-ups their 45 lb bar's
+   *  session never gives (engine audit S11). */
+  unit: LiftUnit = "kg"
 ): number[] {
-  const ramps = warmupTargets(exercises);
+  const ramps = warmupTargets(exercises, unit);
   return exercises.map((ex, i) =>
     ramps[i]
       ? warmupRamp(
           ex.weight ?? 0,
           getExerciseById(ex.exerciseId ?? "")?.equipment,
-          ex.repUnit === "seconds" ? undefined : ex.reps
+          ex.repUnit === "seconds" ? undefined : ex.reps,
+          unit
         ).length
       : 0
   );

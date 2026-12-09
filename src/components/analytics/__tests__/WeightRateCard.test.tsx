@@ -78,7 +78,15 @@ describe("the rate", () => {
     renderCard({ unit: "lbs" });
     // −0.35 kg a week is −0.77 lb.
     expect(screen.getByText("−0.77")).toBeInTheDocument();
-    expect(screen.getByText("lbs a week, last 4 weeks")).toBeInTheDocument();
+    expect(screen.getByText("lb a week, last 4 weeks")).toBeInTheDocument();
+  });
+
+  it("shows stone & pounds weekly averages and lb/week rate for a stone user", () => {
+    renderCard({ unit: "st" });
+    expect(screen.getByText("−0.77")).toBeInTheDocument();
+    expect(screen.getByText("lb a week, last 4 weeks")).toBeInTheDocument();
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0].textContent).toMatch(/\d+ st [\d.]+ lb/);
   });
 
   describe("after a gap in weighing", () => {

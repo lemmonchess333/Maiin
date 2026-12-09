@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   fitRunToTimeLimit,
   isRunTimeLimits,
+  limitMinutes,
   plannedRunMinutes,
 } from "../runTimeLimits";
+import {
+  manualRunFitness,
+  planningEasyPaceSPerKm,
+  raceTimeAtVdot,
+} from "@/lib/runPaces";
+import { plannedIntervalPaceSPerKm } from "@/lib/intervalRest";
+import { runMinutesLine } from "@/lib/runDose";
 import { generateRacePlanV2, type RacePlanV2Input } from "../runScheduler";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { generateSchedule } from "@/lib/scheduleUtils";
@@ -87,6 +95,43 @@ describe("recurring run availability", () => {
     ).toBe(true);
   });
 
+  /* Eng1 call 10 (owner, 28 November 2026): every minutes check sizes a
+     run at the runner's stored pace, confirmed or else the kept recent
+     pace. Measured on main (the engine tree's appendix B): a runner at
+     7:30 /km with no benchmark and a 90-minute long-run limit was given
+     16 km long runs, 120 minutes, the limit read at the template's 5:37. */
+  it("holds a long run to the limit at the runner's own pace, with no benchmark (Eng1 call 10)", () => {
+    const start = "2026-03-09";
+    const easyAt730 = Array.from({ length: 16 }, (_, i) => ({
+      date: localDateString(addLocalDays(parseLocalDate(start), -2 - i * 2)),
+      distance: 6000,
+      duration: 2700,
+    }));
+    const plan = generateRacePlanV2({
+      weekSchedule: generateSchedule(0, 4),
+      raceGoal: {
+        distance: "half",
+        targetDate: localDateString(
+          addLocalDays(parseLocalDate(start), 14 * 7 - 1)
+        ),
+      },
+      currentDate: start,
+      weekStart: start,
+      weeklyRunDays: 4,
+      recentLayoff: "none",
+      recentRuns: easyAt730,
+      runTimeLimits: { sessionMinutes: null, longRunMinutes: 90 },
+    });
+    expect(plan.blockInputs?.runsPaceSPerKm).toBe(450);
+    const longKm = plan.weeks
+      .flat()
+      .filter((run) => run.type === "long")
+      .map((run) => template(run.templateId).config.targetDistanceKm ?? 0);
+    expect(longKm.length).toBeGreaterThan(0);
+    // 90 minutes at 7:30 /km is 12 km: no long run past it.
+    expect(Math.max(...longKm)).toBeLessThanOrEqual(12);
+  });
+
   it("regenerates each future week to exactly the saved capped block, including taper", () => {
     const args = {
       ...input,
@@ -166,5 +211,77 @@ describe("recurring run availability", () => {
     expect(isRunTimeLimits({ sessionMinutes: null, longRunMinutes: 60 })).toBe(
       true
     );
+  });
+});
+
+/* Running 4 (engine audit, 30 November 2026): a limit timed only a long run
+   at the runner's pace (Eng1 call 10 says every minutes check), so a
+   runner of 26 with a 45-minute limit kept "5 x 1 km" while its own card
+   said about 65 minutes, and a 5 km trial read "45 min" and took 60. */
+describe("a session limit at the runner's own pace", () => {
+  const fitnessAt = (vdot: number) =>
+    manualRunFitness(
+      {
+        benchmark: {
+          distanceM: 5000,
+          timeS: Math.round(raceTimeAtVdot(vdot, 5000)),
+        },
+        vdot,
+      },
+      new Date("2026-11-30T12:00:00")
+    );
+  const cardMinutes = (id: string, vdot: number) =>
+    Number(
+      (
+        runMinutesLine(
+          template(id),
+          planningEasyPaceSPerKm(fitnessAt(vdot)),
+          plannedIntervalPaceSPerKm(fitnessAt(vdot))
+        ) ?? ""
+      ).replace(/[^0-9]/g, "")
+    );
+
+  it("weighs a session at the minutes its card states", () => {
+    // The plan holds the easy pace alone and reads the interval pace back
+    // from it, to the second: at a 5-minute rounding's edge the two can
+    // fall a step apart (12 of 3,424 sessions from VDOT 22 to 75).
+    for (const vdot of [26, 30, 38, 46, 55])
+      for (const id of ["5x1k", "6x1k", "time_trial_5k", "time_trial_3k"])
+        expect(
+          Math.abs(
+            limitMinutes(
+              template(id),
+              planningEasyPaceSPerKm(fitnessAt(vdot))
+            ) - cardMinutes(id, vdot)
+          ),
+          `${id} at ${vdot}`
+        ).toBeLessThanOrEqual(5);
+    expect(
+      limitMinutes(template("6x1k"), planningEasyPaceSPerKm(fitnessAt(26)))
+    ).toBe(cardMinutes("6x1k", 26));
+  });
+
+  it("times a 5 km trial at the runner's race pace, not the template's", () => {
+    expect(template("time_trial_5k").estimatedDuration).toBe(45);
+    expect(cardMinutes("time_trial_5k", 30)).toBe(55);
+  });
+
+  it("fits a slower runner's repeats inside the limit", () => {
+    const easy = planningEasyPaceSPerKm(fitnessAt(26));
+    expect(cardMinutes("6x1k", 26)).toBeGreaterThan(45);
+    const fitted = fitRunToTimeLimit(
+      { dayIndex: 2, templateId: "6x1k", type: "intervals" },
+      { sessionMinutes: 45, longRunMinutes: null },
+      easy
+    );
+    expect(fitted.type).toBe("intervals");
+    expect(cardMinutes(fitted.templateId, 26)).toBeLessThanOrEqual(45);
+  });
+
+  it("weighs a session at its template's minutes with no pace (call 19)", () => {
+    expect(limitMinutes(template("6x1k"), null)).toBe(
+      template("6x1k").estimatedDuration
+    );
+    expect(limitMinutes(template("time_trial_5k"), null)).toBe(45);
   });
 });

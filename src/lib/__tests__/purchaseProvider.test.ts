@@ -37,7 +37,7 @@ const rcGetLocalizedPrices = vi.fn();
 vi.mock("@/lib/revenuecat", () => ({
   isRevenueCatEnabled: () => rcEnabled(),
   rcPurchase: (...args: unknown[]) => rcPurchase(...args),
-  rcRestore: () => rcRestore(),
+  rcRestore: (...args: unknown[]) => rcRestore(...args),
   rcGetLocalizedPrices: () => rcGetLocalizedPrices(),
 }));
 
@@ -46,6 +46,7 @@ import {
   canSellInThisBuild,
   isNativeIOS,
   manageSubscription,
+  openWebSubscription,
   purchase,
   reportTrialPrice,
   restorePurchases,
@@ -245,8 +246,8 @@ describe("on an iPad in the iOS app", () => {
   it("Restore restores through the App Store", async () => {
     rcRestore.mockResolvedValue({ success: true, isProActive: true });
 
-    expect(await restorePurchases()).toEqual({ success: true });
-    expect(rcRestore).toHaveBeenCalledTimes(1);
+    expect(await restorePurchases("uid-1")).toEqual({ success: true });
+    expect(rcRestore).toHaveBeenCalledWith("uid-1");
   });
 
   it("Manage subscription opens Apple's subscriptions page", async () => {
@@ -311,6 +312,20 @@ describe("in mobile Safari on an iPhone (the web build)", () => {
 
     expect(result.error).toBe("Couldn’t open billing portal. Try again.");
     expect(result.detail).toBe("internal");
+  });
+
+  it("a website subscription opens RevenueCat's page by going to it, and says when it can't", async () => {
+    syncEntitlement.mockResolvedValueOnce({
+      data: { url: "https://billing.example/portal/2" },
+    });
+    expect(await openWebSubscription()).toEqual({ ok: true });
+    expect(window.location.href).toBe("https://billing.example/portal/2");
+
+    syncEntitlement.mockResolvedValueOnce({ data: {} });
+    expect(await openWebSubscription()).toEqual({
+      ok: false,
+      error: "Couldn’t open your subscription. Try again.",
+    });
   });
 
   it("Restore says it is an iOS action", async () => {

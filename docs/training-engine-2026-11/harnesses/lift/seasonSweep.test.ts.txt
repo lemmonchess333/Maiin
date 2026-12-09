@@ -1,0 +1,101 @@
+/** Scratch: many generated people through the app's simulator. Research only. */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { simulateLiftSeason, describeFailure, type LiftPersona } from "@/test/sim/liftSeason";
+import { localDateString, addLocalDays, parseLocalDate } from "@/lib/dateHelpers";
+import { loadGridFor } from "@/features/program/loadSteps";
+import { barWeight } from "@/features/program/warmupRamp";
+import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit/";
+function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const pick = <T,>(r: () => number, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+const N = Number(process.env.SWEEP_N ?? 300);
+const FROM = Number(process.env.SWEEP_FROM ?? 0);
+const WEEKS = Number(process.env.SWEEP_WEEKS ?? 16);
+
+export function person(i: number): { persona: LiftPersona; start: string; weeks: number } {
+  const r = rng(1000 + i * 7919);
+  const start = pick(r, ["2026-03-09", "2026-11-30", "2026-12-28", "2027-03-01", "2026-10-05"]);
+  const experience = pick(r, ["beginner", "intermediate", "advanced"] as const);
+  const equipment = pick(r, ["full_gym", "full_gym", "home_gym", "minimal", "no_equipment"] as const);
+  const hybrid = r() < 0.35;
+  const mode = hybrid ? pick(r, ["race", "race", "starter", "rolling"] as const) : "none";
+  const breaks = pick(r, [undefined, undefined, [5], [5, 6], [6, 7, 8], [5, 6, 7, 8, 9], [4, 5, 6, 7, 8, 9, 10, 11, 12]] as const);
+  const raceDate = localDateString(addLocalDays(parseLocalDate(start), pick(r, [6, 9, 12]) * 7 + 6));
+  const injuries = r() < 0.3 ? [pick(r, ["lower_back", "knee", "shoulder", "elbow", "wrist"])] : ["none"];
+  const answers: Record<string, unknown> = {
+    primaryGoal: pick(r, ["hypertrophy", "strength", "fat_loss", "general", "running"]),
+    daysPerWeek: pick(r, [2, 3, 3, 4, 4, 5, 6]),
+    equipment, experience, injuries,
+    sessionMinutes: pick(r, [30, 45, 60, 60, 75]),
+    gender: pick(r, ["male", "female", "unspecified"]),
+    weightKg: pick(r, [50, 62, 80, 80, 105, 140]),
+    weightDisplayUnit: pick(r, ["kg", "kg", "lbs", "st"]),
+    smallPlates: equipment !== "no_equipment" && r() < 0.3,
+    pullUpBar: equipment === "home_gym" ? r() < 0.8 : equipment === "full_gym" ? undefined : r() < 0.4,
+    barbellAtHome: (equipment === "home_gym" || equipment === "minimal") && r() < 0.3,
+  };
+  if (mode === "race") Object.assign(answers, { trainingActivity: "both", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: pick(r, [2, 3, 4]), raceDistance: pick(r, ["5k", "10k", "half"]), raceTargetDate: raceDate, raceLegTrim: r() < 0.7 });
+  if (mode === "starter") Object.assign(answers, { trainingActivity: "both", runFrequency: "new", runMode: "starter", weeklyRunDays: pick(r, [2, 3]) });
+  if (mode === "rolling") Object.assign(answers, { trainingActivity: "both", runFrequency: "regular", runMode: "freeform", rollingGoal: pick(r, ["build_5k", "build_10k", "faster_5k", "keep_fit"]), weeklyRunDays: pick(r, [2, 3, 4]) });
+  const persona: LiftPersona = {
+    name: `gen-${i}`,
+    answers: answers as never,
+    nutrition: pick(r, ["recomp", "cut", "lean bulk"] as const) as never,
+    lifter: { trainingAge: experience === "beginner" ? "novice" : experience, start1RM: {}, seedRir: pick(r, [0, 1, 2, 3, 3, 5]), concurrentRunning: hybrid },
+    sessionShare: pick(r, [1, 0.95, 0.9, 0.6, 0.3]),
+    calibrates: r() < 0.4,
+    picksUpHeavier: r() < 0.5,
+    ...(breaks ? { breaks: [...breaks] } : {}),
+    awayFromApp: r() < 0.5,
+    easesBackIn: r() < 0.5,
+    tracked: [],
+    ...(hybrid ? { running: { runner: mode === "starter" ? { vdot: 26, weeklyMinutes: 20, runningWeeks: 0, lifts: true } : { vdot: 40, weeklyMinutes: 150, runningWeeks: 100, longestRunKm: 10, lifts: true }, runShare: pick(r, [1, 0.9, 0.6]) }, runsFirst: r() < 0.5 } : {}),
+    actions: {
+      skipsLifts: pick(r, [0, 0, 0.5, 1]),
+      easierToday: pick(r, [0, 0, 0.3, 1]),
+      lighterWeekAfterMisses: pick(r, [undefined, undefined, 1, 2]),
+      liftsOnOtherDays: pick(r, [0, 0, 0.3]),
+      outsidePlan: pick(r, [0, 0, 0.2]),
+      ...(hybrid ? { skipsRuns: pick(r, [0, 0.5]) } : {}),
+    },
+  } as never;
+  return { persona, start, weeks: WEEKS };
+}
+
+(process.env.SWEEP_SKIP ? it.skip : it)("season sweep", () => {
+  const byRule = new Map<string, number>(); const first = new Map<string, string[]>(); const crashes: string[] = []; let ran = 0;
+  const summary: string[] = [];
+  for (let i = FROM; i < FROM + N; i++) {
+    const { persona, start, weeks } = person(i);
+    try {
+      const lbs = (persona.answers as { weightDisplayUnit?: string }).weightDisplayUnit === "lbs";
+      const small = (persona.answers as { smallPlates?: boolean }).smallPlates === true;
+      const own: { rule: string; at: string; detail: string }[] = [];
+      const season = simulateLiftSeason(persona, { weeks, seed: i, start, observeDay: (day) => {
+        if (!lbs || day.moment !== "evening") return;
+        for (const d of day.state.workouts) for (const ex of d.exercises) {
+          if (!(ex.weight > 0) || isBodyweightExerciseId(ex.exerciseId)) continue;
+          const grid = loadGridFor(ex.exerciseId, small, "lbs");
+          if (Math.abs(grid.nearest(ex.weight) - ex.weight) > 1e-6 && !own.some((o) => o.detail.startsWith(ex.exerciseId + " " + ex.weight))) own.push({ rule: "lb-off-grid", at: day.date, detail: `${ex.exerciseId} ${ex.weight} kg = ${(ex.weight * 2.2046226218).toFixed(2)} lb` });
+          if (getExerciseById(ex.exerciseId)?.equipment === "Barbell" && ex.weight < barWeight("lbs") - 1e-6) own.push({ rule: "lb-below-bar", at: day.date, detail: `${ex.exerciseId} ${ex.weight}` });
+        }
+      } });
+      if (lbs) season.failures = [...season.failures.filter((f) => !["off-grid", "session-off-grid", "unexplained", "below-bar"].includes(f.rule)), ...(own as never[])];
+      ran++;
+      const rules = new Set<string>();
+      for (const f of season.failures) {
+        rules.add(f.rule);
+        byRule.set(f.rule, (byRule.get(f.rule) ?? 0) + 1);
+        const fl = first.get(f.rule) ?? [];
+        if (fl.length < 12 && !fl.some((x) => x.startsWith(`gen-${i} `))) { fl.push(`${describeFailure(season, f)} || ${JSON.stringify({ start, ...persona.answers, breaks: persona.breaks, away: persona.awayFromApp, eases: persona.easesBackIn, share: persona.sessionShare, rir: persona.lifter.seedRir, cal: persona.calibrates, actions: persona.actions })}`); first.set(f.rule, fl); }
+      }
+      summary.push(`${persona.name}\t${season.sessions.length}\t${season.failures.length}\t${[...rules].join(",")}`);
+    } catch (e) {
+      crashes.push(`gen-${i}: ${String((e as Error)?.stack ?? e).slice(0, 700)} || ${JSON.stringify({ start, ...persona.answers, breaks: persona.breaks, actions: persona.actions })}`);
+    }
+  }
+  writeFileSync(OUT + `season-sweep-${FROM}.json`, JSON.stringify({ ran, crashes, byRule: Object.fromEntries(byRule), first: Object.fromEntries(first) }, null, 1));
+  writeFileSync(OUT + `season-sweep-${FROM}.tsv`, summary.join("\n"));
+}, 7_200_000);
