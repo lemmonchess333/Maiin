@@ -19,6 +19,7 @@ export default function EditSetSheet({
   exerciseId,
   onSave,
   onClose,
+  onChangeType,
 }: {
   /** The set as logged, its weight in kg. */
   set: { weight: number; reps: number };
@@ -37,6 +38,9 @@ export default function EditSetSheet({
     confirmed: boolean
   ) => Promise<SetQuestion | undefined>;
   onClose: () => void;
+  /** Opens the set's type, so a done set logged as working and meant as a
+   *  warm-up is corrected here rather than undone. */
+  onChangeType?: () => void;
 }) {
   const id = useId();
   const [shownWeight] = useState(() =>
@@ -168,6 +172,16 @@ export default function EditSetSheet({
             <Button variant="neutral" type="submit" fullWidth loading={saving}>
               Save changes
             </Button>
+            {onChangeType && (
+              <Button
+                variant="secondary"
+                fullWidth
+                disabled={saving}
+                onClick={onChangeType}
+              >
+                Change set type
+              </Button>
+            )}
             <Button
               variant="ghost"
               fullWidth

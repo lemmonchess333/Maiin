@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import {
@@ -149,6 +149,10 @@ export function useLifetimeRunStats(options?: {
     };
   }, [uid, enabled, refreshVersion]);
 
+  const refresh = useCallback(() => {
+    setRefreshVersion((version) => version + 1);
+  }, []);
+
   // Account changes must hide the old account's race/session identifiers
   // synchronously, before the next effect or read can run.
   const visible = uid && enabled && statsUid === uid ? stats : EMPTY;
@@ -156,5 +160,6 @@ export function useLifetimeRunStats(options?: {
     ...visible,
     loading: Boolean(uid && enabled && loadedUid !== uid),
     failed: Boolean(uid && enabled && loadedUid === uid && failed),
+    refresh,
   };
 }

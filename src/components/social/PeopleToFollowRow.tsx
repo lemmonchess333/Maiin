@@ -30,7 +30,7 @@ export default function PeopleToFollowRow({
           <button
             type="button"
             onClick={onSeeAll}
-            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-lifting-strong hover:text-lifting-strong/80 transition-colors"
+            className="inline-flex min-h-[44px] items-center text-sm font-semibold link-standalone hover:text-foreground/80 transition-colors"
           >
             See all
           </button>
@@ -38,13 +38,16 @@ export default function PeopleToFollowRow({
       >
         People to follow
       </SectionHeading>
-      <ul className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pb-1 snap-x snap-mandatory">
+      <ul
+        data-no-page-swipe
+        className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] scroll-pl-[16px] pb-1 snap-x snap-mandatory"
+      >
         {people.map((person) => {
           const reason = suggestionReason(person);
           return (
             <li
               key={person.uid}
-              className="flex w-[148px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl bg-card card-shadow p-3 text-center"
+              className="flex w-[148px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl bg-card border border-border/60 dark:border-transparent surface-flat p-3 text-center"
             >
               {/* A card with no reason line keeps its Follow at its foot
                   (`mt-auto`), level with the other cards' in the row. */}

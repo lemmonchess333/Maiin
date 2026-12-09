@@ -6,12 +6,22 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import IconButton from "@/components/ui/IconButton";
-import { ChevronDown, ChevronRight, PenLine, Star, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  PenLine,
+  Star,
+  Pencil,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { FoodSuggestion } from "@/lib/nlFoodParser";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
+import type { FoodKind, RecipeData } from "@/lib/recipeMath";
+import type { AthleteMicroKey } from "@/lib/microTargets";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { OFF_CREDIT } from "@/lib/offNutrition";
 
@@ -87,9 +97,15 @@ export interface PantrySuggestion {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Partial<Record<AthleteMicroKey, number>>;
   servingSize: string;
   useCount: number;
   source: "manual" | "photo" | "barcode" | "search" | "nl";
+  kind?: FoodKind;
+  recipe?: RecipeData;
 }
 
 export interface OFFResult {
@@ -99,6 +115,10 @@ export interface OFFResult {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: import("@/hooks/useMeals").MealMicros;
   servingSize: string;
   /** F2: signal from the OFF mapper that a real serving size was
    *  available ('high') vs the fall-back per-100g default ('low').
@@ -155,6 +175,8 @@ interface FoodSuggestionsDropdownProps {
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
+  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onOpenMyFoods?: () => void;
   onLogManually: () => void;
   ref?: Ref<HTMLDivElement>;
 }
@@ -187,6 +209,8 @@ function FoodSuggestionsDropdown({
   onSelectSuggestion,
   onSelectOff,
   onSelectPantry,
+  onEditPantryPortion,
+  onOpenMyFoods,
   onLogManually,
   ref,
 }: FoodSuggestionsDropdownProps) {
@@ -295,7 +319,7 @@ function FoodSuggestionsDropdown({
   return (
     <div
       ref={ref}
-      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-80 overflow-y-auto"
+      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden pb-20 max-h-80 overflow-y-auto"
     >
       {quickAdd && quickAdd.items.length > 0 && (
         <div>
@@ -312,12 +336,10 @@ function FoodSuggestionsDropdown({
               the same rows framed as EXAMPLES, not as their own history. */}
           <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
             {!quickAdd.asExamples && (
-              <Star aria-hidden="true" className="size-3 text-achievement" />
+              <Star aria-hidden="true" className="size-3 text-muted-foreground" />
             )}
             <SectionLabel as="span" tier="section">
-              {quickAdd.asExamples
-                ? "Examples — tap to describe your own"
-                : "Log again"}
+              {quickAdd.asExamples ? "Examples" : "Log again"}
             </SectionLabel>
           </div>
           {quickAdd.items.map((item) => (
@@ -357,8 +379,10 @@ function FoodSuggestionsDropdown({
                 <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
                   {item.name}
                   <span className="block text-micro text-muted-foreground font-normal">
-                    {item.portionSize} ·{" "}
-                    <RowAction verb={item.example ? "Select" : "Log"} />
+                    {item.kind === "recipe" || item.recipe
+                      ? `Recipe · ${item.portionSize}`
+                      : item.portionSize}{" "}
+                    · <RowAction verb={item.example ? "Select" : "Log"} />
                   </span>
                 </span>
                 <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
@@ -396,6 +420,29 @@ function FoodSuggestionsDropdown({
                 className="size-3.5 text-muted-foreground"
               />
             </button>
+          )}
+          {onOpenMyFoods && (
+            <Button
+              variant="ghost"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                haptic();
+                onOpenMyFoods();
+              }}
+              disabled={quickAdd.adding !== null}
+              className="w-full justify-start rounded-none min-h-11 px-4 py-2.5 text-left font-normal border-b border-border/30 gap-3"
+            >
+              <BookOpen
+                aria-hidden="true"
+                className="size-4 shrink-0 text-nutrition-strong"
+              />
+              <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
+                My foods &amp; recipes{" "}
+                <span className="block text-micro font-normal text-muted-foreground">
+                  Custom foods and multi-ingredient recipes
+                </span>
+              </span>
+            </Button>
           )}
           {/* Quick add by number: calories and macros, no name needed. It
               is named here because the composer's pencil, the only other
@@ -438,25 +485,40 @@ function FoodSuggestionsDropdown({
             </SectionLabel>
           </div>
           {pantryResults.map((p) => (
-            <button
-              type="button"
+            <div
               key={`pantry-${p.id}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onSelectPantry(p)}
-              className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
+              className="flex items-center border-b border-border/30 last:border-0"
             >
-              <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
-                {p.name}
-                <span className="block text-micro text-muted-foreground font-normal">
-                  {p.servingSize} · <RowAction verb="Log" />
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onSelectPantry(p)}
+                className="flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2"
+              >
+                <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
+                  {p.name}
+                  <span className="block text-micro text-muted-foreground font-normal">
+                    {p.kind === "recipe" || p.recipe
+                      ? `Recipe · ${p.servingSize}`
+                      : p.servingSize}{" "}
+                    · <RowAction verb="Log" />
+                  </span>
                 </span>
-              </span>
-              <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
-                {Math.round(p.calories)} {CALORIE_UNIT} · P{" "}
-                {Math.round(p.protein)}g · C {Math.round(p.carbs)}g · F{" "}
-                {Math.round(p.fat)}g
-              </span>
-            </button>
+                <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
+                  {Math.round(p.calories)} {CALORIE_UNIT} · P{" "}
+                  {Math.round(p.protein)}g · C {Math.round(p.carbs)}g · F{" "}
+                  {Math.round(p.fat)}g
+                </span>
+              </button>
+              {onEditPantryPortion && (
+                <IconButton
+                  aria-label={`Change portion for ${p.name}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onEditPantryPortion(p)}
+                  icon={<Pencil className="size-4" />}
+                />
+              )}
+            </div>
           ))}
         </div>
       )}

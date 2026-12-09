@@ -47,6 +47,15 @@ const h = vi.hoisted(() => ({
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock("framer-motion", () => {
+  const makeMotionValue = (initial: any) => {
+    let current = initial;
+    return {
+      get: () => current,
+      set: (next: any) => {
+        current = next;
+      },
+    };
+  };
   const strip = (props: any) => {
     const {
       initial: _i,
@@ -58,29 +67,53 @@ vi.mock("framer-motion", () => {
       whileHover: _wh,
       layout: _l,
       custom: _c,
+      style,
       ...rest
     } = props;
-    return rest;
+    if (!style) return rest;
+    const cleanStyle = Object.fromEntries(
+      Object.entries(style).flatMap(([k, v]) => {
+        if (k === "x" || k === "y" || k === "rotate") return [];
+        const val =
+          v && typeof v === "object" && "get" in (v as any)
+            ? (v as any).get()
+            : v;
+        return [[k, val]];
+      })
+    );
+    return { ...rest, style: cleanStyle };
   };
   /* One component per tag, as framer's own `motion.div` is one component:
      a fresh function on every read would be a new component type on every
      render, remounting what it draws. */
   const tags = new Map<string, (props: any) => any>();
+  const motionProxy = new Proxy(
+    {},
+    {
+      get: (_t: any, tag: string) => {
+        if (!tags.has(tag)) {
+          const Tag = tag as any;
+          tags.set(tag, (props: any) => <Tag {...strip(props)} />);
+        }
+        return tags.get(tag);
+      },
+    }
+  );
   return {
-    motion: new Proxy(
-      {},
-      {
-        get: (_t: any, tag: string) => {
-          if (!tags.has(tag)) {
-            const Tag = tag as any;
-            tags.set(tag, (props: any) => <Tag {...strip(props)} />);
-          }
-          return tags.get(tag);
-        },
-      }
-    ),
+    m: motionProxy,
+    motion: motionProxy,
+    LazyMotion: ({ children }: any) => children,
+    domAnimation: {},
+    domMax: {},
     AnimatePresence: ({ children }: any) => children,
     useReducedMotion: () => true,
+    useMotionValue: (v: any) => makeMotionValue(v),
+    useTransform: (mv: any, fn: (v: any) => any) =>
+      makeMotionValue(fn(typeof mv?.get === "function" ? mv.get() : mv)),
+    animate: (mv: any, to: any) => {
+      mv?.set?.(to);
+      return { stop: () => {} };
+    },
   };
 });
 

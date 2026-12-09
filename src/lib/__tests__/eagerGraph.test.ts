@@ -362,3 +362,17 @@ describe("on-demand exercise guides", () => {
     ).toBeUndefined();
   });
 });
+
+describe("signed-in app chrome (Layout)", () => {
+  it("watches in-flight sessions without pulling the exercise catalogue or form-art cutouts", () => {
+    const graph = eagerGraph(resolve(SRC, "components/Layout.tsx"));
+    expect(graph.has(resolve(SRC, "hooks/useSessionsInFlight.ts"))).toBe(true);
+    for (const path of ["lib/exercises.ts", "lib/formArtCutouts.ts"]) {
+      const chain = graph.get(resolve(SRC, path));
+      expect(
+        chain ? chain.join("\n    → ") : null,
+        `Layout eagerly imports ${path}:\n    `
+      ).toBeNull();
+    }
+  });
+});

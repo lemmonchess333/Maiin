@@ -3,6 +3,8 @@ import {
   computeProgrammeChanges,
   programmePreservationNote,
   type ProgrammeSnapshot,
+  levelSetsOfferNote,
+  levelSetsWithFocusNote,
 } from "../programmeChanges";
 
 describe("programmePreservationNote (D5 — Pgm5 made visible)", () => {
@@ -292,5 +294,24 @@ describe("computeProgrammeChanges", () => {
     expect(changes).toEqual([
       { label: "Nutrition phase", from: "Recomp", to: "keto_experiment" },
     ]);
+  });
+});
+
+describe("levelSetsOfferNote (Eng1 call 6)", () => {
+  it("says what updating does and what stays, in the person's numbers", () => {
+    expect(
+      levelSetsOfferNote({ raised: 4, sets: 3, minutes: 60, weekNumber: 5 })
+    ).toBe(
+      "Your main lifts take the targets for your new level. Update 4 supporting lifts to 3 sets, fitted to your 60 min sessions, or keep their sets. Week 5, your exercises, weights and history stay."
+    );
+    expect(levelSetsOfferNote({ raised: 1, sets: 3, minutes: 45 })).toMatch(
+      /^Your main lifts .* Update 1 supporting lift to 3 sets, fitted to your 45 min sessions, or keep their sets\. Your current week, /
+    );
+  });
+
+  it("adds a sentence to the focus change's update", () => {
+    expect(levelSetsWithFocusNote({ raised: 2, sets: 3 })).toBe(
+      " Updating also takes 2 supporting lifts to 3 sets for your new level."
+    );
   });
 });

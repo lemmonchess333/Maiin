@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+
+it("probe", () => {
+  const D = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const base = { primaryGoal: "general", daysPerWeek: 3, equipment: "full_gym", gender: "male", experience: "beginner", runFrequency: "none", runMode: "freeform", weeklyRunDays: 0, raceDistance: "10k", raceTargetDate: "", injuries: ["none"], weightKg: 75, sessionMinutes: 60 };
+  const show = (label: string, d: Record<string, unknown>) => {
+    const plan = buildOnboardingPlan({ ...base, ...d } as never, "maintain" as never, "2026-11-30");
+    const order = [1, 2, 3, 4, 5, 6, 0];
+    let li = 0;
+    const cells = order.map((day) => {
+      const s = plan.weekSchedule.find((x) => x.day === day)!;
+      const run = (plan.programState.runDays ?? []).find((r) => r.dayIndex === day);
+      const lift = s.type === "lift" || s.type === "both" ? plan.programState.workouts[li++]?.dayName.replace("Full Body — ", "FB:").replace(" Focus", "") : null;
+      return `${D[day]}:${[lift, run?.templateId].filter(Boolean).join("+") || (s.type === "rest" ? "-" : s.type)}`;
+    });
+    console.log(`=> ${label}: ${cells.join("  ")}`);
+  };
+  show("beginner 3 full-body days picked Mon/Tue/Wed", { trainingDays: [1, 2, 3] });
+  show("beginner 3 days, lay it out", {});
+  show("6 lift days, lay it out", { daysPerWeek: 6, experience: "intermediate" });
+  show("4 lifts picked Sat/Sun/Mon/Tue", { daysPerWeek: 4, trainingDays: [6, 0, 1, 2] });
+  show("hybrid 4 lifts + 3 runs half, lay it out", { daysPerWeek: 4, experience: "intermediate", primaryGoal: "hypertrophy", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: "2027-03-21" });
+  show("hybrid 3 lifts + 3 runs, picked Mon/Wed/Fri only", { runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "half", raceTargetDate: "2027-03-21", trainingDays: [1, 3, 5] });
+  show("hybrid 5 lifts + 5 runs marathon", { daysPerWeek: 5, experience: "intermediate", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 5, raceDistance: "marathon", raceTargetDate: "2027-04-18" });
+  show("hybrid 6 lifts + 6 runs marathon", { daysPerWeek: 6, experience: "intermediate", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 6, raceDistance: "marathon", raceTargetDate: "2027-04-18" });
+});

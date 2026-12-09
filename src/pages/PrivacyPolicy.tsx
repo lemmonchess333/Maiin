@@ -8,11 +8,11 @@ import LegalBack from "@/components/legal/LegalBack";
 export default function PrivacyPolicy() {
   return (
     <main className="min-h-screen bg-background pt-[var(--safe-top)]">
-      <div className="max-w-md mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-4 py-6 space-y-6">
         <LegalBack />
 
         <div>
-          <h1 className="text-xl font-extrabold text-foreground">
+          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">
             Privacy Policy
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
           </p>
         </div>
 
-        <div className="space-y-5 text-sm text-foreground/80 leading-relaxed">
+        <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
           {/* Data controller. UK GDPR Art. 13(1)(a) requires the identity
               and contact details of the controller, and "Tropos" alone
               cannot satisfy it — a trading name is not a legal person, so
@@ -35,7 +35,7 @@ export default function PrivacyPolicy() {
               simply vanish; the test cannot know which is currently true,
               so this comment is the reminder. */}
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Who we are
             </h2>
             <p>
@@ -50,7 +50,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               1. Information We Collect
             </h2>
             <p>
@@ -149,8 +149,8 @@ export default function PrivacyPolicy() {
                 kept{" "}
                 <strong className="text-foreground">
                   only on the device that took it
-                </strong>{" "}
-                — we do not store it on our servers. It is deleted automatically
+                </strong>
+                . We do not store it on our servers. It is deleted automatically
                 after 90 days. See section 7 for the detail.
               </li>
               <li>
@@ -205,7 +205,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               2. How We Use Your Data
             </h2>
             <p>We use your data to:</p>
@@ -245,7 +245,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               3. Data Storage & Security
             </h2>
             <p>
@@ -257,7 +257,7 @@ export default function PrivacyPolicy() {
             <p>
               <strong className="text-foreground">New progress photos</strong>{" "}
               are additionally encrypted on your device (AES-GCM-256) before
-              upload, so they are not stored as plain image files &mdash; anyone
+              upload, so they are not stored as plain image files. Anyone
               browsing raw storage sees ciphertext rather than pictures.
             </p>
             <p>
@@ -274,7 +274,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               4. Data Sharing
             </h2>
             <p>
@@ -318,7 +318,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               5. Your Rights
             </h2>
             <p>You have the right to:</p>
@@ -341,7 +341,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               6. GDPR Compliance
             </h2>
             <p>
@@ -420,11 +420,11 @@ export default function PrivacyPolicy() {
                   One limit on erasure, stated plainly:
                 </strong>{" "}
                 meal photos are not on our servers, so there is nothing there
-                for us to erase — and equally, no process of ours can reach a
-                phone. Deleting your account clears them from the device you
-                delete from. If you have signed in on another device, that
-                device keeps its copies until they expire after 90 days or you
-                delete the app there.
+                for us to erase. Equally, no process of ours can reach a phone.
+                Deleting your account clears them from the device you delete
+                from. If you have signed in on another device, that device keeps
+                its copies until they expire after 90 days or you delete the app
+                there.
               </li>
             </ul>
             <p>
@@ -433,7 +433,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               7. Third-Party Services
             </h2>
             <p>
@@ -478,7 +478,7 @@ export default function PrivacyPolicy() {
                 After analysis, the photo is kept only on the device that took
                 it, so your meal diary can show it. It is not backed up to
                 iCloud, does not sync between your devices, and is deleted
-                automatically after 90 days — the furthest back the diary can be
+                automatically after 90 days, the furthest back the diary can be
                 viewed. Deleting the app, or getting a new phone, removes these
                 photos; your logged meals and their nutrition data are
                 unaffected. Barcode scans do not use AI: the barcode is read on
@@ -539,8 +539,8 @@ export default function PrivacyPolicy() {
                 start point plus a handful of nearby points we compute from it
                 and your chosen distance) were sent from our server to Mapbox’s
                 Directions service to calculate a walking route. We sent only
-                those coordinates — never your name, account details, saved
-                routes, or run history — and did not separately log the request
+                those coordinates (never your name, account details, saved
+                routes, or run history) and did not separately log the request
                 coordinates. When you chose Save &amp; follow, the returned
                 route geometry was saved privately to your account.
               </li>
@@ -566,7 +566,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               8. Health & Fitness Data
             </h2>
             <p>
@@ -629,7 +629,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               9. Children’s Privacy
             </h2>
             <p>
@@ -639,7 +639,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               10. Changes to This Policy
             </h2>
             <p>
@@ -649,7 +649,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               11. Contact
             </h2>
             <p>

@@ -1,13 +1,21 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff, Share2 } from "lucide-react";
+import { m } from "framer-motion";
+import { Eye, EyeOff, ImagePlus, Share2 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import { Collapse } from "@/components/ui/Collapse";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { track } from "@/lib/socialAnalytics";
 import { generateShareImage, shareImageFile } from "@/lib/shareCardGenerator";
-import { shareToInstagramStories } from "@/lib/shareCard/instagramShare";
+import {
+  isInstagramShareAvailable,
+  shareToInstagramStories,
+} from "@/lib/shareCard/instagramShare";
 import { buildRoutePath } from "@/lib/shareCard/polyline";
 import {
   TOGGLEABLE_STATS,
@@ -20,6 +28,9 @@ import ShareCardRenderer, {
   type ShareBackground,
   type ShareCardRenderData,
 } from "@/components/share/ShareCardRenderer";
+import { appInviteUrl } from "@/lib/publicLinks";
+import type { SharedCardSources } from "@/lib/sharedCardShare";
+import type { SheetCardLinks } from "@/lib/sharedCardCalls";
 import type { GPSPoint } from "@/lib/gps";
 import type { FinishTone } from "@/lib/finishMoment";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -41,6 +52,12 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
  *
  * Funnel: `share_card_opened` on open, `share_card_exported`
  * (template/format/background/outcome) on export.
+ *
+ * The words end with a link (Soc17 call 1): a public post's own page, or
+ * else the card's own unlisted page, whose copy is kept as Share is
+ * tapped (`sharedCardShare.ts`). A card whose copy cannot be kept in time
+ * ends with the sharer's invite link, or the front door without one, and
+ * the share never waits longer than the tap allows.
  */
 
 type StatLabels = Record<string, string>;
@@ -51,8 +68,13 @@ export interface ShareCardSheetData {
   date: string;
   /** The feed post this card is of, when the session has one (App1 Q51).
    *  While the post is public, the card's words end with its own page
-   *  (`publicPostShareLink`); otherwise with the front door. */
+   *  (`publicPostShareLink`); otherwise with the card's (Soc17). */
   postId?: string;
+  /** The saved session the card shows (Soc17 call 1): its page goes when
+   *  the session is deleted. A run or lift card with no session and no
+   *  post gets no page, and ends with the invite link. */
+  workoutId?: string;
+  runId?: string;
   // RUN
   points?: GPSPoint[];
   distanceKm?: number;
@@ -68,6 +90,9 @@ export interface ShareCardSheetData {
   line?: string;
   tone?: FinishTone;
   artSrc?: string;
+  /** The drawing's exercise id (Soc17): a card's page draws the same
+   *  released cut-out from the website, never `artSrc` itself. */
+  artId?: string;
   // LIFT
   totalVolumeKg?: number;
   totalReps?: number;
@@ -136,10 +161,14 @@ export function ShareCardSheet({
 }) {
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
+  const reducedMotion = useReducedMotion();
   const [format, setFormat] = useState<ShareFormat>("story");
   const [background, setBackground] = useState<ShareBackground>("brand");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
+  const [photoPosition, setPhotoPosition] = useState<
+    "top" | "center" | "bottom"
+  >("center");
   const [exporting, setExporting] = useState(false);
   const captureRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -168,6 +197,34 @@ export function ShareCardSheet({
   const link =
     postLink && postLink.postId === data.postId ? postLink.link : undefined;
 
+  // Any other card's page (Soc17 call 1): a token for each sheet, made as
+  // it opens, and the sharer's invite code for the words when a card's
+  // copy cannot be kept. Fetched as the sheet opens, so the sheet itself
+  // carries none of it, and the first call starts the function the Share
+  // tap will use. A tap before it has arrived shares the invite link.
+  const cardLinks = useRef<SheetCardLinks | null>(null);
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    let links: SheetCardLinks | null = null;
+    void import("@/lib/sharedCardCalls")
+      .then((calls) => {
+        if (!live) return;
+        links = calls.startCardLinks();
+        cardLinks.current = links;
+        return calls.prepareSharedCards().then((code) => {
+          if (live && code) setInviteCode(code);
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      links?.close();
+      if (cardLinks.current === links) cardLinks.current = null;
+    };
+  }, [open]);
+
   // Photo background: read the picked image as a data URL. A same-origin
   // data: URI rasterises cleanly (no cross-origin canvas taint, unlike a
   // remote map tile), and a <input type=file accept=image/*> opens the
@@ -186,9 +243,10 @@ export function ShareCardSheet({
   };
 
   const onBackgroundChange = (bg: ShareBackground) => {
-    // "Photo" first opens the picker; we only switch to photo mode once a
-    // file is chosen (a cancelled picker leaves the current background).
-    if (bg === "photo") {
+    // "Photo" opens the picker when no photo is loaded yet; once one is
+    // loaded, switching back to Photo restores it immediately and tapping
+    // Photo again (or "Change photo") picks a new one.
+    if (bg === "photo" && !photoUrl) {
       fileInputRef.current?.click();
       return;
     }
@@ -221,6 +279,7 @@ export function ShareCardSheet({
     date: data.date,
     hiddenStats: hidden,
     photoUrl,
+    photoPosition,
     routePath,
     distanceKm: data.distanceKm,
     durationSec: data.durationSec,
@@ -257,7 +316,10 @@ export function ShareCardSheet({
 
   const handleToggle = (key: string) => {
     // Don't let the user hide the last visible stat (card would be empty).
-    if (!hidden.has(key) && visibleStatCount(data.template, hidden) <= 1)
+    if (
+      !hidden.has(key) &&
+      visibleStatCount(data.template, hidden, toggleKeys) <= 1
+    )
       return;
     haptic();
     setHidden((h) => toggleStat(h, key));
@@ -267,6 +329,19 @@ export function ShareCardSheet({
     if (!captureRef.current || exporting) return;
     setExporting(true);
     haptic();
+    // Kept from the tap, beside the drawing, so its wait is the drawing's.
+    // Where an Instagram story can take the card, it starts only once that
+    // is ruled out: a story carries no words, so it keeps nothing.
+    const tap = { art: data.artId, at: Date.now() };
+    const sources: SharedCardSources = {};
+    if (data.postId) sources.postId = data.postId;
+    if (data.workoutId) sources.workoutId = data.workoutId;
+    if (data.runId) sources.runId = data.runId;
+    const begin = () =>
+      link
+        ? null
+        : (cardLinks.current?.begin(renderData, sources, tap) ?? null);
+    let card = isInstagramShareAvailable() ? null : begin();
     try {
       const file = await generateShareImage(captureRef.current, {
         format,
@@ -300,11 +375,16 @@ export function ShareCardSheet({
         onOpenChange(false);
         return;
       }
+      card ??= begin();
+      const fallback = inviteCode ? appInviteUrl(inviteCode) : undefined;
+      const words = card ? await card.link(fallback) : (link ?? fallback);
       const outcome = await shareImageFile(
         file,
         `My ${data.template} on Tropos`,
-        link
+        words
       );
+      // Before the sheet closes, which takes back a copy no one was sent.
+      card?.finish(outcome);
       track("share_card_exported", {
         template: data.template,
         format,
@@ -318,6 +398,10 @@ export function ShareCardSheet({
         toast.error("Couldn’t share. Try again.");
       }
     } finally {
+      // No image, or the sheet refused: the copy waits for the next tap,
+      // and goes if the sheet closes first. A share already finished
+      // ignores this.
+      card?.finish("failed");
       setExporting(false);
     }
   };
@@ -327,9 +411,26 @@ export function ShareCardSheet({
       <div className="px-4 pb-6 space-y-4">
         {/* Scaled live preview (the offscreen capture node is separate) */}
         <div className="flex justify-center">
-          <div
+          <m.div
+            data-testid="share-preview-frame"
+            data-transparent={background === "transparent" ? "true" : undefined}
             className="rounded-2xl overflow-hidden card-shadow"
-            style={{ width: previewW, height: cardH * scale }}
+            animate={{ height: cardH * scale }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.24, ease: EASE_OUT }
+            }
+            style={{
+              width: previewW,
+              ...(background === "transparent"
+                ? {
+                    backgroundImage:
+                      "repeating-conic-gradient(hsl(var(--muted-foreground) / 0.14) 0% 25%, hsl(var(--muted) / 0.6) 0% 50%)",
+                    backgroundSize: "16px 16px",
+                  }
+                : {}),
+            }}
           >
             <div
               style={{
@@ -341,7 +442,7 @@ export function ShareCardSheet({
             >
               <ShareCardRenderer data={renderData} offscreen={false} />
             </div>
-          </div>
+          </m.div>
         </div>
 
         {/* Format */}
@@ -360,6 +461,9 @@ export function ShareCardSheet({
           ariaLabel="Card background"
           value={background}
           onChange={(v) => onBackgroundChange(v as ShareBackground)}
+          onReselect={(v) => {
+            if (v === "photo") fileInputRef.current?.click();
+          }}
           options={[
             { value: "brand", label: "Brand" },
             { value: "dark", label: "Dark" },
@@ -376,6 +480,34 @@ export function ShareCardSheet({
           onChange={onPickPhoto}
         />
 
+        {/* Photo framing & quick swap once a photo is active */}
+        <Collapse open={background === "photo" && Boolean(photoUrl)}>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <SegmentedControl
+              ariaLabel="Photo framing"
+              size="sm"
+              className="min-w-[180px] flex-1"
+              value={photoPosition}
+              onChange={(v) =>
+                setPhotoPosition(v as "top" | "center" | "bottom")
+              }
+              options={[
+                { value: "top", label: "Top" },
+                { value: "center", label: "Centre" },
+                { value: "bottom", label: "Bottom" },
+              ]}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<ImagePlus className="size-4" aria-hidden="true" />}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Change photo
+            </Button>
+          </div>
+        </Collapse>
+
         {/* Per-stat eye toggles */}
         {toggleKeys.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -387,19 +519,17 @@ export function ShareCardSheet({
                   type="button"
                   onClick={() => handleToggle(key)}
                   aria-pressed={visible}
-                  className={`flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium transition-colors ${
+                  className={cn(
+                    "flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium active:scale-[0.97] transition chip-edge",
                     visible
-                      ? // Brand words on a brand tint take --lifting-strong,
-                        // the brand's tint-aware text step. --primary-strong
-                        // is the white-on-fill step and misses AA here.
-                        "bg-primary/10 text-lifting-strong"
+                      ? "bg-segment-selected text-segment-selected-foreground"
                       : "bg-muted text-muted-foreground"
-                  }`}
+                  )}
                 >
                   {visible ? (
-                    <Eye className="size-4" />
+                    <Eye className="size-4" aria-hidden="true" />
                   ) : (
-                    <EyeOff className="size-4" />
+                    <EyeOff className="size-4" aria-hidden="true" />
                   )}
                   {STAT_LABELS[key] ?? key}
                 </button>

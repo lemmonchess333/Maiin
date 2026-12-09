@@ -427,3 +427,89 @@ it("advances today's day type on resume without reopening Food", async () => {
     vi.useRealTimers();
   }
 });
+
+describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)", () => {
+  beforeEach(() => {
+    resetFirestore();
+  });
+
+  it("adds a bounded carb refuel on ≥120-min scheduled long runs for Pro cutters, keeps Free flat with the fuel label, and leaves rest days untouched", () => {
+    const cutThursday = makeProgram({
+      primaryGoal: "running",
+      goal: "cut",
+      runDays: [
+        {
+          id: "run-long-24",
+          weekKey: fixtureKeyDay(0),
+          date: fixtureKeyDay(4),
+          dayIndex: 4,
+          type: "long",
+          templateId: "long_24k", // 135 min ≥ 120 min
+        },
+      ],
+    });
+    const baseCutProfile = {
+      weightKg: 70,
+      targetCalories: 1800,
+      program: { currentPhase: "base" as const, goal: "cut" as const },
+    };
+
+    // Free user on the long-run day: label shows, calories & macros stay flat
+    h.profile = makeProfile({
+      ...baseCutProfile,
+      subscriptionTier: "free",
+    });
+    seedFirestore({
+      [PROGRAM_DOC]: cutThursday as unknown as Record<string, unknown>,
+    });
+    const thursday = fixtureDateFor(4);
+    const freeLong = renderHook(() => useEffectiveTargets(thursday)).result
+      .current;
+    expect(freeLong.finalTarget).toBe(1800);
+    expect(freeLong.fuelLabel).toBe("Long 24K · long-run fuel");
+    expect(freeLong.annotation).not.toMatch(/up|down|increase|loaded/i);
+
+    // Pro user on the same ≥2h long-run day: gets same-day carb refuel, reconciling cleanly
+    h.profile = makeProfile({
+      ...baseCutProfile,
+      subscriptionTier: "pro",
+    });
+    seedFirestore({
+      [PROGRAM_DOC]: cutThursday as unknown as Record<string, unknown>,
+    });
+    const proLong = renderHook(() => useEffectiveTargets(thursday)).result
+      .current;
+    expect(proLong.finalTarget).toBeGreaterThan(1800);
+    expect(proLong.finalTarget).toBeLessThanOrEqual(2250);
+    expect(proLong.carbs).toBeGreaterThan(freeLong.carbs + 80);
+    expect(
+      Math.abs(
+        proLong.protein * 4 +
+          proLong.carbs * 4 +
+          proLong.fat * 9 -
+          proLong.finalTarget
+      )
+    ).toBeLessThanOrEqual(2);
+
+    // Rest day in the same week stays at 1800 kcal (no rest-day starvation)
+    const tuesday = fixtureDateFor(2);
+    const proRest = renderHook(() => useEffectiveTargets(tuesday)).result
+      .current;
+    expect(proRest.finalTarget).toBe(1800);
+  });
+
+  it("honours customCalorieTarget over a stale targetCalories so Food and Settings agree", () => {
+    h.profile = makeProfile({
+      weightKg: 82,
+      targetCalories: 3400,
+      customCalorieTarget: 3083,
+      weekSchedule: ALL_LIFT,
+    });
+    const { result } = renderHook(() => useEffectiveTargets());
+    const t = result.current;
+    expect(t.baseTarget).toBe(3083);
+    expect(t.finalTarget).toBe(3083);
+    const sum = t.protein * 4 + t.carbs * 4 + t.fat * 9;
+    expect(Math.abs(sum - 3083)).toBeLessThanOrEqual(2);
+  });
+});

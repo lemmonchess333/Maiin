@@ -64,8 +64,11 @@ describe("weekFigures", () => {
         { date: "2026-11-09", totalCalories: 500 },
         { date: "2026-11-09", totalCalories: 400 },
         { date: "2026-11-10", totalCalories: 2100 },
-        // Under 800 kcal: not a food day.
+        // Under 800 kcal, and still a day with food logged, as Home's week
+        // counts it (owner, 29 November 2026).
         { date: "2026-11-11", totalCalories: 300 },
+        // Nothing in it: not a day with food logged.
+        { date: "2026-11-13", totalCalories: 0 },
         // Deleted: not counted.
         { date: "2026-11-12", totalCalories: 2000, deletedAt: { seconds: 1 } },
         // Outside the week.
@@ -78,7 +81,7 @@ describe("weekFigures", () => {
       runs: 2,
       distanceM: 14200,
       markedDone: 0,
-      foodDays: 2,
+      foodDays: 3,
     });
     expect(review.hasFigures(figures)).toBe(true);
   });
@@ -120,14 +123,27 @@ describe("weekFigures", () => {
     expect(review.hasFigures(figures)).toBe(true);
   });
 
-  it("has nothing to say for a week with nothing in it, or only a coffee", () => {
+  it("has nothing to say for a week with nothing in it", () => {
+    const figures = review.weekFigures({
+      week,
+      workouts: [],
+      runs: [],
+      meals: [{ date: "2026-11-10", totalCalories: 0 }],
+    });
+    expect(review.hasFigures(figures)).toBe(false);
+  });
+
+  /* A coffee is food logged, as Home's week and the review count it
+     (owner, 29 November 2026), so the email says the day as they do. */
+  it("counts a week with only a coffee as a day with food logged", () => {
     const figures = review.weekFigures({
       week,
       workouts: [],
       runs: [],
       meals: [{ date: "2026-11-10", totalCalories: 90 }],
     });
-    expect(review.hasFigures(figures)).toBe(false);
+    expect(figures.foodDays).toBe(1);
+    expect(review.hasFigures(figures)).toBe(true);
   });
 });
 

@@ -1,0 +1,663 @@
+{
+  "updatedOn": "2026-12-03",
+  "notes": "Setup's Equipment access and Running level and Run plan's Keep fit and Get faster at 5K, each a photograph of its own (owner, 3 December 2026: 'Go' on round 3's picks), and a 1200 x 667 cover cut of every photograph Home's session hero, Train's session card and plan bands and setup's plan reveal draw at the screen's full width, where the 640 px card cuts looked soft. Each new photograph was chosen by looking at it cut to a card at the card's size, with the name on its foot. Original colour, no retouching. Cards are 640 x 356 WebP, covers 1200 x 667, both from the same 1.8:1 band.",
+  "images": [
+    {
+      "asset": "kit-full-gym.webp",
+      "card": "Setup's Equipment access: Full gym",
+      "sourceUrl": "https://unsplash.com/photos/man-performing-seated-cable-row-workout-Hx8S8CxuHgs",
+      "unsplashId": "Hx8S8CxuHgs",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A man on a seated cable row in a dark, modern gym, machines and racks around him. Licensed photograph; not Tropos members.",
+      "markCheck": "No brand marks. At 3x brightness the frosted partition behind him shows a blurred room name ('CYCLING') and a small plate whose text is too blurred to read; neither can be read at normal brightness or at the card's size. An EXIT sign high on the right. His shirt, his shorts and the cable handle carry no logo. Checked at native size and at 3x brightness.",
+      "sourceSize": [6720, 4480],
+      "crop": {
+        "rect": [700, 500, 6000, 3444],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 14652
+      },
+      "sourceSha256": "c74836de84c0ee2d15cf99841ca401a44f87790200063a354743487c12b5872c",
+      "outputSha256": "ce4292b76f99ee230a12875db13d8abd51d5b51ac8b57d8ae85233fb1e0c67da",
+      "retouching": "none"
+    },
+    {
+      "asset": "kit-home-gym.webp",
+      "card": "Setup's Equipment access: Home gym",
+      "sourceUrl": "https://unsplash.com/photos/woman-performing-dumbbell-row-exercise-on-bench-yKQz5lhJOO4",
+      "unsplashId": "yKQz5lhJOO4",
+      "photographer": "Stephanie Berbec",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman rowing a dumbbell with one knee on an adjustable bench, in a room with a wooden floor, shelves and window light. Licensed photograph; not Tropos members.",
+      "markCheck": "No logos. The trainer on the bench, the one in the cut, shows its sole and mesh and no logo. The trainer on the floor, below the cut, carries a small moulded number-like emblem on its midfoot that cannot be read at native size. The hex dumbbell, the bench, the bottle, the towel and the white tub on the shelf carry no label. Checked at native size and at 3x brightness.",
+      "sourceSize": [5790, 3860],
+      "crop": {
+        "rect": [300, 60, 5300, 2838],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 17522
+      },
+      "sourceSha256": "e2b4bb06c18c2d45276c5214ea7b908709186f7cba0ecbe3b03b95a1179649e3",
+      "outputSha256": "53e99d7ba4bd8f5d79527b770fcc39ae3b926823c1952959bceb77f397b19c01",
+      "retouching": "none"
+    },
+    {
+      "asset": "kit-minimal.webp",
+      "card": "Setup's Equipment access: Minimal",
+      "sourceUrl": "https://unsplash.com/photos/a-woman-in-a-black-sports-bra-holding-two-blue-dumbs-ie6Um2BqOiw",
+      "unsplashId": "ie6Um2BqOiw",
+      "photographer": "Frank Flores",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A woman curling two light dumbbells in a bright room, a plant and an arched mirror behind her. Licensed photograph; not Tropos members.",
+      "markCheck": "No logos. The dumbbells are stamped '2LB', their weight. Her top and leggings are plain, with a small zip pull on one strap. Checked at native size and at 3x brightness.",
+      "sourceSize": [5449, 3633],
+      "crop": {
+        "rect": [0, 212, 5449, 3239],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 8512
+      },
+      "sourceSha256": "8d89dc5a5a8e8a0d07f47708fe26d5489406c1777a2a7c97999e11eb682dce48",
+      "outputSha256": "9b40160c0339dba863b3a26e5466cd0696791e599cf191e260d2959f1ce7156d",
+      "retouching": "none"
+    },
+    {
+      "asset": "kit-no-equipment.webp",
+      "card": "Setup's Equipment access: No equipment",
+      "sourceUrl": "https://unsplash.com/photos/young-man-working-yoga-in-the-park-nJaBJmq_I3A",
+      "unsplashId": "nJaBJmq_I3A",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "lift",
+      "content": "A man in a push-up on a fallen log among trees, in warm backlight. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on the vest, the shorts (a plain knit panel at the hip) or the out-of-focus trainer. Checked at native size and at 3x brightness.",
+      "sourceSize": [7752, 5240],
+      "crop": {
+        "rect": [0, 327, 7752, 4634],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 16072
+      },
+      "sourceSha256": "df6d9edc5719786911f293f5487dc5f3ab809aea897bb56654774cdafe20cc8a",
+      "outputSha256": "cb2c583b433d6df4c8644caf7b981d586efeda048f661578a062158bc1b01ef9",
+      "retouching": "none"
+    },
+    {
+      "asset": "run-level-new.webp",
+      "card": "Setup's Running level: New to running",
+      "sourceUrl": "https://unsplash.com/photos/young-smiling-positive-attractive-sportswoman-with-long-hair-holding-bottle-of-water-and-running-in-public-park-in-the-morning-Yl7_KZ7UiAY",
+      "unsplashId": "Yl7_KZ7UiAY",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A woman smiling on an easy run through a sunlit park, a water bottle in her hand. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks: the water bottle has no label, and her top and leggings are plain. Checked at native size and at 3x brightness.",
+      "sourceSize": [7245, 4830],
+      "crop": {
+        "rect": [1500, 380, 6900, 3380],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 11770
+      },
+      "sourceSha256": "6c2b72d5a86823dbe15a513b030f17f3ed15afa88337d231e83c3c972ad86485",
+      "outputSha256": "00dbc0018f4b4f49deaec069b670872d66a735bcd7409c72022085d56d05d8e5",
+      "retouching": "none"
+    },
+    {
+      "asset": "run-level-occasional.webp",
+      "card": "Setup's Running level: Occasional runner",
+      "sourceUrl": "https://unsplash.com/photos/athletic-man-running-with-earphones-6daM01KofAo",
+      "unsplashId": "6daM01KofAo",
+      "photographer": "Curated Lifestyle",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A man on a steady city run past brick terraces, wired earphones in. Licensed photograph; not Tropos members.",
+      "markCheck": "No brand marks. White wired earphones and a phone in a white case, neither showing a logo. An out-of-focus round road sign and a red sign at the left edge, neither readable. His hoodie and shorts are plain. Checked at native size and at 3x brightness.",
+      "sourceSize": [8256, 5504],
+      "crop": {
+        "rect": [0, 229, 8256, 4816],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 16288
+      },
+      "sourceSha256": "e829974128fe808f7082f4caa9192daadcf51456707ca15d09c5997fa2e625c2",
+      "outputSha256": "c5525e553d0591e9a63a82e14d7cf0a35347f056af0a8d7f0d05e46c6eb0e1a9",
+      "retouching": "none"
+    },
+    {
+      "asset": "run-level-regular.webp",
+      "card": "Setup's Running level: Regular runner (the row's width)",
+      "sourceUrl": "https://unsplash.com/photos/action-of-sporty-woman-with-athletic-body-during-a-nature-race-BlBC7YoJqcY",
+      "unsplashId": "BlBC7YoJqcY",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A woman striding along a grassy mountain ridge, side-on, under low cloud. Licensed photograph; not Tropos members.",
+      "markCheck": "No logos on her trainers (a dark mesh upper, a red midsole and a striped heel loop), her watch, her top or her shorts. Checked at native size and at 3x brightness.",
+      "sourceSize": [5566, 3711],
+      "crop": {
+        "rect": [0, 279, 5566, 3371],
+        "rule": "1.8:1 band the source's full width. Its card is the odd third, a band the row wide (about 2.6:1), drawn from the band's middle (RUN_LEVEL_PHOTO_FOCUS), which holds her stride from her hair to her shoes but for a little of each."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 11870
+      },
+      "sourceSha256": "5b7dff22ecde49654f19bf3838945daca9d25f6d30679c5c89135f2f794cbd46",
+      "outputSha256": "146e88c989b0b7a6ec2d9b29e35a426d8b5c9a2c91c65177d7b3cdf7f1315b35",
+      "retouching": "none"
+    },
+    {
+      "asset": "goal-keep-fit.webp",
+      "card": "Run plan's goal: Keep fit, and the cover of a Keep fit plan",
+      "sourceUrl": "https://unsplash.com/photos/young-handsome-runner-outside-in-sunny-autumn-nature-2VReTJ530n8",
+      "unsplashId": "2VReTJ530n8",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A man on an easy run through golden autumn woods, wired earphones in. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on his top, his shorts or the white earphones. Checked at native size and at 3x brightness.",
+      "sourceSize": [4476, 3039],
+      "crop": {
+        "rect": [876, 500, 4476, 2500],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 19202
+      },
+      "sourceSha256": "03a79b90a70334e413fa54f871c912662da69558e57a89499377a479fc984a7f",
+      "outputSha256": "e00b5ce818e10be128181c14dbff5c89f2c404987ace52a2144cc1bb2a8e23c4",
+      "retouching": "none"
+    },
+    {
+      "asset": "goal-faster-5k.webp",
+      "card": "Run plan's goal: Get faster at 5K, and the cover of a Faster 5K plan",
+      "sourceUrl": "https://unsplash.com/photos/full-length-of-young-woman-in-sports-clothing-running-while-exercising-outdoors-d5tY1I9pKMY",
+      "unsplashId": "d5tY1I9pKMY",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A woman airborne at full stride on a running track, side-on, a curved wall behind her. Licensed photograph; not Tropos members.",
+      "markCheck": "No logos. Her trainers have a recognisable sports-shoe shape (a visible air window and a dimpled side panel) but carry no swoosh, wordmark or emblem on either side at native size or at 3x brightness; the trailing shoe shows only a thin black seam along its side panel. The track wall carries a painted distance marker, '210', a number and no brand, about 3 px tall on the card. Her watch shows a blank face and no logo; her top and leggings are plain. Checked at native size and at 3x brightness.",
+      "sourceSize": [6706, 4473],
+      "crop": {
+        "rect": [400, 150, 6300, 3428],
+        "rule": "1.8:1 band, the person in its upper half so the card's name at its foot sits on the body or the ground, cut tighter than the full frame where the person would read small on a 176 pt card."
+      },
+      "output": {
+        "size": [640, 356],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 12458
+      },
+      "sourceSha256": "bb9432fe1b26d38782d4af3cd056bf5a7625a3a6f253437945ec0e8aae10acb8",
+      "outputSha256": "4a81e6f030c686e5b156815d595fceb39725b7f7f60989702e118d36886ba0c4",
+      "retouching": "none"
+    },
+    {
+      "asset": "goal-keep-fit-cover.webp",
+      "card": "Cover (Home's session hero, Train's session card and plan band): Keep fit plan",
+      "sourceUrl": "https://unsplash.com/photos/young-handsome-runner-outside-in-sunny-autumn-nature-2VReTJ530n8",
+      "unsplashId": "2VReTJ530n8",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A man on an easy run through golden autumn woods, wired earphones in. Licensed photograph; not Tropos members.",
+      "markCheck": "No marks on his top, his shorts or the white earphones. Checked at native size and at 3x brightness.",
+      "sourceSize": [4476, 3039],
+      "crop": {
+        "rect": [876, 500, 4476, 2500],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 44482
+      },
+      "sourceSha256": "03a79b90a70334e413fa54f871c912662da69558e57a89499377a479fc984a7f",
+      "outputSha256": "ccf5d15cf4a0ff8c6984ddc1c22d40e625ae306e5b42d45e47aee821d9e78140",
+      "retouching": "none"
+    },
+    {
+      "asset": "goal-faster-5k-cover.webp",
+      "card": "Cover (Home's session hero, Train's session card and plan band): Get faster at 5K plan",
+      "sourceUrl": "https://unsplash.com/photos/full-length-of-young-woman-in-sports-clothing-running-while-exercising-outdoors-d5tY1I9pKMY",
+      "unsplashId": "d5tY1I9pKMY",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Registered through the Unsplash API's download endpoint on 2026-12-03, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+      "sport": "run",
+      "content": "A woman airborne at full stride on a running track, side-on, a curved wall behind her. Licensed photograph; not Tropos members.",
+      "markCheck": "No logos. Her trainers have a recognisable sports-shoe shape (a visible air window and a dimpled side panel) but carry no swoosh, wordmark or emblem on either side at native size or at 3x brightness; the trailing shoe shows only a thin black seam along its side panel. The track wall carries a painted distance marker, '210', a number and no brand, about 3 px tall on the card. Her watch shows a blank face and no logo; her top and leggings are plain. Checked at native size and at 3x brightness.",
+      "sourceSize": [6706, 4473],
+      "crop": {
+        "rect": [400, 150, 6300, 3428],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 29876
+      },
+      "sourceSha256": "bb9432fe1b26d38782d4af3cd056bf5a7625a3a6f253437945ec0e8aae10acb8",
+      "outputSha256": "3dd86b19707e9a7f5b080a219bbdf4c4ddeae17b5da2e58a1338b44aa1f0af64",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-build-muscle-cover.webp",
+      "card": "Cover of a lifting session and plan whose goal is Build muscle",
+      "sourceUrl": "https://unsplash.com/photos/conception-of-strength-studio-shot-of-young-woman-that-stands-in-front-of-grey-background-with-dumbbells-in-hands-1zUBCghPV48",
+      "unsplashId": "1zUBCghPV48",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-30.json (lift-build-muscle.webp)",
+      "sport": "lift",
+      "content": "A woman pressing two dumbbells overhead against a plain grey wall, smiling at the camera. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [6720, 4480],
+      "crop": {
+        "rect": [672, 75, 6048, 3061],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 22374
+      },
+      "sourceSha256": "3cd643ebd6eb27d7c8f5e683db5135618285907a174d8a8f4ce6c6c0d68c9e67",
+      "outputSha256": "d48ccb36f700433b8c713a9cd8d8d07b343b20fecdb3c3d19dab140662befdcf",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-get-stronger-cover.webp",
+      "card": "Cover of a lifting session and plan whose goal is Get stronger",
+      "sourceUrl": "https://unsplash.com/photos/muscular-man-in-gym-doing-heavy-weight-exercises-young-man-doing-weight-lifting-at-health-club-wJkvAVdAQbg",
+      "unsplashId": "wJkvAVdAQbg",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-30.json (lift-get-stronger.webp)",
+      "sport": "lift",
+      "content": "A man at the bottom of a front squat, the bar and plates at his shoulders, in a dark gym with warm light. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [4368, 2912],
+      "crop": {
+        "rect": [262, 49, 4281, 2281],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 32834
+      },
+      "sourceSha256": "35646f6041a1e910cc392bb8e62415fb8128614492c0ae8e8f327706c6d7a025",
+      "outputSha256": "41249857a0062723f37caeeb227426812feafd429ea69457be509e4c3325165d",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-lose-fat-cover.webp",
+      "card": "Cover of a lifting session and plan whose goal is Lose fat",
+      "sourceUrl": "https://unsplash.com/photos/happy-caucasian-couple-doing-strength-exercises-with-kettlebell-while-standing-in-gym-in-background-mirror-with-their-reflection-bkgq8PWPBOI",
+      "unsplashId": "bkgq8PWPBOI",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-30.json (lift-lose-fat.webp)",
+      "sport": "lift",
+      "content": "A woman and a man swinging kettlebells overhead in a bright gym, two more people in the mirror behind them. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [7360, 4912],
+      "crop": {
+        "rect": [184, 0, 7176, 3884],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 71556
+      },
+      "sourceSha256": "27ca0965f4aad9f53ec1dcd4627f85d224d155fc508231a8c1276488af959256",
+      "outputSha256": "be59ec2368e3dbd8e9855c6aed91a99e2fefc6a805f7e2a72ca7c4a9f3ee267f",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-general-fitness-cover.webp",
+      "card": "Cover of a lifting session and plan whose goal is General fitness (and any goal unset)",
+      "sourceUrl": "https://unsplash.com/photos/close-up-view-of-girl-that-does-some-exercises-sportive-young-woman-have-fitness-day-in-the-gym-at-morning-time-h0mpOHbGjQU",
+      "unsplashId": "h0mpOHbGjQU",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-30.json (lift-general-fitness.webp)",
+      "sport": "lift",
+      "content": "A woman in a push-up in a bright, empty room, looking ahead. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [6539, 4359],
+      "crop": {
+        "rect": [0, 672, 6212, 4123],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 33130
+      },
+      "sourceSha256": "d18cf29be005d5d906fb644b1b2123ec4c6b0baff2f52ac72b3b012a746f4412",
+      "outputSha256": "b0abf0ab47d1390be1ffc5126f5e335282a3720453a5b0f3bb33490cb5a8824f",
+      "retouching": "none"
+    },
+    {
+      "asset": "lift-support-running-cover.webp",
+      "card": "Cover of a lifting session and plan whose goal is Support my running",
+      "sourceUrl": "https://unsplash.com/photos/portrait-of-an-athletic-man-doing-box-jump-exercise-gym-sport-and-healthy-lifestyle-concept-PKl-Godn6oQ",
+      "unsplashId": "PKl-Godn6oQ",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-30.json (lift-support-running.webp)",
+      "sport": "lift",
+      "content": "A man mid box jump in a gym, arms forward, knees tucked. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [4498, 3000],
+      "crop": {
+        "rect": [0, 0, 4498, 2499],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 31606
+      },
+      "sourceSha256": "d9e56c9d213efd6b801fb579ab68e8963b06d3442aa1b789726d6e3216fa5b66",
+      "outputSha256": "506d143046106f70ef4deb2217115ca585d076c8e009b2ec1e40c597a75d6cc9",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-starter-cover.webp",
+      "card": "Cover of the starter goal's runs and band",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-people-posing-for-a-picture-xhly9sl7XV8",
+      "unsplashId": "xhly9sl7XV8",
+      "photographer": "Leire Cavia",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-13.json (plan-starter.webp)",
+      "sport": "run",
+      "content": "Six friends in running kit laughing at the camera under a blue sky. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [6000, 4000],
+      "crop": {
+        "rect": [0, 0, 6000, 3333],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 38934
+      },
+      "sourceSha256": "a9123224dbbbe89294b5505c6917e67b9c7fb412923a6ee25043f1e2efb9f3df",
+      "outputSha256": "7101978ef785e70c8a3a0678389ef4b1aef2b5015ba2e8d56531746453131e8e",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-no-race-cover.webp",
+      "card": "Cover of a free run (no plan goal)",
+      "sourceUrl": "https://unsplash.com/photos/pair-of-athletes-jump-between-mountain-trails-BGaF_WiyoKI",
+      "unsplashId": "BGaF_WiyoKI",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-30.json (plan-no-race.webp)",
+      "sport": "run",
+      "content": "A man and a woman running up a grassy mountain path, mountains behind them. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [3500, 2333],
+      "crop": {
+        "rect": [88, 10, 3412, 1857],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 68214
+      },
+      "sourceSha256": "990abc8a9b3e9040e2d5c77845ecd86f77fad1b96129af0be469865a53d1b8e0",
+      "outputSha256": "555f3c8ec154ff37d31bc3e5e5b7728a90c5f17b29da015f829ffb37b414b80c",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-race-cover.webp",
+      "card": "Cover of a race plan before a race is chosen, and of an ultra",
+      "sourceUrl": "https://unsplash.com/photos/detail-of-the-legs-of-runners-at-the-start-of-a-marathon-race-sw4RIOL3QKQ",
+      "unsplashId": "sw4RIOL3QKQ",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-13.json (plan-race.webp)",
+      "sport": "run",
+      "content": "Runners' legs and shoes on the road at the start of a race; no faces. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [7140, 4765],
+      "crop": {
+        "rect": [0, 572, 7140, 4538],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 38978
+      },
+      "sourceSha256": "2cea9ba521c04253db04ae908a9794206ec686cc49745f224155733e22b45daa",
+      "outputSha256": "a4cc27138a74bfaf0129ee1b89e8e814ae358870f224eef3a5112192adc22c22",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-5k-cover.webp",
+      "card": "Cover of a 5K race plan and a Build to 5K plan",
+      "sourceUrl": "https://unsplash.com/photos/group-of-young-athletes-running-in-green-sunny-summer-park-zRUgAMCnxMs",
+      "unsplashId": "zRUgAMCnxMs",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-13.json (plan-5k.webp)",
+      "sport": "run",
+      "content": "Four runners on a path through a green park, coming towards the camera. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [5283, 3596],
+      "crop": {
+        "rect": [0, 503, 5283, 3438],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 55,
+        "method": 6,
+        "bytes": 183410,
+        "note": "Quality 55, not 72: the park's foliage keeps the file large at any quality (217 KB at 72, 183 KB at 55), and 55 shows no loss on the runners at the cover's size."
+      },
+      "sourceSha256": "75f9763ff5679445a0ba17a3d1a3e7f64bd32f5689bb7cf5a51a691243b4112e",
+      "outputSha256": "2337ec24252ca3acdf4071fdafc87f44e73d148461f3b08bb8cb6906a638ae73",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-10k-cover.webp",
+      "card": "Cover of a 10K race plan and a Build to 10K plan",
+      "sourceUrl": "https://unsplash.com/photos/three-women-running-workout-lfDpgAP5_Ao",
+      "unsplashId": "lfDpgAP5_Ao",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-13.json (plan-10k.webp)",
+      "sport": "run",
+      "content": "Three women running past a stone wall, laughing. One strap carries the word RUN, about 1 px tall at this size. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [4672, 7008],
+      "crop": {
+        "rect": [0, 2102, 4672, 4698],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 116732
+      },
+      "sourceSha256": "b3faf3031aab8bdf089fe073ace4317b8570859401268d5f204e6ebc809920e2",
+      "outputSha256": "313476f301dad8d848bea424b629734af922b0af14e72813cefe7b86a386497a",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-half-cover.webp",
+      "card": "Cover of a half marathon race plan",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-people-running-in-a-marathon-o1bUGj5Gg6Y",
+      "unsplashId": "o1bUGj5Gg6Y",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-13.json (plan-half.webp)",
+      "sport": "run",
+      "content": "A city road race coming towards the camera, the runners with numbered bibs, tall buildings behind. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [4954, 3567],
+      "crop": {
+        "rect": [0, 428, 4954, 3180],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 75716
+      },
+      "sourceSha256": "d9a349ce8bc7e844b2c6f6c325deef0d37a134cc47799b37e57148998bd43fec",
+      "outputSha256": "1e318d7d1b1e9c5fc8421c9055ec690060eff93b140adaf98aba92287d4c4904",
+      "retouching": "none"
+    },
+    {
+      "asset": "plan-marathon-cover.webp",
+      "card": "Cover of a marathon race plan",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-people-that-are-running-in-a-race-0viwkF9LG0I",
+      "unsplashId": "0viwkF9LG0I",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "licenseUrl": "https://unsplash.com/plus/license",
+      "download": "Licensed at its first cut (see 'firstUsedIn'), and downloaded again at full size through the Unsplash API's download endpoint on 2026-12-03 to cut the cover. Unsplash's delivery re-encodes the file, so its hash differs from the first download's; the photograph and its size are the same.",
+      "firstUsedIn": "src/assets/plan/sources-2026-11-13.json (plan-marathon.webp)",
+      "sport": "run",
+      "content": "A dark city street full of racers crossing between orange cones. Licensed photograph; not Tropos members.",
+      "markCheck": "As recorded at its first cut (see 'firstUsedIn'): the cover is the same band, so nothing enters the frame that the card did not show.",
+      "sourceSize": [4832, 3626],
+      "crop": {
+        "rect": [725, 1450, 4107, 3330],
+        "rule": "The same 1.8:1 band as the card's cut, 1200 px wide for a cover the screen's full width (about 1,100 device pixels on a phone), so the focus set in src/lib/planPhotos.ts holds for both cuts."
+      },
+      "output": {
+        "size": [1200, 667],
+        "format": "WebP",
+        "quality": 72,
+        "method": 6,
+        "bytes": 95778
+      },
+      "sourceSha256": "cbcfc5a61b32bf95ed018b00429a0094f30396552b4aecb7d06f91272a619002",
+      "outputSha256": "741de40ab75047487896816b6bc258ba7d49ceecc230678174172a40060b772c",
+      "retouching": "none"
+    }
+  ]
+}

@@ -373,7 +373,9 @@ export async function openWebSubscription(): Promise<
 /**
  * Restore previous purchases (iOS only)
  */
-export async function restorePurchases(): Promise<PurchaseResult> {
+export async function restorePurchases(
+  userId?: string
+): Promise<PurchaseResult> {
   if (!isNativeIOS()) {
     return { success: false, error: "Restore is only available on iOS." };
   }
@@ -382,7 +384,7 @@ export async function restorePurchases(): Promise<PurchaseResult> {
     return { success: false, error: "Restore isn’t available in this build." };
   }
 
-  const outcome = await rcRestore();
+  const outcome = await rcRestore(userId);
   if (!outcome.success) {
     return {
       success: false,

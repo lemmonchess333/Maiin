@@ -98,8 +98,9 @@ confirmed present — you're confirming behaviour, not wiring.
       materialization: a user whose recovery ended >7 days ago with no
       successor race flips to `runMode: "freeform"` + `raceGoal: null`; a user
       who set a FUTURE race during recovery stays `race_prep`.
-- [ ] **`weeklyFellBehindCheck`** (Mon 05:00 UTC) — logs `evaluating week …`
-      → `done — set=X, clear=Y` with a realistic `set=N` (not every active
+- [ ] **`weeklyFellBehindCheck`** (05:00 on each person's Monday; runs every
+      UTC hour of Sunday and Monday) — logs `starting`
+      → `done — graded=G, set=X, clear=Y` with a realistic `set=N` (not every active
       user). A user who ran <50% of weekly target prior week gets
       `programState.pendingFellBehindPrompt`; the `FellBehindSheet` auto-opens
       on Home with correct copy + all three buttons write the expected change.

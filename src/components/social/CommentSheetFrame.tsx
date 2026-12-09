@@ -59,7 +59,7 @@ export default function CommentSheetFrame({
       open={open}
       onOpenChange={onOpenChange}
       title={`Comments${commentCount > 0 ? ` (${commentCount})` : ""}`}
-      maxHeight="max-h-[70vh]"
+      maxHeight="max-h-[70dvh]"
     >
       {panel ? (
         // Report, Block user and Delete happen in the sheet, in place of
@@ -109,7 +109,7 @@ export function CommentListStatus({
     );
   if (status === "empty")
     return (
-      <div className="text-center py-8 space-y-1.5">
+      <div className="text-center py-8 space-y-1">
         <p className="text-sm font-medium text-foreground">No comments yet</p>
         <p className="text-xs text-muted-foreground">
           Be the first to leave a comment
@@ -150,7 +150,7 @@ export function CommentComposer({
               type="button"
               key={chip}
               onClick={() => onTextChange(chip)}
-              className="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition active:scale-95 bg-primary/10 text-lifting-strong"
+              className="shrink-0 min-h-11 px-3.5 py-2 rounded-full text-xs font-medium transition active:scale-95 bg-primary/10 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {chip}
             </button>

@@ -199,8 +199,8 @@ const BADGE_IDS = Object.freeze([
   "hydration_hero",
   "meal_prep_master",
   "hybrid_athlete",
-  "balanced",
   "iron_runner",
+  "balanced",
   "triple_threat",
   "ultimate_athlete",
 ]);

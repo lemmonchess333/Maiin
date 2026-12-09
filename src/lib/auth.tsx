@@ -41,6 +41,8 @@ import {
 } from "@/lib/nativeAuth";
 import { setErrorReportingUid } from "./errorReporting";
 import { readString, remove, writeString } from "@/lib/localStore";
+import { systemPrefersDark } from "./themePreference";
+import { signedOut as setupSignedOut } from "./setupSave";
 import type { FieldValue, Timestamp } from "firebase/firestore";
 import { getDeviceTimezone, shouldUpdateTimezone } from "@/lib/captureTimezone";
 import { onAppResume } from "./appResume";
@@ -51,9 +53,8 @@ import {
   waitForPendingPushRegistration,
   withPushTokenLifecycleTransition,
 } from "@/lib/pushNotifications";
-import { clearStoredRun } from "@/lib/runResumeStorage";
-import { clearWorkoutDraft } from "@/hooks/useWorkoutDraft";
 import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
+import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
 import { clampDisplayName } from "@/lib/displayNameLimit";
 import {
@@ -368,7 +369,7 @@ export interface SubscriptionTrial {
 
 /** User preferences and settings */
 export interface UserProfilePreferences {
-  preferredWeightUnit: "kg" | "lbs";
+  preferredWeightUnit: "kg" | "lbs" | "st";
   /** The unit lifting loads are shown and typed in (Lift18); missing reads
    *  as kg. Storage stays kg — see src/lib/liftLoad.ts. Its own setting,
    *  not preferredWeightUnit: a lifter who weighs in in stone lifts in kg. */
@@ -721,12 +722,16 @@ export interface PublicProfile {
 ================================ */
 
 function syncDarkMode(dark: boolean) {
-  if (dark) {
+  const followSystem = readString("tropos-dark-mode") === "system";
+  const resolved = followSystem ? systemPrefersDark() : dark;
+  if (resolved) {
     document.documentElement.classList.add("dark");
   } else {
     document.documentElement.classList.remove("dark");
   }
-  writeString("tropos-dark-mode", String(dark));
+  if (!followSystem) {
+    writeString("tropos-dark-mode", String(dark));
+  }
 }
 
 /* ================================
@@ -799,7 +804,9 @@ function hydrateProfile(
     weeklyWorkoutsTarget: (data.weeklyWorkoutsTarget as number) ?? 4,
     weeklyMealsTarget: (data.weeklyMealsTarget as number) ?? 10,
     preferredWeightUnit:
-      (data.preferredWeightUnit as UserProfile["preferredWeightUnit"]) ?? "kg",
+      data.preferredWeightUnit === "lbs" || data.preferredWeightUnit === "st"
+        ? data.preferredWeightUnit
+        : "kg",
     preferredHeightUnit:
       (data.preferredHeightUnit as UserProfile["preferredHeightUnit"]) ?? "cm",
     preferredDistanceUnit:
@@ -925,7 +932,7 @@ interface AuthContextType {
    */
   updateProfile: (
     data: Partial<UserProfile>,
-    options?: { allowProtected?: boolean; throwOnError?: boolean }
+    options?: UpdateProfileOptions
   ) => Promise<UpdateProfileResult>;
   /**
    * Save answers to "Share sessions automatically?" on the account
@@ -1058,6 +1065,18 @@ const PUBLIC_MIRRORED_FIELDS = [
   "athleteType",
 ] as const;
 
+export interface UpdateProfileOptions {
+  allowProtected?: boolean;
+  throwOnError?: boolean;
+  /** Fields taken off the profile in the same write (`deleteField()`), and
+   *  off the profile the app holds: Settings › Profile's Not set takes
+   *  `sex` off this way. A protected field is kept unless `allowProtected`.
+   *  Safe because `updateProfile` writes directly, where the SDK holds the
+   *  sentinel offline; a write routed through `offlineQueue.ts` stores to
+   *  localStorage, where a `deleteField()` sentinel does not survive. */
+  remove?: readonly (keyof UserProfile)[];
+}
+
 /**
  * The meal, workout and streak reminders are scheduled on the device for the
  * account that set them, and unmounting their hooks only stops the next
@@ -1134,13 +1153,18 @@ async function clearOutgoingWatchAccount(
     const { syncWatchRunAccount } = await import("./watchRunBridge");
     await syncWatchRunAccount(uid);
     if (previousUid && previousUid !== uid) {
-      const [{ clearHeartRateSessionsForUser }, { clearWatchRunSyncStatus }] =
-        await Promise.all([
-          import("./heartRateSession"),
-          import("./watchRunSyncStatus"),
-        ]);
+      const [
+        { clearHeartRateSessionsForUser },
+        { clearWatchRunSyncStatus },
+        { clearHomeWidgets },
+      ] = await Promise.all([
+        import("./heartRateSession"),
+        import("./watchRunSyncStatus"),
+        import("./homeWidgets"),
+      ]);
       clearHeartRateSessionsForUser(previousUid);
       clearWatchRunSyncStatus(previousUid);
+      await clearHomeWidgets();
     }
   };
   if (!CONNECTED_TRAINING_RELEASED) {
@@ -1240,8 +1264,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Dark mode sync — dark is the default, so a null profile (signed out /
   // still loading) and a profile without an explicit choice both resolve dark.
+  // When local preference is "system", follow prefers-color-scheme live.
   useEffect(() => {
     syncDarkMode(profile?.darkMode ?? true);
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = () => {
+      if (readString("tropos-dark-mode") === "system") {
+        syncDarkMode(profile?.darkMode ?? true);
+      }
+    };
+    mq.addEventListener?.("change", onSchemeChange);
+    return () => {
+      mq.removeEventListener?.("change", onSchemeChange);
+    };
   }, [profile?.darkMode]);
 
   // Share usage analytics (Priv1): the account's answer wins on this device.
@@ -1294,6 +1330,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setProfileReadFailed(false);
         setLoading(true);
+      }
+      // The run history the run placings hold is the outgoing account's:
+      // let go of it on a sign-out or a switch, however it came about.
+      // Loaded only then, so it stays off the cold start.
+      if (previousUid !== null && previousUid !== uid) {
+        void import("./runPlacingHistory")
+          .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
+          .catch(() => {});
+        void Promise.allSettled([
+          import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+          import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+          import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+          import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+        ]);
       }
       // The Watch bridge can retain an active run, pending controls and raw
       // heart rate while the web view is suspended. Clear those native values
@@ -1543,8 +1593,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { clearHomeWidgets } = await import("./homeWidgets");
         await clearHomeWidgets();
       }
+      const [{ clearStoredRun }, { clearWorkoutDraft }] = await Promise.all([
+        import("@/lib/runResumeStorage"),
+        import("@/hooks/useWorkoutDraft"),
+      ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
+      await Promise.allSettled([
+        import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+        import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+        import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+        import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+      ]);
       await cancelOutgoingAccountReminders();
     }, []);
 
@@ -1607,7 +1667,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (auth.currentUser?.uid !== uid) return;
       if (profileWritten) setProfile(newProfile);
-      trackLifecycle("signup_completed", { method: "email" });
+      trackLifecycle("account_created", { method: "email" });
       // The verification link goes out now, so it is waiting in the inbox
       // by the time the plan is made; onboarding no longer stops for it.
       // A failed send is not the sign-up's failure: Home's verify notice
@@ -1649,7 +1709,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await writeNewProfileDocs(uid, newProfile);
         if (auth.currentUser?.uid !== uid) return;
         setProfile(newProfile);
-        trackLifecycle("signup_completed", { method });
+        trackLifecycle("account_created", { method });
       } else {
         if (auth.currentUser?.uid !== uid) return;
         const data = profileDoc.data();
@@ -1824,6 +1884,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The person chose to leave, so they know where an email change is
     // going; the next person on this device should not be shown it.
     clearEmailChange();
+    // Nor setup's answers given signed out on it, which carry a person's
+    // agreement to store health details (A6).
+    setupSignedOut();
+    // Nor that the analytics line was shown: the next person has not met
+    // it, so nothing goes to Google until they do.
+    forgetAnalyticsNoticeShown();
     // Reset to the DARK default so the next user starts dark unless their
     // Firestore profile explicitly says light. (Clearing the stored key lets
     // init.js / the next profile load own the value; the signed-out auth
@@ -1836,7 +1902,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(
     async (
       data: Partial<UserProfile>,
-      options?: { allowProtected?: boolean; throwOnError?: boolean }
+      options?: UpdateProfileOptions
     ): Promise<UpdateProfileResult> => {
       if (!user) return { ok: false, error: new Error("not-authenticated") };
       // Capture the identity this write belongs to; a render-captured callback
@@ -1856,6 +1922,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           )
         ) as Partial<UserProfile>;
       }
+      const remove = (options?.remove ?? []).filter(
+        (key) =>
+          options?.allowProtected ||
+          !(PROTECTED_FIELDS as readonly string[]).includes(key)
+      );
 
       // If any publicly-mirrored field is in the patch, commit both writes in a
       // single batch so the main user doc and the public projection never drift.
@@ -1864,6 +1935,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (key in writeData) {
           const value = (writeData as Record<string, unknown>)[key];
           publicPatch[key] = value ?? null;
+        } else if (remove.includes(key)) {
+          publicPatch[key] = null;
         }
       }
       /* When displayName is in the patch, also write displayNameLower —
@@ -1883,7 +1956,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // default (most callers want it) — opt-in `throwOnError` for
       // call sites that want to handle the error themselves.
       try {
-        const { doc, writeBatch, setDocGuarded, db } = await firestore();
+        const { doc, writeBatch, setDocGuarded, db, deleteField } =
+          await firestore();
+        const docData =
+          remove.length > 0
+            ? {
+                ...writeData,
+                ...Object.fromEntries(
+                  remove.map((key) => [key, deleteField()])
+                ),
+              }
+            : writeData;
         let write: Promise<void>;
         if (Object.keys(publicPatch).length > 0) {
           // Strip undefined from both writes — Firestore rejects any doc
@@ -1892,7 +1975,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // free; the batch path has no guarded equivalent, so apply the
           // same firestoreWrite sanitiser (stripUndefined) by hand here.
           const batch = writeBatch(db);
-          batch.set(doc(db, "users", writeUid), stripUndefined(writeData), {
+          batch.set(doc(db, "users", writeUid), stripUndefined(docData), {
             merge: true,
           });
           batch.set(
@@ -1902,7 +1985,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           );
           write = batch.commit();
         } else {
-          write = setDocGuarded(doc(db, "users", writeUid), writeData, {
+          write = setDocGuarded(doc(db, "users", writeUid), docData, {
             merge: true,
           });
         }
@@ -1932,6 +2015,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile((prev) => {
           if (!prev || prev.uid !== writeUid) return prev;
           const updated = { ...prev, ...data };
+          for (const key of remove) delete updated[key];
           if ("darkMode" in data) syncDarkMode(updated.darkMode);
           return updated;
         });

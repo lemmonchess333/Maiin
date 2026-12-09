@@ -26,7 +26,7 @@ const asAccount = ({ children }: { children: ReactNode }) => (
 const added: Element[] = [];
 function anchor(onClick = vi.fn()) {
   const el = document.createElement("button");
-  el.textContent = "Mark set complete";
+  el.textContent = "Log set 1";
   el.setAttribute("data-guide-anchor", "first-set");
   el.addEventListener("click", onClick);
   el.getBoundingClientRect = () =>
@@ -80,7 +80,7 @@ describe("GuideHint", () => {
     anchor();
     renderHint();
     const hint = await screen.findByRole("dialog", { name: "Your first set" });
-    expect(hint).toHaveTextContent("tap the box when it’s done");
+    expect(hint).toHaveTextContent("tap Log set when it’s done");
     expect(track).toHaveBeenCalledExactlyOnceWith("guide_hint_viewed", {
       hint: "first-set",
     });
@@ -175,7 +175,7 @@ describe("GuideHint", () => {
     renderHint();
     const hint = await screen.findByRole("dialog", { name: "Your first set" });
     await waitFor(() => expect(hint).toHaveFocus());
-    expect(hint).toHaveAccessibleDescription(/tap the box when it’s done/);
+    expect(hint).toHaveAccessibleDescription(/tap Log set when it’s done/);
     // Got it is the one control inside it, so the next Tab, and not
     // trapped: a non-modal hint that Tab can leave.
     expect(within(hint).getAllByRole("button")).toEqual([

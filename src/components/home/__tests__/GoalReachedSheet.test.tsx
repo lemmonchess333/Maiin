@@ -46,7 +46,10 @@ function cutterProfile(): UserProfile {
   } as unknown as UserProfile;
 }
 
-function setup(programGoal: string | null = "cut") {
+function setup(
+  programGoal: string | null = "cut",
+  profile: UserProfile = cutterProfile()
+) {
   resetFirestore();
   if (programGoal !== null) {
     seedFirestore({ [PROGRAM]: { goal: programGoal } });
@@ -60,7 +63,7 @@ function setup(programGoal: string | null = "cut") {
     <GoalReachedSheet
       open={true}
       offer={{ storedDirection: "lose", goalWeightKg: 78, currentKg: 76.5 }}
-      profile={cutterProfile()}
+      profile={profile}
       uid={UID}
       updateProfile={updateProfile}
       onResolved={onResolved}
@@ -71,6 +74,26 @@ function setup(programGoal: string | null = "cut") {
 
 describe("GoalReachedSheet", () => {
   beforeEach(() => resetFirestore());
+
+  it("switch-to-maintenance moves a learned target to maintenance in the same write", async () => {
+    // Learned maintenance 2500 with the cut's -550 applied: Home and Food
+    // show 1950, and maintenance is 2500 the moment the toast says so.
+    const appliedAt = "2026-05-18T12:00:00.000Z";
+    const { updateProfile, onResolved } = setup("cut", {
+      ...cutterProfile(),
+      adaptiveCapState: { lastApplied: 1950, lastAppliedAt: appliedAt },
+    } as UserProfile);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Switch to maintenance/i })
+    );
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    const patch = updateProfile.mock.calls[0][0] as Record<string, unknown>;
+    expect(patch.adaptiveCapState).toEqual({
+      lastApplied: 2500,
+      lastAppliedAt: appliedAt,
+    });
+  });
 
   it("switch-to-maintenance writes the shared recipe and mirrors programState", async () => {
     const { updateProfile, onResolved } = setup("cut");

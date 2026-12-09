@@ -113,11 +113,24 @@ export default function SettingsLiftPlan() {
   } = useProgram();
 
   const [editLayoutOpen, setEditLayoutOpen] = useState(false);
-  const { prefillGoal, blockTitle } = readBlockHandoff(useLocation().state);
+  const location = useLocation();
+  const { prefillGoal, blockTitle } = readBlockHandoff(location.state);
+  const navState = location.state as {
+    backTo?: string;
+    backLabel?: string;
+  } | null;
+  const backTo = navState?.backTo === "/program" ? navState.backTo : undefined;
+  const backLabel = backTo ? (navState?.backLabel ?? "Train") : undefined;
 
   if (!profile) {
     // Brief auth-resolution window; route guards keep signed-out users out.
-    return <SettingsSection title="Lift plan" />;
+    return (
+      <SettingsSection
+        title="Lift plan"
+        backTo={backTo}
+        backLabel={backLabel}
+      />
+    );
   }
 
   if (!trainingKind(profile, programState).lifts) {
@@ -126,6 +139,8 @@ export default function SettingsLiftPlan() {
         title="Lift plan"
         subtitle="Focus, experience, lift days, equipment, injuries"
         section="training"
+        backTo={backTo}
+        backLabel={backLabel}
       >
         <AddLiftingWithHistory
           key={profile.uid}
@@ -146,11 +161,13 @@ export default function SettingsLiftPlan() {
         title="Lift plan"
         subtitle="Focus, experience, lift days, equipment, injuries"
         section="training"
+        backTo={backTo}
+        backLabel={backLabel}
       >
         {prefillGoal && (
           <p className="mb-3 px-3 py-2.5 rounded-xl bg-primary/10 text-xs text-foreground">
-            Prefilled for your{blockTitle ? ` ${blockTitle}` : ""} block —
-            review and save. Nothing changes until you save.
+            Prefilled for your{blockTitle ? ` ${blockTitle}` : ""} block.
+            Nothing changes until you save.
           </p>
         )}
         <ProgrammeSettings

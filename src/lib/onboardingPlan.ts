@@ -1,10 +1,13 @@
 import type { RunTimeLimits } from "@/features/program/runTimeLimits";
+import { weekScheduleOnDays } from "@/lib/scheduleUtils";
 import type { RunFitnessInput } from "./runPaces";
 import { buildPlan } from "@/features/program/planBuilder";
 import { newRunnerUntil } from "@/features/program/newRunner";
+import { rollingGoalForRace } from "@/features/program/rollingPlan";
 import type { Goal } from "@/features/program/programTypes";
 import {
   HEALTH_CONSENT_STEP,
+  SPORT_STEP,
   type OnboardingDraft,
   type OnboardingActivity,
 } from "./onboardingDraft";
@@ -12,6 +15,7 @@ import { resolveOnboardingRunMode } from "./onboardingRunMode";
 import { MIN_RACE_RUN_DAYS } from "./raceGoalPlanner";
 import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
 import { liftUnitForBodyWeight } from "./liftLoad";
+import { sexFromAnswer } from "./sex";
 
 /**
  * The review and the commit consume this SAME result. Every new plan comes
@@ -42,6 +46,7 @@ export function buildOnboardingPlan(
     | "pullUpBar"
     | "smallPlates"
     | "raceLegTrim"
+    | "trainingDays"
     | "weightDisplayUnit"
   >,
   nutritionPhase: Goal,
@@ -61,10 +66,13 @@ export function buildOnboardingPlan(
     ),
   });
   // Run24 (3): free running may hold a plan with no race date; someone who
-  // does not run has none.
+  // does not run has none. Eng1 call 18: a race picked with no date (or
+  // one already past) gets its distance's, until a date is set.
   const rollingGoal =
     runMode === "freeform" && draft.runFrequency !== "none"
-      ? (draft.rollingGoal ?? null)
+      ? draft.runMode === "race_prep"
+        ? rollingGoalForRace(draft.raceDistance)
+        : (draft.rollingGoal ?? null)
       : null;
   // A race plan, and a plan with no race date, need at least two run days
   // a week (Pgm7 A7); the starter goal takes two or three (Run9).
@@ -74,12 +82,20 @@ export function buildOnboardingPlan(
       : runMode === "starter"
         ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
         : Math.max(MIN_RACE_RUN_DAYS, draft.weeklyRunDays);
+  // Eng1 call 2: the days that usually suit them, when they picked some;
+  // "Lay it out for me" leaves the default week. Days that cannot hold the
+  // week leave it too (setup asks for enough before it moves on).
+  const onTheirDays =
+    draft.trainingDays?.length && (draft.daysPerWeek > 0 || weeklyRunDays > 0)
+      ? weekScheduleOnDays(draft.daysPerWeek, weeklyRunDays, draft.trainingDays)
+      : null;
   return buildPlan({
     primaryGoal: draft.primaryGoal,
     nutritionPhase,
     experience: draft.experience,
     bodyweightKg: draft.weightKg,
-    sex: draft.gender === "female" ? "female" : "male",
+    // Prefer not to say gives no sex: the first weights take the midpoint.
+    sex: sexFromAnswer(draft.gender),
     liftDays: draft.daysPerWeek,
     sessionMinutes: draft.sessionMinutes,
     barbellAtHome: draft.barbellAtHome,
@@ -87,12 +103,11 @@ export function buildOnboardingPlan(
     smallPlates: draft.smallPlates,
     // Lift18: the kit the loads round to, from the body-weight unit.
     loadUnit: liftUnitForBodyWeight(draft.weightDisplayUnit),
-    // Lift4 (10): asked with a race, of someone who lifts; yes unless
-    // answered for Support my running, no unless answered otherwise.
+    // Eng1 call 4 (replacing Lift4 (10)'s yes for Support my running only):
+    // leg work steps down through a race build for everyone with a race who
+    // lifts; setup's switch is there to turn it off.
     ...(runMode === "race_prep" && draft.daysPerWeek > 0
-      ? {
-          raceLegTrim: draft.raceLegTrim ?? draft.primaryGoal === "running",
-        }
+      ? { raceLegTrim: draft.raceLegTrim ?? true }
       : {}),
     preferredSplit: "auto",
     runMode,
@@ -124,6 +139,7 @@ export function buildOnboardingPlan(
     injuries: draft.injuries,
     currentDate,
     preserveHistory: false,
+    ...(onTheirDays ? { weekSchedule: onTheirDays } : {}),
   });
 }
 
@@ -139,9 +155,9 @@ export function onboardingActivity(
 
 /** Every stored step in the order setup reaches them, the longest flow's
  *  order with the retired preview (6) before the review. Step numbers are
- *  ids, not places: the agreement to store health details (8) comes before
- *  the limitations (4) and About you (5). */
-const SETUP_ORDER = [0, 1, 3, 2, HEALTH_CONSENT_STEP, 4, 5, 6, 7];
+ *  ids, not places: the sport (9) comes first, and the agreement to store
+ *  health details (8) before the limitations (4) and About you (5). */
+const SETUP_ORDER = [SPORT_STEP, 0, 1, 3, 2, HEALTH_CONSENT_STEP, 4, 5, 6, 7];
 
 /** Whether a draft saved on `saved` had got past `step`, where both are
  *  steps about the body or after them (5 onwards): the agreement is not
@@ -151,13 +167,14 @@ export function savedPastStep(saved: number, step: number): boolean {
 }
 
 /** Stored IDs stay stable even when irrelevant lifting/running chapters are
- *  omitted. The agreement to store health details (8, Priv1 call 1) comes
- *  before the first body question: a lifter's limitations (4), or About
- *  you's numbers (5). */
+ *  omitted. The sport is asked first (9, DS12 call 2), and Running first
+ *  skips the lifting goal (0) and the lifting week (1). The agreement to
+ *  store health details (8, Priv1 call 1) comes before the first body
+ *  question: a lifter's limitations (4), or About you's numbers (5). */
 export function onboardingFlow(activity: OnboardingActivity): number[] {
   return [
-    0,
-    1,
+    SPORT_STEP,
+    ...(activity !== "running" ? [0, 1] : []),
     ...(activity !== "lifting" ? [3] : []),
     ...(activity !== "running" ? [2] : []),
     HEALTH_CONSENT_STEP,
@@ -165,4 +182,16 @@ export function onboardingFlow(activity: OnboardingActivity): number[] {
     5,
     7,
   ];
+}
+
+/** Where a draft saved on `saved` opens in `flow`: that step, or the last
+ *  step of this flow before it when it is not in this flow (a lifting step
+ *  saved before the sport became Running first), or the flow's first. */
+export function resumeStepIn(flow: number[], saved: number): number {
+  if (flow.includes(saved)) return saved;
+  const at = SETUP_ORDER.indexOf(saved);
+  const before = SETUP_ORDER.slice(0, Math.max(0, at)).filter((id) =>
+    flow.includes(id)
+  );
+  return before.length ? before[before.length - 1] : flow[0];
 }

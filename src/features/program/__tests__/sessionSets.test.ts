@@ -4,10 +4,15 @@ import {
   hardestEffort,
   readSessionSets,
   recordedReps,
+  sameWeight,
   sessionOutcome,
   type SessionRead,
 } from "../sessionSets";
 import { applySessionSets } from "../programEngine";
+import { effortCueFor } from "../effortCue";
+import { loadGridFor } from "../loadSteps";
+import { loadIn } from "@/lib/liftLoad";
+import { lbToKg } from "@/lib/weightUnits";
 import type { ProgramExercise } from "../programTypes";
 
 const done = (
@@ -482,8 +487,10 @@ describe("how far a lift comes down: 10% on its step grid, at least a step", () 
     );
     return out.weight;
   };
+  // A cable stack, which steps 2.5 kg all the way down: a barbell lift
+  // stops at the bar (liftWeightFloors.test.ts).
   const curl = {
-    exerciseId: "barbell-curl",
+    exerciseId: "cable-curl",
     movementCategory: "arms_biceps" as const,
   };
 
@@ -495,5 +502,237 @@ describe("how far a lift comes down: 10% on its step grid, at least a step", () 
 
   it("comes down a whole step when 10% rounds to nothing", () => {
     expect(lowersTo({ ...curl, weight: 10 })).toBe(7.5);
+  });
+});
+
+describe("RPE autoregulation — final push-set exemption and re-climb gate", () => {
+  const makeEx = (over: Partial<ProgramExercise> = {}): ProgramExercise => ({
+    name: "Dumbbell Curl",
+    exerciseId: "db-curl",
+    movementCategory: "arms_biceps",
+    isAccessory: true,
+    sets: 3,
+    reps: 10,
+    baseReps: 10,
+    repRangeMax: 12,
+    weight: 12,
+    progressionType: "double",
+    lastSuccessfulWeight: 12,
+    lastAttemptedWeight: 12,
+    consecutiveFailures: 0,
+    plateauCount: 0,
+    performanceHistory: [],
+    lastPerformance: null,
+    ...over,
+  });
+
+  it("allows an isolation coached to push its final set to progress when only the last set hits RPE 10", () => {
+    const curl = makeEx();
+    const sets = read([
+      done(12, 10, "working", 8),
+      done(12, 10, "working", 8.5),
+      done(12, 10, "working", 10),
+    ]);
+    expect(hardestEffort(sets)).toBe(10);
+    expect(hardestEffort(sets, { exemptLastSet: true })).toBe(8.5);
+
+    const next = applySessionSets(curl, sets, false);
+    expect(next.reps).toBe(11);
+  });
+
+  /* Lift4 STATUS 2026-11-28 (owner): clause (6) gives way to clause (5).
+     Every set at its target, effort 10 on the last set only, as the push
+     cue invites: the weight goes up a step and the reps go back to the
+     bottom of the range. The tests around this one pin the reps climbing;
+     these pin the step itself, which a print showed frozen for six
+     sessions before #3590. */
+  it("puts the weight up when every set is at the top of the range and only the last set is at effort 10", () => {
+    const curl = makeEx({ reps: 12 });
+    const next = applySessionSets(
+      curl,
+      read([
+        done(12, 12, "working", 8),
+        done(12, 12, "working", 8),
+        done(12, 12, "working", 10),
+      ]),
+      false
+    );
+    expect(next.weight).toBeGreaterThan(12);
+    expect(next.weight).toBe(loadGridFor("db-curl", false).above(12));
+    expect(next.reps).toBe(10);
+  });
+
+  it("walks a machine lift up its range, then up its stack, with effort 10 on every last set", () => {
+    let pulldown = makeEx({
+      name: "Lat Pulldown",
+      exerciseId: "lat-pulldown",
+      movementCategory: "vertical_pull",
+      reps: 8,
+      baseReps: 8,
+      repRangeMax: 12,
+      weight: 45,
+      lastSuccessfulWeight: 45,
+      lastAttemptedWeight: 45,
+    });
+    // The lift the screen tells to go to the limit on its last set.
+    expect(
+      effortCueFor(pulldown, { isLastSet: true, deloadWeek: false })?.kind
+    ).toBe("push");
+    const seen: string[] = [];
+    for (let session = 0; session < 6; session += 1) {
+      const { weight, reps } = pulldown;
+      seen.push(`${String(weight)} x ${String(reps)}`);
+      pulldown = applySessionSets(
+        pulldown,
+        read([
+          done(weight, reps, "working", 8),
+          done(weight, reps, "working", 8),
+          done(weight, reps, "working", 10),
+        ]),
+        false
+      );
+    }
+    const step = loadGridFor("lat-pulldown", false).above(45);
+    expect(step).toBeGreaterThan(45);
+    expect(seen).toEqual([
+      "45 x 8",
+      "45 x 9",
+      "45 x 10",
+      "45 x 11",
+      "45 x 12",
+      `${String(step)} x 8`,
+    ]);
+  });
+
+  it("still holds a lift with the push cue when every set, the last included, is at 9.5", () => {
+    const curl = makeEx({ reps: 12 });
+    const next = applySessionSets(
+      curl,
+      read([
+        done(12, 12, "working", 9.5),
+        done(12, 12, "working", 9.5),
+        done(12, 12, "working", 9.5),
+      ]),
+      false
+    );
+    expect(next.weight).toBe(12);
+    expect(next.reps).toBe(12);
+  });
+
+  it("still holds an isolation when an earlier non-final set redlines at RPE 9.5+", () => {
+    const curl = makeEx();
+    const sets = read([
+      done(12, 10, "working", 9.5),
+      done(12, 10, "working", 9),
+      done(12, 10, "working", 10),
+    ]);
+    const next = applySessionSets(curl, sets, false);
+    expect(next.reps).toBe(10);
+    expect(next.weight).toBe(12);
+  });
+
+  it("allows a machine compound accessory coached to push its final set to progress at RPE 10", () => {
+    const legPress = makeEx({
+      name: "Leg Press",
+      exerciseId: "leg-press",
+      movementCategory: "knee_dominant",
+      isAccessory: true,
+      weight: 100,
+    });
+    const sets = read([
+      done(100, 10, "working", 8),
+      done(100, 10, "working", 8.5),
+      done(100, 10, "working", 10),
+    ]);
+    const next = applySessionSets(legPress, sets, false);
+    expect(next.reps).toBe(11);
+  });
+
+  it("still holds a free-weight main compound when the final set hits RPE 9.5+", () => {
+    const squat = makeEx({
+      name: "Back Squat",
+      exerciseId: "squat",
+      movementCategory: "knee_dominant",
+      isAccessory: false,
+      weight: 100,
+      reps: 5,
+      baseReps: 5,
+      repRangeMax: undefined,
+      progressionType: "linear",
+    });
+    const sets = read([
+      done(100, 5, "working", 8),
+      done(100, 5, "working", 8.5),
+      done(100, 5, "working", 9.5),
+    ]);
+    const next = applySessionSets(squat, sets, false);
+    expect(next.weight).toBe(100);
+  });
+
+  it("gates lowered-lift re-climb on RPE so grinding RPE 9.5+ at a lowered weight holds instead of jumping up", () => {
+    const loweredSquat = makeEx({
+      name: "Back Squat",
+      exerciseId: "squat",
+      movementCategory: "knee_dominant",
+      isAccessory: false,
+      weight: 90,
+      reps: 5,
+      baseReps: 5,
+      repRangeMax: undefined,
+      progressionType: "linear",
+      lowered: { exerciseId: "squat", from: 100, unit: "kg", target: 5 },
+    });
+
+    const grinding = applySessionSets(
+      loweredSquat,
+      read([
+        done(90, 5, "working", 9),
+        done(90, 5, "working", 9.5),
+        done(90, 5, "working", 10),
+      ]),
+      false
+    );
+    expect(grinding.weight).toBe(90);
+    expect(grinding.lowered).toMatchObject({ from: 100, shown: true });
+
+    const clean = applySessionSets(
+      grinding,
+      read([
+        done(90, 5, "working", 7.5),
+        done(90, 5, "working", 8),
+        done(90, 5, "working", 8),
+      ]),
+      false
+    );
+    expect(clean.weight).toBe(92.5);
+  });
+});
+
+/* Engine audit, 30 November 2026, S10: an lb lifter sees a kg plan weight
+   to a tenth of a lb, and a weight typed back as shown lands up to
+   0.0227 kg from the plan's. It is the plan's weight. */
+describe("an lb weight typed back as shown", () => {
+  it("is the weight the plan asked for", () => {
+    const plan = 21.25;
+    const typed = lbToKg(loadIn(plan, "lbs"));
+    expect(Math.abs(typed - plan)).toBeGreaterThan(0.01);
+    expect(sameWeight(typed, plan)).toBe(true);
+    const read = readSessionSets(
+      [4, 4, 4].map((reps) => ({ completed: true, weight: typed, reps })),
+      3
+    )!;
+    expect(sessionOutcome(read, { weight: plan, reps: 5, sets: 3 })).toBe(
+      "miss"
+    );
+  });
+
+  it("holds for every kg-grid weight shown in lb", () => {
+    for (let kg = 20; kg <= 200; kg += 1.25)
+      expect(sameWeight(lbToKg(loadIn(kg, "lbs")), kg), `${kg}`).toBe(true);
+  });
+
+  it("keeps the smallest real step apart", () => {
+    expect(sameWeight(20, 20 + lbToKg(0.5))).toBe(false);
+    expect(sameWeight(20, 20.25)).toBe(false);
   });
 });

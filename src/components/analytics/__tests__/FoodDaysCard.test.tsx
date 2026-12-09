@@ -66,3 +66,102 @@ describe("FoodDaysCard", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+/* The rows come from three reads. Waiting for all of them, the section
+   arrived late and whole, above two cards it pushed about 265 px down.
+   It is drawn with the meals now, and the rows the days' targets fill
+   hold their places until those land. */
+describe("FoodDaysCard while the days' targets are read", () => {
+  const MEALS_ONLY: FoodDaysReading = {
+    calories: { onTarget: 0, judged: 0 },
+    protein: { met: 0, judged: 0 },
+    weekendCalories: 2650,
+    weekdayCalories: 2080,
+    averageProtein: 150,
+  };
+
+  it("holds the two target rows where they will stand, named, figures to come", () => {
+    render(
+      <FoodDaysCard reading={MEALS_ONLY} proteinPerKg={null} targetsPending />
+    );
+    const labels = screen
+      .getAllByRole("listitem")
+      .map((li) => li.firstElementChild?.textContent);
+    expect(labels).toEqual([
+      "Calories on target",
+      "Protein target met",
+      "Weekend days",
+      "Weekdays",
+    ]);
+    // The figures are placeholders: nothing is read out, and no count is
+    // claimed.
+    const held = screen.getAllByTestId("food-days-pending");
+    expect(held).toHaveLength(2);
+    for (const figure of held) {
+      for (const part of figure.children) {
+        expect(part).toHaveAttribute("aria-hidden", "true");
+        expect(part.className).toMatch(/\btext-transparent\b/);
+      }
+    }
+  });
+
+  it("sets a held figure in the type of the figure it stands for", () => {
+    // A row is as tall as its largest type, so the placeholder carries
+    // the figure's own.
+    const { unmount } = render(
+      <FoodDaysCard reading={MEALS_ONLY} proteinPerKg={null} targetsPending />
+    );
+    const held = screen.getAllByTestId("food-days-pending")[0];
+    const heldType = held.firstElementChild!.className;
+    unmount();
+    render(<FoodDaysCard reading={READING} proteinPerKg={null} />);
+    const real = screen.getByText("17");
+    for (const token of real.className.split(" ")) {
+      if (/^(text-(xs|sm|base)|font-)/.test(token))
+        expect(heldType.split(" ")).toContain(token);
+    }
+    expect(held.className).toMatch(/\btext-sm\b/);
+    expect(real.parentElement!.className).toMatch(/\btext-sm\b/);
+  });
+
+  it("gives the rows their counts when the targets land, in the same places", () => {
+    const view = render(
+      <FoodDaysCard reading={MEALS_ONLY} proteinPerKg={null} targetsPending />
+    );
+    view.rerender(<FoodDaysCard reading={READING} proteinPerKg={null} />);
+    expect(screen.queryByTestId("food-days-pending")).toBeNull();
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .map((li) => li.firstElementChild?.textContent)
+    ).toEqual([
+      "Calories on target",
+      "Protein target met",
+      "Weekend days",
+      "Weekdays",
+    ]);
+    expect(rowText("Calories on target")).toBe(
+      "Calories on target17 of 25 days"
+    );
+  });
+
+  it("holds nothing for a range with no finished food day", () => {
+    // No day to judge, so the rows will not come.
+    const none: FoodDaysReading = {
+      ...MEALS_ONLY,
+      weekendCalories: null,
+      weekdayCalories: null,
+      averageProtein: null,
+    };
+    const { container } = render(
+      <FoodDaysCard reading={none} proteinPerKg={null} targetsPending />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("holds nothing once the targets are in", () => {
+    render(<FoodDaysCard reading={MEALS_ONLY} proteinPerKg={null} />);
+    expect(screen.queryByTestId("food-days-pending")).toBeNull();
+    expect(screen.queryByText("Calories on target")).toBeNull();
+  });
+});

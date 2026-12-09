@@ -353,4 +353,41 @@ describe("useSteps foreground refresh", () => {
     });
     await waitFor(() => expect(result.current.steps).toBe(6000));
   });
+
+  it("preserves prior steps when a transient read returns null", async () => {
+    isHealthAvailable.mockResolvedValue(true);
+    seedFirestore({ [FLAG_DOC]: { connected: true, primingShown: true } });
+    getTodayStepTotal.mockResolvedValue(5000);
+    const { result } = renderHook(() => useSteps());
+    await waitFor(() => expect(result.current.steps).toBe(5000));
+
+    getTodayStepTotal.mockResolvedValue(null);
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+      writable: true,
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(getTodayStepTotal).toHaveBeenCalledTimes(2));
+    expect(result.current.steps).toBe(5000);
+  });
+
+  it("resets steps and flags cleanly when switching accounts", async () => {
+    isHealthAvailable.mockResolvedValue(true);
+    seedFirestore({
+      [FLAG_DOC]: { connected: true, primingShown: true },
+      "users/u2/settings/healthKit": { connected: false, primingShown: false },
+    });
+    getTodayStepTotal.mockResolvedValue(7500);
+    const { result, rerender } = renderHook(() => useSteps());
+    await waitFor(() => expect(result.current.steps).toBe(7500));
+
+    auth.user = { uid: "u2" };
+    rerender();
+    await waitFor(() => expect(result.current.status).toBe("unprompted"));
+    expect(result.current.steps).toBeNull();
+  });
 });

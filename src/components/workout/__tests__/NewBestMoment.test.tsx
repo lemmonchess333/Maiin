@@ -108,4 +108,16 @@ describe("NewBestMoment", () => {
     expect(card.style.opacity).toBe("1");
     expect(card.style.transform).not.toMatch(/scale\(0\.9/);
   });
+
+  it("renders a slim banner without the duplicate thumbnail when stacked in compact mode", () => {
+    const onUndo = vi.fn();
+    render(<NewBestMoment moment={moment()} compact onUndo={onUndo} />);
+    const card = screen.getByTestId("new-best-moment");
+    expect(card).toHaveTextContent("New best");
+    expect(card).toHaveTextContent("Bench Press");
+    expect(card).toHaveTextContent("82.5 kg × 8");
+    expect(card.querySelector("[data-thumb]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
 });

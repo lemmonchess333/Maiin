@@ -5,7 +5,8 @@
  * journey in CI.
  *
  * - Setup's names: `Onboarding.test.tsx` walks setup by them, the
- *   health-details agreement's I agree included.
+ *   health-details agreement's I agree included; Save your plan's and the
+ *   trial offer's: `SaveYourPlan.test.tsx` and `TrialOffer.test.tsx`.
  * - The workout screen's: `WorkoutSessionCompletion.test.tsx` finishes a
  *   session by them.
  * - A planned run's: `StackedCTACards.test.tsx`, `RunLaunchCard.test.tsx`,
@@ -24,10 +25,14 @@ import type { ProgramExercise } from "@/features/program/programTypes";
 import { formatRepTarget } from "@/features/program/repTarget";
 import { getExerciseById } from "@/lib/exercises";
 import { runStripLabel } from "@/lib/runProgrammeViewModel";
+import { liftWeekDayNames } from "@/lib/liftDayLabel";
 
 /** Setup's screens (`Onboarding`). */
 export const SETUP = {
   continue: "Continue",
+  /** Setup's first question: the goals, photograph cards (owner, 30
+   *  November 2026). */
+  goals: "Training goal",
   activities: "Training activities",
   liftDays: "Lift sessions per week",
   liftMinutes: "Minutes per lift session",
@@ -58,12 +63,35 @@ export const SETUP = {
   birthYear: "Year of birth",
   name: "Your public display name",
   start: "Start my plan",
+  /** Signed out, the review's button: Save your plan comes next, where
+   *  the account is made (A6). */
+  saveNext: "Continue",
+} as const;
+
+/** Save your plan (A6), where setup makes the account once its questions
+ *  are answered: the email form's fields by their labels, its button, and
+ *  the way to sign in instead (`SaveYourPlan.test.tsx`). */
+export const SAVE_PLAN = {
+  heading: "Save your plan",
+  apple: "Continue with Apple",
+  google: "Continue with Google",
+  email: "Email address",
+  password: "Password",
+  create: "Create account",
+  signInInstead: "Sign in",
+} as const;
+
+/** The trial offer that ends setup (A6 call 2): its kicker, and Not now,
+ *  which goes Home (`TrialOffer.test.tsx`). */
+export const TRIAL_OFFER = {
+  kicker: "Your plan is ready",
+  notNow: "Not now",
 } as const;
 
 /** The answers on setup's screens that the journeys give, by question.
- *  Each is a button or radio's name; an aim, a runner, the equipment and
- *  the experience are matched from the name's start (their buttons go on
- *  to describe themselves). */
+ *  Each is a button or radio's name; a runner, the equipment and the
+ *  experience are matched from the name's start (their buttons go on to
+ *  describe themselves). An aim is a radio named by its label alone. */
 export const SETUP_OPTIONS = {
   aims: [
     "Build muscle",
@@ -72,7 +100,8 @@ export const SETUP_OPTIONS = {
     "General fitness",
     "Support my running",
   ],
-  activities: ["Lifting", "Running", "Both"],
+  /** Setup's first question since DS12 call 2. */
+  activities: ["Strength first", "Running first", "Run + strength"],
   liftDays: ["2", "3", "4", "5", "6"],
   liftMinutes: ["30 min", "45 min", "60 min", "75+ min"],
   runners: ["New to running", "Occasional runner", "Regular runner"],
@@ -108,7 +137,12 @@ export const WORKOUT = {
   /** The choice a session longer than the person's minutes offers. */
   fullSession: /^Full session/,
   close: "Close workout",
-  markSet: "Mark set complete",
+  /** The screen's one button while a set is in hand ("Log set 2 · 60 kg
+   *  × 8", "Log warm-up 1 · 20 kg × 5"), then Next exercise and Finish
+   *  workout; the unit tests reach it through `src/test/workoutScreen.ts`. */
+  logSet: /^Log (set|warm-up)\b/,
+  nextExercise: "Next exercise",
+  finish: "Finish workout",
   /** The session's own Add exercise, and its picker's title
    *  (`WorkoutSessionAddExercise.test.tsx`). */
   addExercise: "Add exercise",
@@ -190,6 +224,28 @@ export const TRAIN = {
    *  (`EmptyWorkoutEntry.test.tsx`). */
   emptyWorkout: "Empty workout",
 } as const;
+
+/** A session's card (`SessionCommandCard`) is a region named by its
+ *  eyebrow and its title, "Up next: Long 12K": found by the title, which
+ *  ends the name. */
+export function sessionCardName(title: string): RegExp {
+  return new RegExp(`: ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+}
+
+/** Your plan (`TrainingPlan`): the next lift's card, headed by the day's
+ *  name as Train shows it in its week, and started by its button. */
+export const PLAN = {
+  startNextLift: "Start workout",
+} as const;
+
+/** A plan day's name as Train and Your plan show it ("Full Body A"),
+ *  never its stored name. */
+export function shownLiftDayName(
+  week: readonly string[],
+  index: number
+): string {
+  return liftWeekDayNames(week)[index];
+}
 
 /** A run's name on Train's run week, from its template: the function
  *  `ProgrammeRunSection` labels each day's cell with (Run21 (2)). */

@@ -10,9 +10,11 @@
  * One definition. Food, Social and History each declared this object
  * identically and Home inlined it.
  */
+import { EASE_OUT } from "@/lib/motion";
+
 export const pageItemVariant = {
   hidden: { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: EASE_OUT } },
 };
 
 export const pageStaggerContainer = {

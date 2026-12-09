@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Navigation } from "lucide-react";
+import { nearestTurn } from "@/lib/turnAngle";
 import { haversine, bearing } from "../../lib/gps";
 import type { GPSPoint } from "../../lib/gps";
 import { nearDistanceLabel } from "../../lib/runLabels";
@@ -34,6 +36,9 @@ export default function BackToStartChip({
   /* Before the early return — a hook after a conditional `return null`
      would run on some renders and not others. */
   const unit = useDistanceUnit();
+  /* The angle the arrow was last drawn at, counted on past 360 so it
+     always turns the short way (`nearestTurn`). */
+  const [drawn, setDrawn] = useState<number | null>(null);
   if (!currentPoint || points.length < 2) return null;
 
   const start = points[0];
@@ -62,6 +67,8 @@ export default function BackToStartChip({
       : null;
   const relative =
     heading != null ? (bearingToStart - heading + 360) % 360 : null;
+  const turn = relative != null ? nearestTurn(drawn, relative) : null;
+  if (turn != null && turn !== drawn) setDrawn(turn);
 
   return (
     <div
@@ -75,10 +82,10 @@ export default function BackToStartChip({
         className="size-3.5 shrink-0 text-running"
         aria-hidden="true"
         style={
-          relative != null
+          turn != null
             ? {
-                transform: `rotate(${relative}deg)`,
-                transition: "transform .3s",
+                transform: `rotate(${turn}deg)`,
+                transition: "transform 300ms var(--ease-out)",
               }
             : { opacity: 0.4 }
         }

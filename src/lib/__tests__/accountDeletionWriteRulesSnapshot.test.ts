@@ -157,6 +157,10 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   // false`). Written only by the getInviteCode and redeemInvite callables,
   // both actor-locked for deletion; the executor sweeps by the uid field.
   "match /inviteCodes/{code}",
+  // Soc17 call 1: a shared card's copy, fully client-locked. Written only
+  // by the sharedCard callable (actor-locked for deletion, the freeze read
+  // in its transaction); the executor sweeps by the ownerUid field.
+  "match /sharedCards/{token}",
   // SOC-P2c — space-post likes. Client READ only ("did I like this");
   // ALL writes are server-only via toggleSpacePostLikeCallable, whose
   // deletion actor-lock (assertCallableActorNotDeleting) covers the
@@ -218,6 +222,9 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   // reading the deletion state in their transaction; the executor sweeps
   // the credits (USER_SUBCOLLECTIONS, userPulseCredits).
   "match /pulse/{dateKey}",
+  // Setup counts: a day's totals with no identifier, written only by the
+  // server (countSetupStep, onAuthUserCreated); no client reads or writes.
+  "match /setupCounts/{dateKey}",
   // Run27 call 11: a Space's members' sessions and its week. No client
   // writes either. The rows route a public post to the Spaces its author
   // is in, and the week is a figure that names no one; the triggers that
@@ -237,6 +244,13 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   "match /segments/{segmentId}",
   "match /board/{runnerUid}",
   "match /segmentOwners/{segmentId}",
+  // Run30 call 3: lift boards. No client reads or writes either: the
+  // workout and post triggers write them, reading the deletion state in
+  // their transaction. The executor removes the account's entries
+  // (removeLiftBoardTracesForUser) and its efforts (USER_SUBCOLLECTIONS).
+  "match /users/{uid}/liftEfforts/{effortId}",
+  "match /liftBoards/{exerciseId}",
+  "match /lifters/{lifterUid}",
   // Polish3 call 1: who has blocked this account. Read by that account
   // only; onBlockWritten writes it (system-writer guard), and the
   // executor deletes it both ways (blockedByOwn, blockedByReverse).

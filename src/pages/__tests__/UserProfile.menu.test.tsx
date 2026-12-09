@@ -140,4 +140,12 @@ describe("a profile's More options menu", () => {
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(button).toHaveFocus();
   });
+
+  it("grows its menu from the ⋯ that opened it", async () => {
+    fireEvent.click(await openProfile());
+    const menu = screen.getByRole("menu");
+    expect(menu).toHaveClass("origin-top-right");
+    expect(menu).toHaveClass("starting:opacity-0");
+    expect(menu).toHaveClass("duration-150");
+  });
 });

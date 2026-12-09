@@ -1,5 +1,7 @@
 import { AnimatePresence } from "framer-motion";
+import { ChevronRight, Dumbbell, Footprints } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { Button } from "@/components/ui/Button";
 import { useEffect, useMemo, useRef } from "react";
 import FoodRow, { type FoodRowGroup } from "./FoodRow";
 import { MEAL_LABELS } from "./mealConstants";
@@ -11,10 +13,26 @@ import { useFoodPhotoUrls } from "@/hooks/useFoodPhotoUrls";
 import { formatTimeOfDay } from "@/utils/formatters";
 import { mealPortionCaption } from "@/lib/mealPortion";
 import {
+  sessionFuelCue,
+  type TrainingTimelineSession,
+} from "@/lib/foodTimelineSessions";
+import type { DistanceUnit } from "@/lib/distanceUnits";
+import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+import {
   CALORIE_UNIT,
   formatCalories,
   formatMacro,
 } from "@/utils/formatNutrition";
+
+function formatSessionDistance(
+  distanceM: number,
+  unit: DistanceUnit
+): string {
+  const km = distanceM / 1000;
+  if (unit === "mi") return `${(km * 0.621371).toFixed(1)} mi`;
+  return `${km.toFixed(1)} km`;
+}
 
 /**
  * The Food diary feed — a single chronological timeline (newest first),
@@ -95,23 +113,130 @@ interface FoodTimelineProps {
   /** All visible meal docs for the selected day (pending deletes
    *  already filtered by the parent). */
   meals: Meal[];
+  /** Completed lifts and runs on the selected day (zero extra Firestore
+   *  reads — projected from the shared useTrainingFuelData subscription).
+   *  Interleaved chronologically alongside meals when present. */
+  sessions?: readonly TrainingTimelineSession[];
+  /** Preferred distance unit for run session rows. */
+  distanceUnit?: DistanceUnit;
+  /** Opens the tapped workout or run detail page when provided. */
+  onOpenSession?: (session: TrainingTimelineSession) => void;
   /** Stable id of the row currently swiped open (lifted so at most
    *  one row is open page-wide). */
   openRowId: string | null;
   setOpenRowId: (id: string | null) => void;
   onDelete: (mealIds: string[], foodName: string) => void;
   onEdit: (group: { id: string; foodName: string; meals: Meal[] }) => void;
+  onRepeat?: (group: { id: string; foodName: string; meals: Meal[] }) => void;
   /** The day on screen is today: an empty diary says where today's meals
    *  will show rather than that a past day had none. */
   isToday?: boolean;
 }
 
+function TrainingSessionRow({
+  session,
+  fuelCue,
+  distanceUnit,
+  onOpen,
+}: {
+  session: TrainingTimelineSession;
+  fuelCue: string | null;
+  distanceUnit: DistanceUnit;
+  onOpen?: (session: TrainingTimelineSession) => void;
+}) {
+  const isRun = session.kind === "run";
+  const Icon = isRun ? Footprints : Dumbbell;
+  const statsParts: string[] = [];
+  if (isRun && session.distanceM) {
+    statsParts.push(formatSessionDistance(session.distanceM, distanceUnit));
+  }
+  if (session.durationMinutes) {
+    statsParts.push(`${session.durationMinutes} min`);
+  }
+  if (!isRun && session.exerciseCount && !session.durationMinutes) {
+    statsParts.push(
+      `${session.exerciseCount} ${session.exerciseCount === 1 ? "lift" : "lifts"}`
+    );
+  }
+  if (session.calories > 0) {
+    statsParts.push(`${formatCalories(session.calories)} ${CALORIE_UNIT}`);
+  }
+  if (session.loggedAtMs > 0) {
+    statsParts.push(formatTimeOfDay(new Date(session.loggedAtMs)));
+  }
+
+  const content = (
+    <div className="flex w-full items-center gap-3 text-left">
+      <div
+        aria-hidden="true"
+        className={cn(
+          "flex size-10 shrink-0 items-center justify-center rounded-lg",
+          isRun ? "bg-running/12 text-running" : "bg-lifting/12 text-lifting"
+        )}
+      >
+        <Icon className="size-4" />
+      </div>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="truncate text-sm font-semibold text-foreground">
+          {session.title}
+        </p>
+        {statsParts.length > 0 && (
+          <p className="truncate font-mono text-xs tabular-nums text-muted-foreground">
+            {statsParts.join(" · ")}
+          </p>
+        )}
+        {fuelCue && (
+          <p className="truncate text-xs text-muted-foreground">{fuelCue}</p>
+        )}
+      </div>
+      {onOpen && (
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      )}
+    </div>
+  );
+
+  if (onOpen) {
+    return (
+      <div data-training-timeline-row={session.kind} className="px-1.5 py-1">
+        <Button
+          variant="ghost"
+          fullWidth
+          onClick={() => {
+            haptic("light");
+            onOpen(session);
+          }}
+          aria-label={`${session.title}, view session`}
+          className="h-auto justify-start rounded-lg px-2 py-2.5 font-normal"
+        >
+          {content}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-training-timeline-row={session.kind}
+      className="px-3.5 py-3"
+    >
+      {content}
+    </div>
+  );
+}
+
 export default function FoodTimeline({
   meals,
+  sessions = [],
+  distanceUnit = "km",
+  onOpenSession,
   openRowId,
   setOpenRowId,
   onDelete,
   onEdit,
+  onRepeat,
   isToday = true,
 }: FoodTimelineProps) {
   // A serving step must copy/remove an equivalent recorded portion.
@@ -196,44 +321,83 @@ export default function FoodTimeline({
     }
   });
 
+  const emptyMealsNotice = (
+    <div data-food-diary-empty="" className="flex items-center gap-3 py-1">
+      <img
+        src={foodArtUrl("plate")}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        draggable={false}
+        className="size-12 shrink-0 rounded-lg bg-muted object-contain p-0.5 opacity-60 grayscale"
+      />
+      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+        {emptyDiaryLine(isToday)}
+      </p>
+    </div>
+  );
+
   /* An empty day is a row, not the hexagon "nothing yet" block, which is
      for no results and errors (DS4, DESIGN_GUIDE §0 rule 11): the plate a
      meal without a name of its own is drawn with, greyed, and where the
-     day's meals will show. */
-  if (entries.length === 0) {
-    return (
-      <div
-        data-food-diary-empty=""
-        className="flex items-center gap-3 rounded-xl bg-card p-3 card-shadow"
-      >
-        <img
-          src={foodArtUrl("plate")}
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          draggable={false}
-          className="size-12 shrink-0 rounded-lg bg-muted object-contain p-0.5 opacity-60 grayscale"
-        />
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {emptyDiaryLine(isToday)}
-        </p>
-      </div>
-    );
+     day's meals will show. It sits on the page: a card would hold only a
+     sentence. */
+  if (entries.length === 0 && sessions.length === 0) {
+    return emptyMealsNotice;
   }
 
-  return (
+  type TimelineNode =
+    | { kind: "meal"; sortMs: number; group: (typeof entries)[number] }
+    | { kind: "session"; sortMs: number; session: TrainingTimelineSession };
+
+  const timelineNodes: TimelineNode[] = [
+    ...entries.map((group) => ({
+      kind: "meal" as const,
+      sortMs: group.latestMs,
+      group,
+    })),
+    ...sessions.map((session) => ({
+      kind: "session" as const,
+      sortMs: session.loggedAtMs,
+      session,
+    })),
+  ].sort((a, b) => b.sortMs - a.sortMs);
+
+  const hasSessions = sessions.length > 0;
+  const sessionSummaryLabel = (() => {
+    if (!hasSessions) return null;
+    const lifts = sessions.filter((s) => s.kind === "lift").length;
+    const runs = sessions.filter((s) => s.kind === "run").length;
+    const parts: string[] = [];
+    if (lifts > 0) parts.push(`${lifts} ${lifts === 1 ? "lift" : "lifts"}`);
+    if (runs > 0) parts.push(`${runs} ${runs === 1 ? "run" : "runs"}`);
+    return parts.join(", ");
+  })();
+
+  const card = (
     /* No `layout` on the card: its rows fold their own height when one is
        deleted, and the card's own tween stretched the rows inside it. */
     <div
-      className="bg-card rounded-xl overflow-hidden card-shadow"
+      className="bg-card rounded-xl overflow-hidden surface-flat"
       style={{ contain: "layout paint" }}
     >
       {/* Header caption — item count answers "did I log all five
           things?" at a glance; totals stay the hero card's job. */}
       <div className="px-3.5 pt-3.5 pb-2">
         <SectionLabel>
-          Food log {" · "}
-          {entries.length} {entries.length === 1 ? "item" : "items"}
+          {hasSessions ? "Day log" : "Food log"}
+          {entries.length > 0 && (
+            <>
+              {" · "}
+              {entries.length} {entries.length === 1 ? "item" : "items"}
+            </>
+          )}
+          {sessionSummaryLabel && (
+            <>
+              {" · "}
+              {sessionSummaryLabel}
+            </>
+          )}
         </SectionLabel>
       </div>
 
@@ -242,7 +406,20 @@ export default function FoodTimeline({
             and the rows below slide up into its place (Pol1). Not on the
             first paint: the day's rows are simply there. */}
         <AnimatePresence initial={false}>
-          {entries.map((group) => {
+          {timelineNodes.map((node) => {
+            if (node.kind === "session") {
+              const fuelCue = sessionFuelCue(node.session, meals, isToday);
+              return (
+                <TrainingSessionRow
+                  key={`session-${node.session.kind}-${node.session.id}`}
+                  session={node.session}
+                  fuelCue={fuelCue}
+                  distanceUnit={distanceUnit}
+                  onOpen={onOpenSession}
+                />
+              );
+            }
+            const { group } = node;
             // Rows with the same name read alike, so the portion's
             // details name each one: after the row's own words in the
             // row's name, and in its Delete label.
@@ -268,7 +445,14 @@ export default function FoodTimeline({
                     .filter(Boolean)
                     .join(", ")
                 : undefined;
-            const portionCaption = mealPortionCaption(group.meals[0]);
+            /* One meal's portion, on a row of one meal. A row of several
+               says their total in its pill ("2 servings"), so a caption of
+               one of them ("1 serving") under it said a second, smaller
+               count (owner's recording, 29 November 2026). */
+            const portionCaption =
+              group.meals.length === 1
+                ? mealPortionCaption(group.meals[0])
+                : null;
             const rowGroup: FoodRowGroup = {
               id: group.id,
               foodName: group.foodName,
@@ -292,8 +476,7 @@ export default function FoodTimeline({
                   <>
                     {/* The portion leads ("1.5 servings · Lunch · 13:17"):
                         a wrong serving is spotted from the diary or not
-                        at all. Grouped rows share one portion, so the
-                        first meal's is every meal's. */}
+                        at all. A grouped row's total is its pill. */}
                     {portionCaption && (
                       <>
                         <span className="font-mono tabular-nums">
@@ -329,6 +512,18 @@ export default function FoodTimeline({
                     meals: group.meals,
                   });
                 }}
+                onRepeat={
+                  onRepeat
+                    ? () => {
+                        setOpenRowId(null);
+                        onRepeat({
+                          id: group.id,
+                          foodName: group.foodName,
+                          meals: group.meals,
+                        });
+                      }
+                    : undefined
+                }
               />
             );
           })}
@@ -336,4 +531,15 @@ export default function FoodTimeline({
       </div>
     </div>
   );
+
+  if (entries.length === 0) {
+    return (
+      <div className="space-y-3">
+        {card}
+        {emptyMealsNotice}
+      </div>
+    );
+  }
+
+  return card;
 }

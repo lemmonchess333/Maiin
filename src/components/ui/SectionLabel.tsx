@@ -28,8 +28,8 @@ interface SectionLabelProps {
 }
 
 const TIER_CLASSES: Record<SectionLabelTier, string> = {
-  caption: "text-xs font-semibold text-muted-foreground",
-  section: "text-xs font-bold text-foreground",
+  caption: "text-xs font-medium text-muted-foreground",
+  section: "text-xs font-semibold text-foreground",
 };
 
 /**

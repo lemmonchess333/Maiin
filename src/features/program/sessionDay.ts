@@ -55,6 +55,7 @@ export function sessionDayContext(
     rest: {
       fixedRest: profile?.defaultRestSeconds,
       sessionMinutes: programState?.sessionMinutes,
+      ...(loadUnit ? { loadUnit } : {}),
     },
     budgetMinutes:
       usualLiftBudget(programState, profile?.liftTimeBudgetMinutes) ?? 60,

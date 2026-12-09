@@ -1,0 +1,120 @@
+/**
+ * The streak against sessions done on another day than the week gave them.
+ *
+ * A three-day lifter (Mon, Wed, Fri) who logs no food: three weeks on
+ * their days, then a week where each lift is done the day after (Tue, Thu,
+ * Sat). Every lift of the week is done; the week's picture calls none
+ * missed (TrainWk1: a lift whose day passes moves on by itself).
+ *
+ * A runner (Tue, Thu, Sun runs, dated): the Sunday long run done on
+ * Saturday, then the Thursday run done on Wednesday the next week.
+ */
+import { describe, expect, it } from "vitest";
+import { computeStreakSpan } from "@/features/streaks/useStreaks";
+import { plannedRestDays } from "@/features/streaks/restDays";
+import { layOutWeek } from "@/lib/layOutWeek";
+import type { UserProfile } from "@/lib/auth";
+import type { ProgramState, ScheduledRunDay } from "@/features/program/programTypes";
+import { day } from "./capture";
+
+const schedule = (kinds: string[]) => kinds.map((type, d) => ({ day: d, type }));
+// Sunday first.
+const LIFTER = schedule(["rest", "lift", "rest", "lift", "rest", "lift", "rest"]);
+const RUNNER = schedule(["run", "rest", "run", "rest", "run", "rest", "rest"]);
+
+const created = { toMillis: () => new Date("2026-10-01T12:00").getTime() };
+
+function liftState(done: Record<number, string>): ProgramState {
+  const mk = (i: number) => ({
+    dayName: `Day ${i + 1}`,
+    dayType: "full",
+    exercises: [{ instanceId: `e${i}`, exerciseId: "squat", name: "Squat", sets: 3, reps: 5, weight: 60 }],
+    completed: done[i] !== undefined,
+    ...(done[i] !== undefined ? { completedWorkoutId: `w-${done[i]}` } : {}),
+  });
+  return {
+    workouts: [mk(0), mk(1), mk(2)],
+    weekNumber: 4,
+    liftWeekKey: "2026-11-16",
+  } as unknown as ProgramState;
+}
+
+describe("streak", () => {
+  it("a lifter who does each lift the day after its day", () => {
+    const profile = { weekSchedule: LIFTER, createdAt: created } as unknown as UserProfile;
+    const onSchedule: string[] = [];
+    // Three weeks on their days: Mondays 26 Oct, 2 Nov, 9 Nov.
+    for (const mon of ["2026-10-26", "2026-11-02", "2026-11-09"])
+      onSchedule.push(mon, day(mon, 2), day(mon, 4));
+    const mon = "2026-11-16";
+    const sat = day(mon, 5);
+    const run = (shifted: boolean) => {
+      const thisWeek = shifted
+        ? [day(mon, 1), day(mon, 3), day(mon, 5)]
+        : [mon, day(mon, 2), day(mon, 4)];
+      const active = new Set([...onSchedule, ...thisWeek]);
+      const state = liftState({ 0: thisWeek[0], 1: thisWeek[1], 2: thisWeek[2] });
+      const plan = { profile, startKey: "2026-10-01", programState: state };
+      const rest = plannedRestDays(plan, "2026-10-20", sat, sat);
+      const span = computeStreakSpan(active, new Date(sat + "T20:00"), undefined, rest);
+      const layout = layOutWeek({
+        weekKey: mon,
+        today: sat,
+        profile,
+        programState: state,
+        workouts: thisWeek.map((d) => ({ id: `w-${d}`, date: d })),
+        runs: [],
+        claimMap: new Map(),
+      });
+      const words = layout.days.map((d) => `${d.date.slice(8)}:${d.rest ?? d.lanes.lift}`).join(" ");
+      return { streak: span.streak, words, count: `${layout.count.lifts.done} of ${layout.count.lifts.planned}` };
+    };
+    const a = run(false);
+    const b = run(true);
+    console.log("on their days:", a);
+    console.log("a day later:  ", b);
+    expect(b.streak).toBeLessThan(a.streak);
+  });
+
+  it("a runner who runs a planned run a day early, twice in eight days", () => {
+    const profile = { weekSchedule: RUNNER, createdAt: created, runMode: "structured" } as unknown as UserProfile;
+    const mon = "2026-11-16";
+    const runDays: ScheduledRunDay[] = [day(mon, 1), day(mon, 3), day(mon, 6)].map(
+      (date, i) =>
+        ({
+          id: `rd-${date}`,
+          date,
+          weekKey: mon,
+          dayIndex: new Date(date + "T12:00").getDay(),
+          templateId: i === 2 ? "long_time_75" : "easy_30",
+          type: i === 2 ? "long" : "easy",
+          status: "planned",
+          completed: false,
+        }) as unknown as ScheduledRunDay
+    );
+    const state = { workouts: [], runDays, weekNumber: 3 } as unknown as ProgramState;
+    const plan = { profile, startKey: "2026-10-01", programState: state };
+    // Earlier weeks: runs on Tue, Thu, Sun.
+    const before: string[] = [];
+    for (const m of ["2026-10-26", "2026-11-02", "2026-11-09"]) before.push(day(m, 1), day(m, 3), day(m, 6));
+    const sun = day(mon, 6);
+    const asPlanned = new Set([...before, day(mon, 1), day(mon, 3), sun]);
+    // The Thursday run done Wednesday, the Sunday long run done Saturday.
+    const early = new Set([...before, day(mon, 1), day(mon, 2), day(mon, 5)]);
+    const rest = plannedRestDays(plan, "2026-10-20", sun, sun);
+    const a = computeStreakSpan(asPlanned, new Date(sun + "T20:00"), undefined, rest);
+    const b = computeStreakSpan(early, new Date(sun + "T20:00"), undefined, rest);
+    console.log("runner on Sunday evening, as planned:", a.streak, "two runs a day early:", b.streak);
+    // The next morning, with next week's runs written (Tue, Thu, Sun).
+    const nextMon = day(mon, 7);
+    const nextDays = [day(nextMon, 1), day(nextMon, 3), day(nextMon, 6)].map(
+      (date) => ({ ...runDays[0], id: `rd-${date}`, date, weekKey: nextMon, dayIndex: new Date(date + "T12:00").getDay() })
+    );
+    const planMon = { profile, startKey: "2026-10-01", programState: { ...state, runDays: nextDays } as ProgramState };
+    const restMon = plannedRestDays(planMon, "2026-10-20", nextMon, nextMon);
+    const c = computeStreakSpan(asPlanned, new Date(nextMon + "T09:00"), undefined, restMon);
+    const d = computeStreakSpan(early, new Date(nextMon + "T09:00"), undefined, restMon);
+    console.log("runner on Monday morning, as planned:", c.streak, "two runs a day early:", d.streak);
+    expect(d.streak).toBeLessThan(c.streak);
+  });
+});

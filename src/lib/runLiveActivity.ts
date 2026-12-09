@@ -79,6 +79,7 @@ let activityId: string | null = null;
 let starting: Promise<void> | null = null;
 let lastUpdateAt = 0;
 let lastPayloadKey = "";
+let lastPaused = false;
 /** Updates sent while the run was moving, which is what turns the pose. */
 let movingUpdates = 0;
 let listening = false;
@@ -136,6 +137,8 @@ const runGlyph = (size: number): LayoutElement => ({
   type: "image",
   properties: [
     { systemName: "figure.run" },
+    { resizable: true },
+    { contentMode: "fit" },
     { color: CORAL },
     { width: size },
     { height: size },
@@ -350,6 +353,7 @@ async function beginRunActivity(data: RunActivityData): Promise<void> {
     activityId = result.activityId;
     lastUpdateAt = Date.now();
     lastPayloadKey = JSON.stringify(data);
+    lastPaused = Boolean(data.paused);
     movingUpdates = 0;
   } catch (err) {
     logger.warn("[runLiveActivity] start failed", err);
@@ -359,18 +363,22 @@ async function beginRunActivity(data: RunActivityData): Promise<void> {
 /**
  * Push fresh stats. Throttled to one OS call per MIN_UPDATE_INTERVAL_MS
  * and skipped entirely when nothing changed — ActivityKit budgets
- * updates, and the caller ticks every second.
+ * updates, and the caller ticks every second. Pause/resume transitions
+ * bypass the throttle so the lock-screen badge reacts immediately.
  */
 export async function updateRunActivity(data: RunActivityData): Promise<void> {
   if (activityId === null) return;
   const key = JSON.stringify(data);
   const now = Date.now();
+  const paused = Boolean(data.paused);
+  const pausedChanged = paused !== lastPaused;
   if (key === lastPayloadKey) return;
-  if (now - lastUpdateAt < MIN_UPDATE_INTERVAL_MS) return;
+  if (!pausedChanged && now - lastUpdateAt < MIN_UPDATE_INTERVAL_MS) return;
   // Claim the slot before the await so a per-second caller can't stack
   // parallel updates while one is in flight.
   lastUpdateAt = now;
   lastPayloadKey = key;
+  lastPaused = paused;
   // A paused run holds its pose.
   if (!data.paused) movingUpdates += 1;
   const step = Math.floor(movingUpdates / UPDATES_PER_POSE);
@@ -393,6 +401,7 @@ export async function endRunActivity(final?: RunActivityData): Promise<void> {
   const id = activityId;
   activityId = null;
   lastPayloadKey = "";
+  lastPaused = false;
   if (id === null) return;
   try {
     const plugin = (await loadLiveActivities())?.plugin;
@@ -415,5 +424,6 @@ export function __resetRunActivityForTests(): void {
   starting = null;
   lastUpdateAt = 0;
   lastPayloadKey = "";
+  lastPaused = false;
   movingUpdates = 0;
 }

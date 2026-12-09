@@ -26,6 +26,11 @@ import { createRequire } from "node:module";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { generateSchedule } from "@/lib/scheduleUtils";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 
 import type { ProgramState } from "../programTypes";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
@@ -142,6 +147,9 @@ import {
   MAX_OUTBOX_ENTRIES,
 } from "../commandOutbox";
 import { addedExerciseWeight } from "../startingLoads";
+import { buildPlan } from "../planBuilder";
+import { liftPlanInput, savedLiftPlan } from "../liftPlanInput";
+import type { UserProfile } from "@/lib/auth";
 
 const PROGRAM = "users/test-user-1/programState/current";
 
@@ -1041,4 +1049,123 @@ it("reports failed and rolls back when the command queue is full", async () => {
     "Couldn’t save that change on this device. Try again.",
     expect.anything()
   );
+});
+
+/**
+ * H22: "keep this focus" makes the block's focus the person's own on the
+ * app's profile too. A Lift plan save builds from `profile.primaryGoal`
+ * (`savedLiftPlan`); left at the focus from before the block, the next
+ * save, even a kit-only one, wrote that back.
+ */
+describe("keeping a block's focus (H22)", () => {
+  it("puts the focus on the profile, so a Lift plan save keeps it", async () => {
+    seedFirestore({
+      [PROGRAM]: {
+        weekNumber: 9,
+        splitType: "upper_lower",
+        goal: "recomp",
+        primaryGoal: "strength",
+        workouts: [
+          {
+            dayName: "Push",
+            dayType: "upper",
+            completed: false,
+            exercises: [ex("i-a", "Alpha")],
+          },
+        ],
+        runDays: [],
+        trainingBlock: {
+          id: "blk1",
+          owned: true,
+          focus: "strength",
+          pace: "standard",
+          durationWeeks: 8,
+          startDate: "2026-03-02",
+          goalBefore: "hypertrophy",
+        },
+        settings: { autoProgression: true, smallPlates: false },
+      } as unknown as Record<string, unknown>,
+    });
+    const hook = renderHook(() => useProgram());
+    await waitFor(() =>
+      expect(hook.result.current.programState?.trainingBlock).toBeTruthy()
+    );
+    stableUpdateProfile.mockClear();
+    let kept = false;
+    await act(async () => {
+      kept = await hook.result.current.keepTrainingBlockFocus();
+    });
+    expect(kept).toBe(true);
+    expect(stableUpdateProfile).toHaveBeenCalledWith({
+      primaryGoal: "strength",
+    });
+
+    // The next Lift plan save, from the profile as the app now holds it,
+    // with only the kit changed.
+    const profile = {
+      ...stableProfile,
+      ...(stableUpdateProfile.mock.calls[0] as unknown as [object])[0],
+    } as unknown as UserProfile;
+    const programState = hook.result.current.programState as ProgramState;
+    const saved = savedLiftPlan(profile);
+    const built = buildPlan({
+      ...liftPlanInput({
+        profile,
+        programState,
+        saved,
+        draft: { ...saved, equipment: "home_gym" },
+        recentLayoff: "none",
+        recentRuns: null,
+      }),
+      currentDate: "2026-05-12",
+    });
+    expect(built.programState.primaryGoal).toBe("strength");
+  });
+});
+
+/**
+ * M31c: a lighter week queued offline was held to the lift week's NUMBER
+ * alone. A week with no lift trained holds the number, so the queue
+ * replayed after the Monday rollover lightened the next calendar week,
+ * which nobody had asked about. The command names the lift week it was
+ * planned against, and the server refuses it anywhere else.
+ */
+describe("a lighter week queued offline (M31c)", () => {
+  it("names its lift week, so a replay after a quiet week is refused", async () => {
+    const hook = await mounted();
+    const state = hook.result.current.programState as ProgramState;
+    expect(state.liftWeekKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    sendProgramCommand.mockRejectedValue(
+      callableError("functions/unavailable")
+    );
+    await act(async () => {
+      await hook.result.current.applyDeloadWeek();
+    });
+    expect(outboxLength("test-user-1")).toBe(1);
+    const queued = sendProgramCommand.mock.calls[0][0];
+    expect(queued).toMatchObject({
+      kind: "applyDeloadWeek",
+      expectedWeekNumber: state.weekNumber,
+      expectedWeekKey: state.liftWeekKey,
+    });
+
+    // Back on Monday: nothing was lifted, so the rollover held the number
+    // and moved the lift week on.
+    const { applyProgramCommand } = createRequire(import.meta.url)(
+      "../../../../functions/lib/programCommands"
+    ) as {
+      applyProgramCommand: (args: Record<string, unknown>) => unknown;
+    };
+    const nextWeekKey = localDateString(
+      addLocalDays(parseLocalDate(state.liftWeekKey as string), 7)
+    );
+    expect(() =>
+      applyProgramCommand({
+        state: { ...state, liftWeekKey: nextWeekKey },
+        profile: {},
+        command: queued,
+        now: 1,
+      })
+    ).toThrow("Your training week changed since you started.");
+  });
 });
