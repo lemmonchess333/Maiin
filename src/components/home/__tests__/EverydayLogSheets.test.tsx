@@ -154,6 +154,21 @@ describe("everyday entry sheets", () => {
       readDoc(`users/u1/bodyweightLogs/${localDateString()}`)?.weight
     ).toBe(81.6);
   });
+  it("logs a whole-stone weight when the pounds field is left blank", async () => {
+    const close = vi.fn();
+    render(<WeightLogSheet uid="u1" unit="st" onClose={close} />);
+    fireEvent.change(screen.getByLabelText("Weight (st)"), {
+      target: { value: "12" },
+    });
+    fireEvent.change(screen.getByLabelText("Pounds"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Log" }));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(
+      readDoc(`users/u1/bodyweightLogs/${localDateString()}`)?.weight
+    ).toBeCloseTo(168 / 2.20462, 2);
+  });
   it("treats an explicitly typed rounded weight as an edit", async () => {
     const close = vi.fn();
     render(
@@ -349,6 +364,68 @@ describe("weight sheet — what changed since last time", () => {
     const classes = caption.closest("p")!.className;
     expect(classes).toMatch(/text-muted-foreground/);
     expect(classes).not.toMatch(/text-(success|destructive|running)/);
+  });
+
+  it("compares editing today's weigh-in against the prior weigh-in rather than itself", () => {
+    const today = localDateString();
+    render(
+      <WeightLogSheet
+        uid="u1"
+        unit="kg"
+        initialKg={97.8}
+        lastLoggedDate={today}
+        previousKg={97.2}
+        previousLoggedDate="2026-09-01"
+        onClose={vi.fn()}
+      />
+    );
+    expect(caption()).toMatch(/\+0\.6 kg vs 1 Sep/);
+    expect(caption()).not.toContain("Same as your last weigh-in");
+  });
+
+  it("says Logged today when editing the only weigh-in", () => {
+    const today = localDateString();
+    render(
+      <WeightLogSheet
+        uid="u1"
+        unit="kg"
+        initialKg={97.8}
+        lastLoggedDate={today}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Logged today")).toBeInTheDocument();
+    expect(screen.queryByText(/Same as your last weigh-in/)).toBeNull();
+  });
+
+  it("shows target context and collapses Today's drinks past 4 entries in WaterSizeSheet", () => {
+    const drinks = Array.from({ length: 6 }, (_, i) => ({
+      id: `d${i}`,
+      ml: 500,
+      at: new Date(2026, 11, 4, 8, i).getTime(),
+    }));
+    render(
+      <WaterSizeSheet
+        open
+        onClose={vi.fn()}
+        onLog={vi.fn()}
+        totalMl={3000}
+        targetMl={2000}
+        drinks={drinks}
+        onRemoveDrink={vi.fn()}
+      />
+    );
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && /3 L.*2 L reached/.test(el.textContent ?? "")
+      )
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 6 drinks" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
   });
 });
 

@@ -1,7 +1,8 @@
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, ChevronRight } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { useUid } from "@/lib/auth";
 import { useUserPRMap } from "@/hooks/useUserPRMap";
+import { epley1RMExact } from "@/lib/analytics";
 import {
   getRepBucket,
   repBucketLabel,
@@ -13,6 +14,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { formatLoad, liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
+import ProfileLink from "@/components/social/ProfileLink";
 
 interface Props {
   open: boolean;
@@ -41,6 +43,21 @@ function formatDate(iso: string): string {
   return formatDayMonth(d);
 }
 
+/** Look up an exercise in the user's PR map by exact name first, then
+ *  case-insensitive trimmed match so minor casing differences still match. */
+function findExerciseBuckets(
+  prMap: ReturnType<typeof useUserPRMap>["prMap"],
+  exerciseName: string
+) {
+  if (!prMap) return null;
+  if (prMap[exerciseName]) return prMap[exerciseName];
+  const key = exerciseName.trim().toLowerCase();
+  for (const [name, buckets] of Object.entries(prMap)) {
+    if (name.trim().toLowerCase() === key) return buckets;
+  }
+  return null;
+}
+
 /**
  * Compare-this-lift sheet (PR 4.5).
  *
@@ -48,12 +65,6 @@ function formatDate(iso: string): string {
  * card. Surfaces their best lift in the same rep range alongside the
  * author's set so they can answer "how do I stack up?" without
  * leaving the feed.
- *
- * Comparison is rep-bucketed via prTracking.getRepBucket so a 4×6
- * Bench Press at 100kg compares against the user's best in the 8rm
- * bucket (covers reps 4-8) — close enough to be meaningfully
- * comparable, doesn't insist on exact reps which would frequently
- * miss matches.
  */
 export default function ExerciseCompareSheet({
   open,
@@ -69,33 +80,57 @@ export default function ExerciseCompareSheet({
   const liftUnit = useLiftUnit();
   const { prMap, loading, error } = useUserPRMap(open ? uid : null);
 
+  const isBodyweight = authorTargetWeightKg <= 0;
   const bucket = getRepBucket(authorTargetReps);
-  const yourPR: ExercisePR | null = prMap?.[exerciseName]?.[bucket] ?? null;
-  const delta = yourPR ? yourPR.weight - authorTargetWeightKg : 0;
+  const exerciseBuckets = findExerciseBuckets(prMap, exerciseName);
+  const yourPR: ExercisePR | null = exerciseBuckets?.[bucket] ?? null;
 
-  const Icon = delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
+  // Compare reps for bodyweight movements (avoiding a bogus "Matched" on
+  // 0 - 0 kg) and estimated 1RM for weighted lifts when both have weight
+  // and reps, falling back to raw weight when reps match.
+  const delta = yourPR
+    ? isBodyweight
+      ? yourPR.reps - authorTargetReps
+      : yourPR.weight - authorTargetWeightKg
+    : 0;
+  const yourE1rm =
+    yourPR && !isBodyweight && yourPR.weight > 0 && yourPR.reps > 0
+      ? epley1RMExact(yourPR.weight, yourPR.reps)
+      : null;
+  const authorE1rm =
+    !isBodyweight && authorTargetWeightKg > 0 && authorTargetReps > 0
+      ? epley1RMExact(authorTargetWeightKg, authorTargetReps)
+      : null;
+  const e1rmDelta =
+    yourE1rm !== null && authorE1rm !== null ? yourE1rm - authorE1rm : null;
+
+  const displayDelta =
+    !isBodyweight && yourPR && yourPR.reps !== authorTargetReps && e1rmDelta !== null
+      ? e1rmDelta
+      : delta;
+  const Icon =
+    displayDelta > 0 ? TrendingUp : displayDelta < 0 ? TrendingDown : Minus;
 
   const handleOpenChange = (next: boolean) => {
     if (!next) onClose();
   };
 
   return (
-    // Sprint 3 follow-up sweep: vaul boilerplate replaced with shared
-    // BottomSheet primitive. Inline Loader2 also migrated to the
-    // Spinner primitive while in here.
     <BottomSheet
       open={open}
       onOpenChange={handleOpenChange}
       title={exerciseName}
       description={`Comparing best at ${repBucketLabel(bucket).toLowerCase()}`}
     >
-      <div className="px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Their set */}
         <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <SectionLabel>Their set</SectionLabel>
           <p className="text-sm font-mono tabular-nums text-foreground mt-1">
             {authorSummary ||
-              `${authorSetCount}×${authorTargetReps}×${formatLoad(authorTargetWeightKg, liftUnit)}`}
+              (isBodyweight
+                ? `${authorSetCount}×${authorTargetReps} reps`
+                : `${authorSetCount}×${authorTargetReps}×${formatLoad(authorTargetWeightKg, liftUnit)}`)}
           </p>
         </div>
 
@@ -121,7 +156,7 @@ export default function ExerciseCompareSheet({
           <div className="rounded-xl bg-muted/50 px-3.5 py-3">
             <SectionLabel>Your best</SectionLabel>
             <p className="text-sm text-muted-foreground mt-1">
-              No record yet — log this exercise to start tracking.
+              Log this exercise to see your record here.
             </p>
           </div>
         )}
@@ -132,12 +167,19 @@ export default function ExerciseCompareSheet({
               <SectionLabel>Your best</SectionLabel>
               <div className="flex items-baseline justify-between mt-1">
                 <p className="text-sm font-mono tabular-nums text-foreground">
-                  {yourPR.reps}×{formatLoad(yourPR.weight, liftUnit)}
+                  {isBodyweight || yourPR.weight <= 0
+                    ? `${yourPR.reps} reps`
+                    : `${yourPR.reps}×${formatLoad(yourPR.weight, liftUnit)}`}
                 </p>
                 <p className="text-xs text-muted-foreground font-mono tabular-nums">
                   {formatDate(yourPR.date)}
                 </p>
               </div>
+              {yourE1rm !== null && (
+                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-1">
+                  Est. 1RM {formatLoad(Math.round(yourE1rm), liftUnit)}
+                </p>
+              )}
             </div>
 
             {/* Delta chip — purely informative; no failure-state
@@ -147,26 +189,42 @@ export default function ExerciseCompareSheet({
               className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl"
               style={{
                 background:
-                  delta === 0
+                  Math.round(displayDelta * 10) === 0
                     ? "hsl(var(--muted-foreground) / 0.08)"
                     : THEME.chrome.tint,
-                color: deltaColor(delta),
+                color: deltaColor(Math.round(displayDelta * 10)),
               }}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               <p className="text-xs font-semibold font-mono tabular-nums">
-                {delta === 0
+                {Math.round(displayDelta * 10) === 0
                   ? "Matched"
-                  : `${formatSigned(liftVolumeIn(delta, liftUnit), 1)} ${liftUnitLabel(liftUnit)} vs them`}
+                  : isBodyweight
+                    ? `${formatSigned(delta, 0)} ${Math.abs(delta) === 1 ? "rep" : "reps"} vs them`
+                    : yourPR.reps !== authorTargetReps && e1rmDelta !== null
+                      ? `${formatSigned(liftVolumeIn(e1rmDelta, liftUnit), 1)} ${liftUnitLabel(liftUnit)} est. 1RM vs them`
+                      : `${formatSigned(liftVolumeIn(delta, liftUnit), 1)} ${liftUnitLabel(liftUnit)} vs them`}
               </p>
             </div>
           </>
         )}
 
+        <ProfileLink
+          to={`/history/exercise/${encodeURIComponent(exerciseName)}`}
+          onClick={onClose}
+          className="flex items-center justify-between min-h-[44px] px-3.5 rounded-xl bg-muted/50 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+        >
+          <span>View lift history</span>
+          <ChevronRight
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </ProfileLink>
+
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium transition-transform active:scale-[0.98]"
+          className="w-full min-h-[44px] py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium transition-transform active:scale-[0.98]"
         >
           Close
         </button>

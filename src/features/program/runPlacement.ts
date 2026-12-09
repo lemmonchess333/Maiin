@@ -1,5 +1,6 @@
 import { weekPosition } from "@/lib/dateHelpers";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
 const gap = (a: number, b: number) =>
   Math.min(Math.abs(a - b), 7 - Math.abs(a - b));
@@ -180,4 +181,36 @@ export function longRunDaysOf(
   if (longDay === null) return [];
   const pair = backToBacks ? backToBackDayOf(weekSchedule) : null;
   return pair === null ? [longDay] : [longDay, pair];
+}
+
+/** A week's planned run, as far as where its quality session falls. */
+interface PlannedRun {
+  dayIndex: number;
+  templateId: string;
+  userOverride?: string;
+  type?: string;
+  status?: string;
+}
+
+/**
+ * The weekdays (0 = Sunday) of a week's real quality sessions: the plan's
+ * own tempo and interval runs (hills, fartlek and the time trial are
+ * interval sessions), by the session each day holds now, a swap included.
+ * A run skipped is not one. Read off the run days the scheduler built, so
+ * the lift order weighs the quality runs the week holds, never a guess at
+ * them from the week's shape: the scheduler holds a second quality day only
+ * where both are clear of lifting, holds none in a new runner's first
+ * weeks, and moves the one it holds by the long run's day (Pgm9 STATUS).
+ */
+export function plannedQualityRunDays(
+  runDays: readonly PlannedRun[] | null | undefined
+): number[] {
+  const days = new Set<number>();
+  for (const run of runDays ?? []) {
+    if (run.status === "skipped") continue;
+    const id = run.userOverride || run.templateId;
+    const type = RUN_TEMPLATES.find((t) => t.id === id)?.type ?? run.type;
+    if (type === "tempo" || type === "intervals") days.add(run.dayIndex);
+  }
+  return [...days].sort((a, b) => weekPosition(a) - weekPosition(b));
 }

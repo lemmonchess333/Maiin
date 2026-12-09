@@ -141,11 +141,13 @@ describe("the weekly review email", () => {
     expect(weekly()).toHaveLength(1);
   });
 
-  it("goes once, however many runs see it", async () => {
+  it("goes once, however many runs see it, without re-checking Auth or subcollections", async () => {
     await _internals.runSweep(deps);
     deps = makeDeps(MONDAY_8AM + 3_600_000);
     await _internals.runSweep(deps);
     expect(deps.sendEmail).not.toHaveBeenCalled();
+    expect(deps.shouldProceed).not.toHaveBeenCalled();
+    expect(deps.getAccount).not.toHaveBeenCalled();
   });
 
   it("does not go for a week with nothing in it", async () => {

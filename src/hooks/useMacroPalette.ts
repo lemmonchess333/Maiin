@@ -4,9 +4,10 @@ import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 /**
  * Returns a macro colour palette split into two tracks:
  *   • `accent` — the fills: tile backgrounds (at 10% alpha), dots, bars,
- *     chart fills and lines. Protein and fat follow the theme (DS10 call
- *     3: the dark theme's are under 3:1 on white, so light takes
- *     `MACROS_LIGHT`); carbs and the food orange are the same in both.
+ *     chart fills and lines. The macros follow the theme (DS10 call 3:
+ *     the dark theme's are under 3:1 on white, so light takes
+ *     `MACROS_LIGHT`; carbs' calmer wheat is dark's alone, 28 November
+ *     2026); the food orange is the same in both.
  *   • `text`   — the colour a macro's words take: the text colour for the
  *     three macros, with the macro's swatch (`MacroSwatch`) beside them,
  *     and the food orange's AA step for calories.
@@ -21,7 +22,7 @@ export function useMacroPalette() {
 
   const accent = {
     protein: isDark ? THEME.macros.protein : MACROS_LIGHT.protein,
-    carbs: THEME.macros.carbs,
+    carbs: isDark ? THEME.macros.carbs : MACROS_LIGHT.carbs,
     fat: isDark ? THEME.macros.fat : MACROS_LIGHT.fat,
     nutrition: THEME.semantic.nutrition,
   } as const;

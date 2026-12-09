@@ -17,9 +17,13 @@ import {
 } from "@/lib/liveActivitySetting";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
+import { isNativePlatform } from "@/lib/platform";
 
 export default function LiveActivitiesGroup() {
   const [on, setOn] = useState(liveActivitiesOn);
+
+  // Lock Screen / Dynamic Island Live Activities only exist in the native app.
+  if (!isNativePlatform()) return null;
 
   function flip() {
     const next = !on;
@@ -36,7 +40,7 @@ export default function LiveActivitiesGroup() {
     <SettingsGroup title="Lock Screen">
       <SettingsRow
         label="Live Activities"
-        description="Your run or workout on the Lock Screen and in the Dynamic Island while it’s going"
+        description="Your run or workout while it’s going"
         trailing={
           <Toggle label="Live Activities" checked={on} onChange={flip} />
         }

@@ -20,6 +20,7 @@
  * the bare `energy-kcal` field is often per SERVING and is never read.
  */
 import { parseServingGrams, round1, safeNum } from "@/lib/foodParseHelpers";
+import type { AthleteMicroKey } from "@/lib/microTargets";
 
 /**
  * The credit Open Food Facts' database licence (ODbL) asks for wherever its
@@ -49,7 +50,30 @@ export interface OffPortion {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Partial<Record<AthleteMicroKey, number>>;
   unitConfidence: "high" | "low";
+}
+
+/**
+ * OFF stores `*_100g` mineral & vitamin values in GRAMS per 100 g (e.g.
+ * `sodium_100g: 0.4` = 400 mg, `vitamin-d_100g: 0.000005` = 5 mcg), except
+ * when `*_unit` explicitly overrides it or values are already scaled.
+ * Convert an OFF `*_100g` value to target unit ("g" | "mg" | "mcg").
+ */
+function offMicroPer100g(
+  nutr: Record<string, unknown>,
+  baseKey: string,
+  targetUnit: "g" | "mg" | "mcg"
+): number {
+  const raw = safeNum(nutr[`${baseKey}_100g`]);
+  if (raw <= 0) return 0;
+  // OFF standardises *_100g to grams; convert grams → targetUnit.
+  if (targetUnit === "mg") return raw * 1000;
+  if (targetUnit === "mcg") return raw * 1_000_000;
+  return raw;
 }
 
 export function offProductToPortion(
@@ -75,6 +99,38 @@ export function offProductToPortion(
     kcal100 > 0 ? kcal100 * factor : 4 * protein + 4 * carbs + 9 * fat
   );
 
+  const fiber100 = safeNum(nutr["fiber_100g"]);
+  const sugar100 = safeNum(nutr["sugars_100g"]);
+  const sodium100Mg =
+    offMicroPer100g(nutr, "sodium", "mg") ||
+    offMicroPer100g(nutr, "salt", "mg") / 2.5;
+
+  const micros: Partial<Record<AthleteMicroKey, number>> = {};
+  const addMicro = (
+    key: AthleteMicroKey,
+    offKey: string,
+    unit: "g" | "mg" | "mcg"
+  ) => {
+    const per100 = offMicroPer100g(nutr, offKey, unit);
+    if (per100 > 0) {
+      const scaled = round1(per100 * factor);
+      if (scaled > 0) micros[key] = scaled;
+    }
+  };
+  addMicro("saturatedFat", "saturated-fat", "g");
+  addMicro("potassium", "potassium", "mg");
+  addMicro("calcium", "calcium", "mg");
+  addMicro("iron", "iron", "mg");
+  addMicro("magnesium", "magnesium", "mg");
+  addMicro("vitaminC", "vitamin-c", "mg");
+  addMicro("vitaminD", "vitamin-d", "mcg");
+  addMicro("caffeine", "caffeine", "mg");
+
+  const hasMicros = Object.keys(micros).length > 0;
+  const fiber = fiber100 > 0 ? round1(fiber100 * factor) : undefined;
+  const sugar = sugar100 > 0 ? round1(sugar100 * factor) : undefined;
+  const sodium = sodium100Mg > 0 ? Math.round(sodium100Mg * factor) : undefined;
+
   return {
     name,
     brand,
@@ -84,6 +140,10 @@ export function offProductToPortion(
     protein,
     carbs,
     fat,
+    ...(fiber !== undefined && fiber > 0 ? { fiber } : {}),
+    ...(sugar !== undefined && sugar > 0 ? { sugar } : {}),
+    ...(sodium !== undefined && sodium > 0 ? { sodium } : {}),
+    ...(hasMicros ? { micros } : {}),
     unitConfidence: servingGrams ? "high" : "low",
   };
 }

@@ -20,10 +20,12 @@
 		B1BE47000000000000000001 /* HeartRateSensorPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1BE47000000000000000001 /* HeartRateSensorPlugin.swift */; };
 		B1000000000000000000000A /* MotionActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000C /* MotionActivityPlugin.swift */; };
 		B15D60000000000000000001 /* AccessibilityPrefsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15D60000000000000000001 /* AccessibilityPrefsPlugin.swift */; };
+		B15D60000000000000000002 /* TroposHapticsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15D60000000000000000002 /* TroposHapticsPlugin.swift */; };
 		B10000000000000000000005 /* TroposWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* TroposWatchApp.swift */; };
 		B10000000000000000000006 /* WatchRunModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* WatchRunModel.swift */; };
 		B10000000000000000000007 /* WatchRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000007 /* WatchRunView.swift */; };
 		B10000000000000000000008 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* Assets.xcassets */; };
+		B1000000000000000000000B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000D /* PrivacyInfo.xcprivacy */; };
 		B10000000000000000000009 /* TroposWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000B /* TroposWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
@@ -103,12 +105,14 @@
 		A1BE47000000000000000001 /* HeartRateSensorPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateSensorPlugin.swift; sourceTree = "<group>"; };
 		A1000000000000000000000C /* MotionActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionActivityPlugin.swift; sourceTree = "<group>"; };
 		A15D60000000000000000001 /* AccessibilityPrefsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPrefsPlugin.swift; sourceTree = "<group>"; };
+		A15D60000000000000000002 /* TroposHapticsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposHapticsPlugin.swift; sourceTree = "<group>"; };
 		A10000000000000000000005 /* TroposWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposWatchApp.swift; sourceTree = "<group>"; };
 		A10000000000000000000006 /* WatchRunModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRunModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000007 /* WatchRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRunView.swift; sourceTree = "<group>"; };
 		A10000000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000009 /* TroposWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = TroposWatch.entitlements; sourceTree = "<group>"; };
 		A1000000000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1000000000000000000000D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1000000000000000000000B /* TroposWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TroposWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -195,6 +199,7 @@
 				A1BE47000000000000000001 /* HeartRateSensorPlugin.swift */,
 				A1000000000000000000000C /* MotionActivityPlugin.swift */,
 				A15D60000000000000000001 /* AccessibilityPrefsPlugin.swift */,
+				A15D60000000000000000002 /* TroposHapticsPlugin.swift */,
 				D3000000000000000000000A /* HomeWidgetsPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -217,6 +222,7 @@
 				A10000000000000000000008 /* Info.plist */,
 				A10000000000000000000009 /* TroposWatch.entitlements */,
 				A1000000000000000000000A /* Assets.xcassets */,
+				A1000000000000000000000D /* PrivacyInfo.xcprivacy */,
 			);
 			path = TroposWatch;
 			sourceTree = "<group>";
@@ -359,6 +365,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000000000000000000008 /* Assets.xcassets in Resources */,
+				B1000000000000000000000B /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -412,6 +419,7 @@
 				B1BE47000000000000000001 /* HeartRateSensorPlugin.swift in Sources */,
 				B1000000000000000000000A /* MotionActivityPlugin.swift in Sources */,
 				B15D60000000000000000001 /* AccessibilityPrefsPlugin.swift in Sources */,
+				B15D60000000000000000002 /* TroposHapticsPlugin.swift in Sources */,
 				D30000000000000000000021 /* HomeWidgetsPlugin.swift in Sources */,
 				D30000000000000000000022 /* HomeWidgetStore.swift in Sources */,
 			);

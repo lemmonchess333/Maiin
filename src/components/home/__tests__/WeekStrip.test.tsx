@@ -431,7 +431,7 @@ describe("WeekStrip — a run sits on its date, whatever the weekday", () => {
         />
       );
       expect(circleStates(container)).toEqual([
-        "missed", // Monday: the moved run, not done
+        "planned", // Monday: the moved run, not done, still to do this week (Eng2)
         "rest", // Tuesday: its run moved away
         "rest", // today, Wednesday: no run, and the pattern rests it
         "planned", // Thursday's run
@@ -762,14 +762,14 @@ describe("WeekStrip — the week you are in, not the week ahead", () => {
   });
 });
 
-describe("WeekStrip — today is an outline, selection a ring outside it", () => {
-  // DS4: today is outlined in the foreground on whichever state the day is
-  // in, so a finished today still reads as today (a planned day is
-  // outlined in its sport colour, so a purple ring would read as a planned
-  // lift). Selection is a ring OUTSIDE the segment, so the two compose
+describe("WeekStrip — today is its letter's disc, selection a ring outside the segment", () => {
+  // Owner, 28 November 2026 (the days readable at a glance): today is its
+  // letter in a filled disc of the foreground colour, so today's segment is
+  // free to say what the day holds (a planned day is outlined in its sport
+  // colour). Selection is a ring OUTSIDE the segment, so the two compose
   // instead of one masking the other.
-  it("marks today with the foreground outline and nothing else", () => {
-    const { container } = render(
+  const strip = (selectedDate: string | null) =>
+    render(
       <WeekStrip
         todayKey={localDateString()}
         dayMap={new Map()}
@@ -779,36 +779,29 @@ describe("WeekStrip — today is an outline, selection a ring outside it", () =>
           programState: null,
           claimMap: emptyClaimMap,
         })}
-        selectedDate={null}
+        selectedDate={selectedDate}
         onDayTap={vi.fn()}
       />
     );
+
+  it("marks today with its letter's disc, and only today", () => {
+    const { container } = strip(null);
     const todayButton = container.querySelector('button[aria-current="date"]');
     expect(todayButton).not.toBeNull();
+    const discs = container.querySelectorAll("[data-today-letter]");
+    expect(discs).toHaveLength(1);
+    expect(todayButton!.contains(discs[0])).toBe(true);
+    expect(discs[0]).toHaveClass("bg-foreground", "text-background");
+    // The segment no longer carries today: it says what the day holds.
     const cls = todayCircle(container).className;
-    expect(cls).toContain("border-foreground");
+    expect(cls).not.toMatch(/\bborder-foreground\b(?!\/)/);
     expect(cls).not.toContain("ring-foreground");
   });
 
-  it("keeps today's ring when today is also the selected day", () => {
-    const todayKey = localDateString(new Date());
-    const { container } = render(
-      <WeekStrip
-        todayKey={localDateString()}
-        dayMap={new Map()}
-        week={stripWeek({
-          todayKey: localDateString(),
-          profile: null,
-          programState: null,
-          claimMap: emptyClaimMap,
-        })}
-        selectedDate={todayKey}
-        onDayTap={vi.fn()}
-      />
-    );
-    const cls = todayCircle(container).className;
-    expect(cls).toContain("border-foreground");
-    expect(cls).toContain("ring-foreground");
+  it("keeps today's disc when today is also the selected day", () => {
+    const { container } = strip(localDateString(new Date()));
+    expect(container.querySelectorAll("[data-today-letter]")).toHaveLength(1);
+    expect(todayCircle(container).className).toContain("ring-foreground");
   });
 });
 
@@ -908,7 +901,7 @@ describe("WeekStrip — the circle is a statement about the date (DS3)", () => {
        nothing at all. Seven lifts, a lift every day, nothing done: Monday's
        lift moves to Wednesday and Tuesday's to Thursday, and the two lifts
        the days left cannot hold wait. A run planned on Monday and not done
-       is missed: runs keep their dates. */
+       keeps its date, still to do until the week ends (Eng2 call 2). */
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 8, 30, 12, 0, 0));
     try {
@@ -943,7 +936,7 @@ describe("WeekStrip — the circle is a statement about the date (DS3)", () => {
       // Monday and Tuesday have passed.
       expect(todayIdx).toBe(2);
       expect(states).toEqual([
-        "missed",
+        "planned",
         "rest",
         "planned",
         "planned",
@@ -954,7 +947,7 @@ describe("WeekStrip — the circle is a statement about the date (DS3)", () => {
       const labels = Array.from(container.querySelectorAll("button")).map(
         (b) => b.getAttribute("aria-label") ?? ""
       );
-      expect(labels[0]).toMatch(/lift moved to Wednesday and missed run/);
+      expect(labels[0]).toMatch(/lift moved to Wednesday and run day/);
       expect(labels[1]).toMatch(/lift moved to Thursday/);
       expect(labels[2]).toMatch(/lift day/);
       expect(labels.join(" ")).not.toMatch(/missed lift/);

@@ -43,6 +43,7 @@ export default function LiftSessionOverlays({
     sessionDayIndex,
     sessionVariant,
     sessionBudgetMinutes,
+    sessionGymOverride,
     expressChooserDay,
     easierRecommendation,
     hardRunBefore,
@@ -100,23 +101,29 @@ export default function LiftSessionOverlays({
           // `applySessionProgression`), so a dropped accessory can't
           // shift progression onto the wrong lift.
           const storedDay = programState.workouts[sessionDayIndex];
+          const activeGymOverride =
+            sessionGymOverride?.dayIndex === sessionDayIndex
+              ? sessionGymOverride
+              : null;
           // Easier today (PROGRAM-ADAPT-01) is the same execution-clone
           // contract as Express: a reduced COPY runs; the stored day is
           // untouched, and nothing is dropped.
           // Built where the In progress strip's reader builds it
           // (`sessionDay.ts`), so a draft it offers back is this session's.
-          const plan = sessionPlanFor(storedDay, sessionVariant, {
-            ...sessionContext,
-            budgetMinutes: sessionBudgetMinutes,
-          });
+          const baseDay = activeGymOverride ? activeGymOverride.day : storedDay;
+          const plan = activeGymOverride
+            ? null
+            : sessionPlanFor(storedDay, sessionVariant, {
+                ...sessionContext,
+                budgetMinutes: sessionBudgetMinutes,
+              });
           return (
             <WorkoutSession
               hardRunBefore={hardRunBefore}
               deloadWeek={programState.currentPhase === "deload"}
               sessionMinutes={programState.sessionMinutes}
-              day={
-                plan ? { ...storedDay, exercises: plan.exercises } : storedDay
-              }
+              smallPlates={programState.settings?.smallPlates === true}
+              day={plan ? { ...storedDay, exercises: plan.exercises } : baseDay}
               dayIndex={sessionDayIndex}
               dayLabel={liftDayNameIn(
                 programState.workouts.map((w) => w.dayName),
@@ -134,13 +141,18 @@ export default function LiftSessionOverlays({
               // completing under the wrong sessionVariant label.
               // Scoping by variant makes restore deterministic: an
               // easier draft only ever resumes an easier session.
-              draftScope={draftScopeForVariant(sessionVariant)}
+              draftScope={
+                activeGymOverride
+                  ? `gym:${activeGymOverride.profileId}`
+                  : draftScopeForVariant(sessionVariant)
+              }
               sessionVariant={
                 plan
                   ? (plan.variant as Exclude<SessionVariant, "full">)
                   : undefined
               }
               progressionBaseline={storedDay.exercises}
+              equipmentOverride={activeGymOverride?.equipment}
               planLifts={planLifts}
               firstWorkout={firstWorkout}
               programmeContext={{
@@ -148,6 +160,9 @@ export default function LiftSessionOverlays({
                 dayIndex: sessionDayIndex,
                 dayIdentity: workoutCompletionDayIdentity(storedDay) ?? "",
                 trainingBlockId: programState.trainingBlock?.id,
+                ...(programState.liftWeekKey
+                  ? { liftWeekKey: programState.liftWeekKey }
+                  : {}),
               }}
               onCompleteDay={completeWorkoutDay}
               onClose={closeSession}
@@ -160,6 +175,7 @@ export default function LiftSessionOverlays({
                 navigate(recoveryFoodPath("lift"));
               }}
               resumeDraft={session.resumeOnOpen}
+              countIn
             />
           );
         })()}

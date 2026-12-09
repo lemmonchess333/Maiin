@@ -1,0 +1,24 @@
+import { it } from "vitest";
+import { build } from "../lift/checks";
+it("layout", () => {
+  const RUNS: Array<[string, Record<string, unknown>]> = [
+    ["keep fit", { runFrequency: "regular", runMode: "freeform", rollingGoal: "keep_fit" }],
+    ["half in 16 wk", { runFrequency: "regular", runMode: "race_prep", raceDistance: "half", raceTargetDate: "2027-03-21" }],
+  ];
+  for (const [tag, run] of RUNS)
+    for (const [l, r] of [[3, 3], [4, 3], [3, 4], [2, 3], [4, 4]] as const) {
+      const p = build({ primaryGoal: "general", daysPerWeek: l, experience: "intermediate", weeklyRunDays: r, ...run } as never);
+      const names = p.programState.workouts.map((w: { dayName: string }) => w.dayName.replace("Full Body — ", "FB:").replace(" Focus", "").replace(/ — /, ":"));
+      let li = 0;
+      const sched = p.weekSchedule as Array<Record<string, unknown>>;
+      const line = sched.map((s) => {
+        const parts: string[] = [];
+        if (s.type === "lift" || s.liftDay !== undefined || s.hasLift) parts.push("L[" + names[li++ % names.length] + "]");
+        const run = (s.run ?? s.runWorkout ?? s.scheduledRun) as { key?: string; type?: string } | undefined;
+        if (s.type === "run" || run) parts.push("R" + (run?.key ? ":" + run.key : s.runType ? ":" + String(s.runType) : ""));
+        return parts.length ? parts.join("+") : "-";
+      }).join(" | ");
+      console.log(`${tag}, ${l} lifts + ${r} runs:\n   ${line}`);
+      if (l === 3 && r === 3 && tag === "keep fit") console.log(JSON.stringify(sched.slice(0, 3)));
+    }
+});

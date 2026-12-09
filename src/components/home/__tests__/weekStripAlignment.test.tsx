@@ -73,20 +73,21 @@ describe("week strip geometry", () => {
 });
 
 describe("today and selected compose", () => {
-  it("keeps the today outline when today is the selected day", () => {
+  it("keeps today's disc when today is the selected day", () => {
     const { container } = renderStrip(todayKey);
     const selected = segments(container).find((c) =>
       c.className.includes("ring-foreground")
     );
     expect(selected).toBeTruthy();
-    // The outer ring says selected; today's own outline has to survive it
-    // or the strip stops saying which day is today exactly when you are
-    // standing on it.
-    expect(selected!.className).toMatch(/\bborder-foreground\b(?!\/)/);
+    // The ring says selected; today's own disc has to survive it or the
+    // strip stops saying which day is today exactly when you are standing
+    // on it.
+    const button = selected!.closest("button")!;
+    expect(button.querySelector("[data-today-letter]")).not.toBeNull();
   });
 
-  it("does not outline a selected day that is not today", () => {
-    // The other half — otherwise "always outline the selection" would pass
+  it("gives a selected day that is not today no disc", () => {
+    // The other half — otherwise "always mark the selection" would pass
     // the test above while meaning nothing.
     //
     // The neighbour has to stay INSIDE the rendered week or there is no
@@ -100,7 +101,8 @@ describe("today and selected compose", () => {
       c.className.includes("ring-foreground")
     );
     expect(selected).toBeTruthy();
-    expect(selected!.className).not.toMatch(/\bborder-foreground\b(?!\/)/);
+    const button = selected!.closest("button")!;
+    expect(button.querySelector("[data-today-letter]")).toBeNull();
   });
 });
 

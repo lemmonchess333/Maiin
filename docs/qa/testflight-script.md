@@ -1,5 +1,8 @@
 # TestFlight script — what's left before 1.0
 
+**Superseded on 29 November 2026 by `docs/qa/launch-list.md`**, which is
+now the launch gate. This script is kept as a record of the October triage.
+
 Made on 17 October 2026 from a full triage of `docs/qa/pre-launch-backlog.md`.
 That file is still the record: tick its row when a step here passes. Of its 225
 open checks, 61 were already proven by tests, deploy logs or later work, or no
@@ -405,7 +408,7 @@ Not launch blockers.
 ### PR-L server-side reconciliation Cloud Functions
 
 - [ ] Google Cloud console > Logging > Logs Explorer, project adaptive-fitness-af8bb, filter resource.labels.function_name="dailyRaceReconciliationSweep", last 7 days. Pass: one run a day around 04:00 UTC logging 'starting', 'evaluating N users' and 'done — noShow=X, recoveryCleared=Y', with no 'fatal error:' line.
-- [ ] Google Cloud console > Logging > Logs Explorer, filter resource.labels.function_name="weeklyFellBehindCheck", last 14 days. Pass: one run each Monday around 05:00 UTC logging 'evaluating week YYYY-MM-DD (Sun..Sat)' then 'done — set=X, clear=Y', with no fatal error.
+- [ ] Google Cloud console > Logging > Logs Explorer, filter resource.labels.function_name="weeklyFellBehindCheck", last 14 days. Pass: a run at the top of every UTC hour of each Sunday and Monday, each logging 'starting' then 'done — graded=G, set=X, clear=Y', with no fatal error, and graded above 0 in the hour that is 05:00 on Monday where the test accounts live.
 
 ### Race-day completion predicate
 

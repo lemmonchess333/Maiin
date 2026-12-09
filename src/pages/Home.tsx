@@ -8,7 +8,8 @@ import {
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import TrialEndingStrip from "@/components/home/TrialEndingStrip";
-import { lbToKg } from "@/lib/weightUnits";
+import HomeProOffer from "@/components/home/HomeProOffer";
+import { lbToKg, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
@@ -41,19 +42,23 @@ import YearRecapRow from "@/components/home/YearRecapRow";
 
 import { useSubscription } from "@/lib/subscription";
 import { useHomeProgram } from "@/features/program/useHomeProgram";
+import { lastSetsBySlot } from "@/features/program/lastSets";
 import { useRollingSessionContexts } from "@/features/program/useRollingSessionContexts";
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { Link, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
+import { EASE_OUT } from "@/lib/motion";
 import PageShell from "@/components/ui/PageShell";
+import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import BrandMark from "@/components/ui/BrandMark";
-import { Sparkles, X } from "lucide-react";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useWaterLog } from "@/hooks/useWaterLog";
 import { toast } from "@/lib/toast";
 import { realignResultMessage } from "@/lib/realignCopy";
 import { HomeSkeleton } from "@/components/LoadingSkeleton";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
 import { weekDays } from "@/lib/trainingWeek";
@@ -61,12 +66,18 @@ import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
 import { useHomeWidgetSnapshot } from "@/hooks/useHomeWidgetSnapshot";
-import { runModeWithPlan } from "@/features/program/programMaintenance";
+import {
+  rollingGoalOf,
+  runModeWithPlan,
+} from "@/features/program/programMaintenance";
+import { resolveLiftCoverPhoto, resolveRunCoverPhoto } from "@/lib/planPhotos";
+import { spaceEditorialImage } from "@/lib/editorialImages";
 import { setupSport, trainingKind } from "@/lib/trainingKind";
 import {
   freeRunHeroLine,
   heroIsFreeRun,
   heroKicker,
+  heroWeek,
   nextSessionLine,
   planPosition,
   weekSessions,
@@ -101,14 +112,16 @@ import DayPeekCard from "@/components/home/DayPeekCard";
 import { useSurface } from "@/components/SurfaceCoordinatorProvider";
 import { useEducationCard } from "@/components/EducationLaneProvider";
 import StackedCTACards from "@/components/home/StackedCTACards";
-import { useTodayReadiness } from "@/hooks/useTodayReadiness";
+import {
+  isScheduledHardRun,
+  useTodayReadiness,
+} from "@/hooks/useTodayReadiness";
 import { useBodySignals } from "@/hooks/useBodySignals";
 import {
   buildEasierSession,
   summarizeEasier,
 } from "@/features/program/easierToday";
 import VerifyEmailBanner from "@/components/home/VerifyEmailBanner";
-import RemindersQuietCard from "@/components/home/RemindersQuietCard";
 import StepsPrimingModal from "@/components/home/StepsPrimingModal";
 import { useSteps } from "@/hooks/useSteps";
 import { stepsFeedTheTarget } from "@/lib/stepActivity";
@@ -124,14 +137,10 @@ import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
 
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import TrackSectionView from "@/components/home/TrackSectionView";
-import ContextualTipBanner from "@/components/home/ContextualTipBanner";
-import { IconButton } from "@/components/ui/IconButton";
 import TrialEndedDialog from "@/components/home/TrialEndedDialog";
 import { targetHasAdapted } from "@/hooks/useTrialReminder";
-import { recalibrationCheckIn } from "@/lib/recalibrationCheckIn";
 import { shouldShowHomeProStrip } from "@/lib/homeProStrip";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
-import { proRaceName } from "@/lib/racePlanAccess";
 import { usePriorHomeVisit } from "@/hooks/usePriorHomeVisit";
 import { isCheckoutTrialEligible } from "@/lib/subscription";
 import { DEFAULT_PLAN } from "@/lib/proPlans";
@@ -178,7 +187,7 @@ const RunReturnSheet = lazyRetry(
 );
 
 export default function Home() {
-  const { user, profile, updateProfile } = useAuth();
+  const { user, profile, updateProfile, refreshProfile } = useAuth();
   const homeVisitUid = user?.uid ?? null;
   const {
     hadPriorVisit: hadPriorHomeVisit,
@@ -198,6 +207,7 @@ export default function Home() {
     getWorkoutsForDate,
     loading: workoutsLoading,
     failed: workoutsFailed,
+    refresh: refreshWorkouts,
   } = useWorkouts();
 
   const effectiveTargets = useEffectiveTargets();
@@ -272,10 +282,21 @@ export default function Home() {
     [todayKey]
   );
   const currentWeekKey = localWeekKey(today);
+  const activeTrialStartKey = useMemo(() => {
+    const started = profile?.subscriptionTrial?.startedAt;
+    if (!started) return null;
+    const ms = Date.parse(started);
+    return Number.isFinite(ms) ? localDateString(new Date(ms)) : null;
+  }, [profile?.subscriptionTrial?.startedAt]);
   const mealsWindow = useMemo(
     () =>
-      homeMealsWindow(currentWeekKey, startDayKey(profile?.createdAt), today),
-    [currentWeekKey, today, profile?.createdAt]
+      homeMealsWindow(
+        currentWeekKey,
+        startDayKey(profile?.createdAt),
+        today,
+        activeTrialStartKey
+      ),
+    [currentWeekKey, today, profile?.createdAt, activeTrialStartKey]
   );
   const {
     meals,
@@ -353,6 +374,7 @@ export default function Home() {
     unclaimedByDate,
     runs: savedRuns,
     loading: savedRunsLoading,
+    refresh: refreshClaimMap,
   } = useClaimMapForProgram(programState);
 
   // Run9's starter goal reached, by the days of the saved runs as the
@@ -445,7 +467,9 @@ export default function Home() {
 
   useEffect(
     function () {
-      if (streak > prevStreakRef.current && prevStreakRef.current > 0) {
+      const prev = prevStreakRef.current;
+      prevStreakRef.current = streak;
+      if (streak > prev && prev > 0) {
         setStreakBounce(true);
         const t = setTimeout(function () {
           setStreakBounce(false);
@@ -454,12 +478,11 @@ export default function Home() {
           clearTimeout(t);
         };
       }
-      prevStreakRef.current = streak;
     },
     [streak]
   );
 
-  const weightUnit = profile?.preferredWeightUnit || "kg";
+  const weightUnit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
   // Today's food, from the diary Home already holds: the totals Food shows
   // for the same day, a meal logged offline included.
   const todayIntake = useMemo(
@@ -468,11 +491,16 @@ export default function Home() {
   );
   const {
     lastWeightInfo,
+    previousWeightInfo,
     weightTrend,
+    weightSparkline,
+    weightDeltaKg,
+    weightDeltaPeriod,
     weightSyncStatus,
     weightAnnouncement,
     postWorkoutNudge,
     loading: homeDataLoading,
+    refresh: refreshHomeData,
   } = useHomeData(
     user,
     profile,
@@ -527,19 +555,11 @@ export default function Home() {
     DEFAULT_PLAN
   );
   // A half, marathon or ultra plan past its free first week (whole-app
-  // grill Q85, Run27 (18)): today's planned run offers Pro; the race itself
-  // still starts.
+  // grill Q85, Run27 (18)): its planned sessions are left out of today's
+  // stack, which offers only what can be started (`todaySession`); the
+  // race itself still starts, and Train keeps the Pro offer.
   // The hook also records the account's free week as used, once.
-  const raceDistance =
-    profile?.raceGoal?.distance ??
-    programState?.runPlan?.raceGoal?.distance ??
-    null;
-  const runPlanLocked = useRacePlanLocked(programState?.runPlan)
-    ? {
-        cta: proStripTrialEligible ? "Try Pro free" : "See Pro",
-        raceName: proRaceName(raceDistance),
-      }
-    : null;
+  const runPlanLocked = useRacePlanLocked(programState?.runPlan);
   const proStripOffersTrial =
     proStripTrialEligible && effectiveTargets.personalTarget != null;
   const showProStrip = shouldShowHomeProStrip({
@@ -559,6 +579,7 @@ export default function Home() {
     runCount: lifetimeRunCount,
     loading: runStatsLoading,
     failed: runStatsFailed,
+    refresh: refreshLifetimeRuns,
   } = useLifetimeRunStats({
     enabled: inActivationWindow,
     refreshOnFocus: true,
@@ -585,6 +606,7 @@ export default function Home() {
         nowMs,
         lifetimeRuns: runStatsLoading ? null : lifetimeRunCount,
         lifetimeMeals: totalLifetimeMeals,
+        runPlanLocked,
         inFlight: {
           drafts: draftsInFlight,
           run: runInFlight,
@@ -603,6 +625,7 @@ export default function Home() {
       runStatsLoading,
       lifetimeRunCount,
       totalLifetimeMeals,
+      runPlanLocked,
       draftsInFlight,
       runInFlight,
       routinesInFlight,
@@ -613,10 +636,16 @@ export default function Home() {
   // Steady or Go easy day. Free; sleep and heart from Apple Health join it
   // for Pro on the phone once Health is asked (Q76, as recommended).
   const heroLift = session.lift;
+  const heroRun = session.run;
+  const heroRunHard = isScheduledHardRun(heroRun?.runDay);
   const bodySignals = useBodySignals(isPro);
   const todayReadiness = useTodayReadiness(
     heroLift?.workout ?? undefined,
-    bodySignals.signals
+    bodySignals.signals,
+    {
+      todayHardRun: heroRunHard,
+      recentWorkouts: workouts,
+    }
   );
   const liftReadiness = useMemo(() => {
     const day = heroLift?.workout;
@@ -630,7 +659,10 @@ export default function Home() {
       return null;
     }
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.lift ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
       easierTarget: `${heroLift.startTarget}&easier=1`,
       easierSummary: summarizeEasier(
@@ -648,6 +680,35 @@ export default function Home() {
     session.restContext,
     programState,
   ]);
+  const runReadiness = useMemo(() => {
+    if (
+      !heroRun ||
+      !heroRun.runDay ||
+      heroRun.completed ||
+      heroRun.inProgress ||
+      !heroRunHard
+    ) {
+      return null;
+    }
+    const easierTarget = heroRun.startTarget.includes("?")
+      ? `${heroRun.startTarget}&easier=1`
+      : `${heroRun.startTarget}?easier=1`;
+    return {
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.run ?? todayReadiness.readiness,
+      },
+      connectBody: bodySignals.canConnect ? bodySignals.connect : null,
+      easierTarget,
+      easierSummary: "swap to an easy run",
+    };
+  }, [
+    heroRun,
+    heroRunHard,
+    todayReadiness,
+    bodySignals.canConnect,
+    bodySignals.connect,
+  ]);
   // The hero's words around the session (homeHero.ts): the kicker beside
   // the date, the week's count and the next session beside the segments.
   const heroPositionLabel = useMemo(
@@ -655,6 +716,18 @@ export default function Home() {
     [programState, todayKey]
   );
   const kicker = heroKicker(session, heroPositionLabel);
+  /* Last time for each lift of the plan, as Train's "Last:" line reads it:
+     the saved session that ran its slot, else its exercise's last
+     (`lastSetsBySlot`). The hero's line sets today against it, so Home and
+     Train name one last time. */
+  const planLifts = useMemo(
+    () => programState?.workouts?.flatMap((day) => day.exercises) ?? [],
+    [programState?.workouts]
+  );
+  const lastSetsOf = useMemo(
+    () => lastSetsBySlot(workouts, planLifts),
+    [workouts, planLifts]
+  );
   /* A free run's line is the week's distance against last week's
      (`freeRunHeroLine`), so the runs from last week's Monday on are read,
      and only while the hero is a free run. A day early, as the claim
@@ -709,6 +782,14 @@ export default function Home() {
   );
   const weekSessionCount = weekSessions(weekCounts);
   const nextSession = nextSessionLine(session.next, session);
+  /* A day with no session leads with the week (owner, 28 November 2026):
+     the hero says the count and the next session, so the week card under
+     it keeps its segments and summary and drops the line that said them. */
+  const weekInHero = heroWeek(
+    session,
+    weekCounts,
+    !workoutsLoading && !savedRunsLoading
+  );
 
   // Relative time string for weight tile
   const weightRelativeTime = useMemo(
@@ -759,12 +840,21 @@ export default function Home() {
   // it replaces the old set-state-in-effect one-time check. It compares
   // instants, so it reads the mount time rather than `today`, which is
   // the day's midnight.
+  const rcTrialLapsed = !!(
+    !isPro &&
+    profile?.revenueCat?.periodType === "trial" &&
+    profile.revenueCat.entitlementActive === false &&
+    profile.revenueCat.expiresAt &&
+    new Date(profile.revenueCat.expiresAt).getTime() < nowMs
+  );
   const trialExpiredEligible = !!(
     profile &&
+    !isPro &&
     !isInTrial &&
-    profile.trialExpiresAt &&
     !profile.trialExpiryPromptShown &&
-    new Date(profile.trialExpiresAt).getTime() < nowMs
+    ((profile.trialExpiresAt &&
+      new Date(profile.trialExpiresAt).getTime() < nowMs) ||
+      rcTrialLapsed)
   );
   const trialSurface = useSurface({
     id: "trial-expired",
@@ -903,6 +993,17 @@ export default function Home() {
     priority: 25,
     eligible: !!goalOffer && !goalReachedDismissed,
     suppressedBy: ["fell-behind", "trial-expired"],
+  });
+  const stepsPrimingSurface = useSurface({
+    id: "steps-priming",
+    priority: 4,
+    eligible:
+      stepsFeedTarget &&
+      stepsData.ready &&
+      stepsData.status === "unprompted" &&
+      !stepsData.primingShown &&
+      !firstHomeVisit &&
+      !firstHomeVisitThisOpen,
   });
 
   // #995 tier-3 education lane (≤1 inline card at a time). The first-week
@@ -1048,23 +1149,21 @@ export default function Home() {
   const closePeek = useCallback(function () {
     setPeekDate(null);
   }, []);
-  const weekStripRef = useRef<HTMLDivElement>(null);
-  useEffect(
-    function () {
-      if (!peekDate || !weekStripRef.current) return;
-      const observer = new IntersectionObserver(
-        function (entries) {
-          if (!entries[0].isIntersecting) setPeekDate(null);
-        },
-        { threshold: 0.1 }
-      );
-      observer.observe(weekStripRef.current);
-      return function () {
-        observer.disconnect();
-      };
-    },
-    [peekDate]
+  /* Today's session card and the week card under it, at the heights they
+     last had on this day of the week: Home reads the programme again on
+     every return, and their placeholders then are the size of what lands.
+     By weekday, and kept on the phone, because a plan repeats by the week:
+     the first open on a Tuesday holds last Tuesday's card, which is a
+     session's on a session day and a rest day's on a rest day. */
+  const weekday = parseLocalDate(todayKey).getDay();
+  const { measure: measureHero, height: heroHeight } = useRememberedHeight(
+    user?.uid ? `home-hero:${weekday}` : null,
+    { keepFor: user?.uid }
   );
+  const { measure: measureWeekCard, height: weekCardHeight } =
+    useRememberedHeight(user?.uid ? `home-week:${weekday}` : null, {
+      keepFor: user?.uid,
+    });
   const peekW = useMemo(
     function () {
       return peekDate ? getWorkoutsForDate(peekDate) : [];
@@ -1201,10 +1300,48 @@ export default function Home() {
   );
   useHomeWidgetSnapshot(widgetInput);
 
+  const refreshFreeRuns = freeRunRead.refresh;
+  const refreshSteps = stepsData.refresh;
+  const handlePullRefresh = useCallback(async () => {
+    refreshWorkouts?.();
+    retryWater?.();
+    refreshClaimMap?.();
+    refreshHomeData?.();
+    if (freeRunHero) refreshFreeRuns?.();
+    if (inActivationWindow) refreshLifetimeRuns?.();
+    await Promise.allSettled([
+      refreshMeals?.(),
+      refreshProfile?.(),
+      refreshSteps?.(),
+    ]);
+  }, [
+    refreshWorkouts,
+    refreshMeals,
+    retryWater,
+    refreshClaimMap,
+    refreshHomeData,
+    freeRunHero,
+    refreshFreeRuns,
+    inActivationWindow,
+    refreshLifetimeRuns,
+    refreshProfile,
+    refreshSteps,
+  ]);
+  const {
+    isRefreshing: pullRefreshing,
+    pull,
+    readyAt: pullReadyAt,
+    bindProps: pullBindProps,
+  } = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    minDisplayMs: 600,
+  });
+
   if (!profile) return <HomeSkeleton />;
 
   return (
     <PageShell
+      {...pullBindProps}
       /* The launch animation waits for this before it sets its mark down
          on the header's, so it reveals today's session and food and not
          their loading placeholders (LaunchSplash, bounded by its
@@ -1222,7 +1359,10 @@ export default function Home() {
       eyebrow={
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
           <BrandMark />
-          <span className="font-bold text-foreground">
+          {/* The date holds together ("Mon 23 Nov"): at large text the
+              header row wraps the streak and avatar under it instead of
+              stacking the date a word to a line beside them. */}
+          <span className="font-bold text-foreground whitespace-nowrap">
             {formatShortWeekdayDayMonth(today)}
           </span>
           {/* The kicker is the hero's, so it waits with it: "Your first
@@ -1241,27 +1381,23 @@ export default function Home() {
         <>
           {/* The flame opens the streak's days (Mob1 call 4): a month of
               logged and covered days, and the way to the badges. */}
-          {streak > 0 ? (
-            <button
-              type="button"
-              onClick={() => setStreakSheet(true)}
-              aria-haspopup="dialog"
-              aria-label={`${streak}-day streak, show the days`}
-              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <StreakFlame
-                streak={streak}
-                bounce={streakBounce}
-                display={<motion.span>{streakDisplay}</motion.span>}
-              />
-            </button>
-          ) : (
+          <button
+            type="button"
+            onClick={() => setStreakSheet(true)}
+            aria-haspopup="dialog"
+            aria-label={
+              streak > 0
+                ? `${streak}-day streak, show the days`
+                : "Streak history and badges"
+            }
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
             <StreakFlame
               streak={streak}
               bounce={streakBounce}
-              display={<motion.span>{streakDisplay}</motion.span>}
+              display={<m.span>{streakDisplay}</m.span>}
             />
-          )}
+          </button>
           {/* Settings opens from the user's own avatar (DS3): the photo when
               there is one, otherwise the initial on the chrome's neutral
               tint (DS10 call 1: purple means lifting). The
@@ -1283,86 +1419,50 @@ export default function Home() {
         </>
       }
     >
+      <PullToRefreshIndicator
+        pull={pull}
+        readyAt={pullReadyAt}
+        refreshing={pullRefreshing}
+      />
       {programController}
-      {/* Persistent trial / upgrade strip */}
-      {isInTrial && (
-        <button
-          type="button"
-          onClick={function () {
-            if (trialDaysLeft <= 2) {
-              setShowProModal(true);
-            } else {
-              navigate("/upgrade?from=trial_strip");
-            }
-          }}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-xl w-full text-left bg-primary/8 hover:bg-primary/12 transition-colors"
-        >
-          <Sparkles
-            aria-hidden="true"
-            className="size-4 text-primary shrink-0"
-          />
-          <span className="text-xs font-medium text-foreground flex-1 text-pretty">
-            {trialDaysLeft <= 1 ? (
-              "Trial ends tomorrow"
-            ) : trialDaysLeft === 2 ? (
-              <>
-                Last <span className="font-mono tabular-nums">2</span> days of
-                trial
-              </>
-            ) : (
-              <>
-                Pro trial &middot;{" "}
-                <span className="font-mono tabular-nums">{trialDaysLeft}</span>{" "}
-                days left
-              </>
-            )}
-          </span>
-          <span className="text-micro font-semibold text-primary-foreground bg-primary-strong rounded-full px-2.5 py-1 shrink-0">
-            Subscribe
-          </span>
-        </button>
-      )}
       {/* A store trial's last two days (Sub1 pin 12): when it ends and what
-          it costs after, with the store's own page to manage it. */}
-      <TrialEndingStrip trial={profile.subscriptionTrial} />
-      {/* home-declutter 6b — the upgrade strip is snoozeable (uid-scoped,
-          30 days) so the funnel resurfaces monthly instead of living
-          permanently at the top of every session. Who sees it is
-          `shouldShowHomeProStrip`: a free account a few days old, or one
-          whose old free week has lapsed. The TRIAL countdown strip above
-          is exempt: time-critical billing info that self-expires. */}
-      {showProStrip && (
-        <div className="flex items-center gap-1 rounded-xl bg-primary/8 hover:bg-primary/12 transition-colors">
-          <button
-            type="button"
-            onClick={function () {
-              navigate("/upgrade?from=home_strip");
-            }}
-            className="flex items-center gap-2.5 pl-3 py-2 flex-1 min-h-[44px] text-left"
-          >
-            <Sparkles
-              aria-hidden="true"
-              className="size-4 text-primary shrink-0"
-            />
-            <span className="text-xs font-medium text-foreground flex-1 text-pretty">
-              {proStripOffersTrial
-                ? "Your personal target is ready: try Pro free for 7 days"
-                : proStripTrialEligible
-                  ? "Log meals from a photo with Pro"
-                  : "Upgrade to Pro"}
-            </span>
-            <span className="text-micro font-semibold text-primary-foreground bg-primary-strong rounded-full px-2.5 py-1 shrink-0">
-              {proStripOffersTrial ? "Start trial" : "See plans"}
-            </span>
-          </button>
-          <IconButton
-            aria-label="Hide upgrade banner for a month"
-            onClick={snoozeProStrip}
-            icon={<X aria-hidden="true" />}
+          it costs after, with the store's own page to manage it. It sells
+          nothing, so it is not the page's Pro offer (`HomeProOffer`, at
+          the foot): it stays here, seen before the charge. */}
+      {(() => {
+        const trialStartKey = activeTrialStartKey;
+        let activityNote: string | null = null;
+        if (trialStartKey) {
+          const trialLifts = workouts.filter(
+            (w) =>
+              w.date &&
+              w.date >= trialStartKey &&
+              (w.exercises?.length ?? 0) > 0
+          ).length;
+          const trialRuns = (recentRuns ?? []).filter((r) =>
+            Boolean(r.date && r.date >= trialStartKey)
+          ).length;
+          const trialSessions = trialLifts + trialRuns;
+          const trialMeals = meals.filter(
+            (m) => m.date >= trialStartKey
+          ).length;
+          const parts: string[] = [];
+          if (trialSessions > 0)
+            parts.push(
+              `${trialSessions} ${trialSessions === 1 ? "session" : "sessions"}`
+            );
+          if (trialMeals > 0)
+            parts.push(`${trialMeals} ${trialMeals === 1 ? "meal" : "meals"}`);
+          if (parts.length > 0)
+            activityNote = `${parts.join(" and ")} logged so far.`;
+        }
+        return (
+          <TrialEndingStrip
+            trial={profile.subscriptionTrial}
+            activityNote={activityNote}
           />
-        </div>
-      )}
-
+        );
+      })()}
       {/* Streak count stays in the header. Recovery remains available through
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
@@ -1374,18 +1474,27 @@ export default function Home() {
           home-declutter 4a — sessions FIRST. Today's lift, run or rest is
           the page's primary action and leads. A group, so its name is
           one a screen reader can use: a name on a roleless div is not. */}
-      <motion.div
+      <m.div
         role="group"
         aria-label="Today’s training"
         variants={{
           hidden: { opacity: 0, y: 12 },
-          visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.3, ease: EASE_OUT },
+          },
         }}
       >
         {heroPlaceholder ? (
-          // The hero's own height, so the week below it does not jump
-          // when the session lands.
-          <div className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse" />
+          // The height the hero last had today, so what is under it does
+          // not jump when the session lands. On the day's first visit
+          // that is not known: a session day's is the guess, and a rest
+          // day's hero, which is shorter, still moves the page once.
+          <div
+            className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse"
+            style={heroHeight ? { height: heroHeight } : undefined}
+          />
         ) : trainingUnavailable ? (
           <Banner
             variant="neutral"
@@ -1400,32 +1509,68 @@ export default function Home() {
         ) : (
           <TrackSectionView section="stacked_cta">
             <SectionErrorBoundary sectionName="quick-actions">
-              <StackedCTACards
-                session={session}
-                liftReadiness={liftReadiness}
-                unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
-                liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
-                freeRunLine={freeRunLine}
-                runPlanLocked={runPlanLocked}
-                navigate={function (p: string) {
-                  closePeek();
-                  navigate(p);
-                }}
-              />
+              <div ref={measureHero}>
+                <StackedCTACards
+                  session={session}
+                  liftReadiness={liftReadiness}
+                  runReadiness={runReadiness}
+                  unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                  liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
+                  freeRunLine={freeRunLine}
+                  lastSetsOf={lastSetsOf}
+                  week={weekInHero}
+                  liftCoverPhoto={resolveLiftCoverPhoto(
+                    programState?.trainingBlock?.focus ??
+                      programState?.primaryGoal ??
+                      profile?.primaryGoal
+                  )}
+                  runCoverPhoto={resolveRunCoverPhoto({
+                    raceSpacePhoto: profile?.raceGoal?.eventSpaceId
+                      ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
+                      : null,
+                    runMode: runModeWithPlan(profile, programState),
+                    raceDistance:
+                      profile?.raceGoal?.distance ??
+                      programState?.runPlan?.raceGoal?.distance,
+                    rollingGoal: rollingGoalOf(programState, profile),
+                    starterActive: Boolean(
+                      profile?.starterGoal && !starterDone
+                    ),
+                  })}
+                  navigate={function (p: string) {
+                    closePeek();
+                    navigate(p);
+                  }}
+                />
+              </div>
             </SectionErrorBoundary>
           </TrackSectionView>
         )}
-      </motion.div>
+      </m.div>
+
+      {/* The week card's place while the programme is read, once it has
+          been drawn today: without it the card arrived under the hero and
+          pushed the food card down its whole height. */}
+      {heroPlaceholder && !showWeekStrip && weekCardHeight && (
+        <div
+          aria-hidden="true"
+          className="rounded-xl bg-muted motion-safe:animate-pulse"
+          style={{ height: weekCardHeight }}
+        />
+      )}
 
       {/* The week folds into the hero (DS4 call 5): a card one step down
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
       {showWeekStrip && (
-        <motion.div
-          ref={weekStripRef}
+        <m.div
           variants={{
             hidden: { opacity: 0, y: 12 },
-            visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+            visible: {
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.3, ease: EASE_OUT },
+            },
           }}
           className="space-y-3"
         >
@@ -1436,17 +1581,21 @@ export default function Home() {
             RouteErrorBoundary. */}
           <SectionErrorBoundary sectionName="week-strip">
             <div
+              ref={measureWeekCard}
               className={cardClasses({
                 size: "compact",
+                tone: "flat",
                 padded: false,
                 className: "space-y-2 px-4 pt-3.5 pb-3",
               })}
             >
-              <WeekSessions
-                done={weekSessionCount.done}
-                of={weekSessionCount.of}
-                next={nextSession}
-              />
+              {!weekInHero && (
+                <WeekSessions
+                  done={weekSessionCount.done}
+                  of={weekSessionCount.of}
+                  next={nextSession}
+                />
+              )}
               <WeekStrip
                 todayKey={todayKey}
                 dayMap={weeklyDayMap}
@@ -1460,7 +1609,11 @@ export default function Home() {
                   same counts as the line above the segments. */}
               <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
                 <SectionErrorBoundary sectionName="week-summary">
-                  <WeekSummary counts={weekCounts} runner={planKind.runs} />
+                  <WeekSummary
+                    counts={weekCounts}
+                    runner={planKind.runs}
+                    foodPending={mealsLoading && !mealsError}
+                  />
                 </SectionErrorBoundary>
                 <SectionErrorBoundary sectionName="weekly-review-entry">
                   <WeeklyReviewEntry />
@@ -1491,7 +1644,7 @@ export default function Home() {
               )}
             </AnimatePresence>
           </SectionErrorBoundary>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Run9's starter goal reached: a plain Done under today's session,
@@ -1508,10 +1661,14 @@ export default function Home() {
           Routed through the education lane so it doesn't stack with the
           explainer banners (#995). */}
       {welcomeCard.visible && firstWeekState && (
-        <motion.div
+        <m.div
           variants={{
             hidden: { opacity: 0, y: 8 },
-            visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+            visible: {
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.3, ease: EASE_OUT },
+            },
           }}
         >
           <FirstWeekCard
@@ -1519,7 +1676,7 @@ export default function Home() {
             onDismiss={dismissCoachMarks}
             onOpen={openFirstWeekItem}
           />
-        </motion.div>
+        </m.div>
       )}
 
       {newBadge && !badgeOpen && (
@@ -1538,16 +1695,14 @@ export default function Home() {
         <VerifyEmailBanner />
       </SectionErrorBoundary>
 
-      {/* A reminder that went quiet after 3 went unopened, said once
-          (App1 Q62). Renders nothing otherwise. */}
-      <SectionErrorBoundary sectionName="reminders-quiet">
-        <RemindersQuietCard />
-      </SectionErrorBoundary>
-
-      <motion.div
+      <m.div
         variants={{
           hidden: { opacity: 0, y: 12 },
-          visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.3, ease: EASE_OUT },
+          },
         }}
       >
         <TrackSectionView section="today_energy">
@@ -1567,17 +1722,22 @@ export default function Home() {
             />
           </SectionErrorBoundary>
         </TrackSectionView>
-      </motion.div>
+      </m.div>
 
       {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
-      <motion.div
+      <m.div
         variants={{
           hidden: { opacity: 0, y: 12 },
-          visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+          visible: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.3, ease: EASE_OUT },
+          },
         }}
-        className="grid grid-cols-2 gap-2 items-stretch"
+        className="@container"
       >
+        <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
         <SectionErrorBoundary sectionName="water">
           <WaterCard
             compact
@@ -1608,47 +1768,28 @@ export default function Home() {
             loading={homeDataLoading}
             hideNumber={profile?.hideWeightNumber}
             weightTrend={weightTrend}
+            sparklinePoints={weightSparkline}
+            deltaKg={weightDeltaKg}
+            deltaPeriod={weightDeltaPeriod}
           />
         </SectionErrorBoundary>
-      </motion.div>
+        </div>
+      </m.div>
 
-      <div className="space-y-2" role="group" aria-label="Helpful tips">
-        {/* D7 — proactive recalibration check-in at natural seams (a few weeks
-            in / after a gap). Per-seam tipKey so each seam can re-surface even
-            after an earlier one was dismissed; gentle + dismiss-once. */}
-        {(() => {
-          const recal = recalibrationCheckIn({
-            weekNumber: programState?.weekNumber,
-          });
-          return recal ? (
-            <ContextualTipBanner
-              tipKey={recal.tipKey}
-              lanePriority={12}
-              title={recal.title}
-              description={recal.description}
-              ctaLabel="Edit plan"
-              ctaHref="/settings/lift-plan"
-              visible={true}
-            />
-          ) : null;
-        })()}
-
-        {/* What left this lane, and why, so none of it comes back by habit:
-          - The goal-weight nudge (2026-07-20): an optional refinement, the
-            app runs fine on the maintenance default.
-          - "Your activity is already in your target" (Nutr1): the walk's
-            Food stop said it (FV1). Behind the first-week card, it never
-            reached a new account in the week that most needed it. The
-            walk itself went with App1 (whole-app grill Q27).
-          - Three tips (FV2, 2026-10-04). The age-and-sex nudge: setup
-            asks both, and Settings › Profile is where either changes,
-            sex included (Male, Female or Not set), so a nudge on Home
-            asked again for answers already given. The experience nudge:
-            written when setup didn't ask, it now asked people a week later
-            to check the answer they had just given. The race-goal
-            invitation: Train's Run tab carries the same card where run
-            plans live, and this copy only worked on days 8 to 14. */}
-      </div>
+      {/* The page's one Pro offer, after everything the person came to
+          Home for (owner, 28 November 2026: one Pro prompt a screen, below
+          the main content). Nothing while the trial-ended prompt is open,
+          so the two never ask at once. */}
+      <HomeProOffer
+        trialDaysLeft={isInTrial ? trialDaysLeft : null}
+        showStrip={showProStrip && !trialSurface.active}
+        stripOffersTrial={proStripOffersTrial}
+        stripTrialEligible={proStripTrialEligible}
+        onSnoozeStrip={snoozeProStrip}
+        onOpenProModal={function () {
+          setShowProModal(true);
+        }}
+      />
 
       {streakSheet !== "unopened" && (
         <Suspense fallback={null}>
@@ -1673,9 +1814,11 @@ export default function Home() {
               uid={user.uid}
               unit={weightUnit}
               lastLoggedDate={lastWeightInfo?.rawDate}
+              previousKg={previousWeightInfo?.kg}
+              previousLoggedDate={previousWeightInfo?.rawDate}
               initialKg={
                 lastWeightInfo?.kg ??
-                (lastWeightInfo?.weight
+                (lastWeightInfo?.weight && weightUnit !== "st"
                   ? weightUnit === "lbs"
                     ? lbToKg(Number(lastWeightInfo.weight))
                     : Number(lastWeightInfo.weight)
@@ -1771,7 +1914,8 @@ export default function Home() {
             prompt={fellBehindPrompt}
             dismissFellBehindPrompt={dismissFellBehindPrompt}
             realignRacePlan={async () => {
-              await realignAndSay();
+              if (!(await realignAndSay()))
+                throw new Error("The plan wasn’t realigned");
             }}
             onRaceMoved={() => {
               // "My race moved" — clear the flag and route to the dedicated
@@ -1799,7 +1943,9 @@ export default function Home() {
             onClose={closeRunReturn}
             onEasyRun={() => {
               // Settled before the page goes, so the run back is not
-              // greeted on the way home.
+              // greeted on the way home. Unlock speech inside the tap so
+              // start-on-arrival audio cues work on iOS Safari.
+              unlockSpeech();
               closeRunReturn();
               closePeek();
               navigate(
@@ -1869,27 +2015,13 @@ export default function Home() {
         />
       </Suspense>
 
-      {/* Steps priming (surface B) — native only, at most once ever. `open`
-          is derived: connecting or dismissing persists primingShown, which
-          flips this false. On web status is "unavailable" so it never opens.
-          Only where steps can change the target (Q31's offer on Food): a
-          free account, or one on a learned or manual target, is not asked
-          for data that would feed nothing.
-          Not in the open of the app that held the first Home visit: that
-          visit leads to the first session, whose finish screen has already
-          asked about sharing and reminders, and back on Home this would be
-          the third question in a minute. */}
+      {/* Steps priming (surface B) — native only, at most once ever. Arbitrated
+          through useSurface so it never stacks over FellBehind / Trial modals. */}
       <StepsPrimingModal
-        open={
-          stepsFeedTarget &&
-          stepsData.ready &&
-          stepsData.status === "unprompted" &&
-          !stepsData.primingShown &&
-          !firstHomeVisit &&
-          !firstHomeVisitThisOpen
-        }
+        open={stepsPrimingSurface.active}
         onConnect={stepsData.connect}
         onDismiss={function () {
+          stepsPrimingSurface.dismiss();
           void stepsData.dismissPriming();
         }}
       />

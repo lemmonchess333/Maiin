@@ -257,7 +257,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -374,6 +374,9 @@ jobs:
       - name: Build web bundle and sync into the iOS project
         run: npm run build:ios
         env:
+          # tsc -b needs more heap than V8 gives by default on this runner;
+          # ios-native-compile.yml's build step says why, and its numbers.
+          NODE_OPTIONS: --max-old-space-size=4096
           VITE_CONNECTED_TRAINING_ENABLED: ${{ steps.training-mode.outputs.web }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}

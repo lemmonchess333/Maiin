@@ -66,7 +66,7 @@ describe("reviewWeekOffers", () => {
       acceptLabel: "Realign my plan",
     });
     expect(offer.reason).toBe(
-      "Your longest run in four weeks is 8 km. By the taper it reaches about 14 km."
+      "Your longest run in 30 days is 8 km. By the taper it reaches about 14 km."
     );
     expect(offer.change).toBe(
       "A half marathon is 21.1 km. Moving the race gives you time to build up to it."
@@ -79,7 +79,7 @@ describe("reviewWeekOffers", () => {
       raceCheck: { longestKm: 8, reachKm: 14, raceKm: 21.1, distance: "half" },
     });
     expect(offer.reason).toBe(
-      "Your longest run in four weeks is 5 mi. By the taper it reaches about 8.7 mi."
+      "Your longest run in 30 days is 5 mi. By the taper it reaches about 8.7 mi."
     );
   });
 

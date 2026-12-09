@@ -50,7 +50,9 @@ export function toggleStat(
  */
 export function visibleStatCount(
   template: keyof typeof TOGGLEABLE_STATS,
-  hidden: ReadonlySet<string>
+  hidden: ReadonlySet<string>,
+  availableKeys?: readonly string[]
 ): number {
-  return TOGGLEABLE_STATS[template].filter((k) => !hidden.has(k)).length;
+  const keys = availableKeys ?? TOGGLEABLE_STATS[template];
+  return keys.filter((k) => !hidden.has(k)).length;
 }

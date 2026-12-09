@@ -10,7 +10,12 @@ import {
   type EffortRun,
 } from "../benchmarkEfforts";
 import { parseSavedRun, withQueuedRuns } from "../savedRuns";
-import { effortVdot, trainingBands } from "../runPaces";
+import {
+  bestEffort,
+  effortVdot,
+  resolvePaceInsight,
+  trainingBands,
+} from "../runPaces";
 import { queueDurableWrite } from "../offlineQueue";
 
 const at = new Date("2026-10-01T08:00:00Z");
@@ -178,6 +183,60 @@ describe("benchmarkEfforts", () => {
       run({ id: "race" }),
     ]);
     expect(efforts.map((e) => e.id)).toEqual(["tempo", "race"]);
+  });
+
+  /* Eng3 call 5 (running 13): a time trial on the second run back set the
+     paces from a runner not yet back. Wednesday 11 March 2026 is in the
+     week of Monday 9 March. */
+  describe("in the first two weeks back from a break", () => {
+    const on = (day: string, over: Partial<EffortRun> = {}) =>
+      run({ id: day, day, ...over });
+    // Easy runs to 1 March, then nine days away, then a 5K race in 21:00.
+    const easyBefore = ["2026-02-25", "2026-02-27", "2026-03-01"].map((day) =>
+      on(day, { activityType: "easy" })
+    );
+    const slowRace = on("2026-03-11", { duration: 1260, avgPace: 252 });
+
+    it("marks the effort, and no other", () => {
+      // Back on the 11th, running every few days: the 24th is in the
+      // third week back.
+      const efforts = benchmarkEfforts([
+        ...easyBefore,
+        slowRace,
+        on("2026-03-15", { activityType: "easy" }),
+        on("2026-03-20", { activityType: "easy" }),
+        on("2026-03-24"),
+      ]);
+      expect(efforts.map((e) => `${e.id}:${e.backFromBreak === true}`)).toEqual(
+        ["2026-03-11:true", "2026-03-24:false"]
+      );
+    });
+
+    it("never lowers the paces, and can raise them", () => {
+      // A 20:00 5K benchmark (VDOT 49.8).
+      const fitness = {
+        benchmark: { distanceM: 5000, timeS: 1200 },
+        vdot: null,
+      };
+      expect(
+        resolvePaceInsight(fitness, benchmarkEfforts([...easyBefore, slowRace]))
+      ).toBeNull();
+      // The same run with no break before it would lower them.
+      expect(
+        resolvePaceInsight(
+          fitness,
+          benchmarkEfforts([
+            on("2026-03-09", { activityType: "easy" }),
+            slowRace,
+          ])
+        )?.direction
+      ).toBe("slower");
+      // A faster one back from the break still raises them.
+      const fastRace = on("2026-03-11", { duration: 1110, avgPace: 222 });
+      const efforts = benchmarkEfforts([...easyBefore, fastRace]);
+      expect(bestEffort(efforts)?.effort.backFromBreak).toBe(true);
+      expect(resolvePaceInsight(fitness, efforts)?.direction).toBe("faster");
+    });
   });
 });
 

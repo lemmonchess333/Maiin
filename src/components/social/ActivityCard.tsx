@@ -1,8 +1,16 @@
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
-import { useState, memo, useEffect, useRef, type ReactNode } from "react";
+import {
+  Fragment,
+  useState,
+  memo,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { formatClock } from "@/utils/formatters";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
+import RollingNumber from "@/components/ui/RollingNumber";
 import { Link } from "react-router-dom";
 import InlineFollow from "@/components/social/InlineFollow";
 import { useAuth } from "../../lib/auth";
@@ -19,6 +27,7 @@ import {
 } from "../../lib/savedRoutines";
 import {
   liftPostExerciseCount,
+  liftPostLead,
   liftPostLeadArt,
   liftPostRowDone,
   liftPostRows,
@@ -26,7 +35,8 @@ import {
 } from "../../lib/liftPost";
 import { circuitPostOf } from "../../lib/circuitPost";
 import { generatedDayType } from "@/lib/liftDayLabel";
-import { formArtCutoutUrl, type FormArtCutout } from "@/lib/formArtCutouts";
+import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
+import { formatKitLoad } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { formatLoad, liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { movementCategoryLabel } from "../../lib/exerciseMovementCategory";
@@ -38,6 +48,10 @@ import ReportModal from "./ReportModal";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { FeedItem } from "../../hooks/useSocialFeed";
 import { THEME } from "../../lib/theme";
+import { doc } from "firebase/firestore";
+import { db } from "../../lib/firebase";
+import { deleteDocGuarded } from "@/lib/firestoreWrite";
+import ProfileLink from "./ProfileLink";
 import Avatar from "../Avatar";
 import BlockAwareAvatar from "./BlockAwareAvatar";
 import {
@@ -61,6 +75,8 @@ import {
   Ban,
   BookmarkPlus,
   Medal,
+  ChevronRight,
+  Trash2,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
 
@@ -87,13 +103,22 @@ import { postMomentLines, type PostMomentLines } from "./postMomentLines";
 
 const formatDur = formatClock;
 
-/* Written out whole, so Tailwind sees every class it has to build. */
-const RUN_STAT_COLUMNS =
+/* Written out whole, so Tailwind sees every class it has to build. The
+   run's figures and the lift's, three to a row where the card has room. */
+const STAT_COLUMNS =
   "grid-cols-[repeat(3,minmax(max-content,1fr))] @max-[17.5em]:grid-cols-[repeat(2,minmax(max-content,1fr))] @max-[14.5em]:grid-cols-[minmax(max-content,1fr)]";
 
 /** The exercise rows a card in a list draws; the post's own page draws
  *  them all. */
 const FEED_EXERCISE_ROWS = 3;
+
+/** One figure of a lift's lead, with its unit, and the sign that joins it
+ *  to the figure before ("×" before reps). */
+interface LeadPart {
+  value: string;
+  unit?: string;
+  joiner?: string;
+}
 
 /** A moment's icon (Soc15). */
 const MOMENT_ICONS: Record<PostMomentLines["icon"], typeof Trophy> = {
@@ -125,6 +150,8 @@ interface ActivityCardProps {
   /** Comments added or deleted outside the card, which its count adds,
    *  as it adds those from its own sheet. */
   commentDelta?: number;
+  /** Called after the post author deletes their own activity post. */
+  onDeleted?: (activityId: string) => void;
 }
 
 function ActivityCard({
@@ -136,6 +163,7 @@ function ActivityCard({
   linkToPost = true,
   onComment,
   commentDelta: outsideDelta = 0,
+  onDeleted,
 }: ActivityCardProps) {
   const { user, profile } = useAuth();
   /* The VIEWER's unit, not the poster's — a feed reads in the units of
@@ -151,12 +179,28 @@ function ActivityCard({
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [liked, setLiked] = useState(feedItem.liked ?? false);
   const [kudosCount, setKudosCount] = useState(feedItem.kudosCount ?? 0);
+  const [prevPropLiked, setPrevPropLiked] = useState(feedItem.liked);
+  const [prevPropKudosCount, setPrevPropKudosCount] = useState(
+    feedItem.kudosCount
+  );
+  if (
+    feedItem.liked !== prevPropLiked ||
+    feedItem.kudosCount !== prevPropKudosCount
+  ) {
+    setPrevPropLiked(feedItem.liked);
+    setPrevPropKudosCount(feedItem.kudosCount);
+    if (feedItem.liked !== undefined) setLiked(feedItem.liked);
+    if (feedItem.kudosCount !== undefined) setKudosCount(feedItem.kudosCount);
+  }
   const [showCommentSheet, setShowCommentSheet] = useState(openComments);
   /* Comments added or deleted from this card's sheet. The post's own
      count is written by the server and reaches the card only on the next
      feed read, so the card adds what it saw happen. */
   const [commentDelta, setCommentDelta] = useState(0);
   const [flameAnimating, setFlameAnimating] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const [kudosError, setKudosError] = useState(false);
   // The flame's pulse ends on a timer; a card that goes away first clears
   // it, so it never sets state on an unmounted card.
   const flameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -202,12 +246,13 @@ function ActivityCard({
     Array.isArray(rawExercises) &&
     rawExercises.length > 0 &&
     typeof (rawExercises[0] as { setCount?: unknown }).setCount === "number";
-  const canSaveRoutine = feedItem.type === "workout" && hasStructuredExercises;
   /* The exercises the card draws: one with no set done is left out of
      the routine as it is left off the card. */
-  const routineExercises: SavedRoutineExercise[] = canSaveRoutine
-    ? activityExercisesToRoutine(rawExercises.filter(liftPostRowDone))
-    : [];
+  const routineExercises: SavedRoutineExercise[] =
+    feedItem.type === "workout" && hasStructuredExercises
+      ? activityExercisesToRoutine(rawExercises.filter(liftPostRowDone))
+      : [];
+  const canSaveRoutine = routineExercises.length > 0;
 
   const rawTitle = (activity?.activityTitle ||
     activity?.workoutName ||
@@ -240,7 +285,7 @@ function ActivityCard({
     // Animate
     setFlameAnimating(true);
     if (flameTimer.current) clearTimeout(flameTimer.current);
-    flameTimer.current = setTimeout(() => setFlameAnimating(false), 200);
+    flameTimer.current = setTimeout(() => setFlameAnimating(false), 400);
     haptic("light");
 
     try {
@@ -249,9 +294,13 @@ function ActivityCard({
       // client no longer makes a separate /notifications/* write.
       // The `fromName` sent here is ignored: the callable names the
       // sender from their public profile, server-side.
-      await giveHighFive(feedItem.activityId, user.uid, {
+      const serverLiked = await giveHighFive(feedItem.activityId, user.uid, {
         fromName: profile?.displayName || "Someone",
       });
+      if (serverLiked === false) {
+        setLiked(false);
+        setKudosCount((c) => Math.max(0, c - 2));
+      }
     } catch (err) {
       // Network / auth failure — revert the optimistic flip so the
       // UI reflects the server truth. Error haptic signals the bounce.
@@ -282,14 +331,15 @@ function ActivityCard({
     }
     setShowKudosList(true);
     setKudosLoading(true);
+    setKudosError(false);
     try {
       const users = await getKudosList(feedItem.activityId);
       setKudosUsers(users);
     } catch {
-      // Fetch failed — render an empty list and clear loading so the
-      // popup doesn't hang on a spinner forever. Popup can be
-      // re-opened to retry.
+      // Fetch failed — mark error explicitly so an empty list isn't misread
+      // as a network failure and popup can be re-opened to retry.
       setKudosUsers([]);
+      setKudosError(true);
     } finally {
       setKudosLoading(false);
     }
@@ -371,15 +421,20 @@ function ActivityCard({
   };
 
   /* ---- Hero panels (Social uplift v1) -------------------------------
-     Runs: the GPS trace becomes a glowing scene with the distance
-     numeral overlaid ON the art (so the km cell drops out of the stats
-     strip below — no double-printing). Lifts: the drawing of the
-     session's lead lift, its working muscles tinted in the drawing, with
-     the volume numeral and PR chip overlaid the same way; a post with no
-     drawn lift keeps the anatomy figure with its muscles tinted (the
-     owner, on the figure alone: "Why is it just the muscle groups worked?
-     It looks silly"). Hybrid cards keep the route scene only — two hero
-     panels on one card would fight. */
+     Each stands on the card's own flat surface, ruled off from the post
+     under it, with no tint or gradient behind the art (DESIGN_GUIDE
+     §14o). Runs: the GPS trace with the distance numeral in its panel
+     (so the km cell drops out of the stats strip below, no
+     double-printing). Hybrid cards keep the route scene only — two hero
+     panels on one card would fight.
+
+     Lifts lead with what the person did (owner, 28 November 2026): the
+     session's new best, large, where the post has one, else its lead
+     lift's set (`liftPostLead`), with the drawing of that lift smaller
+     beside it. A large drawing on every lift post read as the same
+     picture down the whole feed. A lift with no drawing has the anatomy
+     figure with its muscles tinted in its place; a circuit leads with its
+     rounds, and a post with no figures to lead with, with its volume. */
   const routePreview =
     activity?.routePreview &&
     (activity.routePreview as { lat: number; lon: number }[]).length > 1
@@ -388,15 +443,42 @@ function ActivityCard({
   const showDistanceOverlay = !!routePreview && (activity?.distance || 0) > 0;
   const muscleCategories =
     (activity?.muscleGroups as string[] | undefined) ?? [];
-  const leadArt =
-    !isRun && !isHybrid
-      ? liftPostLeadArt(circuit ? circuit.moves : activity?.exercises)
+  const isLift = !isRun && !isHybrid && !!activity;
+  const lead =
+    isLift && !circuit
+      ? liftPostLead({
+          moments,
+          exercises: activity?.exercises,
+          prHit: feedItem.prHit || activity?.prHit,
+          prExercise: feedItem.prExercise || activity?.prExercise,
+          prWeight: feedItem.prWeight || activity?.prWeight,
+        })
       : null;
-  const showMuscleHero =
-    !leadArt && !isRun && !isHybrid && hasMuscleFigure(muscleCategories);
-  const showLiftHero = !!leadArt || showMuscleHero;
-  const showVolumeOverlay = showLiftHero && (activity?.totalVolume ?? 0) > 0;
-  const showPrChip = showLiftHero && (prCount ?? 0) > 0;
+  /* The lead lift's drawing beside the figure: the drawing of the lift
+     the figure is of, and never another's beside a best (a squat drawn
+     beside a curl's best would read as the squat's). The session's lead
+     lift where the figure is the circuit's rounds or the volume. */
+  const leadArt = !isLift
+    ? null
+    : lead
+      ? lead.exerciseId
+        ? getFormArtCutout(lead.exerciseId)
+        : null
+      : liftPostLeadArt(circuit ? circuit.moves : activity?.exercises);
+  const leadMuscles = isLift && !leadArt && hasMuscleFigure(muscleCategories);
+  /* The volume leads only a post with nothing else to lead with, and then
+     it is not repeated in the figures under the rows. */
+  const volumeLeads =
+    isLift && !lead && !circuit && (activity?.totalVolume ?? 0) > 0;
+  const leadIsBest = lead?.kind === "best";
+  /* The PR moment the lead shows is not drawn again in the moment rows,
+     nor an older post's PR line under them. */
+  const shownMoments = moments.filter(
+    (moment) => !lead || lead.kind !== "best" || moment !== lead.moment
+  );
+  const legacyPrLeads = leadIsBest && lead.moment === null;
+  /* The count of bests says something only beyond the one the lead names. */
+  const bestsBeyondLead = Math.max(0, (prCount ?? 0) - (leadIsBest ? 1 : 0));
 
   /* The card opens its post from its title, its numbers and its hero, as
      a card does in Strava and Hevy. Each is its own link, so the props,
@@ -408,12 +490,11 @@ function ActivityCard({
   /* What the lift's numbers link holds: a link with nothing in it would
      be an empty stop for a screen reader. */
   const hasLiftStats =
-    !!circuit ||
     muscleLabels.length > 0 ||
-    (!showVolumeOverlay && (activity?.totalVolume ?? 0) > 0) ||
+    (!volumeLeads && (activity?.totalVolume ?? 0) > 0) ||
     showExerciseCount ||
-    (!showPrChip && (prCount ?? 0) > 0) ||
-    (!isHybrid && (activity?.duration ?? 0) > 0);
+    bestsBeyondLead > 0 ||
+    (!isHybrid && !circuitMinutesLead && (activity?.duration ?? 0) > 0);
   const hasCaption =
     typeof activity?.caption === "string" && activity.caption.trim().length > 0;
   const hasPostText = !!activityTitle || !!feedItem.summary || hasCaption;
@@ -436,9 +517,6 @@ function ActivityCard({
       content
     );
 
-  const routeHeroBackground = {
-    background: `linear-gradient(150deg, ${THEME.running}24 0%, ${THEME.running}0A 55%, ${THEME.running}12 100%)`,
-  };
   /* The numeral sits under the route, not over it: laid over the
      drawing, a route starting bottom-left put its start ring on it. */
   const routeFooter = showDistanceOverlay && (
@@ -454,128 +532,166 @@ function ActivityCard({
      room above; one without keeps the drawn route at the hero's height. */
   const renderRouteHero = (heightClass: string) =>
     hasRouteMap(activity?.routeMap) ? (
-      <div
-        className="relative border-b border-border/50"
-        style={routeHeroBackground}
-      >
+      <div className="relative border-b border-border/50">
         <RouteMapHero preview={routePreview!} routeMap={activity?.routeMap} />
         {routeFooter && <div className="pt-3">{routeFooter}</div>}
       </div>
     ) : (
-      <div
-        className={`relative ${heightClass} border-b border-border/50`}
-        style={routeHeroBackground}
-      >
+      <div className={`relative ${heightClass} border-b border-border/50`}>
         <RouteScene preview={routePreview!} footer={routeFooter} />
       </div>
     );
 
-  /* The volume numeral and the PR chip a lift's hero carries, whichever
-     hero it is. */
-  const renderVolumeFigure = (className: string) => (
-    <div className={className}>
-      <p className="text-2xl font-extrabold font-figure tabular-nums leading-none text-lifting">
-        {volumeFigure(activity?.totalVolume ?? 0)}
-      </p>
-      <SectionLabel className="mt-0.5">{volumeLabel}</SectionLabel>
-    </div>
-  );
-  const renderPrChip = (className: string) => (
-    <span
-      className={`${className} inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-achievement/15 text-achievement-strong`}
-    >
-      <Star className="size-3.5 fill-achievement" />
-      {prCount} {prCount === 1 ? "best" : "bests"}
-    </span>
-  );
-
-  const liftHeroBackground = {
-    background: `linear-gradient(150deg, ${THEME.lifting}22 0%, ${THEME.lifting}08 55%, ${THEME.lifting}10 100%)`,
+  /* A load as its figure and its unit, in the reader's unit: "105" and
+     "kg", or a kettlebell's whole bell in lb. */
+  const loadParts = (kg: number, exerciseId?: string): LeadPart => {
+    const text = formatKitLoad(kg, liftUnit, exerciseId);
+    const at = text.lastIndexOf(" ");
+    return { value: text.slice(0, at), unit: text.slice(at + 1) };
   };
 
-  /* The lead lift's drawing at the right, the numbers at the left: Home's
-     Today card, in the feed. Alone, the drawing takes the middle.
-     Beside the numbers, the two share one row, so a wide number
-     ("128,450") narrows the drawing instead of being drawn through it.
-     On a card under 12em, as at large text sizes, what is left for the
-     drawing is a thumbnail in a tall panel: it goes, and the panel
-     closes up around the numbers. The volume still reads before the PR
-     chip. */
-  const renderDrawingHero = (art: FormArtCutout) => {
-    const flanked = showVolumeOverlay || showPrChip;
-    const drawing = (className: string) => (
+  /* What the lift's lead says (`liftPostLead`), as figures: the load and
+     its reps ("105 kg × 5"), a hold's seconds, a bodyweight set's reps, a
+     circuit's rounds, or, on a post with none of those, its volume. */
+  const leadParts = (): LeadPart[] | null => {
+    if (lead) {
+      const reps = lead.reps;
+      if (lead.kind === "best") {
+        const load = loadParts(lead.weightKg, lead.exerciseId);
+        return reps === null
+          ? [load]
+          : [load, { joiner: "×", value: String(reps) }];
+      }
+      if (lead.timed)
+        return lead.weightKg > 0
+          ? [
+              loadParts(lead.weightKg, lead.exerciseId),
+              { joiner: "·", value: String(reps), unit: "s" },
+            ]
+          : [{ value: String(reps), unit: "s" }];
+      return lead.weightKg > 0
+        ? [
+            loadParts(lead.weightKg, lead.exerciseId),
+            { joiner: "×", value: String(reps) },
+          ]
+        : [{ value: String(reps), unit: reps === 1 ? "rep" : "reps" }];
+    }
+    if (circuitLead)
+      return [{ value: String(circuitLead.value), unit: circuitLead.label }];
+    if (volumeLeads)
+      return [
+        {
+          value: volumeFigure(activity?.totalVolume ?? 0),
+          unit: volumeLabel,
+        },
+      ];
+    return null;
+  };
+
+  /* The lift's lead panel: the figure at the left, large, with what it
+     is under it, and the drawing of that lift smaller at the right; a
+     new best says so above its figure, in gold, which means a new best
+     and nothing else (§14b). Beside the figure the drawing keeps to its
+     own column, so a wide figure narrows it rather than running under
+     it, and on a card under 16em, as at large text sizes, it goes and the
+     figure has the card's width. A panel with no figure to lead with
+     draws its picture alone. */
+  const renderLiftLead = () => {
+    const parts = leadParts();
+    const art = leadArt ? (
       <img
-        src={formArtCutoutUrl(art)}
+        src={formArtCutoutUrl(leadArt)}
         alt=""
         aria-hidden="true"
         draggable={false}
         decoding="async"
         loading="lazy"
         data-lead-drawing=""
-        className={`exercise-drawing pointer-events-none object-contain ${className}`}
+        className="exercise-drawing pointer-events-none h-full w-auto max-w-full object-contain object-right-bottom"
       />
-    );
-    if (!flanked) {
+    ) : leadMuscles ? (
+      <MiniMuscleFigure
+        categories={muscleCategories}
+        className="h-full w-auto max-w-full"
+      />
+    ) : null;
+    if (!parts && !art) return null;
+    if (!parts)
       return (
-        <div
-          className="relative h-40 border-b border-border/50 overflow-hidden"
-          style={liftHeroBackground}
-        >
-          {drawing(
-            "absolute inset-y-3 h-[calc(100%-1.5rem)] inset-x-3 w-[calc(100%-1.5rem)] object-bottom"
-          )}
+        <div className="flex h-28 justify-center border-b border-border/50 px-4 py-3">
+          {art}
         </div>
       );
-    }
+    const figureTone = leadIsBest ? "text-achievement-strong" : "text-lifting";
     return (
       <div
-        className="flex h-40 gap-3 border-b border-border/50 overflow-hidden @max-[12em]:h-auto"
-        style={liftHeroBackground}
+        className="flex items-end gap-3 border-b border-border/50 px-4 py-3"
+        data-lift-lead={lead?.kind ?? (circuitLead ? "circuit" : "volume")}
       >
-        <div className="my-3 ml-4 flex shrink-0 flex-col-reverse items-start gap-2">
-          {showVolumeOverlay && renderVolumeFigure("mt-auto")}
-          {showPrChip && renderPrChip("mb-auto")}
+        <div className="min-w-0 flex-1">
+          {leadIsBest && (
+            <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-achievement-strong">
+              <Trophy className="size-3.5 shrink-0" aria-hidden="true" />
+              New best
+            </p>
+          )}
+          {/* Under 16em of card (large text, a small phone) the figure
+              steps down a size, and a unit takes a line of its own rather
+              than run past the card: "12,480" over "kg volume". A number
+              itself never breaks. */}
+          <p
+            data-lead-figure=""
+            className={`flex flex-wrap items-baseline gap-x-2 text-4xl @max-[16em]:text-3xl font-extrabold font-figure tabular-nums leading-none ${figureTone}`}
+          >
+            {/* The spaces between the spans are for the words a screen
+                reader reads ("105 kg × 5"); the flex gaps draw them. */}
+            {parts.map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 && " "}
+                <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  {part.joiner && (
+                    <>
+                      <span className="font-sans text-xl font-semibold text-muted-foreground">
+                        {part.joiner}
+                      </span>{" "}
+                    </>
+                  )}
+                  <span className="whitespace-nowrap">{part.value}</span>
+                  {part.unit && (
+                    <>
+                      {" "}
+                      <span className="font-sans text-base font-semibold text-muted-foreground">
+                        {part.unit}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </Fragment>
+            ))}
+          </p>
+          {lead && (
+            <p
+              dir="auto"
+              className="mt-2 text-sm font-semibold text-foreground break-words"
+            >
+              {lead.exercise}
+              {lead.kind === "set" && lead.sets > 0 && (
+                <span className="font-medium text-muted-foreground">
+                  {" · "}
+                  <span className="font-mono tabular-nums">
+                    {lead.sets}
+                  </span>{" "}
+                  {lead.sets === 1 ? "set" : "sets"}
+                </span>
+              )}
+            </p>
+          )}
         </div>
-        {drawing(
-          "my-3 mr-3 ml-auto h-[calc(100%-1.5rem)] min-w-0 max-w-[58%] flex-1 object-right-bottom @max-[12em]:hidden"
+        {art && (
+          <div className="flex h-24 max-w-[40%] shrink-0 justify-end @max-[16em]:hidden">
+            {art}
+          </div>
         )}
-      </div>
-    );
-  };
-
-  /* The muscle figure in the middle, the volume at its left and the PR
-     chip at its right, in one row: the two sides take equal shares, so
-     the figure sits in the middle while they fit beside it, moves aside
-     for a wide number and then narrows. Under 14em the figure goes and
-     the panel closes up around the numbers, as the drawing's does; the
-     chip takes a column of its own here, so it needs more room. */
-  const renderMuscleHero = () => {
-    const flanked = showVolumeOverlay || showPrChip;
-    return (
-      <div
-        className={`flex h-32 gap-3 border-b border-border/50 overflow-hidden ${
-          flanked
-            ? "@max-[14em]:h-auto @max-[14em]:flex-col-reverse @max-[14em]:gap-2 @max-[14em]:py-3"
-            : ""
-        }`}
-        style={liftHeroBackground}
-      >
-        <div className="my-3 ml-4 flex min-w-max flex-1 items-end @max-[14em]:my-0 @max-[14em]:flex-none @max-[14em]:empty:hidden">
-          {showVolumeOverlay && renderVolumeFigure("")}
-        </div>
-        <div
-          className={`flex min-w-0 items-center justify-center py-2 ${
-            flanked ? "@max-[14em]:hidden" : ""
-          }`}
-        >
-          <MiniMuscleFigure
-            categories={muscleCategories}
-            className="h-28 w-auto max-w-full"
-          />
-        </div>
-        <div className="my-3 mr-4 flex min-w-max flex-1 items-start justify-end @max-[14em]:my-0 @max-[14em]:ml-4 @max-[14em]:flex-none @max-[14em]:justify-start @max-[14em]:empty:hidden">
-          {showPrChip && renderPrChip("")}
-        </div>
       </div>
     );
   };
@@ -642,7 +758,7 @@ function ActivityCard({
            beside it; a short figure still takes a third. Three
            columns need about 17.5em of card, two about 14.5em; under
            that, as at large text sizes, the figures stack. */
-      <div className={`grid ${RUN_STAT_COLUMNS} gap-x-3 gap-y-3 mb-3`}>
+      <div className={`grid ${STAT_COLUMNS} gap-x-3 gap-y-3 mb-3`}>
         {!showDistanceOverlay && (
           /* Distance is the primary metric of a run, and it already
                renders that way at text-2xl/800 in the route-hero overlay
@@ -740,7 +856,9 @@ function ActivityCard({
                  beside it grew. The name owns the flexible half, the
                  summary owns a fixed one. */
               const summaryClass = `ml-auto text-sm font-mono tabular-nums shrink-0 whitespace-nowrap ${
-                isBodyweight ? "text-muted-foreground" : "text-muted-foreground"
+                isBodyweight
+                  ? "text-muted-foreground"
+                  : "text-foreground font-semibold"
               }`;
               if (!canCompare) {
                 return (
@@ -778,7 +896,7 @@ function ActivityCard({
                       ...structured,
                     })
                   }
-                  className="w-full flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-left -mx-1 px-1 py-0.5 rounded-md hover:bg-muted/40 transition-colors"
+                  className="w-full min-h-[44px] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-left -mx-1 px-1 py-1 rounded-md hover:bg-muted/40 transition-colors"
                 >
                   {/* Named by its words, the exercise first, then what a
                       tap does, unseen (WCAG 2.5.3, Label in Name). The
@@ -793,6 +911,10 @@ function ActivityCard({
                     </>
                   )}
                   <span className={summaryClass}>{displaySummary}</span>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <span className="sr-only">, compare with yours</span>
                 </button>
               );
@@ -846,36 +968,33 @@ function ActivityCard({
   const renderLiftStats = () =>
     activity && (
       <>
-        {/* Workout volume/duration/PR count. Cells already printed on
-            the lift's hero panel (volume numeral, PR chip) drop out
-            here — same no-double-printing rule as the run card's km. */}
-        {/* Two columns rather than an unconstrained flex row. Volume,
-            exercises, PRs and duration can all be present at once, and a
-            volume like "12,480" is wide enough that four flex cells left
-            the card at 375px. Two columns give every cell a predictable
-            half-width and wrap the rest onto a second line, and stack
-            to one column when the card is too narrow in em for two. */}
-        <div className="grid grid-cols-[repeat(2,minmax(max-content,1fr))] @max-[14.5em]:grid-cols-[minmax(max-content,1fr)] gap-x-4 gap-y-3">
-          {!showVolumeOverlay && (activity.totalVolume ?? 0) > 0 && (
-            /* Volume is the primary metric of a lift, and renders at
-               text-2xl/800 in the muscle-hero overlay already — this
-               matches it so the two paths agree. */
+        {/* Workout volume/duration/PR count. What the lift's lead panel
+            already says (a circuit's rounds, the volume where it leads,
+            the one best it names) drops out here: the same
+            no-double-printing rule as the run card's km. */}
+        {/* A grid rather than an unconstrained flex row. Volume,
+            exercises, bests and duration can all be present at once, and
+            a volume like "12,480" is wide enough that four flex cells left
+            the card at 375px. Three columns, as the run's figures, wrap
+            the fourth onto a second line, and the grid steps to two and
+            then one as the card narrows in em (STAT_COLUMNS). */}
+        <div className={`grid ${STAT_COLUMNS} gap-x-3 gap-y-3`}>
+          {!volumeLeads && (activity.totalVolume ?? 0) > 0 && (
+            /* On a hybrid card the volume is the lift's lead figure, as
+               the distance is the run's. On a lift card the lead panel
+               holds the largest figure, so the volume is one of the
+               figures under it. */
             <div className="min-w-0">
-              <p className="text-2xl font-extrabold font-figure tabular-nums leading-none text-lifting whitespace-nowrap">
+              <p
+                className={`font-figure tabular-nums leading-none whitespace-nowrap ${
+                  isHybrid
+                    ? "text-2xl font-extrabold text-lifting"
+                    : "text-xl font-bold text-foreground"
+                }`}
+              >
                 {volumeFigure(activity.totalVolume ?? 0)}
               </p>
               <SectionLabel className="mt-0.5">{volumeLabel}</SectionLabel>
-            </div>
-          )}
-          {/* A circuit's lead figure stands where a lift's volume does. */}
-          {circuitLead && (
-            <div className="min-w-0">
-              <p className="text-2xl font-extrabold font-figure tabular-nums leading-none text-lifting whitespace-nowrap">
-                {circuitLead.value}
-              </p>
-              <SectionLabel className="mt-0.5">
-                {circuitLead.label}
-              </SectionLabel>
             </div>
           )}
           {showExerciseCount && (
@@ -894,11 +1013,11 @@ function ActivityCard({
               </SectionLabel>
             </div>
           )}
-          {!showPrChip && (prCount ?? 0) > 0 && (
+          {bestsBeyondLead > 0 && (
             <div className="min-w-0">
               <div className="flex items-center gap-1">
                 <Star className="size-4 text-achievement fill-achievement shrink-0" />
-                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement whitespace-nowrap">
+                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement-strong whitespace-nowrap">
                   {prCount}
                 </p>
               </div>
@@ -921,12 +1040,16 @@ function ActivityCard({
       </>
     );
 
+  const liftLead = isLift ? renderLiftLead() : null;
+
+  if (removed) return null;
+
   return (
     /* A query container: the rows inside lay themselves out by the
        card's width in em, so they follow the text size as well as the
        screen. At double text a 393px phone's card is 11em wide, and rows
        sized for 22em squeezed the author's name to nothing. */
-    <div className="@container bg-card rounded-2xl overflow-hidden card-shadow">
+    <div className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation">
       {/* Hybrid card: map on top (shorter), then divider, then workout
           content. Its height in rem, as the run card's: the numeral under
           the route grows with the text, and a fixed 120px left the route
@@ -955,13 +1078,12 @@ function ActivityCard({
       ) : (
         <>
           {/* Standard run card: route scene on top; standard lift
-              card: the lead lift's drawing on top, or the muscle figure
-              where no lift on the post has one. */}
+              card: what the person did on top, with the lift's drawing
+              beside it, or the muscle figure where it has none. */}
           {isRun &&
             routePreview &&
             toPost(renderRouteHero("h-36"), { focusable: false })}
-          {leadArt && toPost(renderDrawingHero(leadArt), { focusable: false })}
-          {showMuscleHero && toPost(renderMuscleHero(), { focusable: false })}
+          {liftLead && toPost(liftLead, { focusable: false })}
 
           <div className="p-4">
             {renderAuthorRow(
@@ -1029,9 +1151,9 @@ function ActivityCard({
             and a first session in its sport's colour, coral on a run
             (`postMomentLines`). At large text the tile stands above the
             words, as the PR line's icon does below. */}
-        {moments.length > 0 && (
-          <ul className="mb-3 space-y-2.5">
-            {moments.map((moment, i) => {
+        {shownMoments.length > 0 && (
+          <ul className="mb-3 space-y-2">
+            {shownMoments.map((moment, i) => {
               const lines = postMomentLines(moment, {
                 distanceUnit: unit,
                 liftUnit,
@@ -1090,7 +1212,7 @@ function ActivityCard({
             wrap between words; breaking inside a word is left for a string
             with nowhere else to go. */}
         {/* PR Highlight */}
-        {(feedItem.prHit || activity?.prHit) && (
+        {(feedItem.prHit || activity?.prHit) && !legacyPrLeads && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl mb-3 bg-achievement/10 border border-achievement/20 @max-[16em]:flex-col @max-[16em]:items-start @max-[16em]:gap-1">
             <Trophy className="size-4 text-achievement shrink-0" />
             <p className="min-w-0 max-w-full break-words text-xs font-medium text-achievement-strong">
@@ -1144,23 +1266,33 @@ function ActivityCard({
                  The negative margin pulls the button back into the
                  row's spacing so the inflated tap zone is invisible
                  to layout. Same pattern applied to all action buttons
-                 in this row. */
-              /* Class-based pop (visual audit W3): the flame was the one
-                 action styling itself via inline transform/transition while
-                 its siblings use classes — and it ignored reduced motion.
-                 motion-safe: guards the scale so the pop is opt-in. */
-              className={`p-3 -m-3 transition-transform duration-200 ease-out ${
-                flameAnimating ? "motion-safe:scale-125" : ""
-              }`}
+                 in this row. Not `relative`: a positioned button paints
+                 over its unpositioned siblings, and this one's tap zone
+                 overlaps the count beside it, so a tap on "5" gave props
+                 instead of opening the list. The halo is placed by the
+                 span inside. */
+              className="p-3 -m-3 active:scale-90 transition-transform"
             >
-              <Flame
-                className={`size-5 ${liked ? "fill-current" : ""}`}
-                style={{
-                  color: liked
-                    ? THEME.amberLight
-                    : "var(--color-muted-foreground)",
-                }}
-              />
+              <span className="relative inline-flex items-center justify-center">
+                {flameAnimating && (
+                  <span
+                    aria-hidden="true"
+                    data-props-halo=""
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
+                    style={{ borderColor: THEME.amberLight }}
+                  />
+                )}
+                <Flame
+                  className={`size-5 ${liked ? "fill-current" : ""} ${
+                    flameAnimating ? "ds-props-pop" : ""
+                  }`}
+                  style={{
+                    color: liked
+                      ? THEME.amberLight
+                      : "var(--color-muted-foreground)",
+                  }}
+                />
+              </span>
             </button>
             {kudosCount > 0 && (
               /* Same p-3/-m-3 hit-area pattern as the sibling actions —
@@ -1169,10 +1301,10 @@ function ActivityCard({
               <button
                 type="button"
                 onClick={handleShowKudosList}
-                aria-label={`${kudosCount.toLocaleString()} props — show list`}
+                aria-label={`${kudosCount.toLocaleString()} props, show list`}
                 className="p-3 -m-3 text-xs font-medium font-mono tabular-nums text-muted-foreground hover:text-foreground transition-colors"
               >
-                {kudosCount.toLocaleString()}
+                <RollingNumber value={kudosCount} />
               </button>
             )}
           </div>
@@ -1255,18 +1387,6 @@ function ActivityCard({
           </button>
         )}
 
-        {/* Nobody's given props yet, on someone else's session: one quiet
-            line, as the running apps say "Be the first to like this", so
-            a new post doesn't read as ignored. */}
-        {!givenBy &&
-          kudosCount === 0 &&
-          !liked &&
-          feedItem.authorId !== user?.uid && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Be the first to give props
-            </p>
-          )}
-
         {/* Kudos list popup */}
         {showKudosList && (
           <div className="mt-2 p-3 rounded-xl bg-muted space-y-2 chip-edge">
@@ -1275,9 +1395,14 @@ function ActivityCard({
               <div className="flex items-center justify-center py-2">
                 <Spinner size="sm" variant="primary" label="Loading props" />
               </div>
-            ) : kudosUsers.length === 0 ? (
+            ) : kudosError ? (
               <p className="text-xs text-muted-foreground py-1">
                 Couldn’t load props right now. Try again.
+              </p>
+            ) : kudosUsers.filter((u) => !blocked.has(u.userId)).length ===
+              0 ? (
+              <p className="text-xs text-muted-foreground py-1">
+                No props yet.
               </p>
             ) : (
               /* Nobody either side of a block with you, as in the
@@ -1285,7 +1410,11 @@ function ActivityCard({
               kudosUsers
                 .filter((u) => !blocked.has(u.userId))
                 .map((u) => (
-                  <div key={u.userId} className="flex items-center gap-2">
+                  <ProfileLink
+                    key={u.userId}
+                    uid={u.userId}
+                    className="flex min-h-[44px] items-center gap-2 hover:underline"
+                  >
                     <BlockAwareAvatar
                       uid={u.userId}
                       photoURL={u.photoURL}
@@ -1298,7 +1427,7 @@ function ActivityCard({
                     >
                       {u.userName}
                     </span>
-                  </div>
+                  </ProfileLink>
                 ))
             )}
           </div>
@@ -1366,6 +1495,29 @@ function ActivityCard({
           onClose={() => setShowReport(false)}
         />
       )}
+
+      {/* Delete Own Post Confirm */}
+      <ConfirmDialog
+        open={showDeleteConfirm}
+        title="Remove this post?"
+        description="This removes the shared post from Social. Your saved session in History stays untouched."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={async () => {
+          setShowDeleteConfirm(false);
+          if (!user || feedItem.authorId !== user.uid) return;
+          haptic("medium");
+          try {
+            await deleteDocGuarded(doc(db, "activities", feedItem.activityId));
+            setRemoved(true);
+            toast.success("Post removed");
+            onDeleted?.(feedItem.activityId);
+          } catch {
+            toast.error("Couldn’t remove the post. Try again.");
+          }
+        }}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
 
       {/* Block Confirm */}
       <ConfirmDialog
@@ -1450,7 +1602,8 @@ function ActivityCard({
   }
 
   function renderMenuButton() {
-    if (!user || activity?.authorId === user.uid) return null;
+    if (!user) return null;
+    const isOwnPost = (activity?.authorId ?? feedItem.authorId) === user.uid;
     return (
       <div className="relative">
         <IconButton
@@ -1467,8 +1620,13 @@ function ActivityCard({
               aria-hidden="true"
               onClick={() => setShowMenu(false)}
             />
+            {/* The menu grows from the ⋯ above its right edge, so it reads
+                as that button's, over 150 ms on the arriving curve; it
+                closes at once, as it was asked to. Under Reduce Motion
+                the transition is taken out (animations.css) and it is
+                simply there. */}
             <div
-              className="absolute right-0 top-8 z-20 bg-card border border-border rounded-xl shadow-lg py-1 w-44"
+              className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
               role="menu"
               tabIndex={-1}
               ref={(el) => el?.focus()}
@@ -1478,30 +1636,47 @@ function ActivityCard({
                 }
               }}
             >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setShowMenu(false);
-                  setShowReport(true);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
-              >
-                <Flag className="size-4 text-muted-foreground" />
-                Report activity
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setShowMenu(false);
-                  setShowBlockConfirm(true);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
-              >
-                <Ban className="size-4" />
-                Block user
-              </button>
+              {isOwnPost ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowDeleteConfirm(true);
+                  }}
+                  className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                >
+                  <Trash2 className="size-4" />
+                  Remove post
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setShowReport(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Flag className="size-4 text-muted-foreground" />
+                    Report activity
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setShowBlockConfirm(true);
+                    }}
+                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                  >
+                    <Ban className="size-4" />
+                    Block user
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

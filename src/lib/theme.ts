@@ -144,28 +144,29 @@ export const THEME = {
   // Unified icon background: the chrome's tint (DS10 call 1).
   iconBg: "hsl(var(--foreground) / 0.08)",
 
-  /* Macro colours, the dark theme's (DS10 call 3): protein orchid, carbs
-     wheat-gold, fat jade, each beside its Beef, Wheat or Avocado. Picked
-     by measurement (CIEDE2000, Machado 2009 at severity 100):
+  /* Macro colours, the dark theme's: protein orchid, carbs gold, fat
+     emerald jade (DS10 call 3's hues), restored to full vibrancy so the
+     Food hero and macro tiles read crisp rather than washed out, while
+     still clearing every CIEDE2000 colour-vision and surface contrast
+     floor (`macroPalette.test.ts` measures every pair):
 
-       protein #EC8AF5  20 or more from the ring, carbs, fat, coral,
-                        water and lifting purple in normal vision (22 the
-                        closest, purple); 47 from the ring, 53 from carbs
-                        and 26 from fat at deutan and protan 100; 8.1:1 on
-                        the dark card.
-       fat     #0D907B  21 or more from every one of them in normal
-                        vision (21, water); 16 from the ring, 28 from carbs
-                        and 26 from protein at deutan and protan 100;
-                        4.5:1 on the dark card.
+       protein #EC8AF5  21.9 or more from the ring, carbs, fat, coral,
+                        water and lifting purple in normal vision; 21.6+
+                        at deutan and 33.4+ at protan 100; 8.1:1 on the
+                        dark card.
+       carbs   #F5D042  26.6+ in normal vision, 15.4+ at deutan 100 and
+                        19.7+ at protan 100 from the ring and macros;
+                        11.9:1 on the dark card.
+       fat     #14B89A  22.3+ in normal vision, 21.6+ at deutan 100 and
+                        16.2+ at protan 100; 7.1:1 on the dark card.
 
-     `macroPalette.test.ts` measures every pair. The light theme fills and
-     writes them in `MACROS_LIGHT`, through `useMacroPalette()`: these
-     are under 3:1 on white. Carbs is the same in both themes. */
+     The light theme fills and writes them in `MACROS_LIGHT`, through
+     `useMacroPalette()`: these are under 3:1 on white. */
   macros: {
     calories: "#EF4444", // Tailwind red-500
     protein: "#EC8AF5", // orchid
-    carbs: "#EAB308", // Tailwind yellow-500
-    fat: "#0D907B", // jade
+    carbs: "#F5D042", // gold
+    fat: "#14B89A", // emerald jade
   },
 
   // The Food calorie ring's shades around the food orange
@@ -195,18 +196,32 @@ export const THEME = {
   chartGrid: "rgba(255,255,255,0.05)",
   chartTooltipBg: "#242429",
 
-  /* The run's pace, light to dark (DS10 call 2): a fast stretch light
-     yellow, the run's own average the amber that data scales keep, a slow
-     stretch blue, so no step is the running colour and none is red
-     against green. Each neighbouring step is 15 or more apart
+  /* The live run's pace bar, light to dark (DS10 call 2): the fast side
+     light yellow, the band around the target the amber that data scales
+     keep, the slow side blue, so no step is the running colour and none is
+     red against green. Each neighbouring step is 15 or more apart
      (CIEDE2000) in normal vision and at deuteranopia and protanopia
      severity 100 (Machado 2009); `paceScale.test.ts` measures it. Read by
-     the route's colours (`routePace.ts`) and the live run's pace bar
-     (`PaceZoneBar`). */
+     `PaceZoneBar`. A finished run's route was drawn in it too until 29
+     November 2026; it takes `routePace` below now. */
   pace: {
     fast: "#F9D86A",
     average: "#D97706",
     slow: "#2975E0",
+  },
+  /* A finished run's route and its splits' bars, shaded by pace within the
+     running coral (owner, 29 November 2026, approving the moments'
+     mockups): a faster stretch deeper, a slower one lighter, the run's own
+     average the coral itself. One hue, so coral still means running and
+     the finish keeps to one colour (§14m rules 11 and 13); the steps
+     differ in lightness, so they read in any colour vision, the light to
+     dark scale DS10 call 2 asks for. Each neighbouring step is 15 or more
+     apart (CIEDE2000) in normal vision and at deuteranopia and protanopia
+     severity 100; `paceScale.test.ts` measures it. Read by `routePace.ts`. */
+  routePace: {
+    fast: "#A8344F",
+    average: "#D4637A",
+    slow: "#EDA8B7",
   },
   /* Heart-rate zone 5, the hottest step of the zones' scale (teal, green,
      two ambers, then this; RunBottomSheet). A raspberry, so it is
@@ -220,11 +235,6 @@ export const THEME = {
      coral, or under 9.6 from teal under colour blindness. `paceScale.test.ts` holds
      the numbers. */
   hrZoneMax: "#CD1D93",
-  // Gradient helpers — subtler transitions
-  gradient: {
-    brand: "linear-gradient(135deg, #9590E0, #7B72E9)",
-    brandCta: "linear-gradient(135deg, #7B72E9, #52A3BD)",
-  },
 } as const;
 
 export type MacroKey = keyof typeof THEME.macros;
@@ -241,19 +251,18 @@ export const RANK_COLORS = [
 ] as const;
 
 /**
- * The light theme's protein and fat, as fills and as text (DS10 call 3):
- * the dark theme's values are under 3:1 on white. Each keeps 20 or more
- * from every colour it meets in light (the ring #D9884E and its deep
- * step #A34B08, carbs and its text step, coral, both waters, purple) and
- * 15 or more from the ring, carbs and the other macro at deutan and
- * protan 100.
+ * The light theme's macros, as fills and, for protein and fat, as text
+ * (DS10 call 3): the dark theme's values are under 3:1 on white. Each
+ * keeps 20 or more from every colour it meets in light (the ring #D9884E
+ * and its deep step #A34B08, carbs and its text step, coral, both waters,
+ * purple) and 15 or more from the ring, carbs and the other macro at
+ * deutan and protan 100.
  *
- *   protein  #A21CAF  6.3:1 on white; 22 from purple, 27 from coral
- *   fat      #007058  6.1:1 on white; 22 from the water token, 22 from
- *                     success green; 17 from the ring's deep step at
- *                     protan 100
- *
- * Carbs keeps its yellow as a fill.
+ *   protein  #A21CAF  6.3:1 on white; 22+ from every colour it meets
+ *                     in normal vision, 15+ at deutan/protan 100
+ *   carbs    #EAB308  yellow-500, vibrant on white while keeping 20+
+ *                     from the ring
+ *   fat      #007058  6.1:1 on white; 22 from the water token
  */
 export const MACROS_LIGHT = {
   protein: "#A21CAF",
@@ -270,10 +279,10 @@ export const MACROS_LIGHT = {
  * contrast (4.5:1 for body text) on white. All values measured against
  * pure white are ≥ 4.85:1.
  *
- *   protein  #A21CAF  fuchsia     ~6.3:1 (MACROS_LIGHT, DS10)
- *   carbs    #A16207  yellow-700 ~4.95:1
- *   fat      #007058  deep jade   ~6.1:1 (MACROS_LIGHT, DS10)
- *   nutrition #B45309 amber-700  ~4.95:1
+ *   protein  #A21CAF  fuchsia-orchid ~6.3:1 (MACROS_LIGHT)
+ *   carbs    #A16207  yellow-700     ~4.95:1
+ *   fat      #007058  deep jade      ~6.1:1 (MACROS_LIGHT, DS10)
+ *   nutrition #B45309 amber-700      ~4.95:1
  */
 export const MACROS_TEXT_LIGHT = {
   protein: MACROS_LIGHT.protein,

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { groupLastSets, lastSetsByExercise, lastSetsBySlot } from "../lastSets";
+import {
+  groupLastSets,
+  lastSetsByExercise,
+  lastSetsBySlot,
+  lastTimeOf,
+} from "../lastSets";
 import type { WorkoutExercise, WorkoutSet } from "@/lib/savedWorkouts";
 import type { SavedProgrammeCompletion } from "@/lib/workoutCompletion";
 
@@ -92,6 +97,31 @@ describe("lastSetsByExercise", () => {
       { weightKg: 0, reps: 10 },
       { weightKg: 0, reps: 8 },
     ]);
+  });
+
+  it("leaves out a loaded lift's sets at 0 kg, as Bests do (owner, 29 Nov 2026)", () => {
+    /* "Last: 10, 10 reps" under an overhead press: a session saved with
+       no weight typed. The one before it is what the lift was done with. */
+    const map = lastSetsByExercise([
+      {
+        exercises: [
+          exercise("overhead-press", [set(0, 10), set(0, 10)]),
+          exercise("rope-tricep-pushdown", [set(12.5, 12), set(0, 10)]),
+        ],
+      },
+      { exercises: [exercise("overhead-press", [set(37.5, 12)])] },
+    ]);
+    expect(map.get("overhead-press")).toEqual([{ weightKg: 37.5, reps: 12 }]);
+    expect(map.get("rope-tricep-pushdown")).toEqual([
+      { weightKg: 12.5, reps: 12 },
+    ]);
+  });
+
+  it("leaves out a set with no reps", () => {
+    const map = lastSetsByExercise([
+      { exercises: [exercise("pull-ups", [set(0, 8), set(0, 0)])] },
+    ]);
+    expect(map.get("pull-ups")).toEqual([{ weightKg: 0, reps: 8 }]);
   });
 
   it("looks further back when the latest session counted no sets", () => {
@@ -207,6 +237,38 @@ describe("lastSetsBySlot", () => {
     );
     expect(lastOf(light)).toEqual([{ weightKg: 85, reps: 5 }]);
   });
+
+  it("reads the newest session of the lift, not the slot's older one (owner, 29 Nov 2026)", () => {
+    /* The owner's Pull A: the slot's own session from five weeks back
+       read "Last: 60 kg × 10, 10" over the week's 52.5 kg, because the
+       newer session's lists disagreed and it recorded no slot. */
+    const newer = inSlots(
+      ["heavy", exercise("squat", [set(52.5, 10), set(50, 10)])],
+      ["face", exercise("face-pulls", [set(15, 12)])]
+    );
+    const lastOf = lastSetsBySlot(
+      [
+        { ...newer, exercises: newer.exercises.slice(0, 1) },
+        inSlots(["heavy", exercise("squat", [set(60, 10), set(60, 10)])]),
+      ],
+      [heavy]
+    );
+    expect(lastOf(heavy)).toEqual([
+      { weightKg: 52.5, reps: 10 },
+      { weightKg: 50, reps: 10 },
+    ]);
+  });
+
+  it("keeps the slot's own session when it is the newest", () => {
+    const lastOf = lastSetsBySlot(
+      [
+        inSlots(["heavy", exercise("squat", [set(85, 5)])]),
+        { exercises: [exercise("squat", [set(60, 8)])] },
+      ],
+      [heavy]
+    );
+    expect(lastOf(heavy)).toEqual([{ weightKg: 85, reps: 5 }]);
+  });
 });
 
 describe("groupLastSets", () => {
@@ -235,5 +297,45 @@ describe("groupLastSets", () => {
 
   it("gives nothing for no sets", () => {
     expect(groupLastSets([])).toEqual([]);
+  });
+});
+
+describe("lastTimeOf", () => {
+  it("is the weight most sets were lifted at, and their reps", () => {
+    // Train's row read "Last: 60 kg × 10, 10" while Home's hero said
+    // 42.5 kg: the hero read the plan's own record, not these sets.
+    expect(
+      lastTimeOf([
+        { weightKg: 60, reps: 10 },
+        { weightKg: 60, reps: 10 },
+      ])
+    ).toEqual({ weightKg: 60, reps: 10 });
+  });
+
+  it("follows the working weight past a top set, as the plan does", () => {
+    // 100 kg × 5 then 90 kg × 5, 4: the plan follows 90 kg.
+    expect(
+      lastTimeOf([
+        { weightKg: 100, reps: 5 },
+        { weightKg: 90, reps: 5 },
+        { weightKg: 90, reps: 4 },
+      ])
+    ).toEqual({ weightKg: 90, reps: 4 });
+  });
+
+  it("takes the heavier weight at a tie, and the reps rounded down", () => {
+    expect(
+      lastTimeOf([
+        { weightKg: 60, reps: 12 },
+        { weightKg: 65, reps: 9 },
+        { weightKg: 65, reps: 8 },
+        { weightKg: 60, reps: 11 },
+      ])
+    ).toEqual({ weightKg: 65, reps: 8 });
+  });
+
+  it("is nothing with no sets", () => {
+    expect(lastTimeOf([])).toBeNull();
+    expect(lastTimeOf(undefined)).toBeNull();
   });
 });

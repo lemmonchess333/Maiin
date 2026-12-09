@@ -27,6 +27,48 @@ function renderCard(
 }
 
 describe("SessionCommandCard", () => {
+  /* Under a photograph the small drawing rides beside the session's line.
+     A run's card has no line, and its drawing alone on a row read as a
+     picture left behind. */
+  describe("the small drawing under a photograph", () => {
+    const cover = { src: "cover.jpg" };
+    const figure = <img src="runner.png" alt="" data-testid="figure" />;
+    const label = () => document.querySelector("[data-figure-label]");
+
+    it("says what it opens, across the row, with no line beside it", () => {
+      const onFigurePress = vi.fn();
+      renderCard({
+        coverPhoto: cover,
+        figure,
+        onFigurePress,
+        figureLabel: "Running form",
+      });
+      expect(label()).toHaveTextContent("Running form");
+      // The drawing and its words are one button.
+      const row = label()!.closest("button")!;
+      expect(row).toContainElement(screen.getByTestId("figure"));
+      fireEvent.click(row);
+      expect(onFigurePress).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps to its own corner beside a line", () => {
+      renderCard({
+        coverPhoto: cover,
+        figure,
+        onFigurePress: vi.fn(),
+        figureLabel: "Barbell Squat form",
+        line: { title: "55 kg × 8", detail: "Same as last time", mark: "same" },
+      });
+      expect(screen.getByTestId("figure")).toBeInTheDocument();
+      expect(label()).toBeNull();
+    });
+
+    it("is left out when it opens nothing and has no line", () => {
+      renderCard({ coverPhoto: cover, figure });
+      expect(screen.queryByTestId("figure")).toBeNull();
+    });
+  });
+
   it("uses a temporal eyebrow (Up next), never the old 'Next · Pending' row", () => {
     renderCard();
     expect(screen.getByText("Up next")).toBeInTheDocument();
@@ -41,7 +83,7 @@ describe("SessionCommandCard", () => {
     expect(screen.getByRole("region")).toHaveTextContent("15km steady state");
     // Static facts read as one quiet line, "15 km · Long", with real spaces
     // (so a screen reader hears two items, not "15 kmLong").
-    const card = screen.getByRole("region", { name: /Up next — Long 15K/ });
+    const card = screen.getByRole("region", { name: /Up next: Long 15K/ });
     expect(card).toHaveTextContent("15 km · Long");
     // No enclosed pill chrome around metadata: a pill is a selection or a
     // state, and these are neither.
@@ -187,7 +229,7 @@ describe("SessionCommandCard — the picture at the right (DS3)", () => {
     // Anchored: the figure is drawn, and the card is named by its day.
     expect(container.querySelector("svg polygon")).not.toBeNull();
     expect(
-      screen.getByRole("region", { name: "Up next — Pull A" })
+      screen.getByRole("region", { name: "Up next: Pull A" })
     ).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
   });
@@ -230,5 +272,19 @@ describe("SessionCommandCard — Home's hero for the same session (DS4)", () => 
     expect(screen.getByRole("heading", { name: "Easy 30" }).className).toMatch(
       /\btext-h2\b/
     );
+  });
+});
+
+describe("SessionCommandCard — an action that cannot be taken yet", () => {
+  /* The plan page left the label out until the plan was checked, so the
+     card grew by the button's row (56 px) and the week under it moved. */
+  it("draws the button in its place, and keeps a tap from starting anything", () => {
+    const onPrimaryAction = vi.fn();
+    renderCard({ primaryActionDisabled: true, onPrimaryAction });
+    const start = screen.getByRole("button", { name: /Start run/ });
+    expect(start).toBeDisabled();
+    expect(start.className).toContain("min-h-[44px]");
+    fireEvent.click(start);
+    expect(onPrimaryAction).not.toHaveBeenCalled();
   });
 });

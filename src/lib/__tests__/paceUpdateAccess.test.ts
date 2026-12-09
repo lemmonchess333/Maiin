@@ -11,8 +11,10 @@ describe("paceUpdateLocked", () => {
     expect(paceUpdateLocked("faster", false)).toBe(true);
   });
 
-  it("locks a runner's first paces for a free account (Run24 (4))", () => {
-    expect(paceUpdateLocked("first", false)).toBe(true);
+  it("leaves a runner's first paces open to a free account (Eng1 call 11)", () => {
+    // The plan's week-2 time trial, or another effort, gives them; Settings
+    // already took them for free.
+    expect(paceUpdateLocked("first", false)).toBe(false);
     expect(paceUpdateLocked("first", true)).toBe(false);
   });
 

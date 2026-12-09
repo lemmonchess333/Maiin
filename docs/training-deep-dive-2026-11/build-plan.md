@@ -134,6 +134,15 @@ trades its deadlift and RDL stalls for a leg curl stall. It changes what is
 built, so it goes to the owner as a printed panel, perhaps with the order
 limited to rotations of the builders' week.
 
+STATUS 2026-11-28, #7 (owner, Eng1 call 9): built. The order is chosen
+once each day is sized, among the rotations of the builders' week only
+(`orderForAdjacency`'s `rotationsOnly`), so the six-day rotation keeps its
+halves. Over 900 hybrid setups (five goals, three levels, two to six lift
+days, two to five run days, 45 to 75 minutes) leg sets on a long run's eve
+fall 1,145 to 1,042, heavy leg main lifts there (90) and back-to-back
+heavy leg days (135) hold, and 599 setups open the week on another session.
+The simulator's coaching findings move both ways, as the trial found.
+
 STATUS 2026-11-12, #11 (a reorder costs sets at the rollover): the cause has
 moved. Lift22 pairs a 30 or 45 minute plan's last lifts, and moving one of a
 pair to the front breaks the pair, so the day prices the two apart and the

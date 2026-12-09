@@ -41,6 +41,7 @@ import {
 } from "@/lib/nativeAuth";
 import { setErrorReportingUid } from "./errorReporting";
 import { readString, remove, writeString } from "@/lib/localStore";
+import { systemPrefersDark } from "./themePreference";
 import { signedOut as setupSignedOut } from "./setupSave";
 import type { FieldValue, Timestamp } from "firebase/firestore";
 import { getDeviceTimezone, shouldUpdateTimezone } from "@/lib/captureTimezone";
@@ -52,9 +53,8 @@ import {
   waitForPendingPushRegistration,
   withPushTokenLifecycleTransition,
 } from "@/lib/pushNotifications";
-import { clearStoredRun } from "@/lib/runResumeStorage";
-import { clearWorkoutDraft } from "@/hooks/useWorkoutDraft";
 import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
+import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
 import { clampDisplayName } from "@/lib/displayNameLimit";
 import {
@@ -369,7 +369,7 @@ export interface SubscriptionTrial {
 
 /** User preferences and settings */
 export interface UserProfilePreferences {
-  preferredWeightUnit: "kg" | "lbs";
+  preferredWeightUnit: "kg" | "lbs" | "st";
   /** The unit lifting loads are shown and typed in (Lift18); missing reads
    *  as kg. Storage stays kg — see src/lib/liftLoad.ts. Its own setting,
    *  not preferredWeightUnit: a lifter who weighs in in stone lifts in kg. */
@@ -722,12 +722,16 @@ export interface PublicProfile {
 ================================ */
 
 function syncDarkMode(dark: boolean) {
-  if (dark) {
+  const followSystem = readString("tropos-dark-mode") === "system";
+  const resolved = followSystem ? systemPrefersDark() : dark;
+  if (resolved) {
     document.documentElement.classList.add("dark");
   } else {
     document.documentElement.classList.remove("dark");
   }
-  writeString("tropos-dark-mode", String(dark));
+  if (!followSystem) {
+    writeString("tropos-dark-mode", String(dark));
+  }
 }
 
 /* ================================
@@ -800,7 +804,9 @@ function hydrateProfile(
     weeklyWorkoutsTarget: (data.weeklyWorkoutsTarget as number) ?? 4,
     weeklyMealsTarget: (data.weeklyMealsTarget as number) ?? 10,
     preferredWeightUnit:
-      (data.preferredWeightUnit as UserProfile["preferredWeightUnit"]) ?? "kg",
+      data.preferredWeightUnit === "lbs" || data.preferredWeightUnit === "st"
+        ? data.preferredWeightUnit
+        : "kg",
     preferredHeightUnit:
       (data.preferredHeightUnit as UserProfile["preferredHeightUnit"]) ?? "cm",
     preferredDistanceUnit:
@@ -1147,13 +1153,18 @@ async function clearOutgoingWatchAccount(
     const { syncWatchRunAccount } = await import("./watchRunBridge");
     await syncWatchRunAccount(uid);
     if (previousUid && previousUid !== uid) {
-      const [{ clearHeartRateSessionsForUser }, { clearWatchRunSyncStatus }] =
-        await Promise.all([
-          import("./heartRateSession"),
-          import("./watchRunSyncStatus"),
-        ]);
+      const [
+        { clearHeartRateSessionsForUser },
+        { clearWatchRunSyncStatus },
+        { clearHomeWidgets },
+      ] = await Promise.all([
+        import("./heartRateSession"),
+        import("./watchRunSyncStatus"),
+        import("./homeWidgets"),
+      ]);
       clearHeartRateSessionsForUser(previousUid);
       clearWatchRunSyncStatus(previousUid);
+      await clearHomeWidgets();
     }
   };
   if (!CONNECTED_TRAINING_RELEASED) {
@@ -1253,8 +1264,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Dark mode sync — dark is the default, so a null profile (signed out /
   // still loading) and a profile without an explicit choice both resolve dark.
+  // When local preference is "system", follow prefers-color-scheme live.
   useEffect(() => {
     syncDarkMode(profile?.darkMode ?? true);
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = () => {
+      if (readString("tropos-dark-mode") === "system") {
+        syncDarkMode(profile?.darkMode ?? true);
+      }
+    };
+    mq.addEventListener?.("change", onSchemeChange);
+    return () => {
+      mq.removeEventListener?.("change", onSchemeChange);
+    };
   }, [profile?.darkMode]);
 
   // Share usage analytics (Priv1): the account's answer wins on this device.
@@ -1315,6 +1338,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void import("./runPlacingHistory")
           .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
           .catch(() => {});
+        void Promise.allSettled([
+          import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+          import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+          import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+          import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+        ]);
       }
       // The Watch bridge can retain an active run, pending controls and raw
       // heart rate while the web view is suspended. Clear those native values
@@ -1564,8 +1593,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { clearHomeWidgets } = await import("./homeWidgets");
         await clearHomeWidgets();
       }
+      const [{ clearStoredRun }, { clearWorkoutDraft }] = await Promise.all([
+        import("@/lib/runResumeStorage"),
+        import("@/hooks/useWorkoutDraft"),
+      ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
+      await Promise.allSettled([
+        import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+        import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+        import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+        import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+      ]);
       await cancelOutgoingAccountReminders();
     }, []);
 
@@ -1848,6 +1887,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Nor setup's answers given signed out on it, which carry a person's
     // agreement to store health details (A6).
     setupSignedOut();
+    // Nor that the analytics line was shown: the next person has not met
+    // it, so nothing goes to Google until they do.
+    forgetAnalyticsNoticeShown();
     // Reset to the DARK default so the next user starts dark unless their
     // Firestore profile explicitly says light. (Clearing the stored key lets
     // init.js / the next profile load own the value; the signed-out auth

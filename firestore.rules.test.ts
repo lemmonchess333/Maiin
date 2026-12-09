@@ -584,6 +584,49 @@ suite("firestore.rules — users/{uid}/public/{doc}", () => {
     );
   });
 
+  it("photoStoragePath with traversal segments or excessive length — fails", async () => {
+    const ownerDb = env.authenticatedContext(OWNER_UID).firestore();
+    await assertFails(
+      setDoc(
+        doc(ownerDb, "users", OWNER_UID, "public", "profile"),
+        { photoStoragePath: `profile-photos/${OWNER_UID}/..avatar.jpg` },
+        { merge: true }
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(ownerDb, "users", OWNER_UID, "public", "profile"),
+        { photoStoragePath: `profile-photos/${OWNER_UID}/${"a".repeat(300)}.jpg` },
+        { merge: true }
+      )
+    );
+  });
+
+  it("activities create rejects activityId containing regex metacharacters", async () => {
+    const ownerDb = env
+      .authenticatedContext(OWNER_UID, { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(doc(ownerDb, "activities", "x|.*|y"), {
+        authorId: OWNER_UID,
+        authorName: "Owner",
+        type: "run",
+        visibility: "public",
+        createdAt: serverTimestamp(),
+        kudosCount: 0,
+        commentCount: 0,
+        routePreview: [
+          { lat: 51.5, lon: -0.1 },
+          { lat: 51.51, lon: -0.11 },
+        ],
+        routeMap: {
+          light: "https://evil.example/a",
+          dark: "https://evil.example/a",
+        },
+      })
+    );
+  });
+
   it("partial update without photoStoragePath passes (field-absent branch)", async () => {
     // Same absent-field short-circuit semantics as photoURL.
     const ownerDb = env.authenticatedContext(OWNER_UID).firestore();

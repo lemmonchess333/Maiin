@@ -1,8 +1,10 @@
+import { Suspense, useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Link } from "react-router-dom";
 import { Timer } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import {
+  marathonDurabilityRange,
   predictedRaceTimesFromFitness,
   type RaceDistanceKey,
 } from "@/lib/runPaces";
@@ -11,6 +13,20 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { paceUnitLabel } from "@/lib/distanceUnits";
 import { THEME } from "@/lib/theme";
 import EmptyState from "@/components/ui/EmptyState";
+import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
+import { lazyRetry } from "@/lib/lazyRetry";
+
+const RaceStrategySheet = lazyRetry(
+  () => import("@/components/run/RaceStrategySheet")
+);
+
+const ROAD_KEYS: ReadonlySet<string> = new Set([
+  "5k",
+  "10k",
+  "half",
+  "marathon",
+]);
 
 /**
  * Race predictions — "Your predicted 5K / 10K / Half / Marathon" from the
@@ -56,15 +72,21 @@ const SOURCE_LABEL: Record<string, string> = {
   estimate: "estimated",
 };
 
-export default function RacePredictionsCard() {
+export default function RacePredictionsCard({
+  recentWeeklyKm = null,
+}: {
+  recentWeeklyKm?: number | null;
+} = {}) {
   const { profile } = useAuth();
   const unit = useDistanceUnit();
+  const [strategyOpen, setStrategyOpen] = useState(false);
   const fitness = profile?.runFitness ?? null;
   const times = predictedRaceTimesFromFitness(fitness);
+  const durability = marathonDurabilityRange(fitness, recentWeeklyKm);
 
   if (!times) {
     return (
-      <div className="p-4 rounded-2xl bg-card card-shadow mt-2">
+      <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
         <EmptyState
           compact
           icon={Timer}
@@ -83,14 +105,30 @@ export default function RacePredictionsCard() {
 
   const benchmark = fitness?.benchmark ?? null;
   const sourceLabel = fitness?.source ? SOURCE_LABEL[fitness.source] : null;
+  const goalDist = profile?.raceGoal?.distance;
+  const strategyDistance: RaceDistanceKey =
+    goalDist && ROAD_KEYS.has(goalDist) ? (goalDist as RaceDistanceKey) : "half";
 
   return (
-    <div className="p-4 rounded-2xl bg-card card-shadow mt-2">
-      <div className="flex items-center gap-2 mb-3">
-        <Timer className="size-4 text-running" aria-hidden="true" />
-        <h3 className="text-base font-bold text-foreground">
-          Race predictions
-        </h3>
+    <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Timer className="size-4 shrink-0 text-running" aria-hidden="true" />
+          <h3 className="text-base font-bold text-foreground">
+            Race predictions
+          </h3>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            haptic("light");
+            setStrategyOpen(true);
+          }}
+          className="min-h-[44px] -my-2 -mr-2 text-running-strong shrink-0"
+        >
+          Splits &amp; fueling
+        </Button>
       </div>
 
       {/* Two across while 13em of card allows, one per row below that:
@@ -100,13 +138,19 @@ export default function RacePredictionsCard() {
           {ROWS.map(({ key, label, km }) => (
             <div key={key} className="rounded-lg bg-muted p-3 chip-edge">
               <SectionLabel>{label}</SectionLabel>
-              <p className="text-lg font-bold font-figure tabular-nums text-foreground mt-0.5">
+              <p className="text-lg font-bold font-figure tabular-nums tracking-tight text-foreground mt-0.5">
                 {finishTimeLabel(times[key])}
               </p>
               <p className="text-xs text-muted-foreground font-mono tabular-nums">
                 {paceMinSec(Math.round(times[key] / km), unit)}{" "}
                 {paceUnitLabel(unit)}
               </p>
+              {key === "marathon" && durability && (
+                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                  Durability range: {finishTimeLabel(durability.fastS)} to{" "}
+                  {finishTimeLabel(durability.slowS)}
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -123,24 +167,35 @@ export default function RacePredictionsCard() {
             <span className="font-mono tabular-nums">
               {finishTimeLabel(benchmark.timeS)}
             </span>
-            {sourceLabel ? ` — ${sourceLabel}` : ""}.{" "}
+            {sourceLabel ? `, ${sourceLabel}` : ""}.{" "}
           </>
         ) : (
           <>Based on your current fitness level. </>
         )}
         {/* inline-block + negative-margin padding: keeps the footnote rhythm
-            while clearing the 44px touch floor for the only tap target */}
+            while clearing the 44px touch floor for the only tap target.
+            The extra width is on the left only: padding on the right
+            reached past the line's end when "Update" ended a line. */}
         <Link
           to="/settings/run-plan"
-          className="underline underline-offset-2 text-running-strong inline-block px-2 py-3 -mx-2 -my-3"
+          className="underline underline-offset-2 text-running-strong inline-block py-3 pl-3 -my-3 -ml-3"
         >
           Update
         </Link>
       </p>
       {/* Range carve-out (Hist5c): predictions are a today-snapshot. */}
-      <p className="text-xs text-muted-foreground mt-1">
-        As of today — independent of the selected range.
-      </p>
+      <p className="text-xs text-muted-foreground mt-1">As of today.</p>
+
+      {strategyOpen && (
+        <Suspense fallback={null}>
+          <RaceStrategySheet
+            open
+            onClose={() => setStrategyOpen(false)}
+            initialDistance={strategyDistance}
+            initialTargetTimeS={times[strategyDistance]}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

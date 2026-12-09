@@ -1,12 +1,24 @@
+import { useRef, useState } from "react";
 import { Scale } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import EmptyState from "@/components/ui/EmptyState";
 import { useAuth } from "@/lib/auth";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
+import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
-import { formatWeightInUnit } from "@/lib/weightUnits";
-import { THEME } from "@/lib/theme";
-import { parseLocalDate } from "@/lib/dateHelpers";
+import {
+  formatBodyWeight,
+  formatBodyWeightDelta,
+  formatWeightInUnit,
+  kgToStone,
+  resolveBodyWeightUnit,
+  weightUnitLabel,
+} from "@/lib/weightUnits";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "@/lib/dateHelpers";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import {
   computeDataConfidence,
@@ -27,60 +39,107 @@ import {
   Tooltip,
 } from "recharts";
 
-export function TrendWeight() {
+const WEIGHT_RANGE_DAYS: Record<string, number> = {
+  "1W": 7,
+  "1M": 30,
+  "3M": 90,
+  "6M": 180,
+  "1Y": 365,
+};
+
+export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
   const { profile } = useAuth();
   /* One reading per day, invalid weights dropped, then the EMA — shared
      with the Analytics overview's Body weight row, so the row quotes the
      figure this chart draws. */
   const { entries, points: data } = useBodyweightTrend();
+  const { chartData, fellBackToAll } = (() => {
+    const days = timeRange ? WEIGHT_RANGE_DAYS[timeRange] : undefined;
+    if (!days || data.length < 3) {
+      return { chartData: data, fellBackToAll: false };
+    }
+    const cutoff = localDateString(rollingWindowStart(days));
+    const windowed = data.filter((p) => p.date >= cutoff);
+    if (windowed.length >= 3) {
+      return { chartData: windowed, fellBackToAll: false };
+    }
+    return { chartData: data, fellBackToAll: true };
+  })();
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
+  const draggingRef = useRef(false);
+  /* The weigh-ins land one after another, then the trend draws through
+     them, once a visit. Recharts' own entrance stays off on both series
+     (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
+  const entrance = useChartEntrance<HTMLDivElement>("weight-trend", {
+    ready: data.length >= 3,
+  });
 
-  const unit = profile?.preferredWeightUnit === "lbs" ? "lbs" : "kg";
+  const unit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
+  const axisUnitLabel = weightUnitLabel(unit);
   // #984 "Hide the number" anti-anxiety mode. When on, every raw
   // weight FIGURE is suppressed (header readouts, Y-axis ticks,
   // tooltip values) and replaced with qualitative direction/progress
   // copy — but the trend line, EMA, goal ReferenceLine and projection
   // still RENDER (the shape conveys direction without a number).
   const hideNumber = !!profile?.hideWeightNumber;
-  const convert = (v: number) => {
+  const convertAxis = (v: number) => {
     if (!Number.isFinite(v)) return 0;
+    if (unit === "st") return Number(kgToStone(v).toFixed(1));
     return Number(formatWeightInUnit(v, unit));
   };
 
-  // Single entry: show simple display instead of chart
-  if (data.length === 1) {
-    const entry = entries[0];
-    const d = parseLocalDate(entry.date);
+  // Single or two entries: show calm factual summary instead of blank empty state
+  if (data.length === 1 || data.length === 2) {
+    const latest = entries[entries.length - 1];
+    const d = parseLocalDate(latest.date);
+    const delta =
+      data.length === 2 ? data[1].actual - data[0].actual : null;
     return (
-      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 surface-flat">
         <SectionLabel>Weight trend</SectionLabel>
         {hideNumber ? (
-          <p className="text-lg font-bold text-foreground">First weigh-in</p>
+          <p className="text-lg font-bold text-foreground">
+            {data.length === 1 ? "First weigh-in" : "2 weigh-ins logged"}
+          </p>
+        ) : unit === "st" ? (
+          <p className="text-lg font-bold text-foreground font-figure tabular-nums">
+            {formatBodyWeight(latest.weight, "st")}
+          </p>
         ) : (
           <p className="text-lg font-bold text-foreground font-figure tabular-nums">
-            {convert(entry.weight)}{" "}
+            {convertAxis(latest.weight)}{" "}
             <span className="font-sans text-sm font-medium text-muted-foreground">
-              {unit}
+              {axisUnitLabel}
             </span>
           </p>
         )}
         <p className="text-xs text-muted-foreground">
           on {d.toLocaleDateString("en-GB", { month: "short", day: "numeric" })}
+          {!hideNumber && delta !== null && Math.abs(delta) >= 0.05 && (
+            <span className="font-mono tabular-nums">
+              {" "}
+              · {delta > 0 ? "+" : "−"}
+              {formatBodyWeightDelta(Math.abs(delta), unit, 1)} since{" "}
+              {parseLocalDate(data[0].date).toLocaleDateString("en-GB", {
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+          )}
         </p>
         <p className="text-xs text-muted-foreground mt-1">
-          Log daily for better trend tracking
+          {data.length === 1
+            ? "Log daily for better trend tracking"
+            : "Log 1 more weigh-in for your trend line"}
         </p>
       </div>
     );
   }
 
-  /* Fewer than 3 entries — which includes ZERO, i.e. what every new user
-     sees. It was a bare centred sentence: no mark, no title, no action,
-     two cards away from hexagon `EmptyState`s on the same page. The
-     single-entry branch above keeps its own treatment (it has a
-     SectionLabel and a real figure to show); this branch had nothing. */
+  /* Zero entries — what every new user sees. */
   if (data.length < 3) {
     return (
-      <div className="p-4 rounded-2xl bg-card dark:card-shadow">
+      <div className="p-4 rounded-2xl bg-card surface-flat">
         <EmptyState
           compact
           icon={Scale}
@@ -91,20 +150,22 @@ export function TrendWeight() {
     );
   }
 
-  const startWeight = data[0].actual;
-  const currentTrend = data[data.length - 1].trend;
+  const startWeight = chartData[0].actual;
+  const currentTrend = chartData[chartData.length - 1].trend;
   // The goal the user set, shared with the Weekly Review so the two show
   // the same one (weightTrend.userGoalWeightKg).
   const goalWeight = userGoalWeightKg(profile);
 
   const trendDisplay = Number.isFinite(currentTrend)
-    ? convert(currentTrend)
+    ? formatBodyWeight(currentTrend, unit)
     : null;
   const goalDisplay =
-    goalWeight && Number.isFinite(goalWeight) ? convert(goalWeight) : null;
+    goalWeight && Number.isFinite(goalWeight)
+      ? formatBodyWeight(goalWeight, unit, { stripTrailingZero: true })
+      : null;
   const goalDiff =
     goalWeight && Number.isFinite(currentTrend) && Number.isFinite(goalWeight)
-      ? convert(Math.abs(currentTrend - goalWeight))
+      ? formatBodyWeightDelta(Math.abs(currentTrend - goalWeight), unit, 1)
       : null;
 
   // Span the dataset covers. Used both by the projection gate
@@ -159,7 +220,7 @@ export function TrendWeight() {
   // Never reads a figure aloud.
   const hiddenHeadline = (() => {
     if (!hideNumber) return null;
-    const slope = data[data.length - 1].trend - data[0].trend;
+    const slope = chartData[chartData.length - 1].trend - chartData[0].trend;
     const isFlat = Math.abs(slope) < 0.2;
     if (goalWeight && Number.isFinite(goalWeight)) {
       const remaining = goalWeight - currentTrend;
@@ -173,23 +234,49 @@ export function TrendWeight() {
     return slope < 0 ? "Trending down" : "Trending up";
   })();
 
+  const activePoint =
+    scrubIndex !== null && scrubIndex >= 0 && scrubIndex < chartData.length
+      ? chartData[scrubIndex]
+      : null;
+
+  const updateScrub = (clientX: number, rect: DOMRect) => {
+    const plotLeft = hideNumber ? 13 : 50;
+    const plotWidth = Math.max(1, rect.width - plotLeft - 5);
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left - plotLeft) / plotWidth));
+    const idx = Math.round(ratio * (chartData.length - 1));
+    setScrubIndex(idx);
+  };
+
   return (
-    <div className="p-4 rounded-2xl bg-card space-y-3 dark:card-shadow">
-      <div className="flex items-center justify-between">
-        <SectionLabel>Weight trend</SectionLabel>
-        <p className="text-xs text-foreground font-medium">
-          {hideNumber ? (
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <SectionLabel>Weight trend</SectionLabel>
+          {fellBackToAll && (
+            <p className="text-micro text-muted-foreground">
+              Showing all weigh-ins (&lt;3 in range)
+            </p>
+          )}
+        </div>
+        <p className="text-xs text-foreground font-medium text-right">
+          {activePoint ? (
+            <span className="font-mono tabular-nums text-foreground font-semibold">
+              {formatBinLabel(activePoint.date, "daily")}
+              {!hideNumber &&
+                ` · ${formatBodyWeight(activePoint.trend, unit)}`}
+            </span>
+          ) : hideNumber ? (
             <span className="text-foreground font-bold">{hiddenHeadline}</span>
           ) : trendDisplay != null ? (
             <>
               Trending at{" "}
               <span className="text-foreground font-bold font-mono tabular-nums">
-                {trendDisplay} {unit}
+                {trendDisplay}
               </span>
               {goalDiff != null && (
                 <span className="text-muted-foreground">
                   {" "}
-                  — {goalDiff} {unit} to goal
+                  · {goalDiff} to goal
                 </span>
               )}
             </>
@@ -199,7 +286,26 @@ export function TrendWeight() {
         </p>
       </div>
 
-      <div className="h-48">
+      <div
+        ref={entrance}
+        className="h-48 touch-pan-y select-none"
+        onPointerDown={(e) => {
+          draggingRef.current = true;
+          updateScrub(e.clientX, e.currentTarget.getBoundingClientRect());
+        }}
+        onPointerMove={(e) => {
+          if (!draggingRef.current) return;
+          updateScrub(e.clientX, e.currentTarget.getBoundingClientRect());
+        }}
+        onPointerUp={() => {
+          draggingRef.current = false;
+          setScrubIndex(null);
+        }}
+        onPointerCancel={() => {
+          draggingRef.current = false;
+          setScrubIndex(null);
+        }}
+      >
         <ResponsiveContainer width="100%" height={192}>
           <ComposedChart
             /* Static, and deliberately carries no figure: the
@@ -207,7 +313,7 @@ export function TrendWeight() {
                card, and a label naming one would leak it straight back
                out through the screen reader. */
             aria-label="Weight trend over time"
-            data={data}
+            data={chartData}
             margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
           >
             <XAxis
@@ -232,12 +338,12 @@ export function TrendWeight() {
               axisLine={false}
               tickLine={false}
               width={hideNumber ? 8 : 45}
-              tickFormatter={hideNumber ? () => "" : (v) => `${convert(v)}`}
+              tickFormatter={hideNumber ? () => "" : (v) => `${convertAxis(v)}`}
               label={
                 hideNumber
                   ? undefined
                   : {
-                      value: unit,
+                      value: axisUnitLabel,
                       angle: -90,
                       position: "insideLeft",
                       offset: 0,
@@ -293,18 +399,12 @@ export function TrendWeight() {
                       relevant.map((entry, i) => (
                         <div
                           key={i}
-                          /* The tooltip is dark in both themes: the trend
-                             keeps its line's colour, the raw reading takes
-                             the on-dark secondary. */
                           style={{
-                            color:
-                              entry.dataKey === "trend"
-                                ? THEME.brand
-                                : THEME.textSecondary,
+                            fontWeight: entry.dataKey === "trend" ? 600 : 400,
                           }}
                         >
                           {entry.dataKey === "trend" ? "Trend" : "Actual"}:{" "}
-                          {convert(Number(entry.value))} {unit}
+                          {formatBodyWeight(Number(entry.value), unit)}
                         </div>
                       ))}
                   </div>
@@ -319,15 +419,15 @@ export function TrendWeight() {
                    (that is what makes it a goal), and an "auto" domain
                    drawn from the data alone left the line off the chart. */
                 ifOverflow="extendDomain"
-                stroke={THEME.success}
+                stroke="hsl(var(--muted-foreground))"
                 strokeDasharray="4 4"
                 label={{
                   // #984 — keep the goal LINE (motivational shape) but
                   // drop the figure from its label when hidden.
                   value: hideNumber ? "Goal" : `Goal: ${goalDisplay}`,
-                  position: "right",
+                  position: "insideTopRight",
                   fontSize: "0.75rem",
-                  fill: THEME.success,
+                  fill: "hsl(var(--muted-foreground))",
                 }}
               />
             )}
@@ -348,7 +448,7 @@ export function TrendWeight() {
             />
             <Line
               dataKey="trend"
-              stroke={THEME.brand}
+              stroke="hsl(var(--foreground))"
               strokeWidth={2}
               dot={false}
               type="monotone"

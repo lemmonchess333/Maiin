@@ -36,6 +36,7 @@ import {
 import { db } from "@/lib/firebase";
 import { useAuth, useUid } from "@/lib/auth";
 import { startDayKey } from "@/lib/startDay";
+import { subscribeProgramState } from "@/lib/programStateStore";
 import type { ProgramState } from "@/features/program/programTypes";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import type { RunWindow } from "@/lib/savedRuns";
@@ -1011,10 +1012,10 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
 
     // The programme's run days and race, for the plan's rest days. Read
     // only: the programme's upkeep belongs to useProgram.
-    const unsubProgram = onSnapshot(
-      doc(db, "users", uid, "programState", "current"),
+    const unsubProgram = subscribeProgramState(
+      uid,
       (snap) => {
-        setProgram(snap.exists() ? (snap.data() as ProgramState) : null);
+        setProgram(snap.data);
         setProgramLoaded(true);
       },
       onSubscriptionError("programme", setProgramLoaded, setProgramFailed)
@@ -1501,56 +1502,88 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     ]
   );
 
+  const refreshWorkouts = savedWorkouts.refresh;
+  const refreshRuns = savedRuns.refresh;
   // Open all four streams again after a failure.
-  const retryLoad = () => {
+  const retryLoad = useCallback(() => {
     setStreaksDocFailed(false);
     setMealsFailed(false);
     setStreaksDocLoaded(false);
     setMealsLoaded(false);
     setStreamsAttempt((n) => n + 1);
-    savedWorkouts.refresh();
-    savedRuns.refresh();
-  };
+    refreshWorkouts();
+    refreshRuns();
+  }, [refreshWorkouts, refreshRuns]);
 
-  return {
-    currentStreak,
-    /** The streak logging today keeps (see `StreakState.savable`). */
-    savableStreak,
-    longestStreak,
-    totalActiveDays,
-    /** The days the streak counts as active (a workout, a valid run or a
-     *  meal with items), over the window it reads. */
-    activeDates: activeDateSet,
-    /** The days grace covered inside the current streak, newest first. */
-    bridgedDates,
-    /** The plan's rest days the current streak counts, newest first. */
-    restDates,
-    /** Today is one of the plan's rest days, which keep the streak. */
-    restToday,
-    /** Tomorrow is one of them. */
-    restTomorrow,
-    /** The person has a plan, so its rest days keep the streak; with no
-     *  plan every day asks for a log. */
-    coversRestDays: allLoaded && planHoldsSessions(plan),
-    streakWithDay,
-    hasLoggedToday,
-    forgivenYesterday,
-    backfillRescueStreak,
-    loading: !allLoaded,
-    /** A stream failed to load, so the figures above are not the person's. */
-    loadFailed: readFailed,
-    retryLoad,
-    earnedBadges,
-    lockedBadges,
-    allBadges,
-    badgeProgressCtx,
-    newBadge,
-    dismissNewBadge,
-    // Per-day target snapshots (date → calories + macros as they stood on that
-    // day). Exposed for the nutrition-insight generator (NUTR-L4) so consumers
-    // ride this provider's single listener instead of mounting their own.
-    macroTargetsByDay,
-  };
+  const coversRestDays = allLoaded && planHoldsSessions(plan);
+
+  return useMemo(
+    () => ({
+      currentStreak,
+      /** The streak logging today keeps (see `StreakState.savable`). */
+      savableStreak,
+      longestStreak,
+      totalActiveDays,
+      /** The days the streak counts as active (a workout, a valid run or a
+       *  meal with items), over the window it reads. */
+      activeDates: activeDateSet,
+      /** The days grace covered inside the current streak, newest first. */
+      bridgedDates,
+      /** The plan's rest days the current streak counts, newest first. */
+      restDates,
+      /** Today is one of the plan's rest days, which keep the streak. */
+      restToday,
+      /** Tomorrow is one of them. */
+      restTomorrow,
+      /** The person has a plan, so its rest days keep the streak; with no
+       *  plan every day asks for a log. */
+      coversRestDays,
+      streakWithDay,
+      hasLoggedToday,
+      forgivenYesterday,
+      backfillRescueStreak,
+      loading: !allLoaded,
+      /** A stream failed to load, so the figures above are not the person's. */
+      loadFailed: readFailed,
+      retryLoad,
+      earnedBadges,
+      lockedBadges,
+      allBadges,
+      badgeProgressCtx,
+      newBadge,
+      dismissNewBadge,
+      // Per-day target snapshots (date → calories + macros as they stood on that
+      // day). Exposed for the nutrition-insight generator (NUTR-L4) so consumers
+      // ride this provider's single listener instead of mounting their own.
+      macroTargetsByDay,
+    }),
+    [
+      currentStreak,
+      savableStreak,
+      longestStreak,
+      totalActiveDays,
+      activeDateSet,
+      bridgedDates,
+      restDates,
+      restToday,
+      restTomorrow,
+      coversRestDays,
+      streakWithDay,
+      hasLoggedToday,
+      forgivenYesterday,
+      backfillRescueStreak,
+      allLoaded,
+      readFailed,
+      retryLoad,
+      earnedBadges,
+      lockedBadges,
+      allBadges,
+      badgeProgressCtx,
+      newBadge,
+      dismissNewBadge,
+      macroTargetsByDay,
+    ]
+  );
 }
 
 // ── Context provider ────────────────────────────────────────────────────

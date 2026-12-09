@@ -53,7 +53,7 @@ const TYPE_ICON: Record<
   follow: { Icon: UserPlus, color: THEME.chrome.text },
   follow_request: { Icon: UserPlus, color: THEME.chrome.text },
   follow_accepted: { Icon: UserCheck, color: THEME.chrome.text },
-  challenge_milestone: { Icon: Trophy, color: THEME.semantic.nutrition },
+  challenge_milestone: { Icon: Trophy, color: THEME.chrome.text },
   circle_focus_backed: { Icon: Users, color: THEME.chrome.text },
   circle_milestone: { Icon: Trophy, color: THEME.chrome.text },
   circle_needs_support: { Icon: HeartHandshake, color: THEME.chrome.text },
@@ -62,6 +62,7 @@ const TYPE_ICON: Record<
   circle_meetup: { Icon: CalendarClock, color: THEME.chrome.text },
   circle_meetup_cancelled: { Icon: CalendarX, color: THEME.chrome.text },
   circle_meetup_reminder: { Icon: CalendarClock, color: THEME.chrome.text },
+  circle_handed_on: { Icon: Users, color: THEME.chrome.text },
   // SOC-P2g — space-post engagement, in the coral of the flame action on
   // a Space post.
   space_post_like: { Icon: Flame, color: THEME.running },
@@ -109,6 +110,9 @@ function fallbackMessage(n: NotificationItem): string {
     case "circle_meetup_reminder":
       // From the meet-up, not a person: never a name.
       return n.message || "A meet-up you’re in is coming up";
+    case "circle_handed_on":
+      // From the Circle, not a person: never a name.
+      return n.message || "Your circle’s owner left, so you look after it now";
     case "space_post_like":
       return `${who} gave your space post props`;
     case "space_post_comment":
@@ -163,7 +167,7 @@ export default function NotificationsSheet({
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Notifications">
-      <div className="px-4 pb-6">
+      <div className="overflow-y-auto min-h-0 px-4 pb-6">
         {loading ? (
           <div className="flex justify-center py-10">
             <Spinner />
@@ -191,7 +195,10 @@ export default function NotificationsSheet({
         ) : (
           <ul className="divide-y divide-border/40">
             {items.map((n) => {
-              const { Icon, color } = TYPE_ICON[n.type];
+              const { Icon, color } = TYPE_ICON[n.type] ?? {
+                Icon: Bell,
+                color: THEME.chrome.muted,
+              };
               const asker = n.type === "follow_request" ? n.fromUserId : "";
               const said = asker ? answered[asker] : undefined;
               return (
@@ -212,17 +219,11 @@ export default function NotificationsSheet({
                     }}
                     className="flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left active:scale-[0.99] transition-transform"
                   >
-                    <div
-                      className="size-9 rounded-full flex items-center justify-center shrink-0"
-                      style={{
-                        backgroundColor:
-                          color === THEME.chrome.text
-                            ? THEME.chrome.tint
-                            : color + "1A",
-                      }}
-                    >
-                      <Icon className="size-5" style={{ color }} />
-                    </div>
+                    <Icon
+                      className="size-5 shrink-0"
+                      style={{ color }}
+                      aria-hidden="true"
+                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-foreground leading-snug">
                         {n.message || fallbackMessage(n)}

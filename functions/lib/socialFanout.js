@@ -220,10 +220,22 @@ async function removeActivityFromFeeds({ firestore, activityId }) {
       await batch.commit();
       removed += copies.length;
     }
-    if (page.docs.length < REMOVE_PAGE_SIZE) return { removed };
+    if (page.docs.length < REMOVE_PAGE_SIZE) break;
     // Paged by path, so a page of non-copies cannot be read again forever.
     cursor = page.docs[page.docs.length - 1].ref;
   }
+  // Clean up orphaned kudos and comments subcollections left behind by
+  // deleting the parent activity document.
+  if (
+    typeof firestore.recursiveDelete === "function" &&
+    typeof firestore.doc === "function"
+  ) {
+    await Promise.all([
+      firestore.recursiveDelete(firestore.doc(`kudos/${activityId}`)),
+      firestore.recursiveDelete(firestore.doc(`comments/${activityId}`)),
+    ]);
+  }
+  return { removed };
 }
 
 const VALID_NOTIFICATION_TYPES = [
@@ -257,6 +269,10 @@ const VALID_NOTIFICATION_TYPES = [
   // Run27 call 10: a meet-up the recipient is in starts in about 24 hours
   // (hourlyMeetupSweep). From the meet-up, not a person: it names nobody.
   "circle_meetup_reminder",
+  // A Circle's owner left (or deleted their account) and the Circle passed
+  // to the recipient, who joined earliest (circleHandOn.js). From the
+  // Circle, not a person: it names nobody and no Circle.
+  "circle_handed_on",
   // SOC-P2g: space-post engagement (like = "props" flame, comment). NAMED
   // types — the actor is already visible on the post itself, so naming is
   // consistent, not a leak. These open the post via spaceId and postId

@@ -9,6 +9,7 @@ import {
   segmentsFromIntervals,
   segmentsFromRunWalk,
   segmentsFromTempo,
+  segmentsFromTimeTrial,
   stepEyebrow,
   stepHeadline,
   type SessionSegment,
@@ -195,6 +196,25 @@ describe("the step a structured run sends the Watch", () => {
     expect(step.eyebrow?.endsWith("…")).toBe(true);
     expect(step.headline).toHaveLength(WATCH_STEP_TEXT_MAX);
     expect(isWatchRunStep(step)).toBe(true);
+  });
+});
+
+/* Run24 (4): no pace on a time trial. The wrist read "5 km time trial at
+   4:36–4:43 /km" to a VDOT 40 runner, whose 5 km pace is 4:49 (audit H7). */
+describe("a time trial on the Watch", () => {
+  const trial = segmentsFromTimeTrial({
+    distanceKm: 5,
+    warmupSec: 900,
+    cooldownSec: 600,
+  });
+  const band: [number, number] = [276, 283];
+
+  it("names the trial with no pace, as the step and as the one up next", () => {
+    expect(stepAt(trial, 0, 0, 0, band)?.next).toBe("5 km time trial");
+    const step = stepAt(trial, 1, 0, 0, band)!;
+    expect(step.eyebrow).toBe("TIME TRIAL");
+    expect(step.headline).toBe("5 km time trial");
+    expect(step.remainingMeters).toBe(5000);
   });
 });
 

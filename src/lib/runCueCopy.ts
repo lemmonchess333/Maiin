@@ -347,7 +347,7 @@ const STRIDE = [
   "Fast but loose.",
   "Let the legs turn over.",
   "Tall and springy.",
-  "Effortless speed — no straining.",
+  "Smooth, relaxed speed — no straining.",
 ];
 
 /** `Stride 4 of 6. Quick feet, easy face.` */

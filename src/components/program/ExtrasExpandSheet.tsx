@@ -153,16 +153,17 @@ function ExtraRunListItem({
       aria-label={`Extra run: ${detailParts.join(", ")}. Tap to open.`}
       className={cn(
         "w-full text-left rounded-xl p-3",
-        "bg-card border border-border/60 dark:card-shadow dark:border-transparent",
+        "bg-card border border-border/60 surface-flat dark:border-transparent",
         "flex items-center gap-3",
         "min-h-[44px]",
         "motion-safe:transition motion-safe:active:scale-[0.98]",
         "hover:border-border"
       )}
     >
-      <div className="size-8 rounded-lg flex items-center justify-center shrink-0 bg-running/10">
-        <Footprints className="size-4 text-running" />
-      </div>
+      <Footprints
+        className="size-4 shrink-0 text-running"
+        aria-hidden="true"
+      />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">
           {distanceText}

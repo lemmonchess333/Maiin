@@ -289,6 +289,7 @@ function makeStubs(opts = {}) {
         return {
           delete(ref) {
             ops.push(ref);
+            if (ref && ref.path) calls.push(`batch.delete(${ref.path})`);
             return this;
           },
           commit: async () => {
@@ -815,12 +816,13 @@ describe("spaces cleanup (Spc1 step 3d)", () => {
     expect(SPACE_IDS.length).toBeGreaterThan(0);
     for (const sid of SPACE_IDS) {
       expect(stubs.calls).toContain(
-        `firestore.doc(spaces/${sid}/members/${TEST_UID}).delete`
+        `batch.delete(spaces/${sid}/members/${TEST_UID})`
       );
       expect(stubs.calls).toContain(
         `firestore.spaces.${sid}.posts.where.authorId.==.${TEST_UID}.get`
       );
     }
+    expect(stubs.calls).toContain(`batch.commit(${SPACE_IDS.length})`);
   });
 });
 

@@ -91,4 +91,17 @@ describe("TrialEndingStrip", () => {
     rerender(<TrialEndingStrip trial={null} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("renders the optional trial activity summary line when provided", () => {
+    at(new Date(2026, 9, 9, 18, 0));
+    render(
+      <TrialEndingStrip
+        trial={trial()}
+        activityNote="3 sessions and 9 meals logged so far."
+      />
+    );
+    expect(
+      screen.getByText("3 sessions and 9 meals logged so far.")
+    ).toBeInTheDocument();
+  });
 });

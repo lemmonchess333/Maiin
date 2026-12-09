@@ -72,10 +72,16 @@ describe("pushes from people (App1 Q18)", () => {
     ).toBe("/social");
   });
 
-  it("come from the row's sender, or from the league for its own result", () => {
-    expect([...social.SYSTEM_PUSH_TYPES]).toEqual(["league_result"]);
-    // The league's row names no one (createNotification's `anonymous`).
+  it("come from the row's sender, or from the server for league results and meet-up reminders", () => {
+    expect([...social.SYSTEM_PUSH_TYPES]).toEqual([
+      "league_result",
+      "circle_meetup_reminder",
+    ]);
+    // System rows name no one (createNotification's `anonymous`).
     expect(social.pushSender({ type: "league_result" })).toEqual({
+      system: true,
+    });
+    expect(social.pushSender({ type: "circle_meetup_reminder" })).toEqual({
       system: true,
     });
     expect(social.pushSender({ type: "comment", fromUserId: "maya" })).toEqual({

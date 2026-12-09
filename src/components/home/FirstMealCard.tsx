@@ -1,5 +1,5 @@
 import { THEME } from "@/lib/theme";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { UtensilsCrossed, Plus } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
@@ -20,7 +20,7 @@ export default function FirstMealCard({
   navigate: (p: string) => void;
 }) {
   return (
-    <motion.button
+    <m.button
       data-motion-driven
       whileTap={{ scale: 0.97 }}
       onClick={function () {
@@ -34,20 +34,20 @@ export default function FirstMealCard({
       })}
       style={{ backgroundColor: THEME.semantic.nutrition + "14" }}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div
-          className="size-10 rounded-lg flex items-center justify-center"
+          className="size-[40px] shrink-0 rounded-lg flex items-center justify-center"
           style={{ backgroundColor: THEME.semantic.nutrition + "18" }}
         >
-          <UtensilsCrossed className="size-5 text-nutrition-strong" />
+          <UtensilsCrossed className="size-[20px] text-nutrition-strong" />
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 basis-[10em]">
           {/* The -strong step: the identity orange is a fill, and as 12px
               text on this tint it reads under 3:1. */}
           <p className="text-xs font-semibold mb-0.5 text-nutrition-strong">
             Today · Rest day
           </p>
-          <p className="text-sm font-bold text-foreground truncate">
+          <p className="text-sm font-bold text-foreground">
             Log your first meal
           </p>
           <p className="text-micro text-muted-foreground">
@@ -56,11 +56,11 @@ export default function FirstMealCard({
         </div>
         {/* The nutrition variant's fill, so the white "Log" clears AA:
             on the identity orange it measured 2.8:1. */}
-        <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm bg-nutrition-fill text-white">
+        <div className="flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm bg-nutrition-fill text-white">
           <Plus className="size-3" />
           Log
         </div>
       </div>
-    </motion.button>
+    </m.button>
   );
 }

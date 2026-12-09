@@ -4,7 +4,9 @@ import { useAuth } from "@/lib/auth";
 import { LEAGUE_LIGHT } from "@/features/league/leaguePalettes";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { Button } from "@/components/ui/Button";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   endsLine,
@@ -15,6 +17,21 @@ import {
   sessionsLine,
 } from "./league";
 import { ordinal, tierName } from "./leagueRules";
+import {
+  GROUP_BADGE_SIZE,
+  GROUP_BAR,
+  GROUP_BODY,
+  GROUP_FOOT,
+  GROUP_HEAD,
+  GROUP_PLACE,
+  GROUP_POINTS,
+  GROUP_POINTS_FIGURE,
+  GROUP_TIER,
+  GROUP_WORDS,
+  JOIN_CARD,
+  LEAGUE_CARD_HEIGHT,
+} from "./leagueCardBoxes";
+import LeagueCardSkeleton from "./LeagueCardSkeleton";
 import LeagueJoin from "./LeagueJoin";
 import LeagueJoinedBar from "./LeagueJoinedBar";
 import TierBadge from "./TierBadge";
@@ -41,6 +58,25 @@ import { useLeagueJoin } from "./useLeagueJoin";
  *
  * Social may be loud (DESIGN_GUIDE §14l): the group's card wears its
  * tier's metal.
+ *
+ * While the league is being read the card holds the place of the state it
+ * will most likely be in. Whether the person has joined is on their
+ * profile, known before any read. Someone who has not joined is shown the
+ * card at once, words and Join, with only the line about what the league
+ * is waiting for still to come. Someone who has joined gets the shape of
+ * their group's card (`LeagueCardSkeleton`). One block for everyone
+ * cannot be both: the not-joined card is about 90 px taller than a
+ * group's, and a placeholder the wrong height pushes Circles and Discover
+ * down the page when the card lands.
+ *
+ * Neither guess is every card: the waiting line, its bar and the card of
+ * someone waiting for Monday are other heights. So the card remembers its
+ * own height for the account, and the next time its placeholder is that
+ * tall (`LeagueCardSkeleton`). For someone who has not joined, the card
+ * itself is held at that height while the league is read, with Join at
+ * its foot, so the waiting line lands in room above the button and the
+ * button stays where it is. The line saying the league could not be read
+ * is not remembered: the place held is the card's.
  */
 export default function LeagueCard({ uid }: { uid: string }) {
   const { profile } = useAuth();
@@ -48,21 +84,19 @@ export default function LeagueCard({ uid }: { uid: string }) {
   const league = useLeague(uid);
   const { isRestricted } = useRestrictedStatus(uid);
   const sharing = useLeagueJoin(league.reload);
+  const { measure, height: lastHeight } = useRememberedHeight(
+    LEAGUE_CARD_HEIGHT,
+    { keepFor: uid }
+  );
 
-  if (league.loading) {
-    return (
-      <div
-        className="h-36 rounded-2xl bg-muted motion-safe:animate-pulse"
-        aria-hidden="true"
-        data-testid="league-card-loading"
-      />
-    );
-  }
+  if (league.loading && optedIn)
+    return <LeagueCardSkeleton optedIn uid={uid} />;
 
   if (league.failed) {
     return (
       <div
         className={cardClasses({
+          tone: "flat",
           className: "flex flex-wrap items-center justify-between gap-3",
         })}
       >
@@ -86,11 +120,26 @@ export default function LeagueCard({ uid }: { uid: string }) {
 
   if (state.kind === "notJoined") {
     return (
-      <section aria-label="Weekly leagues" className={cardClasses()}>
+      <section
+        // Measured once the league is read: before that the card is
+        // either short of its waiting line or held at its last height.
+        ref={league.loading ? undefined : measure}
+        aria-label="Weekly leagues"
+        // Still filling in while the league's figure is read: the line
+        // about what it is waiting for comes with that read.
+        aria-busy={league.loading || undefined}
+        className={cn(cardClasses({ tone: "flat" }), JOIN_CARD)}
+        style={
+          league.loading && lastHeight !== null
+            ? { minHeight: lastHeight }
+            : undefined
+        }
+      >
         <LeagueJoin
           joined={state.joined}
           needed={state.needed}
           open={state.open}
+          statusLoading={league.loading}
           restricted={isRestricted}
           busy={sharing.busy === "join"}
           onJoin={() => void sharing.join()}
@@ -103,8 +152,11 @@ export default function LeagueCard({ uid }: { uid: string }) {
     const locked = state.kind === "locked";
     return (
       <Link
+        ref={measure}
         to="/league"
+        onClick={() => toast.dismiss()}
         className={cardClasses({
+          tone: "flat",
           className:
             "relative flex flex-wrap items-start gap-[12px] transition-transform active:scale-[0.99]",
         })}
@@ -148,30 +200,24 @@ export default function LeagueCard({ uid }: { uid: string }) {
   const metal = LEAGUE_LIGHT[tier];
   return (
     <Link
+      ref={measure}
       to="/league"
+      onClick={() => toast.dismiss()}
       aria-label={`${tierName(tier)} league: ${ordinal(me.rank)} of ${ranked.length}, ${pointsLine(me.points)}, ${sessionsLine(me.done, me.planned)}. ${endsLine(weekKey)}. See the league`}
       className={cn(
-        cardClasses({ padded: false }),
+        cardClasses({ tone: "flat", padded: false }),
         "relative block overflow-hidden transition-transform active:scale-[0.99]"
       )}
       data-testid="league-card"
     >
-      {/* The tier's light behind its badge: Social's loud register. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: `radial-gradient(circle at 14% 0%, ${metal}40, transparent 58%)`,
-        }}
-      />
-      <div className="relative space-y-3 p-4">
-        <div className="flex flex-wrap items-center gap-x-[12px] gap-y-2">
-          <TierBadge tier={tier} size={48} className="shrink-0" />
-          <div className="min-w-[min(9em,100%)] flex-1">
-            <p className="text-xs font-semibold text-muted-foreground">
+      <div className={GROUP_BODY}>
+        <div className={GROUP_HEAD}>
+          <TierBadge tier={tier} size={GROUP_BADGE_SIZE} className="shrink-0" />
+          <div className={GROUP_WORDS}>
+            <p className={cn(GROUP_TIER, "text-muted-foreground")}>
               {tierName(tier)} league
             </p>
-            <p className="text-h3 font-bold leading-tight text-foreground">
+            <p className={cn(GROUP_PLACE, "text-foreground")}>
               <span className="font-figure tabular-nums">
                 {ordinal(me.rank)}
               </span>{" "}
@@ -179,8 +225,13 @@ export default function LeagueCard({ uid }: { uid: string }) {
               <span className="font-figure tabular-nums">{ranked.length}</span>
             </p>
           </div>
-          <p className="shrink-0 whitespace-nowrap leading-tight">
-            <span className="text-h2 font-extrabold font-figure tabular-nums text-foreground">
+          <p className={GROUP_POINTS}>
+            <span
+              className={cn(
+                GROUP_POINTS_FIGURE,
+                "font-figure tabular-nums text-foreground"
+              )}
+            >
               {me.points}
             </span>{" "}
             <span className="text-xs text-muted-foreground">
@@ -189,7 +240,7 @@ export default function LeagueCard({ uid }: { uid: string }) {
           </p>
         </div>
         <div
-          className="h-2 overflow-hidden rounded-full track-cut"
+          className={cn(GROUP_BAR, "overflow-hidden track-cut")}
           aria-hidden="true"
         >
           <div
@@ -200,7 +251,7 @@ export default function LeagueCard({ uid }: { uid: string }) {
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+        <div className={GROUP_FOOT}>
           <span className="font-mono tabular-nums text-foreground">
             {sessionsLine(me.done, me.planned)}
           </span>

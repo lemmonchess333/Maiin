@@ -21,31 +21,31 @@ import SectionLabel from "../SectionLabel";
 afterEach(() => cleanup());
 
 describe("SectionLabel", () => {
-  it("defaults to the caption tier: 12px semibold muted, sentence case", () => {
+  it("defaults to the caption tier: 12px medium muted, sentence case", () => {
     render(<SectionLabel>Macro distribution</SectionLabel>);
     const el = screen.getByText("Macro distribution");
     expect(el.tagName).toBe("P");
     const tokens = el.className.split(/\s+/);
     expect(tokens).toContain("text-xs");
-    expect(tokens).toContain("font-semibold");
+    expect(tokens).toContain("font-medium");
     expect(tokens).toContain("text-muted-foreground");
     // DS3: no capitals and no letter-spacing on a caption.
     expect(tokens).not.toContain("uppercase");
     expect(tokens.some((k) => k.startsWith("tracking-"))).toBe(false);
   });
 
-  it("keeps the section tier bold and in the foreground, same size, sentence case", () => {
+  it("keeps the section tier semibold and in the foreground, same size, sentence case", () => {
     render(<SectionLabel tier="section">Your pantry</SectionLabel>);
     const el = screen.getByText("Your pantry");
     const tokens = el.className.split(/\s+/);
     expect(tokens).toContain("text-xs");
-    expect(tokens).toContain("font-bold");
+    expect(tokens).toContain("font-semibold");
     expect(tokens).toContain("text-foreground");
     // The Food pass took the capitals and letter-spacing off this tier too.
     expect(tokens).not.toContain("uppercase");
     expect(tokens.some((k) => k.startsWith("tracking-"))).toBe(false);
     // Nothing from the caption tier leaks across, and no 11px step remains.
-    expect(tokens).not.toContain("font-semibold");
+    expect(tokens).not.toContain("font-medium");
     expect(tokens).not.toContain("text-muted-foreground");
     expect(tokens).not.toContain("text-caption");
   });

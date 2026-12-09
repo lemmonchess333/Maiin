@@ -1,0 +1,154 @@
+/**
+ * Calendar audit: plans made on every weekday at several hours, around the
+ * clock changes, the year end and 29 February, then opened daily or weekly
+ * through the race.
+ */
+import { writeFileSync } from "node:fs";
+import { it, vi } from "vitest";
+import type { UserProfile } from "@/lib/auth";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
+import { migrateProgramState } from "@/features/program/migrations";
+import { normalizeProgramState } from "@/features/program/programTypes";
+import { setStarterGoalPatch } from "@/features/program/runModeResolution";
+import { sexFromAnswer } from "@/lib/sex";
+import { CommandSender } from "@/test/sim/commands";
+import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
+import { BASE_ANSWERS, openOn, type Person } from "./lib";
+import { checkMorning, describe, line, plus, wk, type Morning } from "./inv";
+
+const OUT = "/tmp/claude-0/-home-user-Maiin/83b4a0df-727a-548f-8adb-b7427372462f/scratchpad/engine-audit-2/";
+const TAG = (process.env.TZ ?? "local").replace(/\W/g, "_");
+
+function at(date: string, hh: number, mm: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  vi.setSystemTime(new Date(y, m - 1, d, hh, mm));
+}
+
+function setupAt(name: string, answers: Partial<OnboardingDraft>, start: string, hh: number, mm: number): Person {
+  at(start, hh, mm);
+  const full = { ...BASE_ANSWERS, ...answers } as OnboardingDraft;
+  const plan = buildOnboardingPlan(full, "maintain" as never, start);
+  const state = migrateProgramState(normalizeProgramState(plan.programState), wk(start));
+  const ms = Date.now();
+  const stamp = { toMillis: () => ms };
+  const profile = {
+    uid: `cal-${name}`,
+    onboardingComplete: true,
+    createdAt: stamp,
+    onboardingCompletedAt: stamp,
+    ...plan.profileUpdates,
+    experience: full.experience,
+    weightKg: full.weightKg,
+    gender: full.gender,
+    ...(sexFromAnswer(full.gender) ? { sex: sexFromAnswer(full.gender) } : {}),
+    daysPerWeek: full.daysPerWeek,
+    runFrequency: full.runFrequency,
+    ...(plan.profileUpdates.runMode === "starter" ? { starterGoal: setStarterGoalPatch(start).starterGoal } : {}),
+  } as unknown as UserProfile;
+  return { name, profile, state, today: start, issues: [], sender: new CommandSender(name) };
+}
+
+const WEEKS_ALL: string[] = [
+  "2026-03-09", // ordinary
+  "2026-03-02", // NY spring forward Sun 8 Mar
+  "2026-03-23", // London spring forward Sun 29 Mar
+  "2026-03-30", // Auckland falls back Sun 5 Apr
+  "2026-09-21", // Auckland springs forward Sun 27 Sep
+  "2026-10-19", // London falls back Sun 25 Oct
+  "2026-10-26", // NY falls back Sun 1 Nov
+  "2026-12-21",
+  "2026-12-28", // ISO week 53
+  "2028-02-21", // 29 Feb 2028 (Tue) in the next week
+];
+const WEEKS = process.env.WEEKS ? WEEKS_ALL.filter((w) => process.env.WEEKS!.split(",").includes(w)) : WEEKS_ALL;
+const HOURS: [number, number][] = [[0, 1], [6, 0], [12, 0], [23, 59]];
+const RACE_SPECIAL = ["2026-03-08", "2026-03-29", "2026-04-05", "2026-09-27", "2026-10-25", "2026-11-01", "2027-01-01", "2026-12-31", "2027-01-03", "2028-02-29", "2028-03-05"];
+
+type Kind = { name: string; answers: (start: string) => Partial<OnboardingDraft> | null };
+const KINDS: Kind[] = [
+  { name: "lifter3", answers: () => ({ daysPerWeek: 3, experience: "intermediate" }) },
+  { name: "starter", answers: () => ({ daysPerWeek: 0, trainingActivity: "running", primaryGoal: "running", runFrequency: "new", runMode: "starter", weeklyRunDays: 3 } as never) },
+  { name: "rolling", answers: () => ({ daysPerWeek: 2, trainingActivity: "both", runFrequency: "regular", runMode: "freeform", weeklyRunDays: 3, rollingGoal: "build_10k" } as never) },
+  ...[6, 9, 13, 20, 27, 41, 69, 111].flatMap((days) =>
+    (["5k", "half"] as const).map((dist) => ({
+      name: `race-${dist}+${days}d`,
+      answers: (start: string) => ({ daysPerWeek: 3, experience: "intermediate", trainingActivity: "both", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 4, raceDistance: dist, raceTargetDate: plus(start, days) } as never),
+    }))
+  ),
+  ...RACE_SPECIAL.map((race) => ({
+    name: `race-10k-on-${race}`,
+    answers: (start: string) => (race <= start || race > plus(start, 140) ? null : ({ daysPerWeek: 3, experience: "intermediate", trainingActivity: "both", runFrequency: "regular", runMode: "race_prep", weeklyRunDays: 3, raceDistance: "10k", raceTargetDate: race } as never)),
+  })),
+];
+
+it("plans made on every weekday and hour", () => {
+  const counts = new Map<string, { n: number; ex: string }>();
+  const logs: string[] = [];
+  let plans = 0;
+  const mode = process.env.OPEN ?? "daily";
+  for (const week of WEEKS) {
+    for (let wd = 0; wd < 7; wd++) {
+      const start = plus(week, wd);
+      for (const [hh, mm] of HOURS) {
+        for (const kind of KINDS) {
+          const answers = kind.answers(start);
+          if (!answers) continue;
+          plans++;
+          const name = `${kind.name}@${start} ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+          const issues: string[] = [];
+          const log: string[] = [];
+          let p: Person;
+          try {
+            p = setupAt(name, answers, start, hh, mm);
+          } catch (e) {
+            issues.push(`THROW setup ${(e as Error).message}`);
+            const c = counts.get(`${kind.name.split("+")[0].split("-on-")[0]} | THROW`) ?? { n: 0, ex: name + " " + (e as Error).message };
+            c.n++;
+            counts.set(`${kind.name} | THROW`, c);
+            continue;
+          }
+          const race = (answers as { raceTargetDate?: string }).raceTargetDate || undefined;
+          let prev: Morning | null = null;
+          const first = describe(p.state, p.profile, start);
+          log.push(`setup ${line(first)}`);
+          const errs0 = checkMorning(p.state, p.profile, start, null, { setupDate: start, raceDate: race });
+          // runs planned before the setup moment's day, and on the setup day
+          const runsToday = (p.state.runDays ?? []).filter((r) => r.date === start && getScheduledRunStatus(r) === "planned");
+          if (runsToday.length && hh >= 23) errs0.push(`run-today-at-${hh}:${mm} ${runsToday.map((r) => r.templateId).join(",")}`);
+          for (const e of errs0) issues.push(`${start}: ${e}`);
+          const end = race ? plus(race, 9) : plus(start, 35);
+          const days: string[] = [];
+          for (let d = plus(start, 1); d <= end; d = plus(d, 1)) {
+            if (mode === "daily" || (mode === "weekly" && wk(d) === d) || (mode === "sundays" && new Date(d + "T12:00").getDay() === 0)) days.push(d);
+          }
+          for (const d of days) {
+            const before = JSON.stringify(p.state);
+            openOn(p, d);
+            // twice a day: again at 23:59, nothing moves
+            const mid = JSON.stringify({ ...p.state, updatedAt: 0 });
+            openOn(p, d);
+            if (JSON.stringify({ ...p.state, updatedAt: 0 }) !== mid) issues.push(`${d}: second open moved the plan`);
+            void before;
+            const m = describe(p.state, p.profile, d);
+            const errs = [...checkMorning(p.state, p.profile, d, prev, { setupDate: start, raceDate: race }), ...p.issues];
+            p.issues.length = 0;
+            log.push(line(m) + (errs.length ? `  <<< ${errs.join("; ")}` : ""));
+            for (const e of errs) issues.push(`${d}: ${e}`);
+            prev = m;
+          }
+          for (const e of issues) {
+            const key = `${kind.name.replace(/\+\d+d/, "").replace(/-on-.*/, "-on-special")} | ${e.split(": ")[1].split(" ")[0]}`;
+            const c = counts.get(key) ?? { n: 0, ex: `${name}: ${e}` };
+            c.n++;
+            counts.set(key, c);
+          }
+          if (issues.length) logs.push(`\n## ${name} race=${race ?? "-"}\n${log.join("\n")}`);
+        }
+      }
+    }
+  }
+  const summary = [...counts.entries()].sort().map(([k, v]) => `${v.n}\t${k}\n\t\te.g. ${v.ex}`);
+  writeFileSync(`${OUT}setup-${TAG}-${mode}.out`, `plans ${plans}\n${summary.join("\n")}\n${logs.join("\n")}`);
+  console.log(`plans ${plans}\n${summary.join("\n")}`);
+}, 3_600_000);

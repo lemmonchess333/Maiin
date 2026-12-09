@@ -1,5 +1,6 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { Flame, X } from "lucide-react";
 import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
@@ -63,6 +64,11 @@ interface DeloadBannerProps {
    *  banner if the signal still applies. */
   dismissed?: boolean;
   onDismiss?: () => void;
+  /** This phone already drew the offer this week
+   *  (`lighterWeekOfferMemory`). One on screen from the banner's first
+   *  draw is then drawn open, in the place it held last visit, and does
+   *  not open again. The week's first one still opens. */
+  drawnBefore?: boolean;
 }
 
 /**
@@ -103,6 +109,7 @@ export default function DeloadBanner({
   onApply,
   dismissed: dismissedProp,
   onDismiss,
+  drawnBefore = false,
 }: DeloadBannerProps) {
   const own = useDismissOnce(deloadDismissKey(weekKey));
   const dismissed = dismissedProp ?? own.dismissed;
@@ -162,6 +169,15 @@ export default function DeloadBanner({
   // for the caller's dead `flags.deloadRecommended` read: repairing that
   // read alone would have left this half still dark.
   const shouldRender = (visible && !dismissed) || deloadActive;
+  /* A banner known when the page first draws is drawn open: a lighter
+     week already under way, which is the plan's own state, and an offer
+     this phone drew earlier in the week. Opening from nothing on every
+     load, it slid the session's exercises down 250 ms after they
+     appeared. An offer that turns up with the week's figures still opens,
+     and so does any banner that comes after this one has closed. */
+  const [drawnOpen, setDrawnOpen] = useState(
+    shouldRender && (deloadActive || drawnBefore)
+  );
 
   const handleApply = async () => {
     if (!onApply || applying) return;
@@ -194,11 +210,13 @@ export default function DeloadBanner({
   };
 
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => setDrawnOpen(false)}>
       {shouldRender && (
-        <motion.div
+        <m.div
           initial={
-            prefersReducedMotion ? false : { opacity: 0, y: -8, height: 0 }
+            prefersReducedMotion || drawnOpen
+              ? false
+              : { opacity: 0, y: -8, height: 0 }
           }
           animate={{ opacity: 1, y: 0, height: "auto" }}
           exit={
@@ -209,7 +227,7 @@ export default function DeloadBanner({
           transition={
             prefersReducedMotion
               ? { duration: 0 }
-              : { duration: 0.25, ease: "easeOut" }
+              : { duration: 0.25, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >
@@ -264,7 +282,7 @@ export default function DeloadBanner({
                   type="button"
                   onClick={handleDismiss}
                   aria-label="Dismiss the lighter week suggestion"
-                  className="size-7 -m-1 relative before:absolute before:-inset-2 before:content-[''] rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition-all"
+                  className="size-7 -m-1 relative before:absolute before:-inset-2 before:content-[''] rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] active:scale-90 transition"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -283,7 +301,7 @@ export default function DeloadBanner({
               </div>
             )}
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

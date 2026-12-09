@@ -8,6 +8,7 @@ import {
 } from "@/lib/benchmarkEfforts";
 import {
   bestEffort,
+  firstPacesEfforts,
   derivedFitness,
   heatHoldsBenchmark,
   storedBenchmarkVdot,
@@ -101,7 +102,9 @@ export function resolveAutoDerive(
   now: Date
 ): AutoDerive | null {
   if (fitness && !setByAnOldRule(fitness, runs)) return null;
-  const best = bestEffort(benchmarkEfforts(runs));
+  // Eng3 call 4: no paces confirmed, so these are first paces, and a hot
+  // time trial is read with the heat model's slowdown taken off.
+  const best = bestEffort(firstPacesEfforts(benchmarkEfforts(runs)));
   if (!best) return fitness ? { runFitness: null, effort: null } : null;
   // Run27 (14): a run on a hot or extreme day never lowers a benchmark,
   // this one included.

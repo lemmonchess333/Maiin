@@ -60,7 +60,6 @@ function YourYear({
       </div>
       <div className="mt-6 space-y-6">
         <StatRow
-          rule="bg-lifting"
           value={<AnimatedNumber value={sessions} duration={COUNT_SECONDS} />}
           caption={
             parts.length > 0
@@ -70,7 +69,7 @@ function YourYear({
         />
         {training.runs > 0 && (
           <StatRow
-            rule="bg-running"
+            job="running"
             value={
               <AnimatedNumber
                 value={training.km}
@@ -83,7 +82,7 @@ function YourYear({
         )}
         {training.bests > 0 && (
           <StatRow
-            rule="bg-achievement"
+            job="achievement"
             value={
               <AnimatedNumber value={training.bests} duration={COUNT_SECONDS} />
             }

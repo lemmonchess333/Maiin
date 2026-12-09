@@ -83,7 +83,7 @@ jobs:
             echo "Xcode: $(basename "$XCODE") ($(xcodebuild -version | tr '\n' ' '))"
             echo "iOS SDK: $SDK; macOS $(sw_vers -productVersion)"
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -127,6 +127,11 @@ jobs:
         # built without one never mounts and the launch check below sees
         # only the page's background. Nothing calls Firebase before sign-in.
         env:
+          # A cold `tsc -b` holds about 2.4 GB (6,500 files, measured
+          # 2026-12-07), and V8's default heap on this runner's memory is
+          # about 2 GB, so the typecheck ran out on 7 December. Linux
+          # runners have the room by default; this one needs it said.
+          NODE_OPTIONS: --max-old-space-size=4096
           VITE_FIREBASE_API_KEY: compile-only-key
           VITE_FIREBASE_AUTH_DOMAIN: compile-only.firebaseapp.com
           VITE_FIREBASE_PROJECT_ID: compile-only

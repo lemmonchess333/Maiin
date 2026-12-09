@@ -27,6 +27,8 @@
  * existing stable row).
  */
 
+import type { FoodKind, RecipeData } from "@/lib/recipeMath";
+
 /** One component food of a repeated meal bundle — the same item shape
  *  meal docs persist in `items[]`. */
 export interface QuickAddBundleItem {
@@ -36,6 +38,10 @@ export interface QuickAddBundleItem {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Record<string, number>;
 }
 
 export interface QuickAddItem {
@@ -48,6 +54,10 @@ export interface QuickAddItem {
   pro: number;
   carb: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: Record<string, number>;
   portionSize: string;
   /** Set when the chip originates from the user's favourites pool
    *  (useFoodFavourites). Long-press → remove fires only on chips
@@ -55,6 +65,11 @@ export interface QuickAddItem {
    *  non-removable because removing them has no persistent
    *  meaning (they re-derive from meal history each render). */
   favouriteId?: string;
+  /** Kept-food kind when backed by a custom food or recipe in the pantry. */
+  kind?: FoodKind;
+  /** Recipe pot metadata when backed by a saved recipe, allowing the
+   *  portion sheet to scale by servings or cooked-pot grams. */
+  recipe?: RecipeData;
   /** Illustrative copy only: opens the composer and cannot be logged. */
   example?: boolean;
   /** FOOD-01: present when the chip repeats a whole historical
@@ -94,6 +109,12 @@ export function buildQuickAddMealPayload(item: QuickAddItem): {
         protein: item.pro,
         carbs: item.carb,
         fat: item.fat,
+        ...(item.fiber !== undefined ? { fiber: item.fiber } : {}),
+        ...(item.sugar !== undefined ? { sugar: item.sugar } : {}),
+        ...(item.sodium !== undefined ? { sodium: item.sodium } : {}),
+        ...(item.micros && Object.keys(item.micros).length > 0
+          ? { micros: item.micros }
+          : {}),
       },
     ],
   };

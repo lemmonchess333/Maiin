@@ -1,0 +1,45 @@
+import { it } from "vitest";
+import { RUN_PERSONAS, ULTRA_PERSONAS } from "@/test/sim/runPersonas";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { capture, mondayOf } from "./capture";
+
+const byId = new Map(RUN_TEMPLATES.map((t) => [t.id, t]));
+
+it("probe: run days kept, duplicates, template classes", () => {
+  const classes: Record<string, number> = {};
+  let dupDates = 0;
+  let staleWeekDays = 0;
+  let mondays = 0;
+  let mondaysWithLastWeek = 0;
+  const seenDays = new Map<string, string>(); // persona|runDayId -> date
+  for (const { persona, weeks } of [...RUN_PERSONAS, ...ULTRA_PERSONAS]) {
+    const snaps = capture(persona, weeks);
+    for (const s of snaps) {
+      if (s.moment !== "morning") continue;
+      const rds = s.state.runDays ?? [];
+      const dates = rds.map((r) => r.date).filter(Boolean) as string[];
+      if (new Set(dates).size !== dates.length) dupDates++;
+      const wk = mondayOf(s.date);
+      const thisWeekStart = wk;
+      if (dates.some((d) => d < thisWeekStart)) staleWeekDays++;
+      if (new Date(s.date + "T12:00").getDay() === 1) {
+        mondays++;
+        if (dates.some((d) => d < thisWeekStart)) mondaysWithLastWeek++;
+      }
+      for (const rd of rds) {
+        const key = `${s.persona}|${rd.id}`;
+        if (seenDays.has(key)) continue;
+        seenDays.set(key, rd.date ?? "");
+        const t = byId.get(rd.userOverride || rd.templateId);
+        const cls = !t
+          ? "unknown"
+          : t.config?.targetDistanceKm
+            ? `${t.type}:distance`
+            : `${t.type}:time`;
+        classes[cls] = (classes[cls] ?? 0) + 1;
+      }
+    }
+  }
+  console.log({ dupDates, staleWeekDays, mondays, mondaysWithLastWeek });
+  console.log(classes);
+}, 600_000);

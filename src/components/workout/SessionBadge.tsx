@@ -1,5 +1,6 @@
+import { EASE_OUT } from "@/lib/motion";
 import { useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { BadgeEarnedContent } from "@/features/streaks/BadgeEarnedModal";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -20,11 +21,11 @@ export default function SessionBadge() {
   return (
     <AnimatePresence initial={false}>
       {newBadge && (
-        <motion.div
+        <m.div
           key={newBadge.id}
           variants={{ folded: { height: 0, opacity: 0 } }}
           exit={reduce ? undefined : "folded"}
-          transition={{ duration: 0.2, ease: "easeOut" }}
+          transition={{ duration: 0.2, ease: EASE_OUT }}
           /* Clipped only while it folds: the seal's rays and shards
              reach past its box while it is shown. */
           onAnimationStart={(definition) => {
@@ -38,7 +39,7 @@ export default function SessionBadge() {
             onDismiss={dismissNewBadge}
             inline
           />
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

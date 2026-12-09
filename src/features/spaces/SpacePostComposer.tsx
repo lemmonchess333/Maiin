@@ -12,7 +12,7 @@
  * Profanity check is client-side UX only, same posture as CommentSheet;
  * report/block + official moderation delete are the real teeth.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { collection, serverTimestamp } from "firebase/firestore";
 import { Camera, Dumbbell, Footprints, X } from "lucide-react";
 import { db } from "@/lib/firebase";
@@ -46,6 +46,7 @@ import { IconButton } from "@/components/ui/IconButton";
 
 const TITLE_MAX = 120;
 const BODY_MAX = 4000;
+const SESSIONS_PREVIEW_LIMIT = 3;
 
 function attachableLabel(a: RecentSession, unit: DistanceUnit): string {
   if (a.kind === "run") {
@@ -53,12 +54,12 @@ function attachableLabel(a: RecentSession, unit: DistanceUnit): string {
   }
   // A circuit (Circ1) has no exercises: its name says what it was.
   const circuit = workoutCircuit(a.workout);
-  if (circuit) return `Workout · ${circuit.name}`;
+  if (circuit) return circuit.name;
   const names = a.workout.exercises
     .slice(0, 2)
     .map((e) => e.exerciseName)
     .join(", ");
-  return `Workout · ${names}${a.workout.exercises.length > 2 ? "…" : ""}`;
+  return `${names}${a.workout.exercises.length > 2 ? "…" : ""}`;
 }
 
 export default function SpacePostComposer({
@@ -95,19 +96,39 @@ export default function SpacePostComposer({
   /* Set once the user removes the session attachLatest put there, so the
      latest does not reattach itself on the next render. */
   const [latestRemoved, setLatestRemoved] = useState(false);
+  const [showAllSessions, setShowAllSessions] = useState(false);
   const [busy, setBusy] = useState(false);
   /* Photo attach (Spc1 PR4 — the operator's Runna-parity amendment).
-     Preview via object URL, revoked on remove/replace. */
+     Preview via object URL, revoked on remove/replace/unmount. */
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const photoPreviewRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pickPhoto = (file: File | null) => {
     setPhotoPreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);
-      return file ? URL.createObjectURL(file) : null;
+      const next = file ? URL.createObjectURL(file) : null;
+      photoPreviewRef.current = next;
+      return next;
     });
     setPhotoFile(file);
+    if (!file && fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  useEffect(
+    () => () => {
+      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
+    },
+    []
+  );
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setLatestRemoved(false);
+      setShowAllSessions(false);
+    }
+    onOpenChange(next);
   };
 
   /* Derived rather than copied into state: the sessions load after the
@@ -203,7 +224,7 @@ export default function SpacePostComposer({
       write.catch((err) =>
         logger.warn("[SpacePostComposer] queued post rejected", err)
       );
-      finish("Post queued. It goes up when you reconnect.");
+      finish("Post saved. It will go up when you reconnect.");
       setBusy(false);
       return;
     }
@@ -219,18 +240,15 @@ export default function SpacePostComposer({
   };
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title="New post">
-      {/* min-h-0 + overflow-y-auto: the sheet is flex-col capped at
-          85vh with NO internal scroll of its own — with a photo
-          preview attached this content exceeds the cap and the Post
-          button became unreachable (caught by the rig's photo-post
-          drive). This wrapper makes the composer body scroll. */}
-      <div className="px-4 pb-6 space-y-4 overflow-y-auto min-h-0">
+    <BottomSheet open={open} onOpenChange={handleOpenChange} title="New post">
+      {/* Scrollable form body above a sticky submit footer so "Post to space"
+          is always visible regardless of photo previews or session rows. */}
+      <div className="px-4 pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">
-          Text posts save on this device and go up when you reconnect. Photos
-          need a connection.
+          Text posts save offline and go up when you reconnect. Photos need a
+          connection.
         </SustainedOfflineBanner>
         <input
           type="text"
@@ -245,7 +263,7 @@ export default function SpacePostComposer({
           onChange={(e) => setBody(e.target.value.slice(0, BODY_MAX))}
           placeholder="Share something with the space…"
           aria-label="Post body"
-          rows={5}
+          rows={4}
           className="ds-input resize-none text-sm leading-snug"
         />
         {profane && (
@@ -268,7 +286,10 @@ export default function SpacePostComposer({
             className="hidden"
             aria-hidden
             tabIndex={-1}
-            onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              pickPhoto(e.target.files?.[0] ?? null);
+              e.target.value = "";
+            }}
           />
           {photoPreview ? (
             <div className="relative rounded-xl overflow-hidden">
@@ -330,13 +351,16 @@ export default function SpacePostComposer({
                 />
               </div>
             ) : (
-              <div className="space-y-1.5">
-                {sessions.map((a, i) => (
+              <div className="space-y-2">
+                {(showAllSessions
+                  ? sessions
+                  : sessions.slice(0, SESSIONS_PREVIEW_LIMIT)
+                ).map((a, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setPicked(a)}
-                    className="w-full flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 text-left transition-colors"
+                    className="w-full min-h-[44px] flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 text-left transition-colors"
                   >
                     {a.kind === "run" ? (
                       <Footprints
@@ -357,6 +381,22 @@ export default function SpacePostComposer({
                     </span>
                   </button>
                 ))}
+                {sessions.length > SESSIONS_PREVIEW_LIMIT && (
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    className="text-xs text-muted-foreground"
+                    onClick={() => setShowAllSessions((v) => !v)}
+                  >
+                    {showAllSessions
+                      ? "Show fewer sessions"
+                      : `Show ${sessions.length - SESSIONS_PREVIEW_LIMIT} more ${
+                          sessions.length - SESSIONS_PREVIEW_LIMIT === 1
+                            ? "session"
+                            : "sessions"
+                        }`}
+                  </Button>
+                )}
               </div>
             )}
             {attached?.kind === "run" &&
@@ -376,7 +416,8 @@ export default function SpacePostComposer({
             <VerifyEmailNotice onRecheck={gate.recheck} />
           )
         )}
-
+      </div>
+      <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-5 bg-card">
         <Button
           variant="primary"
           fullWidth

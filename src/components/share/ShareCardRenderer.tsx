@@ -1,6 +1,7 @@
 import type { CSSProperties, Ref } from "react";
-// The display register's wide heavy italic (DESIGN_GUIDE §4): the card's
-// hero figure is set in it, as the finish screen sets its one figure.
+// The display register's wide heavy italic + upright variable weights for
+// share cards (loaded lazily inside the share chunk, off the first-paint path).
+import "@fontsource-variable/archivo/wght.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
 import { formatClock, formatDuration } from "@/utils/formatters";
 import {
@@ -73,8 +74,7 @@ const STAGE = THEME.bg;
 /** The card's words, white on its dark stage. */
 const INK = "#ffffff";
 const ARCHIVO = "'Archivo Variable', ui-sans-serif, system-ui, sans-serif";
-const JAKARTA =
-  "'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif";
+const TEXT_FACE = "'Barlow', ui-sans-serif, system-ui, sans-serif";
 
 export interface ShareCardRenderData {
   /**
@@ -102,6 +102,8 @@ export interface ShareCardRenderData {
   hiddenStats?: ReadonlySet<string>;
   /** Photo background source (background === "photo"). */
   photoUrl?: string;
+  /** Vertical framing when background === "photo" (keeps faces in frame on selfies). */
+  photoPosition?: "top" | "center" | "bottom";
 
   // ── RUN ──
   /** SVG path `d` from buildRoutePath (abstract route line). Empty/absent
@@ -168,33 +170,13 @@ const DIMS: Record<ShareFormat, { w: number; h: number }> = {
   square: { w: 1080, h: 1080 },
 };
 
-function bgStyle(
-  background: ShareBackground,
-  template: ShareTemplate,
-  meaning: string
-): CSSProperties {
+function bgStyle(background: ShareBackground): CSSProperties {
   switch (background) {
     case "brand":
-      // DS4 (§14m rules 13, 14, 31): the app's dark stage with one soft
-      // light of the session's meaning colour behind its picture, fading
-      // into the page. A run is coral and a lift purple, as everywhere in
-      // the app; a new best is gold. Nutrition and the hybrid and recap
-      // cards keep their own washes.
-      if (
-        template === "run" ||
-        template === "lift" ||
-        template === "anniversary"
-      )
-        return {
-          backgroundColor: STAGE,
-          backgroundImage: `radial-gradient(ellipse 72% 40% at 50% ${template === "lift" ? 30 : 32}%, ${meaning}5c 0%, ${meaning}24 45%, ${meaning}00 100%)`,
-        };
-      return {
-        backgroundImage:
-          template === "nutrition"
-            ? `linear-gradient(155deg, #15100a 0%, #221a10 55%, #33260f 100%)`
-            : `linear-gradient(155deg, #130f1a 0%, #1b1430 55%, #2a1a26 100%)`,
-      };
+      // The app's dark stage, flat, with no aurora gradient behind the art
+      // (DESIGN_GUIDE §14o): the session's meaning colour lives on its data,
+      // route or drawing rather than a background wash.
+      return { backgroundColor: STAGE };
     case "dark":
       return { backgroundColor: "#0a0a0f" };
     case "transparent":
@@ -449,7 +431,7 @@ function Hero({
       </div>
       <div
         style={{
-          fontFamily: JAKARTA,
+          fontFamily: TEXT_FACE,
           fontWeight: 600,
           ...(display
             ? { fontSize: 40 * scale }
@@ -475,7 +457,7 @@ function Headline({ text, scale }: { text: string; scale: number }) {
       style={{
         alignSelf: "center",
         textAlign: "center",
-        fontFamily: JAKARTA,
+        fontFamily: TEXT_FACE,
         fontWeight: 700,
         fontSize: 58 * scale,
         lineHeight: 1.15,
@@ -503,7 +485,7 @@ function RewardSentence({
         alignSelf: "center",
         textAlign: "center",
         maxWidth: 840 * scale,
-        fontFamily: JAKARTA,
+        fontFamily: TEXT_FACE,
         fontWeight: 700,
         fontSize: 44 * scale,
         lineHeight: 1.3,
@@ -545,7 +527,7 @@ function Stat({
       </div>
       <div
         style={{
-          fontFamily: JAKARTA,
+          fontFamily: TEXT_FACE,
           fontWeight: 600,
           textTransform: "uppercase",
           letterSpacing: 2 * scale,
@@ -590,8 +572,8 @@ function ShareCardRenderer({
     flexDirection: "column",
     padding: 80 * scale,
     color: "#ffffff",
-    fontFamily: JAKARTA,
-    ...bgStyle(data.background, data.template, meaning),
+    fontFamily: TEXT_FACE,
+    ...bgStyle(data.background),
   };
 
   return (
@@ -609,6 +591,12 @@ function ShareCardRenderer({
               width: "100%",
               height: "100%",
               objectFit: "cover",
+              objectPosition:
+                data.photoPosition === "top"
+                  ? "50% 15%"
+                  : data.photoPosition === "bottom"
+                    ? "50% 85%"
+                    : "50% 50%",
             }}
           />
           <div
@@ -758,15 +746,10 @@ function RecapTemplate({
       <div
         style={{
           alignSelf: "center",
-          fontFamily: JAKARTA,
+          fontFamily: TEXT_FACE,
           fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: 6 * scale,
           fontSize: 34 * scale,
-          backgroundImage: `linear-gradient(90deg, ${LIFT_PURPLE}, ${RUN_CORAL})`,
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
+          color: "rgba(255,255,255,0.78)",
         }}
       >
         {data.recapTitle ?? "This week"}
@@ -1087,13 +1070,8 @@ function HybridTemplate({
         style={{
           alignSelf: "center",
           fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: 4 * scale,
           fontSize: 30 * scale,
-          backgroundImage: `linear-gradient(90deg, ${LIFT_PURPLE}, ${RUN_CORAL})`,
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
+          color: "rgba(255,255,255,0.78)",
         }}
       >
         Lift + Run
@@ -1117,11 +1095,11 @@ function HybridTemplate({
         )}
         <div
           style={{
-            width: 6 * scale,
+            width: 2 * scale,
             alignSelf: "stretch",
             margin: `${24 * scale}px 0`,
             borderRadius: 999,
-            backgroundImage: `linear-gradient(180deg, ${LIFT_PURPLE}, ${RUN_CORAL})`,
+            backgroundColor: "rgba(255,255,255,0.16)",
           }}
         />
         {show("runDistance") && (

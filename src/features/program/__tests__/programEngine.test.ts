@@ -702,6 +702,210 @@ describe("advanceWeek — the week opens with the session not reached", () => {
     );
     expect(next.workouts).toHaveLength(3);
   });
+
+  it("keeps Lift4's opening session while keeping leg days off the long run's eve on rollover", () => {
+    const upper = (name: string, completed = false): WorkoutDay => ({
+      dayName: name,
+      dayType: "upper",
+      completed,
+      exercises: [
+        makeTestExercise({
+          name: "Bench Press",
+          exerciseId: "bench-press",
+          movementCategory: "horizontal_push",
+          sets: 4,
+        }),
+      ],
+    });
+    const legs = (name: string, completed = false): WorkoutDay => ({
+      dayName: name,
+      dayType: "lower",
+      completed,
+      exercises: [
+        makeTestExercise({
+          name: "Back Squat",
+          exerciseId: "barbell-squat",
+          movementCategory: "knee_dominant",
+          sets: 4,
+        }),
+        makeTestExercise({
+          name: "Romanian Deadlift",
+          exerciseId: "romanian-deadlift",
+          movementCategory: "hip_dominant",
+          sets: 4,
+        }),
+      ],
+    });
+    // Mon lift (0), Wed lift (1), Fri lift (2) -> Sat run (long run, day 6).
+    const schedule = [
+      { day: 0, type: "rest" },
+      { day: 1, type: "lift" },
+      { day: 2, type: "run" },
+      { day: 3, type: "lift" },
+      { day: 4, type: "rest" },
+      { day: 5, type: "lift" },
+      { day: 6, type: "run" },
+    ];
+    // Original order: [Legs, Push, Pull]. User completed Legs (Mon), missed Push & Pull.
+    // Raw rotation puts [Push, Pull, Legs] -> Legs lands on Friday (eve of Saturday long run)!
+    const next = advanceWeek(
+      week([legs("Legs", true), upper("Push"), upper("Pull")]),
+      "intermediate",
+      undefined,
+      null,
+      { weekSchedule: schedule }
+    );
+    // Push stays first (Lift4), while Legs moves away from index 2 (Friday long-run eve).
+    expect(names(next)[0]).toBe("Push");
+    expect(names(next)[2]).not.toBe("Legs");
+
+    // Pgm9 STATUS (owner): a week finished as planned keeps its order, even
+    // one that puts the legs on the long run's eve. The order is the one the
+    // person has; the clash is the note (Lift4 (10)), not a reshuffle.
+    const finished = advanceWeek(
+      week([upper("Push", true), upper("Pull", true), legs("Legs", true)]),
+      "intermediate",
+      undefined,
+      null,
+      { weekSchedule: schedule }
+    );
+    expect(names(finished)).toEqual(["Push", "Pull", "Legs"]);
+  });
+
+  /* Pgm9 STATUS (owner): the rollover's reorder weighs back-to-back days as
+     setup does. Weighing the run eves alone, it put the squat day and the
+     deadlift day side by side in 23 of the owner's 34 printed weeks. */
+  describe("the rollover keeps a squat day and a deadlift day apart", () => {
+    const session = (
+      name: string,
+      lifts: [string, WorkoutDay["exercises"][number]["movementCategory"]][],
+      status: { completed?: boolean; skipped?: boolean } = {}
+    ): WorkoutDay => ({
+      dayName: name,
+      dayType: "strength",
+      completed: status.completed ?? false,
+      ...(status.skipped ? { skipped: true } : {}),
+      exercises: lifts.map(([exerciseId, movementCategory]) =>
+        makeTestExercise({
+          name: exerciseId,
+          exerciseId,
+          movementCategory,
+          sets: 4,
+        })
+      ),
+    });
+    const upperA = (s = {}) =>
+      session(
+        "Upper A",
+        [
+          ["bench-press", "horizontal_push"],
+          ["barbell-row", "horizontal_pull"],
+        ],
+        s
+      );
+    const upperB = (s = {}) =>
+      session(
+        "Upper B",
+        [
+          ["overhead-press", "vertical_push"],
+          ["lat-pulldown", "vertical_pull"],
+        ],
+        s
+      );
+    const squatDay = (s = {}) =>
+      session(
+        "Squat",
+        [
+          ["barbell-squat", "knee_dominant"],
+          ["leg-press", "knee_dominant"],
+        ],
+        s
+      );
+    const deadliftDay = (s = {}) =>
+      session(
+        "Deadlift",
+        [
+          ["deadlift", "hip_dominant"],
+          ["romanian-deadlift", "hip_dominant"],
+        ],
+        s
+      );
+    // The evaluation's E: lifts Monday, Tuesday, Wednesday and Friday;
+    // quality runs Thursday and Saturday, the long run Sunday.
+    const schedule = [
+      { day: 0, type: "run" },
+      { day: 1, type: "lift" },
+      { day: 2, type: "lift" },
+      { day: 3, type: "lift" },
+      { day: 4, type: "run" },
+      { day: 5, type: "lift" },
+      { day: 6, type: "run" },
+    ];
+
+    it("does not put the squat day the day after the opening deadlift day", () => {
+      // Only Upper A was done: the week opens with the deadlift day (the
+      // session not reached is the plan's fourth, Lift4 (11)).
+      const next = advanceWeek(
+        week([
+          upperA({ completed: true }),
+          squatDay({ completed: true }),
+          upperB({ completed: true }),
+          deadliftDay(),
+        ]),
+        "intermediate",
+        undefined,
+        null,
+        { weekSchedule: schedule, qualityRunDays: [4, 6] }
+      );
+      expect(names(next)[0]).toBe("Deadlift");
+      // Tuesday (index 1) would stack the two leg days; Wednesday and
+      // Friday are each a quality run's eve, and one of them takes it.
+      expect(names(next)[1]).not.toBe("Squat");
+      expect(names(next).slice(2)).toContain("Squat");
+    });
+
+    it("leaves a week finished as planned in its order", () => {
+      const next = advanceWeek(
+        week([
+          deadliftDay({ completed: true }),
+          upperA({ completed: true }),
+          squatDay({ completed: true }),
+          upperB({ completed: true }),
+        ]),
+        "intermediate",
+        undefined,
+        null,
+        { weekSchedule: schedule, qualityRunDays: [4, 6] }
+      );
+      expect(names(next)).toEqual(["Deadlift", "Upper A", "Squat", "Upper B"]);
+    });
+
+    it("rotates a week with no lift on a run's eve as it always did", () => {
+      // A lifter with no runs: the rotation alone (Lift4 (11)).
+      const liftsOnly = [
+        { day: 0, type: "rest" },
+        { day: 1, type: "lift" },
+        { day: 2, type: "lift" },
+        { day: 3, type: "lift" },
+        { day: 4, type: "rest" },
+        { day: 5, type: "lift" },
+        { day: 6, type: "rest" },
+      ];
+      const next = advanceWeek(
+        week([
+          upperA({ completed: true }),
+          squatDay({ completed: true }),
+          upperB(),
+          deadliftDay(),
+        ]),
+        "intermediate",
+        undefined,
+        null,
+        { weekSchedule: liftsOnly }
+      );
+      expect(names(next)).toEqual(["Upper B", "Deadlift", "Upper A", "Squat"]);
+    });
+  });
 });
 
 // ── PPL×2 Deep Copy ─────────────────────────────
@@ -2267,11 +2471,13 @@ describe("coach-read audit pins (2026-08-03)", () => {
             weeklyVolumeByJudgementMuscle([d]).map((r) => r.muscle as string)
           )
       );
-      // Abs legitimately sits on one day (day A's core slot; mv 0). Every
-      // other trained muscle must appear in BOTH sessions — the entire
-      // point of the split flip.
+      // The small muscles (calves, side delts, abs and arms) legitimately
+      // sit on one day: a lift of their own once a week is their rule
+      // (Eng1 call 5). Every big trained muscle must appear in BOTH
+      // sessions — the entire point of the split flip.
+      const { DIRECT_ONCE_MUSCLES } = await import("../weeklyFrequency");
       for (const { muscle } of weekly) {
-        if (muscle === "Abs") continue;
+        if (DIRECT_ONCE_MUSCLES.has(muscle)) continue;
         const days = perDay.filter((s) => s.has(muscle)).length;
         expect(days, `${goal}: ${muscle} trained on ${days}/2 days`).toBe(2);
       }
@@ -2349,13 +2555,13 @@ describe("coach-read audit pins (2026-08-03)", () => {
   });
 });
 
-// Lift4 (5): every muscle at least twice a week on two or more days, as far
-// as the time allows (`weeklyFrequency.ts`). Since Lift21 time takes lifts
-// off the end of a day, and the lifts added for the two days go first: the
-// big muscles keep their two days from 45 minutes, and the three small
-// ones nothing else reaches (side delts, calves, abs) get theirs at 75 on
-// six days.
-describe("every muscle on two days a week (Lift4 (5))", () => {
+// Eng1 call 5 (replacing Lift4 (5)'s every muscle twice): the big muscles
+// on two days a week, and calves, side delts, abs and arms a lift of their
+// own once, as far as the time allows (`weeklyFrequency.ts`). Since Lift21
+// time takes lifts off the end of a day, and the added lifts go first: the
+// big muscles keep their two days from 45 minutes. A six-day week at 75
+// minutes still works every muscle twice, from the builders' own lifts.
+describe("big muscles on two days a week (Eng1 call 5)", () => {
   const plan = (
     days: number,
     minutes: number,

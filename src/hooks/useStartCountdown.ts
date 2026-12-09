@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { haptic } from "@/lib/haptic";
 
 /**
  * Run27 (1): Start counts down 3-2-1 before a run, and a tap skips it.
@@ -48,9 +49,13 @@ export function useStartCountdown(onGo: (at: number) => void): StartCountdown {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (moment: number, then: () => void) =>
       timers.push(setTimeout(then, Math.max(0, moment - Date.now())));
-    // Each whole second on screen, then Go.
+    // Each whole second on screen, with a tick to feel it by, then Go
+    // (whose knock the caller plays as the clock starts).
     for (let left = START_COUNTDOWN_MS - 1000; left > 0; left -= 1000)
-      at(endsAt - left, () => setCount({ endsAt, now: Date.now() }));
+      at(endsAt - left, () => {
+        haptic("tick");
+        setCount({ endsAt, now: Date.now() });
+      });
     at(endsAt, () => go(Date.now()));
     return () => timers.forEach(clearTimeout);
   }, [endsAt]);
@@ -72,6 +77,7 @@ export function useStartCountdown(onGo: (at: number) => void): StartCountdown {
     begin: () => {
       const now = Date.now();
       owedRef.current = true;
+      haptic("tick");
       setCount({ endsAt: now + START_COUNTDOWN_MS, now });
     },
     skip: () => fire(Date.now()),

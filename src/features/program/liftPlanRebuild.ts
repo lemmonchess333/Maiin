@@ -20,6 +20,8 @@ import { buildPlan } from "./planBuilder";
 import type { ProgramState } from "./programTypes";
 import { liftPlanInput, savedLiftPlan } from "./liftPlanInput";
 
+import { fetchLastSets } from "./savedLastSets";
+
 export {
   liftPlanInput,
   savedLiftPlan,
@@ -87,6 +89,9 @@ export async function rebuildLiftDaysFor(
   }
 ): Promise<void> {
   const saved = savedLiftPlan(profile);
+  // A lift the rebuild adds starts from the person's last session of it
+  // (owner, 29 November 2026).
+  const lastSets = await fetchLastSets(profile.uid);
   const plan = buildPlan(
     liftPlanInput({
       profile,
@@ -96,6 +101,7 @@ export async function rebuildLiftDaysFor(
       recentLayoff,
       recentRuns,
       rebuildLiftDays: true,
+      ...(lastSets ? { lastSets } : {}),
     })
   );
   await configureLiftPlan(plan, profile, programState);
