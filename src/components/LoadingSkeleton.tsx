@@ -455,7 +455,7 @@ export function PeriodSummarySkeleton() {
       className="bg-card surface-flat rounded-2xl p-4 space-y-4"
     >
       <div>
-        <LineBar text="text-h3 font-bold" className="w-32" />
+        <LineBar text="text-h3 font-semibold" className="w-32" />
         <LineBar text="text-sm" className="w-48" />
       </div>
       <div className="@container -mx-2">
@@ -557,7 +557,7 @@ export function ProgressDayOneSkeleton() {
       </div>
       <div className="space-y-4 px-[24px]">
         <div className="space-y-2">
-          <p className="text-h3 font-bold break-words tracking-tight text-balance">
+          <p className="text-h3 font-semibold break-words text-balance">
             <SkeletonText>{DAY_ONE_STAND_IN.headline}</SkeletonText>
           </p>
           <p className="text-small max-w-[260px] mx-auto leading-relaxed text-pretty">
@@ -613,7 +613,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
         <>
           <div data-skeleton-for="performance" className="space-y-2">
             <LineBar
-              text="text-h3 font-bold leading-tight"
+              text="text-h3 font-semibold leading-tight"
               className="w-36"
             />
             <PerformanceCardSkeleton />
@@ -624,7 +624,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
               and the range card inside the same section. */}
           <div data-skeleton-for="range" className="space-y-3 pt-4">
             <LineBar
-              text="text-h3 font-bold leading-tight"
+              text="text-h3 font-semibold leading-tight"
               className="w-32"
             />
             <TrackBar />

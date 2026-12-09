@@ -385,19 +385,25 @@ on any other em dash in a string, template or JSX text under `src/`.
 
 ## 4. Typography
 
-- **Display / text font:** Barlow: every word, and every number inside a
-  line of text. Its `@font-face` sets `size-adjust: 106%`
-  (`src/styles/barlow.css`), so it fills the lines the old face did with
-  no size token changed (owner, 23 November 2026; §14c).
-- **Figure font:** **Archivo**, for a figure that stands on its own — chosen
-  in the brand bake-off to replace JetBrains Mono (see
-  `docs/visual-audit/bakeoff/DECISION.md`).
-- **Two number tiers** (owner, 26 October 2026; §14c):
+- **UI & everyday figure font:** **Barlow** (`src/styles/barlow.css`, four
+  static weights `400–700`, `size-adjust: 106%`, `font-synthesis-weight: none`).
+  Every word, every inline number (`font-mono`), and every everyday KPI/tile
+  figure (`font-figure`) shares Barlow with tabular figures (`tnum`). Unifying
+  everyday screens onto one family eliminates grotesque-on-grotesque drift on
+  compact tiles (`81.7 kg`, `1,842 kcal`, `148g`) and cuts first-paint font
+  payload from 6 files (148 KB) to 4 files (90 KB, `-39%`).
+- **Arena display font:** **Archivo Variable** (`--font-arena`, lazy-loaded
+  outside first paint via `wdth-italic.css` / `wght.css`). Reserved exclusively
+  for high-drama Arena, celebration, and share surfaces: `.ds-display-figure`
+  (FinishHero, StartCountdown, RestRing, LoadStepper, IsometricHoldTimer,
+  SetCountdown), the live run HUD (`RunBottomSheet`), `AnniversaryReveal`,
+  3D medals, flyover exports, and share cards.
+- **Two everyday number tiers** (both Barlow with `tabular-nums`):
 
-  | Tier   | Class                      | Face    | Where                                                                                                                                                                                                      |
-  | ------ | -------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | Figure | `font-figure tabular-nums` | Archivo | A number that is the thing on its own line or tile, at text-lg and up: the calorie ring, the macro grams, the weight and water tiles, "0 of 5", hero stats, chart and ring centres, timers, set-log inputs |
-  | Inline | `font-mono tabular-nums`   | Barlow  | A number inside a sentence, a meta line, a caption, a "Last:" line, a chip or a list row's small text, at the weight of the words beside it                                                                |
+  | Tier   | Class                      | Face   | Where                                                                                                                                                                                                      |
+  | ------ | -------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Figure | `font-figure tabular-nums` | Barlow | A number that is the thing on its own line or tile, at text-lg and up: the calorie ring, the macro grams, the weight and water tiles, "0 of 5", hero stats, chart and ring centres, timers, set-log inputs |
+  | Inline | `font-mono tabular-nums`   | Barlow | A number inside a sentence, a meta line, a caption, a "Last:" line, a chip or a list row's small text, at the weight of the words beside it                                                                |
 
   The test: if the number reads as part of a sentence, it is inline; if it
   is its own block and the words are its caption, it is a figure. A figure
@@ -406,20 +412,20 @@ on any other em dash in a string, template or JSX text under `src/`.
   above. Inline numbers never carry a weight of their own: "3 sets" is one
   run of text, not a bold 3 beside a regular "sets".
 
-- **Hero sizes and the display register (DS4, §14m).** A screen's hero holds
-  its largest text, at least 1.2x the next size, page titles included. On
+- **Hero sizes and the Arena display register (DS4, §14m).** A screen's hero
+  holds its largest text, at least 1.2x the next size, page titles included. On
   Home and detail screens that is a headline at 25-38 px or a figure at
   40-48 px, and nothing on those screens goes above 48 px. Type at 64-120 px
-  (the display register) appears only on finish, new-best, streak and live
-  screens: one element per screen, in the hero, in Archivo's wide heavy cut
-  (width 110-125%, weight 850-900, italic, capitals), loaded from the
-  installed package's `wdth.css` / `wdth-italic.css`, so the two-family rule
-  holds. Its kicker is Archivo at width 75-80%, weight 800, capitals, 13 px,
-  0.14em tracking. A screen uses at most six text sizes. Display words wrap
-  at 320 px and at double text; they never clip. A finish's figure is the
-  register's floor, 64 px on a phone and 54 on a 320 px one
-  (`.ds-display-finish`), so a total of five characters takes about half
-  the screen and does not read bigger than the session it counts (owner,
+  (the Arena display register, `--font-arena`) appears only on finish, new-best,
+  streak and live screens: one element per screen, in the hero, in Archivo's
+  wide heavy cut (width 110-125%, weight 850-900, italic, capitals), loaded
+  lazily from `@fontsource-variable/archivo/wdth-italic.css`, so the two-family
+  rule holds and the Arena cut feels earned. Its kicker is Archivo at width
+  75-80%, weight 800, capitals, 13 px, 0.14em tracking. A screen uses at most
+  six text sizes. Display words wrap at 320 px and at double text; they never
+  clip. A finish's figure is the register's floor, 64 px on a phone and 54 on a
+  320 px one (`.ds-display-finish`), so a total of five characters takes about
+  half the screen and does not read bigger than the session it counts (owner,
   21 November 2026). A longer total keeps that size: "123,456" is 260 px at
   64 and 220 at 54, inside a 320 px screen. The share card's figure
   keeps the same share of its card: 150 px of 1080, 128 from six
@@ -466,66 +472,62 @@ enable `hanging-punctuation: first allow-end last`. Pinned by
 `src/styles/__tests__/typographyScale.test.ts`.
 
 **Onboarding question role (approved first release, 7 September 2026):**
-The question heading uses the existing `text-h1` token with `font-extrabold`,
-tight leading and natural wrapping. Standard route titles keep their existing
-page-title treatment. The five named chapters orient the seven setup screens;
-no additional typeface, colour or entrance animation is introduced. The
-chapter bar is the one place setup says where you are: the chapter in hand
-fills a step at a time, and the header names it (owner, 6 December 2026,
-§14w).
+The question heading uses the existing `text-h1` token with `font-extrabold`
+(rendered at Barlow `700` via `--font-weight-extrabold`), tight leading and
+natural wrapping. Standard route titles keep their existing page-title
+treatment. The five named chapters orient the seven setup screens; no
+additional typeface, colour or entrance animation is introduced. The chapter
+bar is the one place setup says where you are: the chapter in hand fills a
+step at a time, and the header names it (owner, 6 December 2026, §14w).
 
-**Weight rules (strict):**
+**Calmer weight ladder (4 static Barlow weights: `400 / 500 / 600 / 700`):**
 
-- `800` extrabold → hero numbers + page titles
-- `700` bold → section headings + card titles
-- `600` semibold → pill text + button labels
-- `500` medium → **small-text emphasis only**: secondary labels, meta rows
-  and inline emphasis at `text-sm` / `text-xs`
+- `700` bold → page titles, hero titles, and everyday hero/tile figures
+  (`--font-weight-extrabold: 700` maps `font-extrabold` cleanly to real Barlow
+  700 so browser faux-bold never triggers)
+- `600` semibold → section headings (`SectionHeading`), compact headings,
+  buttons, pills, and selected tabs
+- `500` medium → **small-text emphasis only**: `SectionLabel` captions,
+  secondary labels, meta rows and inline emphasis at `text-sm` / `text-xs`
+- `400` regular → body copy and quiet meta lines
+- `850–900` → **Archivo Variable Arena display register only** (`.ds-display-figure`,
+  live HUD hero, finish totals, share cards)
 - **Never mix 700 and 800 in the same visual tier.**
 - **Never use `500` at `text-lg` or above.** Hierarchy at heading scale is
-  600 / 700 / 800; 500 there reads as an accident. Pinned by
+  600 / 700; 500 there reads as an accident. Pinned by
   `designSystemInvariants.test.ts`, which asserts zero rather than a
   ratchet — the codebase has never crossed this line.
 
-`500` was undocumented for a long time and briefly treated as drift to be
-burned down. It is not: of 269 sized uses, 113 are `text-sm` and 105 are
-`text-xs`, with none above. It earned its place in the scale by being used
-consistently; the guard now protects the boundary rather than the count.
-
-**Headings and labels (DS3, 2026-09-27).** Everything is written in
-sentence case (since 5 December 2026 with no exception: the one there was,
-the set table's column headers, went with the table, §14u). Two primitives,
-picked by role:
+**Headings and labels (DS3, 2026-09-27; calmer ladder pass).** Everything is
+written in sentence case (since 5 December 2026 with no exception: the one
+there was, the set table's column headers, went with the table, §14u). Two
+primitives, picked by role:
 
 - **`SectionHeading`** opens a group of sibling cards or rows. It is a real
-  heading element: `page` size (20px bold, the H3 step) on a page or tab,
-  `compact` (16px bold) inside a sheet, a card or a dense settings form,
+  heading element: `page` size (20px semibold, the H3 step) on a page or tab,
+  `compact` (16px semibold) inside a sheet, a card or a dense settings form,
   with an optional `action` (a text link such as "Weekly review") on the
-  same row. It replaced the 12px uppercase, letter-spaced group label,
-  which sat in the same register as a stat's caption one weight heavier —
-  so a page read as a flat list of small shouting labels and a card's own
-  title outranked the heading of its section.
+  same row.
 - **`SectionLabel`** (caption tier) is the small label inside one card: a
   stat's name above its number, an eyebrow, a pill, a form-field label.
-  12px semibold muted, no letter-spacing. Write it the way it is said
+  12px medium muted, no letter-spacing. Write it the way it is said
   ("Total volume"); it renders as written.
 
-The label's legacy `section` tier (uppercase, bold, tracked) survives only
-on two Food surfaces until the Food redesign, and a test keeps it there.
-Nothing sits at 11px. Use the primitives rather than hand-rolling the
-classes.
+The label's `section` tier (`12px` semibold foreground) survives only on two
+Food surfaces until the Food redesign, and a test keeps it there. Nothing sits
+at 11px for words. Use the primitives rather than hand-rolling the classes.
 
-**One style per role (owner, 26 October 2026; §14c).** Every kind of text
-has one treatment across the app, so a screen reads as one system:
+**One style per role (owner, 26 October 2026; §14c; calmer ladder pass).** Every
+kind of text has one treatment across the app, so a screen reads as one system:
 
 | Role                             | Treatment                                                                                                                   | Where it comes from                                 |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Page title                       | `text-h1` (31px) 800, tight tracking                                                                                        | `PageShell`, `SettingsSection`                      |
-| Hero title                       | `text-hero` (36px) 800 on Home's hero (DS4); `text-h2` (25px) 800 on Train's Up next card; one a screen                     | `SessionHero`, `SessionCommandCard`                 |
-| Section heading                  | 20px 700 on a page or tab; 16px 700 inside a sheet, card or form                                                            | `SectionHeading` (`page` / `compact`)               |
-| Card title                       | 16px 700 (`text-base font-bold`), one step under the section heading above the card                                         | the `compact` step, or the same classes on the card |
-| Eyebrow on a hero card           | 14px 700 in the sport's `-strong` colour ("Planned for today", "Up next")                                                   | the session cards                                   |
-| Tile label, stat name            | 12px 600 muted, sentence case ("Water", "Weight", "Steps", "Lifts")                                                         | `SectionLabel` (caption)                            |
+| Page title                       | `text-h1` (31px) 700, tight tracking                                                                                        | `PageShell`, `SettingsSection`                      |
+| Hero title                       | `text-hero` (36px) 700 on Home's hero (DS4); `text-h2` (25px) 700 on Train's Up next card; one a screen                     | `SessionHero`, `SessionCommandCard`                 |
+| Section heading                  | 20px 600 on a page or tab; 16px 600 inside a sheet, card or form                                                            | `SectionHeading` (`page` / `compact`)               |
+| Card title                       | 16px 600 (`compact` step), one step under the section heading above the card                                                | `SectionHeading` (`compact`)                        |
+| Eyebrow on a hero card           | 14px 600–700 in the sport's `-strong` colour ("Planned for today", "Up next")                                               | the session cards                                   |
+| Tile label, stat name            | 12px 500 muted, sentence case ("Water", "Weight", "Steps", "Lifts")                                                         | `SectionLabel` (caption)                            |
 | Meta line                        | 14px muted, facts joined by " · ", each fact whole; 12px in dense lists; 500 and the foreground on a hero card's sport wash | `MetaLine`                                          |
 | Caption, helper                  | 12px muted (14px for a description under a title)                                                                           | `text-xs` / `text-sm text-muted-foreground`         |
 | Button label                     | 600, sized by the button                                                                                                    | `Button`                                            |

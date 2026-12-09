@@ -30,7 +30,7 @@ export const GROUP_WORDS = "min-w-[min(9em,100%)] flex-1";
 /** "Gold league". */
 export const GROUP_TIER = "text-xs font-semibold";
 /** "4th of 18". */
-export const GROUP_PLACE = "text-h3 font-bold leading-tight";
+export const GROUP_PLACE = "text-h3 font-semibold leading-tight";
 /** The points' line, and the figure in it, a size up from its word. */
 export const GROUP_POINTS = "shrink-0 whitespace-nowrap leading-tight";
 export const GROUP_POINTS_FIGURE = "text-h2 font-extrabold";

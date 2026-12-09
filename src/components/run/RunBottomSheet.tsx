@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, m, useMotionValue, animate } from "framer-motion";
-// Wide heavy italic Archivo for the live run's hero figure (DESIGN_GUIDE §4).
+// Wide heavy italic + upright Archivo for the live run's Arena HUD (DESIGN_GUIDE §4).
+import "@fontsource-variable/archivo/wght.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { formatClock } from "@/utils/formatters";
@@ -879,7 +880,7 @@ export default function RunBottomSheet({
                           fontStyle: "italic",
                           fontStretch: "125%",
                           fontVariantNumeric: "tabular-nums",
-                          fontFamily: "var(--font-figure)",
+                          fontFamily: "var(--font-arena)",
                           color: isPaused ? HUD_SECONDARY.color : THEME.running,
                           lineHeight: 0.96,
                           letterSpacing: "-2px",
@@ -970,7 +971,7 @@ export default function RunBottomSheet({
                                 ? HUD_SECONDARY.color
                                 : "hsl(var(--stage-foreground))",
                             fontVariantNumeric: "tabular-nums",
-                            fontFamily: "var(--font-figure)",
+                            fontFamily: "var(--font-arena)",
                             lineHeight: 1.02,
                           }}
                         >
@@ -1038,7 +1039,7 @@ export default function RunBottomSheet({
                     fontWeight: 600,
                     color: "rgba(255,255,255,0.65)",
                     fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-figure)",
+                    fontFamily: "var(--font-arena)",
                   }}
                 >
                   {calories}
@@ -1067,7 +1068,7 @@ export default function RunBottomSheet({
                     fontWeight: 600,
                     color: "rgba(255,255,255,0.65)",
                     fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-figure)",
+                    fontFamily: "var(--font-arena)",
                   }}
                 >
                   {elevationLabel(elevation, unit, false)}{" "}
@@ -1104,7 +1105,7 @@ export default function RunBottomSheet({
                     fontWeight: 600,
                     color: "rgba(255,255,255,0.65)",
                     fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-figure)",
+                    fontFamily: "var(--font-arena)",
                   }}
                 >
                   {splits.length}
@@ -1295,7 +1296,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: isPaused ? HUD_SECONDARY.color : "white",
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-figure)",
+                  fontFamily: "var(--font-arena)",
                 }}
               >
                 {formatTime(elapsed)}
@@ -1315,7 +1316,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: THEME.running,
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-figure)",
+                  fontFamily: "var(--font-arena)",
                 }}
               >
                 {distanceValue(distance, unit, 2)}
@@ -1335,7 +1336,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: "white",
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-figure)",
+                  fontFamily: "var(--font-arena)",
                 }}
               >
                 {livePace}

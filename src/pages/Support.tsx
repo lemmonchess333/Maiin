@@ -49,7 +49,7 @@ export default function Support() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Help us help you
             </h2>
             <p>Including these makes most issues a one-reply fix:</p>
@@ -62,7 +62,7 @@ export default function Support() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Sign-in problems
             </h2>
             <p>

@@ -218,7 +218,7 @@ export function ProgressDayOneView({
           {/* Day one is a starting line (DS4 words rules): the first
               step, and what fills. The rules' rewrite of "No analytics
               yet". */}
-          <p className="text-h3 font-bold text-foreground break-words tracking-tight text-balance">
+          <p className="text-h3 font-semibold text-foreground break-words text-balance">
             Your first week starts here
           </p>
           <p className="text-small text-muted-foreground max-w-[260px] mx-auto leading-relaxed text-pretty">

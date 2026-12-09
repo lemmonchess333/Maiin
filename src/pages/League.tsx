@@ -132,7 +132,7 @@ export default function League() {
                 size={48}
                 className="shrink-0"
               />
-              <h2 className="min-w-0 flex-1 text-h3 font-bold leading-tight">
+              <h2 className="min-w-0 flex-1 text-h3 font-semibold leading-tight">
                 {locked ? "You’re in" : `${tierName(state.tier)} league`}
               </h2>
             </div>

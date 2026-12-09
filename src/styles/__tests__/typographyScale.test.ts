@@ -134,4 +134,23 @@ describe("typography scale contracts", () => {
       expect(src, `${page} missing text-body`).toContain("text-body");
     }
   });
+
+  it("caps UI extrabold at Barlow 700, disables faux-bold, and reserves Archivo for --font-arena", () => {
+    const barlowCss = readFileSync(
+      resolve(srcRoot, "styles/barlow.css"),
+      "utf8"
+    );
+    const componentsCss = readFileSync(
+      resolve(srcRoot, "styles/components.css"),
+      "utf8"
+    );
+    expect(indexCss).toMatch(/--font-weight-extrabold:\s*700;/);
+    expect(indexCss).toMatch(/font-synthesis-weight:\s*none;/);
+    expect(indexCss).toMatch(/--font-arena:\s*"Archivo Variable"/);
+    expect(componentsCss).toMatch(
+      /\.ds-display-figure\s*\{[^}]*font-family:\s*var\(--font-arena\)/
+    );
+    expect(barlowCss).not.toMatch(/font-weight:\s*800;/);
+    expect(barlowCss).not.toContain("barlow-latin-800-normal");
+  });
 });

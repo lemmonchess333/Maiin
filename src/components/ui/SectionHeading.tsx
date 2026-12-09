@@ -33,8 +33,8 @@ interface SectionHeadingProps {
 }
 
 const SIZE_CLASSES: Record<SectionHeadingSize, string> = {
-  page: "text-h3 font-bold leading-tight",
-  compact: "text-base font-bold leading-snug",
+  page: "text-h3 font-semibold leading-tight",
+  compact: "text-base font-semibold leading-snug",
 };
 
 /**

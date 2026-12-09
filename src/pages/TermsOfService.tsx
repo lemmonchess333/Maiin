@@ -17,7 +17,7 @@ export default function TermsOfService() {
 
         <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               1. Acceptance of Terms
             </h2>
             <p>
@@ -27,7 +27,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               2. Eligibility
             </h2>
             <p>
@@ -37,7 +37,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               3. Account Responsibilities
             </h2>
             <p>
@@ -48,7 +48,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               4. Subscriptions &amp; Payments
             </h2>
             <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
@@ -89,7 +89,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               5. Acceptable Use
             </h2>
             <p>You agree not to:</p>
@@ -111,7 +111,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               6. User-Generated Content
             </h2>
             <p>
@@ -123,7 +123,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               7. Objectionable Content and Abusive Users
             </h2>
             <p>
@@ -157,7 +157,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               8. Health Disclaimer
             </h2>
             <p>
@@ -173,7 +173,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               9. Our Liability to You
             </h2>
             <p>
@@ -201,7 +201,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               10. Account Termination
             </h2>
             <p>
@@ -218,7 +218,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               11. Changes to These Terms
             </h2>
             <p>
@@ -234,7 +234,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               12. Governing Law
             </h2>
             <p>
@@ -245,7 +245,7 @@ export default function TermsOfService() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               13. Contact
             </h2>
             <p>
