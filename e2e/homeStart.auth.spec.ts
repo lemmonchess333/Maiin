@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import type {
   ProgramState,
   WorkoutDay,
@@ -25,12 +25,17 @@ import { setsToDo } from "./helpers/workoutScreen";
  */
 test.use({ viewport: { width: 393, height: 852 }, timezoneId: "UTC" });
 
-function exercise(name: string, exerciseId: string, i: number) {
+function exercise(
+  name: string,
+  exerciseId: string,
+  i: number,
+  movementCategory: "horizontal_push" | "knee_dominant" = "horizontal_push"
+) {
   return {
     name,
     exerciseId,
     instanceId: `home-start-${i}`,
-    movementCategory: "horizontal_push",
+    movementCategory,
     sets: 3,
     reps: 8,
     weight: 30,
@@ -45,11 +50,15 @@ function exercise(name: string, exerciseId: string, i: number) {
 }
 
 /** A new account whose Home, on a Wednesday, offers Session 1 (see above),
- *  signed in. The returned function deletes it. */
+ *  signed in. The returned cleanup deletes it. */
 async function lifterOnWednesday(
   page: Page,
-  appName: string
-): Promise<() => Promise<void>> {
+  appName: string,
+  options: { lowerBodyLead?: boolean } = {}
+): Promise<{
+  cleanup: () => Promise<void>;
+  seedHardRunYesterday: () => Promise<void>;
+}> {
   const app = initializeApp({ projectId: "demo-tropos" }, appName);
   const auth = getAuth(app);
   const db = getFirestore(app);
@@ -64,8 +73,9 @@ async function lifterOnWednesday(
     await auth.deleteUser(user.uid);
     await deleteApp(app);
   };
+  let wednesday: Date;
   try {
-    const wednesday = new Date();
+    wednesday = new Date();
     wednesday.setUTCDate(
       wednesday.getUTCDate() + ((3 - wednesday.getUTCDay() + 7) % 7)
     );
@@ -74,17 +84,21 @@ async function lifterOnWednesday(
     const workouts: WorkoutDay[] = [
       {
         dayName: "Session 1",
-        dayType: "push",
+        dayType: options.lowerBodyLead ? "legs" : "push",
         completed: false,
         skipped: false,
-        exercises: [exercise("Bench Press", "bench_press", 0)],
+        exercises: [
+          options.lowerBodyLead
+            ? exercise("Barbell Squat", "squat", 0, "knee_dominant")
+            : exercise("Bench Press", "bench_press", 0),
+        ],
       },
       {
         dayName: "Session 2",
         dayType: "legs",
         completed: false,
         skipped: false,
-        exercises: [exercise("Squat", "squat", 1)],
+        exercises: [exercise("Squat", "squat", 1, "knee_dominant")],
       },
     ] as WorkoutDay[];
     await userRef
@@ -127,7 +141,23 @@ async function lifterOnWednesday(
     await cleanup();
     throw error;
   }
-  return cleanup;
+  const seedHardRunYesterday = async () => {
+    const tuesday = new Date(wednesday);
+    tuesday.setUTCDate(tuesday.getUTCDate() - 1);
+    const tuesdayKey = tuesday.toISOString().slice(0, 10);
+    await userRef
+      .collection("runs")
+      .doc("tuesday-tempo")
+      .set({
+        date: tuesdayKey,
+        completedAt: Timestamp.fromDate(tuesday),
+        distance: 5000,
+        duration: 1800,
+        activityType: "tempo",
+        avgPace: 360,
+      });
+  };
+  return { cleanup, seedHardRunYesterday };
 }
 
 test.describe("Home's Today card", () => {
@@ -136,7 +166,7 @@ test.describe("Home's Today card", () => {
   test("Start opens the session the card shows; the card itself only previews it", async ({
     page,
   }, testInfo) => {
-    const cleanup = await lifterOnWednesday(
+    const { cleanup } = await lifterOnWednesday(
       page,
       `home-start-${testInfo.retry}`
     );
@@ -180,26 +210,30 @@ test.describe("Home's Today card", () => {
     }
   });
 
-  test("Tired offers the easier session, and Train starts it", async ({
+  test("Signal-only readiness stays quiet on normal days, and a hard run yesterday offers the easier session", async ({
     page,
   }, testInfo) => {
-    const cleanup = await lifterOnWednesday(
+    const { cleanup, seedHardRunYesterday } = await lifterOnWednesday(
       page,
-      `home-easier-${testInfo.retry}`
+      `home-easier-${testInfo.retry}`,
+      { lowerBodyLead: true }
     );
     try {
       const training = page.getByLabel("Today’s training", { exact: true });
       await expect(training).toContainText("Session 1", { timeout: 20_000 });
-      // Readiness (whole-app grill Q41): with nothing known, Home asks how
-      // you feel above Start, and claims no word of its own.
-      const ask = training.getByRole("group", {
-        name: "How do you feel today?",
-      });
-      await expect(ask).toBeVisible();
+      await expect(
+        training.getByRole("button", { name: "Start workout" })
+      ).toBeVisible();
+      // Signal-only readiness: no daily Good/Tired/Rough survey above Start.
+      await expect(
+        training.getByRole("group", { name: "How do you feel today?" })
+      ).toHaveCount(0);
       await expect(training).not.toContainText("Ready");
-      await ask.getByRole("button", { name: "Tired" }).click();
-      // Tired is Steady, and offers the easier session; Start stays.
-      await expect(training).toContainText("Steady");
+      await expect(training).not.toContainText("Steady");
+
+      // Objective cross-sport fatigue: hard run yesterday before a leg day.
+      await seedHardRunYesterday();
+      await expect(training).toContainText("Steady", { timeout: 20_000 });
       await expect(
         training.getByRole("button", { name: "Start workout" })
       ).toBeVisible();
@@ -209,8 +243,8 @@ test.describe("Home's Today card", () => {
       const close = page.getByLabel("Close workout");
       await expect(close).toBeVisible({ timeout: 15_000 });
       await expect(close.locator("../..")).toContainText("Session 1");
-      // Easier: the bench's 3 planned work sets are 2, after its warm-up
-      // set (the full session above has 4 sets).
+      // Easier: the squat's 3 planned work sets are 2, after its warm-up
+      // set (the full session has 4 sets).
       await expect(setsToDo(page)).toHaveCount(3);
       // Both parts of the link are consumed.
       await expect(page).toHaveURL(/\/program\?day=0$/);
