@@ -185,10 +185,13 @@ export default function TrialOffer() {
           {/* The product beside its words (owner, 6 December 2026,
               DESIGN_GUIDE §14w): a meal photo being read, as tall as the
               list. Where the text is large enough that the list needs
-              the whole width, the photo gives way. */}
+              the whole width, the photo gives way. Its widest is in rem,
+              as its height is: in px it stayed 124 wide wherever large
+              text still left room for it (a wider phone, the iPhone Duo),
+              and its caption overflowed the tile. */}
           <div className="@container pt-1">
             <div className="flex items-stretch gap-3">
-              <ScanTile className="min-h-[7rem] w-[32%] max-w-[124px] shrink-0 @max-[16em]:hidden" />
+              <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
               <ul
                 aria-label="What Pro adds from your first day"
                 className="min-w-0 flex-1 space-y-2 self-center"
