@@ -131,6 +131,10 @@ export function BottomSheet({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
+            /* Full width on a phone, so its rows keep clear of the iPhone
+               Duo's side column (0 on a portrait iPhone); from 640 it is a
+               phone's width, centred, clear of it already. */
+            "max-sm:pl-[var(--safe-left)] max-sm:pr-[var(--safe-right)]",
             "rounded-t-2xl flex flex-col bg-card sheet-surface safe-area-pb",
             maxHeight,
             className

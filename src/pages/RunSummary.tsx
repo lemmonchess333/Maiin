@@ -1976,9 +1976,12 @@ export default function RunSummary() {
   return (
     <div
       className="min-h-screen bg-background text-foreground"
-      // Outside Layout, so it pads for the status bar itself.
+      // Outside Layout, so it pads for the status bar itself, and for the
+      // iPhone Duo's side column (0 on a portrait iPhone).
       style={{
         paddingTop: "var(--safe-top)",
+        paddingLeft: "var(--safe-left)",
+        paddingRight: "var(--safe-right)",
         paddingBottom: "var(--page-bottom-pad)",
       }}
     >

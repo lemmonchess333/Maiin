@@ -884,8 +884,7 @@ export default function RunMap({
     const apply = () => {
       if (wanted) finishDrawRef.current(true);
       const src = map.getSource("segment-pick") as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       const stretch = wanted
         ? points.slice(highlightFrom, highlightTo + 1)
         : [];
@@ -1131,7 +1130,9 @@ export default function RunMap({
         // On-map control stack (right edge, clear of the top GPS pills and the
         // bottom stats sheet). Glass zoom +/- always; Recenter appears only
         // once follow has been suspended by a hand gesture. Coral = running.
-        <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
+        // Clear of the iPhone Duo's side column on the live run, whose
+        // map runs under it (`--map-overlay-right`, which Run.tsx sets).
+        <div className="absolute right-[calc(var(--map-overlay-right,0px)+0.75rem)] top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
           <IconButton
             aria-label="Zoom in"
             icon={<Plus />}

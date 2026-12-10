@@ -57,10 +57,7 @@ import {
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
 import { useCustomExercises } from "@/lib/customExercises";
-import {
-  readAllPinnedCues,
-  writePinnedCue,
-} from "@/lib/exercisePinnedNotes";
+import { readAllPinnedCues, writePinnedCue } from "@/lib/exercisePinnedNotes";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
 import { addedLiftWeightFromSets } from "@/features/program/carriedLoads";
 import { accountStartMs, startDayKey } from "@/lib/startDay";
@@ -2688,7 +2685,7 @@ export default function WorkoutSession({
     return (
       <Suspense
         fallback={
-          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)]" />
+          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
         }
       >
         <EmptySessionScreen
@@ -2707,7 +2704,7 @@ export default function WorkoutSession({
     return (
       <Suspense
         fallback={
-          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)]" />
+          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
         }
       >
         <SessionCompleteScreen
@@ -2892,7 +2889,7 @@ export default function WorkoutSession({
     : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb">
+    <div className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb pl-[var(--safe-left)] pr-[var(--safe-right)]">
       <div className="flex-1 min-h-0 flex flex-col max-w-lg mx-auto w-full">
         <GuideHint
           key={setHelpRequest}
@@ -3343,7 +3340,11 @@ export default function WorkoutSession({
                           currentExIndex,
                           currentSetIndex,
                           "weight",
-                          kitLoadToKg(value, liftUnit, currentExercise.exerciseId)
+                          kitLoadToKg(
+                            value,
+                            liftUnit,
+                            currentExercise.exerciseId
+                          )
                         )
                       }
                       onLess={() =>

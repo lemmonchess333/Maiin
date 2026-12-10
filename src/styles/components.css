@@ -34,8 +34,11 @@
      intercept a page gesture or obscure the home indicator. */
   /* 16px, not --page-x (1rem): the bar keeps its size at larger text,
      like its labels, and a rem gutter took the room "Analytics" needed
-     on a 320px screen at double size. */
-  padding: 0 16px calc(var(--safe-bottom) + var(--tab-bar-gap));
+     on a 320px screen at double size. The sides clear the iPhone Duo's
+     status-bar column; on a portrait iPhone both insets are 0 and the
+     gutter is the 16px it always was. */
+  padding: 0 max(16px, var(--safe-right))
+    calc(var(--safe-bottom) + var(--tab-bar-gap)) max(16px, var(--safe-left));
   pointer-events: none;
 }
 
@@ -378,7 +381,10 @@ select.ds-input:focus {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
+  /* The sides clear the iPhone Duo's status-bar column (0 on a portrait
+     iPhone), as Layout's shell does. */
+  padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 16px)
+    calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
 }
 
 /* The column fills a phone from the lockup to the last row, which is

@@ -210,8 +210,7 @@ export default function RunFlyoverModal({
       const sample = sampleFlyover(track, p);
 
       const trailSrc = map.getSource("flyover-trail") as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       trailSrc?.setData({
         type: "Feature",
         geometry: {
@@ -222,8 +221,7 @@ export default function RunFlyoverModal({
       });
 
       const runnerSrc = map.getSource("flyover-runner") as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       runnerSrc?.setData({
         type: "Feature",
         geometry: {
@@ -262,7 +260,10 @@ export default function RunFlyoverModal({
       style: basemapStyle(darkMode),
       center: [initialSample.lon, initialSample.lat],
       zoom: track.chaseZoom,
-      pitch: cameraModeRef.current === "follow" ? CHASE_PITCH_DEG : OVERVIEW_PITCH_DEG,
+      pitch:
+        cameraModeRef.current === "follow"
+          ? CHASE_PITCH_DEG
+          : OVERVIEW_PITCH_DEG,
       bearing: cameraModeRef.current === "follow" ? initialSample.bearing : 0,
       maxPitch: 68,
       attributionControl: false,
@@ -456,7 +457,15 @@ export default function RunFlyoverModal({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, recording, track, unit, reducedMotion, renderFrameToMap, fitOverview]);
+  }, [
+    playing,
+    recording,
+    track,
+    unit,
+    reducedMotion,
+    renderFrameToMap,
+    fitOverview,
+  ]);
 
   const shareRecordedFile = useCallback(async (file: File) => {
     const outcome = await shareFile(file);
@@ -491,9 +500,8 @@ export default function RunFlyoverModal({
 
     let recorder: FlyoverVideoRecorder | null = null;
     try {
-      const { createFlyoverVideoRecorder } = await import(
-        "@/lib/flyoverVideoExport"
-      );
+      const { createFlyoverVideoRecorder } =
+        await import("@/lib/flyoverVideoExport");
       if (!exportCancelledRef.current) {
         recorder = createFlyoverVideoRecorder(title);
       }
@@ -526,7 +534,10 @@ export default function RunFlyoverModal({
     setProgress(0);
     renderFrameToMap(0, 0, !reducedMotion);
 
-    const runMs = Math.min(9_500, Math.max(6_500, track.defaultDurationMs * 0.65));
+    const runMs = Math.min(
+      9_500,
+      Math.max(6_500, track.defaultDurationMs * 0.65)
+    );
     const finaleMs = reducedMotion ? 800 : 1_400;
     const totalMs = runMs + finaleMs;
     const creditText = basemapCreditText(map);
@@ -710,7 +721,7 @@ export default function RunFlyoverModal({
       aria-modal="true"
       aria-label={`${title} 3D flyover`}
       data-testid="run-flyover-modal"
-      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground"
+      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       {/* Full-bleed MapLibre 3D stage */}
       <div
@@ -910,7 +921,9 @@ export default function RunFlyoverModal({
               <IconButton
                 variant="ghost"
                 disabled={recording}
-                aria-label={terrainEnabled ? "Disable 3D hills" : "Enable 3D hills"}
+                aria-label={
+                  terrainEnabled ? "Disable 3D hills" : "Enable 3D hills"
+                }
                 aria-pressed={terrainEnabled}
                 icon={<Mountain className="size-4" />}
                 onClick={() => {

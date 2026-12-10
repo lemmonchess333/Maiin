@@ -26,6 +26,15 @@
    `transparency-reduce:bg-*` beside it (`reducedTransparencyChips.test.ts`).
    Declared after `dark` so it wins at equal specificity. */
 @custom-variant transparency-reduce (&:where([data-reduced-transparency], [data-reduced-transparency] *));
+/* Room for two panes side by side: the iPhone Duo's inner display open
+   on its side (951 pt, less the status bar's side column, which the
+   other side matches so the panes stay on the fold; docs/ios/iphone-duo.md,
+   DESIGN_GUIDE §14y). Its outer display
+   (466), an app in half of Split View (about 475) and the inner display
+   standing up (669) keep one column, as Apple's split arrangement stacks
+   when taller than wide. Touch only, so a desktop window keeps the layout
+   every other spec measures. */
+@custom-variant split (@media (min-width: 800px) and (pointer: coarse));
 @import "./styles/tokens.css";
 @import "./styles/components.css";
 @import "./styles/animations.css";
@@ -637,6 +646,11 @@
   --page-x: 1rem; /* horizontal gutter (matches px-4) */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* The sides: 0 on every portrait iPhone. The iPhone Duo keeps its
+     status bar and Dynamic Island in a column on one side, on the outer
+     display and on the inner one open on its side (DESIGN_GUIDE §14y). */
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   /* Enough room below scroll content that the bottom tab bar never
      hides the final row. Bottom nav height + home-indicator inset +
      breathing room. */
@@ -667,8 +681,32 @@
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 640px) and (pointer: coarse) {
     :root {
-      --safe-top: max(env(safe-area-inset-top, 0px), 44px);
+      /* Not where the status bar is on a side (the iPhone Duo's outer
+         display): any side inset takes the 44 px term below zero, and
+         the top is the top's own inset. */
+      --safe-top: max(
+        env(safe-area-inset-top, 0px),
+        calc(
+          44px -
+            (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)) *
+            100
+        )
+      );
     }
+  }
+}
+
+/* On the iPhone Duo's inner display the fold runs down the middle, and a
+   page in two panes puts its gap on it. The side column the status bar
+   keeps there would push the panes off centre, so the wider side's inset
+   goes on both (Tropos decision 2, docs/ios/iphone-duo.md). */
+@media (min-width: 640px) and (pointer: coarse) {
+  :root {
+    --safe-left: max(
+      env(safe-area-inset-left, 0px),
+      env(safe-area-inset-right, 0px)
+    );
+    --safe-right: var(--safe-left);
   }
 }
 

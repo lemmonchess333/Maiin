@@ -42,6 +42,19 @@ To verify a change rather than capture frames, use the verify skill
 itself, keeps it up between runs, and drives the features a change touches.
 Full suite locally: 64 passed in 6.8 minutes.
 
+**The iPhone Duo's sizes are touch screens.** Its wide layouts (DESIGN_GUIDE
+§14y) answer `(pointer: coarse)` only, so a capture at 951 × 669 in a plain
+desktop context still draws the phone layout. Size a page with `sizeTo`
+(`e2e/helpers/screenSize.ts`), which turns touch on for the page's own
+session; the sizes and where each came from are `src/test/iphoneDuo.ts`.
+`largeText.capture.spec.ts` runs every screen at the outer (466 × 678) and
+inner (951 × 669) sizes too, and `iphoneDuo.capture.spec.ts` checks Home's
+two panes and folds mid-workout and mid-run. Chromium reports no side safe
+area, so the side column itself is a device check. CI's `capture-specs`
+runs in three parts side by side, each on its own emulators: the
+large-text spec at the phone's widths, the same at the Duo's, and every
+other spec. In one job they ran past its limit (9 December 2026).
+
 Two caveats worth carrying. **Seed the FULL chain or you will measure the
 wrong thing** — `food-suggest-typed` frames at 430px under `seed:e2e`
 alone and at 142px under the whole chain, because the extra diary content

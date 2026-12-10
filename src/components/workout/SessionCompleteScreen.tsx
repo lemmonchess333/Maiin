@@ -477,7 +477,7 @@ export default function SessionCompleteScreen({
       animate={{ opacity: 1 }}
       role="region"
       aria-label="Session completion"
-      className="fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top)]"
+      className="fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {/* A column at least the screen's height, so the saved screen's

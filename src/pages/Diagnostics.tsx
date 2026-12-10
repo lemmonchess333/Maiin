@@ -218,7 +218,7 @@ export default function Diagnostics() {
     pending === null ? "checking…" : `${pending.length} scheduled`;
 
   return (
-    <div className="min-h-screen bg-background px-4 pt-[calc(var(--safe-top)+3rem)] pb-24">
+    <div className="min-h-screen bg-background pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+3rem)] pb-24">
       <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">

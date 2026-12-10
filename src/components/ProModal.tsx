@@ -308,7 +308,9 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
         ) : (
           <div className="@container">
             <div className="flex items-stretch gap-3">
-              <ScanTile className="min-h-[7rem] w-[32%] max-w-[124px] shrink-0 @max-[16em]:hidden" />
+              {/* Its widest in rem, as the trial offer's is: in px its
+                  caption overflowed at large text on a wide screen. */}
+              <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
               {featureList}
             </div>
           </div>

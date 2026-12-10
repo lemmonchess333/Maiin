@@ -308,7 +308,8 @@ jobs:
   # setup block is the accepted cost of the parallelism.
   #
   # WHY IT STILL WRITES SCREENSHOTS. The specs run byte-for-byte as
-  # app-screenshots.yml runs them, minus the diff and commit steps. An
+  # app-screenshots.yml runs them, minus the diff and commit steps, and
+  # plus the large-text spec, which draws no frames. An
   # "assertions-only" mode would be a second way of running the same
   # files, and a divergence between the copy under test and the copy that
   # ships frames is exactly the drift this repo keeps paying for. Frames
@@ -317,9 +318,29 @@ jobs:
   capture-specs:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    # The specs take 25 to 29 minutes on a busy runner, so a 30-minute
-    # cap cancelled green runs and left their PRs unmergeable.
-    timeout-minutes: 45
+    # Three parts side by side, each on its own emulators and seeds. In one
+    # job the specs ran past 45 minutes (main, 9 December 2026), and the
+    # large-text spec alone takes about 40 on four screens: the phone's two
+    # widths and the iPhone Duo's two. So it runs as two parts of its own,
+    # split by width, and every other spec as the third. A test title names
+    # its width as "at 393px", which the filters read. The last part takes
+    # every large-text test the phone part does not, so a new width or a
+    # title without one still runs somewhere: the three cover every test
+    # exactly once (112 + 38 + 38 of 188 on 10 December 2026).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: screens
+            grep: "^(?!.*large text)"
+          - part: large-text-phone
+            grep: "large text .* at (393|320)px"
+          - part: large-text-wide
+            grep: "large text(?!.* at (393|320)px)"
+    # A part takes 20 to 30 minutes when green; a failing test is tried
+    # three times (`retries: 2`), so the limit leaves room for a red one to
+    # finish and say what failed.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -383,6 +404,7 @@ jobs:
       # which is the drift this job is meant to prevent, not create.
       - name: Run capture specs
         env:
+          CAPTURE_GREP: ${{ matrix.grep }}
           E2E_AUTH_EMULATOR: "1"
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
@@ -390,12 +412,12 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: capture-report
         run: |
           firebase emulators:exec --only auth,firestore --project demo-tropos \
-            'npm run seed:e2e && npm run seed:rich && npm run seed:circles && npm run seed:experience && npm run seed:fellbehind && npm run seed:liftreturn && npm run seed:season && npm run test:e2e -- capture.spec.ts --project=auth-emulator'
+            'npm run seed:e2e && npm run seed:rich && npm run seed:circles && npm run seed:experience && npm run seed:fellbehind && npm run seed:liftreturn && npm run seed:season && npm run test:e2e -- capture.spec.ts --project=auth-emulator --grep "$CAPTURE_GREP"'
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: capture-report
+          name: capture-report-${{ matrix.part }}
           path: capture-report/
           retention-days: 7
 

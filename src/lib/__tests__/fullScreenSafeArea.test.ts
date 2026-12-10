@@ -14,6 +14,11 @@
  * screens, the legal pages Settings links to, the weekly recap and the
  * operator pages. Each pads its own top, and the second test keeps the list
  * of such routes complete, so a new one cannot miss it.
+ *
+ * The iPhone Duo keeps its status bar in a column at the side, on its outer
+ * display and on the inner one open on its side (DESIGN_GUIDE §14y), so the
+ * same layers also pad by `--safe-left` and `--safe-right` (0 on every
+ * portrait iPhone), as Layout's shell, the tab bar and the live run do.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
@@ -88,7 +93,7 @@ function closingRoute(app: string, start: number): number {
 
 describe("full-screen layers clear the status bar", () => {
   it("pads every opaque full-screen layer by the safe area, on the layer or its top bar", () => {
-    const layers: { where: string; clears: boolean }[] = [];
+    const layers: { where: string; clears: boolean; sides: boolean }[] = [];
     for (const file of tsxFiles(src)) {
       const text = readFileSync(file, "utf8");
       for (const m of text.matchAll(
@@ -96,22 +101,60 @@ describe("full-screen layers clear the status bar", () => {
       )) {
         const cls = m[1];
         const opaque = /(^|\s)bg-(background|black)(\s|$)/.test(cls);
+        // The dark stage of a full-screen reward (a medal, a league
+        // result, an anniversary) or the flyover: held to the side column
+        // below; each clears the status bar on the column inside it.
+        const stage = /(^|\s)bg-stage(\s|$)/.test(cls);
         const centred =
           /\bitems-center\b/.test(cls) && /\bjustify-center\b/.test(cls);
-        if (!opaque || centred) continue;
+        if (!(opaque || stage) || centred) continue;
         // The layer's own tag, its style and its first row of content.
         const start = m.index ?? 0;
         const window = text.slice(Math.max(0, start - 200), start + 900);
         const line = text.slice(0, start).split("\n").length;
         layers.push({
           where: `${relative(src, file)}:${line}`,
-          clears: CLEARS_STATUS_BAR.test(window),
+          clears: !opaque || CLEARS_STATUS_BAR.test(window),
+          sides: /--safe-left/.test(cls) && /--safe-right/.test(cls),
         });
       }
     }
     // Anchor: a scan that found nothing would pass whatever the layers did.
     expect(layers.length).toBeGreaterThanOrEqual(6);
     expect(layers.filter((l) => !l.clears).map((l) => l.where)).toEqual([]);
+    // And the side column, on the layer itself.
+    expect(layers.filter((l) => !l.sides).map((l) => l.where)).toEqual([]);
+  });
+
+  it("keeps the shell, the tab bar and the live run clear of the side column", () => {
+    const sides =
+      /--safe-left[\s\S]*--safe-right|--safe-right[\s\S]*--safe-left/;
+    const layout = read("components/Layout.tsx");
+    expect(layout).toContain("pl-[var(--safe-left)] pr-[var(--safe-right)]");
+    const frame = read("styles/components.css");
+    const nav = frame.slice(frame.indexOf(".bottom-nav-frame {"));
+    expect(nav.slice(0, nav.indexOf("}"))).toMatch(sides);
+    const run = read("pages/Run.tsx");
+    expect(run).toMatch(
+      /className=\{`fixed inset-0 z-50 flex flex-col pt-\[var\(--safe-top\)\] pl-\[var\(--safe-left\)\] pr-\[var\(--safe-right\)\]/
+    );
+    // On the full-bleed map: the GPS chip, the banners, the zoom stack
+    // and the credit start inside the column.
+    expect(run).toContain("left-[calc(var(--safe-left)+1rem)]");
+    expect(run).toContain('"--map-overlay-right": "var(--safe-right)"');
+    expect(read("components/run/RunMap.tsx")).toContain(
+      "right-[calc(var(--map-overlay-right,0px)+0.75rem)]"
+    );
+    expect(read("lib/basemapCredit.css")).toContain(
+      "var(--map-overlay-right, 0px)"
+    );
+    // The run's panel: its ground to the edges, its figures inside.
+    expect(read("components/run/RunBottomSheet.tsx")).toContain(
+      "rounded-t-[28px] pl-[var(--safe-left)] pr-[var(--safe-right)]"
+    );
+    expect(read("pages/RunSummary.tsx")).toMatch(
+      /paddingLeft: "var\(--safe-left\)",\s*paddingRight: "var\(--safe-right\)"/
+    );
   });
 
   it("pads every route rendered outside Layout", () => {
@@ -130,7 +173,19 @@ describe("full-screen layers clear the status bar", () => {
     );
     for (const [route, file] of Object.entries(OUTSIDE_LAYOUT)) {
       expect(read(file), `${route} (${file})`).toMatch(CLEARS_STATUS_BAR);
+      // The iPhone Duo's side column: the file pads by both side insets,
+      // or its page is the signed-out shell, which does.
+      const text = read(file);
+      const sides =
+        (/--safe-left/.test(text) && /--safe-right/.test(text)) ||
+        /ds-auth-shell/.test(text);
+      expect(sides, `${route} (${file}) pads its sides`).toBe(true);
     }
+    const shell = read("styles/components.css");
+    const auth = shell.slice(shell.indexOf(".ds-auth-shell {"));
+    expect(auth.slice(0, auth.indexOf("}"))).toMatch(
+      /--safe-left[\s\S]*--safe-right|--safe-right[\s\S]*--safe-left/
+    );
   });
 
   it("starts the live run's map controls and banners below the status bar", () => {

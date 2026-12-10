@@ -51,6 +51,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
 import { EASE_OUT } from "@/lib/motion";
 import PageShell from "@/components/ui/PageShell";
+import TwoPanes, { Pane } from "@/components/ui/TwoPanes";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import BrandMark from "@/components/ui/BrandMark";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -1466,7 +1467,14 @@ export default function Home() {
       {/* Streak count stays in the header. Recovery remains available through
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
-      {/* DS4 Home: today's session as the hero, then the week under it,
+      {/* Two panes where the screen has room for two (the iPhone Duo's
+          inner display open on its side, DESIGN_GUIDE §14y): training on
+          one side; anything to answer, food, water and weight on the
+          other, the gap on the fold. One column on a phone, as before,
+          and the same elements either way, so a fold re-flows them. */}
+      <TwoPanes>
+        <Pane>
+          {/* DS4 Home: today's session as the hero, then the week under it,
           then food, water and weight, then how the week is going. The hero
           names the screen, so nothing above it carries a title; "This
           week" heads the summary at the foot.
@@ -1474,322 +1482,331 @@ export default function Home() {
           home-declutter 4a — sessions FIRST. Today's lift, run or rest is
           the page's primary action and leads. A group, so its name is
           one a screen reader can use: a name on a roleless div is not. */}
-      <m.div
-        role="group"
-        aria-label="Today’s training"
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-      >
-        {heroPlaceholder ? (
-          // The height the hero last had today, so what is under it does
-          // not jump when the session lands. On the day's first visit
-          // that is not known: a session day's is the guess, and a rest
-          // day's hero, which is shorter, still moves the page once.
-          <div
-            className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse"
-            style={heroHeight ? { height: heroHeight } : undefined}
-          />
-        ) : trainingUnavailable ? (
-          <Banner
-            variant="neutral"
-            title="Training isn’t ready"
-            description="Couldn’t load today’s training. Open your plan to try again."
-            action={
-              <Button variant="secondary" onClick={() => navigate("/program")}>
-                Open training plan
-              </Button>
-            }
-          />
-        ) : (
-          <TrackSectionView section="stacked_cta">
-            <SectionErrorBoundary sectionName="quick-actions">
-              <div ref={measureHero}>
-                <StackedCTACards
-                  session={session}
-                  liftReadiness={liftReadiness}
-                  runReadiness={runReadiness}
-                  unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
-                  liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
-                  freeRunLine={freeRunLine}
-                  lastSetsOf={lastSetsOf}
-                  week={weekInHero}
-                  liftCoverPhoto={resolveLiftCoverPhoto(
-                    programState?.trainingBlock?.focus ??
-                      programState?.primaryGoal ??
-                      profile?.primaryGoal
-                  )}
-                  runCoverPhoto={resolveRunCoverPhoto({
-                    raceSpacePhoto: profile?.raceGoal?.eventSpaceId
-                      ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
-                      : null,
-                    runMode: runModeWithPlan(profile, programState),
-                    raceDistance:
-                      profile?.raceGoal?.distance ??
-                      programState?.runPlan?.raceGoal?.distance,
-                    rollingGoal: rollingGoalOf(programState, profile),
-                    starterActive: Boolean(
-                      profile?.starterGoal && !starterDone
-                    ),
-                  })}
-                  navigate={function (p: string) {
-                    closePeek();
-                    navigate(p);
-                  }}
-                />
-              </div>
-            </SectionErrorBoundary>
-          </TrackSectionView>
-        )}
-      </m.div>
+          <m.div
+            role="group"
+            aria-label="Today’s training"
+            variants={{
+              hidden: { opacity: 0, y: 12 },
+              visible: {
+                opacity: 1,
+                y: 0,
+                transition: { duration: 0.3, ease: EASE_OUT },
+              },
+            }}
+          >
+            {heroPlaceholder ? (
+              // The height the hero last had today, so what is under it does
+              // not jump when the session lands. On the day's first visit
+              // that is not known: a session day's is the guess, and a rest
+              // day's hero, which is shorter, still moves the page once.
+              <div
+                className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse"
+                style={heroHeight ? { height: heroHeight } : undefined}
+              />
+            ) : trainingUnavailable ? (
+              <Banner
+                variant="neutral"
+                title="Training isn’t ready"
+                description="Couldn’t load today’s training. Open your plan to try again."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate("/program")}
+                  >
+                    Open training plan
+                  </Button>
+                }
+              />
+            ) : (
+              <TrackSectionView section="stacked_cta">
+                <SectionErrorBoundary sectionName="quick-actions">
+                  <div ref={measureHero}>
+                    <StackedCTACards
+                      session={session}
+                      liftReadiness={liftReadiness}
+                      runReadiness={runReadiness}
+                      unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                      liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
+                      freeRunLine={freeRunLine}
+                      lastSetsOf={lastSetsOf}
+                      week={weekInHero}
+                      liftCoverPhoto={resolveLiftCoverPhoto(
+                        programState?.trainingBlock?.focus ??
+                          programState?.primaryGoal ??
+                          profile?.primaryGoal
+                      )}
+                      runCoverPhoto={resolveRunCoverPhoto({
+                        raceSpacePhoto: profile?.raceGoal?.eventSpaceId
+                          ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
+                          : null,
+                        runMode: runModeWithPlan(profile, programState),
+                        raceDistance:
+                          profile?.raceGoal?.distance ??
+                          programState?.runPlan?.raceGoal?.distance,
+                        rollingGoal: rollingGoalOf(programState, profile),
+                        starterActive: Boolean(
+                          profile?.starterGoal && !starterDone
+                        ),
+                      })}
+                      navigate={function (p: string) {
+                        closePeek();
+                        navigate(p);
+                      }}
+                    />
+                  </div>
+                </SectionErrorBoundary>
+              </TrackSectionView>
+            )}
+          </m.div>
 
-      {/* The week card's place while the programme is read, once it has
+          {/* The week card's place while the programme is read, once it has
           been drawn today: without it the card arrived under the hero and
           pushed the food card down its whole height. */}
-      {heroPlaceholder && !showWeekStrip && weekCardHeight && (
-        <div
-          aria-hidden="true"
-          className="rounded-xl bg-muted motion-safe:animate-pulse"
-          style={{ height: weekCardHeight }}
-        />
-      )}
+          {heroPlaceholder && !showWeekStrip && weekCardHeight && (
+            <div
+              aria-hidden="true"
+              className="rounded-xl bg-muted motion-safe:animate-pulse"
+              style={{ height: weekCardHeight }}
+            />
+          )}
 
-      {/* The week folds into the hero (DS4 call 5): a card one step down
+          {/* The week folds into the hero (DS4 call 5): a card one step down
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
-      {showWeekStrip && (
-        <m.div
-          variants={{
-            hidden: { opacity: 0, y: 12 },
-            visible: {
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.3, ease: EASE_OUT },
-            },
-          }}
-          className="space-y-3"
-        >
-          {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
+          {showWeekStrip && (
+            <m.div
+              variants={{
+                hidden: { opacity: 0, y: 12 },
+                visible: {
+                  opacity: 1,
+                  y: 0,
+                  transition: { duration: 0.3, ease: EASE_OUT },
+                },
+              }}
+              className="space-y-3"
+            >
+              {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
             Isolated in a SectionErrorBoundary so a data-shape bug here
             degrades to a single "couldn't load" card (and still logs via
             captureError) instead of taking the whole Home page into
             RouteErrorBoundary. */}
-          <SectionErrorBoundary sectionName="week-strip">
-            <div
-              ref={measureWeekCard}
-              className={cardClasses({
-                size: "compact",
-                tone: "flat",
-                padded: false,
-                className: "space-y-2 px-4 pt-3.5 pb-3",
-              })}
-            >
-              {!weekInHero && (
-                <WeekSessions
-                  done={weekSessionCount.done}
-                  of={weekSessionCount.of}
-                  next={nextSession}
-                />
-              )}
-              <WeekStrip
-                todayKey={todayKey}
-                dayMap={weeklyDayMap}
-                week={week}
-                selectedDate={peekDate}
-                onDayTap={handleDayTap}
-              />
-              {/* What the count above is made of, and the way into the
+              <SectionErrorBoundary sectionName="week-strip">
+                <div
+                  ref={measureWeekCard}
+                  className={cardClasses({
+                    size: "compact",
+                    tone: "flat",
+                    padded: false,
+                    className: "space-y-2 px-4 pt-3.5 pb-3",
+                  })}
+                >
+                  {!weekInHero && (
+                    <WeekSessions
+                      done={weekSessionCount.done}
+                      of={weekSessionCount.of}
+                      next={nextSession}
+                    />
+                  )}
+                  <WeekStrip
+                    todayKey={todayKey}
+                    dayMap={weeklyDayMap}
+                    week={week}
+                    selectedDate={peekDate}
+                    onDayTap={handleDayTap}
+                  />
+                  {/* What the count above is made of, and the way into the
                   Weekly Review while one waits (Trim1 call 1). Both were
                   a "This week" card at the foot of Home, which read the
                   same counts as the line above the segments. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
-                <SectionErrorBoundary sectionName="week-summary">
-                  <WeekSummary
-                    counts={weekCounts}
-                    runner={planKind.runs}
-                    foodPending={mealsLoading && !mealsError}
-                  />
-                </SectionErrorBoundary>
-                <SectionErrorBoundary sectionName="weekly-review-entry">
-                  <WeeklyReviewEntry />
-                </SectionErrorBoundary>
-              </div>
-            </div>
-            <AnimatePresence>
-              {peekDate && (
-                <DayPeekCard
-                  dateKey={peekDate}
-                  todayKey={todayKey}
-                  day={week.days.find((d) => d.date === peekDate) ?? null}
-                  profile={profile}
-                  programState={programState}
-                  claimMap={claimMap}
-                  extras={unclaimedByDate.get(peekDate) ?? []}
-                  workouts={peekW}
-                  dailyTotals={peekT}
-                  sessionsLoading={workoutsLoading || savedRunsLoading}
-                  rollingContexts={rollingContexts}
-                  onClose={function () {
-                    setPeekDate(null);
-                  }}
-                  onManage={function (dk) {
-                    setManageDate(dk);
-                  }}
-                />
-              )}
-            </AnimatePresence>
-          </SectionErrorBoundary>
-        </m.div>
-      )}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
+                    <SectionErrorBoundary sectionName="week-summary">
+                      <WeekSummary
+                        counts={weekCounts}
+                        runner={planKind.runs}
+                        foodPending={mealsLoading && !mealsError}
+                      />
+                    </SectionErrorBoundary>
+                    <SectionErrorBoundary sectionName="weekly-review-entry">
+                      <WeeklyReviewEntry />
+                    </SectionErrorBoundary>
+                  </div>
+                </div>
+                <AnimatePresence>
+                  {peekDate && (
+                    <DayPeekCard
+                      dateKey={peekDate}
+                      todayKey={todayKey}
+                      day={week.days.find((d) => d.date === peekDate) ?? null}
+                      profile={profile}
+                      programState={programState}
+                      claimMap={claimMap}
+                      extras={unclaimedByDate.get(peekDate) ?? []}
+                      workouts={peekW}
+                      dailyTotals={peekT}
+                      sessionsLoading={workoutsLoading || savedRunsLoading}
+                      rollingContexts={rollingContexts}
+                      onClose={function () {
+                        setPeekDate(null);
+                      }}
+                      onManage={function (dk) {
+                        setManageDate(dk);
+                      }}
+                    />
+                  )}
+                </AnimatePresence>
+              </SectionErrorBoundary>
+            </m.div>
+          )}
 
-      {/* Run9's starter goal reached: a plain Done under today's session,
+          {/* Run9's starter goal reached: a plain Done under today's session,
           with the next goal offered once (dismissed here or on Train). */}
-      {starterDone && profile?.starterGoal?.startedOn && (
-        <StarterDoneCard
-          startedOn={profile.starterGoal.startedOn}
-          navigate={navigate}
-        />
-      )}
+          {starterDone && profile?.starterGoal?.startedOn && (
+            <StarterDoneCard
+              startedOn={profile.starterGoal.startedOn}
+              navigate={navigate}
+            />
+          )}
 
-      {/* A new account's first seven days, under today's session: the
+          {/* A new account's first seven days, under today's session: the
           session is the day's action, this is what the week is for.
           Routed through the education lane so it doesn't stack with the
           explainer banners (#995). */}
-      {welcomeCard.visible && firstWeekState && (
-        <m.div
-          variants={{
-            hidden: { opacity: 0, y: 8 },
-            visible: {
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.3, ease: EASE_OUT },
-            },
-          }}
-        >
-          <FirstWeekCard
-            week={firstWeekState}
-            onDismiss={dismissCoachMarks}
-            onOpen={openFirstWeekItem}
-          />
-        </m.div>
-      )}
-
-      {newBadge && !badgeOpen && (
-        <NewBadgeRow name={newBadge.name} onOpen={() => setBadgeOpen(true)} />
-      )}
-
-      {/* The week before a yearly Pro plan renews: the year, opened on tap
-          (App1 Q56). Renders nothing for anyone else. */}
-      <SectionErrorBoundary sectionName="year-recap">
-        <YearRecapRow />
-      </SectionErrorBoundary>
-
-      {/* Email accounts verify after the plan; this asks, under today's
-          session rather than above it. Renders nothing once verified. */}
-      <SectionErrorBoundary sectionName="verify-email">
-        <VerifyEmailBanner />
-      </SectionErrorBoundary>
-
-      <m.div
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-      >
-        <TrackSectionView section="today_energy">
-          <SectionErrorBoundary sectionName="today-intake">
-            <TodayEnergy
-              calories={todayIntake.calories}
-              protein={todayIntake.protein}
-              carbs={todayIntake.carbs}
-              fat={todayIntake.fat}
-              targets={effectiveTargets}
-              mealsLoading={mealsLoading}
-              mealsError={mealsError}
-              onRetryMeals={refreshMeals}
-              // Computed by useHomeData against the same protein target
-              // the macro figures show (HOME-TARGET-01).
-              postWorkoutNudge={postWorkoutNudge}
+          {welcomeCard.visible && firstWeekState && (
+            <m.div
+              variants={{
+                hidden: { opacity: 0, y: 8 },
+                visible: {
+                  opacity: 1,
+                  y: 0,
+                  transition: { duration: 0.3, ease: EASE_OUT },
+                },
+              }}
+            >
+              <FirstWeekCard
+                week={firstWeekState}
+                onDismiss={dismissCoachMarks}
+                onOpen={openFirstWeekItem}
+              />
+            </m.div>
+          )}
+        </Pane>
+        <Pane>
+          {newBadge && !badgeOpen && (
+            <NewBadgeRow
+              name={newBadge.name}
+              onOpen={() => setBadgeOpen(true)}
             />
+          )}
+
+          {/* The week before a yearly Pro plan renews: the year, opened on tap
+          (App1 Q56). Renders nothing for anyone else. */}
+          <SectionErrorBoundary sectionName="year-recap">
+            <YearRecapRow />
           </SectionErrorBoundary>
-        </TrackSectionView>
-      </m.div>
 
-      {/* Water and weight share a row; items-stretch keeps the pair
+          {/* Email accounts verify after the plan; this asks, under today's
+          session rather than above it. Renders nothing once verified. */}
+          <SectionErrorBoundary sectionName="verify-email">
+            <VerifyEmailBanner />
+          </SectionErrorBoundary>
+
+          <m.div
+            variants={{
+              hidden: { opacity: 0, y: 12 },
+              visible: {
+                opacity: 1,
+                y: 0,
+                transition: { duration: 0.3, ease: EASE_OUT },
+              },
+            }}
+          >
+            <TrackSectionView section="today_energy">
+              <SectionErrorBoundary sectionName="today-intake">
+                <TodayEnergy
+                  calories={todayIntake.calories}
+                  protein={todayIntake.protein}
+                  carbs={todayIntake.carbs}
+                  fat={todayIntake.fat}
+                  targets={effectiveTargets}
+                  mealsLoading={mealsLoading}
+                  mealsError={mealsError}
+                  onRetryMeals={refreshMeals}
+                  // Computed by useHomeData against the same protein target
+                  // the macro figures show (HOME-TARGET-01).
+                  postWorkoutNudge={postWorkoutNudge}
+                />
+              </SectionErrorBoundary>
+            </TrackSectionView>
+          </m.div>
+
+          {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
-      <m.div
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-        className="@container"
-      >
-        <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
-        <SectionErrorBoundary sectionName="water">
-          <WaterCard
-            compact
-            ml={waterMl}
-            targetMl={waterTargetMl}
-            servingMl={servingMl}
-            syncStatus={waterSyncStatus}
-            onRetry={retryWater}
-            drinks={waterDrinks}
-            onRemoveDrink={removeWaterDrink}
-            onLog={function (deltaMl) {
-              closePeek();
-              return logWater(deltaMl);
+          <m.div
+            variants={{
+              hidden: { opacity: 0, y: 12 },
+              visible: {
+                opacity: 1,
+                y: 0,
+                transition: { duration: 0.3, ease: EASE_OUT },
+              },
             }}
-          />
-        </SectionErrorBoundary>
-        <SectionErrorBoundary sectionName="weight">
-          <WeightTile
-            lastWeight={lastWeightInfo?.weight || null}
-            weightUnit={weightUnit}
-            onLogWeight={function () {
-              closePeek();
-              setShowWeightSheet(true);
-            }}
-            lastWeightDate={weightRelativeTime}
-            syncStatus={weightSyncStatus}
-            saveAnnouncement={weightAnnouncement}
-            loading={homeDataLoading}
-            hideNumber={profile?.hideWeightNumber}
-            weightTrend={weightTrend}
-            sparklinePoints={weightSparkline}
-            deltaKg={weightDeltaKg}
-            deltaPeriod={weightDeltaPeriod}
-          />
-        </SectionErrorBoundary>
-        </div>
-      </m.div>
+            className="@container"
+          >
+            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
+              <SectionErrorBoundary sectionName="water">
+                <WaterCard
+                  compact
+                  ml={waterMl}
+                  targetMl={waterTargetMl}
+                  servingMl={servingMl}
+                  syncStatus={waterSyncStatus}
+                  onRetry={retryWater}
+                  drinks={waterDrinks}
+                  onRemoveDrink={removeWaterDrink}
+                  onLog={function (deltaMl) {
+                    closePeek();
+                    return logWater(deltaMl);
+                  }}
+                />
+              </SectionErrorBoundary>
+              <SectionErrorBoundary sectionName="weight">
+                <WeightTile
+                  lastWeight={lastWeightInfo?.weight || null}
+                  weightUnit={weightUnit}
+                  onLogWeight={function () {
+                    closePeek();
+                    setShowWeightSheet(true);
+                  }}
+                  lastWeightDate={weightRelativeTime}
+                  syncStatus={weightSyncStatus}
+                  saveAnnouncement={weightAnnouncement}
+                  loading={homeDataLoading}
+                  hideNumber={profile?.hideWeightNumber}
+                  weightTrend={weightTrend}
+                  sparklinePoints={weightSparkline}
+                  deltaKg={weightDeltaKg}
+                  deltaPeriod={weightDeltaPeriod}
+                />
+              </SectionErrorBoundary>
+            </div>
+          </m.div>
 
-      {/* The page's one Pro offer, after everything the person came to
+          {/* The page's one Pro offer, after everything the person came to
           Home for (owner, 28 November 2026: one Pro prompt a screen, below
           the main content). Nothing while the trial-ended prompt is open,
           so the two never ask at once. */}
-      <HomeProOffer
-        trialDaysLeft={isInTrial ? trialDaysLeft : null}
-        showStrip={showProStrip && !trialSurface.active}
-        stripOffersTrial={proStripOffersTrial}
-        stripTrialEligible={proStripTrialEligible}
-        onSnoozeStrip={snoozeProStrip}
-        onOpenProModal={function () {
-          setShowProModal(true);
-        }}
-      />
+          <HomeProOffer
+            trialDaysLeft={isInTrial ? trialDaysLeft : null}
+            showStrip={showProStrip && !trialSurface.active}
+            stripOffersTrial={proStripOffersTrial}
+            stripTrialEligible={proStripTrialEligible}
+            onSnoozeStrip={snoozeProStrip}
+            onOpenProModal={function () {
+              setShowProModal(true);
+            }}
+          />
+        </Pane>
+      </TwoPanes>
 
       {streakSheet !== "unopened" && (
         <Suspense fallback={null}>

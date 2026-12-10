@@ -190,9 +190,8 @@ export default function Layout() {
     try {
       await flushQueue(db, owner);
       if (outboxLength(owner) > 0) {
-        const { flushProgramCommands } = await import(
-          "@/features/program/programCommandClient"
-        );
+        const { flushProgramCommands } =
+          await import("@/features/program/programCommandClient");
         await flushProgramCommands(owner);
       }
     } catch {
@@ -246,7 +245,13 @@ export default function Layout() {
 
   return (
     <div
-      className={cn("min-h-screen transition-colors", !hideNav && "lg:pl-56")}
+      /* The sides clear the iPhone Duo's status-bar column (0 on a
+         portrait iPhone), as classes so the desktop's rail keeps its
+         `lg:pl-56`. */
+      className={cn(
+        "min-h-screen transition-colors pl-[var(--safe-left)] pr-[var(--safe-right)]",
+        !hideNav && "lg:pl-56"
+      )}
       style={{
         paddingTop: "var(--safe-top)",
         paddingBottom: hideNav
@@ -386,10 +391,12 @@ export default function Layout() {
           opacity transition is purely cosmetic. Reduced-motion users
           get an instant change. The side gutter is px, as iOS keeps its
           layout margins: in rem it doubled at the largest text sizes and
-          took the room words needed. */}
+          took the room words needed. A page drawn in two panes
+          (ui/TwoPanes) widens the column where there is room for them,
+          the iPhone Duo's inner display open on its side (§14y). */}
       <main
         id="main-content"
-        className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10"
+        className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10 split:has-[[data-two-panes]]:max-w-[60rem]"
         onTouchStart={onSwipeStart}
         onTouchEnd={onSwipeEnd}
       >
