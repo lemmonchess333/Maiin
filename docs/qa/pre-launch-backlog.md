@@ -2733,6 +2733,107 @@ where the bars were 47 pt and 34 pt.
       the launch image ("The handover from the launch image" names this
       setting as a cause of a jump).
 
+## The iPhone Duo (Duo track, 2026-11-18)
+
+Affects: the native project's life cycle (`claude/duo-uiscene`), the
+shell's side insets and the two-pane layouts (`claude/duo-layouts`, and
+Food's and Progress's in `claude/duo-more-panes`), and every screen on
+Apple's foldable. `docs/ios/iphone-duo.md` has the sources.
+The `xcode-27` image's Xcode 27.1 has an iPhone Duo simulator, and with
+`claude/duo-sdk-27-1` each pull request's build is launched on it and both
+displays shot (`ios-native-compile.yml`). The simulator starts folded, so
+that run sees the app on the outer display only; it cannot unfold it, sign
+in or open a sheet. The capture rig checks the layouts at the Duo's sizes
+in Chromium. The rest needs an iPhone Duo, or Xcode 27.1's Duo simulator on
+a Mac for the rows marked (sim).
+
+Today's builds (iOS 26 SDK), in compatibility mode:
+
+- [ ] **The outer display**: the app as an iPhone mini's shape with a bar
+      where the side column is, and nothing cut off; the tab bar, a sheet
+      and the keyboard as on any iPhone. (sim)
+- [ ] **Unfolded**: the same shape centred on the inner display. Fold and
+      unfold mid-workout and mid-run: nothing restarts, the run keeps
+      recording, the set table keeps what was typed.
+
+Once `claude/duo-uiscene` is merged, on any iPhone (a TestFlight build):
+
+- [ ] **It launches** to Home, signed in, with no black screen, on a cold
+      start and after being killed.
+- [ ] **Leaving and coming back** fires pause and resume: the rest timer
+      and a run's clock are right after a minute away, and Home's day moves
+      on after midnight.
+- [ ] **Sign in with Google and with Apple** from a signed-out start, and
+      once more with the app killed while the sign-in sheet is open: the
+      return lands on the app signed in or back on sign-in, never on a
+      blank page or a wrong screen (a URL that wakes the app now arrives
+      through the scene, and every one reaches the app's link listeners,
+      which ignore any they do not know).
+- [ ] **Links open the app where they point**, cold and warm: an invite
+      link, a shared post, a widget's tap, a Live Activity's tap, and the
+      return from the website's checkout.
+- [ ] **Push**: a comment's push arrives and opens its post; a reminder
+      from the phone fires at its time.
+
+Once the app is built with the iOS 27.1 SDK (owner decision A in
+`docs/ios/iphone-duo.md`, approved 18 November 2026):
+
+- [ ] **The first TestFlight build from Xcode 27.1**: `deploy-ios.yml`'s
+      log names Xcode 27.1 and iOS SDK 27.1 or later, App Store Connect
+      accepts the upload, and it installs and opens on any iPhone with no
+      change from the last iOS 26 SDK build.
+- [ ] **The Duo launch fills the display**: in a green
+      `ios-native-compile.yml` run, the `ios-simulator-duo` screenshot of
+      the display the job summary names shows the app edge to edge, with no
+      bars of a letterboxed iPhone mini's shape (the check only asks that
+      the middle of the display is drawn).
+
+On an iPhone Duo:
+
+- [ ] **The outer display fills the screen** beside the side column: no
+      content under the status bar or the camera, no empty band at the top
+      where the status bar no longer is, and the tab bar clear of both.
+      (sim)
+- [ ] **The side insets are reported** to the page: `--safe-left` or
+      `--safe-right` is not 0 on the outer display (Safari's Web Inspector,
+      or a pixel gap beside the side column). If both read 0, the shell's
+      side padding and the 44 pt top rule in `index.css` need another way
+      to find the column. (sim)
+- [ ] **Open on its side**: Home in two columns with the gap on the fold,
+      Food's day beside its composer and diary, Progress's score beside
+      its history, the workout's exercises beside its sets, a run's map
+      beside its figures, and no control on the crease. Partly folded
+      (like a book), each pane is readable on its own half.
+- [ ] **Food's keyboard, open on its side**: tap the composer and type a
+      meal: the field and the first suggestions stay above the keyboard.
+      Scroll the diary: if the empty half beside it reads as broken, the
+      day's pane wants to stay in view (a sticky pane, which History found
+      choking iOS scroll inside an animated page, so measure it here).
+- [ ] **The tab bar on the inner display**: open on its side and partly
+      folded, no tab sits on the crease, and on the outer display the
+      capsule clears the side column. If either fails, a side rail
+      (Tropos decision 6 in `docs/ios/iphone-duo.md`) is the thing to
+      reconsider.
+- [ ] **Standing up** (the inner display turned upright): one column, and a
+      sheet a phone's width, centred.
+- [ ] **Fold mid-set and mid-rest**: the typed weight, the ticked sets and
+      the rest's countdown are as they were; the keyboard comes back to the
+      same field. Fold mid-run: the clock, the distance and the route keep
+      going, the panel docks and undocks without a jump, and the map fills
+      its half.
+- [ ] **Split View** with another app on the inner display: Tropos is the
+      phone layout in its half, with its side controls clear of content.
+- [ ] **The Live Activities** (a run, a lift) in the vertical Dynamic Island
+      on both displays: compact, minimal and expanded each read, and the
+      Lock Screen card on the inner display.
+- [ ] **The widgets** on the inner Home Screen and in StandBy on each
+      display (not in the simulator, which has no StandBy).
+- [ ] **No Face ID anywhere**: the purchase sheet and Sign in with Apple ask
+      for Touch ID or the passcode, and no Tropos screen names Face ID.
+- [ ] **App Store screenshots** at 1398 × 2034 (outer) and 2007 × 2853
+      (inner) before the first 27.1 upload, from
+      `app-store.capture.spec.ts` once it has Duo frames.
+
 ## Privacy and consent for App Review (2026-10-04)
 
 Affects: the AI permission (`src/lib/aiConsent.ts`, `useAiConsent`,
@@ -3646,7 +3747,9 @@ The marketing site on top of Q52's page (`docs/website/design.md`): Home, Liftin
 
 - [ ] **Every page on a phone and a computer.** After Deploy production, open `https://troposfit.com`, `/lifting`, `/running`, `/food`, `/social`, `/pro`, `/about` and `/press` in Safari on an iPhone and in a desktop browser. Passing: each opens with its words already drawn (no blank page first), the header's pages move between them without a reload, Apple's badge opens the App Store listing, and on a computer the foot's QR code opens the listing on a phone.
 - [ ] **No trailing slash.** `https://troposfit.com/lifting/` and `/privacy/` redirect (301) to `/lifting` and `/privacy`; `/privacy`, the App Store listing's address, answers 200 with no redirect.
-- [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "There’s no page at this address"; `/settings/account`, `/upgrade` and `/space/<id>` still answer 200 with Home.
+- [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "There’s no page at this address"; `/settings/account` and `/space/<id>` still answer 200 with Home, and `/upgrade` with the Pro page.
+- [ ] **`/upgrade` and the search engines.** `https://troposfit.com/upgrade?checkout=success` opens the Pro page with "If you just paid, Pro is on for your account in the Tropos app." above its headline; DevTools, Network shows `X-Robots-Tag: noindex` on `/upgrade` and `/settings/account`, and none on `/pro` or `/`.
+- [ ] **The Smart App Banner.** In Safari on an iPhone, `https://troposfit.com/lifting` shows Tropos's banner above the page (Install, or Open with the app on the phone) and `https://troposfit.com` shows none; a shared post's link shows one that opens the post.
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
@@ -3718,7 +3821,7 @@ Distribution decision: Tropos ships **App Store now + Google Play later; no web 
 The whole-app grill (Q77) moved web sales to RevenueCat Billing, on Tropos's own Stripe account, replacing this section's dormant Stripe Checkout. Until then no web checkout could have started: the app sent no sign-in token to `createCheckoutSession`, which requires one. The web now opens RevenueCat's hosted Web Purchase Link as the signed-in account, Manage subscription opens RevenueCat's management link (`getSubscriptionManagementUrl`), and a web trial (`rc_billing`) gets the reminder email naming Tropos and Account. The setup is `docs/iap/revenuecat-setup.md`, Part W.
 
 - [ ] RevenueCat: the Web Billing app on the Stripe account, the two products with the App Store's identifiers, the offering's `$rc_monthly` and `$rc_annual` packages, a Purchase Link redirecting to `https://troposfit.com/upgrade?checkout=success`, and the repository variable `REVENUECAT_WEB_PURCHASE_TOKEN` (production token). Then re-run Deploy production.
-- [ ] **Before the Purchase Link goes live (App1 Q52, 15 November 2026):** troposfit.com no longer serves the app, so nothing on it can start this checkout. The return also needs a signed parameter: `?checkout=success` is unsigned, so anyone can type it, and until the return carries something the website can verify, the page can only say what is true if they paid. The website first needs either a signed-in Pro corner (an existing account signs in, then the checkout as that account, its `?checkout=success` return and Manage subscription) or an anonymous purchase the iPhone app redeems into the account (RevenueCat's redemption links, native work). The owner is choosing; either is its own PR. Until then `/upgrade` and `/settings/account` show the App Store page, and the web trial email's "sign in to Tropos on the web" steps (`functions/lib/trialReminderEmail.js`) and iOS Upgrade's "Manage your subscription at troposfit.com" point at nothing that manages a subscription.
+- [ ] **Before the Purchase Link goes live (App1 Q52, 15 November 2026):** troposfit.com no longer serves the app, so nothing on it can start this checkout. The return also needs a signed parameter: `?checkout=success` is unsigned, so anyone can type it, and until the return carries something the website can verify, the page can only say what is true if they paid. The website first needs either a signed-in Pro corner (an existing account signs in, then the checkout as that account, its `?checkout=success` return and Manage subscription) or an anonymous purchase the iPhone app redeems into the account (RevenueCat's redemption links, native work). The owner is choosing; either is its own PR. Until then `/upgrade` shows the website's Pro page and `/settings/account` the App Store page, and the web trial email's "sign in to Tropos on the web" steps (`functions/lib/trialReminderEmail.js`) and iOS Upgrade's "Manage your subscription at troposfit.com" point at nothing that manages a subscription.
 - [ ] **Before `REVENUECAT_WEB_PURCHASE_TOKEN` is set (2026-11-21):** the Terms' section 4 says Pro is bought through Apple's In-App Purchase and charged to the Apple ID. Checked on Deploy production run 44919815737 (main at `79f567d`): the variable is empty in the Hosting build, so the website sells nothing today. Before it is set, the Terms' section 4 and the Privacy Policy's payment lines (RevenueCat, Stripe) must cover a website buyer: who charges them, how to cancel, and how to get a refund.
 - [ ] With the sandbox link, signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, a Stripe test card: back on Upgrade, "Payment received" and Pro on; Settings, Account, Manage subscription opens the portal; cancelling there turns the trial reminder off.
 - [ ] Whether RevenueCat fills `management_url` for a web purchase: if Manage subscription says there is nothing to manage for a web subscriber, the portal link has to come another way.
@@ -8355,7 +8458,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

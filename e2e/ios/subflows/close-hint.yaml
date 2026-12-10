@@ -1,0 +1,13 @@
+# Closes a first-use guide hint (GuideHint's Got it) before a frame is
+# taken. In the app on the Simulator `navigator.webdriver` is false, so the
+# hints show as they do on a person's first visit, over Train's hero and
+# Food's log. A screen without one is taken as it is.
+appId: com.tropos.app
+---
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn:
+          text: "Got it"
+          optional: true

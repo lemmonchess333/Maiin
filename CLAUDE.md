@@ -426,6 +426,13 @@ it, and what it must never show. Its contracts, in its order:
   had drifted by 3–7× (87 components → 319, 31 hooks → 75, 46 lib modules →
   198). A number nothing checks is a claim that rots; prefer describing the
   shape, or add a test that pins the number.
+- Property tests (`*.property.test.ts`) state what must hold for every input
+  and let fast-check look for a counterexample: the week's layout and
+  counts, the trace's distance and splits, moving time, the macro split,
+  unit round trips, the weight grids. Call `assertProperty` from
+  `src/test/property.ts`, which fixes the seed so CI never reddens at
+  random; explore with `FC_SEED=7 FC_RUNS=2000`. A new property is done
+  when a bug planted in the code it covers makes it fail.
 - Run: `npm run test` (single run) or `npm run test:watch` (watch mode)
 
 **CI runs the same suite five ways.** `unit` runs the whole suite on
@@ -469,7 +476,7 @@ others.
 - **deploy-storage.yml:** Storage rules, gated behind the `STORAGE_XSERVICE_APPROVED` repo variable (set since 2026-09-15). Before releasing rules that read Firestore it confirms the Storage service agent holds the role they need (`scripts/verify_storage_rules_iam.py`), and fails the release if the role is missing or unreadable — firebase-tools grants it only interactively, never from CI. The packet-11 row in `docs/qa/pre-launch-backlog.md` has the one-time grant.
 - **deploy-functions.yml:** Cloud Functions — injects the per-commit bundle marker, runs `firebase deploy --only functions --force` (so a removed export is deleted, not refused), then reads the deployed source back (`scripts/verify-deployed-functions-source.py`). A failure files or updates one rolling "deploy-functions failing on main" issue.
 - **deploy.yml:** Builds the whole app and deploys it to GitHub Pages (`/Maiin/`), the development and preview surface.
-- **deploy-hosting.yml:** Builds troposfit.com with `base: "/"` and deploys to Firebase Hosting. Since App1 Q52 (owner, 15 Nov 2026) that is the website, not the app: `npm run build:hosting` builds `website.html` (`src/website/`) alone and writes it out as `index.html` (`scripts/website/websiteEntry.ts`). It is the marketing site (Home, Lifting, Running, Food, Social, Pro, About, Press kit; `docs/website/design.md`), each page drawn into its own HTML after the build (`scripts/website/prerender.ts`) and served without a trailing slash, a shared post's page (`publicPostPage` fetches this `index.html`, which is Home) and a shared card's (`sharedCardPage`, Soc17), the legal and support pages and a real 404; firebase.json sends only the app's own addresses (`APP_ADDRESS_PREFIXES`) to Home, and every address already handed out keeps answering (`src/website/__tests__/websiteAddresses.test.tsx` follows each through firebase.json). ci.yml's `website` job builds it and opens every page and kept address in Chromium at 393 and 1440 px (`npm run check:site`, which serves `dist/` as Hosting does with `scripts/website/serveHosting.ts`). It ships only `public/icons`, `public/legal` and the few drawings its pages use (`WEBSITE_PUBLIC_ART`) of the app's public folder, the worker that retires the app's at `sw.js` and `firebase-messaging-sw.js`, and the universal-links file, without whose `IOS_APP_ID_PREFIX` the build fails. The browser app is on Pages only. The web build's security headers (HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options`, a `frame-ancestors 'none'` CSP header, Permissions-Policy) live in `firebase.json` and ship ONLY via Hosting — GitHub Pages cannot set response headers, accepted because Pages is the preview surface, not the product. `frame-ancestors` is ignored in a `<meta>` CSP, which is why it is a header. Pinned by `hostingSecurityHeaders.test.ts`.
+- **deploy-hosting.yml:** Builds troposfit.com with `base: "/"` and deploys to Firebase Hosting. Since App1 Q52 (owner, 15 Nov 2026) that is the website, not the app: `npm run build:hosting` builds `website.html` (`src/website/`) alone and writes it out as `index.html` (`scripts/website/websiteEntry.ts`). It is the marketing site (Home, Lifting, Running, Food, Social, Pro, About, Press kit; `docs/website/design.md`), each page drawn into its own HTML after the build (`scripts/website/prerender.ts`) and served without a trailing slash, a shared post's page (`publicPostPage` fetches this `index.html`, which is Home) and a shared card's (`sharedCardPage`, Soc17), the legal and support pages and a real 404; firebase.json sends only the app's own addresses (`APP_ADDRESS_PREFIXES`) to Home, except the app's Pro page, `/upgrade`, which opens the website's (`PAGE_ALIASES`), and asks search engines not to index `/upgrade` and `/settings/…` (`X-Robots-Tag`); every address already handed out keeps answering (`src/website/__tests__/websiteAddresses.test.tsx` follows each through firebase.json). ci.yml's `website` job builds it and opens every page and kept address in Chromium at 393 and 1440 px (`npm run check:site`, which serves `dist/` as Hosting does with `scripts/website/serveHosting.ts`). It ships only `public/icons`, `public/legal` and the few drawings its pages use (`WEBSITE_PUBLIC_ART`) of the app's public folder, the worker that retires the app's at `sw.js` and `firebase-messaging-sw.js`, and the universal-links file, without whose `IOS_APP_ID_PREFIX` the build fails. The browser app is on Pages only. The web build's security headers (HSTS, `nosniff`, Referrer-Policy, `X-Frame-Options`, a `frame-ancestors 'none'` CSP header, Permissions-Policy) live in `firebase.json` and ship ONLY via Hosting — GitHub Pages cannot set response headers, accepted because Pages is the preview surface, not the product. `frame-ancestors` is ignored in a `<meta>` CSP, which is why it is a header. Pinned by `hostingSecurityHeaders.test.ts`.
 - **deploy-ios.yml:** Separate and manual-only (`workflow_dispatch`): builds the web bundle into the iOS project and uploads to TestFlight. Its header marks it an unverified scaffold. Without the `IOS_DIST_CERT_*` secrets it makes each run's certificate and profile from the App Store Connect API key (`scripts/ios/asc-signing.mjs`, revoking the previous run's), so the owner needs no Mac (`docs/ios-release.md`).
 - **Required checks:** `unit` (the repository ruleset) and `emulator-tests` (main's branch protection). A check skipped by a job-level `if:` reports as passed, so `unit` never depends on what changed, and every job that does reads ci.yml's `changes` output through one fail-open condition. `ios-native-compile.yml` runs on a pull request only when a file the native compile reads changed, and daily on main. ci.yml's unit variants and emulator-tests.yml's `capture-specs` and `journeys` run nightly on main and on a manual run, not on a pull request.
 - **Firebase project:** `adaptive-fitness-af8bb`
@@ -749,6 +756,15 @@ auto-created on first `/triage` use if absent on GitHub. See
 Most of `.claude/skills/` is copied from other repos. Where each skill came
 from, its version and the local changes to carry into the next update are in
 `docs/agents/vendored-skills.md`.
+
+### Verification stamps
+
+An agent's `git commit` says how it was verified: a `Verified:` line
+(`unit, types`, `verify(home)`, or `none (<reason>)`), and a `Verify-gate:`
+line a commit hook writes from what the session ran since its last edit.
+A person's commit, `--no-verify` and a push through the GitHub tools are
+unstamped. The gate is in observe mode and blocks nothing.
+`docs/agents/verification-stamps.md`.
 
 ### Reusable prompts
 

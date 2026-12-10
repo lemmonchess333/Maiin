@@ -176,3 +176,70 @@ the rig before the diff. And do NOT assume a two-band highlight means
 content shifted vertically — cross-correlate first; on the
 2026-08-22 sheet frames the best vertical offset was 0 and the two
 bands were two different STATES, not one state moved.
+
+## The iPhone app on Apple's Simulator (`ios-screens.yml`)
+
+Everything above is Chromium or WebKitGTK on Linux. `ios-screens.yml`
+takes the real iPhone app, the Capacitor build in WKWebView, on an iPhone
+Simulator on GitHub's `xcode-27` macOS runner, so a bug that only iOS
+WebKit shows (a hero picture drawn 0 px wide reached the owner's phone
+that way) can be seen before it reaches a phone.
+
+- **Run it** from Actions → iOS screens → Run workflow (`all`,
+  `signed-out` or `signed-in`), or for a branch:
+  `gh api repos/lemmonchess333/Maiin/actions/workflows/ios-screens.yml/dispatches -f ref=<branch> -f 'inputs[flows]=all'`.
+  It runs only when dispatched (a Tropos decision; the workflow's header
+  has the reasons). A newer run on the same branch cancels the older.
+- **Where the screenshots land**: the `ios-screens` branch, one commit
+  holding the latest run of any branch, and the run's `ios-screens`
+  artifact. An agent fetches the branch
+  (`git fetch origin ios-screens && git worktree add /tmp/ios-screens FETCH_HEAD`);
+  the agent sandbox cannot download artifacts, whose storage host is not
+  on its allowlist (29 Nov 2026). Inside: `frames/NN-name.png`, the
+  Simulator's full-size screenshots; `contact-sheet.png`; `maestro/<flow>/`,
+  Maestro's logs, its own screenshot of a step that failed and, then, the
+  screen's accessibility tree as Maestro saw it (`hierarchy.json`);
+  `console.log`, the web view's console, uncaught errors and refused loads;
+  `app.log` and `firestore-debug.log`; and a README naming the run, branch
+  and commit. The run's summary shows the contact sheet and names any
+  frame a flow did not take.
+  `npx tsx scripts/ios/contact-sheet.ts <dir> <out.png>` makes a sheet of
+  any folder of frames.
+- **What it runs**: the compile check's build (Xcode 27.1, Release, for
+  the Simulator, unsigned), kept in the Actions cache by everything a
+  native build reads (`ios/**`, `package-lock.json`,
+  `capacitor.config.ts`, `patches/**`, Xcode's build number), so a change
+  to the web app alone reuses it. This run's web bundle is the rig's
+  emulator build (`--mode=test`, `VITE_USE_EMULATORS`), copied into the
+  app with its CSP widened to the emulators and their banner hidden
+  (`scripts/ios/emulator-web-bundle.ts`, which refuses any bundle without
+  the e2e build's marker), and the web view's console sent to a relay on
+  the runner (`scripts/ios/console_relay.py`): Capacitor prints it to the
+  app's standard output, which nothing keeps on the Simulator. An emulator
+  build installs no App Check (`appCheck.ts`), as the web rig's builds
+  have none: the Simulator cannot attest, and with App Attest refusing
+  every request the account's first read timed out. The phone is the
+  first of iPhone 17e, 16e and 16 the newest runtime offers (the 17e on
+  iOS 27.0, 390 x 844 points, on 29 Nov 2026), in en-GB with Reduce
+  Motion on: Home's endless water animation kept a Simulator, which has
+  no GPU on a runner, too busy to answer Maestro for minutes, and the
+  rig's own frames are taken with animations off.
+- **What the frames show that the rig's do not**: the app on iOS WebKit
+  at the phone's size. The first-use guide's hints show in the app
+  (`navigator.webdriver` is false there, so `guideAllowedHere` lets them),
+  and covered Train's hero and Food's log, so the signed-in flow closes
+  any hint with its Got it before each frame
+  (`e2e/ios/subflows/close-hint.yaml`). The seeded account's own theme is
+  light (`darkMode: false`).
+- **Time**: about 15 minutes when the native build comes from the cache
+  and the runner is quick; 24 minutes building it on a quick runner and
+  51 on a slow one (29 Nov 2026, the build alone 7.5 and 24.5 minutes).
+  The job's limit is 75.
+- **The flows** are Maestro's (`e2e/ios/*.yaml`): signed out, the
+  welcome, Sign in and setup's first question; signed in, after the rig's
+  whole seed chain, `e2e-test@tropos.test` on Home, Train's Lift and
+  Run, Food, Social, Progress and a saved workout. They find the screens
+  by their words, and `scripts/ios/iosScreens.test.ts` pins each word to
+  the file that draws it, so a rename fails the unit suite rather than
+  the next dispatch. A new screen is a step in a flow and its words in
+  that test's `WORDS`.

@@ -107,6 +107,7 @@ beforeEach(() => {
   setEnv({
     VITE_RECAPTCHA_V3_SITE_KEY: undefined,
     VITE_APP_CHECK_DEBUG_TOKEN: undefined,
+    VITE_USE_EMULATORS: undefined,
   });
 });
 
@@ -146,6 +147,22 @@ describe("initAppCheck — native routing", () => {
       isTokenAutoRefreshEnabled: true,
     });
     expect(isAppCheckActive()).toBe(true);
+  });
+
+  it("installs nothing in an emulator build, which nothing attests to", async () => {
+    // The emulators check no App Check, and the iOS Simulator cannot
+    // attest: the iPhone Simulator screens (ios-screens.yml) signed in
+    // against the emulators with App Attest refusing every request.
+    setEnv({ VITE_USE_EMULATORS: "true" });
+    const { initAppCheck, setNativeAppCheckProvider, isAppCheckActive } =
+      await import("../appCheck");
+    const factory = vi.fn(() => ({ __kind: "custom" })) as Mock;
+    setNativeAppCheckProvider(factory as never);
+
+    expect(initAppCheck(fakeApp)).toBe(false);
+    expect(factory).not.toHaveBeenCalled();
+    expect(initializeAppCheckMock).not.toHaveBeenCalled();
+    expect(isAppCheckActive()).toBe(false);
   });
 
   it("does NOT construct a ReCaptchaV3Provider on the native path", async () => {
