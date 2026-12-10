@@ -121,6 +121,11 @@ export default function WeekSegment({
       </div>
     );
   }
+  const emptyRim =
+    !selected &&
+    surface === "card" &&
+    (state === "rest" || state === "before") &&
+    "dark:ring-1 dark:ring-inset dark:ring-border/80";
   return (
     <div
       data-state={state}
@@ -133,6 +138,7 @@ export default function WeekSegment({
           (day.isToday
             ? PLANNED_EDGE[day.sType]
             : PLANNED_EDGE_LATER[day.sType]),
+        emptyRim,
         ring
       )}
       style={style}

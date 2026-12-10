@@ -972,9 +972,9 @@ html.launching [data-brand-mark] {
   inset: 0;
   background: linear-gradient(
     to top,
-    rgb(0 0 0 / 0.86) 0%,
-    rgb(0 0 0 / 0.56) 54%,
-    rgb(0 0 0 / 0.2) 100%
+    rgb(0 0 0 / 0.88) 0%,
+    rgb(0 0 0 / 0.64) 54%,
+    rgb(0 0 0 / 0.28) 100%
   );
 }
 

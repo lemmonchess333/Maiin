@@ -1607,7 +1607,7 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Both were
                   a "This week" card at the foot of Home, which read the
                   same counts as the line above the segments. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
                 <SectionErrorBoundary sectionName="week-summary">
                   <WeekSummary
                     counts={weekCounts}
@@ -1738,41 +1738,41 @@ export default function Home() {
         className="@container"
       >
         <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
-        <SectionErrorBoundary sectionName="water">
-          <WaterCard
-            compact
-            ml={waterMl}
-            targetMl={waterTargetMl}
-            servingMl={servingMl}
-            syncStatus={waterSyncStatus}
-            onRetry={retryWater}
-            drinks={waterDrinks}
-            onRemoveDrink={removeWaterDrink}
-            onLog={function (deltaMl) {
-              closePeek();
-              return logWater(deltaMl);
-            }}
-          />
-        </SectionErrorBoundary>
-        <SectionErrorBoundary sectionName="weight">
-          <WeightTile
-            lastWeight={lastWeightInfo?.weight || null}
-            weightUnit={weightUnit}
-            onLogWeight={function () {
-              closePeek();
-              setShowWeightSheet(true);
-            }}
-            lastWeightDate={weightRelativeTime}
-            syncStatus={weightSyncStatus}
-            saveAnnouncement={weightAnnouncement}
-            loading={homeDataLoading}
-            hideNumber={profile?.hideWeightNumber}
-            weightTrend={weightTrend}
-            sparklinePoints={weightSparkline}
-            deltaKg={weightDeltaKg}
-            deltaPeriod={weightDeltaPeriod}
-          />
-        </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="water">
+            <WaterCard
+              compact
+              ml={waterMl}
+              targetMl={waterTargetMl}
+              servingMl={servingMl}
+              syncStatus={waterSyncStatus}
+              onRetry={retryWater}
+              drinks={waterDrinks}
+              onRemoveDrink={removeWaterDrink}
+              onLog={function (deltaMl) {
+                closePeek();
+                return logWater(deltaMl);
+              }}
+            />
+          </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="weight">
+            <WeightTile
+              lastWeight={lastWeightInfo?.weight || null}
+              weightUnit={weightUnit}
+              onLogWeight={function () {
+                closePeek();
+                setShowWeightSheet(true);
+              }}
+              lastWeightDate={weightRelativeTime}
+              syncStatus={weightSyncStatus}
+              saveAnnouncement={weightAnnouncement}
+              loading={homeDataLoading}
+              hideNumber={profile?.hideWeightNumber}
+              weightTrend={weightTrend}
+              sparklinePoints={weightSparkline}
+              deltaKg={weightDeltaKg}
+              deltaPeriod={weightDeltaPeriod}
+            />
+          </SectionErrorBoundary>
         </div>
       </m.div>
 

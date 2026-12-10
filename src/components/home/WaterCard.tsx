@@ -1,4 +1,5 @@
 import Button from "@/components/ui/Button";
+import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Droplets, Plus, Minus } from "lucide-react";
@@ -60,24 +61,23 @@ function spokenVolume(ml: number): string {
  * identity is unchanged — only the underlying unit moved from whole
  * glasses to millilitres.
  */
-/** The everyday sizes, one tap each, on an empty day's tile. Each keeps
- *  its words whole: with larger text the second wraps under the first
- *  rather than both squeezing past their edges. */
-function WaterPresetRow({
-  className,
-  onPick,
-}: {
-  className: string;
-  onPick: (ml: number) => void;
-}) {
+/** The everyday sizes, one tap each, on an empty day's tile. Rendered
+ *  only at 0 ml (plain card ground, no water wave behind them), so they
+ *  take the calm secondary pill treatment rather than wireframe teal
+ *  borders. Each keeps its words whole: with larger text the second wraps
+ *  under the first rather than both squeezing past their edges. */
+function WaterPresetRow({ onPick }: { onPick: (ml: number) => void }) {
   return (
     <div className="mt-auto flex flex-wrap gap-2 pt-3">
       {WATER_PRESETS.slice(0, 2).map((preset) => (
         <Button
           key={preset.id}
-          variant="ghost"
+          variant="secondary"
           aria-label={`Log ${formatWaterVolume(preset.ml)}`}
-          className={cn("min-w-fit flex-1 basis-0 px-2", className)}
+          className={cn(
+            "min-w-fit flex-1 basis-0 rounded-full px-2",
+            SECONDARY_ON_CARD_EDGE
+          )}
           onClick={() => onPick(preset.ml)}
         >
           {/* One span: the Button lays its children out with a gap, which
@@ -453,7 +453,10 @@ export default function WaterCard({
                 uses this treatment, so the compact one was the outlier
                 inside its own component too. */}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-              <RollingNumber value={ml} formatted={splitWaterVolume(ml).value} />
+              <RollingNumber
+                value={ml}
+                formatted={splitWaterVolume(ml).value}
+              />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
               <span
@@ -520,10 +523,7 @@ export default function WaterCard({
               The first drink fills the tile from the bottom, and the
               wave takes the space. */}
           {!hasWater && (
-            <WaterPresetRow
-              className={quickControlClass}
-              onPick={(presetMl) => presetAdd(presetMl)}
-            />
+            <WaterPresetRow onPick={(presetMl) => presetAdd(presetMl)} />
           )}
           {showUndo && newestDrink && (
             <p className="text-micro mt-1 flex items-center gap-2 text-foreground">
@@ -605,7 +605,10 @@ export default function WaterCard({
           <div className="flex-1 min-w-0">
             <SectionLabel>Water</SectionLabel>{" "}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
-              <RollingNumber value={ml} formatted={splitWaterVolume(ml).value} />
+              <RollingNumber
+                value={ml}
+                formatted={splitWaterVolume(ml).value}
+              />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
               <span

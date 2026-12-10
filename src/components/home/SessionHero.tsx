@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -127,6 +127,60 @@ export function HeroLineRow({
   );
 }
 
+/**
+ * Hero metadata facts ("Back, biceps and more · about 45 min") where text
+ * facts may wrap naturally while numeric facts stay whole, and a wrapped
+ * item never starts its line with an orphan leading middle dot. Mirrors
+ * MetaLine's clipped-gutter pattern while allowing item 0 to wrap across
+ * lines at large Dynamic Type without clipping its left edge.
+ */
+function HeroMeta({
+  items,
+  className,
+}: {
+  items: string[];
+  className?: string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <p
+      className={cn(
+        "overflow-hidden text-base font-medium leading-snug",
+        className
+      )}
+    >
+      <span className="-ml-[0.85em] flex flex-wrap items-baseline gap-y-0.5">
+        {items.map((item, i) =>
+          i === 0 ? (
+            <span key={item} className="max-w-full pl-[0.85em]">
+              <span
+                className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
+              >
+                <InlineNumerals>{item}</InlineNumerals>
+              </span>
+            </span>
+          ) : (
+            <span key={item} className="inline-flex max-w-full items-baseline">
+              <span
+                aria-hidden="true"
+                data-meta-separator=""
+                className="inline-block w-[0.85em] shrink-0 whitespace-pre text-center"
+              >
+                {" · "}
+              </span>
+              <span
+                className={/\d/.test(item) ? "whitespace-nowrap" : "min-w-0"}
+              >
+                <InlineNumerals>{item}</InlineNumerals>
+              </span>
+            </span>
+          )
+        )}
+      </span>
+    </p>
+  );
+}
+
 export default function SessionHero({
   sport,
   variant = "hero",
@@ -251,7 +305,7 @@ export default function SessionHero({
       >
         {previewButton}
         <div className="pointer-events-none relative z-10">
-          <div className="relative isolate flex min-h-[192px] @max-[20em]:min-h-[152px] flex-col justify-end px-4 pb-4 pt-12 text-stage-foreground">
+          <div className="relative isolate flex min-h-[164px] @max-[20em]:min-h-[136px] flex-col justify-end px-4 pb-3.5 pt-8 text-stage-foreground">
             <img
               src={coverPhoto.src}
               alt=""
@@ -277,22 +331,10 @@ export default function SessionHero({
             <h2 className="mt-1 text-hero font-extrabold leading-[1.05] tracking-tight text-stage-foreground text-balance">
               <InlineNumerals>{title}</InlineNumerals>
             </h2>
-            {meta.length > 0 && (
-              <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
-                {meta.map((item, i) => (
-                  <Fragment key={item}>
-                    {i > 0 && <span aria-hidden="true"> · </span>}
-                    <span
-                      className={
-                        /\d/.test(item) ? "whitespace-nowrap" : undefined
-                      }
-                    >
-                      <InlineNumerals>{item}</InlineNumerals>
-                    </span>
-                  </Fragment>
-                ))}
-              </p>
-            )}
+            <HeroMeta
+              items={meta}
+              className="mt-1.5 text-stage-foreground/85"
+            />
             {description && (
               <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
                 {description}
@@ -300,7 +342,7 @@ export default function SessionHero({
             )}
           </div>
           {hasLowerRow && (
-            <div className="space-y-3.5 p-4">
+            <div className="space-y-3 p-3.5">
               {line && (
                 <div className="flex items-center gap-3">
                   {picture && (
@@ -427,26 +469,7 @@ export default function SessionHero({
             <h2 className="text-hero font-extrabold leading-[1.05] tracking-tight text-foreground text-balance">
               <InlineNumerals>{title}</InlineNumerals>
             </h2>
-            {meta.length > 0 && (
-              /* Not a MetaLine: that keeps every fact whole, and "Chest,
-                 back and shoulders" is words that must wrap at large
-                 text. A fact with a number in it ("about 26 min", "5 km")
-                 stays whole. */
-              <p className="mt-2 text-base font-medium text-muted-foreground">
-                {meta.map((item, i) => (
-                  <Fragment key={item}>
-                    {i > 0 && <span aria-hidden="true"> · </span>}
-                    <span
-                      className={
-                        /\d/.test(item) ? "whitespace-nowrap" : undefined
-                      }
-                    >
-                      <InlineNumerals>{item}</InlineNumerals>
-                    </span>
-                  </Fragment>
-                ))}
-              </p>
-            )}
+            <HeroMeta items={meta} className="mt-2 text-muted-foreground" />
             {description && (
               <p className="mt-2 text-base font-medium text-muted-foreground">
                 {description}

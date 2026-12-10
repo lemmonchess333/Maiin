@@ -166,7 +166,7 @@ export default function TodayEnergy({
                     }}
                     className={
                       active
-                        ? "relative min-h-[28px] rounded-full bg-card px-3 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        ? "relative min-h-[28px] rounded-full bg-segment-selected px-3 py-1 text-caption font-semibold text-segment-selected-foreground shadow-sm before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         : "relative min-h-[28px] rounded-full px-3 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     }
                   >
@@ -185,7 +185,7 @@ export default function TodayEnergy({
           onClick={() => haptic()}
           className={buttonClasses({
             variant: "nutrition-tinted",
-            className: "rounded-full",
+            className: "rounded-full px-3.5 gap-1.5",
           })}
         >
           <Plus className="size-4" aria-hidden="true" />
@@ -259,6 +259,7 @@ export default function TodayEnergy({
                     label={m.label}
                     color={macroAccent[m.key]}
                     mode={mode}
+                    showTargetWhenLogged
                     onTap={toggleMode}
                   />
                 )}
