@@ -164,10 +164,15 @@ export default function TodayEnergy({
                         setCalorieRingMode(opt.id);
                       }
                     }}
+                    /* The tap area grows up and down only, and the button is
+                       at least 44 px wide. An area reaching past its sides
+                       (#3821's before:-inset-x-1) makes the button scroll
+                       sideways, which the large-text check reads as its
+                       words overflowing it. */
                     className={
                       active
-                        ? "relative min-h-[28px] rounded-full bg-card px-3 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        : "relative min-h-[28px] rounded-full px-3 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        ? "relative min-h-[28px] min-w-[44px] rounded-full bg-card px-3 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        : "relative min-h-[28px] min-w-[44px] rounded-full px-3 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     }
                   >
                     {opt.label}
