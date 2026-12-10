@@ -227,10 +227,7 @@ export default function SessionHero({
       onClick={preview.onOpen}
       aria-label={preview.label}
       className={cn(
-        "absolute z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
-        variant === "hero" && !hasPhotoCover
-          ? "-inset-2 rounded-2xl"
-          : "inset-0 rounded-[inherit]",
+        "absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
         sport === "run"
           ? "motion-safe:active:bg-running/5"
           : "motion-safe:active:bg-lifting/5"
@@ -265,8 +262,8 @@ export default function SessionHero({
     );
   }
 
-  /* The picture's parts, for the session's large box and the week's
-     smaller one. */
+  /* The picture's parts, for the session's right-side bleed box and the
+     week's box. */
   const floor = <div aria-hidden="true" className="figure-floor" />;
   const moving = (className?: string) =>
     picture?.motion && (
@@ -276,7 +273,6 @@ export default function SessionHero({
         className={cn(picture.className, className)}
       />
     );
-  const motion = moving();
   const drawing = (className: string) =>
     picture && (
       <img
@@ -289,8 +285,8 @@ export default function SessionHero({
         height={picture.height}
         className={cn(
           "relative w-auto max-w-full object-contain",
-          className,
-          picture.className
+          picture.className,
+          className
         )}
       />
     );
@@ -368,10 +364,21 @@ export default function SessionHero({
     );
   }
 
+  const heroSurfaceClass =
+    sport === "run"
+      ? "session-bleed-card session-bleed-card--run"
+      : sport === "lift"
+        ? "session-bleed-card session-bleed-card--lift"
+        : "bg-card surface-flat";
+
   return (
     <div
-      className="@container relative rounded-2xl"
+      className={cn(
+        "@container relative overflow-hidden rounded-2xl p-4 has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-primary",
+        heroSurfaceClass
+      )}
       data-hero=""
+      data-hero-bleed={sport === "rest" ? undefined : sport}
       data-hero-week={week ? "" : undefined}
     >
       {previewButton}
@@ -455,71 +462,78 @@ export default function SessionHero({
                 data-hero-figure-box=""
               >
                 {floor}
-                {moving("max-w-none") || drawing("h-full")}
+                {moving("max-w-none bleed-figure-shadow") ||
+                  drawing("h-full bleed-figure-shadow")}
               </div>
             )}
           </div>
         ) : (
-          <>
-            {category && (
-              <p className={cn("text-sm font-bold", STRONG[sport])}>
-                <InlineNumerals>{category}</InlineNumerals>
-              </p>
-            )}
-            <h2 className="text-hero font-extrabold leading-[1.05] tracking-tight text-foreground text-balance">
-              <InlineNumerals>{title}</InlineNumerals>
-            </h2>
-            <HeroMeta items={meta} className="mt-2 text-muted-foreground" />
-            {description && (
-              <p className="mt-2 text-base font-medium text-muted-foreground">
-                {description}
-              </p>
-            )}
-            {picture && (
-              /* A runner and the rest day's walker are tall, narrow
-                 drawings, so their box is taller: at the lift's height the
-                 easy stride covered under a tenth of the screen (§14m rule
-                 24). Under 20em of hero (a 320pt phone, or larger text)
-                 both give a third back, so Start stays above the tab bar
-                 on a 568pt screen; the drawing is still a quarter of that
-                 screen. */
-              <div
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              {(category || sport !== "rest") && (
+                <p
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-xs font-bold",
+                    STRONG[sport]
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      sport === "run" ? "bg-running" : "bg-lifting"
+                    )}
+                  />
+                  <InlineNumerals>
+                    {category || (sport === "run" ? "Run session" : "Strength")}
+                  </InlineNumerals>
+                </p>
+              )}
+              <h2
                 className={cn(
-                  "relative mt-3 flex items-center justify-center",
-                  sport === "lift"
-                    ? "h-[240px] @max-[20em]:h-[160px]"
-                    : "h-[280px] @max-[20em]:h-[188px]"
+                  "text-hero font-extrabold leading-[1.05] tracking-tight text-foreground text-balance",
+                  (category || sport !== "rest") && "mt-1"
                 )}
               >
-                {motion ? (
-                  <>
-                    {floor}
-                    {motion}
-                  </>
-                ) : (
-                  /* The box hugs the drawing, so the floor under it is
-                     under the feet whatever the drawing's shape. */
-                  <div className="relative max-w-full" data-hero-figure>
-                    {floor}
-                    {drawing(
-                      sport === "lift"
-                        ? "h-auto max-h-[240px] @max-[20em]:max-h-[160px]"
-                        : "h-auto max-h-[280px] @max-[20em]:max-h-[188px]"
-                    )}
-                  </div>
+                <InlineNumerals>{title}</InlineNumerals>
+              </h2>
+              <HeroMeta items={meta} className="mt-1.5 text-muted-foreground" />
+              {description && (
+                <p className="mt-1.5 text-base font-medium text-muted-foreground">
+                  {description}
+                </p>
+              )}
+            </div>
+            {picture && (
+              <div
+                className={cn(
+                  "relative -mr-1 flex shrink-0 items-center justify-center @max-[14em]:hidden",
+                  sport === "lift"
+                    ? "h-[144px] w-[140px] @max-[20em]:h-[112px] @max-[20em]:w-[108px]"
+                    : "h-[152px] @max-[20em]:h-[116px]"
                 )}
+                data-hero-figure=""
+              >
+                {floor}
+                {moving("max-w-none bleed-figure-shadow") ||
+                  drawing(
+                    cn(
+                      "max-h-full bleed-figure-shadow",
+                      sport === "lift" ? "h-auto max-w-full" : "h-full"
+                    )
+                  )}
               </div>
             )}
-          </>
+          </div>
         )}
         {line && (
           <HeroLineRow
             line={line}
             sport={sport}
-            className={week ? "mt-4" : "mt-3"}
+            className="mt-3 border-t border-border/60 pt-3"
           />
         )}
-        {action && <div className="mt-4">{action}</div>}
+        {action && <div className={line ? "mt-3.5" : "mt-4"}>{action}</div>}
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 /**
- * Home's hero stands on the flat page (DESIGN_GUIDE §14o, owner 23
- * November 2026): nothing is drawn behind the session's picture, for a
- * lift, a run or a rest day, and the drawing stands on its floor.
+ * Home's hero frames Tropos's bespoke form art inside a directional
+ * single-hue colour-bleed card on training days (purple for lift, coral for
+ * run) and a calm neutral card on rest days — with the figure grounded on
+ * its floor and zero inline glow/radial-gradient markup in JSX.
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
@@ -9,9 +10,9 @@ import SessionHero, { type HeroSport } from "../SessionHero";
 
 afterEach(cleanup);
 
-describe("SessionHero — the picture on the flat page", () => {
+describe("SessionHero — directional colour-bleed card and figure framing", () => {
   for (const sport of ["lift", "run", "rest"] as HeroSport[]) {
-    it(`draws only the picture in its box on a ${sport} day`, () => {
+    it(`draws only the picture and floor in its figure box on a ${sport} day`, () => {
       const { container } = render(
         <SessionHero
           sport={sport}
@@ -20,10 +21,21 @@ describe("SessionHero — the picture on the flat page", () => {
           picture={{ src: "/form-art/barbell-row.webp" }}
         />
       );
+      const hero = container.querySelector("[data-hero]")!;
+      expect(hero).not.toBeNull();
+      if (sport === "rest") {
+        expect(hero).toHaveClass("surface-flat");
+        expect(hero).not.toHaveClass("session-bleed-card");
+      } else {
+        expect(hero).toHaveClass(
+          "session-bleed-card",
+          `session-bleed-card--${sport}`
+        );
+        expect(hero).toHaveAttribute("data-hero-bleed", sport);
+      }
+
       const img = container.querySelector("img")!;
       expect(img).not.toBeNull();
-      // The drawing's box holds the drawing and its floor, nothing else:
-      // no light layer beside it.
       const box = img.parentElement!;
       expect(box).toHaveAttribute("data-hero-figure");
       expect(box.children).toHaveLength(2);

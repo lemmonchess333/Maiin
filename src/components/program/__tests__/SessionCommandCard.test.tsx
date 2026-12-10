@@ -288,3 +288,32 @@ describe("SessionCommandCard — an action that cannot be taken yet", () => {
     expect(onPrimaryAction).not.toHaveBeenCalled();
   });
 });
+
+describe("SessionCommandCard — directional colour bleed", () => {
+  it("applies the sport-matched directional bleed card surface without a stock photo", () => {
+    const { rerender } = renderCard({ sport: "lift", title: "Pull A" });
+    const liftCard = screen.getByRole("region", { name: "Up next: Pull A" });
+    expect(liftCard).toHaveClass(
+      "session-bleed-card",
+      "session-bleed-card--lift",
+      "rounded-2xl"
+    );
+
+    rerender(
+      <SessionCommandCard
+        sport="run"
+        eyebrow="Up next"
+        title="Easy 30"
+        meta={["5 km"]}
+        primaryActionLabel="Start run"
+        onPrimaryAction={() => {}}
+      />
+    );
+    const runCard = screen.getByRole("region", { name: "Up next: Easy 30" });
+    expect(runCard).toHaveClass(
+      "session-bleed-card",
+      "session-bleed-card--run",
+      "rounded-2xl"
+    );
+  });
+});
