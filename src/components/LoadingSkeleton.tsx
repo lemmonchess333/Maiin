@@ -1,5 +1,6 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import TwoPanes, { Pane } from "@/components/ui/TwoPanes";
 
 interface SkeletonProps {
   className?: string;
@@ -100,10 +101,20 @@ export function HomeSkeleton() {
         <Skeleton className="h-6 w-48" stagger={0} />
         <Skeleton className="h-4 w-32" stagger={1} />
       </div>
-      <Skeleton className="h-16 w-full rounded-xl" stagger={2} />
-      <CardSkeleton stagger={3} />
-      <ChartSkeleton stagger={5} />
-      <CardSkeleton stagger={7} />
+      {/* In Home's two panes on the iPhone Duo's inner display open on its
+          side (DESIGN_GUIDE §14y), in this placeholder's own 24 px
+          rhythm, so the page arriving moves nothing across. One column on
+          a phone, as before. */}
+      <TwoPanes className="space-y-6">
+        <Pane className="space-y-6">
+          <Skeleton className="h-16 w-full rounded-xl" stagger={2} />
+          <CardSkeleton stagger={3} />
+        </Pane>
+        <Pane className="space-y-6">
+          <ChartSkeleton stagger={5} />
+          <CardSkeleton stagger={7} />
+        </Pane>
+      </TwoPanes>
     </div>
   );
 }

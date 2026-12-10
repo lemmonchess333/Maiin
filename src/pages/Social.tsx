@@ -362,7 +362,7 @@ export default function Social() {
           role="dialog"
           aria-modal="true"
           aria-label="People"
-          className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
+          className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
         >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-8 space-y-4">
             <div className="flex items-center gap-2">

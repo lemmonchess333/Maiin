@@ -1248,7 +1248,7 @@ export default function FoodCameraModal({
         role="dialog"
         aria-modal="true"
         aria-label="Camera unavailable"
-        className="fixed inset-0 z-[60] bg-background flex flex-col pt-[var(--safe-top)]"
+        className="fixed inset-0 z-[60] bg-background flex flex-col pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
       >
         {/* Same escape-hatch rule as the camera return: the close X
             stays above the z-20 analysis overlay. */}
@@ -1366,7 +1366,7 @@ export default function FoodCameraModal({
       role="dialog"
       aria-modal="true"
       aria-label="Food camera"
-      className="fixed inset-0 z-[60] bg-black"
+      className="fixed inset-0 z-[60] bg-black pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       {/* top bar — z-30 rides ABOVE the z-20 analysis overlay: the X
           must stay tappable during a slow scan. Pre-fix it sat at

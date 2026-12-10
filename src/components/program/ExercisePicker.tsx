@@ -191,7 +191,10 @@ export default function ExercisePicker({
       selectedCategory === "All"
         ? customExercises
         : customExercises.filter((e) => e.category === selectedCategory);
-    const inCategory: Exercise[] = [...customInCategory, ...catalogueInCategory];
+    const inCategory: Exercise[] = [
+      ...customInCategory,
+      ...catalogueInCategory,
+    ];
     const equipmentMatch =
       EQUIPMENT_FILTERS.find((item) => item.label === selectedEquipment)
         ?.match ?? null;
@@ -420,7 +423,7 @@ export default function ExercisePicker({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: 0.3, ease: EASE_DRAWER }}
-            className="fixed inset-0 z-[70] flex flex-col bg-background"
+            className="fixed inset-0 z-[70] flex flex-col bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
@@ -845,7 +848,9 @@ export default function ExercisePicker({
           {creatorState.open && (
             <Suspense fallback={null}>
               <CreateExerciseSheet
-                key={creatorState.editing?.id ?? creatorState.initialName ?? "new"}
+                key={
+                  creatorState.editing?.id ?? creatorState.initialName ?? "new"
+                }
                 open
                 onClose={() => setCreatorState({ open: false })}
                 initial={creatorState.editing ?? null}

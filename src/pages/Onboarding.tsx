@@ -1869,6 +1869,10 @@ export default function Onboarding() {
       className="h-dvh flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
       style={{
         paddingTop: "max(1rem, env(safe-area-inset-top))",
+        // The 16px gutter, clear of the iPhone Duo's side column (0 on a
+        // portrait iPhone).
+        paddingLeft: "calc(var(--safe-left) + 16px)",
+        paddingRight: "calc(var(--safe-right) + 16px)",
         paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
@@ -2955,7 +2959,8 @@ export default function Onboarding() {
                       label: "Running",
                       value: runSummary,
                       target: trainingActivity === "lifting" ? SPORT_STEP : 3,
-                      invalid: !validRun || (usualDaysOnRunStep && !usualDaysHold),
+                      invalid:
+                        !validRun || (usualDaysOnRunStep && !usualDaysHold),
                     },
                     {
                       label: "Setup",
@@ -3134,20 +3139,27 @@ export default function Onboarding() {
       ) : (
         !declinedHere && (
           <footer className="@container shrink-0 border-t border-border pt-4 space-y-2">
-            {step === 5 && buttonDisabled && (() => {
-              const missing: string[] = [];
-              if (!bodyAnswered || !metricsValid) missing.push("weight and height");
-              if (birthYear === null || birthYearIssue !== null)
-                missing.push("year of birth");
-              if (goalWeightMissing || goalWeightInvalid || goalWeightNotBelow)
-                missing.push("goal weight");
-              if (missing.length === 0) return null;
-              return (
-                <p className="text-xs text-muted-foreground">
-                  Enter your {missing.join(", ")} to continue.
-                </p>
-              );
-            })()}
+            {step === 5 &&
+              buttonDisabled &&
+              (() => {
+                const missing: string[] = [];
+                if (!bodyAnswered || !metricsValid)
+                  missing.push("weight and height");
+                if (birthYear === null || birthYearIssue !== null)
+                  missing.push("year of birth");
+                if (
+                  goalWeightMissing ||
+                  goalWeightInvalid ||
+                  goalWeightNotBelow
+                )
+                  missing.push("goal weight");
+                if (missing.length === 0) return null;
+                return (
+                  <p className="text-xs text-muted-foreground">
+                    Enter your {missing.join(", ")} to continue.
+                  </p>
+                );
+              })()}
             {step === 7 && !user && (
               <p className="text-sm text-muted-foreground">
                 Next, save your plan to an account.

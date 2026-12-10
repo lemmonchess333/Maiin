@@ -2754,7 +2754,7 @@ export default function Run() {
   if (locked && (phase === "active" || phase === "paused")) {
     return (
       <div
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center"
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{ backgroundColor: THEME.bg }}
         onDoubleClick={() => {
           setLocked(false);
@@ -2762,7 +2762,7 @@ export default function Run() {
         }}
       >
         {(snapshotWriteFailed || continuedWithoutCoaching) && (
-          <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
+          <div className="absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
             {recoveryNotice}
           </div>
         )}
@@ -2863,7 +2863,7 @@ export default function Run() {
        beneath it (the setup screens follow the theme, the run is always
        dark). fullScreenSafeArea.test.ts holds the padding. */
     <div
-      className={`fixed inset-0 z-50 flex flex-col pt-[var(--safe-top)]${phase === "waiting" ? " bg-background" : ""}`}
+      className={`fixed inset-0 z-50 flex flex-col pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]${phase === "waiting" ? " bg-background" : ""}`}
       style={phase === "waiting" ? undefined : { backgroundColor: THEME.bg }}
     >
       <div className="flex-1 flex flex-col min-h-0 max-w-lg mx-auto w-full">
@@ -3061,124 +3061,124 @@ export default function Run() {
                 style={{ background: THEME.bg }}
               >
                 <div className="min-h-full flex flex-col items-center justify-center">
-                {/* Signal rings */}
-                <div className="relative size-28 flex items-center justify-center mb-8">
-                  <div
-                    className="absolute inset-0 rounded-full border-2 motion-safe:animate-ping"
-                    style={{
-                      borderColor: `${THEME.running}30`,
-                      animationDuration: "2s",
-                    }}
-                  />
-                  <div
-                    className="absolute inset-3 rounded-full border-2 motion-safe:animate-ping"
-                    style={{
-                      borderColor: `${THEME.running}40`,
-                      animationDuration: "2s",
-                      animationDelay: "0.4s",
-                    }}
-                  />
-                  <div
-                    className="absolute inset-6 rounded-full border-2 motion-safe:animate-ping"
-                    style={{
-                      borderColor: `${THEME.running}50`,
-                      animationDuration: "2s",
-                      animationDelay: "0.8s",
-                    }}
-                  />
-                  <div
-                    className="size-14 rounded-full flex items-center justify-center"
-                    style={{
-                      background: `${THEME.running}1F`,
-                      border: `2px solid ${THEME.running}`,
-                    }}
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={THEME.running}
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Signal bars + accuracy */}
-                <div className="flex items-end gap-1 mb-4">
-                  {[1, 2, 3, 4].map((i) => (
+                  {/* Signal rings */}
+                  <div className="relative size-28 flex items-center justify-center mb-8">
                     <div
-                      key={i}
+                      className="absolute inset-0 rounded-full border-2 motion-safe:animate-ping"
                       style={{
-                        width: 8,
-                        height: 6 + i * 5,
-                        borderRadius: 3,
-                        background:
-                          i <= bars ? barColor : "rgba(255,255,255,0.1)",
-                        transition: "background 0.3s",
+                        borderColor: `${THEME.running}30`,
+                        animationDuration: "2s",
                       }}
                     />
-                  ))}
-                  <p
-                    className="text-micro ml-2 font-mono"
-                    style={{ color: "rgba(255,255,255,0.5)" }}
-                  >
-                    {acc ? `\u00B1${Math.round(acc)} m` : "---"}
-                  </p>
-                </div>
+                    <div
+                      className="absolute inset-3 rounded-full border-2 motion-safe:animate-ping"
+                      style={{
+                        borderColor: `${THEME.running}40`,
+                        animationDuration: "2s",
+                        animationDelay: "0.4s",
+                      }}
+                    />
+                    <div
+                      className="absolute inset-6 rounded-full border-2 motion-safe:animate-ping"
+                      style={{
+                        borderColor: `${THEME.running}50`,
+                        animationDuration: "2s",
+                        animationDelay: "0.8s",
+                      }}
+                    />
+                    <div
+                      className="size-14 rounded-full flex items-center justify-center"
+                      style={{
+                        background: `${THEME.running}1F`,
+                        border: `2px solid ${THEME.running}`,
+                      }}
+                    >
+                      <svg
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={THEME.running}
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                      </svg>
+                    </div>
+                  </div>
 
-                {/* A refusal is not a search: no signal will arrive until
+                  {/* Signal bars + accuracy */}
+                  <div className="flex items-end gap-1 mb-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div
+                        key={i}
+                        style={{
+                          width: 8,
+                          height: 6 + i * 5,
+                          borderRadius: 3,
+                          background:
+                            i <= bars ? barColor : "rgba(255,255,255,0.1)",
+                          transition: "background 0.3s",
+                        }}
+                      />
+                    ))}
+                    <p
+                      className="text-micro ml-2 font-mono"
+                      style={{ color: "rgba(255,255,255,0.5)" }}
+                    >
+                      {acc ? `\u00B1${Math.round(acc)} m` : "---"}
+                    </p>
+                  </div>
+
+                  {/* A refusal is not a search: no signal will arrive until
                   location is turned back on, so it gets its own words.
                   Otherwise the run is waiting for the fix its clock starts
                   on (Run25 call 2). */}
-                <p className="text-white font-semibold text-lg mb-1">
-                  {locationDenied
-                    ? "Location is off for Tropos"
-                    : "Finding GPS"}
-                </p>
-                <p
-                  className="text-sm text-center max-w-[260px]"
-                  style={{ color: "rgba(255,255,255,0.6)" }}
-                >
-                  {locationDenied
-                    ? isNativePlatform()
-                      ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
-                      : "Allow location for this site in your browser’s settings to track this run with GPS, or track it without GPS."
-                    : quality === "weak" || quality === "searching"
-                      ? "Move to an open area away from buildings"
-                      : "Getting an accurate signal…"}
-                </p>
-                {locationDenied ? (
-                  isNativePlatform() && (
-                    <div className="mt-4 w-full">
-                      <Button
-                        variant="ghost"
-                        fullWidth
-                        onClick={() => void openLocationSettings()}
-                        className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                      >
-                        Open settings
-                      </Button>
-                    </div>
-                  )
-                ) : gps.error ? (
-                  <p
-                    className="text-xs mt-2 text-center max-w-[280px]"
-                    style={{ color: HUD_DESTRUCTIVE }}
-                  >
-                    Can’t get a GPS signal right now. Move outside, or track
-                    without GPS below.
+                  <p className="text-white font-semibold text-lg mb-1">
+                    {locationDenied
+                      ? "Location is off for Tropos"
+                      : "Finding GPS"}
                   </p>
-                ) : null}
+                  <p
+                    className="text-sm text-center max-w-[260px]"
+                    style={{ color: "rgba(255,255,255,0.6)" }}
+                  >
+                    {locationDenied
+                      ? isNativePlatform()
+                        ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
+                        : "Allow location for this site in your browser’s settings to track this run with GPS, or track it without GPS."
+                      : quality === "weak" || quality === "searching"
+                        ? "Move to an open area away from buildings"
+                        : "Getting an accurate signal…"}
+                  </p>
+                  {locationDenied ? (
+                    isNativePlatform() && (
+                      <div className="mt-4 w-full">
+                        <Button
+                          variant="ghost"
+                          fullWidth
+                          onClick={() => void openLocationSettings()}
+                          className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
+                        >
+                          Open settings
+                        </Button>
+                      </div>
+                    )
+                  ) : gps.error ? (
+                    <p
+                      className="text-xs mt-2 text-center max-w-[280px]"
+                      style={{ color: HUD_DESTRUCTIVE }}
+                    >
+                      Can’t get a GPS signal right now. Move outside, or track
+                      without GPS below.
+                    </p>
+                  ) : null}
 
-                <div className="mt-8 flex flex-col items-center gap-3 w-full">
-                  {!locationDenied && (
-                    /* Run25 call 2: the clock starts now rather than on a
+                  <div className="mt-8 flex flex-col items-center gap-3 w-full">
+                    {!locationDenied && (
+                      /* Run25 call 2: the clock starts now rather than on a
                      good fix; the run still records GPS, and its distance
                      counts from the first fix the reading gate passes.
                      Not while location is refused, where none will come:
@@ -3187,79 +3187,79 @@ export default function Run() {
                      never finds a fix finishes as any unlocked GPS run
                      does, with the finish's "GPS never locked on" and the
                      validity rule's verdict on its distance. */
-                    <div className="w-full">
-                      <Button
-                        variant="sport"
-                        size="lg"
-                        fullWidth
-                        onClick={handleStartAnyway}
-                        className="rounded-2xl"
-                      >
-                        Start anyway
-                      </Button>
-                      <p
-                        className="text-xs text-center mt-2"
-                        style={{ color: "rgba(255,255,255,0.5)" }}
-                      >
-                        Your run starts by itself when GPS finds you.
-                      </p>
-                    </div>
-                  )}
-                  {(acquiringSeconds >= 15 ||
-                    !!gps.error ||
-                    locationDenied) && (
-                    /* Manual distance entry (TreadmillMode): a real time now,
+                      <div className="w-full">
+                        <Button
+                          variant="sport"
+                          size="lg"
+                          fullWidth
+                          onClick={handleStartAnyway}
+                          className="rounded-2xl"
+                        >
+                          Start anyway
+                        </Button>
+                        <p
+                          className="text-xs text-center mt-2"
+                          style={{ color: "rgba(255,255,255,0.5)" }}
+                        >
+                          Your run starts by itself when GPS finds you.
+                        </p>
+                      </div>
+                    )}
+                    {(acquiringSeconds >= 15 ||
+                      !!gps.error ||
+                      locationDenied) && (
+                      /* Manual distance entry (TreadmillMode): a real time now,
                      the distance typed in after. With location refused it
                      is the way to run and the one filled button; beside
                      Start anyway it is the quieter choice. */
-                    <div className="w-full">
-                      {locationDenied ? (
-                        <button
-                          type="button"
-                          onClick={handleSwitchToManual}
-                          className="w-full py-3.5 rounded-2xl font-semibold text-sm transition-transform active:scale-95"
-                          style={{
-                            background: THEME.running,
-                            color: "hsl(var(--stage))",
-                          }}
+                      <div className="w-full">
+                        {locationDenied ? (
+                          <button
+                            type="button"
+                            onClick={handleSwitchToManual}
+                            className="w-full py-3.5 rounded-2xl font-semibold text-sm transition-transform active:scale-95"
+                            style={{
+                              background: THEME.running,
+                              color: "hsl(var(--stage))",
+                            }}
+                          >
+                            Track without GPS
+                          </button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            fullWidth
+                            onClick={handleSwitchToManual}
+                            className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
+                          >
+                            Track without GPS
+                          </Button>
+                        )}
+                        <p
+                          className="text-xs text-center mt-2"
+                          style={{ color: "rgba(255,255,255,0.5)" }}
                         >
-                          Track without GPS
-                        </button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          fullWidth
-                          onClick={handleSwitchToManual}
-                          className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                        >
-                          Track without GPS
-                        </Button>
-                      )}
-                      <p
-                        className="text-xs text-center mt-2"
-                        style={{ color: "rgba(255,255,255,0.5)" }}
-                      >
-                        Record time now and enter distance after.
-                      </p>
-                    </div>
-                  )}
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={handleMoveToTreadmill}
-                    className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                  >
-                    On a treadmill
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={handleCancelAcquiring}
-                    className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
-                  >
-                    Cancel
-                  </Button>
-                </div>
+                          Record time now and enter distance after.
+                        </p>
+                      </div>
+                    )}
+                    <Button
+                      variant="ghost"
+                      fullWidth
+                      onClick={handleMoveToTreadmill}
+                      className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
+                    >
+                      On a treadmill
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      fullWidth
+                      onClick={handleCancelAcquiring}
+                      className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               </div>
             );
@@ -3323,8 +3323,11 @@ export default function Run() {
                 {
                   backgroundColor: THEME.bg,
                   // The map runs under the status bar; the controls, the
-                  // banners and RunMap's own note start below it.
+                  // banners and RunMap's own note start below it, and keep
+                  // clear of the iPhone Duo's side column (0 on a portrait
+                  // iPhone), which the map runs under too.
                   "--map-overlay-top": "calc(var(--safe-top) + 0.5rem)",
+                  "--map-overlay-right": "var(--safe-right)",
                   // MapLibre handles its own pan/pinch via pointer events (it
                   // works fine under touch-action:none), and the sheet owns its
                   // own drag. Locking touch-action + overscroll here stops iOS
@@ -3335,7 +3338,7 @@ export default function Run() {
                 } as CSSProperties
               }
             >
-              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-4 z-50">
+              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-[calc(var(--safe-left)+1rem)] z-50">
                 <GpsSignalChip
                   accuracy={gps.gpsAccuracy}
                   isTracking={gps.isTracking}
@@ -3388,7 +3391,7 @@ export default function Run() {
                 Clear of the left GPS indicator + the tempo/interval
                 PaceZoneBar at top-10. When following a route the route
                 guidance supersedes the generic back-to-start aid. */}
-              <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-50 flex flex-col items-center gap-1.5 px-4">
+              <div className="absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-50 flex flex-col items-center gap-1.5 px-4">
                 {recoveryNotice}
                 {targetRoute ? (
                   <>

@@ -900,7 +900,11 @@ export default function RunSetupModal({
                               setDistanceDraft(null);
                               const parsed = Number(raw.replace(",", "."));
                               const typed = distanceToMetres(parsed, unit);
-                              if (!raw || !Number.isFinite(typed) || typed <= 0) {
+                              if (
+                                !raw ||
+                                !Number.isFinite(typed) ||
+                                typed <= 0
+                              ) {
                                 updateConfig({
                                   target: {
                                     type: "distance",
@@ -1301,7 +1305,7 @@ export default function RunSetupModal({
           flex-height chain resolves on iOS. The scroll area's pb-40 reserves
           space so the last options never hide behind it. */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-20 px-5 pt-3 pb-5 safe-area-pb"
+        className="fixed bottom-0 left-0 right-0 z-20 pl-[calc(var(--safe-left)+1.25rem)] pr-[calc(var(--safe-right)+1.25rem)] pt-3 pb-5 safe-area-pb"
         style={{
           background:
             "linear-gradient(to top, var(--color-background) 80%, transparent)",
