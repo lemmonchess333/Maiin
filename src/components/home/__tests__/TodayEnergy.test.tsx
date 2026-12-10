@@ -64,7 +64,11 @@ function tile(key: "protein" | "carbs" | "fat") {
 function reads(key: "protein" | "carbs" | "fat", value: string, word: string) {
   const t = within(tile(key));
   expect(t.getByText(value)).toBeInTheDocument();
-  expect(t.getByText(word)).toBeInTheDocument();
+  expect(
+    t.getByText(
+      (_, el) => el?.tagName === "P" && el.textContent?.trim() === word
+    )
+  ).toBeInTheDocument();
 }
 
 beforeEach(function () {
@@ -189,9 +193,12 @@ describe("TodayEnergy — one left/logged switch, shared with Food", function ()
     fireEvent.click(ring());
     expect(await screen.findByText("kcal logged")).toBeInTheDocument();
     expect(screen.getByText(groupText(1450))).toBeInTheDocument();
-    reads("protein", "80", "logged");
-    reads("carbs", "56", "logged");
-    reads("fat", "38", "logged");
+    // Home's card already states "Logged" in its header switch and calorie
+    // ring, so compact macros show each daily target ("of 160g") instead of
+    // repeating "logged" five times on one card.
+    reads("protein", "80", "of 160g");
+    reads("carbs", "56", "of 220g");
+    reads("fat", "38", "of 70g");
     expect(hapticMock).toHaveBeenCalled();
   });
 
@@ -220,13 +227,21 @@ describe("TodayEnergy — one left/logged switch, shared with Food", function ()
     const leftBtn = screen.getByRole("button", { name: "Left" });
     const loggedBtn = screen.getByRole("button", { name: "Logged" });
     expect(leftBtn).toHaveAttribute("aria-pressed", "true");
+    expect(leftBtn).toHaveClass(
+      "bg-segment-selected",
+      "text-segment-selected-foreground"
+    );
     expect(loggedBtn).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(loggedBtn);
     expect(await screen.findByText("kcal logged")).toBeInTheDocument();
     expect(loggedBtn).toHaveAttribute("aria-pressed", "true");
+    expect(loggedBtn).toHaveClass(
+      "bg-segment-selected",
+      "text-segment-selected-foreground"
+    );
     expect(leftBtn).toHaveAttribute("aria-pressed", "false");
-    reads("protein", "80", "logged");
+    reads("protein", "80", "of 160g");
   });
 });
 

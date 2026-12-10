@@ -9,6 +9,7 @@ import {
   useReducedMotion as useFramerReducedMotion,
 } from "framer-motion";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
+import InlineNumerals from "@/components/ui/InlineNumerals";
 import SwapFade from "@/components/ui/SwapFade";
 import { haptic } from "@/lib/haptic";
 import {
@@ -64,6 +65,11 @@ interface MacroColumnProps {
    * shows on the tint.
    */
   size?: "tile" | "compact" | "row";
+  /** On a card whose header switch and calorie ring already state "Logged",
+   *  show the macro's target ("of 160g") in logged mode instead of
+   *  repeating "logged" three more times. Falls back to "logged" when
+   *  there is no target (infeasible split). */
+  showTargetWhenLogged?: boolean;
 }
 
 type MacroSize = NonNullable<MacroColumnProps["size"]>;
@@ -161,6 +167,7 @@ export default function MacroColumn({
   barDurationSec = 0.6,
   drawIn = true,
   size = "tile",
+  showTargetWhenLogged = false,
 }: MacroColumnProps) {
   const compact = size === "compact";
   const row = size === "row";
@@ -197,7 +204,7 @@ export default function MacroColumn({
   //   under target → remaining   (e.g. "151g left")
   //   over target  → overshoot   (e.g. "5g over")
   // LOGGED mode (the stored mode key is "eaten"):
-  //   either       → consumed    (e.g. "14g logged" or "170g logged")
+  //   either       → consumed    (e.g. "14g logged" or "14g of 160g")
   const displayValue =
     isLeftMode && hasTarget
       ? isOver
@@ -208,16 +215,20 @@ export default function MacroColumn({
   // LEFT mode:
   //   under target → "left"   (e.g. "151g left")
   //   over target  → "over"   (e.g. "5g over")
-  // LOGGED mode:
-  //   either       → "logged" (e.g. "14g logged")
-  // Without a label in this mode the big number reads ambiguously
-  // (a user who didn't notice the toggle sees "85g" with no qualifier).
-  // Rendering "logged" makes the mode self-documenting at the cost of
-  // one short word, and says what the number counts: what is in the
-  // diary, as the calorie ring does. Over-target is signalled by the
-  // bar overshoot and the tertiary "X / Yg" line.
+  // LOGGED mode (the stored mode key is "eaten"):
+  //   showTargetWhenLogged && hasTarget → "of 160g" (Home's card already
+  //     states "Logged" in its header switch and calorie ring, so showing
+  //     the target avoids repeating "logged" five times while surfacing
+  //     the daily goal)
+  //   otherwise                         → "logged" (e.g. "14g logged")
   const displayLabel =
-    isLeftMode && hasTarget ? (isOver ? "over" : "left") : "logged";
+    isLeftMode && hasTarget
+      ? isOver
+        ? "over"
+        : "left"
+      : showTargetWhenLogged && hasTarget
+        ? `of ${Math.round(target).toLocaleString()}g`
+        : "logged";
 
   /* The tile's words as drawn, for the start of its name: the figure as
      `AnimatedNumber` settles on it, with its "g". */
@@ -513,8 +524,8 @@ export default function MacroColumn({
             {(swapped) => (
               <span className="flex flex-wrap items-baseline gap-x-1">
                 {figure(swapped)}{" "}
-                <span className="text-sm text-muted-foreground lowercase">
-                  {displayLabel}
+                <span className="text-sm text-muted-foreground lowercase whitespace-nowrap">
+                  <InlineNumerals>{displayLabel}</InlineNumerals>
                 </span>
               </span>
             )}
@@ -535,7 +546,9 @@ export default function MacroColumn({
                 {/* Mode-aware label sits below the big number.
                     Always-rendered rather than conditionally suppressed
                     so the line height stays stable across mode toggles. */}
-                <p className={WORD_CLASS}>{displayLabel}</p>
+                <p className={cn(WORD_CLASS, "whitespace-nowrap")}>
+                  <InlineNumerals>{displayLabel}</InlineNumerals>
+                </p>
               </div>
             )}
           </SwapFade>{" "}

@@ -825,6 +825,7 @@ function ProgramInner() {
     <PageShell
       {...pullBindProps}
       title="Train"
+      bleed={activeTab === "run" ? "run" : "lift"}
       banner={<ProgramOfflineBanner />}
       /* Tab-aware, so the Run tab does not read as an add-on under a
          lifting-only header. One line the header's full width at 393 and

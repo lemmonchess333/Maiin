@@ -520,6 +520,8 @@ describe("WaterCard — an empty day's tile", () => {
       expect(only.tagName).toBe("SPAN");
       expect(only.textContent).toBe(name.replace("Log ", ""));
       expect(only.querySelector(".font-mono")).not.toBeNull();
+      expect(button).toHaveClass("bg-muted", "text-foreground", "rounded-full");
+      expect(button).not.toHaveClass("border-teal");
     }
   });
 

@@ -972,9 +972,9 @@ html.launching [data-brand-mark] {
   inset: 0;
   background: linear-gradient(
     to top,
-    rgb(0 0 0 / 0.86) 0%,
-    rgb(0 0 0 / 0.56) 54%,
-    rgb(0 0 0 / 0.2) 100%
+    rgb(0 0 0 / 0.88) 0%,
+    rgb(0 0 0 / 0.64) 54%,
+    rgb(0 0 0 / 0.28) 100%
   );
 }
 
@@ -1023,6 +1023,141 @@ html.launching [data-brand-mark] {
     hsl(var(--nutrition) / 0.08) 58%,
     transparent
   );
+}
+
+/* ─── ATMOSPHERIC COLOUR BLEED (Home & Train) ───────────────────
+   Asymmetric top-right page mist and directional right-corner card bleed
+   anchored behind Tropos's bespoke form art. Single sport hue only
+   (--lifting purple or --running coral), fading to 0% before left-aligned
+   copy so text sits on pure --card ground in both light and dark modes. */
+.page-bleed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 360px;
+  z-index: -1;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  .page-bleed {
+    left: 14rem;
+  }
+}
+.page-bleed--lift {
+  background-image: radial-gradient(
+    ellipse 92% 42% at 92% -4%,
+    hsl(var(--lifting) / 0.14) 0%,
+    hsl(var(--lifting) / 0.05) 46%,
+    hsl(var(--lifting) / 0) 76%
+  );
+}
+.dark .page-bleed--lift {
+  background-image: radial-gradient(
+    ellipse 88% 42% at 92% -4%,
+    hsl(var(--lifting) / 0.22) 0%,
+    hsl(var(--lifting) / 0.08) 44%,
+    hsl(var(--lifting) / 0) 76%
+  );
+}
+.page-bleed--run {
+  background-image: radial-gradient(
+    ellipse 92% 42% at 92% -4%,
+    hsl(var(--running) / 0.14) 0%,
+    hsl(var(--running) / 0.05) 46%,
+    hsl(var(--running) / 0) 76%
+  );
+}
+.dark .page-bleed--run {
+  background-image: radial-gradient(
+    ellipse 88% 42% at 92% -4%,
+    hsl(var(--running) / 0.22) 0%,
+    hsl(var(--running) / 0.08) 44%,
+    hsl(var(--running) / 0) 76%
+  );
+}
+
+.session-bleed-card {
+  background-color: hsl(var(--card));
+}
+.session-bleed-card--lift {
+  background-image: radial-gradient(
+    ellipse 76% 115% at 92% 38%,
+    hsl(var(--lifting) / 0.16) 0%,
+    hsl(var(--lifting) / 0.06) 46%,
+    hsl(var(--lifting) / 0) 76%
+  );
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 0 0 1px hsl(var(--lifting) / 0.16),
+    0 1px 2px rgb(16 16 24 / 0.07),
+    0 8px 24px -6px hsl(var(--lifting) / 0.14);
+}
+.dark .session-bleed-card--lift {
+  background-image: radial-gradient(
+    ellipse 78% 110% at 92% 38%,
+    hsl(var(--lifting) / 0.28) 0%,
+    hsl(var(--lifting) / 0.11) 46%,
+    hsl(var(--lifting) / 0) 78%
+  );
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 1px 0 hsl(var(--lifting) / 0.34),
+    inset 0 0 0 1px hsl(var(--lifting) / 0.16),
+    0 14px 32px -8px rgb(0 0 0 / 0.56);
+}
+.session-bleed-card--run {
+  background-image: radial-gradient(
+    ellipse 76% 115% at 92% 38%,
+    hsl(var(--running) / 0.16) 0%,
+    hsl(var(--running) / 0.06) 46%,
+    hsl(var(--running) / 0) 76%
+  );
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 0 0 1px hsl(var(--running) / 0.16),
+    0 1px 2px rgb(16 16 24 / 0.07),
+    0 8px 24px -6px hsl(var(--running) / 0.14);
+}
+.dark .session-bleed-card--run {
+  background-image: radial-gradient(
+    ellipse 78% 110% at 92% 38%,
+    hsl(var(--running) / 0.28) 0%,
+    hsl(var(--running) / 0.11) 46%,
+    hsl(var(--running) / 0) 78%
+  );
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 1px 0 hsl(var(--running) / 0.34),
+    inset 0 0 0 1px hsl(var(--running) / 0.16),
+    0 14px 32px -8px rgb(0 0 0 / 0.56);
+}
+
+/* Soft grounding drop shadow + light-mode contour edge for bespoke form-art
+   cutouts standing inside the directional colour bleed. */
+.bleed-figure-shadow,
+.bleed-figure-host img {
+  filter: drop-shadow(0 0 0.65px hsl(var(--foreground) / 0.45))
+    drop-shadow(0 6px 14px rgb(16 16 24 / 0.16));
+}
+.dark .bleed-figure-shadow,
+.dark .bleed-figure-host img {
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.45));
+}
+
+@media (forced-colors: active) {
+  .page-bleed {
+    display: none;
+  }
+  .session-bleed-card {
+    background-image: none;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
 }
 
 /* Desktop left navigation rail (>= 1024px): clears the mobile floating-pill

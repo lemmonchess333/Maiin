@@ -97,6 +97,9 @@ export interface PageShellProps extends RootProps {
   /** Rendered above the header, inside the rhythm — the offline notices
    *  Food and Train show before their title. */
   banner?: ReactNode;
+  /** Subtle single-hue top-right atmospheric bleed behind the status bar,
+   *  header and hero ("lift" purple or "run" coral). Null omits it. */
+  bleed?: "lift" | "run" | null;
   /** Page sections. */
   children: ReactNode;
   className?: string;
@@ -115,6 +118,7 @@ export default function PageShell({
   controls,
   controlsAbove = false,
   banner,
+  bleed = null,
   children,
   className,
   ...rest
@@ -186,9 +190,7 @@ export default function PageShell({
               <m.div
                 key="compact-page-header"
                 data-testid="compact-page-header"
-                initial={
-                  prefersReducedMotion ? false : { opacity: 0, y: -6 }
-                }
+                initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={
                   prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
@@ -266,6 +268,16 @@ export default function PageShell({
         {controls && !controlsAbove && <div className="pt-2">{controls}</div>}
       </m.header>
       {children}
+      {bleed && (
+        <div
+          aria-hidden="true"
+          data-page-bleed={bleed}
+          className={cn(
+            "page-bleed !mt-0",
+            bleed === "run" ? "page-bleed--run" : "page-bleed--lift"
+          )}
+        />
+      )}
     </m.div>
   );
 }

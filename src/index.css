@@ -506,7 +506,7 @@
      the identity itself (58% vs 58.5%). */
   --nutrition: 25 65% 58%; /* #D9884E warm orange */
   --nutrition-fill: 26 91% 37%; /* #B45309 amber-700 — 5.02:1 under white */
-  --nutrition-strong: 25 65% 58.5%; /* #DA8A50 — worst case 4.50:1 (chip over muted) */
+  --nutrition-strong: 25 65% 66%; /* #E6A06C — clears AA with margin on dark tint over muted & card */
   /* Dark pairing for --destructive-strong — lighter, not darker. */
   --destructive-strong: 0 84% 73%; /* #F48080 — worst case 4.58:1 (20% tint over muted) */
   /* Raised: a chip, a track, a tile inside a card (#28282E, 17%), sitting

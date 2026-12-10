@@ -38,7 +38,6 @@ import {
   liftWeekDayNames,
 } from "@/lib/liftDayLabel";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
-import { resolveLiftCoverPhoto } from "@/lib/planPhotos";
 import LiftPurpose from "@/components/program/LiftPurpose";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
 import {
@@ -651,11 +650,6 @@ export default function LiftSessionView({
                     editable exercise list stays its own body below. */}
               <SessionCommandCard
                 sport="lift"
-                coverPhoto={resolveLiftCoverPhoto(
-                  programState?.trainingBlock?.focus ??
-                    programState?.primaryGoal ??
-                    profile?.primaryGoal
-                )}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -668,7 +662,7 @@ export default function LiftSessionView({
                       draggable={false}
                       decoding="async"
                       data-session-art={sessionArt.exerciseName}
-                      className="h-24 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
+                      className="h-28 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
                     />
                   ) : hasMuscleFigure(sessionMuscleCategories) ? (
                     <MiniMuscleFigure

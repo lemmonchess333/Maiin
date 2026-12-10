@@ -66,17 +66,13 @@ import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
 import { useHomeWidgetSnapshot } from "@/hooks/useHomeWidgetSnapshot";
-import {
-  rollingGoalOf,
-  runModeWithPlan,
-} from "@/features/program/programMaintenance";
-import { resolveLiftCoverPhoto, resolveRunCoverPhoto } from "@/lib/planPhotos";
-import { spaceEditorialImage } from "@/lib/editorialImages";
+import { runModeWithPlan } from "@/features/program/programMaintenance";
 import { setupSport, trainingKind } from "@/lib/trainingKind";
 import {
   freeRunHeroLine,
   heroIsFreeRun,
   heroKicker,
+  heroLead,
   heroWeek,
   nextSessionLine,
   planPosition,
@@ -1339,9 +1335,18 @@ export default function Home() {
 
   if (!profile) return <HomeSkeleton />;
 
+  const lead = heroLead(session);
+  const homeBleed =
+    !heroPlaceholder &&
+    !trainingUnavailable &&
+    (lead === "lift" || lead === "run")
+      ? lead
+      : null;
+
   return (
     <PageShell
       {...pullBindProps}
+      bleed={homeBleed}
       /* The launch animation waits for this before it sets its mark down
          on the header's, so it reveals today's session and food and not
          their loading placeholders (LaunchSplash, bounded by its
@@ -1492,7 +1497,7 @@ export default function Home() {
           // that is not known: a session day's is the guess, and a rest
           // day's hero, which is shorter, still moves the page once.
           <div
-            className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse"
+            className="h-[310px] rounded-2xl bg-muted motion-safe:animate-pulse"
             style={heroHeight ? { height: heroHeight } : undefined}
           />
         ) : trainingUnavailable ? (
@@ -1519,24 +1524,6 @@ export default function Home() {
                   freeRunLine={freeRunLine}
                   lastSetsOf={lastSetsOf}
                   week={weekInHero}
-                  liftCoverPhoto={resolveLiftCoverPhoto(
-                    programState?.trainingBlock?.focus ??
-                      programState?.primaryGoal ??
-                      profile?.primaryGoal
-                  )}
-                  runCoverPhoto={resolveRunCoverPhoto({
-                    raceSpacePhoto: profile?.raceGoal?.eventSpaceId
-                      ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
-                      : null,
-                    runMode: runModeWithPlan(profile, programState),
-                    raceDistance:
-                      profile?.raceGoal?.distance ??
-                      programState?.runPlan?.raceGoal?.distance,
-                    rollingGoal: rollingGoalOf(programState, profile),
-                    starterActive: Boolean(
-                      profile?.starterGoal && !starterDone
-                    ),
-                  })}
                   navigate={function (p: string) {
                     closePeek();
                     navigate(p);
@@ -1607,7 +1594,7 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Both were
                   a "This week" card at the foot of Home, which read the
                   same counts as the line above the segments. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
                 <SectionErrorBoundary sectionName="week-summary">
                   <WeekSummary
                     counts={weekCounts}
@@ -1738,41 +1725,41 @@ export default function Home() {
         className="@container"
       >
         <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
-        <SectionErrorBoundary sectionName="water">
-          <WaterCard
-            compact
-            ml={waterMl}
-            targetMl={waterTargetMl}
-            servingMl={servingMl}
-            syncStatus={waterSyncStatus}
-            onRetry={retryWater}
-            drinks={waterDrinks}
-            onRemoveDrink={removeWaterDrink}
-            onLog={function (deltaMl) {
-              closePeek();
-              return logWater(deltaMl);
-            }}
-          />
-        </SectionErrorBoundary>
-        <SectionErrorBoundary sectionName="weight">
-          <WeightTile
-            lastWeight={lastWeightInfo?.weight || null}
-            weightUnit={weightUnit}
-            onLogWeight={function () {
-              closePeek();
-              setShowWeightSheet(true);
-            }}
-            lastWeightDate={weightRelativeTime}
-            syncStatus={weightSyncStatus}
-            saveAnnouncement={weightAnnouncement}
-            loading={homeDataLoading}
-            hideNumber={profile?.hideWeightNumber}
-            weightTrend={weightTrend}
-            sparklinePoints={weightSparkline}
-            deltaKg={weightDeltaKg}
-            deltaPeriod={weightDeltaPeriod}
-          />
-        </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="water">
+            <WaterCard
+              compact
+              ml={waterMl}
+              targetMl={waterTargetMl}
+              servingMl={servingMl}
+              syncStatus={waterSyncStatus}
+              onRetry={retryWater}
+              drinks={waterDrinks}
+              onRemoveDrink={removeWaterDrink}
+              onLog={function (deltaMl) {
+                closePeek();
+                return logWater(deltaMl);
+              }}
+            />
+          </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="weight">
+            <WeightTile
+              lastWeight={lastWeightInfo?.weight || null}
+              weightUnit={weightUnit}
+              onLogWeight={function () {
+                closePeek();
+                setShowWeightSheet(true);
+              }}
+              lastWeightDate={weightRelativeTime}
+              syncStatus={weightSyncStatus}
+              saveAnnouncement={weightAnnouncement}
+              loading={homeDataLoading}
+              hideNumber={profile?.hideWeightNumber}
+              weightTrend={weightTrend}
+              sparklinePoints={weightSparkline}
+              deltaKg={weightDeltaKg}
+              deltaPeriod={weightDeltaPeriod}
+            />
+          </SectionErrorBoundary>
         </div>
       </m.div>
 

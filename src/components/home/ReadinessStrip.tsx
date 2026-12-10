@@ -1,28 +1,15 @@
-import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import type { Feel, Readiness } from "@/lib/readiness";
 
-const FEELS: ReadonlyArray<readonly [Feel, string]> = [
-  ["good", "Good"],
-  ["tired", "Tired"],
-  ["rough", "Rough"],
-];
-
 /**
- * Readiness on Home's lift hero, above Start (whole-app grill Q41, Q42).
+ * Signal-only readiness note on Home's hero, above Start.
  *
- * With nothing known it asks one question, "How do you feel today?", with
- * three answers. With an answer or a fact it says one word and the fact
- * behind it ("Steady · Hard run yesterday, and today loads the same legs"),
- * and on a Steady or Go easy day it offers the easier session as a quiet
- * link. Start stays the hero's one filled button (DESIGN_GUIDE §14m rule
- * 21): an easier session is offered, never made the default (Q40).
- *
- * "Change" clears the morning's answer so it can be given again; a fact
- * the app read cannot be changed here, only the person's own word.
- *
- * For Pro on the phone, before Health is asked, one quiet link adds sleep
- * and heart (Q76, as recommended); a free account sees no link here.
+ * Renders nothing on normal days when no objective fatigue signal fired
+ * (unless Pro on the phone can still connect Apple Health). When cross-sport
+ * load (e.g. hard run or leg day yesterday) or Apple Health sleep/heart data
+ * triggers a readiness signal, it states one calm word and the fact behind
+ * it, and on a Steady or Go easy day offers the easier session as a quiet
+ * link. Start stays the hero's one filled button (DESIGN_GUIDE §14m rule 21).
  */
 export default function ReadinessStrip({
   readiness,
@@ -55,32 +42,8 @@ export default function ReadinessStrip({
     </button>
   ) : null;
   if (readiness.word === null) {
-    return (
-      <div
-        role="group"
-        aria-label="How do you feel today?"
-        className="@container pointer-events-auto"
-      >
-        <p className="text-sm font-semibold text-foreground">
-          How do you feel today?
-        </p>
-        <div className="mt-2 grid grid-cols-3 gap-2 @max-[14em]:grid-cols-1">
-          {FEELS.map(([value, label]) => (
-            <Button
-              key={value}
-              variant="outline"
-              onClick={function () {
-                haptic("light");
-                onFeel(value);
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        {connectLink}
-      </div>
-    );
+    if (!connectLink) return null;
+    return <div className="pointer-events-auto">{connectLink}</div>;
   }
 
   return (

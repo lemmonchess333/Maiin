@@ -28,7 +28,14 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
  * structurally impossible. `useTrainingBlock` is now the ARCHIVE only.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import { localDateString } from "@/lib/dateHelpers";
 import { useNavigate } from "react-router-dom";
@@ -60,7 +67,6 @@ import {
   focusRepSummary,
 } from "@/features/program/represcribe";
 import { useTrainingBlock } from "@/features/program/useTrainingBlock";
-import { resolveLiftCoverPhoto } from "@/lib/planPhotos";
 import {
   buildBlockReview,
   type BlockReview,
@@ -334,99 +340,94 @@ export default function TrainingBlockCard({
   const week = block ? blockWeekOf(block, today) : null;
   const finished = block ? isBlockFinished(block, today) : false;
   const endsOn = block ? blockEndDate(block) : null;
-  const blockCover = resolveLiftCoverPhoto(block?.focus ?? currentFocus);
 
   // A run-only athlete has no lift prescription for a block to own.
   if (liftDaysPerWeek === 0) return null;
 
+  const renderBlockButton = ({
+    onClick,
+    eyebrow,
+    title,
+    subtitle,
+  }: {
+    onClick: () => void;
+    eyebrow?: string;
+    title: ReactNode;
+    subtitle: string;
+  }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full min-h-[44px] overflow-hidden rounded-2xl session-bleed-card session-bleed-card--lift text-left active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          {eyebrow && (
+            <p className="mb-0.5 inline-flex items-center gap-1.5 text-xs font-bold text-lifting-strong">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full bg-lifting"
+              />
+              {eyebrow}
+            </p>
+          )}
+          <p className="text-base font-bold leading-snug text-foreground">
+            {title}
+          </p>
+          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+            {subtitle}
+          </p>
+        </div>
+        <ChevronRight
+          className="size-4 text-muted-foreground shrink-0"
+          aria-hidden="true"
+        />
+      </div>
+    </button>
+  );
+
   return (
     <>
-      {!block && !raceTaperActive && hasTrained && (
-        <button
-          type="button"
-          onClick={() => {
+      {!block &&
+        !raceTaperActive &&
+        hasTrained &&
+        renderBlockButton({
+          onClick: () => {
             haptic("light");
             setShowCreate(true);
-          }}
-          className="w-full min-h-[44px] overflow-hidden rounded-2xl bg-card surface-flat text-left active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <div className="relative isolate flex min-h-[92px] items-end justify-between gap-3 px-4 pb-3 pt-6 text-stage-foreground">
-            <img
-              src={blockCover.src}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              draggable={false}
-              className="absolute inset-0 -z-10 size-full object-cover"
-              style={{ objectPosition: blockCover.focus ?? "50% 25%" }}
-            />
-            <span aria-hidden="true" className="race-band-scrim -z-10" />
-            <div className="min-w-0 flex-1">
-              <p className="text-base font-bold leading-snug text-stage-foreground">
-                Start a training block
-              </p>
-              <p className="text-xs font-medium text-stage-foreground/85">
-                Pick what the next few weeks are for.
-              </p>
-            </div>
-            <ChevronRight
-              className="size-4 text-stage-foreground/85 shrink-0"
-              aria-hidden="true"
-            />
-          </div>
-        </button>
-      )}
+          },
+          title: "Start a training block",
+          subtitle: "Pick what the next few weeks are for.",
+        })}
 
       {/* A running block's row is suppressed when the page asks: its
           title was the week row's own string, and for a legacy block its
           subtitle said the number a third time. "Block complete" always
           renders — nothing else on the page offers the review. */}
-      {block && (finished || !hideRunningRow) && (
-        <button
-          type="button"
-          onClick={() => {
+      {block &&
+        (finished || !hideRunningRow) &&
+        renderBlockButton({
+          onClick: () => {
             haptic("light");
             if (finished) void openReview(block);
             else setShowDetail(true);
-          }}
-          className="w-full min-h-[44px] overflow-hidden rounded-2xl bg-card surface-flat text-left active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <div className="relative isolate flex min-h-[92px] items-end justify-between gap-3 px-4 pb-3 pt-6 text-stage-foreground">
-            <img
-              src={blockCover.src}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              draggable={false}
-              className="absolute inset-0 -z-10 size-full object-cover"
-              style={{ objectPosition: blockCover.focus ?? "50% 25%" }}
-            />
-            <span aria-hidden="true" className="race-band-scrim -z-10" />
-            <div className="min-w-0 flex-1">
-              <p className="text-base font-bold leading-snug text-stage-foreground">
-                <InlineNumerals>
-                  {(!finished && week !== null
-                    ? liftWeekLabel({ trainingBlock: block }, today)
-                    : focusLabel(block.focus)) ?? ""}
-                </InlineNumerals>
-              </p>
-              <p className="text-xs font-medium text-stage-foreground/85">
-                {finished
-                  ? "Block complete. See what changed."
-                  : !block.owned
-                    ? `Block week ${week ?? 1} of ${block.durationWeeks}.`
-                    : block.pace !== "full"
-                      ? "Shorter sessions for now."
-                      : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`}
-              </p>
-            </div>
-            <ChevronRight
-              className="size-4 text-stage-foreground/85 shrink-0"
-              aria-hidden="true"
-            />
-          </div>
-        </button>
-      )}
+          },
+          eyebrow: "Training block",
+          title: (
+            <InlineNumerals>
+              {(!finished && week !== null
+                ? liftWeekLabel({ trainingBlock: block }, today)
+                : focusLabel(block.focus)) ?? ""}
+            </InlineNumerals>
+          ),
+          subtitle: finished
+            ? "Block complete. See what changed."
+            : !block.owned
+              ? `Block week ${week ?? 1} of ${block.durationWeeks}.`
+              : block.pace !== "full"
+                ? "Shorter sessions for now."
+                : `Main lifts at ${focusRepSummary(block.focus, experience)} reps.`,
+        })}
 
       {/* ── Create sheet — Focus × Pace, with the consequence line ── */}
       <BottomSheet
