@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
 import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
 import { liftInProgress } from "@/lib/sessionsInFlight";
@@ -634,7 +634,7 @@ export default function LiftSessionView({
     initial:
       direction === 0 ? false : motionSafe({ opacity: 0, x: direction * 16 }),
     animate: { opacity: 1, x: 0 },
-    transition: { duration: 0.18, ease: EASE_OUT },
+    transition: { duration: DURATION_FAST, ease: EASE_OUT },
   };
 
   return (
@@ -1193,9 +1193,9 @@ export default function LiftSessionView({
               exit={motionSafe({
                 opacity: 0,
                 scale: 0.95,
-                transition: { duration: 0.1, ease: EASE_OUT },
+                transition: { duration: DURATION_INSTANT, ease: EASE_OUT },
               })}
-              transition={{ duration: 0.15, ease: EASE_OUT }}
+              transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
               className="fixed z-[201] bg-card rounded-xl shadow-lg border border-border/50 overflow-hidden"
               style={menuAtPoint(contextMenu, {
                 width: window.innerWidth,

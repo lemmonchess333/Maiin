@@ -300,6 +300,14 @@ const LaunchDotsLab =
     ? lazyRetry(() => import("@/pages/dev/LaunchDotsLab"))
     : null;
 
+// Dev-only design system gallery (`/dev/ui`): tokens, core stateful primitives,
+// overlays, and food art in live light/dark + Dynamic Type. Same build-time
+// stripping as BrandBakeoff.
+const DesignSystemLab =
+  import.meta.env.MODE !== "production"
+    ? lazyRetry(() => import("@/pages/dev/DesignSystemLab"))
+    : null;
+
 // The ambient-emission bake-off (#1252) shipped a single brand-purple
 // glow behind every signed-in page as <AmbientGlow>. DS3 (2026-09-27)
 // retired it: the page is a plain canvas and colour belongs to content.
@@ -1191,6 +1199,16 @@ function SignedInRoutes({
                           element={
                             <RouteErrorBoundary>
                               <LaunchDotsLab />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                      )}
+                      {DesignSystemLab && (
+                        <Route
+                          path="/dev/ui"
+                          element={
+                            <RouteErrorBoundary>
+                              <DesignSystemLab />
                             </RouteErrorBoundary>
                           }
                         />

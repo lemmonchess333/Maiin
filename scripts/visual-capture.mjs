@@ -58,6 +58,7 @@ const SCREENS = [
   ["/settings/profile", "06-settings-profile"],
   ["/settings/nutrition", "07-settings-nutrition"],
   ["/settings/privacy", "08-settings-privacy"],
+  ["/dev/ui", "09-design-system"],
 ];
 
 const SAFE = `:root{--safe-top:59px!important;--safe-bottom:34px!important}

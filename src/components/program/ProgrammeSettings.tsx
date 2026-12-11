@@ -1297,7 +1297,7 @@ export default function ProgrammeSettings({
       {/* ── Sticky save bar ── */}
       {(dirty || saving) && (
         <div
-          className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border shadow-[0_-10px_24px_rgba(0,0,0,0.08)] transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
+          className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border shadow-[var(--ds-shadow-nav)] transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
           style={{
             bottom:
               "calc(var(--tab-bar-height) + var(--safe-bottom) + var(--mini-bar-height, 0px))",

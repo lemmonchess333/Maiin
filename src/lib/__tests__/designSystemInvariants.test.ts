@@ -420,7 +420,9 @@ describe("DS ratchets — surface-level drift", () => {
   // were framer buttons that staggered in each time the editor opened; the
   // stagger went (7 December 2026) and they are the bare pressable cards
   // they were drawn as, counted here now instead of as motion buttons.
-  const RAW_BUTTON_BASELINE = 285;
+  // 285 → 281: locked in after PR #3833 migrated four remaining hand-rolled
+  // controls onto primitives / cleaned up workout dock markup.
+  const RAW_BUTTON_BASELINE = 281;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -879,9 +881,7 @@ describe("DS ratchets — surface-level drift", () => {
     // use it), sentence case since the Food pass; both stay on the 12px
     // micro step.
     const src = readFileSync(resolve(repoRoot, LABEL_PRIMITIVE), "utf8");
-    expect(src).toMatch(
-      /caption: "text-xs font-medium text-muted-foreground"/
-    );
+    expect(src).toMatch(/caption: "text-xs font-medium text-muted-foreground"/);
     expect(src).toMatch(/section: "text-xs font-semibold text-foreground"/);
     expect(src).not.toMatch(/text-caption/);
   });
@@ -1018,6 +1018,57 @@ describe("DS ratchets — surface-level drift", () => {
       (src) => (src.match(/\btext-\[\d+(?:\.\d+)?px\]/g) ?? []).length
     );
     expectRatchet("text-[Npx]", total, OFF_SCALE_TEXT_BASELINE, byFile);
+  });
+
+  // Elevation shadows come from tokens (`card-shadow`, `surface-flat`,
+  // `chip-edge`, `track-cut`, or `shadow-[var(--ds-shadow-*)]`). Arbitrary
+  // shadow-[...] is reserved strictly for non-elevation geometry (camera
+  // viewfinder cutout masks, map/pace dot halos, and tab underline indicators).
+  const ARB_SHADOW_EXEMPT_FILES = new Set([
+    "components/FoodCameraModal.tsx", // viewfinder cutout mask (0_0_0_9999px)
+    "components/paywall/ScanDemo.tsx", // demo viewfinder cutout mask
+    "components/run/PaceZoneBar.tsx", // pace marker dot ring halo
+    "components/ui/SegmentedControl.tsx", // inset tab underline indicator
+  ]);
+  it("arbitrary shadow-[...] values stay on --ds-shadow-* tokens", () => {
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const rel = relative(srcRoot, file);
+      if (ARB_SHADOW_EXEMPT_FILES.has(rel)) continue;
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/\bshadow-\[([^\]]+)\]/g)) {
+        if (/^var\(--ds-shadow-/.test(m[1])) continue;
+        const line = src.slice(0, m.index).split("\n").length;
+        offenders.push(`${rel}:${line} (${m[0]})`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  // Corner radii stay on the Tailwind scale (rounded-2xl cards/sheets,
+  // rounded-xl controls/tiles, rounded-lg dense insets, rounded-full pills).
+  // Arbitrary rounded-[...] is limited to documented geometric exceptions.
+  const ARB_ROUNDED_EXEMPT_FILES = new Set([
+    "components/paywall/ScanDemo.tsx", // iPhone hardware bezel mockup (60–72px)
+    "components/ui/SegmentedControl.tsx", // concentric outer 12px / inner 10px pill
+    "components/analytics/ProgressDayOne.tsx", // concentric mini-card tile (10px)
+  ]);
+  it("arbitrary rounded-[...] values stay on the Tailwind radius scale", () => {
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const rel = relative(srcRoot, file);
+      if (rel.startsWith("website/") || ARB_ROUNDED_EXEMPT_FILES.has(rel))
+        continue;
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/\brounded-\[([^\]]+)\]/g)) {
+        const val = m[1];
+        // Tiny chart/calendar bar tips (2–3px), inherit, and 50% circles.
+        if (/^(?:2|2\.5|3)px$|^inherit$|^50%$/.test(val)) continue;
+        const line = src.slice(0, m.index).split("\n").length;
+        offenders.push(`${rel}:${line} (${m[0]})`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
 
