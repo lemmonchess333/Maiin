@@ -1,4 +1,3 @@
-import { THEME } from "@/lib/theme";
 import { m } from "framer-motion";
 import { UtensilsCrossed, Plus } from "lucide-react";
 import { haptic } from "@/lib/haptic";
@@ -17,8 +16,12 @@ import { cardClasses } from "@/components/ui/cardClasses";
  */
 export default function FirstMealCard({
   navigate,
+  isPro = false,
 }: {
   navigate: (p: string) => void;
+  /** Photo scanning is Pro; Free users are invited to type or scan a barcode
+   *  so Day-1 Home never baits a Free user into a paywall. */
+  isPro?: boolean;
 }) {
   const reducedMotion = useReducedMotion();
   return (
@@ -32,15 +35,11 @@ export default function FirstMealCard({
       }}
       className={cardClasses({
         tone: "tinted",
-        className: "w-full rounded-xl text-left",
+        className: "w-full rounded-xl bg-nutrition/10 text-left",
       })}
-      style={{ backgroundColor: THEME.semantic.nutrition + "14" }}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <div
-          className="size-[40px] shrink-0 rounded-lg flex items-center justify-center"
-          style={{ backgroundColor: THEME.semantic.nutrition + "18" }}
-        >
+        <div className="size-[40px] shrink-0 rounded-lg bg-nutrition/15 flex items-center justify-center">
           <UtensilsCrossed className="size-[20px] text-nutrition-strong" />
         </div>
         <div className="flex-1 min-w-0 basis-[10em]">
@@ -53,7 +52,7 @@ export default function FirstMealCard({
             Log your first meal
           </p>
           <p className="text-micro text-muted-foreground">
-            Snap a photo or search
+            {isPro ? "Snap a photo or search" : "Type a meal or scan a barcode"}
           </p>
         </div>
         {/* The nutrition variant's fill, so the white "Log" clears AA:

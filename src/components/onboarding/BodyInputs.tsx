@@ -12,7 +12,7 @@ import {
 
 type WeightUnit = "kg" | "lbs" | "st";
 const valueBaseClass =
-  "ds-input w-full min-w-0 min-h-16 text-center font-figure tabular-nums";
+  "ds-input w-full min-w-0 min-h-16 text-center font-figure tabular-nums placeholder:text-muted-foreground/40";
 /* Each box says its unit under it, and, before anything is entered, shows
    the figure the dial points at as its placeholder: an unanswered box
    stays empty (nothing advances on numbers nobody entered), but an empty
@@ -307,6 +307,7 @@ export default function BodyInputs({
               <span className="sr-only">Height ({heightUnit})</span>
               <input
                 inputMode="decimal"
+                enterKeyHint={heightUnit === "ft" ? "next" : "done"}
                 className={cn(
                   "ds-input",
                   valueBaseClass,
@@ -327,6 +328,7 @@ export default function BodyInputs({
                 <span className="sr-only">Inches</span>
                 <input
                   inputMode="decimal"
+                  enterKeyHint="done"
                   className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
                   value={inches}
                   placeholder={String(Math.round(heightCm / 2.54) % 12)}
@@ -348,6 +350,9 @@ export default function BodyInputs({
             Enter {HEIGHT_CM.min}–{HEIGHT_CM.max} cm ({heightRangeInFeet()}).
           </p>
         )}
+        <p className="text-sm text-muted-foreground">
+          Tap the number to type your height.
+        </p>
       </section>
     </div>
   );
