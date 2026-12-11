@@ -210,10 +210,11 @@ export default function RoutineEditorSheet({
         onOpenChange={(next) => {
           if (!next && !saving) onClose();
         }}
+        dismissible={!saving}
         title={routine ? "Edit routine" : "New routine"}
         description="Build a reusable lifting template with your own sets and targets."
       >
-        <div className="space-y-4 px-4">
+        <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-4 pt-3 pb-6">
           <div className="space-y-2">
             <label
               htmlFor={nameId}

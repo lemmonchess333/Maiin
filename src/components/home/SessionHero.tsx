@@ -265,6 +265,12 @@ export default function SessionHero({
   /* The picture's parts, for the session's right-side bleed box and the
      week's box. */
   const floor = <div aria-hidden="true" className="figure-floor" />;
+  const isLandscapeMotion = Boolean(
+    picture?.motion && picture.motion.frameWidth > picture.motion.frameHeight
+  );
+  const fitBoxMotion = isLandscapeMotion
+    ? "w-full h-auto max-h-full"
+    : "h-full w-auto max-w-full";
   const moving = (className?: string) =>
     picture?.motion && (
       <HeroMotion
@@ -346,7 +352,7 @@ export default function SessionHero({
                       className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden @max-[14em]:hidden"
                       data-hero-figure
                     >
-                      {moving("max-w-none") || drawing("h-auto max-h-16")}
+                      {moving(fitBoxMotion) || drawing("h-auto max-h-16")}
                     </div>
                   )}
                   <HeroLineRow
@@ -509,13 +515,18 @@ export default function SessionHero({
                 className={cn(
                   "relative -mr-1 flex shrink-0 items-center justify-center @max-[14em]:hidden",
                   sport === "lift"
-                    ? "h-[144px] w-[140px] @max-[20em]:h-[112px] @max-[20em]:w-[108px]"
+                    ? "h-[144px] w-[140px] overflow-hidden @max-[20em]:h-[112px] @max-[20em]:w-[108px]"
                     : "h-[152px] @max-[20em]:h-[116px]"
                 )}
                 data-hero-figure=""
               >
                 {floor}
-                {moving("max-w-none bleed-figure-shadow") ||
+                {moving(
+                  cn(
+                    "bleed-figure-shadow",
+                    sport === "lift" ? fitBoxMotion : "max-w-none"
+                  )
+                ) ||
                   drawing(
                     cn(
                       "max-h-full bleed-figure-shadow",

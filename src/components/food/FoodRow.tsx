@@ -399,7 +399,10 @@ export default function FoodRow({
         {onRepeat && (
           <IconButton
             variant="ghost"
-            onClick={onRepeat}
+            onClick={() => {
+              haptic("light");
+              onRepeat();
+            }}
             aria-label={`Log another ${actionName}`}
             icon={<Plus className="size-4" />}
             className="size-[44px] text-nutrition-strong"
@@ -407,7 +410,10 @@ export default function FoodRow({
         )}
         <IconButton
           variant="ghost"
-          onClick={onDelete}
+          onClick={() => {
+            haptic("medium");
+            onDelete();
+          }}
           aria-label={`Delete ${actionName}`}
           icon={<Trash2 className="size-4" />}
           className="size-[44px] text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
@@ -470,7 +476,10 @@ export default function FoodRow({
         <m.button
           data-motion-driven
           type="button"
-          onClick={onDelete}
+          onClick={() => {
+            haptic("medium");
+            onDelete();
+          }}
           aria-label={`Delete ${actionName}`}
           className="absolute inset-0 flex items-center justify-end bg-destructive text-destructive-foreground active:brightness-90"
           style={{ opacity: deletePanelOpacity }}

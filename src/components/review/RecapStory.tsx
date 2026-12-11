@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 export interface RecapSlide {
@@ -105,7 +106,10 @@ export default function RecapStory({
                 data-seen={i <= index ? "" : undefined}
                 aria-label={`Jump to ${slide.label} (${i + 1} of ${slides.length})`}
                 aria-current={i === index ? "step" : undefined}
-                onClick={() => goTo(i)}
+                onClick={() => {
+                  haptic("select");
+                  goTo(i);
+                }}
                 className={cn(
                   "relative h-[3px] flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:content-[''] after:absolute after:-inset-y-[20px] after:inset-x-0",
                   i <= index ? "bg-foreground" : "bg-muted-foreground/25"
@@ -113,7 +117,7 @@ export default function RecapStory({
               />
             ))}
         </nav>
-        <div className="flex items-center justify-between gap-3">
+        <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
             <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">
               {eyebrow}
@@ -131,7 +135,10 @@ export default function RecapStory({
             aria-label="Close"
             variant="secondary"
             icon={<X />}
-            onClick={onClose}
+            onClick={() => {
+              haptic("light");
+              onClose();
+            }}
           />
         </div>
       </div>

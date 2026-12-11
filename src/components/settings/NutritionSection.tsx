@@ -408,7 +408,6 @@ export default function NutritionSection({
               ariaLabel="Weekly pace"
               value={weeklyRateKg}
               onChange={(value) => {
-                haptic("medium");
                 setWeeklyRateKg(value);
               }}
               options={[

@@ -29,6 +29,8 @@ import {
   weightSyncFailed,
 } from "@/lib/weightQueue";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
+import { haptic } from "@/lib/haptic";
+import { toast } from "@/lib/toast";
 import { Collapse } from "@/components/ui/Collapse";
 
 // A scale readout shares the input primitive's editing behavior. Its
@@ -88,6 +90,7 @@ export default function WeightLogSheet({
   const [loadingEntry, setLoadingEntry] = useState(true);
   const editing = entryDate === date;
   const [saving, setSaving] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
   const [preciseKg, setPreciseKg] = useState<number | null>(initialKg ?? null);
@@ -128,6 +131,7 @@ export default function WeightLogSheet({
     return kg >= 20 && kg <= 350 ? kg : null;
   };
   const changeUnit = (next: DisplayUnit) => {
+    haptic("select");
     noteInteraction();
     const kg = parsedKg();
     if (kg !== null) {
@@ -166,8 +170,7 @@ export default function WeightLogSheet({
     const baselineDate = editingToday ? previousLoggedDate : lastLoggedDate;
     if (baselineKg === undefined) {
       const diffToday = entered - initialKg;
-      const shownToday =
-        selectedUnit === "kg" ? diffToday : kgToLb(diffToday);
+      const shownToday = selectedUnit === "kg" ? diffToday : kgToLb(diffToday);
       if (Math.abs(shownToday) < 0.05) return "Logged today";
       return `${shownToday > 0 ? "+" : "\u2212"}${formatBodyWeightDelta(diffToday, selectedUnit, 1)} vs earlier today`;
     }
@@ -196,12 +199,14 @@ export default function WeightLogSheet({
     // An untouched display preserves the precise canonical value.
     const kg = parsedKg();
     if (kg === null || kg === undefined) {
+      haptic("error");
       setError(
         "Enter a valid weight between 20 and 350 kg, or the equivalent in pounds or stone."
       );
       return;
     }
     if (!validWeightDate(date) || date < minimumDate) {
+      haptic("error");
       setError("Choose a day within the last 30 days.");
       return;
     }
@@ -210,6 +215,7 @@ export default function WeightLogSheet({
     setError("");
     try {
       queueWeightEntry(uid, date, kg);
+      haptic("success");
       trackHomeEvent("weight_log_saved", {
         taps: interactions.current,
         typed: typedRef.current,
@@ -223,6 +229,7 @@ export default function WeightLogSheet({
       });
       onClose();
     } catch (err) {
+      haptic("error");
       setError(
         err instanceof Error && !("code" in err)
           ? err.message
@@ -237,11 +244,38 @@ export default function WeightLogSheet({
     if (!correction?.editId || pending.current) return;
     try {
       queueWeightCorrection(uid, date, correction.kg, correction.editId);
+      haptic("success");
       onClose();
     } catch (err) {
+      haptic("error");
       setError(
         err instanceof Error ? err.message : "Couldn’t save this correction."
       );
+    }
+  };
+  const retrySync = async () => {
+    if (retrying) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      haptic("warning");
+      toast.error("You’re offline. Sync will retry when you reconnect.");
+      return;
+    }
+    haptic("light");
+    setRetrying(true);
+    try {
+      await flushQueuedWeights(uid);
+      if (weightSyncFailed(uid)) {
+        haptic("error");
+        toast.error("Still couldn’t sync your weight. Try again shortly.");
+      } else {
+        haptic("success");
+        toast.success("Weight synced.");
+      }
+    } catch {
+      haptic("error");
+      toast.error("Couldn’t sync your weight. Try again shortly.");
+    } finally {
+      setRetrying(false);
     }
   };
   const selectedUnitRef = useRef(selectedUnit);
@@ -452,7 +486,8 @@ export default function WeightLogSheet({
             <Button
               variant="secondary"
               fullWidth
-              onClick={() => void flushQueuedWeights(uid)}
+              loading={retrying}
+              onClick={() => void retrySync()}
             >
               Retry sync
             </Button>

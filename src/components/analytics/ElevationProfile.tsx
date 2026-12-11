@@ -146,7 +146,7 @@ export default function ElevationProfile({
     const now = Date.now();
     if (now - lastHapticAtRef.current >= HAPTIC_COOLDOWN_MS) {
       lastHapticAtRef.current = now;
-      haptic("tick");
+      haptic("select");
     }
     setScrubIndex(nextIdx);
     onScrubPoint?.(data[nextIdx].point);
@@ -193,7 +193,8 @@ export default function ElevationProfile({
       <div
         ref={entrance}
         data-testid="elevation-scrub-surface"
-        className="relative touch-none select-none cursor-ew-resize"
+        data-no-page-swipe=""
+        className="relative touch-pan-y select-none cursor-ew-resize"
         onPointerDown={(e) => {
           draggingRef.current = true;
           e.currentTarget.setPointerCapture?.(e.pointerId);

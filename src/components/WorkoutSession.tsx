@@ -57,10 +57,7 @@ import {
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
 import { useCustomExercises } from "@/lib/customExercises";
-import {
-  readAllPinnedCues,
-  writePinnedCue,
-} from "@/lib/exercisePinnedNotes";
+import { readAllPinnedCues, writePinnedCue } from "@/lib/exercisePinnedNotes";
 import { exerciseAddedToday } from "@/features/program/sessionAdd";
 import { addedLiftWeightFromSets } from "@/features/program/carriedLoads";
 import { accountStartMs, startDayKey } from "@/lib/startDay";
@@ -389,9 +386,9 @@ function weightToCheckAgainst(
  *  built from it rather than read again (`loadLiftRecords`). */
 const RECENT_WORKOUTS = 50;
 
-/** How long a new best stays on screen: past the undo window (4 s), so
- *  the lifter can look up from the bar and still catch it. */
-const NEW_BEST_MOMENT_MS = 6000;
+/** How long the non-blocking top-bar PR notice stays before returning to
+ *  the session clock. Full PR cards wait for the finish screen. */
+const NEW_BEST_MOMENT_MS = 3500;
 
 interface SetLog {
   reps: number;
@@ -1296,6 +1293,10 @@ export default function WorkoutSession({
      the finish screen still lists every best the session kept. */
   const [newBest, setNewBest] = useState<NewBest | null>(null);
   const newBestTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearNewBest = useCallback(() => {
+    if (newBestTimeoutRef.current) clearTimeout(newBestTimeoutRef.current);
+    setNewBest(null);
+  }, []);
   const showNewBest = (moment: NewBest) => {
     if (newBestTimeoutRef.current) clearTimeout(newBestTimeoutRef.current);
     setNewBest(moment);
@@ -1306,8 +1307,7 @@ export default function WorkoutSession({
   };
   const dismissNewBest = (setKey: string) => {
     if (newBest?.setKey !== setKey) return;
-    if (newBestTimeoutRef.current) clearTimeout(newBestTimeoutRef.current);
-    setNewBest(null);
+    clearNewBest();
   };
 
   // The cursor can outrun the list: `currentExIndex` is component state while
@@ -1526,7 +1526,6 @@ export default function WorkoutSession({
         startedAt: Date.now(),
         target,
       });
-      haptic(50);
     },
     [fixedRest, sessionMinutes, restOverrides]
   );
@@ -1544,145 +1543,17 @@ export default function WorkoutSession({
     []
   );
 
-  /* Logging a set moves nothing where the screen fits (owner, 5 December
-     2026). Each move of the set in hand puts the exercise's head (its
-     drawing or rest, its place and name) at the top of the list, and
-     scrolls past it only as far as the set's weight and reps need to
-     clear the dock (a new best's card, Undo): those are what a lifter
-     changes, and the screen's button already names the set. When the
-     card goes, the head comes back. Worked out here rather than asked of
-     scrollIntoView: "nearest" on the whole set block scrolled every set
-     on a 393 × 852 phone, which hid the head's How to do and More.
-     Instant on the first render (Pol1: what is there on arrival does not
-     move) and on another exercise (the whole list has changed under it);
-     otherwise no `behavior`, so it takes the list's `scroll-behavior`,
-     smooth unless Reduce Motion. */
+  /* Logging a set keeps the exercise's head (its drawing or rest ring, its
+     place and name) whole at the top of the list. Because Undo now sits
+     inline beside Log set and new-best notices live in the top header bar,
+     nothing floats over the steppers — so we only scroll past the head on
+     very short screens or large text when the weight/reps cards themselves
+     would otherwise fall below the fold. */
   const contentRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const figuresRef = useRef<HTMLDivElement>(null);
   const placedOnce = useRef(false);
   const shownExercise = useRef(currentExIndex);
-  const bestDocked = newBest?.setKey ?? null;
-  /* The dock floats over the list's foot (DS6 step 5). It pulls itself up
-     by its own height (`--dock-h`), so it takes no room in the column, and
-     it is held to the list's box (`--dock-room`), so it never climbs over
-     the exercise strip. The list keeps the dock's height as scroll padding
-     and as room at its end (`--dock-pad`), and that room never shrinks by
-     more than is out of view: a card leaving while the list is scrolled to
-     its end moves no row, as on main where the list's box grew instead,
-     and the room goes as the list is scrolled back.
-     Written in a layout effect on every commit, before the one below asks
-     the set row into view (layout effects run in the order written), so a
-     row is never placed under a card that arrived in the same commit; on
-     a scroll; and on the frame after the dock or the list changes size by
-     itself (a word wrapping, the phone turning), a frame later so writing
-     the dock's ceiling inside the observer cannot loop it. Style
-     properties, not state: no render for them. */
-  const dockRef = useRef<HTMLDivElement | null>(null);
-  const dockObserver = useRef<ResizeObserver | null>(null);
-  const observedListRef = useRef<HTMLElement | null>(null);
-  const dockCacheRef = useRef({
-    dockH: -1,
-    listH: -1,
-    scrollTop: -1,
-    clientH: -1,
-    scrollH: -1,
-  });
-  const writeDock = useCallback(() => {
-    const list = contentRef.current;
-    const dock = dockRef.current;
-    if (!list || !dock) return;
-    // Batch all geometry reads up front so unchanged keystroke commits skip
-    // style writes and forced synchronous reflows.
-    const natural = dock.offsetHeight;
-    const listH = list.offsetHeight;
-    const scrollTop = list.scrollTop;
-    const clientH = list.clientHeight;
-    const scrollH = list.scrollHeight;
-    const cached = dockCacheRef.current;
-    if (
-      cached.dockH === natural &&
-      cached.listH === listH &&
-      cached.scrollTop === scrollTop &&
-      cached.clientH === clientH &&
-      cached.scrollH === scrollH
-    ) {
-      return;
-    }
-    const set = (el: HTMLElement, name: string, px: number): boolean => {
-      const value = `${Math.round(px)}px`;
-      if (el.style.getPropertyValue(name) !== value) {
-        el.style.setProperty(name, value);
-        return true;
-      }
-      return false;
-    };
-    // The margin first, so the list's box stops depending on the dock...
-    const listDockHChanged = set(list, "--dock-h", natural);
-    const dockOwnHChanged = set(dock, "--dock-h", natural);
-    const dockHChanged = listDockHChanged || dockOwnHChanged;
-    // ...then that box is the dock's ceiling, and its height again only if
-    // either property changed and could have clamped the dock.
-    const settledListH = dockHChanged ? list.offsetHeight : listH;
-    const roomChanged = set(dock, "--dock-room", settledListH);
-    const height = dockHChanged || roomChanged ? dock.offsetHeight : natural;
-    if (height !== natural) {
-      set(list, "--dock-h", height);
-      set(dock, "--dock-h", height);
-    }
-    const finalScrollH =
-      dockHChanged || height !== natural ? list.scrollHeight : scrollH;
-    const room = parseFloat(list.style.getPropertyValue("--dock-pad")) || 0;
-    const roomInView = scrollTop + clientH - (finalScrollH - room);
-    set(list, "--dock-pad", Math.max(height + 16, roomInView));
-    cached.dockH = height;
-    cached.listH = settledListH;
-    cached.scrollTop = scrollTop;
-    cached.clientH = clientH;
-    cached.scrollH = finalScrollH;
-  }, []);
-  /* On a scroll, only room that is being held needs a look: the common
-     scroll reads nothing. */
-  const releaseRoom = useCallback(() => {
-    const list = contentRef.current;
-    if (!list) return;
-    const room = parseFloat(list.style.getPropertyValue("--dock-pad")) || 0;
-    const dockH = parseFloat(list.style.getPropertyValue("--dock-h")) || 0;
-    if (room > dockH + 16) writeDock();
-  }, [writeDock]);
-  /* A callback ref, so the observer follows the dock in and out with the
-     screen it is on, whichever render first draws it. */
-  const setDock = useCallback(
-    (node: HTMLDivElement | null) => {
-      dockObserver.current?.disconnect();
-      dockObserver.current = null;
-      observedListRef.current = null;
-      dockCacheRef.current = {
-        dockH: -1,
-        listH: -1,
-        scrollTop: -1,
-        clientH: -1,
-        scrollH: -1,
-      };
-      dockRef.current = node;
-      if (node && typeof ResizeObserver !== "undefined") {
-        const observer = new ResizeObserver(() => {
-          requestAnimationFrame(writeDock);
-        });
-        observer.observe(node);
-        dockObserver.current = observer;
-      }
-    },
-    [writeDock]
-  );
-  useLayoutEffect(() => {
-    const list = contentRef.current;
-    if (list && dockObserver.current && observedListRef.current !== list) {
-      dockObserver.current.observe(list);
-      observedListRef.current = list;
-    }
-    writeDock();
-  });
   useLayoutEffect(() => {
     const list = contentRef.current;
     const head = headerRef.current;
@@ -1691,32 +1562,15 @@ export default function WorkoutSession({
     shownExercise.current = currentExIndex;
     const box = list.getBoundingClientRect();
     const inList = (y: number) => y - box.top + list.scrollTop;
-    // The dock's height at the foot, which the effect above has just
-    // written, while a new best's card is docked. Once it has gone the
-    // room is Undo's alone, from its top to the dock's foot: the card is
-    // still in the dock as it fades out, and the head would stay pushed
-    // up by it. (Nothing reads a computed style here: in a test's DOM that
-    // walks every style sheet on each set.)
-    const undo =
-      dockRef.current?.querySelector<HTMLElement>("[data-dock-undo]");
-    const dockH = bestDocked
-      ? parseFloat(list.style.getPropertyValue("--dock-h")) || 0
-      : undo && dockRef.current
-        ? dockRef.current.offsetHeight - undo.offsetTop
-        : 0;
     let top = inList(head.getBoundingClientRect().top);
     const figures = figuresRef.current?.getBoundingClientRect();
-    // Only a list that is laid out has room to measure.
+    // Only scroll past the head if the Weight/Reps steppers themselves
+    // extend below the viewport (e.g. compact 568px screen or XXL text).
     if (figures && list.clientHeight > 0) {
-      // A little of the list under the figures, as a scroll margin would.
       const bottom = inList(figures.bottom) + 8;
-      top = Math.max(top, bottom - (list.clientHeight - dockH));
-      // Last time's line under them is whole above the bar, so a set never
-      // waits with it cut through. Undo may float over it for its 4 s.
-      const cue = list
-        .querySelector<HTMLElement>("[data-set-cue]")
-        ?.getBoundingClientRect();
-      if (cue) top = Math.max(top, inList(cue.bottom) - list.clientHeight);
+      if (bottom > list.clientHeight) {
+        top = Math.max(top, bottom - list.clientHeight);
+      }
     }
     top = Math.max(0, Math.round(top));
     list.scrollTo(
@@ -1725,7 +1579,7 @@ export default function WorkoutSession({
         : { top, behavior: "instant" }
     );
     placedOnce.current = true;
-  }, [currentExIndex, currentSetIndex, bestDocked]);
+  }, [currentExIndex, currentSetIndex]);
 
   /* A set's type can change after it is done, as in Hevy: a set logged as
      working and meant as a warm-up is corrected here rather than by undoing
@@ -1823,6 +1677,7 @@ export default function WorkoutSession({
     // edit onward the exercise belongs to them, just as a completed set
     // does; a late history read must not replace the numbers they entered.
     hasEnteredValues.current = true;
+    clearNewBest();
     const exercise = day.exercises[exIdx];
     if (exercise) {
       const key = rowKey(exercise, exIdx);
@@ -1881,10 +1736,12 @@ export default function WorkoutSession({
     });
 
     if (!validation.ok) {
+      haptic("error");
       toast.error(validation.message);
       return;
     }
     if (validation.warn && !confirmed && set.confirmedWeight !== set.weight) {
+      haptic("warning");
       setJumpQuestion({
         exIdx: currentExIndex,
         setIdx,
@@ -1908,6 +1765,7 @@ export default function WorkoutSession({
     // PR detection: a set past the validator's warn reaches here only
     // once the person has said its weight is right.
     let prContext: NonNullable<typeof lastCompleted>["pr"] | undefined;
+    let earnedNewBest = false;
     if (isSetEligibleForStrengthPr(set.type, currentExercise.repUnit)) {
       const prResult = checkSetPR(
         exName,
@@ -1945,6 +1803,7 @@ export default function WorkoutSession({
             })
           );
           if (prResult.kind === "best") {
+            earnedNewBest = true;
             setFiredPRs((previous) =>
               new Map(previous).set(exName, [
                 ...new Set([...(previous.get(exName) ?? []), prBucket]),
@@ -1960,6 +1819,9 @@ export default function WorkoutSession({
           }
         }
       }
+    }
+    if (!earnedNewBest) {
+      clearNewBest();
     }
 
     // Track for undo. PR E: includes the prContext when this set
@@ -2174,6 +2036,7 @@ export default function WorkoutSession({
 
   const handleUndo = () => {
     if (!lastCompleted) return;
+    haptic("soft");
     const { exIdx, setIdx } = lastCompleted;
     const next = setLogs.map((sets, ei) =>
       sets.map((set, si) =>
@@ -2874,13 +2737,6 @@ export default function WorkoutSession({
       focusType !== "warmup";
     return allDone ? !expandedWarmups[currentExIndex] : null;
   })();
-  /* The new best names the set just done, and Undo is on its card while
-     the undo window is open; otherwise the dock offers Undo on its own. */
-  const newBestUndo = Boolean(
-    newBest &&
-    lastCompleted &&
-    `${lastCompleted.exIdx}:${lastCompleted.setIdx}` === newBest.setKey
-  );
   const drawing = currentExercise
     ? getFormArtCutout(
         findCatalogueExercise(currentExercise.exerciseId)?.id ??
@@ -2968,14 +2824,20 @@ export default function WorkoutSession({
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               <Button
                 className="flex-1"
-                onClick={() => setShowResumePrompt(false)}
+                onClick={() => {
+                  haptic("light");
+                  setShowResumePrompt(false);
+                }}
               >
                 Resume
               </Button>
               <Button
                 variant="secondary"
                 className="flex-1"
-                onClick={handleStartFresh}
+                onClick={() => {
+                  haptic("medium");
+                  handleStartFresh();
+                }}
               >
                 Start fresh
               </Button>
@@ -2984,32 +2846,46 @@ export default function WorkoutSession({
         )}
 
         {/* The bar: Close, the day as Train names it ("Pull B") over the
-          session's clock, and Finish by Close once a working set is done
-          and while sets remain, as Hevy and Strong put it (an owner call,
-          DESIGN_GUIDE §8). It goes straight to the review, which counts
-          the sets left and has Edit workout to go back for them. When
-          none remain, the bar's own Finish workout takes over, so there
-          is one Finish at a time. */}
+          session's clock (which briefly yields to the non-blocking New best
+          pill without covering any controls), and Finish by Close once a
+          working set is done and while sets remain. */}
         <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-1">
           <IconButton
             variant="ghost"
             aria-label="Close workout"
-            onClick={onClose}
+            onClick={() => {
+              haptic("light");
+              onClose();
+            }}
             icon={<X className="size-5 text-muted-foreground" />}
             className="justify-self-start"
           />
-          <div className="min-w-0 text-center">
-            {/* The screen's heading, by role rather than an h1: the global
-              h1 rule in index.css is unlayered and would beat this line's
-              own size. */}
-            <p
-              role="heading"
-              aria-level={1}
-              className="truncate text-small font-semibold text-muted-foreground"
-            >
-              {dayLabel ?? liftDayLine(sessionName)}
-            </p>
-            <SessionClock key={sessionStartedAt} startedAt={sessionStartedAt} />
+          <div className="relative min-w-0 text-center">
+            <div className={cn(newBest && "pointer-events-none opacity-0")}>
+              {/* The screen's heading, by role rather than an h1: the global
+                h1 rule in index.css is unlayered and would beat this line's
+                own size. */}
+              <p
+                role="heading"
+                aria-level={1}
+                className="truncate text-small font-semibold text-muted-foreground"
+              >
+                {dayLabel ?? liftDayLine(sessionName)}
+              </p>
+              <SessionClock
+                key={sessionStartedAt}
+                startedAt={sessionStartedAt}
+              />
+            </div>
+            <NewBestMoment
+              variant="pill"
+              moment={newBest}
+              onDismiss={() => {
+                haptic("soft");
+                clearNewBest();
+              }}
+              className="absolute inset-0 mx-auto"
+            />
           </div>
           <div className="flex justify-end">
             {finishEarlyOffered && (
@@ -3017,7 +2893,10 @@ export default function WorkoutSession({
                 variant="secondary"
                 className={SECONDARY_ON_CARD_EDGE}
                 aria-label="Finish workout"
-                onClick={completeSession}
+                onClick={() => {
+                  haptic("medium");
+                  completeSession();
+                }}
               >
                 Finish
               </Button>
@@ -3049,6 +2928,7 @@ export default function WorkoutSession({
           })}
           current={currentExIndex}
           onSelect={(i) => {
+            clearNewBest();
             const setsForEx = setLogs[i] ?? [];
             setCurrentExIndex(i);
             const nextIncomplete = setsForEx.findIndex((_, si) =>
@@ -3059,33 +2939,25 @@ export default function WorkoutSession({
         />
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {/* The list runs on under the dock below it (a new best, Undo),
-            which floats over its foot, frosted, as DS6 asks of what floats
-            (DESIGN_GUIDE §14o). The list keeps the dock's height as scroll
-            padding (`--dock-h`) and as room at its end (`--dock-pad`), so
-            the last row still scrolls clear and the set in hand is never
-            left under a card. */}
           <div
             ref={contentRef}
             data-workout-list
-            onScroll={releaseRoom}
-            className="flex-1 space-y-4 overflow-y-auto px-4 pb-[var(--dock-pad,1rem)] scroll-pt-3 scroll-pb-[var(--dock-h,0px)] motion-safe:scroll-smooth short:space-y-3"
+            className="flex-1 space-y-3 overflow-y-auto px-4 pb-4 scroll-pt-3 motion-safe:scroll-smooth short:space-y-2"
           >
             {/* The exercise in hand, one to a screen (owner, 5 December
               2026): its drawing as large as the phone allows, the rest's
               ring in its place while one runs, then its name. The box is
               one height in both, so nothing under it moves when a rest
-              starts or ends: 22% of the screen, so on a 393 × 852 phone the
-              set's weight and reps end above the dock's Undo, and a tap on
-              their plus cannot land on it. An exercise change brings it
-              back to the top of the list. */}
+              starts or ends, sized so the entire drawing/ring, set chips,
+              steppers, and Last time cue fit cleanly above Log set on a
+              standard phone without scrolling or clipping the top edge. */}
             <div
               ref={headerRef}
               data-guide-anchor={setHelpRequest > 0 ? "first-set" : undefined}
               tabIndex={-1}
               className="scroll-mt-3 pt-1"
             >
-              <div className="relative h-[clamp(144px,22dvh,224px)] short:h-[120px]">
+              <div className="relative h-[clamp(140px,20dvh,208px)] short:h-[116px]">
                 <AnimatePresence initial={false}>
                   {rest ? (
                     <m.div
@@ -3180,7 +3052,7 @@ export default function WorkoutSession({
               </div>
               <div
                 key={`ex-head-${safeExIndex}`}
-                className={cn("mt-3 text-center", exEnters)}
+                className={cn("mt-2 text-center", exEnters)}
               >
                 <p className="text-small font-semibold text-muted-foreground">
                   <span className="font-mono tabular-nums">
@@ -3266,7 +3138,7 @@ export default function WorkoutSession({
                     }. Change set type`}
                     aria-haspopup="dialog"
                     onClick={() => {
-                      haptic(10);
+                      haptic("light");
                       setTypeSheet(currentSetIndex);
                     }}
                     className="-ml-1 flex min-h-11 items-center gap-2 rounded-xl px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
@@ -3343,7 +3215,11 @@ export default function WorkoutSession({
                           currentExIndex,
                           currentSetIndex,
                           "weight",
-                          kitLoadToKg(value, liftUnit, currentExercise.exerciseId)
+                          kitLoadToKg(
+                            value,
+                            liftUnit,
+                            currentExercise.exerciseId
+                          )
                         )
                       }
                       onLess={() =>
@@ -3446,7 +3322,7 @@ export default function WorkoutSession({
                     disabled={!focusOpen || !focusPrior}
                     onClick={() => {
                       if (!focusPrior) return;
-                      haptic(10);
+                      haptic("select");
                       if (!focusTimed && focusPrior.weight > 0)
                         updateSetLog(
                           currentExIndex,
@@ -3535,7 +3411,7 @@ export default function WorkoutSession({
                           className="px-2 text-xs text-muted-foreground"
                           aria-label={`Clear RPE for ${lowerFirst(focusName)}`}
                           onClick={(event) => {
-                            haptic(10);
+                            haptic("soft");
                             event.currentTarget
                               .closest("[data-rpe-row]")
                               ?.querySelector<HTMLButtonElement>(
@@ -3600,6 +3476,7 @@ export default function WorkoutSession({
                   <Button
                     variant="ghost"
                     onClick={() => {
+                      haptic("light");
                       hasEnteredValues.current = true;
                       setExerciseNotes((prev) => ({
                         ...prev,
@@ -3643,7 +3520,10 @@ export default function WorkoutSession({
                   variant="ghost"
                   size="md"
                   className="-mr-2 -mt-2 min-h-11 text-xs text-muted-foreground"
-                  onClick={() => setShowRPE(!showRPE)}
+                  onClick={() => {
+                    haptic("select");
+                    setShowRPE(!showRPE);
+                  }}
                 >
                   {showRPE ? "Hide RPE" : "Show RPE"}
                 </Button>
@@ -3784,7 +3664,7 @@ export default function WorkoutSession({
                       onClick={() => {
                         removeSet(currentExIndex, typeSheet);
                         setTypeSheet(null);
-                        haptic(10);
+                        haptic("medium");
                       }}
                       className="flex w-full min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-semibold text-destructive-strong transition-colors hover:bg-muted"
                     >
@@ -3816,40 +3696,6 @@ export default function WorkoutSession({
             >
               Add exercise
             </Button>
-          </div>
-
-          {/* Docked over the foot of the list, by the thumb that just
-            logged the set: a new best, and Undo for the set just done
-            (`secondary`, not the warning register: undoing a mis-tap is a
-            benign low-emphasis action). It pulls itself up over the list
-            by its own height (`--dock-h`), takes no taps itself, only its
-            cards do, and is held to the list's own box, so at large text
-            on a small phone it never climbs over the exercise bars. */}
-          <div
-            ref={setDock}
-            data-workout-dock
-            className="pointer-events-none relative z-10 -mt-[var(--dock-h,0px)] flex max-h-[var(--dock-room,100%)] shrink-0 flex-col overflow-y-auto pt-2"
-          >
-            <NewBestMoment
-              moment={newBest}
-              onUndo={newBestUndo ? handleUndo : undefined}
-              className="pointer-events-auto mx-4 mb-3 dock-glass"
-            />
-            {/* No entrance: it comes back after every set and clears after
-              4 s, and a fade there only delayed the one tap it offers. */}
-            {lastCompleted && !newBestUndo && (
-              <div data-dock-undo className="mb-3 flex justify-center">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={handleUndo}
-                  leftIcon={<RotateCcw className="size-3.5" />}
-                  className="pointer-events-auto min-h-11 dock-glass"
-                >
-                  Undo last set
-                </Button>
-              </div>
-            )}
           </div>
 
           {countInSeconds.seconds !== null && (
@@ -3888,101 +3734,118 @@ export default function WorkoutSession({
           </div>
         )}
 
-        {/* The one button (owner, 5 December 2026): it logs the set in
-          hand and says which, with its figures, so a glance confirms what
-          a tap will save. Neutral, white on dark and ink on light (DS4
-          call 1a): the colour stays on the person's data. Under it, the
-          session so far. */}
+        {/* The primary action bar: logs the set in hand (or advances /
+          finishes). Right after a set is logged, Undo sits inline beside it
+          for 4 s with zero layout shift and zero overlap over the Weight
+          and Reps steppers. Under it, the session so far. */}
         <div
           data-workout-bar
           className="border-t border-border/50 bg-background px-4 pb-2 pt-3 short:pt-2"
         >
-          {(() => {
-            const allSetsComplete = isExerciseDone(currentSets);
-            const next = nextIncompleteSet(setLogs, currentExIndex);
-            const big = "min-h-16 rounded-2xl text-lg font-bold";
-            if (allSetsComplete && !next) {
-              return (
-                <Button
-                  variant="neutral"
-                  size="lg"
-                  className={big}
-                  fullWidth
-                  // Everything skipped with nothing done leaves nothing to save.
-                  disabled={
-                    !setLogs.some((sets) =>
-                      sets.some((set) => set.completed && set.type !== "warmup")
-                    )
-                  }
-                  onClick={completeSession}
-                  leftIcon={<Trophy className="size-5" aria-hidden="true" />}
-                >
-                  Finish workout
-                </Button>
-              );
-            }
-            if (allSetsComplete) {
-              return (
-                <Button
-                  variant="neutral"
-                  size="lg"
-                  className={big}
-                  fullWidth
-                  onClick={() => {
-                    if (next) {
-                      haptic("select");
-                      setCurrentExIndex(next.exerciseIndex);
-                      setCurrentSetIndex(next.setIndex);
-                    }
-                  }}
-                  rightIcon={
-                    <ArrowRight className="size-5" aria-hidden="true" />
-                  }
-                >
-                  Next exercise
-                </Button>
-              );
-            }
-            return (
+          <div className="flex items-stretch gap-2">
+            {lastCompleted && (
               <Button
-                variant="neutral"
+                variant="secondary"
                 size="lg"
-                className={cn(big, "h-auto py-2")}
-                fullWidth
-                data-guide-anchor={
-                  setHelpRequest === 0 && firstWorkout && currentExIndex === 0
-                    ? "first-set"
-                    : undefined
-                }
-                onClick={() => {
-                  if (countInSeconds.seconds !== null) countInSeconds.skip();
-                  stopRest();
-                  void completeSet();
-                }}
-                disabled={!focusOpen}
+                aria-label="Undo last set"
+                onClick={handleUndo}
+                leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
+                className="min-h-16 shrink-0 rounded-2xl px-4 text-sm font-semibold"
               >
-                {/* One span, so the Button's gap cannot open between the
-                  words and the figures; the figures go under the words
-                  when the text is large. */}
-                {focusSet ? (
-                  <span className="text-balance">
-                    Log {focusType === "warmup" ? "warm-up" : "set"}{" "}
-                    <span className="font-mono tabular-nums">
-                      {setOrdinal(currentSets, currentSetIndex)}
-                    </span>{" "}
-                    <span className="text-base font-semibold opacity-70">
-                      ·{" "}
+                Undo
+              </Button>
+            )}
+            {(() => {
+              const allSetsComplete = isExerciseDone(currentSets);
+              const next = nextIncompleteSet(setLogs, currentExIndex);
+              const big =
+                "min-h-16 w-full min-w-0 flex-1 rounded-2xl text-lg font-bold";
+              if (allSetsComplete && !next) {
+                return (
+                  <Button
+                    variant="neutral"
+                    size="lg"
+                    className={big}
+                    // Everything skipped with nothing done leaves nothing to save.
+                    disabled={
+                      !setLogs.some((sets) =>
+                        sets.some(
+                          (set) => set.completed && set.type !== "warmup"
+                        )
+                      )
+                    }
+                    onClick={() => {
+                      haptic("medium");
+                      completeSession();
+                    }}
+                    leftIcon={<Trophy className="size-5" aria-hidden="true" />}
+                  >
+                    Finish workout
+                  </Button>
+                );
+              }
+              if (allSetsComplete) {
+                return (
+                  <Button
+                    variant="neutral"
+                    size="lg"
+                    className={big}
+                    onClick={() => {
+                      if (next) {
+                        clearNewBest();
+                        haptic("select");
+                        setCurrentExIndex(next.exerciseIndex);
+                        setCurrentSetIndex(next.setIndex);
+                      }
+                    }}
+                    rightIcon={
+                      <ArrowRight className="size-5" aria-hidden="true" />
+                    }
+                  >
+                    Next exercise
+                  </Button>
+                );
+              }
+              return (
+                <Button
+                  variant="neutral"
+                  size="lg"
+                  className={cn(big, "h-auto py-2")}
+                  data-guide-anchor={
+                    setHelpRequest === 0 && firstWorkout && currentExIndex === 0
+                      ? "first-set"
+                      : undefined
+                  }
+                  onClick={() => {
+                    if (countInSeconds.seconds !== null) countInSeconds.skip();
+                    stopRest();
+                    void completeSet();
+                  }}
+                  disabled={!focusOpen}
+                >
+                  {/* One span, so the Button's gap cannot open between the
+                    words and the figures; the figures go under the words
+                    when the text is large. */}
+                  {focusSet ? (
+                    <span className="text-balance">
+                      Log {focusType === "warmup" ? "warm-up" : "set"}{" "}
                       <span className="font-mono tabular-nums">
-                        {nextSetLoad(focusSet, currentExercise, liftUnit)}
+                        {setOrdinal(currentSets, currentSetIndex)}
+                      </span>{" "}
+                      <span className="text-base font-semibold opacity-70">
+                        ·{" "}
+                        <span className="font-mono tabular-nums">
+                          {nextSetLoad(focusSet, currentExercise, liftUnit)}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                ) : (
-                  "Log set"
-                )}
-              </Button>
-            );
-          })()}
+                  ) : (
+                    "Log set"
+                  )}
+                </Button>
+              );
+            })()}
+          </div>
           <p className="mt-1.5 text-center text-micro text-muted-foreground">
             <span className="font-mono tabular-nums">{totalSetsCompleted}</span>{" "}
             of <span className="font-mono tabular-nums">{totalSetsTotal}</span>{" "}

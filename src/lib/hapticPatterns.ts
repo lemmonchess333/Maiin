@@ -54,6 +54,7 @@ export type HapticFeedback =
 export type HapticSignature =
   | "tick"
   | "go"
+  | "split"
   | "setLogged"
   | "newBest"
   | "restOver"
@@ -95,6 +96,10 @@ export const SIGNATURES: Record<HapticSignature, HapticShape> = {
       { at: 0, value: 1 },
       { at: 0.24, value: 0 },
     ],
+  },
+  /** A run split (km, mile, or time mark): two crisp rising taps. */
+  split: {
+    events: [tap(0, 0.8, 0.55), tap(0.11, 0.9, 0.65)],
   },
   /** A set ticked off: a dull clunk and its rebound, like a bar set down. */
   setLogged: { events: [tap(0, 0.95, 0.2), tap(0.075, 0.4, 0.15)] },
@@ -151,6 +156,7 @@ export const PRIORITY: Record<HapticName, number> = {
   go: 85,
   intervalHard: 84,
   intervalEasy: 83,
+  split: 82,
   error: 80,
   warning: 78,
   success: 75,
@@ -249,6 +255,7 @@ export const FALLBACK: Record<
 > = {
   tick: "medium",
   go: "heavy",
+  split: "medium",
   setLogged: "heavy",
   newBest: "success",
   restOver: "warning",

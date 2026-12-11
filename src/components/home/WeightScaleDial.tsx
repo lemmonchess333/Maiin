@@ -129,7 +129,7 @@ export default function WeightScaleDial({
       // A fast swipe crosses many detents; avoid flooding the native bridge.
       const now = performance.now();
       if (now - lastHaptic.current >= 40) {
-        haptic("light");
+        haptic("select");
         lastHaptic.current = now;
       }
     }

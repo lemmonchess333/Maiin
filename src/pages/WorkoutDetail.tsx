@@ -30,6 +30,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
+import { goBackOr } from "@/lib/backNavigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -157,7 +158,8 @@ function formatComparisonDelta(
   }
   if (cmp.currentTopWeightKg > 0 && cmp.previousTopWeightKg > 0) {
     if (cmp.weightDeltaKg !== 0) {
-      const displayDelta = Math.round(loadIn(Math.abs(cmp.weightDeltaKg), unit) * 10) / 10;
+      const displayDelta =
+        Math.round(loadIn(Math.abs(cmp.weightDeltaKg), unit) * 10) / 10;
       const sign = cmp.weightDeltaKg > 0 ? "+" : "−";
       return `${sign}${displayDelta} ${liftUnitLabel(unit)} top set vs last`;
     }
@@ -617,12 +619,15 @@ function WorkoutDetailContent() {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <div className="px-[16px] pt-4 space-y-4">
+      <div className="pt-2 space-y-4">
         <IconButton
           icon={<ChevronLeft className="size-5" />}
           aria-label="Back"
           variant="ghost"
-          onClick={() => navigate(-1)}
+          onClick={() => {
+            haptic("light");
+            goBackOr(navigate, historyReturnTo ?? "/history");
+          }}
         />
 
         {/* Header (DS3), as RunDetail's: the sport, the session's name, when. */}

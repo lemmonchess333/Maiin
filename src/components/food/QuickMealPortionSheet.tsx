@@ -56,7 +56,9 @@ export default function QuickMealPortionSheet({
     setMode(next);
     if (next === "grams" && recipe && cookedGrams) {
       setAmount(
-        String(Math.max(1, Math.round(cookedGrams / Math.max(1, recipe.servings))))
+        String(
+          Math.max(1, Math.round(cookedGrams / Math.max(1, recipe.servings)))
+        )
       );
     } else {
       setAmount("1");
@@ -66,11 +68,7 @@ export default function QuickMealPortionSheet({
   const number = Number(amount.replace(",", "."));
   const numericFormat = /^\d+(?:[.,]\d+)?$/.test(amount);
   const maxAmount =
-    recipe && mode === "grams"
-      ? MAX_GRAMS
-      : recipe
-        ? MAX_RECIPE_SERVINGS
-        : 20;
+    recipe && mode === "grams" ? MAX_GRAMS : recipe ? MAX_RECIPE_SERVINGS : 20;
   const valid = numericFormat && number > 0 && number <= maxAmount;
 
   const recipeScaled =
@@ -121,7 +119,10 @@ export default function QuickMealPortionSheet({
 
   const stepGrams = (delta: number) => {
     const base = valid ? number : 0;
-    const next = Math.min(MAX_GRAMS, Math.max(GRAM_STEP, Math.round(base + delta)));
+    const next = Math.min(
+      MAX_GRAMS,
+      Math.max(GRAM_STEP, Math.round(base + delta))
+    );
     haptic("select");
     setAmount(String(next));
   };
@@ -181,7 +182,7 @@ export default function QuickMealPortionSheet({
         if (!open && !pending.current) onClose();
       }}
     >
-      <div className="px-4 pb-6 pt-3 space-y-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 space-y-3">
         {recipe && cookedGrams && (
           <SegmentedControl
             ariaLabel="Portion unit"
@@ -276,15 +277,21 @@ export default function QuickMealPortionSheet({
         )}
         {valid ? (
           <>
-            <p className={cn("text-sm font-mono tabular-nums", readoutTickClass)}>
+            <p
+              className={cn("text-sm font-mono tabular-nums", readoutTickClass)}
+            >
               {scaledCal} {CALORIE_UNIT} · P {scaledPro}g · C {scaledCarb}g · F{" "}
               {scaledFat}g
             </p>
             <PortionLeftLine
               day={day}
               portion={{
-                calories: recipeScaled ? recipeScaled.calories : meal.cal * number,
-                protein: recipeScaled ? recipeScaled.protein : meal.pro * number,
+                calories: recipeScaled
+                  ? recipeScaled.calories
+                  : meal.cal * number,
+                protein: recipeScaled
+                  ? recipeScaled.protein
+                  : meal.pro * number,
               }}
             />
           </>

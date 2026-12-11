@@ -65,7 +65,7 @@ function FoodDateBar({
       <button
         type="button"
         onClick={() => {
-          haptic();
+          haptic("select");
           onPrev();
         }}
         disabled={!canGoBack}
@@ -125,14 +125,19 @@ function FoodDateBar({
           min={minDate}
           max={maxDate}
           aria-label="Select date"
-          onChange={(e) => e.target.value && onPick(e.target.value)}
+          onChange={(e) => {
+            if (e.target.value) {
+              haptic("select");
+              onPick(e.target.value);
+            }
+          }}
           className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
         />
       </div>
       <button
         type="button"
         onClick={() => {
-          haptic();
+          haptic("select");
           onNext();
         }}
         disabled={!canGoForward}

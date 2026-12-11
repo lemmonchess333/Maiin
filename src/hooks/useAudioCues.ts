@@ -180,9 +180,8 @@ export function useAudioCues(
 
       if (currentPaceSec > 0) splitPaces.current.push(currentPaceSec);
 
-      /* Haptic burst for split milestone. lib/haptic routes through
-         Capacitor on iOS where navigator.vibrate is a no-op. */
-      haptic([60, 40, 60]);
+      /* Crisp double-tap signature for split milestone. */
+      haptic("split");
 
       const variant = bumpVariant();
       const count =
@@ -206,7 +205,7 @@ export function useAudioCues(
       const currentMark = Math.floor(elapsed / 300);
       if (currentMark > lastTimeCue.current && currentMark > 0) {
         lastTimeCue.current = currentMark;
-        haptic([60, 40, 60]);
+        haptic("split");
         speak(timeCue(currentMark * 5, distance, unit));
       }
     },

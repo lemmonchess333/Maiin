@@ -506,8 +506,8 @@ it("a supported PR appears only on its row and Undo removes it", async () => {
   expect(h.success).not.toHaveBeenCalled();
   expect(h.message).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  // The best names the set just done, so its card carries the Undo.
-  fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
+  // Undo sits inline in the bottom bar for both normal and PR sets.
+  fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
   expect(bestChips()).toHaveLength(0);
 });
 
@@ -518,7 +518,7 @@ const follows = (earlier: Node, later: Node) =>
     Node.DOCUMENT_POSITION_FOLLOWING) !==
   0;
 
-describe("the new-best moment (DS3)", () => {
+describe("the new-best moment (non-blocking header pill)", () => {
   const seedBest = (bucket: "8rm" | "3rm" = "8rm") => {
     h.user = { uid: "pr-user" };
     seedFirestore({
@@ -550,77 +550,39 @@ describe("the new-best moment (DS3)", () => {
   };
   const spoken = () => screen.queryByText(/^New best on /);
 
-  it("says a set that beat the best on the spot: the lift, the figure, what it beat", async () => {
+  it("announces a new best in the top bar without blocking steppers, with full spoken status", async () => {
     seedBest();
     await act(async () => {
       openSession();
     });
     liftFirstSet("62.5");
-    const card = screen.getByTestId("new-best-moment");
-    expect(card).toHaveTextContent("Test exercise");
-    expect(card).toHaveTextContent("62.5 kg × 8");
-    expect(card).toHaveTextContent("Was 60 kg × 8, 1 Jul");
+    const pill = screen.getByTestId("new-best-moment");
+    expect(pill).toHaveTextContent("New best · Test exercise");
+    expect(pill).toHaveTextContent("62.5 kg × 8");
+    // No floating bottom dock overlaying Weight/Reps steppers.
+    expect(document.querySelector("[data-workout-dock]")).toBeNull();
     expect(spoken()).toHaveAttribute("role", "status");
     expect(spoken()?.textContent).toBe(
       "New best on Test exercise: 62.5 kg for 8 reps. Previous best 60 kg for 8 reps."
     );
   });
 
-  /* The rest takes the drawing's place at the head of the list; the
-     best docks by the button that logged the set, so both are on screen
-     at once. */
-  it("shows with the rest timer when the set that earned it starts a rest", async () => {
+  it("sits above the rest timer and never stacks over the steppers or bottom bar", async () => {
     seedBest();
     await act(async () => {
       openSession();
     });
     liftFirstSet("62.5");
-    const card = screen.getByTestId("new-best-moment");
+    const pill = screen.getByTestId("new-best-moment");
     const timer = screen.getByRole("group", { name: "Rest timer" });
-    expect(follows(timer, card)).toBe(true);
-    expect(follows(card, logButton())).toBe(true);
+    const undo = screen.getByRole("button", { name: "Undo last set" });
+    expect(follows(pill, timer)).toBe(true);
+    expect(follows(timer, logButton())).toBe(true);
+    // Undo lives inside the pinned bottom bar beside Log set.
+    expect(undo.closest("[data-workout-bar]")).not.toBeNull();
   });
 
-  /* DS6 step 5: the dock floats over the foot of the list, frosted, and
-     the list keeps its height as room at its end and as scroll padding,
-     written before the set row is asked into view. */
-  it("docks over the foot of the list, taking taps only on its cards", async () => {
-    seedBest();
-    await act(async () => {
-      openSession();
-    });
-    liftFirstSet("62.5");
-    const card = screen.getByTestId("new-best-moment");
-    const dock = card.closest("[data-workout-dock]") as HTMLElement;
-    const list = document.querySelector("[data-workout-list]") as HTMLElement;
-    expect(dock).not.toBeNull();
-    // The dock follows the list and pulls itself up over its foot by its
-    // own height, so it floats there rather than taking the list's room.
-    expect(dock.parentElement).toBe(list.parentElement);
-    expect(dock.previousElementSibling).toBe(list);
-    expect(list).toHaveClass("flex-1", "overflow-y-auto");
-    expect(dock.className).toContain("-mt-[var(--dock-h,0px)]");
-    expect(dock.className).toMatch(/\brelative z-10\b/);
-    // Held to the list's own box: the exercises' bars stay clear.
-    expect(dock.className).toContain("max-h-[var(--dock-room,100%)]");
-    expect(dock.className).toMatch(/\bpointer-events-none\b/);
-    expect(card.className).toMatch(/\bpointer-events-auto\b/);
-  });
-
-  it("frosts the new best's card on the element that fades it", async () => {
-    seedBest();
-    await act(async () => {
-      openSession();
-    });
-    liftFirstSet("62.5");
-    expect(screen.getByTestId("new-best-moment").className).toMatch(
-      /\bdock-glass\b/
-    );
-  });
-
-  it("keeps Last time's line whole above the bar", () => {
-    // A 500 px list whose figures end 450 px down and whose Last time line
-    // ends at 540 px: the figures fit, the line would be cut by 40 px.
+  it("keeps the exercise head unclipped when Weight and Reps fit in the list", () => {
     const client = vi
       .spyOn(HTMLElement.prototype, "clientHeight", "get")
       .mockImplementation(function (this: HTMLElement) {
@@ -642,11 +604,10 @@ describe("the new-best moment (DS3)", () => {
         weight: 60,
         lastPerformance: { sets: 3, reps: 8, weight: 60, completed: true },
       });
-      expect(
-        screen.getByRole("button", { name: /^Last time / })
-      ).toHaveAttribute("data-set-cue");
+      // Figures fit inside the 500px viewport (450 + 8 <= 500), so top stays
+      // 0 and the drawing / rest ring at the top is never clipped.
       expect(scroll.calls.at(-1)?.options).toEqual({
-        top: 40,
+        top: 0,
         behavior: "instant",
       });
     } finally {
@@ -656,29 +617,11 @@ describe("the new-best moment (DS3)", () => {
     }
   });
 
-  it("keeps the dock's height as room under the list before the set is placed", async () => {
-    // jsdom lays nothing out: a 500 px list holding 1200 px, a 236 px dock
-    // while it holds a card, and the set's weight and reps ending 600 px
-    // down the list.
-    const height = vi
-      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.hasAttribute("data-workout-list")) return 500;
-        return this.hasAttribute("data-workout-dock") &&
-          this.querySelector('[data-testid="new-best-moment"]')
-          ? 236
-          : 0;
-      });
+  it("scrolls only as far as needed when Weight and Reps themselves exceed a short viewport", () => {
     const client = vi
       .spyOn(HTMLElement.prototype, "clientHeight", "get")
       .mockImplementation(function (this: HTMLElement) {
         return this.hasAttribute("data-workout-list") ? 500 : 0;
-      });
-    // Content past the list's foot, so none of its end is in view.
-    const content = vi
-      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        return this.hasAttribute("data-workout-list") ? 1200 : 0;
       });
     const rects = vi
       .spyOn(HTMLElement.prototype, "getBoundingClientRect")
@@ -688,153 +631,43 @@ describe("the new-best moment (DS3)", () => {
       });
     const scroll = stubListScroll();
     try {
-      seedBest();
-      await act(async () => {
-        openSession();
+      openSession();
+      // 600 + 8 - 500 = 108px so the steppers clear the bottom bar.
+      expect(scroll.calls.at(-1)?.options).toEqual({
+        top: 108,
+        behavior: "instant",
       });
-      liftFirstSet("62.5");
-      const list = document.querySelector("[data-workout-list]") as HTMLElement;
-      const dock = document.querySelector("[data-workout-dock]") as HTMLElement;
-      await vi.waitFor(() =>
-        expect(list.style.getPropertyValue("--dock-h")).toBe("236px")
-      );
-      expect(dock.style.getPropertyValue("--dock-h")).toBe("236px");
-      // Its ceiling is the list's own box.
-      expect(dock.style.getPropertyValue("--dock-room")).toBe("500px");
-      // The place asked for after the set already saw the room: just far
-      // enough that the figures, and 8 px under them, clear the card:
-      // 600 + 8 - (500 - 236).
-      expect(scroll.calls.at(-1)).toMatchObject({
-        dockH: "236px",
-        options: { top: 344 },
-      });
-      expect(list.className).toContain("pb-[var(--dock-pad,1rem)]");
-      // The room at the end: the dock's height and a margin.
-      expect(list.style.getPropertyValue("--dock-pad")).toBe("252px");
-      expect(list.className).toContain("scroll-pb-[var(--dock-h,0px)]");
     } finally {
-      height.mockRestore();
       client.mockRestore();
-      content.mockRestore();
       rects.mockRestore();
       scroll.restore();
     }
   });
 
-  /* jsdom has no ResizeObserver: a stand-in that records what it was
-     asked to watch, and lets a test say a size changed. */
-  const stubResizeObserver = () => {
-    const made: {
-      cb: () => void;
-      watched: Element[];
-      disconnected: boolean;
-    }[] = [];
-    class FakeResizeObserver {
-      private entry;
-      constructor(cb: () => void) {
-        this.entry = { cb, watched: [] as Element[], disconnected: false };
-        made.push(this.entry);
-      }
-      observe(el: Element) {
-        if (!this.entry.watched.includes(el)) this.entry.watched.push(el);
-      }
-      unobserve() {}
-      disconnect() {
-        this.entry.disconnected = true;
-      }
-    }
-    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
-    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
-      fn(0);
-      return 0;
+  it("clears the top-bar PR pill immediately when tapped, when steppers are edited, or when a non-PR set is logged", async () => {
+    seedBest();
+    await act(async () => {
+      openSession();
     });
-    return made;
-  };
-
-  it("follows the dock's own size changes, and lets go of it when the screen goes", async () => {
-    const made = stubResizeObserver();
-    let dockHeight = 236;
-    const height = vi
-      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.hasAttribute("data-workout-list")) return 500;
-        return this.hasAttribute("data-workout-dock") ? dockHeight : 0;
-      });
-    try {
-      seedBest();
-      await act(async () => {
-        openSession();
-      });
-      liftFirstSet("62.5");
-      const list = document.querySelector("[data-workout-list]") as HTMLElement;
-      const dock = document.querySelector("[data-workout-dock]") as HTMLElement;
-      const observer = made.find((o) => o.watched.includes(dock));
-      expect(observer?.watched).toContain(list);
-      // A word wraps in the card: no render, only the observer.
-      dockHeight = 260;
-      act(() => observer?.cb());
-      expect(list.style.getPropertyValue("--dock-h")).toBe("260px");
-      expect(dock.style.getPropertyValue("--dock-h")).toBe("260px");
-      cleanup();
-      expect(observer?.disconnected).toBe(true);
-    } finally {
-      height.mockRestore();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("keeps the room in view when a card leaves at the list's end, and lets it go on a scroll back", async () => {
-    // On main a card leaving grew the list's box and moved no row. Here
-    // the list's end room must not shrink under rows in view, or the
-    // list's scroll would clamp and the rows drop under the thumb.
-    const made = stubResizeObserver();
-    let dockHeight = 236;
-    const height = vi
-      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.hasAttribute("data-workout-list")) return 500;
-        return this.hasAttribute("data-workout-dock") ? dockHeight : 0;
-      });
-    try {
-      seedBest();
-      await act(async () => {
-        openSession();
-      });
-      liftFirstSet("62.5");
-      const list = document.querySelector("[data-workout-list]") as HTMLElement;
-      const room = () => parseFloat(list.style.getPropertyValue("--dock-pad"));
-      // 748 px of rows, then the room; scrolled to the very end.
-      let top = 500;
-      Object.defineProperty(list, "clientHeight", { value: 500 });
-      Object.defineProperty(list, "scrollHeight", {
-        get: () => 748 + room(),
-      });
-      Object.defineProperty(list, "scrollTop", {
-        get: () => top,
-        set: (v: number) => {
-          top = v;
-        },
-      });
-      expect(room()).toBe(252);
-      // The new best goes: the dock is 116 px shorter.
-      dockHeight = 120;
-      const observer = made.find((o) =>
-        o.watched.includes(
-          document.querySelector("[data-workout-dock]") as Element
-        )
-      );
-      act(() => observer?.cb());
-      expect(list.style.getPropertyValue("--dock-h")).toBe("120px");
-      // 252 px of room are in view, so the room holds and no row moves.
-      expect(room()).toBe(252);
-      // Scrolled back 200 px: only 52 px of room are in view now.
-      top = 300;
-      fireEvent.scroll(list);
-      expect(room()).toBe(136);
-    } finally {
-      height.mockRestore();
-      vi.unstubAllGlobals();
-    }
+    liftFirstSet("62.5");
+    expect(screen.getByTestId("new-best-moment")).toBeInTheDocument();
+    // Tap to dismiss
+    fireEvent.click(screen.getByTestId("new-best-moment"));
+    await vi.waitFor(() =>
+      expect(screen.queryByTestId("new-best-moment")).toBeNull()
+    );
+    // Log a higher PR, then edit next set's weight -> clears pill immediately
+    fireEvent.change(setField("Set 2", "weight"), {
+      target: { value: "65" },
+    });
+    logOutstandingSet(0);
+    expect(screen.getByTestId("new-best-moment")).toBeInTheDocument();
+    fireEvent.change(setField("Set 3", "weight"), {
+      target: { value: "55" },
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByTestId("new-best-moment")).toBeNull()
+    );
   });
 
   it("stays quiet for a set that did not beat the best", async () => {
@@ -866,31 +699,20 @@ describe("the new-best moment (DS3)", () => {
     expect(screen.queryByTestId("new-best-moment")).toBeNull();
   });
 
-  it("goes when the set is undone, with the record it announced", async () => {
+  it("goes when the set is undone via the inline Undo button, with the record it announced", async () => {
     seedBest();
     await act(async () => {
       openSession();
     });
     liftFirstSet("62.5");
     expect(screen.getByTestId("new-best-moment")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
     expect(spoken()).toBeNull();
+    expect(outstandingChips()).toHaveLength(3);
+    expect(bestChips()).toHaveLength(0);
     await vi.waitFor(() =>
       expect(screen.queryByTestId("new-best-moment")).toBeNull()
     );
-  });
-
-  it("carries its own Undo, since it covers the bottom of the list", async () => {
-    seedBest();
-    await act(async () => {
-      openSession();
-    });
-    liftFirstSet("62.5");
-    fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
-    // The set is open again, and the best went with it.
-    expect(outstandingChips()).toHaveLength(3);
-    expect(bestChips()).toHaveLength(0);
-    expect(spoken()).toBeNull();
   });
 
   it("goes when that set is corrected, since the figure it named changed", async () => {
@@ -914,7 +736,7 @@ describe("the new-best moment (DS3)", () => {
     );
   });
 
-  it("goes by itself after a few seconds, after the undo window", async () => {
+  it("goes by itself after 3.5 seconds while Undo stays available for 4 seconds", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -924,26 +746,22 @@ describe("the new-best moment (DS3)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     liftFirstSet("62.5");
     expect(
-      screen.getByRole("button", { name: "Undo this set" })
+      screen.getByRole("button", { name: "Undo last set" })
     ).toBeInTheDocument();
-    // Past the 4 s undo window, the best is still on screen, without
-    // an Undo that would no longer work.
-    await act(async () => vi.advanceTimersByTime(4100));
-    expect(spoken()).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Undo this set" })).toBeNull();
-    await act(async () => vi.advanceTimersByTime(2000));
-    vi.useRealTimers();
+    await act(async () => vi.advanceTimersByTime(3600));
     expect(spoken()).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Undo last set" })
+    ).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTime(500));
+    vi.useRealTimers();
+    expect(screen.queryByRole("button", { name: "Undo last set" })).toBeNull();
     await vi.waitFor(() =>
       expect(screen.queryByTestId("new-best-moment")).toBeNull()
     );
   });
 
   it("finishes with the best from before the workout, however many steps it took", async () => {
-    // Three rising sets in one rep range are three moments, each against
-    // the set before it, which the moment dates "today". The finish sums
-    // up the workout, so its "Was" is the best the lifter came in with:
-    // "Was 65 kg × 8" there reads as the old best and is not.
     seedBest();
     await act(async () => {
       openSession();
@@ -956,11 +774,10 @@ describe("the new-best moment (DS3)", () => {
     };
     lift(1, "62.5");
     lift(2, "65");
-    // The first set's card may still be leaving as the second arrives.
     expect(
-      screen.getAllByTestId("new-best-moment").map((card) => card.textContent)
-    ).toContainEqual(expect.stringContaining("Was 62.5 kg × 8, today"));
-    // The last set finishes the workout.
+      screen.getAllByTestId("new-best-moment").map((pill) => pill.textContent)
+    ).toContainEqual(expect.stringContaining("65 kg × 8"));
+    // The last set finishes the workout, where the full New bests card waits.
     lift(3, "67.5");
     await vi.waitFor(() =>
       expect(screen.getByRole("button", { name: "Save workout" })).toBeVisible()

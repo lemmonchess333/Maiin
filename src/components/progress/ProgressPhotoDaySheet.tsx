@@ -242,10 +242,11 @@ export default function ProgressPhotoDaySheet({
       onOpenChange={(next) => {
         if (!next && !busy) onClose();
       }}
+      dismissible={!busy}
       title={day ? dayLabel(date) : "Add photos"}
       description="Private to your account. Front, side and back are each optional."
     >
-      <div className="space-y-4 px-5 pb-5 pt-3">
+      <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-5 pb-5 pt-3">
         {!day && dateEditor}
 
         <div className="grid grid-cols-3 gap-2">

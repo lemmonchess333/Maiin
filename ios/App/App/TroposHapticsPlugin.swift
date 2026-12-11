@@ -42,6 +42,20 @@ final class TroposHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     private var selectionGenerator: UISelectionFeedbackGenerator?
     private var notificationGenerator: UINotificationFeedbackGenerator?
 
+    override func load() {
+        super.load()
+        DispatchQueue.main.async {
+            // Warm the two most frequent UIKit generators on boot so the
+            // very first tap lands without Taptic Engine wake latency.
+            _ = self.impactGenerator("light")
+            if self.selectionGenerator == nil {
+                let generator = UISelectionFeedbackGenerator()
+                generator.prepare()
+                self.selectionGenerator = generator
+            }
+        }
+    }
+
     // MARK: - UIKit's feedback
 
     /// `{ style: "light" | "medium" | "heavy" | "soft" | "rigid" }`
@@ -58,8 +72,15 @@ final class TroposHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     /// A value moving: a picker's detent, a segmented control's step.
     @objc func selection(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            let generator = self.selectionGenerator ?? UISelectionFeedbackGenerator()
-            self.selectionGenerator = generator
+            let generator: UISelectionFeedbackGenerator
+            if let existing = self.selectionGenerator {
+                generator = existing
+            } else {
+                let created = UISelectionFeedbackGenerator()
+                created.prepare()
+                self.selectionGenerator = created
+                generator = created
+            }
             generator.selectionChanged()
             generator.prepare()
             call.resolve()
@@ -75,8 +96,15 @@ final class TroposHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
         default: type = .success
         }
         DispatchQueue.main.async {
-            let generator = self.notificationGenerator ?? UINotificationFeedbackGenerator()
-            self.notificationGenerator = generator
+            let generator: UINotificationFeedbackGenerator
+            if let existing = self.notificationGenerator {
+                generator = existing
+            } else {
+                let created = UINotificationFeedbackGenerator()
+                created.prepare()
+                self.notificationGenerator = created
+                generator = created
+            }
             generator.notificationOccurred(type)
             generator.prepare()
             call.resolve()

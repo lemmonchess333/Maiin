@@ -181,9 +181,7 @@ function SplitSparkline({
     >
       {!compact && (
         <div className="flex items-baseline justify-between px-1 mb-1">
-          <p style={{ ...HUD_CAPTION }}>
-            {distanceUnitLabel(unit)} splits
-          </p>
+          <p style={{ ...HUD_CAPTION }}>{distanceUnitLabel(unit)} splits</p>
           <p
             style={{
               ...HUD_CAPTION,
@@ -234,9 +232,7 @@ function SplitSparkline({
                   ...HUD_CAPTION,
                   lineHeight: 1,
                   fontWeight: isBest ? 700 : 500,
-                  color: isBest
-                    ? "rgba(255,255,255,0.9)"
-                    : HUD_SECONDARY.color,
+                  color: isBest ? "rgba(255,255,255,0.9)" : HUD_SECONDARY.color,
                   fontFamily: "var(--font-mono)",
                   fontVariantNumeric: "tabular-nums",
                 }}
@@ -535,13 +531,19 @@ export default function RunBottomSheet({
   }, [snapIdx, snapTops, top]);
 
   const onSheetPointerDown = (e: React.PointerEvent) => {
-    // Let interactive controls keep their taps — don't hijack into a drag.
-    if (
-      (e.target as HTMLElement).closest(
-        "button,[role='button'],a,input,select,textarea"
-      )
-    ) {
-      return;
+    const target = e.target as HTMLElement;
+    const isHandle = Boolean(target.closest("[data-sheet-handle]"));
+    if (!isHandle) {
+      // Let interactive controls keep their taps — don't hijack into a drag.
+      if (target.closest("button,[role='button'],a,input,select,textarea")) {
+        return;
+      }
+      // Let overflowing scroll containers scroll natively on touch; the
+      // drag handle (and non-overflowing sheet surface) still resizes the sheet.
+      const scrollHost = target.closest<HTMLElement>("[data-sheet-scroll]");
+      if (scrollHost && scrollHost.scrollHeight > scrollHost.clientHeight + 2) {
+        return;
+      }
     }
     draggingRef.current = true;
     // Caught mid-settle: the spring stops where the sheet is, so the
@@ -657,7 +659,7 @@ export default function RunBottomSheet({
   }
   useEffect(() => {
     if (!splitBanner) return;
-    haptic("select");
+    haptic("split");
     const timer = window.setTimeout(() => setSplitBanner(null), 4500);
     return () => window.clearTimeout(timer);
   }, [splitBanner]);
@@ -762,6 +764,7 @@ export default function RunBottomSheet({
           // The sheet is the run's dark stage in both themes, so its focus
           // ring is the running coral (5:1 on it), not the lifting purple
           // with a page-coloured offset.
+          data-sheet-handle
           className="flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing select-none flex-shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-running"
           role="button"
           tabIndex={0}
@@ -841,7 +844,10 @@ export default function RunBottomSheet({
               .map((k) => metricItems[k]);
 
             return (
-              <div className="flex-1 flex flex-col px-[20px] pb-6 overflow-y-auto">
+              <div
+                data-sheet-scroll
+                className="flex-1 flex flex-col px-[20px] pb-[calc(1.5rem+var(--safe-bottom))] overflow-y-auto touch-pan-y"
+              >
                 {paceZone && (
                   <div className="-mx-2 mb-1 flex-shrink-0">
                     <PaceZoneBar
@@ -1024,134 +1030,134 @@ export default function RunBottomSheet({
                   />
                 </div>
 
-            {/* Secondary stats pill */}
-            <div
-              className="flex items-center justify-around py-3 mb-5 rounded-2xl flex-shrink-0"
-              style={{
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.07)",
-              }}
-            >
-              <div className="text-center">
-                <p
+                {/* Secondary stats pill */}
+                <div
+                  className="flex items-center justify-around py-3 mb-5 rounded-2xl flex-shrink-0"
                   style={{
-                    fontSize: 18,
-                    fontWeight: 600,
-                    color: "rgba(255,255,255,0.65)",
-                    fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-arena)",
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid rgba(255,255,255,0.07)",
                   }}
                 >
-                  {calories}
-                </p>
-                <p
-                  style={{
-                    ...HUD_CAPTION,
-                    marginTop: 2,
-                  }}
-                >
-                  {/* The unit the run summary and run pages print. */}
-                  {CALORIE_UNIT}
-                </p>
-              </div>
-              <div
-                style={{
-                  width: 1,
-                  height: 28,
-                  background: "rgba(255,255,255,0.08)",
-                }}
-              />
-              <div className="text-center">
-                <p
-                  style={{
-                    fontSize: 18,
-                    fontWeight: 600,
-                    color: "rgba(255,255,255,0.65)",
-                    fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-arena)",
-                  }}
-                >
-                  {elevationLabel(elevation, unit, false)}{" "}
-                  <span
+                  <div className="text-center">
+                    <p
+                      style={{
+                        fontSize: 18,
+                        fontWeight: 600,
+                        color: "rgba(255,255,255,0.65)",
+                        fontVariantNumeric: "tabular-nums",
+                        fontFamily: "var(--font-arena)",
+                      }}
+                    >
+                      {calories}
+                    </p>
+                    <p
+                      style={{
+                        ...HUD_CAPTION,
+                        marginTop: 2,
+                      }}
+                    >
+                      {/* The unit the run summary and run pages print. */}
+                      {CALORIE_UNIT}
+                    </p>
+                  </div>
+                  <div
                     style={{
-                      fontFamily: "var(--font-sans)",
-                      fontSize: 12,
-                      fontWeight: 500,
+                      width: 1,
+                      height: 28,
+                      background: "rgba(255,255,255,0.08)",
                     }}
-                  >
-                    {elevationUnitLabel(unit)}
-                  </span>
-                </p>
-                <p
-                  style={{
-                    ...HUD_CAPTION,
-                    marginTop: 2,
-                  }}
-                >
-                  Elev
-                </p>
-              </div>
-              <div
-                style={{
-                  width: 1,
-                  height: 28,
-                  background: "rgba(255,255,255,0.08)",
-                }}
-              />
-              <div className="text-center">
-                <p
-                  style={{
-                    fontSize: 18,
-                    fontWeight: 600,
-                    color: "rgba(255,255,255,0.65)",
-                    fontVariantNumeric: "tabular-nums",
-                    fontFamily: "var(--font-arena)",
-                  }}
-                >
-                  {splits.length}
-                </p>
-                <p
-                  style={{
-                    ...HUD_CAPTION,
-                    marginTop: 2,
-                  }}
-                >
-                  Splits
-                </p>
-              </div>
-            </div>
-
-            {intervalDisplay}
-
-            {!isPaused && onLap && (
-              <div className="flex justify-center flex-shrink-0">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  aria-label={
-                    manualLapCount > 0
-                      ? `Mark lap ${manualLapCount + 1}`
-                      : "Mark lap"
-                  }
-                  onClick={onLap}
-                  className="min-h-11 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15"
-                >
-                  <Flag className="size-3.5" aria-hidden="true" />
-                  {manualLapCount > 0 ? (
-                    <span>
-                      Lap{" "}
-                      <span className="font-mono tabular-nums">
-                        {manualLapCount + 1}
+                  />
+                  <div className="text-center">
+                    <p
+                      style={{
+                        fontSize: 18,
+                        fontWeight: 600,
+                        color: "rgba(255,255,255,0.65)",
+                        fontVariantNumeric: "tabular-nums",
+                        fontFamily: "var(--font-arena)",
+                      }}
+                    >
+                      {elevationLabel(elevation, unit, false)}{" "}
+                      <span
+                        style={{
+                          fontFamily: "var(--font-sans)",
+                          fontSize: 12,
+                          fontWeight: 500,
+                        }}
+                      >
+                        {elevationUnitLabel(unit)}
                       </span>
-                    </span>
-                  ) : (
-                    "Lap"
-                  )}
-                </Button>
-              </div>
-            )}
+                    </p>
+                    <p
+                      style={{
+                        ...HUD_CAPTION,
+                        marginTop: 2,
+                      }}
+                    >
+                      Elev
+                    </p>
+                  </div>
+                  <div
+                    style={{
+                      width: 1,
+                      height: 28,
+                      background: "rgba(255,255,255,0.08)",
+                    }}
+                  />
+                  <div className="text-center">
+                    <p
+                      style={{
+                        fontSize: 18,
+                        fontWeight: 600,
+                        color: "rgba(255,255,255,0.65)",
+                        fontVariantNumeric: "tabular-nums",
+                        fontFamily: "var(--font-arena)",
+                      }}
+                    >
+                      {splits.length}
+                    </p>
+                    <p
+                      style={{
+                        ...HUD_CAPTION,
+                        marginTop: 2,
+                      }}
+                    >
+                      Splits
+                    </p>
+                  </div>
+                </div>
 
-            {/* Sprint 7: controls migrated to <RunControlButton>.
+                {intervalDisplay}
+
+                {!isPaused && onLap && (
+                  <div className="flex justify-center flex-shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      aria-label={
+                        manualLapCount > 0
+                          ? `Mark lap ${manualLapCount + 1}`
+                          : "Mark lap"
+                      }
+                      onClick={onLap}
+                      className="min-h-11 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15"
+                    >
+                      <Flag className="size-3.5" aria-hidden="true" />
+                      {manualLapCount > 0 ? (
+                        <span>
+                          Lap{" "}
+                          <span className="font-mono tabular-nums">
+                            {manualLapCount + 1}
+                          </span>
+                        </span>
+                      ) : (
+                        "Lap"
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Sprint 7: controls migrated to <RunControlButton>.
                 Each button now carries a compile-time-required
                 aria-label so screen readers announce a real action
                 name ("Pause run" / "Resume run" / "Stop run" /
@@ -1162,126 +1168,132 @@ export default function RunBottomSheet({
                 less playful than the regular Button's 0.97, which
                 is the correct posture for an active-run surface
                 where the user is moving and eyes are off-screen. */}
-            {!isPaused ? (
-              <div className="flex w-full items-center justify-evenly gap-3 flex-shrink-0">
-                {/* Lock */}
-                <RunControlButton
-                  aria-label="Lock screen"
-                  label="Lock"
-                  size="sm"
-                  variant="neutral"
-                  onClick={() => {
-                    onLock();
-                    haptic("light");
-                  }}
-                  icon={
-                    <svg
-                      width="19"
-                      height="19"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.45)"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="3" y="11" width="18" height="11" rx="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                  }
-                />
+                {!isPaused ? (
+                  <div className="flex w-full items-center justify-evenly gap-3 flex-shrink-0">
+                    {/* Lock */}
+                    <RunControlButton
+                      aria-label="Lock screen"
+                      label="Lock"
+                      size="sm"
+                      variant="neutral"
+                      onClick={() => {
+                        onLock();
+                        haptic("light");
+                      }}
+                      icon={
+                        <svg
+                          width="19"
+                          height="19"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.45)"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect x="3" y="11" width="18" height="11" rx="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      }
+                    />
 
-                {/* Pause — big centre */}
-                <RunControlButton
-                  aria-label="Pause run"
-                  label="Pause"
-                  size="lg"
-                  variant="neutral"
-                  onClick={() => {
-                    onPause();
-                    haptic("medium");
-                  }}
-                  icon={
-                    <div className="flex gap-[7px]">
-                      <div
-                        style={{
-                          width: 11,
-                          height: 30,
-                          background: "white",
-                          borderRadius: 6,
-                        }}
-                      />
-                      <div
-                        style={{
-                          width: 11,
-                          height: 30,
-                          background: "white",
-                          borderRadius: 6,
-                        }}
-                      />
-                    </div>
-                  }
-                />
+                    {/* Pause — big centre */}
+                    <RunControlButton
+                      aria-label="Pause run"
+                      label="Pause"
+                      size="lg"
+                      variant="neutral"
+                      onClick={() => {
+                        onPause();
+                        haptic("medium");
+                      }}
+                      icon={
+                        <div className="flex gap-[7px]">
+                          <div
+                            style={{
+                              width: 11,
+                              height: 30,
+                              background: "white",
+                              borderRadius: 6,
+                            }}
+                          />
+                          <div
+                            style={{
+                              width: 11,
+                              height: 30,
+                              background: "white",
+                              borderRadius: 6,
+                            }}
+                          />
+                        </div>
+                      }
+                    />
 
-                {/* Hold-to-finish — restores an end affordance to the active
+                    {/* Hold-to-finish — restores an end affordance to the active
                     state (was Pause→Stop→confirm = 3 taps). Hold ends directly;
                     a tap / keyboard opens the confirm dialog (Discard path). */}
-                <HoldToFinishButton
-                  onFinish={onStop}
-                  onRequestConfirm={() => setShowStopConfirm(true)}
-                />
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-[48px] flex-shrink-0">
-                {/* Stop is a grey ring like Pause and Lock, so Resume is the
+                    <HoldToFinishButton
+                      onFinish={onStop}
+                      onRequestConfirm={() => {
+                        haptic("light");
+                        setShowStopConfirm(true);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center gap-[48px] flex-shrink-0">
+                    {/* Stop is a grey ring like Pause and Lock, so Resume is the
                     paused screen's one filled colour. Stopping keeps the run
                     (its confirm offers End run), so it is not red; red
                     belongs to Discard, which deletes it. It is a hold, as
                     Finish is while running: a hold ends the run, and a tap,
                     a key or a screen reader opens End run?, which keeps
                     Discard and Keep going. */}
-                <HoldToFinishButton
-                  ariaLabel="Hold to stop run"
-                  label="Stop"
-                  size="lg"
-                  onFinish={onStop}
-                  onRequestConfirm={() => setShowStopConfirm(true)}
-                  icon={
-                    <div
-                      style={{
-                        width: 22,
-                        height: 22,
-                        background: "white",
-                        borderRadius: 5,
+                    <HoldToFinishButton
+                      ariaLabel="Hold to stop run"
+                      label="Stop"
+                      size="lg"
+                      onFinish={onStop}
+                      onRequestConfirm={() => {
+                        haptic("light");
+                        setShowStopConfirm(true);
                       }}
+                      icon={
+                        <div
+                          style={{
+                            width: 22,
+                            height: 22,
+                            background: "white",
+                            borderRadius: 5,
+                          }}
+                        />
+                      }
                     />
-                  }
-                />
 
-                {/* Resume */}
-                <RunControlButton
-                  aria-label="Resume run"
-                  label="Resume"
-                  size="lg"
-                  variant="primary"
-                  onClick={() => {
-                    onResume();
-                    haptic("medium");
-                  }}
-                  icon={
-                    <svg
-                      width="28"
-                      height="28"
-                      viewBox="0 0 24 24"
-                      fill="white"
-                    >
-                      <polygon points="6,3 20,12 6,21" />
-                    </svg>
-                  }
-                />
+                    {/* Resume */}
+                    <RunControlButton
+                      aria-label="Resume run"
+                      label="Resume"
+                      size="lg"
+                      variant="primary"
+                      onClick={() => {
+                        onResume();
+                        haptic("medium");
+                      }}
+                      icon={
+                        <svg
+                          width="28"
+                          height="28"
+                          viewBox="0 0 24 24"
+                          fill="white"
+                        >
+                          <polygon points="6,3 20,12 6,21" />
+                        </svg>
+                      }
+                    />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
             );
           })()}
 
@@ -1404,7 +1416,12 @@ export default function RunBottomSheet({
 
         {/* ── SPLITS LIST (middle snap only) ── */}
         {isSplitsView && (
-          <SplitsList splits={splits} distance={distance} unit={unit} />
+          <div
+            data-sheet-scroll
+            className="min-h-0 flex-1 overflow-y-auto touch-pan-y pb-[calc(1rem+var(--safe-bottom))]"
+          >
+            <SplitsList splits={splits} distance={distance} unit={unit} />
+          </div>
         )}
       </m.div>
       {/* Sprint 3: stop-confirmation migrated onto the shared <Dialog>
@@ -1485,6 +1502,7 @@ export default function RunBottomSheet({
               <button
                 type="button"
                 onClick={() => {
+                  haptic("warning");
                   setShowStopConfirm(false);
                   onDiscard();
                 }}
@@ -1495,7 +1513,10 @@ export default function RunBottomSheet({
               </button>
               <button
                 type="button"
-                onClick={() => setShowStopConfirm(false)}
+                onClick={() => {
+                  haptic("light");
+                  setShowStopConfirm(false);
+                }}
                 className="w-full py-3.5 rounded-xl font-semibold text-sm"
                 style={{
                   color: "rgba(255,255,255,0.6)",
@@ -1507,6 +1528,7 @@ export default function RunBottomSheet({
               <button
                 type="button"
                 onClick={() => {
+                  haptic("light");
                   setShowStopConfirm(false);
                   onStop();
                 }}
@@ -1535,6 +1557,7 @@ export default function RunBottomSheet({
                 <button
                   type="button"
                   onClick={() => {
+                    haptic("warning");
                     setShowStopConfirm(false);
                     onDiscard();
                   }}
@@ -1549,7 +1572,10 @@ export default function RunBottomSheet({
               )}
               <button
                 type="button"
-                onClick={() => setShowStopConfirm(false)}
+                onClick={() => {
+                  haptic("light");
+                  setShowStopConfirm(false);
+                }}
                 className="w-full py-3.5 rounded-xl font-semibold text-sm"
                 style={{
                   color: "rgba(255,255,255,0.6)",

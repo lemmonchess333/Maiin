@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { toast } from "@/lib/toast";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useBackDismiss } from "@/lib/backDismiss";
 
 const ALL_CATEGORIES = ["All", ...EXERCISE_CATEGORIES] as const;
 const EQUIPMENT_FILTERS = [
@@ -191,7 +192,10 @@ export default function ExercisePicker({
       selectedCategory === "All"
         ? customExercises
         : customExercises.filter((e) => e.category === selectedCategory);
-    const inCategory: Exercise[] = [...customInCategory, ...catalogueInCategory];
+    const inCategory: Exercise[] = [
+      ...customInCategory,
+      ...catalogueInCategory,
+    ];
     const equipmentMatch =
       EQUIPMENT_FILTERS.find((item) => item.label === selectedEquipment)
         ?.match ?? null;
@@ -348,8 +352,10 @@ export default function ExercisePicker({
     }
   }, [newlySelectedCount, onClose]);
 
-  // With the detail sheet open, Escape belongs to that sheet. While its
-  // progress confirmation is shown, Escape cancels the confirmation and
+  useBackDismiss(open && !detail && !creatorState.open, handleClose);
+
+  // With the detail sheet or custom-exercise creator open, Escape belongs to
+  // that sheet. While progress confirmation is shown, Escape cancels it and
   // keeps the sheet open. Capture before Vaul's own Escape handler.
   useEffect(() => {
     if (!open) return;
@@ -361,11 +367,11 @@ export default function ExercisePicker({
         setPendingProgressName(null);
         return;
       }
-      if (!detail) handleClose();
+      if (!detail && !creatorState.open) handleClose();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, pendingProgressName, detail, handleClose]);
+  }, [open, pendingProgressName, detail, creatorState.open, handleClose]);
 
   const confirmDiscard = () => {
     if (savingRef.current) return;
@@ -405,7 +411,7 @@ export default function ExercisePicker({
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            className="fixed inset-0 z-[69]"
+            className="pointer-events-auto fixed inset-0 z-[69]"
             style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
           />
@@ -420,7 +426,7 @@ export default function ExercisePicker({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ duration: 0.3, ease: EASE_DRAWER }}
-            className="fixed inset-0 z-[70] flex flex-col bg-background"
+            className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
@@ -845,7 +851,9 @@ export default function ExercisePicker({
           {creatorState.open && (
             <Suspense fallback={null}>
               <CreateExerciseSheet
-                key={creatorState.editing?.id ?? creatorState.initialName ?? "new"}
+                key={
+                  creatorState.editing?.id ?? creatorState.initialName ?? "new"
+                }
                 open
                 onClose={() => setCreatorState({ open: false })}
                 initial={creatorState.editing ?? null}

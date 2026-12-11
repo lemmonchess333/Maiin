@@ -252,7 +252,7 @@ export default function ProgrammeWeekSelector({
                         : "")
                 }
                 onClick={() => {
-                  haptic("light");
+                  haptic("select");
                   onSelect(cell.key);
                 }}
                 onKeyDown={(event) => {

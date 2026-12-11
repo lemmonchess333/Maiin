@@ -336,7 +336,10 @@ function FoodSuggestionsDropdown({
               the same rows framed as EXAMPLES, not as their own history. */}
           <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
             {!quickAdd.asExamples && (
-              <Star aria-hidden="true" className="size-3 text-muted-foreground" />
+              <Star
+                aria-hidden="true"
+                className="size-3 text-muted-foreground"
+              />
             )}
             <SectionLabel as="span" tier="section">
               {quickAdd.asExamples ? "Examples" : "Log again"}
@@ -394,7 +397,10 @@ function FoodSuggestionsDropdown({
                   aria-label={`Change portion for ${item.name}`}
                   disabled={quickAdd.adding !== null}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => quickAdd.onEditPortion?.(item)}
+                  onClick={() => {
+                    haptic("light");
+                    quickAdd.onEditPortion?.(item);
+                  }}
                   icon={<Pencil className="size-4" />}
                 />
               )}
@@ -492,7 +498,10 @@ function FoodSuggestionsDropdown({
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onSelectPantry(p)}
+                onClick={() => {
+                  haptic("light");
+                  onSelectPantry(p);
+                }}
                 className="flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2"
               >
                 <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
@@ -514,7 +523,10 @@ function FoodSuggestionsDropdown({
                 <IconButton
                   aria-label={`Change portion for ${p.name}`}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => onEditPantryPortion(p)}
+                  onClick={() => {
+                    haptic("light");
+                    onEditPantryPortion(p);
+                  }}
                   icon={<Pencil className="size-4" />}
                 />
               )}
@@ -529,7 +541,10 @@ function FoodSuggestionsDropdown({
               type="button"
               key={`ai-${i}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onSelectSuggestion(s)}
+              onClick={() => {
+                haptic("light");
+                onSelectSuggestion(s);
+              }}
               className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
             >
               <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
@@ -557,7 +572,10 @@ function FoodSuggestionsDropdown({
               type="button"
               key={`off-${i}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onSelectOff(food)}
+              onClick={() => {
+                haptic("light");
+                onSelectOff(food);
+              }}
               className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border/30 last:border-0"
             >
               <div className="flex items-start justify-between gap-2">
@@ -570,7 +588,7 @@ function FoodSuggestionsDropdown({
                       {food.brand}
                     </p>
                   )}
-                  <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
                     {/* `text-nutrition-strong`, the theme-aware AA step for
                         orange text on a card — not `text-orange-500`, which
                         is raw Tailwind palette (#ff6900) and not a Tropos

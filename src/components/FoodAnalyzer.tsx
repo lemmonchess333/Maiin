@@ -178,8 +178,18 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
   // One converter for OFF data, shared with the Food search results —
   // see src/lib/offNutrition.ts for the per-100 g → per-serving contract.
   const portion = offProductToPortion(data.product, "Barcode item");
-  const { name, brand, calories, protein, carbs, fat, fiber, sugar, sodium, micros } =
-    portion;
+  const {
+    name,
+    brand,
+    calories,
+    protein,
+    carbs,
+    fat,
+    fiber,
+    sugar,
+    sodium,
+    micros,
+  } = portion;
 
   return {
     foodName: name,
@@ -1130,7 +1140,11 @@ export default function FoodAnalyzer({
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="secondary"
-              onClick={handleResetAll}
+              onClick={() => {
+                haptic("light");
+                handleResetAll();
+                setCameraOpen(true);
+              }}
               leftIcon={<RotateCcw className="size-4" />}
             >
               Try again

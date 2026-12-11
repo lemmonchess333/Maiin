@@ -98,10 +98,11 @@ export default function RunCropSheet({
       onOpenChange={(next) => {
         if (!saving) onOpenChange(next);
       }}
+      dismissible={!saving}
       title="Crop route"
       description="Trim extra GPS points from the start or end of this run. Splits, laps, pace, and distance recalculate automatically."
     >
-      <div className="space-y-4 px-4">
+      <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-4 pb-6">
         <div className="space-y-3">
           <div className="space-y-1">
             <div className="flex items-baseline justify-between gap-3 text-sm">

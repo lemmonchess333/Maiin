@@ -276,6 +276,7 @@ export default function TrainingBlockCard({
   );
 
   const start = async () => {
+    if (busy) return;
     setBusy(true);
     const ok = await onStart({
       focus,
@@ -287,11 +288,12 @@ export default function TrainingBlockCard({
     });
     setBusy(false);
     if (!ok) {
+      haptic("error");
       toast.error("Couldn’t start the block. Nothing changed. Try again.");
       return;
     }
     setShowCreate(false);
-    haptic("light");
+    haptic("success");
     toast.success(
       focus !== currentFocus
         ? `${focusLabel(focus)}, ${duration} weeks. Your programme’s updated.`
@@ -309,22 +311,24 @@ export default function TrainingBlockCard({
     outcome: "continue" | "repeat" | "adjust" | "new",
     opts: { keepFocus: boolean; endedEarly: boolean }
   ) => {
-    if (!block) return false;
+    if (!block || busy) return false;
     setBusy(true);
     // The block stays open until its record is saved. The archive id is the
     // block's own, so trying again rewrites the same document.
     if (!(await archiveBlock(toArchive(block, outcome, opts.endedEarly)))) {
       setBusy(false);
+      haptic("error");
       toast.error("Couldn’t close the block. Try again.");
       return false;
     }
     const ok = opts.keepFocus ? await onKeepFocus() : await onRelease();
     setBusy(false);
     if (!ok) {
+      haptic("error");
       toast.error("Couldn’t close the block. Try again.");
       return false;
     }
-    haptic("light");
+    haptic("success");
     return true;
   };
 
@@ -773,10 +777,17 @@ export default function TrainingBlockCard({
                     anchorExerciseIds: kept.anchorExerciseIds,
                     why: kept.why,
                   });
-                  if (ok)
+                  if (ok) {
+                    haptic("success");
                     toast.success(
                       `Another ${kept.durationWeeks} weeks. Same focus.`
                     );
+                  } else {
+                    haptic("error");
+                    toast.error(
+                      "Your block closed, but the new one couldn’t start. Start a block from here when you’re ready."
+                    );
+                  }
                 })();
               }}
             >

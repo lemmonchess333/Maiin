@@ -357,6 +357,7 @@ function AccountSectionContent({
 
   const handleSubmitDelete = async () => {
     if (!user || inFlight.current || accountDeleted) return;
+    haptic("heavy");
     inFlight.current = true;
     setDeleteError(null);
     if (usesApple) {
@@ -435,7 +436,7 @@ function AccountSectionContent({
               label="Delete account"
               disabled={busy || accountDeleted}
               onClick={() => {
-                haptic("error");
+                haptic("warning");
                 // P0b: route through the Apple-cancel warning when the
                 // user has an IAP-originated subscription. Apple's API
                 // doesn't expose admin cancellation; we must hand them

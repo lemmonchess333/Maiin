@@ -43,6 +43,8 @@ import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 import { POST_PHOTOS_COPY } from "@/components/social/postPhotosCopy";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { postPhotosOf, type PostPhoto } from "@/lib/postPhotos";
@@ -165,7 +167,10 @@ function ActivityPostPage({
 
   const back = (
     <Button
-      onClick={() => navigate(-1)}
+      onClick={() => {
+        haptic("light");
+        goBackOr(navigate, "/social");
+      }}
       variant="ghost"
       size="sm"
       leftIcon={<ChevronLeft className="size-4" />}
@@ -203,7 +208,7 @@ function ActivityPostPage({
             linkToPost={false}
             onComment={() => setFocusComment((n) => n + 1)}
             commentDelta={commentDelta}
-            onDeleted={() => navigate(-1)}
+            onDeleted={() => goBackOr(navigate, "/social")}
           />
           {read.item.authorId === uid && (
             <OwnPostPhotos

@@ -143,10 +143,11 @@ export default function ProgressPhotoCompareSheet({
       onOpenChange={(next) => {
         if (!next && !sharing) onClose();
       }}
+      dismissible={!sharing}
       title="Compare"
       description="Two days side by side, pose against pose."
     >
-      <div className="space-y-4 px-5 pb-5 pt-3">
+      <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-5 pb-5 pt-3">
         <div className="grid grid-cols-2 gap-2">
           {daySelect("Before", before, setBefore)}
           {daySelect("After", after, setAfter)}

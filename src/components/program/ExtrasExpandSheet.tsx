@@ -66,7 +66,7 @@ export default function ExtrasExpandSheet({
       title={dateKey ? `Extra runs on ${dateLabel}` : "Extra runs"}
       hideHeader
     >
-      <div className="px-5 pb-6 pt-4 space-y-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4 space-y-3">
         {/* Drag handle (BottomSheet hides its own when hideHeader). */}
         <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
         <div>
@@ -160,10 +160,7 @@ function ExtraRunListItem({
         "hover:border-border"
       )}
     >
-      <Footprints
-        className="size-4 shrink-0 text-running"
-        aria-hidden="true"
-      />
+      <Footprints className="size-4 shrink-0 text-running" aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">
           {distanceText}

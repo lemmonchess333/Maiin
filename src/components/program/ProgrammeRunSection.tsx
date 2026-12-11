@@ -138,6 +138,7 @@ import type {
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { haptic } from "@/lib/haptic";
+import { unlockSpeech } from "@/lib/speechUnlock";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import {
   planningEasyPaceSPerKm,
@@ -1185,11 +1186,21 @@ export default function ProgrammeRunSection({
   // raceGoal cleared) — the race is done and recorded — unless a
   // newer future race was set during recovery, in which case
   // race_prep is preserved and only the recovery phase clears.
+  const recoveryBusyRef = useRef(false);
+  const realignBusyRef = useRef(false);
+
   async function handleSkipRecoveryEarly(): Promise<void> {
+    if (recoveryBusyRef.current) return;
+    recoveryBusyRef.current = true;
     try {
       await skipRecoveryEarly();
+      haptic("success");
     } catch (e) {
+      haptic("error");
       logger.error("[handleSkipRecoveryEarly] failed", e);
+      toast.error("Couldn’t end recovery early. Try again.");
+    } finally {
+      recoveryBusyRef.current = false;
     }
   }
 
@@ -1197,10 +1208,13 @@ export default function ProgrammeRunSection({
   // (keeping the race date) and toasts the timing result — compressed, or the
   // honest finish-safely line below the taper floor.
   async function handleRealign(): Promise<void> {
+    if (realignBusyRef.current) return;
+    realignBusyRef.current = true;
     try {
       const result = await realignRacePlan();
       // A refusal or a failed save has already been said by the writer.
       if (result.status === "applied" && raceGoal) {
+        haptic("success");
         toast.success(
           realignResultMessage({
             timing: result.timing,
@@ -1210,7 +1224,11 @@ export default function ProgrammeRunSection({
         );
       }
     } catch (e) {
+      haptic("error");
       logger.error("[handleRealign] failed", e);
+      toast.error("Couldn’t realign your race plan. Try again.");
+    } finally {
+      realignBusyRef.current = false;
     }
   }
 
@@ -1961,6 +1979,7 @@ export default function ProgrammeRunSection({
                       // startUrl carries ?template=&scheduledRunId= so the run
                       // fulfils this exact planned slot (claim-map binding).
                       const url = selectedRun.startUrl ?? FREE_RUN_URL;
+                      if (selectedIsToday) unlockSpeech();
                       navigate(selectedIsToday ? withStartOnArrival(url) : url);
                     }}
                     onManage={() => {
@@ -2055,6 +2074,14 @@ export default function ProgrammeRunSection({
                     haptic();
                     navigate(FREE_RUN_URL);
                   }}
+                  onManage={
+                    selectedRun.status === "skipped" || selectedRun.isCompleted
+                      ? () => {
+                          haptic();
+                          openRunPage(selectedDateKey);
+                        }
+                      : undefined
+                  }
                   action={
                     selectedRun.isCompleted && selectedSavedRunId ? (
                       <div className="space-y-2">
