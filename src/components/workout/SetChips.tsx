@@ -1,4 +1,10 @@
-import { EASE_OUT, EASE_OVERSHOOT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_BASE,
+  DURATION_SLOW,
+  EASE_OUT,
+  EASE_OVERSHOOT,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import { useEffect, useId, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Check, ChevronDown, Plus, Trophy } from "lucide-react";
@@ -213,7 +219,7 @@ function DoneMark({ completed, best }: { completed: boolean; best: boolean }) {
       data-testid="set-check-mark"
       initial={fresh ? { scale: 0.72 } : false}
       animate={{ scale: 1 }}
-      transition={{ duration: 0.3, ease: EASE_OVERSHOOT }}
+      transition={{ duration: DURATION_SLOW, ease: EASE_OVERSHOOT }}
       className="flex"
     >
       {best ? (
@@ -235,7 +241,11 @@ function DoneMark({ completed, best }: { completed: boolean; best: boolean }) {
             d="M4 12l5 5L20 6"
             initial={fresh ? { pathLength: 0 } : false}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.22, ease: EASE_OUT, delay: 0.09 }}
+            transition={{
+              duration: DURATION_BASE,
+              ease: EASE_OUT,
+              delay: 0.09,
+            }}
           />
         </svg>
       )}

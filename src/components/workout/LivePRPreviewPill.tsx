@@ -6,7 +6,7 @@ import { isBodyweightExerciseId } from "@/lib/exercises";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import type { LiveSetPRPreview } from "@/lib/prTracking";
 
 /**
@@ -52,7 +52,7 @@ export default function LivePRPreviewPill({
           initial={reducedMotion ? false : { opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-          transition={{ duration: 0.18, ease: EASE_OUT }}
+          transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
           className="flex justify-center"
         >
           <span className="inline-flex items-center gap-1.5 rounded-2xl bg-achievement/15 px-3 py-1.5 text-xs font-semibold leading-snug text-achievement-strong">

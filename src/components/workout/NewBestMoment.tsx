@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { AnimatePresence, m } from "framer-motion";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -109,7 +109,7 @@ export default function NewBestMoment({
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
             whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-            transition={{ duration: 0.2, ease: EASE_OUT }}
+            transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
             className={cn(
               "inline-flex min-h-11 max-w-full flex-col items-center justify-center rounded-2xl bg-achievement-bg px-3 py-1 text-center ring-1 ring-inset ring-achievement/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               className
@@ -135,7 +135,7 @@ export default function NewBestMoment({
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.25, ease: EASE_OUT }}
+            transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
             className={cardClasses({
               ...(compact ? { size: "compact" } : {}),
               className: cn(

@@ -1,10 +1,10 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
- * Content taking its placeholder's place fades in over 200 ms where the
+ * Content taking its placeholder's place fades in over DURATION_BASE where the
  * placeholder was (Pol1), rather than popping in. The placeholder holds
  * the content's shape, so this is the only movement there is.
  *
@@ -31,7 +31,7 @@ export default function ArrivalFade({
     <m.div
       initial={fade ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: EASE_OUT }}
+      transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
       onAnimationComplete={fade ? onArrived : undefined}
       className={className}
     >
