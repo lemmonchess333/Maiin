@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
@@ -183,7 +185,10 @@ export default function League() {
   return (
     <div className="space-y-4">
       <Button
-        onClick={() => navigate(-1)}
+        onClick={() => {
+          haptic("light");
+          goBackOr(navigate, "/social");
+        }}
         variant="ghost"
         size="sm"
         leftIcon={<ChevronLeft className="size-4" />}
@@ -342,9 +347,7 @@ function StandingRow({
       aria-current={self ? "true" : undefined}
       className={cn(
         "flex flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-3",
-        self
-          ? "border border-primary/25 bg-primary/10"
-          : "bg-card surface-flat"
+        self ? "border border-primary/25 bg-primary/10" : "bg-card surface-flat"
       )}
     >
       <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center text-sm font-bold font-mono tabular-nums text-foreground">

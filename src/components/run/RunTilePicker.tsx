@@ -127,7 +127,7 @@ export default function RunTilePicker({
 
       {/* From the top, under the heading: centred, the tiles left a blank
           third of the screen above them on a tall phone. */}
-      <div className="flex-1 flex flex-col gap-3 min-h-0 pt-2">
+      <div className="flex-1 flex flex-col gap-3 min-h-0 overflow-y-auto pt-2 pb-[calc(1rem+var(--safe-bottom))]">
         {repeatOpt && (
           /* RUN-04: recognition row for the user's recurring type. Same
              onPickType gesture path as the tiles (audio primes, config via

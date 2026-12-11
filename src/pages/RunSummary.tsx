@@ -58,6 +58,8 @@ import {
 } from "@/lib/finishMoment";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { formatClock } from "@/utils/formatters";
+import { haptic } from "@/lib/haptic";
+import { goBackOr } from "@/lib/backNavigation";
 import SegmentedControl from "../components/ui/SegmentedControl";
 import SplitsTable from "../components/run/SplitsTable";
 import BestEffortsCard from "../components/run/BestEffortsCard";
@@ -1447,6 +1449,7 @@ export default function RunSummary() {
      return, so a hook call would violate rules-of-hooks. */
   const handleDiscard = () => {
     if (isInvalid) {
+      haptic("medium");
       // Phase B3: invalid-run shortcut also clears any persisted
       // snapshot so the discarded run can't be resurrected by the
       // chooser on next /run open.
@@ -1459,6 +1462,7 @@ export default function RunSummary() {
       }
       navigate("/");
     } else {
+      haptic("warning");
       setShowDiscardConfirm(true);
     }
   };
@@ -1475,6 +1479,7 @@ export default function RunSummary() {
        this stops a flap if the user mashes it. */
     if (savingRef.current) return;
     savingRef.current = true;
+    haptic("medium");
     setSaveStatus("saving");
     setSaveError(null);
 
@@ -1799,6 +1804,7 @@ export default function RunSummary() {
       });
       setSaveStatus("saved");
       setSaveError(null);
+      haptic("success");
 
       // The complete run is now durable in the retry queue. The active-run
       // snapshot can be cleared without losing the recovery copy.
@@ -1833,6 +1839,7 @@ export default function RunSummary() {
       const message = appErrorMessage(error, "Couldn’t save this run");
       setSaveStatus("error");
       setSaveError(message);
+      haptic("error");
       /* Toast still fires as supplementary feedback for users who
          scrolled away or have the app backgrounded; the inline retry
          banner above the action row is the durable affordance. */
@@ -1843,6 +1850,7 @@ export default function RunSummary() {
   };
 
   const handleShare = () => {
+    haptic("light");
     setShareOpen(true);
   };
 
@@ -1976,10 +1984,10 @@ export default function RunSummary() {
   return (
     <div
       className="min-h-screen bg-background text-foreground"
-      // Outside Layout, so it pads for the status bar itself.
+      // Outside Layout, so it pads for the status bar and home indicator itself.
       style={{
         paddingTop: "var(--safe-top)",
-        paddingBottom: "var(--page-bottom-pad)",
+        paddingBottom: "var(--safe-bottom)",
       }}
     >
       {/* Back sits over the run's band, out of the way of its map. */}
@@ -1993,7 +2001,16 @@ export default function RunSummary() {
           aria-label="Back"
           variant="secondary"
           className="bg-background/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background!"
-          onClick={() => navigate(-1)}
+          onClick={() => {
+            haptic("light");
+            if (!saved) {
+              // Avoid navigate(-1) back into /run while the finished snapshot
+              // is still stored (which immediately bounces back to /run-summary).
+              navigate("/program?tab=run", { replace: true });
+            } else {
+              goBackOr(navigate, "/program?tab=run");
+            }
+          }}
           icon={<ArrowLeft className="size-4" aria-hidden="true" />}
         />
       </div>
@@ -2761,7 +2778,10 @@ export default function RunSummary() {
                  finish has (App1 Q30). Only rendered in the valid-run path
                  (this whole stack is), post-save. */
               <RecoveryFoodButton
-                onClick={() => navigate(recoveryFoodPath("run"))}
+                onClick={() => {
+                  haptic("light");
+                  navigate(recoveryFoodPath("run"));
+                }}
               />
             )}
 
@@ -2815,7 +2835,10 @@ export default function RunSummary() {
                       ref={doneRef}
                       variant="neutral"
                       className="flex-[1.4]"
-                      onClick={() => navigate("/program?tab=run")}
+                      onClick={() => {
+                        haptic("light");
+                        navigate("/program?tab=run");
+                      }}
                     >
                       Done
                     </Button>
@@ -2931,6 +2954,7 @@ export default function RunSummary() {
         confirmLabel="Discard"
         destructive
         onConfirm={() => {
+          haptic("heavy");
           setShowDiscardConfirm(false);
           if (user?.uid) {
             clearStoredRun(user.uid);

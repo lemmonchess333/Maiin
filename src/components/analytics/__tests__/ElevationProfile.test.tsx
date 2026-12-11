@@ -76,7 +76,7 @@ describe("ElevationProfile — interactive touch/pointer scrubbing", () => {
     expect(readout.textContent).toMatch(/km/);
     expect(readout.textContent).toMatch(/\+\d+\.\d%/);
     expect(onScrubPoint).toHaveBeenLastCalledWith(points[2]);
-    expect(hapticMock).toHaveBeenCalledWith("tick");
+    expect(hapticMock).toHaveBeenCalledWith("select");
 
     // Drag to end (index 4 → 140 m)
     fireEvent.pointerMove(surface, {

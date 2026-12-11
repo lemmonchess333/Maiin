@@ -498,6 +498,31 @@ export default function FoodCameraModal({
     };
   }, [open, facing]);
 
+  /* The analysis overlay is visually opaque but the camera chrome under
+     it stayed focusable and operable — a keyboard/screen-reader user
+     could Tab past the failure actions onto invisible controls and
+     fire a BLIND capture. `inert` on the under-chrome removes it from
+     both the tab order and the a11y tree while the overlay is up; the
+     top-bar X deliberately stays live (the escape hatch). Declared above
+     the barcode effect so live ZXing scanning pauses while an overlay
+     (loading, locked, or failure) is shown. */
+  const overlayUp = Boolean(loading || locked || failure);
+  const overlayUpRef = useRef(overlayUp);
+  useEffect(() => {
+    overlayUpRef.current = overlayUp;
+  }, [overlayUp]);
+  const prevFailureRef = useRef(failure);
+  useEffect(() => {
+    if (open && failure && failure !== prevFailureRef.current) {
+      haptic("error");
+    }
+    prevFailureRef.current = open ? failure : null;
+  }, [open, failure]);
+
+  // Pause live barcode scanning when a failure or Pro-lock overlay is shown,
+  // without tearing down an in-flight lookup when `loading` toggles true.
+  const barcodeOverlayBlocked = Boolean(failure || locked);
+
   // barcode scanning
   useEffect(() => {
     if (!open) return;
@@ -509,6 +534,12 @@ export default function FoodCameraModal({
       stopZXingRef.current = null;
       // Coming back to Barcode looks every code up afresh.
       lastFailedCodeRef.current = null;
+      return;
+    }
+
+    if (barcodeOverlayBlocked) {
+      stopZXingRef.current?.();
+      stopZXingRef.current = null;
       return;
     }
 
@@ -551,7 +582,7 @@ export default function FoodCameraModal({
           ) => {
             // ignore noisy errors
             if (err) void err;
-            if (!result) return;
+            if (!result || overlayUpRef.current) return;
 
             const text = String(result.getText?.() ?? result.text ?? "").trim();
             const failed = lastFailedCodeRef.current;
@@ -582,6 +613,7 @@ export default function FoodCameraModal({
                any other failure is tried again after a pause, so the code
                scans once the connection is back. */
             if (cancelled) return;
+            haptic("error");
             lastFailedCodeRef.current = {
               code: text,
               retryAt:
@@ -624,7 +656,7 @@ export default function FoodCameraModal({
       stopZXingRef.current?.();
       stopZXingRef.current = null;
     };
-  }, [tab, open, barcodeRun]);
+  }, [tab, open, barcodeRun, barcodeOverlayBlocked]);
 
   const pickFromLibrary = () => {
     fileInputRef.current?.click();
@@ -666,9 +698,11 @@ export default function FoodCameraModal({
           setBarcodeFound(true);
           setBarcodeHint("Found it");
           haptic("success");
-          await onBarcodeDetected(code);
+          const result = await onBarcodeDetected(code);
+          if (result) haptic("error");
           setBarcodeHint(BARCODE_HINT);
         } else {
+          haptic("error");
           setBarcodeHint("No barcode found in that photo");
         }
         // Still open (no code, or its lookup failed): scan live again.
@@ -740,14 +774,6 @@ export default function FoodCameraModal({
 
   if (!open) return null;
 
-  /* The analysis overlay is visually opaque but the camera chrome under
-     it stayed focusable and operable — a keyboard/screen-reader user
-     could Tab past the failure actions onto invisible controls and
-     fire a BLIND capture. `inert` on the under-chrome removes it from
-     both the tab order and the a11y tree while the overlay is up; the
-     top-bar X deliberately stays live (the escape hatch). */
-  const overlayUp = Boolean(loading || locked || failure);
-
   /* Shutter also waits for a LIVE stream: in the `idle` state (stream
      starting, or a permission prompt still unanswered) `drawImage` of
      a stream-less video yields a black JPEG that burns a real scan on
@@ -811,6 +837,9 @@ export default function FoodCameraModal({
 
   const handleScanRetry = () => {
     haptic("light");
+    /* Allow re-scanning the same barcode when the user explicitly taps
+       "Scan again" after adjusting light or angle. */
+    lastFailedCodeRef.current = null;
     /* Drop the held frame so the surface returns to the live feed
        (or the blocked-branch upload fallback) ready for another go. */
     setPreview(null);
@@ -825,23 +854,36 @@ export default function FoodCameraModal({
      succeed: normally Retake — but offline, retaking lands on the same
      dead end, while typing works fully offline (local NL parser +
      queue-routed write), so Type-it-instead takes the orange. */
-  const failureButtons = [
+  type FailureActionKey =
+    "retake" | "typed" | "describe" | "details" | "rescan";
+
+  const handleFailureAction = (key: FailureActionKey) => {
+    if (key === "retake" || key === "rescan") {
+      handleScanRetry();
+      return;
+    }
+    haptic("light");
+    if (key === "typed") onRequestTypedInput?.();
+    else if (key === "describe") onDescribeProduct?.();
+    else if (key === "details") onTypeProductDetails?.();
+  };
+
+  const failureButtons: Array<{
+    key: FailureActionKey;
+    icon: React.ReactNode;
+    label: string;
+  }> = [
     {
       key: "retake",
       icon: <Camera className="size-4" />,
       label: cameraBlocked ? "Try another photo" : "Retake photo",
-      onClick: handleScanRetry,
     },
     ...(onRequestTypedInput
       ? [
           {
-            key: "typed",
+            key: "typed" as const,
             icon: <Keyboard className="size-4" />,
             label: "Type it instead",
-            onClick: () => {
-              haptic("light");
-              onRequestTypedInput();
-            },
           },
         ]
       : []),
@@ -852,30 +894,26 @@ export default function FoodCameraModal({
      primary slot. Most products missing from the database are home or
      shop-made, so a description is the likelier way in. Scan again is
      last, for a code read off the wrong pack. */
-  const notFoundButtons = [
+  const notFoundButtons: Array<{
+    key: FailureActionKey;
+    icon: React.ReactNode;
+    label: string;
+  }> = [
     ...(onDescribeProduct
       ? [
           {
-            key: "describe",
+            key: "describe" as const,
             icon: <Keyboard className="size-4" />,
             label: "Describe it",
-            onClick: () => {
-              haptic("light");
-              onDescribeProduct();
-            },
           },
         ]
       : []),
     ...(onTypeProductDetails
       ? [
           {
-            key: "details",
+            key: "details" as const,
             icon: <PenLine className="size-4" />,
             label: "Type details",
-            onClick: () => {
-              haptic("light");
-              onTypeProductDetails();
-            },
           },
         ]
       : []),
@@ -883,7 +921,6 @@ export default function FoodCameraModal({
       key: "rescan",
       icon: <ScanBarcode className="size-4" />,
       label: "Scan again",
-      onClick: handleScanRetry,
     },
   ];
   const actionButtons =
@@ -900,7 +937,7 @@ export default function FoodCameraModal({
         <button
           key={b.key}
           type="button"
-          onClick={b.onClick}
+          onClick={() => handleFailureAction(b.key)}
           className={cn(
             "w-full h-12 rounded-xl text-white font-medium text-sm flex items-center justify-center gap-2",
             i === 0 ? "bg-nutrition-fill" : "bg-white/10"
@@ -973,7 +1010,7 @@ export default function FoodCameraModal({
         {failureCopy ? `${failureCopy.title}. ${failureCopy.sub}` : ""}
       </span>
       {overlayUp && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-hidden bg-black/85 px-8">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-black/85 px-8 pt-[calc(var(--safe-top)+4rem)] pb-[calc(1.5rem+var(--safe-bottom))]">
           {preview && tab !== "barcode" ? (
             <>
               {/* Ambient backdrop — the photo's own colours flood the
@@ -1570,7 +1607,7 @@ export default function FoodCameraModal({
 
       {/* bottom — inert while the overlay is up (see `overlayUp`). */}
       <div
-        className="absolute bottom-0 left-0 right-0 p-4 pb-8"
+        className="absolute bottom-0 left-0 right-0 p-4 pb-[calc(1.5rem+var(--safe-bottom))]"
         inert={overlayUp || undefined}
         data-testid="camera-chrome"
       >
@@ -1590,7 +1627,7 @@ export default function FoodCameraModal({
                 key={key}
                 aria-pressed={tab === key}
                 onClick={() => {
-                  haptic("light");
+                  haptic("select");
                   setTab(key);
                 }}
                 className={cn(

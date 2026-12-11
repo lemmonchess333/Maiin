@@ -36,6 +36,7 @@ import { toast } from "@/lib/toast";
 import { REPORT_CATEGORY_OPTIONS as CATEGORIES } from "@/lib/reportCategories";
 import { Flag, Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 const FREEFORM_MAX = 500;
@@ -137,9 +138,11 @@ export default function ReportForm({
       if (doBlock && blockAvailable) parts.push("user blocked");
       if (doHide && targetType === "activity")
         parts.push("hidden from your feed");
+      haptic("success");
       toast.success(parts.length > 0 ? parts.join(" · ") + "." : "Done.");
       onClose();
     } catch {
+      haptic("error");
       toast.error("Couldn’t complete that. Try again.");
     } finally {
       setSending(false);
@@ -178,11 +181,12 @@ export default function ReportForm({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => {
+                  haptic("select");
                   setCategory(c.value);
                   setSubReason(null);
                 }}
                 className={cn(
-                  "w-full text-left px-3 py-2.5 rounded-lg text-sm border",
+                  "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-sm border",
                   "motion-safe:transition-colors",
                   isSelected
                     ? "border-primary bg-primary/10 text-foreground"
@@ -215,9 +219,12 @@ export default function ReportForm({
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  onClick={() => setSubReason(sr)}
+                  onClick={() => {
+                    haptic("select");
+                    setSubReason(sr);
+                  }}
                   className={cn(
-                    "px-2.5 py-1.5 rounded-lg text-xs font-medium",
+                    "min-h-11 px-3 py-2 rounded-lg text-xs font-medium",
                     "motion-safe:transition-colors",
                     isSelected
                       ? "bg-primary-strong text-primary-foreground"
@@ -320,7 +327,10 @@ function ActionCheckbox({
       type="button"
       role="checkbox"
       aria-checked={checked}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        haptic("select");
+        onChange(!checked);
+      }}
       className={cn(
         "w-full flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left",
         "motion-safe:transition motion-safe:active:scale-[0.99]",

@@ -393,8 +393,10 @@ export function ShareCardSheet({
         outcome,
       });
       if (outcome === "shared" || outcome === "downloaded") {
+        haptic("success");
         onOpenChange(false);
       } else if (outcome === "failed") {
+        haptic("error");
         toast.error("Couldn’t share. Try again.");
       }
     } finally {
@@ -407,8 +409,14 @@ export function ShareCardSheet({
   };
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title="Share">
-      <div className="px-4 pb-6 space-y-4">
+    <BottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Share"
+      overlayClassName="z-[60]"
+      className="z-[70]"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 space-y-4">
         {/* Scaled live preview (the offscreen capture node is separate) */}
         <div className="flex justify-center">
           <m.div

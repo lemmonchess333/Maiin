@@ -8,6 +8,8 @@ import {
 } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
 import {
   Info,
@@ -102,9 +104,7 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 const RenameRunSheet = lazyRetry(
   () => import("@/components/run/RenameRunSheet")
 );
-const RunNotesSheet = lazyRetry(
-  () => import("@/components/run/RunNotesSheet")
-);
+const RunNotesSheet = lazyRetry(() => import("@/components/run/RunNotesSheet"));
 const RunCropSheet = lazyRetry(() => import("@/components/run/RunCropSheet"));
 /* Loaded only when the runner opens the interactive 3D Flyover stage. */
 const RunFlyoverModal = lazyRetry(
@@ -529,7 +529,10 @@ function RunDetailContent() {
           {/* Back button over map */}
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              haptic("light");
+              goBackOr(navigate, historyReturnTo ?? "/history");
+            }}
             aria-label="Back"
             className="absolute top-4 left-4 size-11 rounded-full flex items-center justify-center backdrop-blur-md z-10 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
             style={{
@@ -565,6 +568,7 @@ function RunDetailContent() {
               <button
                 type="button"
                 onClick={() => {
+                  haptic("light");
                   setSelectedSplitKm(null);
                   startReplay();
                 }}
@@ -583,10 +587,13 @@ function RunDetailContent() {
         </div>
       ) : (
         /* No map — show back button inline */
-        <div className="flex items-center gap-3 px-4 pt-12 pb-2">
+        <div className="flex items-center gap-3 pt-2 pb-2">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              haptic("light");
+              goBackOr(navigate, historyReturnTo ?? "/history");
+            }}
             aria-label="Back"
             className="size-11 rounded-full flex items-center justify-center bg-muted"
           >
@@ -612,11 +619,9 @@ function RunDetailContent() {
           "FREE RUN" label + Share pill at 393px (audit #3a/#3b). Only shown
           with a pace-coloured map: a trace, and an average pace to colour
           it against (without one the map draws a plain line). */}
-      {run.points?.length > 1 && avgPace > 0 && (
-        <PaceLegend className="px-[16px]" />
-      )}
+      {run.points?.length > 1 && avgPace > 0 && <PaceLegend />}
 
-      <div className="px-[16px] pt-4 space-y-4">
+      <div className="pt-4 space-y-4">
         {/* Making a segment: under the map it draws on, before the rest. */}
         {segmentRange && user && runId && (
           <Suspense fallback={null}>

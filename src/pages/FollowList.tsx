@@ -13,6 +13,7 @@ import {
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
+import { goBackOr } from "@/lib/backNavigation";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import FollowButton from "@/components/social/FollowButton";
 import { Button } from "@/components/ui/Button";
@@ -142,7 +143,10 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
   return (
     <div className="space-y-4">
       <Button
-        onClick={() => navigate(-1)}
+        onClick={() => {
+          haptic("light");
+          goBackOr(navigate, "/social");
+        }}
         variant="ghost"
         size="sm"
         leftIcon={<ChevronLeft className="size-4" />}

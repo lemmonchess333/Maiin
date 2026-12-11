@@ -308,6 +308,7 @@ export function ManualFoodLogger({
         description={warnDescription}
         confirmLabel="Save anyway"
         cancelLabel="Edit"
+        overSheet
         onConfirm={handleConfirmOverride}
         onCancel={() => setWarnTitle(null)}
       />

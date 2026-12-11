@@ -1,5 +1,6 @@
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { haptic } from "@/lib/haptic";
 import type { Ref } from "react";
 
 interface ConfirmDialogProps {
@@ -83,14 +84,20 @@ export function ConfirmDialogActions({
     <div className="flex flex-wrap gap-2 pt-1">
       <Button
         ref={cancelRef}
-        onClick={onCancel}
+        onClick={() => {
+          haptic("soft");
+          onCancel();
+        }}
         variant="secondary"
         className="min-w-fit flex-1"
       >
         {cancelLabel}
       </Button>
       <Button
-        onClick={onConfirm}
+        onClick={() => {
+          haptic(destructive ? "medium" : "light");
+          onConfirm();
+        }}
         variant={destructive ? "destructive" : "primary"}
         className="min-w-fit flex-1"
       >

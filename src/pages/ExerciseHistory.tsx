@@ -24,6 +24,7 @@ import { liftUnitLabel, liftVolumeIn, wholeLoadIn } from "@/lib/liftLoad";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
+import { goBackOr } from "@/lib/backNavigation";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useSubscription } from "@/lib/subscription";
 import { track } from "@/lib/paywallAnalytics";
@@ -366,7 +367,7 @@ export default function ExerciseHistory() {
 
   const goBack = useCallback(() => {
     haptic("light");
-    navigate(-1);
+    goBackOr(navigate, "/program");
   }, [navigate]);
 
   if (loading && (tab !== "form" || !exercise)) {

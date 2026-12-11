@@ -76,7 +76,10 @@ export default function PerformanceIndexChart({ weeks }: Props) {
   const avgWeeks = averageWeekCount(weeks);
   const canScrub = data.length >= 2;
   const active =
-    canScrub && scrubIndex != null && scrubIndex >= 0 && scrubIndex < data.length
+    canScrub &&
+    scrubIndex != null &&
+    scrubIndex >= 0 &&
+    scrubIndex < data.length
       ? data[scrubIndex]
       : null;
   const scrubFraction =
@@ -99,7 +102,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
     const now = Date.now();
     if (now - lastHapticAtRef.current >= HAPTIC_COOLDOWN_MS) {
       lastHapticAtRef.current = now;
-      haptic("tick");
+      haptic("select");
     }
     setScrubIndex(nextIdx);
   };
@@ -135,6 +138,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
 
       <div
         data-testid="pi-scrub-surface"
+        data-no-page-swipe=""
         className={
           canScrub
             ? "relative touch-pan-y select-none cursor-ew-resize"
@@ -187,18 +191,18 @@ export default function PerformanceIndexChart({ weeks }: Props) {
           </div>
         )}
 
-      <ResponsiveContainer width="100%" height={180}>
-        <AreaChart
-          aria-label="Your score over recent weeks, 0 to 100"
-          data={data}
-          /* No NEGATIVE left margin. Pulling the plot 10px left reclaims
+        <ResponsiveContainer width="100%" height={180}>
+          <AreaChart
+            aria-label="Your score over recent weeks, 0 to 100"
+            data={data}
+            /* No NEGATIVE left margin. Pulling the plot 10px left reclaims
              gutter on a chart whose labels are short, and this one's are
              not: the domain is fixed [0, 100] and the caption above says
              so, so the top gridline must render three digits. 28px of
              axis minus 10px of margin left 18, and "100" clipped to "00"
              — the chart could not draw the number it advertises. */
-          margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
-          /* Hist5f S1: tap-attempt telemetry on the PI chart.
+            margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+            /* Hist5f S1: tap-attempt telemetry on the PI chart.
              onClick on the AreaChart fires when a data-point's
              activeDot is tapped. activePayload[0].payload is the
              tapped week's full record; we only emit chart + binKey
@@ -207,23 +211,23 @@ export default function PerformanceIndexChart({ weeks }: Props) {
              Recharts' typed MouseHandlerDataParam omits the
              `activePayload` field that exists at runtime — narrow
              via a local cast. */
-          onClick={(state) => {
-            const s = state as {
-              activePayload?: Array<{ payload?: { week: string } }>;
-            };
-            const payload = s.activePayload?.[0]?.payload;
-            if (!payload) return;
-            trackHistoryEvent("history_chart_tap_attempted", {
-              chart: "pi",
-              binKey: payload.week,
-            });
-          }}
-        >
-          <ChartAreaGradient id="pi-gradient" color={THEME.brand} />
+            onClick={(state) => {
+              const s = state as {
+                activePayload?: Array<{ payload?: { week: string } }>;
+              };
+              const payload = s.activePayload?.[0]?.payload;
+              if (!payload) return;
+              trackHistoryEvent("history_chart_tap_attempted", {
+                chart: "pi",
+                binKey: payload.week,
+              });
+            }}
+          >
+            <ChartAreaGradient id="pi-gradient" color={THEME.brand} />
 
-          <CartesianGrid {...CHART_GRID_PROPS} />
+            <CartesianGrid {...CHART_GRID_PROPS} />
 
-          {/* The bands, in the plot, where they belong.
+            {/* The bands, in the plot, where they belong.
 
               `computeLoadBand` is a pure function of the PI value —
               85 / 70 / 45 / 25, identical in `src/lib/performanceEngine`
@@ -242,15 +246,15 @@ export default function PerformanceIndexChart({ weeks }: Props) {
               that has two. The lower four zones are one neutral at
               alternating weight so the strips separate; only Overreach
               carries a colour, because only Overreach is a caution. */}
-          {BANDS.map((b, i) => (
-            <ReferenceArea
-              key={b.label}
-              y1={b.from}
-              y2={b.to}
-              fill={b.warn ? THEME.amber : "hsl(var(--muted-foreground))"}
-              fillOpacity={b.warn ? 0.12 : i % 2 === 0 ? 0.09 : 0.05}
-              stroke="none"
-              /* Pinned to the zone's own top edge, not floated in its
+            {BANDS.map((b, i) => (
+              <ReferenceArea
+                key={b.label}
+                y1={b.from}
+                y2={b.to}
+                fill={b.warn ? THEME.amber : "hsl(var(--muted-foreground))"}
+                fillOpacity={b.warn ? 0.12 : i % 2 === 0 ? 0.09 : 0.05}
+                stroke="none"
+                /* Pinned to the zone's own top edge, not floated in its
                  middle. Filmed at `insideRight` first and the reader it
                  was drawn for walked straight into it: this account sits
                  at PI 88-92, so "Overreach" printed across its own data
@@ -262,76 +266,78 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                  phone's text size: the band fills carry the "reference
                  scale, not series" weighting, and a faded word falls
                  below AA. */
-              label={{
-                value: b.label,
-                position: "insideTopRight",
-                fill: "hsl(var(--muted-foreground))",
-                fontSize: "0.75rem",
-              }}
-            />
-          ))}
+                label={{
+                  value: b.label,
+                  position: "insideTopRight",
+                  fill: "hsl(var(--muted-foreground))",
+                  fontSize: "0.75rem",
+                }}
+              />
+            ))}
 
-          <XAxis
-            dataKey="week"
-            tick={CHART_AXIS_TICK}
-            axisLine={false}
-            tickLine={false}
-            /* The shared formatter. Its NaN guard moved into
+            <XAxis
+              dataKey="week"
+              tick={CHART_AXIS_TICK}
+              axisLine={false}
+              tickLine={false}
+              /* The shared formatter. Its NaN guard moved into
                `formatBinLabel` with the parsing, so an unparseable key
                still yields an empty tick rather than "NaN/NaN". */
-            tickFormatter={(v: string | number) =>
-              formatBinLabel(
-                typeof v === "string" ? v : String(v ?? ""),
-                "daily"
-              )
-            }
-          />
+              tickFormatter={(v: string | number) =>
+                formatBinLabel(
+                  typeof v === "string" ? v : String(v ?? ""),
+                  "daily"
+                )
+              }
+            />
 
-          <YAxis
-            domain={[0, 100]}
-            ticks={[0, 25, 50, 75, 100]}
-            tick={CHART_AXIS_TICK}
-            axisLine={false}
-            tickLine={false}
-            /* 32, not the 28 of a chart labelling single digits: three
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 25, 50, 75, 100]}
+              tick={CHART_AXIS_TICK}
+              axisLine={false}
+              tickLine={false}
+              /* 32, not the 28 of a chart labelling single digits: three
                digits need the room. */
-            width={32}
-          />
+              width={32}
+            />
 
-          <Tooltip
-            contentStyle={CHART_TOOLTIP_STYLE}
-            separator={CHART_TOOLTIP_SEPARATOR}
-            labelFormatter={(label) => {
-              const s = typeof label === "string" ? label : String(label ?? "");
-              const d = parseLocalDate(s);
-              if (Number.isNaN(d.getTime())) return "";
-              // Each score covers the seven days ENDING on its date.
-              return `${formatDayMonthYear(addLocalDays(d, -6))} to ${formatDayMonthYear(d)}`;
-            }}
-            formatter={(value, name) => {
-              const labels: Record<string, string> = {
-                pi: "Score",
-                liftLoad: "Lift load",
-                runLoad: "Run load",
-                recovery: "Recovery",
-                // It showed as a raw "avg": the dashed line's key.
-                avg: "Average",
-              };
+            <Tooltip
+              contentStyle={CHART_TOOLTIP_STYLE}
+              separator={CHART_TOOLTIP_SEPARATOR}
+              labelFormatter={(label) => {
+                const s =
+                  typeof label === "string" ? label : String(label ?? "");
+                const d = parseLocalDate(s);
+                if (Number.isNaN(d.getTime())) return "";
+                // Each score covers the seven days ENDING on its date.
+                return `${formatDayMonthYear(addLocalDays(d, -6))} to ${formatDayMonthYear(d)}`;
+              }}
+              formatter={(value, name) => {
+                const labels: Record<string, string> = {
+                  pi: "Score",
+                  liftLoad: "Lift load",
+                  runLoad: "Run load",
+                  recovery: "Recovery",
+                  // It showed as a raw "avg": the dashed line's key.
+                  avg: "Average",
+                };
 
-              const n = typeof name === "string" ? name : String(name ?? "");
-              const v = typeof value === "number" ? value : Number(value ?? 0);
+                const n = typeof name === "string" ? name : String(name ?? "");
+                const v =
+                  typeof value === "number" ? value : Number(value ?? 0);
 
-              return [v, labels[n] || n] as [number, string];
-            }}
-          />
+                return [v, labels[n] || n] as [number, string];
+              }}
+            />
 
-          <Area
-            type="monotone"
-            dataKey="pi"
-            stroke={THEME.brand}
-            strokeWidth={2.5}
-            fill="url(#pi-gradient)"
-            /* Recharts sweeps an area in from the left on mount, over
+            <Area
+              type="monotone"
+              dataKey="pi"
+              stroke={THEME.brand}
+              strokeWidth={2.5}
+              fill="url(#pi-gradient)"
+              /* Recharts sweeps an area in from the left on mount, over
                about a second and a half, driven by requestAnimationFrame
                — so it is not a CSS animation and Playwright's
                `animations: "disabled"` does not touch it. Adding the
@@ -353,8 +359,8 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                in (owner, 29 November 2026, `useChartEntrance`): this chart
                opens in place under "Score details", on a tap made to read
                it, so it stays still, and the cards beside it with it. */
-            isAnimationActive={false}
-            /* One colour, because the zone behind the dot now says what
+              isAnimationActive={false}
+              /* One colour, because the zone behind the dot now says what
                band the week was in. The dot was painted from
                `resolveLoadBand`, which resolves to `computeLoadBand(pi)`
                — so its colour was a function of its own height, and the
@@ -366,44 +372,44 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                as a fixed stroke drew a dark halo on the white light-mode
                card, and the ring is what keeps the dots legible where
                the line doubles back on itself. */
-            dot={(props) => {
-              const { cx, cy, payload } = props as {
-                cx: number;
-                cy: number;
-                payload: { week: string };
-              };
-              return (
-                <circle
-                  key={payload.week}
-                  cx={cx}
-                  cy={cy}
-                  r={3.5}
-                  strokeWidth={1.5}
-                  style={{ fill: THEME.brand, stroke: "hsl(var(--card))" }}
-                />
-              );
-            }}
-            activeDot={{ r: 5, stroke: THEME.brand, strokeWidth: 2 }}
-          />
+              dot={(props) => {
+                const { cx, cy, payload } = props as {
+                  cx: number;
+                  cy: number;
+                  payload: { week: string };
+                };
+                return (
+                  <circle
+                    key={payload.week}
+                    cx={cx}
+                    cy={cy}
+                    r={3.5}
+                    strokeWidth={1.5}
+                    style={{ fill: THEME.brand, stroke: "hsl(var(--card))" }}
+                  />
+                );
+              }}
+              activeDot={{ r: 5, stroke: THEME.brand, strokeWidth: 2 }}
+            />
 
-          {/* P2d pin 5 — "dashed muted-gray average line vs solid
+            {/* P2d pin 5 — "dashed muted-gray average line vs solid
               colored PI series". Specified in the lock, never built.
               After the Area so it draws over the fill rather than under
               it, and `connectNulls` so a week with no baseline behind it
               leaves a gap instead of a drop to zero. */}
-          <Line
-            type="monotone"
-            dataKey="avg"
-            stroke="hsl(var(--muted-foreground))"
-            strokeWidth={1.5}
-            strokeDasharray="4 4"
-            dot={false}
-            activeDot={false}
-            connectNulls={false}
-            isAnimationActive={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+            <Line
+              type="monotone"
+              dataKey="avg"
+              stroke="hsl(var(--muted-foreground))"
+              strokeWidth={1.5}
+              strokeDasharray="4 4"
+              dot={false}
+              activeDot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
 
         {active && (
           <span

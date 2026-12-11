@@ -112,7 +112,7 @@ describe("RunBottomSheet — live split milestone banner", () => {
     const banner1 = screen.getByTestId("live-split-banner");
     expect(banner1).toHaveTextContent(/km 1/i);
     expect(banner1).toHaveTextContent(/\/km/i);
-    expect(hapticMock).toHaveBeenCalledWith("select");
+    expect(hapticMock).toHaveBeenCalledWith("split");
 
     // Auto-dismisses after 4.5s
     act(() => {

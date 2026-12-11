@@ -822,12 +822,17 @@ describe("Upgrade — where 'not now' goes", () => {
   });
 
   it("from anywhere else, 'Not now' goes back, where the page it left keeps its place", () => {
-    renderWithProbe("?from=food");
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(screen.getByLabelText("Current route")).toHaveTextContent(
-      "/settings"
-    );
-    expect(scrollTo).not.toHaveBeenCalled();
+    window.history.replaceState({ idx: 1 }, "");
+    try {
+      renderWithProbe("?from=food");
+      fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+      expect(screen.getByLabelText("Current route")).toHaveTextContent(
+        "/settings"
+      );
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "");
+    }
   });
 
   it("checkout from the trial-ended prompt is attributed to it", async () => {
@@ -987,6 +992,32 @@ describe("Upgrade — checkout return banner", () => {
       "Payment received"
     );
     expect(screen.queryByText("Home screen")).toBeNull();
+  });
+
+  it("closing Upgrade after returning from cancelled checkout routes Home rather than browser back", () => {
+    window.history.replaceState({ idx: 1 }, "");
+    try {
+      render(
+        <MemoryRouter
+          initialEntries={["/external-checkout", "/upgrade?checkout=cancelled"]}
+          initialIndex={1}
+        >
+          <Routes>
+            <Route path="/external-checkout" element={<p>Stripe checkout</p>} />
+            <Route path="/upgrade" element={<Upgrade />} />
+            <Route path="/" element={<p>Home screen</p>} />
+          </Routes>
+        </MemoryRouter>
+      );
+      expect(screen.getByRole("status").textContent).toContain(
+        "Checkout cancelled"
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.getByText("Home screen")).toBeInTheDocument();
+      expect(screen.queryByText("Stripe checkout")).toBeNull();
+    } finally {
+      window.history.replaceState(null, "");
+    }
   });
 });
 

@@ -37,6 +37,8 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { haptic } from "@/lib/haptic";
+import { goBackOr } from "@/lib/backNavigation";
 import { cn } from "@/lib/utils";
 import { THEME } from "@/lib/theme";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -177,7 +179,10 @@ function ProfileUnavailable({ back }: { back: ReactNode }) {
         sub="The account may have been deleted, or the link is out of date."
         action={{
           label: "Go back",
-          onClick: () => navigate(-1),
+          onClick: () => {
+            haptic("light");
+            goBackOr(navigate, "/social");
+          },
           variant: "secondary",
         }}
       />
@@ -189,7 +194,10 @@ function BackButton() {
   const navigate = useNavigate();
   return (
     <Button
-      onClick={() => navigate(-1)}
+      onClick={() => {
+        haptic("light");
+        goBackOr(navigate, "/social");
+      }}
       variant="ghost"
       size="md"
       leftIcon={<ChevronLeft className="size-4" />}
@@ -346,9 +354,11 @@ function ProfileContent({
     try {
       await blockUser(viewerUid, uid);
       addBlocked(uid);
+      haptic("heavy");
       toast.success(`Blocked ${name}`);
-      navigate(-1);
+      goBackOr(navigate, "/social");
     } catch {
+      haptic("error");
       toast.error("Couldn’t block user. Try again.");
     }
   };
@@ -360,8 +370,10 @@ function ProfileContent({
     try {
       await unblockUser(viewerUid, uid);
       removeBlocked(uid);
+      haptic("success");
       toast.success(`Unblocked ${name}`);
     } catch {
+      haptic("error");
       toast.error("Couldn’t unblock. Try again.");
     }
   };
@@ -703,7 +715,9 @@ function ProfileContent({
                           className={cn(
                             "block h-2 rounded-[2.5px]",
                             cell.inFuture && "opacity-25 bg-muted",
-                            !cell.inFuture && cell.kind === "none" && "bg-muted",
+                            !cell.inFuture &&
+                              cell.kind === "none" &&
+                              "bg-muted",
                             cell.kind === "lift" && "bg-lifting",
                             cell.kind === "run" && "bg-running"
                           )}
@@ -823,8 +837,14 @@ function ProfileContent({
                               ? [`${(vol / 1000).toFixed(1)}k`, "lb"]
                               : [String(Math.round(vol)), "lb"]
                             : highlights.lift.volumeKg >= 1000
-                              ? [(highlights.lift.volumeKg / 1000).toFixed(1), "t"]
-                              : [String(Math.round(highlights.lift.volumeKg)), "kg"];
+                              ? [
+                                  (highlights.lift.volumeKg / 1000).toFixed(1),
+                                  "t",
+                                ]
+                              : [
+                                  String(Math.round(highlights.lift.volumeKg)),
+                                  "kg",
+                                ];
                         return (
                           <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
                             {val}{" "}
@@ -850,23 +870,21 @@ function ProfileContent({
               <SectionHeading id="profile-sessions">
                 Recent sessions
               </SectionHeading>
-              {!postsLoading &&
-                !postsFailed &&
-                sportIdentity === "hybrid" && (
-                  <SegmentedControl
-                    ariaLabel="Filter recent sessions"
-                    size="sm"
-                    value={sessionFilter}
-                    onChange={(v) =>
-                      setSessionFilter(v as "all" | "lifts" | "runs")
-                    }
-                    options={[
-                      { value: "all", label: "All" },
-                      { value: "lifts", label: "Lifts" },
-                      { value: "runs", label: "Runs" },
-                    ]}
-                  />
-                )}
+              {!postsLoading && !postsFailed && sportIdentity === "hybrid" && (
+                <SegmentedControl
+                  ariaLabel="Filter recent sessions"
+                  size="sm"
+                  value={sessionFilter}
+                  onChange={(v) =>
+                    setSessionFilter(v as "all" | "lifts" | "runs")
+                  }
+                  options={[
+                    { value: "all", label: "All" },
+                    { value: "lifts", label: "Lifts" },
+                    { value: "runs", label: "Runs" },
+                  ]}
+                />
+              )}
             </div>
             {postsLoading ? (
               <>

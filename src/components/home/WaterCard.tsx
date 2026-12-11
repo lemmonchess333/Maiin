@@ -225,7 +225,7 @@ export default function WaterCard({
        a light tap in `quickLog` as well would double-buzz that one log,
        which is what the crossing is for. (A log made through the size
        sheet keeps the sheet's own haptic and does not reach here.) */
-    if (met && !previous) haptic("heavy");
+    if (met && !previous) haptic("success");
     else haptic();
   }, [ml, targetMl, met, reading]);
 
@@ -533,10 +533,9 @@ export default function WaterCard({
               <button
                 type="button"
                 onClick={() => {
-                  haptic("light");
                   /* The live region is keyed on the total, so the new
-                     total speaks itself once the removal lands. Without
-                     this a screen-reader user hears nothing back. */
+                     total speaks itself once the removal lands — and the
+                     effect owns the single haptic for this update. */
                   announce.current = true;
                   onRemoveDrink?.(newestDrink.id);
                   setJustLogged(null);
@@ -567,7 +566,14 @@ export default function WaterCard({
           {syncStatus || announcement}
         </span>
         {syncStatus && onRetry && (
-          <Button variant="ghost" onClick={onRetry}>
+          <Button
+            variant="ghost"
+            className="relative z-10"
+            onClick={() => {
+              haptic("light");
+              onRetry();
+            }}
+          >
             Retry sync
           </Button>
         )}

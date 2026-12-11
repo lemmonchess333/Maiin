@@ -46,6 +46,8 @@ import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 
 type PostRead =
   | { status: "loading" }
@@ -148,7 +150,10 @@ function SpacePostPage({
 
   const back = (
     <Button
-      onClick={() => navigate(-1)}
+      onClick={() => {
+        haptic("light");
+        goBackOr(navigate, spacePath);
+      }}
       variant="ghost"
       size="sm"
       leftIcon={<ChevronLeft className="size-4" />}

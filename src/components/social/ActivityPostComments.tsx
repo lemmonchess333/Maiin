@@ -78,7 +78,10 @@ export default function ActivityPostComments({
           and Send past the screen. */}
       <div
         className="sticky z-20 -mx-[16px] bg-background/95 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
-        style={{ bottom: "calc(var(--tab-bar-height) + var(--safe-bottom))" }}
+        style={{
+          bottom:
+            "calc(var(--tab-bar-height) + var(--safe-bottom) + var(--mini-bar-height, 0px))",
+        }}
       >
         <CommentComposer
           {...thread.composer}

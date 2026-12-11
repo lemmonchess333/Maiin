@@ -283,6 +283,7 @@ export default function LiftSessionView({
 
   // Exercise management helpers — accept dayIdx to work on any day (auto-save to Firestore)
   const removeExFromDay = async (dayIdx: number, exIndex: number) => {
+    if (isViewingHistory) return;
     const removed = programState.workouts[dayIdx]?.exercises[exIndex];
     if (!removed?.instanceId) return;
     if (!(await removeExerciseFromDay(dayIdx, removed.instanceId))) return;
@@ -310,6 +311,7 @@ export default function LiftSessionView({
   };
 
   const removeExFromDayById = async (dayIdx: number, exerciseId: string) => {
+    if (isViewingHistory) return;
     const exercises = programState.workouts[dayIdx]?.exercises;
     if (!exercises) return;
     const lastIdx = exercises
@@ -329,6 +331,7 @@ export default function LiftSessionView({
     exIndex: number,
     direction: -1 | 1
   ) => {
+    if (isViewingHistory) return;
     const exercises = [...programState.workouts[dayIdx].exercises];
     const newIdx = exIndex + direction;
     if (newIdx < 0 || newIdx >= exercises.length) return;
@@ -349,6 +352,7 @@ export default function LiftSessionView({
     exIndex: number,
     newEx: Exercise
   ) => {
+    if (isViewingHistory) return false;
     const old = programState.workouts[dayIdx].exercises[exIndex];
     if (!old?.instanceId) return false;
     // P6: through the boundary. The identity work — carry the role-level
@@ -363,6 +367,7 @@ export default function LiftSessionView({
   };
 
   const addExercisesToDay = async (dayIdx: number, exercises: Exercise[]) => {
+    if (isViewingHistory) return false;
     // Don't hardcode movementCategory — normalizeExercise infers from
     // the exercise name via inferMovementCategory. Forcing
     // "horizontal_push" was tagging every added exercise (including
@@ -387,6 +392,7 @@ export default function LiftSessionView({
      also open the exercise's history under the menu. */
   const exercisePress = useLongPress<{ dayIndex: number; exIndex: number }>(
     (row, at) => {
+      if (isViewingHistory) return;
       haptic("medium");
       setContextMenu({ ...row, ...at });
     }
@@ -423,6 +429,7 @@ export default function LiftSessionView({
     ex.instanceId ?? `ex-${dayIdx}-${i}`;
 
   const handleDragEnd = async (dayIndex: number, event: DragEndEvent) => {
+    if (isViewingHistory) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -866,7 +873,7 @@ export default function LiftSessionView({
                   needs rows on screen the moment it is tapped. */}
               <div className="space-y-2">
                 {/* ── Exercise Cards ── */}
-                {reorderMode ? (
+                {reorderMode && !isViewingHistory ? (
                   <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
@@ -918,7 +925,11 @@ export default function LiftSessionView({
                             id={rowId(ex, idx, i)}
                             label={ex.name}
                             showHandle={false}
-                            onDelete={() => removeExFromDay(idx, i)}
+                            onDelete={
+                              isViewingHistory
+                                ? undefined
+                                : () => removeExFromDay(idx, i)
+                            }
                           >
                             {/* Removing an exercise was reachable only by
                               swipe or long-press (owner request). The "…"
@@ -948,13 +959,14 @@ export default function LiftSessionView({
                                 type="button"
                                 onClick={() => {
                                   if (exercisePress.swallowClick()) return;
+                                  haptic("light");
                                   navigate(trainExercisePath(ex.name), {
                                     state: { initialTab: "form" },
                                   });
                                 }}
                                 className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors hover:bg-muted/40 active:bg-muted"
                                 onTouchStart={(e) => {
-                                  if (reorderMode) return;
+                                  if (reorderMode || isViewingHistory) return;
                                   exercisePress.start(e, {
                                     dayIndex: idx,
                                     exIndex: i,
@@ -964,10 +976,12 @@ export default function LiftSessionView({
                                 onTouchEnd={exercisePress.end}
                                 onTouchCancel={exercisePress.end}
                                 onContextMenu={(e) => {
+                                  if (isViewingHistory) return;
                                   // D-LIFT-17: long-press is touch-only —
                                   // right-click is its pointer/desktop
                                   // equivalent for the same manage menu.
                                   e.preventDefault();
+                                  haptic("light");
                                   setContextMenu({
                                     dayIndex: idx,
                                     exIndex: i,
@@ -983,30 +997,33 @@ export default function LiftSessionView({
                                   showThumb={false}
                                 />
                               </button>
-                              <IconButton
-                                aria-label={`More options for ${ex.name}`}
-                                aria-haspopup="menu"
-                                aria-expanded={
-                                  contextMenu?.dayIndex === idx &&
-                                  contextMenu?.exIndex === i
-                                }
-                                icon={<MoreHorizontal className="size-5" />}
-                                variant="ghost"
-                                size="md"
-                                className="mr-1 text-muted-foreground"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const r = (
-                                    e.currentTarget as HTMLElement
-                                  ).getBoundingClientRect();
-                                  setContextMenu({
-                                    dayIndex: idx,
-                                    exIndex: i,
-                                    x: r.left + r.width / 2,
-                                    y: r.bottom + 4,
-                                  });
-                                }}
-                              />
+                              {!isViewingHistory && (
+                                <IconButton
+                                  aria-label={`More options for ${ex.name}`}
+                                  aria-haspopup="menu"
+                                  aria-expanded={
+                                    contextMenu?.dayIndex === idx &&
+                                    contextMenu?.exIndex === i
+                                  }
+                                  icon={<MoreHorizontal className="size-5" />}
+                                  variant="ghost"
+                                  size="md"
+                                  className="mr-1 text-muted-foreground"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    haptic("light");
+                                    const r = (
+                                      e.currentTarget as HTMLElement
+                                    ).getBoundingClientRect();
+                                    setContextMenu({
+                                      dayIndex: idx,
+                                      exIndex: i,
+                                      x: r.left + r.width / 2,
+                                      y: r.bottom + 4,
+                                    });
+                                  }}
+                                />
+                              )}
                             </div>
                           </SortableExerciseRow>
                         </div>

@@ -720,14 +720,22 @@ function ProgramInner() {
   // onProgramStateWritten).
   const handleAdvanceWeek = async () => {
     setAdvancing(true);
-    await advanceToNextWeek();
-    setAdvancing(false);
+    try {
+      await advanceToNextWeek();
+      haptic("success");
+    } catch {
+      haptic("error");
+      toast.error("Couldn’t start next week. Try again.");
+    } finally {
+      setAdvancing(false);
+    }
   };
 
   // Week navigation
   const canGoBack = history.length > 0;
   const canGoForward = isViewingHistory;
   const goBack = () => {
+    setReorderMode(false);
     if (isViewingHistory) {
       const newIdx = (viewingHistoryIndex ?? 0) - 1;
       viewWeek(newIdx >= 0 ? newIdx : null);
@@ -737,6 +745,7 @@ function ProgramInner() {
   };
   const goForward = () => {
     if (!isViewingHistory) return;
+    setReorderMode(false);
     const vi = viewingHistoryIndex ?? 0;
     if (vi < history.length - 1) viewWeek(vi + 1);
     else viewWeek(null);
@@ -762,7 +771,7 @@ function ProgramInner() {
     const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
     const delta = resolveDayPagerDelta(dx, dy, idx, displayWorkouts.length);
     if (delta !== 0) {
-      haptic("light");
+      haptic("select");
       handleSelect(idx + delta);
     }
   };
@@ -969,7 +978,7 @@ function ProgramInner() {
               onClick={() => {
                 haptic("light");
                 if (!otherIsRun && todayIndex >= 0) {
-                  setSelectedDayIndex(todayIndex);
+                  selectDay(todayIndex);
                 }
                 selectTab(otherIsRun ? "run" : "lift");
               }}
@@ -1325,6 +1334,7 @@ function ProgramInner() {
             <button
               type="button"
               onClick={() => {
+                haptic("light");
                 setShowOverflow(false);
                 setBlockDetailOpen(true);
               }}
@@ -1343,10 +1353,12 @@ function ProgramInner() {
           )}
 
           {activeTab === "lift" &&
+            !isViewingHistory &&
             (programState?.workouts?.length ?? 0) > 0 && (
               <button
                 type="button"
                 onClick={() => {
+                  haptic("light");
                   setShowOverflow(false);
                   setReorderMode(true);
                 }}

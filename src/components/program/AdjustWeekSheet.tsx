@@ -415,7 +415,7 @@ export default function AdjustWeekSheet({
           : "This only shapes the week."
       }
     >
-      <div className="px-4 pb-6 pt-3 space-y-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 space-y-2">
         {busy && (
           <p role="status" className="text-sm text-muted-foreground">
             {undoing ? "Restoring your week…" : "Saving changes…"}

@@ -22,6 +22,7 @@ import {
   useState,
 } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { goBackOr } from "@/lib/backNavigation";
 import {
   collection,
   getDocs,
@@ -384,10 +385,7 @@ const MEMBERS_PLACEHOLDER = (
     data-testid="space-members-loading"
   >
     <div className="flex min-h-[44px] items-center">
-      <LineBar
-        text="text-h3 font-semibold leading-tight"
-        className="w-36"
-      />
+      <LineBar text="text-h3 font-semibold leading-tight" className="w-36" />
     </div>
     <Bar className="h-[44px] w-full rounded-xl" />
     <Bar className="h-24 rounded-2xl" />
@@ -706,7 +704,10 @@ export default function Space() {
             over its map; over the plain tinted hero it is the page colour. */}
         <div className="absolute top-3 left-3 z-10">
           <IconButton
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              haptic("light");
+              goBackOr(navigate, "/social");
+            }}
             aria-label="Back"
             icon={<ArrowLeft />}
             data-testid="space-back"
@@ -817,7 +818,7 @@ export default function Space() {
         </div>
       </div>
 
-      <div className="px-4 pt-4 space-y-4">
+      <div className="pt-4 space-y-4">
         <p className="text-sm text-muted-foreground">{def.tagline}</p>
 
         {/* A restricted account can read a Space and leave it, but not

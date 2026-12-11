@@ -71,9 +71,7 @@ const QuickMealPortionSheet = lazyRetry(loadQuickMealPortionSheet);
 const HeroDrillDownSheet = lazyRetry(loadHeroDrillDownSheet);
 const ServingSizeDrawer = lazyRetry(loadServingSizeDrawer);
 const EditServingsSheet = lazyRetry(loadEditServingsSheet);
-const MyFoodsSheet = lazyRetry(
-  () => import("@/components/food/MyFoodsSheet")
-);
+const MyFoodsSheet = lazyRetry(() => import("@/components/food/MyFoodsSheet"));
 const CustomFoodSheet = lazyRetry(
   () => import("@/components/food/CustomFoodSheet")
 );
@@ -712,7 +710,7 @@ export default function Food() {
         previousDayCopy.selections
       );
       if (result.created.length > 0) {
-        haptic(15);
+        haptic("success");
         const count = result.created.length;
         notifyMealsLogged(
           uid,
@@ -722,6 +720,7 @@ export default function Food() {
         );
       }
       if (result.error !== null) {
+        haptic("error");
         logger.error("[copy-previous-day] Failed:", result.error);
         toast.error("Couldn’t copy meals. Try again.");
       }
@@ -1441,7 +1440,7 @@ export default function Food() {
     if (!uid) return { created: [], error: new Error("Sign in again.") };
     const result = await copySelectedMeals(uid, date, selections);
     if (result.created.length > 0) {
-      haptic(15);
+      haptic("success");
       const name = selections[0]?.source.foodName ?? "Meal";
       const dayName =
         date === todayStr
@@ -1454,8 +1453,10 @@ export default function Food() {
         { path: "copy" }
       );
     }
-    if (result.error !== null)
+    if (result.error !== null) {
+      haptic("error");
       logger.error("[copy-entry] Failed:", result.error);
+    }
     return result;
   };
 
@@ -1520,6 +1521,7 @@ export default function Food() {
           })
         );
       } catch (err) {
+        haptic("error");
         logger.error("[Food] meal edit failed", err);
         toast.error("Couldn’t save your changes");
         // Keep the editor open and do not change servings or announce success
@@ -1533,14 +1535,17 @@ export default function Food() {
       // multiple fire we lead with rename. Each axis lands its own
       // single-axis message. Count branch below has its own toast.
       if (targetName) {
+        haptic("success");
         toast.success(`Renamed to ${targetName}`, {
           id: `food-rename-${editingGroup.id}`,
         });
       } else if (targetMeal) {
+        haptic("success");
         toast.success(`Moved ${foodName} to ${MEAL_LABELS[targetMeal]}`, {
           id: `food-slot-${foodName}`,
         });
       } else if (targetMacros || targetPortion || targetItems) {
+        haptic("success");
         toast.success(`Updated ${foodName}`, {
           id: `food-macros-${editingGroup.id}`,
         });
@@ -2430,6 +2435,7 @@ export default function Food() {
       <m.div variants={pageItemVariant}>
         <m.div
           data-testid="food-hero-swipe-zone"
+          data-no-page-swipe
           className="space-y-2 touch-pan-y"
           style={{ x: daySwipe.offsetX }}
           {...daySwipe.bindProps}

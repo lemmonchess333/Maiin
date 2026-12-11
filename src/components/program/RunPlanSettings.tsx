@@ -1688,7 +1688,10 @@ export default function RunPlanSettings({
       {(dirty || saving) && (
         <div
           className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
-          style={{ bottom: "calc(var(--tab-bar-height) + var(--safe-bottom))" }}
+          style={{
+            bottom:
+              "calc(var(--tab-bar-height) + var(--safe-bottom) + var(--mini-bar-height, 0px))",
+          }}
         >
           {loadFailed && (
             <p
